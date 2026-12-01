@@ -57,7 +57,7 @@ public abstract class Triangulator3D {
      * @throws TriangulatorException Raised if triangulation cannot be done.
      *                               Usually this indicates numerical instability or polygon degeneracy.
      */
-    public abstract List<Triangle3D> triangulate(final Polygon3D polygon) throws TriangulatorException;
+    public abstract List<Triangle3D> triangulate(Polygon3D polygon) throws TriangulatorException;
 
     /**
      * Triangulates a polygon formed by provided vertices.
@@ -67,7 +67,7 @@ public abstract class Triangulator3D {
      * @throws TriangulatorException Raised if triangulation cannot be done.
      *                               Usually this indicates numerical instability or polygon degeneracy.
      */
-    public abstract List<Triangle3D> triangulate(final List<Point3D> vertices) throws TriangulatorException;
+    public abstract List<Triangle3D> triangulate(List<Point3D> vertices) throws TriangulatorException;
 
     /**
      * Triangulates a polygon formed by provided vertices.
@@ -82,7 +82,7 @@ public abstract class Triangulator3D {
      * @throws TriangulatorException Raised if triangulation cannot be done.
      *                               Usually this indicates numerical instability or polygon degeneracy.
      */
-    public abstract List<Triangle3D> triangulate(final List<Point3D> vertices, final List<int[]> indices)
+    public abstract List<Triangle3D> triangulate(List<Point3D> vertices, List<int[]> indices)
             throws TriangulatorException;
 
     /**

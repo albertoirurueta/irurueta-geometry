@@ -20,11 +20,16 @@ import com.irurueta.geometry.CoordinatesType;
 import com.irurueta.geometry.HomogeneousPoint2D;
 import com.irurueta.geometry.InhomogeneousPoint2D;
 import com.irurueta.geometry.Line2D;
+import com.irurueta.geometry.NoIntersectionException;
 import com.irurueta.geometry.Point2D;
 import com.irurueta.geometry.refiners.HomogeneousPoint2DRefiner;
 import com.irurueta.geometry.refiners.InhomogeneousPoint2DRefiner;
 import com.irurueta.geometry.refiners.Point2DRefiner;
+import com.irurueta.geometry.refiners.RefinerException;
 import com.irurueta.numerical.robust.InliersData;
+import com.irurueta.numerical.robust.MSACRobustEstimatorListener;
+import com.irurueta.numerical.robust.PROMedSRobustEstimatorListener;
+import com.irurueta.numerical.robust.RobustEstimator;
 import com.irurueta.numerical.robust.RobustEstimatorException;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
 
@@ -118,7 +123,7 @@ public abstract class Point2DRobustEstimator {
      * Amount of progress variation before notifying a progress change during
      * estimation.
      */
-    protected float progressDelta;
+    protected volatile float progressDelta;
 
     /**
      * Amount of confidence expressed as a value between 0.0 and 1.0 (which is
@@ -126,14 +131,14 @@ public abstract class Point2DRobustEstimator {
      * that the estimated result is correct. Usually this value will be close
      * to 1.0, but not exactly 1.0.
      */
-    protected double confidence;
+    protected volatile double confidence;
 
     /**
      * Maximum allowed number of iterations. When the maximum number of
      * iterations is exceeded, result will not be available, however an
      * approximate result will be available for retrieval.
      */
-    protected int maxIterations;
+    protected volatile int maxIterations;
 
     /**
      * List of lines to be used to estimate a 2D point. Provided list must have
@@ -152,7 +157,7 @@ public abstract class Point2DRobustEstimator {
      * If true, inliers will be computed and kept in any implementation
      * regardless of the settings.
      */
-    protected boolean refineResult;
+    protected volatile boolean refineResult;
 
     /**
      * Coordinates type to use for refinement. When using inhomogeneous
@@ -165,7 +170,7 @@ public abstract class Point2DRobustEstimator {
      * Indicates whether covariance must be kept after refining result.
      * This setting is only taken into account if result is refined.
      */
-    private boolean keepCovariance;
+    private volatile boolean keepCovariance;
 
     /**
      * Estimated covariance of estimated 2D point.
@@ -925,7 +930,7 @@ public abstract class Point2DRobustEstimator {
                 }
 
                 return improved ? result : point;
-            } catch (final Exception e) {
+            } catch (final LockedException | NotReadyException | RefinerException ignore) {
                 // refinement failed, so we return input value
                 return point;
             }
@@ -961,5 +966,84 @@ public abstract class Point2DRobustEstimator {
             throw new IllegalArgumentException();
         }
         this.lines = lines;
+    }
+
+    /**
+     * Listener shared by all the robust estimator implementations (RANSAC, LMedS, MSAC, PROSAC and PROMedS).
+     * Implementations only need to override the thresholds and quality scores they require.
+     */
+    class RobustListener implements PROMedSRobustEstimatorListener<Point2D>,
+            MSACRobustEstimatorListener<Point2D> {
+
+        @Override
+        public int getTotalSamples() {
+            return lines.size();
+        }
+
+        @Override
+        public int getSubsetSize() {
+            return MINIMUM_SIZE;
+        }
+
+        @Override
+        public void estimatePreliminarSolutions(final int[] samplesIndices, final List<Point2D> solutions) {
+            final var line1 = lines.get(samplesIndices[0]);
+            final var line2 = lines.get(samplesIndices[1]);
+
+            try {
+                final var point = line1.getIntersection(line2);
+                solutions.add(point);
+            } catch (final NoIntersectionException e) {
+                // if points are coincident, no solution is added
+            }
+        }
+
+        @Override
+        public double computeResidual(final Point2D currentEstimation, final int i) {
+            return residual(currentEstimation, lines.get(i));
+        }
+
+        @Override
+        public boolean isReady() {
+            return Point2DRobustEstimator.this.isReady();
+        }
+
+        @Override
+        public void onEstimateStart(final RobustEstimator<Point2D> estimator) {
+            if (listener != null) {
+                listener.onEstimateStart(Point2DRobustEstimator.this);
+            }
+        }
+
+        @Override
+        public void onEstimateEnd(final RobustEstimator<Point2D> estimator) {
+            if (listener != null) {
+                listener.onEstimateEnd(Point2DRobustEstimator.this);
+            }
+        }
+
+        @Override
+        public void onEstimateNextIteration(final RobustEstimator<Point2D> estimator, final int iteration) {
+            if (listener != null) {
+                listener.onEstimateNextIteration(Point2DRobustEstimator.this, iteration);
+            }
+        }
+
+        @Override
+        public void onEstimateProgressChange(final RobustEstimator<Point2D> estimator, final float progress) {
+            if (listener != null) {
+                listener.onEstimateProgressChange(Point2DRobustEstimator.this, progress);
+            }
+        }
+
+        @Override
+        public double getThreshold() {
+            return 0.0;
+        }
+
+        @Override
+        public double[] getQualityScores() {
+            return null;
+        }
     }
 }

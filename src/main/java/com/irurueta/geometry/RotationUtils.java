@@ -22,7 +22,7 @@ import com.irurueta.algebra.WrongSizeException;
  * Utility methods related to rotations.
  */
 @SuppressWarnings("DuplicatedCode")
-public class RotationUtils {
+public final class RotationUtils {
 
     /**
      * Number of components of angular rates (angular speed).

@@ -16,11 +16,8 @@
 package com.irurueta.geometry.estimators;
 
 import com.irurueta.geometry.Line2D;
-import com.irurueta.geometry.NoIntersectionException;
 import com.irurueta.geometry.Point2D;
 import com.irurueta.numerical.robust.RANSACRobustEstimator;
-import com.irurueta.numerical.robust.RANSACRobustEstimatorListener;
-import com.irurueta.numerical.robust.RobustEstimator;
 import com.irurueta.numerical.robust.RobustEstimatorException;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
 
@@ -233,72 +230,11 @@ public class RANSACPoint2DRobustEstimator extends Point2DRobustEstimator {
             throw new NotReadyException();
         }
 
-        final var innerEstimator = new RANSACRobustEstimator<>(new RANSACRobustEstimatorListener<Point2D>() {
+        final var innerEstimator = new RANSACRobustEstimator<>(new RobustListener() {
 
             @Override
             public double getThreshold() {
                 return threshold;
-            }
-
-            @Override
-            public int getTotalSamples() {
-                return lines.size();
-            }
-
-            @Override
-            public int getSubsetSize() {
-                return Point2DRobustEstimator.MINIMUM_SIZE;
-            }
-
-            @Override
-            public void estimatePreliminarSolutions(final int[] samplesIndices, final List<Point2D> solutions) {
-                final var line1 = lines.get(samplesIndices[0]);
-                final var line2 = lines.get(samplesIndices[1]);
-
-                try {
-                    final var point = line1.getIntersection(line2);
-                    solutions.add(point);
-                } catch (final NoIntersectionException e) {
-                    // if points are coincident, no solution is added
-                }
-            }
-
-            @Override
-            public double computeResidual(final Point2D currentEstimation, final int i) {
-                return residual(currentEstimation, lines.get(i));
-            }
-
-            @Override
-            public boolean isReady() {
-                return RANSACPoint2DRobustEstimator.this.isReady();
-            }
-
-            @Override
-            public void onEstimateStart(final RobustEstimator<Point2D> estimator) {
-                if (listener != null) {
-                    listener.onEstimateStart(RANSACPoint2DRobustEstimator.this);
-                }
-            }
-
-            @Override
-            public void onEstimateEnd(final RobustEstimator<Point2D> estimator) {
-                if (listener != null) {
-                    listener.onEstimateEnd(RANSACPoint2DRobustEstimator.this);
-                }
-            }
-
-            @Override
-            public void onEstimateNextIteration(final RobustEstimator<Point2D> estimator, final int iteration) {
-                if (listener != null) {
-                    listener.onEstimateNextIteration(RANSACPoint2DRobustEstimator.this, iteration);
-                }
-            }
-
-            @Override
-            public void onEstimateProgressChange(final RobustEstimator<Point2D> estimator, final float progress) {
-                if (listener != null) {
-                    listener.onEstimateProgressChange(RANSACPoint2DRobustEstimator.this, progress);
-                }
             }
         });
 

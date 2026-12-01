@@ -116,8 +116,8 @@ public class Accuracy3D extends Accuracy {
 
         final var u = rotation.asInhomogeneousMatrix();
         final var s2 = Matrix.diagonal(new double[]{
-                semiMajorAxis * semiMajorAxis,
-                semiMinorAxis * semiMinorAxis});
+            semiMajorAxis * semiMajorAxis,
+            semiMinorAxis * semiMinorAxis});
 
         try {
             // compute covariance as the squared matrix M = U*S*V'

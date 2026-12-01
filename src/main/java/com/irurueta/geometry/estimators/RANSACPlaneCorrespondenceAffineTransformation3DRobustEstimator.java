@@ -15,13 +15,9 @@
  */
 package com.irurueta.geometry.estimators;
 
-import com.irurueta.algebra.AlgebraException;
 import com.irurueta.geometry.AffineTransformation3D;
-import com.irurueta.geometry.CoincidentPlanesException;
 import com.irurueta.geometry.Plane;
 import com.irurueta.numerical.robust.RANSACRobustEstimator;
-import com.irurueta.numerical.robust.RANSACRobustEstimatorListener;
-import com.irurueta.numerical.robust.RobustEstimator;
 import com.irurueta.numerical.robust.RobustEstimatorException;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
 
@@ -277,108 +273,13 @@ public class RANSACPlaneCorrespondenceAffineTransformation3DRobustEstimator
             throw new NotReadyException();
         }
 
-        final var innerEstimator = new RANSACRobustEstimator<>(
-                new RANSACRobustEstimatorListener<AffineTransformation3D>() {
+        final var innerEstimator = new RANSACRobustEstimator<>(new RobustListener() {
 
-                    // plane to be reused when computing residuals
-                    private final Plane testPlane = new Plane();
-
-                    @Override
-                    public double getThreshold() {
-                        return threshold;
-                    }
-
-                    @Override
-                    public int getTotalSamples() {
-                        return inputPlanes.size();
-                    }
-
-                    @Override
-                    public int getSubsetSize() {
-                        return AffineTransformation3DRobustEstimator.MINIMUM_SIZE;
-                    }
-
-                    @Override
-                    public void estimatePreliminarSolutions(
-                            final int[] samplesIndices, final List<AffineTransformation3D> solutions) {
-                        final var inputPlane1 = inputPlanes.get(samplesIndices[0]);
-                        final var inputPlane2 = inputPlanes.get(samplesIndices[1]);
-                        final var inputPlane3 = inputPlanes.get(samplesIndices[2]);
-                        final var inputPlane4 = inputPlanes.get(samplesIndices[3]);
-
-                        final var outputPlane1 = outputPlanes.get(samplesIndices[0]);
-                        final var outputPlane2 = outputPlanes.get(samplesIndices[1]);
-                        final var outputPlane3 = outputPlanes.get(samplesIndices[2]);
-                        final var outputPlane4 = outputPlanes.get(samplesIndices[3]);
-
-                        try {
-                            final var transformation = new AffineTransformation3D(inputPlane1, inputPlane2, inputPlane3,
-                                    inputPlane4, outputPlane1, outputPlane2, outputPlane3, outputPlane4);
-                            solutions.add(transformation);
-                        } catch (final CoincidentPlanesException e) {
-                            // if lines are coincident, no solution is added
-                        }
-                    }
-
-                    @Override
-                    public double computeResidual(final AffineTransformation3D currentEstimation, final int i) {
-                        final var inputPlane = inputPlanes.get(i);
-                        final var outputPlane = outputPlanes.get(i);
-
-                        // transform input plane and store result in mTestPlane
-                        try {
-                            currentEstimation.transform(inputPlane, testPlane);
-
-                            return getResidual(outputPlane, testPlane);
-                        } catch (final AlgebraException e) {
-                            // this happens when internal matrix of affine transformation
-                            // cannot be reversed (i.e. transformation is not well-defined,
-                            // numerical instabilities, etc.)
-                            return Double.MAX_VALUE;
-                        }
-                    }
-
-                    @Override
-                    public boolean isReady() {
-                        return RANSACPlaneCorrespondenceAffineTransformation3DRobustEstimator.this.isReady();
-                    }
-
-                    @Override
-                    public void onEstimateStart(final RobustEstimator<AffineTransformation3D> estimator) {
-                        if (listener != null) {
-                            listener.onEstimateStart(
-                                    RANSACPlaneCorrespondenceAffineTransformation3DRobustEstimator.this);
-                        }
-                    }
-
-                    @Override
-                    public void onEstimateEnd(final RobustEstimator<AffineTransformation3D> estimator) {
-                        if (listener != null) {
-                            listener.onEstimateEnd(
-                                    RANSACPlaneCorrespondenceAffineTransformation3DRobustEstimator.this);
-                        }
-                    }
-
-                    @Override
-                    public void onEstimateNextIteration(
-                            final RobustEstimator<AffineTransformation3D> estimator, final int iteration) {
-                        if (listener != null) {
-                            listener.onEstimateNextIteration(
-                                    RANSACPlaneCorrespondenceAffineTransformation3DRobustEstimator.this,
-                                    iteration);
-                        }
-                    }
-
-                    @Override
-                    public void onEstimateProgressChange(
-                            final RobustEstimator<AffineTransformation3D> estimator, final float progress) {
-                        if (listener != null) {
-                            listener.onEstimateProgressChange(
-                                    RANSACPlaneCorrespondenceAffineTransformation3DRobustEstimator.this,
-                                    progress);
-                        }
-                    }
-                });
+            @Override
+            public double getThreshold() {
+                return threshold;
+            }
+        });
 
         try {
             locked = true;

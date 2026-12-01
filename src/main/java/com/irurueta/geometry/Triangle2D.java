@@ -947,8 +947,9 @@ public class Triangle2D implements Serializable {
      * if they are in counterclockwise order.
      */
     public boolean areVerticesClockwise() {
-        return areVerticesClockwise(0.0); // default threshold to check sign
+        // default threshold to check sign
+        return areVerticesClockwise(0.0);
     }
 
-    //TODO: compute surrounding circle and inner circle
+    // Not supported: computation of the surrounding circle and the inner circle.
 }

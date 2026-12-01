@@ -148,7 +148,7 @@ public class Ellipse implements Serializable {
     /**
      * Constructor setting parameters of canonical equation of an ellipse, which
      * is:
-     * a*x^2 + b*x*y + c*y^2 + d*x + e*y + f = 0
+     * a*x^2 + b*x*y + c*y^2 + d*x + e*y + f = 0.
      *
      * @param a a parameter.
      * @param b b parameter.
@@ -166,7 +166,7 @@ public class Ellipse implements Serializable {
     /**
      * Constructor setting parameters of canonical equation of an ellipse, which
      * is:
-     * a*x^2 + b*x*y + c*y^2 + d*x + e*y + f = 0
+     * a*x^2 + b*x*y + c*y^2 + d*x + e*y + f = 0.
      *
      * @param a         a parameter.
      * @param b         b parameter.
@@ -300,7 +300,7 @@ public class Ellipse implements Serializable {
 
     /**
      * Gets parameter A of canonical ellipse equation:
-     * A*x^2 + B*x*y + C*y^2 + D*x + E*y + F = 0
+     * A*x^2 + B*x*y + C*y^2 + D*x + E*y + F = 0.
      *
      * @return parameter A.
      */
@@ -332,7 +332,7 @@ public class Ellipse implements Serializable {
 
     /**
      * Gets parameter B of canonical ellipse equation:
-     * A*x^2 + B*x*y + C*y^2 + D*x + E*y + F = 0
+     * A*x^2 + B*x*y + C*y^2 + D*x + E*y + F = 0.
      *
      * @return parameter B.
      */
@@ -349,7 +349,7 @@ public class Ellipse implements Serializable {
 
     /**
      * Sets parameter B of canonical ellipse equation:
-     * A*x^2 + B*x*y + C*y^2 + D*x + E*y + F = 0
+     * A*x^2 + B*x*y + C*y^2 + D*x + E*y + F = 0.
      *
      * @param b parameter B to be set.
      */
@@ -359,7 +359,7 @@ public class Ellipse implements Serializable {
 
     /**
      * Gets parameter C of canonical ellipse equation:
-     * A*x^2 + B*x*y + C*y^2 + D*x + E*y + F = 0
+     * A*x^2 + B*x*y + C*y^2 + D*x + E*y + F = 0.
      *
      * @return parameter C.
      */
@@ -381,7 +381,7 @@ public class Ellipse implements Serializable {
 
     /**
      * Sets parameter C of canonical ellipse equation:
-     * A*x^2 + B*x*y + C*y^2 + D*x + E*y + F = 0
+     * A*x^2 + B*x*y + C*y^2 + D*x + E*y + F = 0.
      *
      * @param c parameter C to be set.
      */
@@ -391,7 +391,7 @@ public class Ellipse implements Serializable {
 
     /**
      * Gets parameter D of canonical ellipse equation:
-     * A*x^2 + B*x*y + C*y^2 + D*x + E*y + F = 0
+     * A*x^2 + B*x*y + C*y^2 + D*x + E*y + F = 0.
      *
      * @return parameter D.
      */
@@ -404,7 +404,7 @@ public class Ellipse implements Serializable {
 
     /**
      * Sets parameter D of canonical ellipse equation:
-     * A*x^2 + B*x*y + C*y^2 + D*x + E*y + F = 0
+     * A*x^2 + B*x*y + C*y^2 + D*x + E*y + F = 0.
      *
      * @param d parameter D to be set.
      */
@@ -414,7 +414,7 @@ public class Ellipse implements Serializable {
 
     /**
      * Gets parameter E of canonical ellipse equation:
-     * A*x^2 + B*x*y + C*y^2 + D*x + E*y + F = 0
+     * A*x^2 + B*x*y + C*y^2 + D*x + E*y + F = 0.
      *
      * @return parameter E.
      */
@@ -427,7 +427,7 @@ public class Ellipse implements Serializable {
 
     /**
      * Sets parameter E of canonical ellipse equation:
-     * A*x^2 + B*x*y + C*y^2 + D*x + E*y + F = 0
+     * A*x^2 + B*x*y + C*y^2 + D*x + E*y + F = 0.
      *
      * @param e parameter E to be set.
      */
@@ -437,7 +437,7 @@ public class Ellipse implements Serializable {
 
     /**
      * Gets parameter F of canonical ellipse equation:
-     * A*x^2 + B*x*y + C*y^2 + D*x + E*y + F = 0
+     * A*x^2 + B*x*y + C*y^2 + D*x + E*y + F = 0.
      *
      * @return parameter F.
      */
@@ -523,7 +523,8 @@ public class Ellipse implements Serializable {
         // C = a^2*cost^2 + b^2*sint^2
         // D = -2*A*xc - B*yc = -2*(a^2*sint^2 + b^2*cost^2)*xc - 2*(b^2 - a^2)*sint*cost*yc
         // E = -B*xc - 2*C*yc = -2*(b^2 - a^2)*sint*cost*xc - 2*(a^2*cost^2 + b^2*sint^2)*yc
-        // F = A*xc^2 + B*xc*yc + C*yc^2 - a^2*b^2 = (a^2*sint^2 + b^2*cost^2)*xc^2 + 2*(b^2 - a^2)*sint*cost*xc*yc + (a^2*cost^2 + b^2*sint^2)*yc^2 - a^2*b^2
+        // F = A*xc^2 + B*xc*yc + C*yc^2 - a^2*b^2 = (a^2*sint^2 + b^2*cost^2)*xc^2 + 2*(b^2 - a^2)*sint*cost*xc*yc +
+        //     (a^2*cost^2 + b^2*sint^2)*yc^2 - a^2*b^2
 
         // (a^2*sint^2 + b^2*cost^2)*x^2 +
         // 2*(b^2 - a^2)*sint*cost*x*y +
@@ -537,7 +538,8 @@ public class Ellipse implements Serializable {
         // a^2*cost^2*y^2 + b^2*sint^2*y^2 +
         // -2*a^2*sint^2*xc*x -2*b^2*cost^2*xc*x - 2*b^2*sint*cost*yc*x + 2*a^2*sint*cost*yc*x +
         // -2*b^2*sint*cost*xc*y + 2*a^2*sint*cost*xc*y -2*a^2*cost^2*yc*y -2*b^2*sint^2*yc*y +
-        // a^2*sint^2*xc^2 + b^2*cost^2*xc^2 + 2*b^2*sint*cost*xc*yc -2*a^2*sint*cost*xc*yc + a^2*cost^2*yc^2 + b^2*sint^2*yc^2 - a^2*b^2 = 0
+        // a^2*sint^2*xc^2 + b^2*cost^2*xc^2 + 2*b^2*sint*cost*xc*yc -2*a^2*sint*cost*xc*yc + a^2*cost^2*yc^2 +
+        //     b^2*sint^2*yc^2 - a^2*b^2 = 0
 
         // Divide by b^2
 
@@ -546,11 +548,14 @@ public class Ellipse implements Serializable {
         // (a^2/b^2)*cost^2*y^2 + sint^2*y^2 +
         // -(a^2/b^2)*2*sint^2*xc*x - 2*cost^2*xc*x - 2*sint*cost*yc*x + (a^2/b^2)*2*sint*cost*yc*x +
         // -2*sint*cost*xc*y + (a^2/b^2)*2*sint*cost*xc*y - (a^2/b^2)*2*cost^2*yc*y - 2*sint^2*yc*y +
-        // (a^2/b^2)*sint^2*xc^2 + cost^2*xc^2 + 2*sint*cost*xc*yc - (a^2/b^2)*2*sint*cost*xc*yc + (a^2/b^2)*cost^2*yc^2 + sint^2*yc^2 - a^2 = 0
+        // (a^2/b^2)*sint^2*xc^2 + cost^2*xc^2 + 2*sint*cost*xc*yc - (a^2/b^2)*2*sint*cost*xc*yc +
+        //     (a^2/b^2)*cost^2*yc^2 + sint^2*yc^2 - a^2 = 0
 
-        // (a^2/b^2)*(sint^2*x^2 - 2*sint*cost*x*y + cost^2*y^2 - 2*sint^2*xc*x + 2*sint*cost*yc*x + 2*sint*cost*xc*y - 2*cost^2*yc*y + sint^2*xc^2 - 2*sint*cost*xc*yc + cost^2*yc^2)
+        // (a^2/b^2)*(sint^2*x^2 - 2*sint*cost*x*y + cost^2*y^2 - 2*sint^2*xc*x + 2*sint*cost*yc*x +
+        //     2*sint*cost*xc*y - 2*cost^2*yc*y + sint^2*xc^2 - 2*sint*cost*xc*yc + cost^2*yc^2)
         // - a^2
-        // = - cost^2*x^2 - 2*sint*cost*x*y - sint^2*y^2 + 2*cost^2*xc*x + 2*sint*cost*yc*x + 2*sint*cost*xc*y + 2*sint^2*yc*y - cost^2*xc^2 - 2*sint*cost*xc*yc - sint^2*yc^2
+        // = - cost^2*x^2 - 2*sint*cost*x*y - sint^2*y^2 + 2*cost^2*xc*x + 2*sint*cost*yc*x + 2*sint*cost*xc*y +
+        //     2*sint^2*yc*y - cost^2*xc^2 - 2*sint*cost*xc*yc - sint^2*yc^2
 
         // Unknowns are:
         // a^2/b^2 and a^2
@@ -768,7 +773,7 @@ public class Ellipse implements Serializable {
 
     /**
      * Sets parameters of canonical equation of an ellipse, which is:
-     * a*x^2 + b*x*y + c*y^2 + d*x + e*y + f = 0
+     * a*x^2 + b*x*y + c*y^2 + d*x + e*y + f = 0.
      *
      * @param a a parameter.
      * @param b b parameter.
@@ -786,7 +791,7 @@ public class Ellipse implements Serializable {
 
     /**
      * Sets parameters of canonical equation of an ellipse, which is:
-     * a*x^2 + b*x*y + c*y^2 + d*x + e*y + f = 0
+     * a*x^2 + b*x*y + c*y^2 + d*x + e*y + f = 0.
      *
      * @param a         a parameter.
      * @param b         b parameter.
@@ -1241,7 +1246,8 @@ public class Ellipse implements Serializable {
         final var x = point.getInhomX();
         final var y = point.getInhomY();
 
-        return Math.abs(aParam * x * x + bParam * x * y + cParam * y * y + dParam * x + eParam * y + fParam) <= threshold;
+        final var value = aParam * x * x + bParam * x * y + cParam * y * y + dParam * x + eParam * y + fParam;
+        return Math.abs(value) <= threshold;
     }
 
     /**

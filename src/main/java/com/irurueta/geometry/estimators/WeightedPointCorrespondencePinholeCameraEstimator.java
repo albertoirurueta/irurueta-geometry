@@ -24,7 +24,6 @@ import com.irurueta.geometry.Point2D;
 import com.irurueta.geometry.Point3D;
 import com.irurueta.numerical.robust.WeightSelection;
 
-import java.util.Iterator;
 import java.util.List;
 
 /**

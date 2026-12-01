@@ -15,13 +15,9 @@
  */
 package com.irurueta.geometry.estimators;
 
-import com.irurueta.algebra.AlgebraException;
-import com.irurueta.geometry.CoincidentLinesException;
 import com.irurueta.geometry.Line2D;
 import com.irurueta.geometry.ProjectiveTransformation2D;
 import com.irurueta.numerical.robust.RANSACRobustEstimator;
-import com.irurueta.numerical.robust.RANSACRobustEstimatorListener;
-import com.irurueta.numerical.robust.RobustEstimator;
 import com.irurueta.numerical.robust.RobustEstimatorException;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
 
@@ -277,108 +273,13 @@ public class RANSACLineCorrespondenceProjectiveTransformation2DRobustEstimator
             throw new NotReadyException();
         }
 
-        final var innerEstimator = new RANSACRobustEstimator<>(
-                new RANSACRobustEstimatorListener<ProjectiveTransformation2D>() {
+        final var innerEstimator = new RANSACRobustEstimator<>(new RobustListener() {
 
-                    // line to be reused when computing residuals
-                    private final Line2D testLine = new Line2D();
-
-                    @Override
-                    public double getThreshold() {
-                        return threshold;
-                    }
-
-                    @Override
-                    public int getTotalSamples() {
-                        return inputLines.size();
-                    }
-
-                    @Override
-                    public int getSubsetSize() {
-                        return ProjectiveTransformation2DRobustEstimator.MINIMUM_SIZE;
-                    }
-
-                    @Override
-                    public void estimatePreliminarSolutions(
-                            final int[] samplesIndices, final List<ProjectiveTransformation2D> solutions) {
-                        final var inputLine1 = inputLines.get(samplesIndices[0]);
-                        final var inputLine2 = inputLines.get(samplesIndices[1]);
-                        final var inputLine3 = inputLines.get(samplesIndices[2]);
-                        final var inputLine4 = inputLines.get(samplesIndices[3]);
-
-                        final var outputLine1 = outputLines.get(samplesIndices[0]);
-                        final var outputLine2 = outputLines.get(samplesIndices[1]);
-                        final var outputLine3 = outputLines.get(samplesIndices[2]);
-                        final var outputLine4 = outputLines.get(samplesIndices[3]);
-
-                        try {
-                            final var transformation = new ProjectiveTransformation2D(inputLine1, inputLine2,
-                                    inputLine3, inputLine4, outputLine1, outputLine2, outputLine3, outputLine4);
-                            solutions.add(transformation);
-                        } catch (final CoincidentLinesException e) {
-                            // if lines are coincident, no solution is added
-                        }
-                    }
-
-                    @Override
-                    public double computeResidual(final ProjectiveTransformation2D currentEstimation, final int i) {
-                        final var inputLine = inputLines.get(i);
-                        final var outputLine = outputLines.get(i);
-
-                        // transform input line and store result in mTestLine
-                        try {
-                            currentEstimation.transform(inputLine, testLine);
-
-                            return getResidual(outputLine, testLine);
-                        } catch (final AlgebraException e) {
-                            // this happens when internal matrix of affine transformation
-                            // cannot be reverse (i.e. transformation is not well-defined,
-                            // numerical instabilities, etc.)
-                            return Double.MAX_VALUE;
-                        }
-                    }
-
-                    @Override
-                    public boolean isReady() {
-                        return RANSACLineCorrespondenceProjectiveTransformation2DRobustEstimator.this.isReady();
-                    }
-
-                    @Override
-                    public void onEstimateStart(final RobustEstimator<ProjectiveTransformation2D> estimator) {
-                        if (listener != null) {
-                            listener.onEstimateStart(
-                                    RANSACLineCorrespondenceProjectiveTransformation2DRobustEstimator.this);
-                        }
-                    }
-
-                    @Override
-                    public void onEstimateEnd(final RobustEstimator<ProjectiveTransformation2D> estimator) {
-                        if (listener != null) {
-                            listener.onEstimateEnd(
-                                    RANSACLineCorrespondenceProjectiveTransformation2DRobustEstimator.this);
-                        }
-                    }
-
-                    @Override
-                    public void onEstimateNextIteration(
-                            final RobustEstimator<ProjectiveTransformation2D> estimator, final int iteration) {
-                        if (listener != null) {
-                            listener.onEstimateNextIteration(
-                                    RANSACLineCorrespondenceProjectiveTransformation2DRobustEstimator.this,
-                                    iteration);
-                        }
-                    }
-
-                    @Override
-                    public void onEstimateProgressChange(
-                            final RobustEstimator<ProjectiveTransformation2D> estimator, final float progress) {
-                        if (listener != null) {
-                            listener.onEstimateProgressChange(
-                                    RANSACLineCorrespondenceProjectiveTransformation2DRobustEstimator.this,
-                                    progress);
-                        }
-                    }
-                });
+            @Override
+            public double getThreshold() {
+                return threshold;
+            }
+        });
 
         try {
             locked = true;

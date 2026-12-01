@@ -244,7 +244,7 @@ public class AffineTransformation2D extends Transformation2D implements Serializ
     }
 
     /**
-     * Creates transformation with provided scale, rotation and translation
+     * Creates transformation with provided scale, rotation and translation.
      *
      * @param scale       Scale value. Values between 0.0 and 1.0 reduce objects,
      *                    values greater than 1.0 enlarge objects and negative values reverse
@@ -774,24 +774,7 @@ public class AffineTransformation2D extends Transformation2D implements Serializ
 
         final var c = inputConic.asMatrix();
         final var invT = inverseAndReturnNew().asMatrix();
-        // normalize transformation matrix invT to increase accuracy
-        var norm = Utils.normF(invT);
-        invT.multiplyByScalar(1.0 / norm);
-
-        final var m = invT.transposeAndReturnNew();
-        try {
-            m.multiply(c);
-            m.multiply(invT);
-        } catch (final WrongSizeException ignore) {
-            // never happens
-        }
-
-        // normalize resulting m matrix to increase accuracy so that it can be
-        // considered symmetric
-        norm = Utils.normF(m);
-        m.multiplyByScalar(1.0 / norm);
-
-        outputConic.setParameters(m);
+        outputConic.setParameters(TransformationMatrixHelper.transformQuadricMatrix(c, invT));
     }
 
     /**
@@ -817,25 +800,7 @@ public class AffineTransformation2D extends Transformation2D implements Serializ
         inputDualConic.normalize();
 
         final var dualC = inputDualConic.asMatrix();
-        final var t = asMatrix();
-        // normalize transformation matrix T to increase accuracy
-        var norm = Utils.normF(t);
-        t.multiplyByScalar(1.0 / norm);
-
-        final var transT = t.transposeAndReturnNew();
-        try {
-            t.multiply(dualC);
-            t.multiply(transT);
-        } catch (final WrongSizeException ignore) {
-            //never happens
-        }
-
-        // normalize resulting m matrix to increase accuracy so that it can be
-        // considered symmetric
-        norm = Utils.normF(t);
-        t.multiplyByScalar(1.0 / norm);
-
-        outputDualConic.setParameters(t);
+        outputDualConic.setParameters(TransformationMatrixHelper.transformDualQuadricMatrix(asMatrix(), dualC, true));
     }
 
     /**
@@ -858,16 +823,7 @@ public class AffineTransformation2D extends Transformation2D implements Serializ
         inputLine.normalize();
 
         final var invT = inverseAndReturnNew().asMatrix();
-        final var l = Matrix.newFromArray(inputLine.asArray());
-
-        // normalize transformation matrix T to increase accuracy
-        final var norm = Utils.normF(invT);
-        invT.multiplyByScalar(1.0 / norm);
-
-        invT.transpose();
-        invT.multiply(l);
-
-        outputLine.setParameters(invT.toArray());
+        outputLine.setParameters(TransformationMatrixHelper.transformHyperplane(invT, inputLine.asArray(), true));
     }
 
     /**

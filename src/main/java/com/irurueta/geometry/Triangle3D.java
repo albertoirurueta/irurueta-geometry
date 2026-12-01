@@ -31,17 +31,17 @@ public class Triangle3D implements Serializable {
     public static final double DEFAULT_THRESHOLD = 1e-9;
 
     /**
-     * Minimum allowed threshold value
+     * Minimum allowed threshold value.
      */
     public static final double MIN_THRESHOLD = 0.0;
 
     /**
-     * Constant defining number of coordinates
+     * Constant defining number of coordinates.
      */
     public static final int INHOM_COORDS = 3;
 
     /**
-     * Constant defining number of vertices on a triangle
+     * Constant defining number of vertices on a triangle.
      */
     public static final int NUM_VERTICES = 3;
 

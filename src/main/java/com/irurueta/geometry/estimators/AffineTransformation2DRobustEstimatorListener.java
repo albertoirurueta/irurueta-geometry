@@ -25,14 +25,14 @@ public interface AffineTransformation2DRobustEstimatorListener {
      *
      * @param estimator reference to robust estimator.
      */
-    void onEstimateStart(final AffineTransformation2DRobustEstimator estimator);
+    void onEstimateStart(AffineTransformation2DRobustEstimator estimator);
 
     /**
      * Called when estimation ends.
      *
      * @param estimator reference to robust estimator.
      */
-    void onEstimateEnd(final AffineTransformation2DRobustEstimator estimator);
+    void onEstimateEnd(AffineTransformation2DRobustEstimator estimator);
 
     /**
      * Called when estimator iterates to refine a possible solution.
@@ -41,7 +41,7 @@ public interface AffineTransformation2DRobustEstimatorListener {
      * @param iteration current iteration.
      */
     void onEstimateNextIteration(
-            final AffineTransformation2DRobustEstimator estimator, final int iteration);
+            AffineTransformation2DRobustEstimator estimator, int iteration);
 
     /**
      * Called when estimation progress changes significantly.
@@ -51,5 +51,5 @@ public interface AffineTransformation2DRobustEstimatorListener {
      *                  and 1.0.
      */
     void onEstimateProgressChange(
-            final AffineTransformation2DRobustEstimator estimator, final float progress);
+            AffineTransformation2DRobustEstimator estimator, float progress);
 }

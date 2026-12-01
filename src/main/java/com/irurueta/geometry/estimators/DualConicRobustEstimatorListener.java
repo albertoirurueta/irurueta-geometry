@@ -25,14 +25,14 @@ public interface DualConicRobustEstimatorListener {
      *
      * @param estimator reference to robust estimator.
      */
-    void onEstimateStart(final DualConicRobustEstimator estimator);
+    void onEstimateStart(DualConicRobustEstimator estimator);
 
     /**
      * Called when estimation ends.
      *
      * @param estimator reference to robust estimator.
      */
-    void onEstimateEnd(final DualConicRobustEstimator estimator);
+    void onEstimateEnd(DualConicRobustEstimator estimator);
 
     /**
      * Called when estimator iterates to refine a possible solution.
@@ -40,7 +40,7 @@ public interface DualConicRobustEstimatorListener {
      * @param estimator reference to robust estimator.
      * @param iteration current iteration.
      */
-    void onEstimateNextIteration(final DualConicRobustEstimator estimator, final int iteration);
+    void onEstimateNextIteration(DualConicRobustEstimator estimator, int iteration);
 
     /**
      * Called when estimation progress changes significantly.
@@ -49,5 +49,5 @@ public interface DualConicRobustEstimatorListener {
      * @param progress  progress of estimation expressed as a value between 0.0
      *                  and 1.0.
      */
-    void onEstimateProgressChange(final DualConicRobustEstimator estimator, final float progress);
+    void onEstimateProgressChange(DualConicRobustEstimator estimator, float progress);
 }

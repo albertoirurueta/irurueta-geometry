@@ -24,5 +24,5 @@ public enum TriangulatorMethod {
      */
     VAN_GOGH_TRIANGULATOR
 
-    //TODO: DELAUNAY_TRIANGULATOR
+    // A Delaunay triangulator is not supported.
 }

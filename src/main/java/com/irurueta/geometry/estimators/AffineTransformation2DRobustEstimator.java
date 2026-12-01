@@ -109,7 +109,7 @@ public abstract class AffineTransformation2DRobustEstimator {
      * Amount of progress variation before notifying a progress change during
      * estimation.
      */
-    protected float progressDelta;
+    protected volatile float progressDelta;
 
     /**
      * Amount of confidence expressed as a value between 0.0 and 1.0 (which is
@@ -117,14 +117,14 @@ public abstract class AffineTransformation2DRobustEstimator {
      * that the estimated result is correct. Usually this value will be close
      * to 1.0, but not exactly 1.0.
      */
-    protected double confidence;
+    protected volatile double confidence;
 
     /**
      * Maximum allowed number of iterations. When the maximum number of
      * iterations is exceeded, result will not be available, however an
      * approximate result will be available for retrieval.
      */
-    protected int maxIterations;
+    protected volatile int maxIterations;
 
     /**
      * Data related to inliers found after estimation.
@@ -137,13 +137,13 @@ public abstract class AffineTransformation2DRobustEstimator {
      * If true, inliers will be computed and kept in any implementation
      * regardless of the settings.
      */
-    protected boolean refineResult;
+    protected volatile boolean refineResult;
 
     /**
      * Indicates whether covariance must be kept after refining result.
      * This setting is only taken into account if result is refined.
      */
-    protected boolean keepCovariance;
+    protected volatile boolean keepCovariance;
 
     /**
      * Estimated covariance of estimated 2D affine transformation.
@@ -410,7 +410,7 @@ public abstract class AffineTransformation2DRobustEstimator {
             RobustEstimatorException;
 
     /**
-     * Returns method being used for robust estimation
+     * Returns method being used for robust estimation.
      *
      * @return method being used for robust estimation
      */
@@ -418,7 +418,7 @@ public abstract class AffineTransformation2DRobustEstimator {
 
     /**
      * Creates an affine 2D transformation estimator based on 2D point
-     * correspondences and using provided robust estimator method
+     * correspondences and using provided robust estimator method.
      *
      * @param inputPoints  list of input points to be used to estimate an
      *                     affine 2D transformation
@@ -437,7 +437,7 @@ public abstract class AffineTransformation2DRobustEstimator {
 
     /**
      * Creates an affine 2D transformation estimator based on 2D point
-     * correspondences and using provided robust estimator method
+     * correspondences and using provided robust estimator method.
      *
      * @param listener     listener to be notified of events such as when estimation
      *                     starts, ends or its progress significantly changes
@@ -460,7 +460,7 @@ public abstract class AffineTransformation2DRobustEstimator {
 
     /**
      * Creates an affine 2D transformation estimator based on 2D point
-     * correspondences and using provided robust estimator method
+     * correspondences and using provided robust estimator method.
      *
      * @param inputPoints   list of input points to be used to estimate an
      *                      affine 2D transformation
@@ -483,7 +483,7 @@ public abstract class AffineTransformation2DRobustEstimator {
 
     /**
      * Creates an affine 2D transformation estimator based on 2D point
-     * correspondences and using provided robust estimator method
+     * correspondences and using provided robust estimator method.
      *
      * @param listener      listener to be notified of events such as when estimation
      *                      starts, ends or its progress significantly changes
@@ -508,7 +508,7 @@ public abstract class AffineTransformation2DRobustEstimator {
 
     /**
      * Creates an affine 2D transformation estimator based on 2D point
-     * correspondences and using default robust estimator method
+     * correspondences and using default robust estimator method.
      *
      * @param inputPoints  list of input points to be used to estimate an
      *                     affine 2D transformation
@@ -525,7 +525,7 @@ public abstract class AffineTransformation2DRobustEstimator {
 
     /**
      * Creates an affine 2D transformation estimator based on 2D point
-     * correspondences and using default robust estimator method
+     * correspondences and using default robust estimator method.
      *
      * @param listener     listener to be notified of events such as when estimation
      *                     starts, ends or its progress significantly changes
@@ -545,7 +545,7 @@ public abstract class AffineTransformation2DRobustEstimator {
 
     /**
      * Creates an affine 2D transformation estimator based on 2D point
-     * correspondences and using default robust estimator method
+     * correspondences and using default robust estimator method.
      *
      * @param inputPoints   list of input points to be used to estimate an
      *                      affine 2D transformation
@@ -565,7 +565,7 @@ public abstract class AffineTransformation2DRobustEstimator {
 
     /**
      * Creates an affine 2D transformation estimator based on 2D point
-     * correspondences and using default robust estimator method
+     * correspondences and using default robust estimator method.
      *
      * @param listener      listener to be notified of events such as when estimation
      *                      starts, ends or its progress significantly changes
@@ -588,7 +588,7 @@ public abstract class AffineTransformation2DRobustEstimator {
 
     /**
      * Creates an affine 2D transformation estimator based on 2D line
-     * correspondences and using provided robust estimator method
+     * correspondences and using provided robust estimator method.
      *
      * @param inputLines  list of input lines to be used to estimate an
      *                    affine 2D transformation
@@ -607,7 +607,7 @@ public abstract class AffineTransformation2DRobustEstimator {
 
     /**
      * Creates an affine 2D transformation estimator based on 2D line
-     * correspondences and using provided robust estimator method
+     * correspondences and using provided robust estimator method.
      *
      * @param listener    listener to be notified of events such as when estimation
      *                    starts, ends or its progress significantly changes
@@ -630,7 +630,7 @@ public abstract class AffineTransformation2DRobustEstimator {
 
     /**
      * Creates an affine 2D transformation estimator based on 2D line
-     * correspondences and using provided robust estimator method
+     * correspondences and using provided robust estimator method.
      *
      * @param inputLines    list of input lines to be used to estimate an
      *                      affine 2D transformation
@@ -653,7 +653,7 @@ public abstract class AffineTransformation2DRobustEstimator {
 
     /**
      * Creates an affine 2D transformation estimator based on 2D line
-     * correspondences and using provided robust estimator method
+     * correspondences and using provided robust estimator method.
      *
      * @param listener      listener to be notified of events such as when estimation
      *                      starts, ends or its progress significantly changes
@@ -679,7 +679,7 @@ public abstract class AffineTransformation2DRobustEstimator {
 
     /**
      * Creates an affine 2D transformation estimator based on 2D line
-     * correspondences and using default robust estimator method
+     * correspondences and using default robust estimator method.
      *
      * @param inputLines  list of input lines to be used to estimate an
      *                    affine 2D transformation
@@ -696,7 +696,7 @@ public abstract class AffineTransformation2DRobustEstimator {
 
     /**
      * Creates an affine 2D transformation estimator based on 2D line
-     * correspondences and using default robust estimator method
+     * correspondences and using default robust estimator method.
      *
      * @param listener    listener to be notified of events such as when estimation
      *                    starts, ends or its progress significantly changes
@@ -716,7 +716,7 @@ public abstract class AffineTransformation2DRobustEstimator {
 
     /**
      * Creates an affine 2D transformation estimator based on 2D line
-     * correspondences and using default robust estimator method
+     * correspondences and using default robust estimator method.
      *
      * @param inputLines    list of input lines to be used to estimate an affine
      *                      2D transformation
@@ -735,7 +735,7 @@ public abstract class AffineTransformation2DRobustEstimator {
 
     /**
      * Creates an affine 2D transformation estimator based on 2D line
-     * correspondences and using default robust estimator method
+     * correspondences and using default robust estimator method.
      *
      * @param listener      listener to be notified of events such as when estimation
      *                      starts, ends or its progress significantly changes

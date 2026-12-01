@@ -17,12 +17,14 @@ package com.irurueta.geometry.refiners;
 
 import com.irurueta.algebra.AlgebraException;
 import com.irurueta.algebra.Matrix;
+import com.irurueta.algebra.WrongSizeException;
 import com.irurueta.geometry.AffineTransformation2D;
 import com.irurueta.geometry.Line2D;
 import com.irurueta.geometry.estimators.LockedException;
 import com.irurueta.geometry.estimators.NotReadyException;
 import com.irurueta.numerical.EvaluationException;
 import com.irurueta.numerical.GradientEstimator;
+import com.irurueta.numerical.fitting.FittingException;
 import com.irurueta.numerical.fitting.LevenbergMarquardtMultiDimensionFitter;
 import com.irurueta.numerical.fitting.LevenbergMarquardtMultiDimensionFunctionEvaluator;
 import com.irurueta.numerical.robust.InliersData;
@@ -247,7 +249,7 @@ public class LineCorrespondenceAffineTransformation2DRefiner extends AffineTrans
 
             return errorDecreased;
 
-        } catch (final Exception e) {
+        } catch (final WrongSizeException | FittingException | com.irurueta.numerical.NotReadyException e) {
             throw new RefinerException(e);
         } finally {
             locked = false;

@@ -531,12 +531,12 @@ public class Quaternion extends Rotation3D implements Serializable, Cloneable {
             final Quaternion q1, final Quaternion q2, final Quaternion result, final Matrix jacobianQ1,
             final Matrix jacobianQ2) {
 
-        if (jacobianQ1 != null && (jacobianQ1.getRows() != Quaternion.N_PARAMS
-                || jacobianQ1.getColumns() != Quaternion.N_PARAMS)) {
+        if (jacobianQ1 != null && (jacobianQ1.getRows() != N_PARAMS
+                || jacobianQ1.getColumns() != N_PARAMS)) {
             throw new IllegalArgumentException("jacobian of q1 must be 4x4");
         }
-        if (jacobianQ2 != null && (jacobianQ2.getRows() != Quaternion.N_PARAMS
-                || jacobianQ2.getColumns() != Quaternion.N_PARAMS)) {
+        if (jacobianQ2 != null && (jacobianQ2.getRows() != N_PARAMS
+                || jacobianQ2.getColumns() != N_PARAMS)) {
             throw new IllegalArgumentException("jacobian of q2 must be 4x4");
         }
 
@@ -1099,7 +1099,7 @@ public class Quaternion extends Rotation3D implements Serializable, Cloneable {
     /**
      * Converts this quaternion into a quaternion matrix so that the quaternion
      * product q1 x q2 is equivalent to the matrix product:
-     * q1.toQuaternionMatrix().multiplyAndReturnNew(q2.toQuaternionMatrix())
+     * q1.toQuaternionMatrix().multiplyAndReturnNew(q2.toQuaternionMatrix()).
      *
      * @param result matrix where result will be stored.
      * @throws IllegalArgumentException if provided matrix is not 4x4.
@@ -1134,7 +1134,7 @@ public class Quaternion extends Rotation3D implements Serializable, Cloneable {
     /**
      * Converts this quaternion into a quaternion matrix so that quaternion
      * product q1 x q2 is equivalent to the matrix product:
-     * q1.toQuaternionMatrix().multiplyAndReturnNew(q2.toQuaternionMatrix())
+     * q1.toQuaternionMatrix().multiplyAndReturnNew(q2.toQuaternionMatrix()).
      *
      * @return the quaternion matrix.
      * @see <a href="https://github.com/joansola/slamtb">q2Q.m at https://github.com/joansola/slamtb</a>

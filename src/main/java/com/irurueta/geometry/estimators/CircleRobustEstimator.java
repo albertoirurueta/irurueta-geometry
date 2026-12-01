@@ -16,7 +16,11 @@
 package com.irurueta.geometry.estimators;
 
 import com.irurueta.geometry.Circle;
+import com.irurueta.geometry.ColinearPointsException;
 import com.irurueta.geometry.Point2D;
+import com.irurueta.numerical.robust.MSACRobustEstimatorListener;
+import com.irurueta.numerical.robust.PROMedSRobustEstimatorListener;
+import com.irurueta.numerical.robust.RobustEstimator;
 import com.irurueta.numerical.robust.RobustEstimatorException;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
 
@@ -99,7 +103,7 @@ public abstract class CircleRobustEstimator {
      * Amount of progress variation before notifying a progress change during
      * estimation.
      */
-    protected float progressDelta;
+    protected volatile float progressDelta;
 
     /**
      * Amount of confidence expressed as a value between 0.0 and 1.0 (which is
@@ -107,14 +111,14 @@ public abstract class CircleRobustEstimator {
      * that the estimated result is correct. Usually this value will be close
      * to 1.0, but not exactly 1.0.
      */
-    protected double confidence;
+    protected volatile double confidence;
 
     /**
      * Maximum allowed number of iterations. When the maximum number of
      * iterations is exceeded, result will not be available, however an
      * approximate result will be available for retrieval.
      */
-    protected int maxIterations;
+    protected volatile int maxIterations;
 
     /**
      * List of points to be used to estimate a circle. Provided list must have
@@ -211,7 +215,7 @@ public abstract class CircleRobustEstimator {
     }
 
     /**
-     * Indicates if this instance is locked because estimation is being computed
+     * Indicates if this instance is locked because estimation is being computed.
      *
      * @return true if locked, false otherwise.
      */
@@ -729,5 +733,85 @@ public abstract class CircleRobustEstimator {
         point.normalize();
 
         return c.getDistance(point);
+    }
+
+    /**
+     * Listener shared by all the robust estimator implementations (RANSAC, LMedS, MSAC, PROSAC and PROMedS).
+     * Implementations only need to override the thresholds and quality scores they require.
+     */
+    class RobustListener implements PROMedSRobustEstimatorListener<Circle>,
+            MSACRobustEstimatorListener<Circle> {
+
+        @Override
+        public int getTotalSamples() {
+            return points.size();
+        }
+
+        @Override
+        public int getSubsetSize() {
+            return MINIMUM_SIZE;
+        }
+
+        @Override
+        public void estimatePreliminarSolutions(final int[] samplesIndices, final List<Circle> solutions) {
+            final var point1 = points.get(samplesIndices[0]);
+            final var point2 = points.get(samplesIndices[1]);
+            final var point3 = points.get(samplesIndices[2]);
+
+            try {
+                final var circle = new Circle(point1, point2, point3);
+                solutions.add(circle);
+            } catch (final ColinearPointsException e) {
+                // if points are coincident, no solution is added
+            }
+        }
+
+        @Override
+        public double computeResidual(final Circle currentEstimation, final int i) {
+            return residual(currentEstimation, points.get(i));
+        }
+
+        @Override
+        public boolean isReady() {
+            return CircleRobustEstimator.this.isReady();
+        }
+
+        @Override
+        public void onEstimateStart(final RobustEstimator<Circle> estimator) {
+            if (listener != null) {
+                listener.onEstimateStart(CircleRobustEstimator.this);
+            }
+        }
+
+        @Override
+        public void onEstimateEnd(final RobustEstimator<Circle> estimator) {
+            if (listener != null) {
+                listener.onEstimateEnd(CircleRobustEstimator.this);
+            }
+        }
+
+        @Override
+        public void onEstimateNextIteration(final RobustEstimator<Circle> estimator, final int iteration) {
+            if (listener != null) {
+                listener.onEstimateNextIteration(CircleRobustEstimator.this, iteration);
+            }
+        }
+
+        @Override
+        public void onEstimateProgressChange(final RobustEstimator<Circle> estimator, final float progress) {
+            if (listener != null) {
+                listener.onEstimateProgressChange(CircleRobustEstimator.this, progress);
+            }
+        }
+
+        @Override
+        public double getThreshold() {
+            return 0.0;
+        }
+
+        @Override
+        public double[] getQualityScores() {
+            return null;
+        }
     }
 }

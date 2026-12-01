@@ -25,14 +25,14 @@ public interface AffineTransformation3DRobustEstimatorListener {
      *
      * @param estimator reference to robust estimator.
      */
-    void onEstimateStart(final AffineTransformation3DRobustEstimator estimator);
+    void onEstimateStart(AffineTransformation3DRobustEstimator estimator);
 
     /**
      * Called when estimation ends.
      *
      * @param estimator reference to robust estimator.
      */
-    void onEstimateEnd(final AffineTransformation3DRobustEstimator estimator);
+    void onEstimateEnd(AffineTransformation3DRobustEstimator estimator);
 
     /**
      * Called when estimator iterates to refine a possible solution.
@@ -41,7 +41,7 @@ public interface AffineTransformation3DRobustEstimatorListener {
      * @param iteration current iteration.
      */
     void onEstimateNextIteration(
-            final AffineTransformation3DRobustEstimator estimator, final int iteration);
+            AffineTransformation3DRobustEstimator estimator, int iteration);
 
     /**
      * Called when estimation progress changes significantly.
@@ -51,5 +51,5 @@ public interface AffineTransformation3DRobustEstimatorListener {
      *                  and 1.0.
      */
     void onEstimateProgressChange(
-            final AffineTransformation3DRobustEstimator estimator, final float progress);
+            AffineTransformation3DRobustEstimator estimator, float progress);
 }

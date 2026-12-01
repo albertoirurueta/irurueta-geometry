@@ -365,7 +365,7 @@ public abstract class BaseConic implements Serializable {
     }
 
     /**
-     * Normalizes the Conic params using its norm
+     * Normalizes the Conic params using its norm.
      */
     public void normalize() {
         if (!normalized) {

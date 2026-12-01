@@ -54,7 +54,7 @@ public abstract class Transformation2D {
      * @param inputPoint  point to be transformed.
      * @param outputPoint instance where transformed point data will be stored.
      */
-    public abstract void transform(final Point2D inputPoint, final Point2D outputPoint);
+    public abstract void transform(Point2D inputPoint, Point2D outputPoint);
 
     /**
      * Transforms provided list of points using this transformation and returns
@@ -82,7 +82,7 @@ public abstract class Transformation2D {
 
         outputPoints.clear();
         for (final var point : inputPoints) {
-            outputPoints.add(Transformation2D.this.transformAndReturnNew(point));
+            outputPoints.add(transformAndReturnNew(point));
         }
     }
 
@@ -139,7 +139,7 @@ public abstract class Transformation2D {
      * @throws AlgebraException            raised if transform cannot be computed because of
      *                                     numerical instabilities.
      */
-    public abstract void transform(final Conic inputConic, final Conic outputConic) throws NonSymmetricMatrixException,
+    public abstract void transform(Conic inputConic, Conic outputConic) throws NonSymmetricMatrixException,
             AlgebraException;
 
     /**
@@ -184,7 +184,7 @@ public abstract class Transformation2D {
      * @throws AlgebraException            Raised if transform cannot be computed because
      *                                     of numerical instabilities.
      */
-    public abstract void transform(final DualConic inputDualConic, final DualConic outputDualConic)
+    public abstract void transform(DualConic inputDualConic, DualConic outputDualConic)
             throws NonSymmetricMatrixException, AlgebraException;
 
     /**
@@ -221,7 +221,7 @@ public abstract class Transformation2D {
      * @throws AlgebraException Raised if transform cannot be computed because
      *                          of numerical instabilities.
      */
-    public abstract void transform(final Line2D inputLine, final Line2D outputLine) throws AlgebraException;
+    public abstract void transform(Line2D inputLine, Line2D outputLine) throws AlgebraException;
 
     /**
      * Transforms provided list of lines using this transformation and returns
@@ -252,7 +252,7 @@ public abstract class Transformation2D {
     public void transformLines(final List<Line2D> inputLines, final List<Line2D> outputLines) throws AlgebraException {
         outputLines.clear();
         for (final var line : inputLines) {
-            outputLines.add(Transformation2D.this.transformAndReturnNew(line));
+            outputLines.add(transformAndReturnNew(line));
         }
     }
 
@@ -322,9 +322,9 @@ public abstract class Transformation2D {
      * @return transformed triangle.
      */
     public Triangle2D transformAndReturnNew(final Triangle2D inputTriangle) {
-        final var vertex1 = Transformation2D.this.transformAndReturnNew(inputTriangle.getVertex1());
-        final var vertex2 = Transformation2D.this.transformAndReturnNew(inputTriangle.getVertex2());
-        final var vertex3 = Transformation2D.this.transformAndReturnNew(inputTriangle.getVertex3());
+        final var vertex1 = transformAndReturnNew(inputTriangle.getVertex1());
+        final var vertex2 = transformAndReturnNew(inputTriangle.getVertex2());
+        final var vertex3 = transformAndReturnNew(inputTriangle.getVertex3());
         return new Triangle2D(vertex1, vertex2, vertex3);
     }
 
@@ -368,5 +368,5 @@ public abstract class Transformation2D {
      * @throws IllegalArgumentException Raised if provided instance is not a 3x3
      *                                  matrix.
      */
-    public abstract void asMatrix(final Matrix m);
+    public abstract void asMatrix(Matrix m);
 }

@@ -47,7 +47,7 @@ public abstract class Camera {
      * @param inputPoint 3D point to be projected.
      * @param result     Instance where 2D projected point result is stored.
      */
-    public abstract void project(final Point3D inputPoint, final Point2D result);
+    public abstract void project(Point3D inputPoint, Point2D result);
 
     /**
      * Projects 3D points into 2D points in a retinal plane.
@@ -103,7 +103,7 @@ public abstract class Camera {
      * @param result Instance where computed back-projected 3D plane data is
      *               stored.
      */
-    public abstract void backProject(final Line2D line, final Plane result);
+    public abstract void backProject(Line2D line, Plane result);
 
     /**
      * Back-projects provided 2D lines into their corresponding 3D planes.
@@ -171,7 +171,7 @@ public abstract class Camera {
      * @throws CameraException thrown if 2D point cannot be back-projected
      *                         because camera is degenerate.
      */
-    public abstract void backProject(final Point2D point, final Point3D result) throws CameraException;
+    public abstract void backProject(Point2D point, Point3D result) throws CameraException;
 
     /**
      * Back-projects provided 2D points into their corresponding 3D points.
@@ -226,7 +226,7 @@ public abstract class Camera {
      * @param result Instance where data of back-projected 3D quadric will be
      *               stored.
      */
-    public abstract void backProject(final Conic conic, final Quadric result);
+    public abstract void backProject(Conic conic, Quadric result);
 
     /**
      * Projects a 3D dual quadric into a 2D dual conic.
@@ -248,7 +248,7 @@ public abstract class Camera {
      * @param result      Instance where data of projected 2D dual conic will be
      *                    stored.
      */
-    public abstract void project(final DualQuadric dualQuadric, final DualConic result);
+    public abstract void project(DualQuadric dualQuadric, DualConic result);
 
     /**
      * Projects a 3D quadric into a 2D conic.

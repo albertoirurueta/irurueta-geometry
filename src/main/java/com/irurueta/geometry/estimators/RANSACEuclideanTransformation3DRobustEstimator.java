@@ -15,16 +15,12 @@
  */
 package com.irurueta.geometry.estimators;
 
-import com.irurueta.geometry.CoordinatesType;
 import com.irurueta.geometry.EuclideanTransformation3D;
 import com.irurueta.geometry.Point3D;
 import com.irurueta.numerical.robust.RANSACRobustEstimator;
-import com.irurueta.numerical.robust.RANSACRobustEstimatorListener;
-import com.irurueta.numerical.robust.RobustEstimator;
 import com.irurueta.numerical.robust.RobustEstimatorException;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
 
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -328,99 +324,13 @@ public class RANSACEuclideanTransformation3DRobustEstimator extends EuclideanTra
             throw new NotReadyException();
         }
 
-        final var innerEstimator = new RANSACRobustEstimator<>(
-                new RANSACRobustEstimatorListener<EuclideanTransformation3D>() {
+        final var innerEstimator = new RANSACRobustEstimator<>(new RobustListener() {
 
-                    // point to be reused when computing residuals
-                    private final Point3D testPoint = Point3D.create(CoordinatesType.HOMOGENEOUS_COORDINATES);
-
-                    private final EuclideanTransformation3DEstimator nonRobustEstimator =
-                            new EuclideanTransformation3DEstimator(isWeakMinimumSizeAllowed());
-
-                    private final List<Point3D> subsetInputPoints = new ArrayList<>();
-                    private final List<Point3D> subsetOutputPoints = new ArrayList<>();
-
-                    @Override
-                    public double getThreshold() {
-                        return threshold;
-                    }
-
-                    @Override
-                    public int getTotalSamples() {
-                        return inputPoints.size();
-                    }
-
-                    @Override
-                    public int getSubsetSize() {
-                        return nonRobustEstimator.getMinimumPoints();
-                    }
-
-                    @Override
-                    public void estimatePreliminarSolutions(
-                            final int[] samplesIndices, final List<EuclideanTransformation3D> solutions) {
-                        subsetInputPoints.clear();
-                        subsetOutputPoints.clear();
-                        for (final var samplesIndex : samplesIndices) {
-                            subsetInputPoints.add(inputPoints.get(samplesIndex));
-                            subsetOutputPoints.add(outputPoints.get(samplesIndex));
-                        }
-
-                        try {
-                            nonRobustEstimator.setPoints(subsetInputPoints, subsetOutputPoints);
-                            solutions.add(nonRobustEstimator.estimate());
-                        } catch (final Exception e) {
-                            // if points are coincident, no solution is added
-                        }
-                    }
-
-                    @Override
-                    public double computeResidual(final EuclideanTransformation3D currentEstimation, final int i) {
-                        final var inputPoint = inputPoints.get(i);
-                        final var outputPoint = outputPoints.get(i);
-
-                        // transform input point and store result in mTestPoint
-                        currentEstimation.transform(inputPoint, testPoint);
-
-                        return outputPoint.distanceTo(testPoint);
-                    }
-
-                    @Override
-                    public boolean isReady() {
-                        return RANSACEuclideanTransformation3DRobustEstimator.this.isReady();
-                    }
-
-                    @Override
-                    public void onEstimateStart(final RobustEstimator<EuclideanTransformation3D> estimator) {
-                        if (listener != null) {
-                            listener.onEstimateStart(RANSACEuclideanTransformation3DRobustEstimator.this);
-                        }
-                    }
-
-                    @Override
-                    public void onEstimateEnd(final RobustEstimator<EuclideanTransformation3D> estimator) {
-                        if (listener != null) {
-                            listener.onEstimateEnd(RANSACEuclideanTransformation3DRobustEstimator.this);
-                        }
-                    }
-
-                    @Override
-                    public void onEstimateNextIteration(
-                            final RobustEstimator<EuclideanTransformation3D> estimator, final int iteration) {
-                        if (listener != null) {
-                            listener.onEstimateNextIteration(
-                                    RANSACEuclideanTransformation3DRobustEstimator.this, iteration);
-                        }
-                    }
-
-                    @Override
-                    public void onEstimateProgressChange(
-                            final RobustEstimator<EuclideanTransformation3D> estimator, final float progress) {
-                        if (listener != null) {
-                            listener.onEstimateProgressChange(
-                                    RANSACEuclideanTransformation3DRobustEstimator.this, progress);
-                        }
-                    }
-                });
+            @Override
+            public double getThreshold() {
+                return threshold;
+            }
+        });
 
         try {
             locked = true;

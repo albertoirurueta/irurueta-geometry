@@ -19,8 +19,6 @@ import com.irurueta.geometry.CoincidentPlanesException;
 import com.irurueta.geometry.DualQuadric;
 import com.irurueta.geometry.Plane;
 import com.irurueta.numerical.robust.LMedSRobustEstimator;
-import com.irurueta.numerical.robust.LMedSRobustEstimatorListener;
-import com.irurueta.numerical.robust.RobustEstimator;
 import com.irurueta.numerical.robust.RobustEstimatorException;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
 
@@ -199,17 +197,7 @@ public class LMedSDualQuadricRobustEstimator extends DualQuadricRobustEstimator 
             throw new NotReadyException();
         }
 
-        final var innerEstimator = new LMedSRobustEstimator<>(new LMedSRobustEstimatorListener<DualQuadric>() {
-
-            @Override
-            public int getTotalSamples() {
-                return planes.size();
-            }
-
-            @Override
-            public int getSubsetSize() {
-                return DualQuadricRobustEstimator.MINIMUM_SIZE;
-            }
+        final var innerEstimator = new LMedSRobustEstimator<>(new RobustListener() {
 
             @Override
             public void estimatePreliminarSolutions(final int[] samplesIndices, final List<DualQuadric> solutions) {
@@ -222,51 +210,13 @@ public class LMedSDualQuadricRobustEstimator extends DualQuadricRobustEstimator 
                 final var plane7 = planes.get(samplesIndices[6]);
                 final var plane8 = planes.get(samplesIndices[7]);
                 final var plane9 = planes.get(samplesIndices[8]);
-
+            
                 try {
                     final DualQuadric dualQuadric = new DualQuadric(plane1, plane2, plane3, plane4, plane5, plane6,
                             plane7, plane8, plane9);
                     solutions.add(dualQuadric);
                 } catch (final CoincidentPlanesException e) {
                     // if points are coincident, no solution is added
-                }
-            }
-
-            @Override
-            public double computeResidual(final DualQuadric currentEstimation, final int i) {
-                return residual(currentEstimation, planes.get(i));
-            }
-
-            @Override
-            public boolean isReady() {
-                return LMedSDualQuadricRobustEstimator.this.isReady();
-            }
-
-            @Override
-            public void onEstimateStart(final RobustEstimator<DualQuadric> estimator) {
-                if (listener != null) {
-                    listener.onEstimateStart(LMedSDualQuadricRobustEstimator.this);
-                }
-            }
-
-            @Override
-            public void onEstimateEnd(final RobustEstimator<DualQuadric> estimator) {
-                if (listener != null) {
-                    listener.onEstimateEnd(LMedSDualQuadricRobustEstimator.this);
-                }
-            }
-
-            @Override
-            public void onEstimateNextIteration(final RobustEstimator<DualQuadric> estimator, final int iteration) {
-                if (listener != null) {
-                    listener.onEstimateNextIteration(LMedSDualQuadricRobustEstimator.this, iteration);
-                }
-            }
-
-            @Override
-            public void onEstimateProgressChange(final RobustEstimator<DualQuadric> estimator, final float progress) {
-                if (listener != null) {
-                    listener.onEstimateProgressChange(LMedSDualQuadricRobustEstimator.this, progress);
                 }
             }
         });

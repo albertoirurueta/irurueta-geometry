@@ -20,6 +20,7 @@ import com.irurueta.geometry.PinholeCamera;
 import com.irurueta.geometry.Plane;
 import com.irurueta.geometry.refiners.DecomposedLinePlaneCorrespondencePinholeCameraRefiner;
 import com.irurueta.geometry.refiners.NonDecomposedLinePlaneCorrespondencePinholeCameraRefiner;
+import com.irurueta.geometry.refiners.RefinerException;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
 
 import java.util.List;
@@ -607,7 +608,7 @@ public abstract class LinePlaneCorrespondencePinholeCameraRobustEstimator extend
 
                 return improved ? result : pinholeCamera;
 
-            } catch (final Exception e) {
+            } catch (final LockedException | NotReadyException ignore) {
                 return pinholeCamera;
             }
         } else {
@@ -657,7 +658,7 @@ public abstract class LinePlaneCorrespondencePinholeCameraRobustEstimator extend
                 }
 
                 return improved ? result : pinholeCamera;
-            } catch (final Exception e) {
+            } catch (final LockedException | NotReadyException | RefinerException ignore) {
                 // refinement failed, so we return input value
                 return pinholeCamera;
             }

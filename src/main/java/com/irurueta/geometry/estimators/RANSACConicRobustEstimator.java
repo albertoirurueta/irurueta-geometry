@@ -15,12 +15,9 @@
  */
 package com.irurueta.geometry.estimators;
 
-import com.irurueta.geometry.CoincidentPointsException;
 import com.irurueta.geometry.Conic;
 import com.irurueta.geometry.Point2D;
 import com.irurueta.numerical.robust.RANSACRobustEstimator;
-import com.irurueta.numerical.robust.RANSACRobustEstimatorListener;
-import com.irurueta.numerical.robust.RobustEstimator;
 import com.irurueta.numerical.robust.RobustEstimatorException;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
 
@@ -162,77 +159,13 @@ public class RANSACConicRobustEstimator extends ConicRobustEstimator {
             throw new NotReadyException();
         }
 
-        final var innerEstimator = new RANSACRobustEstimator<>(new RANSACRobustEstimatorListener<Conic>() {
+        final var innerEstimator = new RANSACRobustEstimator<>(new RobustListener() {
 
-                    @Override
-                    public double getThreshold() {
-                        return threshold;
-                    }
-
-                    @Override
-                    public int getTotalSamples() {
-                        return points.size();
-                    }
-
-                    @Override
-                    public int getSubsetSize() {
-                        return ConicRobustEstimator.MINIMUM_SIZE;
-                    }
-
-                    @Override
-                    public void estimatePreliminarSolutions(final int[] samplesIndices, final List<Conic> solutions) {
-                        final var point1 = points.get(samplesIndices[0]);
-                        final var point2 = points.get(samplesIndices[1]);
-                        final var point3 = points.get(samplesIndices[2]);
-                        final var point4 = points.get(samplesIndices[3]);
-                        final var point5 = points.get(samplesIndices[4]);
-
-                        try {
-                            final var conic = new Conic(point1, point2, point3, point4, point5);
-                            solutions.add(conic);
-                        } catch (final CoincidentPointsException e) {
-                            // if points are coincident, no solution is added
-                        }
-                    }
-
-                    @Override
-                    public double computeResidual(final Conic currentEstimation, final int i) {
-                        return residual(currentEstimation, points.get(i));
-                    }
-
-                    @Override
-                    public boolean isReady() {
-                        return RANSACConicRobustEstimator.this.isReady();
-                    }
-
-                    @Override
-                    public void onEstimateStart(final RobustEstimator<Conic> estimator) {
-                        if (listener != null) {
-                            listener.onEstimateStart(RANSACConicRobustEstimator.this);
-                        }
-                    }
-
-                    @Override
-                    public void onEstimateEnd(final RobustEstimator<Conic> estimator) {
-                        if (listener != null) {
-                            listener.onEstimateEnd(RANSACConicRobustEstimator.this);
-                        }
-                    }
-
-                    @Override
-                    public void onEstimateNextIteration(final RobustEstimator<Conic> estimator, final int iteration) {
-                        if (listener != null) {
-                            listener.onEstimateNextIteration(RANSACConicRobustEstimator.this, iteration);
-                        }
-                    }
-
-                    @Override
-                    public void onEstimateProgressChange(final RobustEstimator<Conic> estimator, final float progress) {
-                        if (listener != null) {
-                            listener.onEstimateProgressChange(RANSACConicRobustEstimator.this, progress);
-                        }
-                    }
-                });
+            @Override
+            public double getThreshold() {
+                return threshold;
+            }
+        });
 
         try {
             locked = true;

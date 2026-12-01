@@ -17,7 +17,6 @@ package com.irurueta.geometry;
 
 import com.irurueta.algebra.ArrayUtils;
 import com.irurueta.algebra.Matrix;
-import com.irurueta.algebra.Utils;
 import com.irurueta.algebra.WrongSizeException;
 import com.irurueta.geometry.estimators.EuclideanTransformation3DEstimator;
 import com.irurueta.geometry.estimators.LockedException;
@@ -462,24 +461,7 @@ public class EuclideanTransformation3D extends Transformation3D implements Seria
 
         final var q = inputQuadric.asMatrix();
         final var invT = inverseAndReturnNew().asMatrix();
-        // normalize transformation matrix invT to increase accuracy
-        var norm = Utils.normF(invT);
-        invT.multiplyByScalar(1.0 / norm);
-
-        final var m = invT.transposeAndReturnNew();
-        try {
-            m.multiply(q);
-            m.multiply(invT);
-        } catch (final WrongSizeException ignore) {
-            // never happens
-        }
-
-        // normalize resulting m matrix to increase accuracy so that it can be
-        // considered symmetric
-        norm = Utils.normF(m);
-        m.multiplyByScalar(1.0 / norm);
-
-        outputQuadric.setParameters(m);
+        outputQuadric.setParameters(TransformationMatrixHelper.transformQuadricMatrix(q, invT));
     }
 
     /**
@@ -506,25 +488,7 @@ public class EuclideanTransformation3D extends Transformation3D implements Seria
         inputDualQuadric.normalize();
 
         final var dualQ = inputDualQuadric.asMatrix();
-        final var t = asMatrix();
-        // normalize transformation matrix T to increase accuracy
-        var norm = Utils.normF(t);
-        t.multiplyByScalar(1.0 / norm);
-
-        final var transT = t.transposeAndReturnNew();
-        try {
-            t.multiply(dualQ);
-            t.multiply(transT);
-        } catch (final WrongSizeException ignore) {
-            // never happens
-        }
-
-        // normalize resulting m matrix to increase accuracy so that it can be
-        // considered symmetric
-        norm = Utils.normF(t);
-        t.multiplyByScalar(1.0 / norm);
-
-        outputDualQuadric.setParameters(t);
+        outputDualQuadric.setParameters(TransformationMatrixHelper.transformDualQuadricMatrix(asMatrix(), dualQ, true));
     }
 
     /**
@@ -546,20 +510,7 @@ public class EuclideanTransformation3D extends Transformation3D implements Seria
         inputPlane.normalize();
 
         final var invT = inverseAndReturnNew().asMatrix();
-        final var plane = Matrix.newFromArray(inputPlane.asArray());
-
-        // normalize transformation matrix T to increase accuracy
-        final var norm = Utils.normF(invT);
-        invT.multiplyByScalar(1.0 / norm);
-
-        invT.transpose();
-        try {
-            invT.multiply(plane);
-        } catch (final WrongSizeException ignore) {
-            // never happens
-        }
-
-        outputPlane.setParameters(invT.getBuffer());
+        outputPlane.setParameters(TransformationMatrixHelper.transformHyperplane(invT, inputPlane.asArray(), true));
     }
 
     /**

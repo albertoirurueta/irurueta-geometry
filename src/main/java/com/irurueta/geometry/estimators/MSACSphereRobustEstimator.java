@@ -15,12 +15,9 @@
  */
 package com.irurueta.geometry.estimators;
 
-import com.irurueta.geometry.CoplanarPointsException;
 import com.irurueta.geometry.Point3D;
 import com.irurueta.geometry.Sphere;
 import com.irurueta.numerical.robust.MSACRobustEstimator;
-import com.irurueta.numerical.robust.MSACRobustEstimatorListener;
-import com.irurueta.numerical.robust.RobustEstimator;
 import com.irurueta.numerical.robust.RobustEstimatorException;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
 
@@ -87,7 +84,7 @@ public class MSACSphereRobustEstimator extends SphereRobustEstimator {
 
 
     /**
-     * Constructor
+     * Constructor.
      *
      * @param listener listener to be notified of events such as when estimation
      *                 starts, ends or its progress significantly changes.
@@ -158,74 +155,11 @@ public class MSACSphereRobustEstimator extends SphereRobustEstimator {
             throw new NotReadyException();
         }
 
-        final var innerEstimator = new MSACRobustEstimator<>(new MSACRobustEstimatorListener<Sphere>() {
+        final var innerEstimator = new MSACRobustEstimator<>(new RobustListener() {
 
             @Override
             public double getThreshold() {
                 return threshold;
-            }
-
-            @Override
-            public int getTotalSamples() {
-                return points.size();
-            }
-
-            @Override
-            public int getSubsetSize() {
-                return SphereRobustEstimator.MINIMUM_SIZE;
-            }
-
-            @Override
-            public void estimatePreliminarSolutions(final int[] samplesIndices, final List<Sphere> solutions) {
-                final var point1 = points.get(samplesIndices[0]);
-                final var point2 = points.get(samplesIndices[1]);
-                final var point3 = points.get(samplesIndices[2]);
-                final var point4 = points.get(samplesIndices[3]);
-
-                try {
-                    final var sphere = new Sphere(point1, point2, point3, point4);
-                    solutions.add(sphere);
-                } catch (final CoplanarPointsException e) {
-                    // if points are coincident, no solution is added
-                }
-            }
-
-            @Override
-            public double computeResidual(final Sphere currentEstimation, final int i) {
-                return residual(currentEstimation, points.get(i));
-            }
-
-            @Override
-            public boolean isReady() {
-                return MSACSphereRobustEstimator.this.isReady();
-            }
-
-            @Override
-            public void onEstimateStart(final RobustEstimator<Sphere> estimator) {
-                if (listener != null) {
-                    listener.onEstimateStart(MSACSphereRobustEstimator.this);
-                }
-            }
-
-            @Override
-            public void onEstimateEnd(final RobustEstimator<Sphere> estimator) {
-                if (listener != null) {
-                    listener.onEstimateEnd(MSACSphereRobustEstimator.this);
-                }
-            }
-
-            @Override
-            public void onEstimateNextIteration(final RobustEstimator<Sphere> estimator, final int iteration) {
-                if (listener != null) {
-                    listener.onEstimateNextIteration(MSACSphereRobustEstimator.this, iteration);
-                }
-            }
-
-            @Override
-            public void onEstimateProgressChange(final RobustEstimator<Sphere> estimator, final float progress) {
-                if (listener != null) {
-                    listener.onEstimateProgressChange(MSACSphereRobustEstimator.this, progress);
-                }
             }
         });
 

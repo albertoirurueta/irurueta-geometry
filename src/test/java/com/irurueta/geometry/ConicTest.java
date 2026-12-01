@@ -794,6 +794,14 @@ class ConicTest {
         conic.setParameters(a, b, c, d, e, f);
         assertEquals(ConicType.CIRCLE_CONIC_TYPE, conic.getConicType());
 
+        // near-circle conic (within tolerance)
+        conic.setParameters(3.0, 1e-14, 3.0 + 1e-14, d, e, f);
+        assertEquals(ConicType.CIRCLE_CONIC_TYPE, conic.getConicType());
+
+        // clearly not a circle
+        conic.setParameters(3.0, 0.0, 3.1, d, e, f);
+        assertEquals(ConicType.ELLIPSE_CONIC_TYPE, conic.getConicType());
+
         // passing a circle conic
         a = 2.0;
         b = 1.0;

@@ -15,9 +15,15 @@
  */
 package com.irurueta.geometry.estimators;
 
+import com.irurueta.algebra.AlgebraException;
+import com.irurueta.geometry.CoincidentPlanesException;
 import com.irurueta.geometry.Plane;
 import com.irurueta.geometry.ProjectiveTransformation3D;
 import com.irurueta.geometry.refiners.PlaneCorrespondenceProjectiveTransformation3DRefiner;
+import com.irurueta.geometry.refiners.RefinerException;
+import com.irurueta.numerical.robust.MSACRobustEstimatorListener;
+import com.irurueta.numerical.robust.PROMedSRobustEstimatorListener;
+import com.irurueta.numerical.robust.RobustEstimator;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
 
 import java.util.List;
@@ -628,12 +634,129 @@ public abstract class PlaneCorrespondenceProjectiveTransformation3DRobustEstimat
                 }
 
                 return improved ? result : transformation;
-            } catch (final Exception e) {
+            } catch (final LockedException | NotReadyException | RefinerException ignore) {
                 // refinement failed, so we return input value
                 return transformation;
             }
         } else {
             return transformation;
+        }
+    }
+
+    /**
+     * Listener shared by all the robust estimator implementations (RANSAC, LMedS, MSAC, PROSAC and PROMedS).
+     * Implementations only need to override the thresholds and quality scores they require.
+     */
+    class RobustListener implements PROMedSRobustEstimatorListener<ProjectiveTransformation3D>,
+            MSACRobustEstimatorListener<ProjectiveTransformation3D> {
+
+        /**
+         * Plane to be reused when computing residuals.
+         */
+        private final Plane testPlane = new Plane();
+
+        @Override
+        public int getTotalSamples() {
+            return inputPlanes.size();
+        }
+
+        @Override
+        public int getSubsetSize() {
+            return MINIMUM_SIZE;
+        }
+
+        @Override
+        public void estimatePreliminarSolutions(
+                final int[] samplesIndices, final List<ProjectiveTransformation3D> solutions) {
+            final var inputPlane1 = inputPlanes.get(samplesIndices[0]);
+            final var inputPlane2 = inputPlanes.get(samplesIndices[1]);
+            final var inputPlane3 = inputPlanes.get(samplesIndices[2]);
+            final var inputPlane4 = inputPlanes.get(samplesIndices[3]);
+            final var inputPlane5 = inputPlanes.get(samplesIndices[4]);
+
+            final var outputPlane1 = outputPlanes.get(samplesIndices[0]);
+            final var outputPlane2 = outputPlanes.get(samplesIndices[1]);
+            final var outputPlane3 = outputPlanes.get(samplesIndices[2]);
+            final var outputPlane4 = outputPlanes.get(samplesIndices[3]);
+            final var outputPlane5 = outputPlanes.get(samplesIndices[4]);
+
+            try {
+                final var transformation = new ProjectiveTransformation3D(inputPlane1,
+                        inputPlane2, inputPlane3, inputPlane4, inputPlane5, outputPlane1, outputPlane2,
+                        outputPlane3, outputPlane4, outputPlane5);
+                solutions.add(transformation);
+            } catch (final CoincidentPlanesException e) {
+                // if lines are coincident, no solution is added
+            }
+        }
+
+        @Override
+        public double computeResidual(final ProjectiveTransformation3D currentEstimation, final int i) {
+            final var inputPlane = inputPlanes.get(i);
+            final var outputPlane = outputPlanes.get(i);
+
+            // transform input plane and store result in mTestPlane
+            try {
+                currentEstimation.transform(inputPlane, testPlane);
+
+                return getResidual(outputPlane, testPlane);
+            } catch (final AlgebraException e) {
+                // this happens when internal matrix of affine transformation
+                // cannot be reverse (i.e. transformation is not well-defined,
+                // numerical instabilities, etc.)
+                return Double.MAX_VALUE;
+            }
+        }
+
+        @Override
+        public boolean isReady() {
+            return PlaneCorrespondenceProjectiveTransformation3DRobustEstimator.this.isReady();
+        }
+
+        @Override
+        public void onEstimateStart(final RobustEstimator<ProjectiveTransformation3D> estimator) {
+            if (listener != null) {
+                listener.onEstimateStart(
+                        PlaneCorrespondenceProjectiveTransformation3DRobustEstimator.this);
+            }
+        }
+
+        @Override
+        public void onEstimateEnd(final RobustEstimator<ProjectiveTransformation3D> estimator) {
+            if (listener != null) {
+                listener.onEstimateEnd(
+                        PlaneCorrespondenceProjectiveTransformation3DRobustEstimator.this);
+            }
+        }
+
+        @Override
+        public void onEstimateNextIteration(
+                final RobustEstimator<ProjectiveTransformation3D> estimator, final int iteration) {
+            if (listener != null) {
+                listener.onEstimateNextIteration(
+                        PlaneCorrespondenceProjectiveTransformation3DRobustEstimator.this,
+                        iteration);
+            }
+        }
+
+        @Override
+        public void onEstimateProgressChange(
+                final RobustEstimator<ProjectiveTransformation3D> estimator, final float progress) {
+            if (listener != null) {
+                listener.onEstimateProgressChange(
+                        PlaneCorrespondenceProjectiveTransformation3DRobustEstimator.this,
+                        progress);
+            }
+        }
+
+        @Override
+        public double getThreshold() {
+            return 0.0;
+        }
+
+        @Override
+        public double[] getQualityScores() {
+            return null;
         }
     }
 }

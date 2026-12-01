@@ -41,11 +41,6 @@ public abstract class Accuracy implements Serializable {
     private static final double DEFAULT_STANDARD_DEVIATION_FACTOR = 2.0;
 
     /**
-     * Covariance matrix representing the accuracy of an estimated position.
-     */
-    private Matrix covarianceMatrix;
-
-    /**
      * Standard deviation factor to account for a given accuracy confidence.
      * Typically, a factor of 2.0 will be used, which means that accuracy of a point or
      * measure will be drawn as a geometric figure (either an ellipse in 2D or an
@@ -72,6 +67,11 @@ public abstract class Accuracy implements Serializable {
      * Orthonormal matrix representing a rotation after decomposing covariance matrix.
      */
     protected Matrix u;
+
+    /**
+     * Covariance matrix representing the accuracy of an estimated position.
+     */
+    private Matrix covarianceMatrix;
 
     /**
      * Minimum square root of singular value of decomposed covariance matrix. Can be used to

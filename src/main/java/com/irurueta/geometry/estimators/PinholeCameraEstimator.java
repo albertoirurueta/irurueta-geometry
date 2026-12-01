@@ -955,7 +955,7 @@ public abstract class PinholeCameraEstimator {
      * @param pinholeCamera camera to be refined.
      * @return refined camera.
      */
-    protected abstract PinholeCamera attemptRefine(final PinholeCamera pinholeCamera);
+    protected abstract PinholeCamera attemptRefine(PinholeCamera pinholeCamera);
 
     /**
      * Indicates whether obtained solution requires refinement to apply provided

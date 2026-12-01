@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suppressions PUBLIC
+    "-//Checkstyle//DTD SuppressionFilter Configuration 1.2//EN"
+    "https://checkstyle.org/dtds/suppressions_1_2.dtd">
+<suppressions>
+	<!-- Numerical library: numeric literals are mathematical constants/coefficients of the algorithms -->
+	<suppress checks="MagicNumber" files=".*"/>
+
+	<!-- Argument validation messages (IllegalArgumentException) are intentionally repeated literals in the few classes below -->
+	<suppress checks="MultipleStringLiterals" files="[\\/](RotationUtils|KDTree|Quaternion|Rectangle)\.java"/>
+
+	<!-- False positive: equals is implemented while hashCode() is declared abstract in the same class -->
+	<suppress checks="EqualsHashCode" files="[\\/]Point(2D|3D)\.java"/>
+</suppressions>

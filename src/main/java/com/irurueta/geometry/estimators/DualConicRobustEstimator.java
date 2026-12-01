@@ -17,8 +17,12 @@ package com.irurueta.geometry.estimators;
 
 import com.irurueta.algebra.AlgebraException;
 import com.irurueta.algebra.Matrix;
+import com.irurueta.geometry.CoincidentLinesException;
 import com.irurueta.geometry.DualConic;
 import com.irurueta.geometry.Line2D;
+import com.irurueta.numerical.robust.MSACRobustEstimatorListener;
+import com.irurueta.numerical.robust.PROMedSRobustEstimatorListener;
+import com.irurueta.numerical.robust.RobustEstimator;
 import com.irurueta.numerical.robust.RobustEstimatorException;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
 
@@ -102,7 +106,7 @@ public abstract class DualConicRobustEstimator {
      * Amount of progress variation before notifying a progress change during
      * estimation.
      */
-    protected float progressDelta;
+    protected volatile float progressDelta;
 
     /**
      * Amount of confidence expressed as a value between 0.0 and 1.0 (which is
@@ -110,14 +114,14 @@ public abstract class DualConicRobustEstimator {
      * that the estimated result is correct. Usually this value will be close
      * to 1.0, but not exactly 1.0.
      */
-    protected double confidence;
+    protected volatile double confidence;
 
     /**
      * Maximum allowed number of iterations. When the maximum number of
      * iterations is exceeded, result will not be available, however an
      * approximate result will be available for retrieval.
      */
-    protected int maxIterations;
+    protected volatile int maxIterations;
 
     /**
      * List of lines to be used to estimate a dual conic. Provided list must
@@ -225,7 +229,7 @@ public abstract class DualConicRobustEstimator {
     }
 
     /**
-     * Indicates if this instance is locked because estimation is being computed
+     * Indicates if this instance is locked because estimation is being computed.
      *
      * @return true if locked, false otherwise.
      */
@@ -756,6 +760,88 @@ public abstract class DualConicRobustEstimator {
             return Math.abs(locusMatrix.getElementAt(0, 0));
         } catch (final AlgebraException e) {
             return Double.MAX_VALUE;
+        }
+    }
+
+    /**
+     * Listener shared by all the robust estimator implementations (RANSAC, LMedS, MSAC, PROSAC and PROMedS).
+     * Implementations only need to override the thresholds and quality scores they require.
+     */
+    class RobustListener implements PROMedSRobustEstimatorListener<DualConic>,
+            MSACRobustEstimatorListener<DualConic> {
+
+        @Override
+        public int getTotalSamples() {
+            return lines.size();
+        }
+
+        @Override
+        public int getSubsetSize() {
+            return MINIMUM_SIZE;
+        }
+
+        @Override
+        public void estimatePreliminarSolutions(final int[] samplesIndices, final List<DualConic> solutions) {
+            final var line1 = lines.get(samplesIndices[0]);
+            final var line2 = lines.get(samplesIndices[1]);
+            final var line3 = lines.get(samplesIndices[2]);
+            final var line4 = lines.get(samplesIndices[3]);
+            final var line5 = lines.get(samplesIndices[4]);
+
+            try {
+                final var dualConic = new DualConic(line1, line2, line3, line4, line5);
+                solutions.add(dualConic);
+            } catch (final CoincidentLinesException e) {
+                // if points are coincident, no solution is added
+            }
+        }
+
+        @Override
+        public double computeResidual(final DualConic currentEstimation, final int i) {
+            return residual(currentEstimation, lines.get(i));
+        }
+
+        @Override
+        public boolean isReady() {
+            return DualConicRobustEstimator.this.isReady();
+        }
+
+        @Override
+        public void onEstimateStart(final RobustEstimator<DualConic> estimator) {
+            if (listener != null) {
+                listener.onEstimateStart(DualConicRobustEstimator.this);
+            }
+        }
+
+        @Override
+        public void onEstimateEnd(final RobustEstimator<DualConic> estimator) {
+            if (listener != null) {
+                listener.onEstimateEnd(DualConicRobustEstimator.this);
+            }
+        }
+
+        @Override
+        public void onEstimateNextIteration(final RobustEstimator<DualConic> estimator, final int iteration) {
+            if (listener != null) {
+                listener.onEstimateNextIteration(DualConicRobustEstimator.this, iteration);
+            }
+        }
+
+        @Override
+        public void onEstimateProgressChange(final RobustEstimator<DualConic> estimator, final float progress) {
+            if (listener != null) {
+                listener.onEstimateProgressChange(DualConicRobustEstimator.this, progress);
+            }
+        }
+
+        @Override
+        public double getThreshold() {
+            return 0.0;
+        }
+
+        @Override
+        public double[] getQualityScores() {
+            return null;
         }
     }
 }

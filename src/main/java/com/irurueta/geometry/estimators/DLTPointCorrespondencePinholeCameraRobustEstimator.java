@@ -15,10 +15,16 @@
  */
 package com.irurueta.geometry.estimators;
 
+import com.irurueta.geometry.CoordinatesType;
+import com.irurueta.geometry.PinholeCamera;
 import com.irurueta.geometry.Point2D;
 import com.irurueta.geometry.Point3D;
+import com.irurueta.numerical.robust.MSACRobustEstimatorListener;
+import com.irurueta.numerical.robust.PROMedSRobustEstimatorListener;
+import com.irurueta.numerical.robust.RobustEstimator;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -428,5 +434,138 @@ public abstract class DLTPointCorrespondencePinholeCameraRobustEstimator
             final PinholeCameraRobustEstimatorListener listener, final List<Point3D> points3D,
             final List<Point2D> points2D, final double[] qualityScores) {
         return create(listener, points3D, points2D, qualityScores, DEFAULT_ROBUST_METHOD);
+    }
+
+    /**
+     * Listener shared by all the robust estimator implementations (RANSAC, LMedS, MSAC, PROSAC and PROMedS).
+     * Implementations only need to override the thresholds and quality scores they require.
+     */
+    class RobustListener implements PROMedSRobustEstimatorListener<PinholeCamera>,
+            MSACRobustEstimatorListener<PinholeCamera> {
+
+        /**
+         * Point to be reused when computing residuals.
+         */
+        private final Point2D testPoint = Point2D.create(CoordinatesType.HOMOGENEOUS_COORDINATES);
+
+        /**
+         * 3D points for a subset of samples.
+         */
+        private final List<Point3D> subset3D = new ArrayList<>();
+
+        /**
+         * 2D points for a subset of samples.
+         */
+        private final List<Point2D> subset2D = new ArrayList<>();
+
+        /**
+         * Non robust estimator used to estimate solutions for subsets of samples.
+         */
+        private final DLTPointCorrespondencePinholeCameraEstimator nonRobustEstimator;
+
+        /**
+         * Constructor.
+         *
+         * @param nonRobustEstimator non robust estimator used to estimate solutions for subsets of samples.
+         */
+        RobustListener(final DLTPointCorrespondencePinholeCameraEstimator nonRobustEstimator) {
+            this.nonRobustEstimator = nonRobustEstimator;
+        }
+
+        @Override
+        public int getTotalSamples() {
+            return points3D.size();
+        }
+
+        @Override
+        public int getSubsetSize() {
+            return MIN_NUMBER_OF_POINT_CORRESPONDENCES;
+        }
+
+        @Override
+        public void estimatePreliminarSolutions(final int[] samplesIndices, final List<PinholeCamera> solutions) {
+            subset3D.clear();
+            subset3D.add(points3D.get(samplesIndices[0]));
+            subset3D.add(points3D.get(samplesIndices[1]));
+            subset3D.add(points3D.get(samplesIndices[2]));
+            subset3D.add(points3D.get(samplesIndices[3]));
+            subset3D.add(points3D.get(samplesIndices[4]));
+            subset3D.add(points3D.get(samplesIndices[5]));
+
+            subset2D.clear();
+            subset2D.add(points2D.get(samplesIndices[0]));
+            subset2D.add(points2D.get(samplesIndices[1]));
+            subset2D.add(points2D.get(samplesIndices[2]));
+            subset2D.add(points2D.get(samplesIndices[3]));
+            subset2D.add(points2D.get(samplesIndices[4]));
+            subset2D.add(points2D.get(samplesIndices[5]));
+
+            try {
+                nonRobustEstimator.setLists(subset3D, subset2D);
+
+                final var cam = nonRobustEstimator.estimate();
+                solutions.add(cam);
+            } catch (final GeometryEstimatorException ignore) {
+                // if points configuration is degenerate, no solution is added
+            }
+        }
+
+        @Override
+        public double computeResidual(final PinholeCamera currentEstimation, final int i) {
+            // pick i-th points
+            final var point3D = points3D.get(i);
+            final var point2D = points2D.get(i);
+
+            // project point3D into test point
+            currentEstimation.project(point3D, testPoint);
+
+            // compare test point and 2D point
+            return testPoint.distanceTo(point2D);
+        }
+
+        @Override
+        public boolean isReady() {
+            return DLTPointCorrespondencePinholeCameraRobustEstimator.this.isReady();
+        }
+
+        @Override
+        public void onEstimateStart(final RobustEstimator<PinholeCamera> estimator) {
+            if (listener != null) {
+                listener.onEstimateStart(DLTPointCorrespondencePinholeCameraRobustEstimator.this);
+            }
+        }
+
+        @Override
+        public void onEstimateEnd(final RobustEstimator<PinholeCamera> estimator) {
+            if (listener != null) {
+                listener.onEstimateEnd(DLTPointCorrespondencePinholeCameraRobustEstimator.this);
+            }
+        }
+
+        @Override
+        public void onEstimateNextIteration(final RobustEstimator<PinholeCamera> estimator, final int iteration) {
+            if (listener != null) {
+                listener.onEstimateNextIteration(
+                        DLTPointCorrespondencePinholeCameraRobustEstimator.this, iteration);
+            }
+        }
+
+        @Override
+        public void onEstimateProgressChange(final RobustEstimator<PinholeCamera> estimator, final float progress) {
+            if (listener != null) {
+                listener.onEstimateProgressChange(
+                        DLTPointCorrespondencePinholeCameraRobustEstimator.this, progress);
+            }
+        }
+
+        @Override
+        public double getThreshold() {
+            return 0.0;
+        }
+
+        @Override
+        public double[] getQualityScores() {
+            return null;
+        }
     }
 }

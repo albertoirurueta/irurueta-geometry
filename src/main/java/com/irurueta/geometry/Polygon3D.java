@@ -1061,8 +1061,8 @@ public class Polygon3D implements Serializable {
     public static double getAngleBetweenPolygons(
             final List<Point3D> vertices1, final List<Point3D> vertices2, final double threshold)
             throws CoincidentPointsException {
-        return getAngleBetweenOrientations(Polygon3D.orientation(vertices1, threshold),
-                Polygon3D.orientation(vertices2, threshold));
+        return getAngleBetweenOrientations(orientation(vertices1, threshold),
+                orientation(vertices2, threshold));
     }
 
     /**

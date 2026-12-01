@@ -25,14 +25,14 @@ public interface QuadricRobustEstimatorListener {
      *
      * @param estimator reference to robust estimator.
      */
-    void onEstimateStart(final QuadricRobustEstimator estimator);
+    void onEstimateStart(QuadricRobustEstimator estimator);
 
     /**
      * Called when estimation ends.
      *
      * @param estimator reference to robust estimator.
      */
-    void onEstimateEnd(final QuadricRobustEstimator estimator);
+    void onEstimateEnd(QuadricRobustEstimator estimator);
 
     /**
      * Called when estimator iterates to refine a possible solution.
@@ -40,7 +40,7 @@ public interface QuadricRobustEstimatorListener {
      * @param estimator reference to robust estimator.
      * @param iteration current iteration.
      */
-    void onEstimateNextIteration(final QuadricRobustEstimator estimator, final int iteration);
+    void onEstimateNextIteration(QuadricRobustEstimator estimator, int iteration);
 
     /**
      * Called when estimation progress changes significantly.
@@ -49,5 +49,5 @@ public interface QuadricRobustEstimatorListener {
      * @param progress  progress of estimation expressed as a value between 0.0
      *                  and 1.0.
      */
-    void onEstimateProgressChange(final QuadricRobustEstimator estimator, final float progress);
+    void onEstimateProgressChange(QuadricRobustEstimator estimator, float progress);
 }

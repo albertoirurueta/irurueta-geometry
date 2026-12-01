@@ -282,14 +282,7 @@ public class InhomogeneousPoint2D extends Point2D implements Serializable {
      */
     @Override
     public boolean equals(final Object obj) {
-        if (!(obj instanceof Point2D point)) {
-            return false;
-        }
-        if (obj == this) {
-            return true;
-        }
-
-        return equals(point);
+        return obj == this || (obj instanceof Point2D point && equals(point));
     }
 
     /**
@@ -345,7 +338,7 @@ public class InhomogeneousPoint2D extends Point2D implements Serializable {
         final var dX = Math.abs((point.getX() / point.getW()) - x) <= threshold;
         final var dY = Math.abs((point.getY() / point.getW()) - y) <= threshold;
 
-        return (dX && dY);
+        return dX && dY;
     }
 
     /**
@@ -381,7 +374,7 @@ public class InhomogeneousPoint2D extends Point2D implements Serializable {
         final var dX = Math.abs(point.getX() - x) <= threshold;
         final var dY = Math.abs(point.getY() - y) <= threshold;
 
-        return (dX && dY);
+        return dX && dY;
     }
 
     /**
@@ -403,7 +396,7 @@ public class InhomogeneousPoint2D extends Point2D implements Serializable {
      */
     @Override
     public boolean isAtInfinity() {
-        return (Double.isInfinite(x) || Double.isNaN(x) || Double.isInfinite(y) || Double.isNaN(y));
+        return Double.isInfinite(x) || Double.isNaN(x) || Double.isInfinite(y) || Double.isNaN(y);
     }
 
     /**
@@ -439,7 +432,7 @@ public class InhomogeneousPoint2D extends Point2D implements Serializable {
     }
 
     /**
-     * Uses provided array to store the coordinates of this InhomogeneousPoint2D
+     * Uses provided array to store the coordinates of this InhomogeneousPoint2D.
      *
      * @param array Array where coordinates will be stored.
      * @throws IllegalArgumentException Raised if length of array is not 2.

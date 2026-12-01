@@ -26,14 +26,14 @@ public interface PinholeCameraEstimatorListener {
      *
      * @param estimator Reference to pinhole camera estimator.
      */
-    void onEstimateStart(final PinholeCameraEstimator estimator);
+    void onEstimateStart(PinholeCameraEstimator estimator);
 
     /**
      * Called when an estimator ends the camera estimation process.
      *
      * @param estimator Reference to pinhole camera estimator.
      */
-    void onEstimateEnd(final PinholeCameraEstimator estimator);
+    void onEstimateEnd(PinholeCameraEstimator estimator);
 
     /**
      * Called to notify changes in camera estimation progress.
@@ -42,5 +42,5 @@ public interface PinholeCameraEstimatorListener {
      * @param progress  Current percentage of progress expressed as a value
      *                  between 0.0f and 1.0f.
      */
-    void onEstimationProgressChange(final PinholeCameraEstimator estimator, final float progress);
+    void onEstimationProgressChange(PinholeCameraEstimator estimator, float progress);
 }

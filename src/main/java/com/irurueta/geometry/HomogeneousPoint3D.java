@@ -323,7 +323,7 @@ public class HomogeneousPoint3D extends Point3D implements Serializable {
      */
     @Override
     public double getInhomX() {
-        return (x / w);
+        return x / w;
     }
 
     /**
@@ -344,7 +344,7 @@ public class HomogeneousPoint3D extends Point3D implements Serializable {
      */
     @Override
     public double getInhomY() {
-        return (y / w);
+        return y / w;
     }
 
     /**
@@ -365,7 +365,7 @@ public class HomogeneousPoint3D extends Point3D implements Serializable {
      */
     @Override
     public double getInhomZ() {
-        return (z / w);
+        return z / w;
     }
 
     /**
@@ -373,6 +373,7 @@ public class HomogeneousPoint3D extends Point3D implements Serializable {
      *
      * @param inhomZ Z inhomogeneous coordinate.
      */
+    @Override
     public void setInhomZ(final double inhomZ) {
         z = inhomZ * w;
         normalized = false;
@@ -403,14 +404,7 @@ public class HomogeneousPoint3D extends Point3D implements Serializable {
      */
     @Override
     public boolean equals(final Object obj) {
-        if (!(obj instanceof Point3D point)) {
-            return false;
-        }
-        if (obj == this) {
-            return true;
-        }
-
-        return equals(point);
+        return obj == this || (obj instanceof Point3D point && equals(point));
     }
 
     /**
@@ -479,7 +473,7 @@ public class HomogeneousPoint3D extends Point3D implements Serializable {
         final var validZ = Math.abs(z / normThis - point.z / normPoint) <= threshold;
         final var validW = Math.abs(w / normThis - point.w / normPoint) <= threshold;
 
-        return (validX && validY && validZ && validW);
+        return validX && validY && validZ && validW;
     }
 
     /**
@@ -515,7 +509,7 @@ public class HomogeneousPoint3D extends Point3D implements Serializable {
         final var dX = Math.abs(point.getX() - (x / w)) <= threshold;
         final var dY = Math.abs(point.getY() - (y / w)) <= threshold;
         final var dZ = Math.abs(point.getZ() - (z / w)) <= threshold;
-        return (dX && dY && dZ);
+        return dX && dY && dZ;
     }
 
     /**
@@ -556,7 +550,7 @@ public class HomogeneousPoint3D extends Point3D implements Serializable {
             throw new IllegalArgumentException();
         }
 
-        return (Math.abs(w) <= threshold);
+        return Math.abs(w) <= threshold;
     }
 
     /**

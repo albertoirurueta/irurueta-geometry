@@ -130,7 +130,7 @@ public abstract class Point2D implements Serializable, Point<Point2D> {
      * @param array Array where coordinates will be stored.
      * @throws IllegalArgumentException Raised if length of array is not valid.
      */
-    public abstract void asArray(final double[] array);
+    public abstract void asArray(double[] array);
 
     /**
      * Sets the coordinates of a 2d point using an array containing its
@@ -140,7 +140,7 @@ public abstract class Point2D implements Serializable, Point<Point2D> {
      * @throws IllegalArgumentException Raised if provided array does not have
      *                                  a valid size.
      */
-    public abstract void setCoordinates(final double[] v);
+    public abstract void setCoordinates(double[] v);
 
     /**
      * Sets coordinates of this instance using the coordinates of provided 2D
@@ -148,7 +148,7 @@ public abstract class Point2D implements Serializable, Point<Point2D> {
      *
      * @param point Input point.
      */
-    public abstract void setCoordinates(final Point2D point);
+    public abstract void setCoordinates(Point2D point);
 
     /**
      * Returns X homogeneous coordinate of this 2d point.
@@ -179,7 +179,7 @@ public abstract class Point2D implements Serializable, Point<Point2D> {
      * @param homY y homogeneous coordinate.
      * @param homW w homogeneous coordinate.
      */
-    public abstract void setHomogeneousCoordinates(final double homX, final double homY, final double homW);
+    public abstract void setHomogeneousCoordinates(double homX, double homY, double homW);
 
     /**
      * Returns X inhomogeneous coordinate of this 2d point.
@@ -193,7 +193,7 @@ public abstract class Point2D implements Serializable, Point<Point2D> {
      *
      * @param inhomX X inhomogeneous coordinate.
      */
-    public abstract void setInhomX(final double inhomX);
+    public abstract void setInhomX(double inhomX);
 
     /**
      * Returns Y inhomogeneous coordinate of this 2d point.
@@ -207,7 +207,7 @@ public abstract class Point2D implements Serializable, Point<Point2D> {
      *
      * @param inhomY Y inhomogeneous coordinate.
      */
-    public abstract void setInhomY(final double inhomY);
+    public abstract void setInhomY(double inhomY);
 
     /**
      * Sets coordinates of this 2d point instance using provided inhomogeneous
@@ -216,7 +216,7 @@ public abstract class Point2D implements Serializable, Point<Point2D> {
      * @param inhomX x inhomogeneous coordinate.
      * @param inhomY y inhomogeneous coordinate.
      */
-    public abstract void setInhomogeneousCoordinates(final double inhomX, final double inhomY);
+    public abstract void setInhomogeneousCoordinates(double inhomX, double inhomY);
 
     /**
      * Checks if the 2d point described by this class equals the input {@link Point2D}
@@ -229,7 +229,7 @@ public abstract class Point2D implements Serializable, Point<Point2D> {
      * otherwise.
      * @throws IllegalArgumentException Raised if threshold is negative.
      */
-    public abstract boolean equals(final Point2D point, final double threshold);
+    public abstract boolean equals(Point2D point, double threshold);
 
     /**
      * Checks if the 2d point described by this class equals the input {@link Point2D}
@@ -251,14 +251,7 @@ public abstract class Point2D implements Serializable, Point<Point2D> {
      */
     @Override
     public boolean equals(final Object obj) {
-        if (!(obj instanceof Point2D point)) {
-            return false;
-        }
-        if (obj == this) {
-            return true;
-        }
-
-        return equals(point);
+        return obj == this || (obj instanceof Point2D point && equals(point));
     }
 
     /**

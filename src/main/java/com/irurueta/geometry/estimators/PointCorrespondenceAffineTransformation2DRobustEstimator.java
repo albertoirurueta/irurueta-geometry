@@ -16,8 +16,14 @@
 package com.irurueta.geometry.estimators;
 
 import com.irurueta.geometry.AffineTransformation2D;
+import com.irurueta.geometry.CoincidentPointsException;
+import com.irurueta.geometry.CoordinatesType;
 import com.irurueta.geometry.Point2D;
 import com.irurueta.geometry.refiners.PointCorrespondenceAffineTransformation2DRefiner;
+import com.irurueta.geometry.refiners.RefinerException;
+import com.irurueta.numerical.robust.MSACRobustEstimatorListener;
+import com.irurueta.numerical.robust.PROMedSRobustEstimatorListener;
+import com.irurueta.numerical.robust.RobustEstimator;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
 
 import java.util.List;
@@ -580,7 +586,7 @@ public abstract class PointCorrespondenceAffineTransformation2DRobustEstimator
                 }
 
                 return improved ? result : transformation;
-            } catch (final Exception e) {
+            } catch (final LockedException | NotReadyException | RefinerException ignore) {
                 // refinement failed, so we return input value
                 return transformation;
             }
@@ -610,5 +616,110 @@ public abstract class PointCorrespondenceAffineTransformation2DRobustEstimator
         }
         this.inputPoints = inputPoints;
         this.outputPoints = outputPoints;
+    }
+
+    /**
+     * Listener shared by all the robust estimator implementations (RANSAC, LMedS, MSAC, PROSAC and PROMedS).
+     * Implementations only need to override the thresholds and quality scores they require.
+     */
+    class RobustListener implements PROMedSRobustEstimatorListener<AffineTransformation2D>,
+            MSACRobustEstimatorListener<AffineTransformation2D> {
+
+        /**
+         * Point to be reused when computing residuals.
+         */
+        private final Point2D testPoint = Point2D.create(CoordinatesType.HOMOGENEOUS_COORDINATES);
+
+        @Override
+        public int getTotalSamples() {
+            return inputPoints.size();
+        }
+
+        @Override
+        public int getSubsetSize() {
+            return MINIMUM_SIZE;
+        }
+
+        @Override
+        public void estimatePreliminarSolutions(
+                final int[] samplesIndices, final List<AffineTransformation2D> solutions) {
+            final var inputPoint1 = inputPoints.get(samplesIndices[0]);
+            final var inputPoint2 = inputPoints.get(samplesIndices[1]);
+            final var inputPoint3 = inputPoints.get(samplesIndices[2]);
+
+            final var outputPoint1 = outputPoints.get(samplesIndices[0]);
+            final var outputPoint2 = outputPoints.get(samplesIndices[1]);
+            final var outputPoint3 = outputPoints.get(samplesIndices[2]);
+
+            try {
+                final var transformation = new AffineTransformation2D(inputPoint1, inputPoint2, inputPoint3,
+                        outputPoint1, outputPoint2, outputPoint3);
+                solutions.add(transformation);
+            } catch (final CoincidentPointsException e) {
+                // if points are coincident, no solution is added
+            }
+        }
+
+        @Override
+        public double computeResidual(final AffineTransformation2D currentEstimation, final int i) {
+            final var inputPoint = inputPoints.get(i);
+            final var outputPoint = outputPoints.get(i);
+
+            // transform input point and store result in mTestPoint
+            currentEstimation.transform(inputPoint, testPoint);
+
+            return outputPoint.distanceTo(testPoint);
+        }
+
+        @Override
+        public boolean isReady() {
+            return PointCorrespondenceAffineTransformation2DRobustEstimator.this.isReady();
+        }
+
+        @Override
+        public void onEstimateStart(final RobustEstimator<AffineTransformation2D> estimator) {
+            if (mListener != null) {
+                mListener.onEstimateStart(
+                        PointCorrespondenceAffineTransformation2DRobustEstimator.this);
+            }
+        }
+
+        @Override
+        public void onEstimateEnd(final RobustEstimator<AffineTransformation2D> estimator) {
+            if (mListener != null) {
+                mListener.onEstimateEnd(
+                        PointCorrespondenceAffineTransformation2DRobustEstimator.this);
+            }
+        }
+
+        @Override
+        public void onEstimateNextIteration(
+                final RobustEstimator<AffineTransformation2D> estimator, final int iteration) {
+            if (mListener != null) {
+                mListener.onEstimateNextIteration(
+                        PointCorrespondenceAffineTransformation2DRobustEstimator.this,
+                        iteration);
+            }
+        }
+
+        @Override
+        public void onEstimateProgressChange(
+                final RobustEstimator<AffineTransformation2D> estimator, final float progress) {
+            if (mListener != null) {
+                mListener.onEstimateProgressChange(
+                        PointCorrespondenceAffineTransformation2DRobustEstimator.this,
+                        progress);
+            }
+        }
+
+        @Override
+        public double getThreshold() {
+            return 0.0;
+        }
+
+        @Override
+        public double[] getQualityScores() {
+            return null;
+        }
     }
 }

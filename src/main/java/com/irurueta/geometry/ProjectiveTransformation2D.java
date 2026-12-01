@@ -19,7 +19,6 @@ import com.irurueta.algebra.AlgebraException;
 import com.irurueta.algebra.ArrayUtils;
 import com.irurueta.algebra.LUDecomposer;
 import com.irurueta.algebra.Matrix;
-import com.irurueta.algebra.RQDecomposer;
 import com.irurueta.algebra.SingularValueDecomposer;
 import com.irurueta.algebra.Utils;
 import com.irurueta.algebra.WrongSizeException;
@@ -642,12 +641,11 @@ public class ProjectiveTransformation2D extends Transformation2D implements Seri
         // Use QR decomposition to retrieve rotation component of this
         // transformation
         normalize();
-        final var decomposer = new RQDecomposer(t.getSubmatrix(0, 0,
-                INHOM_COORDS - 1, INHOM_COORDS - 1));
+        final var q = TransformationMatrixHelper.rotationMatrix(t, INHOM_COORDS);
         try {
-            decomposer.decompose();
-            return new Rotation2D(decomposer.getQ(), LARGE_ROTATION_MATRIX_THRESHOLD); //a large threshold is
+            // a large threshold is
             // used because Q matrix is always assumed to be orthonormal
+            return new Rotation2D(q, LARGE_ROTATION_MATRIX_THRESHOLD);
         } catch (final InvalidRotationMatrixException ignore) {
             return null;
         }
@@ -663,17 +661,7 @@ public class ProjectiveTransformation2D extends Transformation2D implements Seri
      *                              transformation).
      */
     public void setRotation(final Rotation2D rotation) throws AlgebraException {
-        final var rotMatrix = rotation.asInhomogeneousMatrix();
-
-        // Use QR decomposition to retrieve parameters matrix
-        final var decomposer = new RQDecomposer(t.getSubmatrix(0, 0,
-                INHOM_COORDS - 1, INHOM_COORDS - 1));
-        decomposer.decompose();
-        // retrieves params matrix
-        final var localA = decomposer.getR();
-        localA.multiply(rotMatrix);
-        t.setSubmatrix(0, 0, INHOM_COORDS - 1, INHOM_COORDS - 1,
-                localA);
+        TransformationMatrixHelper.setRotationMatrix(t, rotation.asInhomogeneousMatrix(), INHOM_COORDS);
         normalized = false;
     }
 
@@ -705,16 +693,7 @@ public class ProjectiveTransformation2D extends Transformation2D implements Seri
      */
     public void setScale(final double scale) throws AlgebraException {
         normalize();
-        final var value = t.getElementAt(HOM_COORDS - 1, HOM_COORDS - 1);
-        final var decomposer = new RQDecomposer(t.getSubmatrix(0, 0,
-                INHOM_COORDS - 1, INHOM_COORDS - 1));
-        decomposer.decompose();
-        final var localA = decomposer.getR(); //params
-        localA.setElementAt(0, 0, scale * value);
-        localA.setElementAt(1, 1, scale * value);
-        localA.multiply(decomposer.getQ());
-        t.setSubmatrix(0, 0, INHOM_COORDS - 1, INHOM_COORDS - 1,
-                localA);
+        TransformationMatrixHelper.setScaleMatrix(t, scale, INHOM_COORDS);
         normalized = false;
     }
 
@@ -747,13 +726,7 @@ public class ProjectiveTransformation2D extends Transformation2D implements Seri
      */
     public void getAffineParameters(final AffineParameters2D result) throws AlgebraException {
         normalize();
-        final var value = t.getElementAt(HOM_COORDS - 1, HOM_COORDS - 1);
-        final var decomposer = new RQDecomposer(t.getSubmatrix(0, 0,
-                INHOM_COORDS - 1, INHOM_COORDS - 1));
-        decomposer.decompose();
-        final var r = decomposer.getR();
-        r.multiplyByScalar(1.0 / value);
-        result.fromMatrix(r);
+        result.fromMatrix(TransformationMatrixHelper.affineParametersMatrix(t, INHOM_COORDS));
     }
 
     /**
@@ -768,20 +741,7 @@ public class ProjectiveTransformation2D extends Transformation2D implements Seri
      */
     public void setAffineParameters(final AffineParameters2D parameters) throws AlgebraException {
         normalize();
-        final var value = t.getElementAt(HOM_COORDS - 1, HOM_COORDS - 1);
-        final var decomposer = new RQDecomposer(t.getSubmatrix(0, 0,
-                INHOM_COORDS - 1, INHOM_COORDS - 1));
-        decomposer.decompose();
-        final var params = parameters.asMatrix();
-        final var rotation = decomposer.getQ();
-
-        // params is equivalent to A because it
-        // has been multiplied by rotation
-        params.multiply(rotation);
-        // normalize
-        params.multiplyByScalar(value);
-        t.setSubmatrix(0, 0, INHOM_COORDS - 1, INHOM_COORDS - 1,
-                params);
+        TransformationMatrixHelper.setAffineParametersMatrix(t, parameters.asMatrix(), INHOM_COORDS);
         normalized = false;
     }
 
@@ -1109,24 +1069,7 @@ public class ProjectiveTransformation2D extends Transformation2D implements Seri
         normalize();
 
         final var invT = inverseAndReturnNew().asMatrix();
-        // normalize transformation matrix invT to increase accuracy
-        var norm = Utils.normF(invT);
-        invT.multiplyByScalar(1.0 / norm);
-
-        final var m = invT.transposeAndReturnNew();
-        try {
-            m.multiply(c);
-            m.multiply(invT);
-        } catch (final WrongSizeException ignore) {
-            // never happens
-        }
-
-        // normalize resulting m matrix to increase accuracy so that it can be
-        // considered symmetric
-        norm = Utils.normF(m);
-        m.multiplyByScalar(1.0 / norm);
-
-        outputConic.setParameters(m);
+        outputConic.setParameters(TransformationMatrixHelper.transformQuadricMatrix(c, invT));
     }
 
     /**
@@ -1155,17 +1098,7 @@ public class ProjectiveTransformation2D extends Transformation2D implements Seri
         normalize();
 
         final var dualC = inputDualConic.asMatrix();
-        final var transT = t.transposeAndReturnNew();
-
-        final var m = t.multiplyAndReturnNew(dualC);
-        m.multiply(transT);
-
-        // normalize resulting m matrix to increase accuracy so that it can be
-        // considered symmetric
-        final var norm = Utils.normF(m);
-        m.multiplyByScalar(1.0 / norm);
-
-        outputDualConic.setParameters(m);
+        outputDualConic.setParameters(TransformationMatrixHelper.transformDualQuadricMatrix(t, dualC, false));
     }
 
     /**
@@ -1189,12 +1122,7 @@ public class ProjectiveTransformation2D extends Transformation2D implements Seri
         normalize();
 
         final var invT = inverseAndReturnNew().asMatrix();
-        final var l = Matrix.newFromArray(inputLine.asArray());
-
-        invT.transpose();
-        invT.multiply(l);
-
-        outputLine.setParameters(invT.toArray());
+        outputLine.setParameters(TransformationMatrixHelper.transformHyperplane(invT, inputLine.asArray(), false));
     }
 
     /**
@@ -1509,7 +1437,8 @@ public class ProjectiveTransformation2D extends Transformation2D implements Seri
             // last column of V will contain parameters of transformation
             t.setSubmatrix(0, 0, HOM_COORDS - 1, HOM_COORDS - 1,
                     v.getSubmatrix(0, 8, 8, 8).toArray(), false);
-            normalized = true; //because columns of V are normalized after SVD
+            // because columns of V are normalized after SVD
+            normalized = true;
 
         } catch (final AlgebraException e) {
             throw new CoincidentPointsException(e);

@@ -350,7 +350,7 @@ public class Plane implements Serializable {
             // if points were co-linear, their null-space has dimension greater
             // than one (a pencil of planes instead of just one plane can be
             // defined)
-            return (decomposer.getRank() < 3);
+            return decomposer.getRank() < 3;
         } catch (final AlgebraException e) {
             return true;
         }
@@ -829,14 +829,7 @@ public class Plane implements Serializable {
      */
     @Override
     public boolean equals(final Object obj) {
-        if (!(obj instanceof Plane plane)) {
-            return false;
-        }
-        if (obj == this) {
-            return true;
-        }
-
-        return equals(plane);
+        return obj == this || (obj instanceof Plane plane && equals(plane));
     }
 
     /**

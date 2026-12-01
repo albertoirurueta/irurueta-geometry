@@ -15,12 +15,9 @@
  */
 package com.irurueta.geometry.estimators;
 
-import com.irurueta.geometry.CoincidentPointsException;
 import com.irurueta.geometry.Point3D;
 import com.irurueta.geometry.Quadric;
 import com.irurueta.numerical.robust.PROSACRobustEstimator;
-import com.irurueta.numerical.robust.PROSACRobustEstimatorListener;
-import com.irurueta.numerical.robust.RobustEstimator;
 import com.irurueta.numerical.robust.RobustEstimatorException;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
 
@@ -279,82 +276,13 @@ public class PROSACQuadricRobustEstimator extends QuadricRobustEstimator {
             throw new NotReadyException();
         }
 
-        final var innerEstimator = new PROSACRobustEstimator<>(new PROSACRobustEstimatorListener<Quadric>() {
+        final var innerEstimator = new PROSACRobustEstimator<>(new RobustListener() {
 
             @Override
             public double getThreshold() {
                 return threshold;
             }
-
-            @Override
-            public int getTotalSamples() {
-                return points.size();
-            }
-
-            @Override
-            public int getSubsetSize() {
-                return QuadricRobustEstimator.MINIMUM_SIZE;
-            }
-
-            @Override
-            public void estimatePreliminarSolutions(final int[] samplesIndices, final List<Quadric> solutions) {
-                final var point1 = points.get(samplesIndices[0]);
-                final var point2 = points.get(samplesIndices[1]);
-                final var point3 = points.get(samplesIndices[2]);
-                final var point4 = points.get(samplesIndices[3]);
-                final var point5 = points.get(samplesIndices[4]);
-                final var point6 = points.get(samplesIndices[5]);
-                final var point7 = points.get(samplesIndices[6]);
-                final var point8 = points.get(samplesIndices[7]);
-                final var point9 = points.get(samplesIndices[8]);
-
-                try {
-                    final var quadric = new Quadric(point1, point2, point3, point4, point5, point6, point7, point8,
-                            point9);
-                    solutions.add(quadric);
-                } catch (final CoincidentPointsException e) {
-                    // if points are coincident, no solution is added
-                }
-            }
-
-            @Override
-            public double computeResidual(final Quadric currentEstimation, final int i) {
-                return residual(currentEstimation, points.get(i));
-            }
-
-            @Override
-            public boolean isReady() {
-                return PROSACQuadricRobustEstimator.this.isReady();
-            }
-
-            @Override
-            public void onEstimateStart(final RobustEstimator<Quadric> estimator) {
-                if (listener != null) {
-                    listener.onEstimateStart(PROSACQuadricRobustEstimator.this);
-                }
-            }
-
-            @Override
-            public void onEstimateEnd(final RobustEstimator<Quadric> estimator) {
-                if (listener != null) {
-                    listener.onEstimateEnd(PROSACQuadricRobustEstimator.this);
-                }
-            }
-
-            @Override
-            public void onEstimateNextIteration(final RobustEstimator<Quadric> estimator, final int iteration) {
-                if (listener != null) {
-                    listener.onEstimateNextIteration(PROSACQuadricRobustEstimator.this, iteration);
-                }
-            }
-
-            @Override
-            public void onEstimateProgressChange(final RobustEstimator<Quadric> estimator, final float progress) {
-                if (listener != null) {
-                    listener.onEstimateProgressChange(PROSACQuadricRobustEstimator.this, progress);
-                }
-            }
-
+            
             @Override
             public double[] getQualityScores() {
                 return qualityScores;

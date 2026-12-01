@@ -25,12 +25,12 @@ public interface MetricTransformation2DEstimatorListener {
      *
      * @param estimator estimator raising the event.
      */
-    void onEstimateStart(final MetricTransformation2DEstimator estimator);
+    void onEstimateStart(MetricTransformation2DEstimator estimator);
 
     /**
      * Called when estimation ends.
      *
      * @param estimator estimator raising the event.
      */
-    void onEstimateEnd(final MetricTransformation2DEstimator estimator);
+    void onEstimateEnd(MetricTransformation2DEstimator estimator);
 }

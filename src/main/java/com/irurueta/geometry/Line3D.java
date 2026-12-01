@@ -35,12 +35,12 @@ public class Line3D implements Serializable {
     public static final double DEFAULT_LOCUS_THRESHOLD = 1e-12;
 
     /**
-     * Minimum allowed threshold
+     * Minimum allowed threshold.
      */
     public static final double MIN_THRESHOLD = 0.0;
 
     /**
-     * Constant defining the size of vector that define the direction of a line
+     * Constant defining the size of vector that define the direction of a line.
      */
     private static final int INHOM_VECTOR_SIZE = 3;
 

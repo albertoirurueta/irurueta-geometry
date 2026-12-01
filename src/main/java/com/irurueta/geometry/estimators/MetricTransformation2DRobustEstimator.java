@@ -16,13 +16,19 @@
 package com.irurueta.geometry.estimators;
 
 import com.irurueta.algebra.Matrix;
+import com.irurueta.geometry.CoordinatesType;
 import com.irurueta.geometry.MetricTransformation2D;
 import com.irurueta.geometry.Point2D;
 import com.irurueta.geometry.refiners.MetricTransformation2DRefiner;
+import com.irurueta.geometry.refiners.RefinerException;
 import com.irurueta.numerical.robust.InliersData;
+import com.irurueta.numerical.robust.MSACRobustEstimatorListener;
+import com.irurueta.numerical.robust.PROMedSRobustEstimatorListener;
+import com.irurueta.numerical.robust.RobustEstimator;
 import com.irurueta.numerical.robust.RobustEstimatorException;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -151,19 +157,6 @@ public abstract class MetricTransformation2DRobustEstimator {
     protected boolean refineResult;
 
     /**
-     * Indicates whether covariance must be kept after refining result.
-     * This setting is only taken into account if result is refined.
-     */
-    private boolean keepCovariance;
-
-    /**
-     * Estimated covariance of estimated 2D Euclidean transformation.
-     * This is only available when result has been refined and covariance is
-     * kept.
-     */
-    private Matrix covariance;
-
-    /**
      * List of points to be used to estimate a metric 3D transformation.
      * Each point in the list of input points must be matched with the
      * corresponding point in the list of output points located at the same
@@ -180,6 +173,19 @@ public abstract class MetricTransformation2DRobustEstimator {
      * size, and their size must be greater or equal than MINIMUM_SIZE.
      */
     protected List<Point2D> outputPoints;
+
+    /**
+     * Indicates whether covariance must be kept after refining result.
+     * This setting is only taken into account if result is refined.
+     */
+    private boolean keepCovariance;
+
+    /**
+     * Estimated covariance of estimated 2D Euclidean transformation.
+     * This is only available when result has been refined and covariance is
+     * kept.
+     */
+    private Matrix covariance;
 
     /**
      * Indicates whether estimation can start with only 2 points or not.
@@ -1440,7 +1446,7 @@ public abstract class MetricTransformation2DRobustEstimator {
                 }
 
                 return improved ? result : transformation;
-            } catch (final Exception e) {
+            } catch (final LockedException | NotReadyException | RefinerException ignore) {
                 // refinement failed, so we return input value
                 return transformation;
             }
@@ -1462,4 +1468,118 @@ public abstract class MetricTransformation2DRobustEstimator {
      */
     protected abstract double getRefinementStandardDeviation();
 
+    /**
+     * Listener shared by all the robust estimator implementations (RANSAC, LMedS, MSAC, PROSAC and PROMedS).
+     * Implementations only need to override the thresholds and quality scores they require.
+     */
+    class RobustListener implements PROMedSRobustEstimatorListener<MetricTransformation2D>,
+            MSACRobustEstimatorListener<MetricTransformation2D> {
+
+        /**
+         * Point to be reused when computing residuals.
+         */
+        protected final Point2D testPoint = Point2D.create(CoordinatesType.HOMOGENEOUS_COORDINATES);
+
+        /**
+         * Field used by the shared listener.
+         */
+        protected final MetricTransformation2DEstimator nonRobustEstimator =
+                new MetricTransformation2DEstimator(isWeakMinimumSizeAllowed());
+
+        /**
+         * Field used by the shared listener.
+         */
+        protected final List<Point2D> subsetInputPoints = new ArrayList<>();
+
+        /**
+         * Field used by the shared listener.
+         */
+        protected final List<Point2D> subsetOutputPoints = new ArrayList<>();
+
+        @Override
+        public int getTotalSamples() {
+            return inputPoints.size();
+        }
+
+        @Override
+        public int getSubsetSize() {
+            return nonRobustEstimator.getMinimumPoints();
+        }
+
+        @Override
+        public void estimatePreliminarSolutions(
+                final int[] samplesIndices, final List<MetricTransformation2D> solutions) {
+            subsetInputPoints.clear();
+            subsetOutputPoints.clear();
+            for (final var samplesIndex : samplesIndices) {
+                subsetInputPoints.add(inputPoints.get(samplesIndex));
+                subsetOutputPoints.add(outputPoints.get(samplesIndex));
+            }
+
+            try {
+                nonRobustEstimator.setPoints(subsetInputPoints, subsetOutputPoints);
+                solutions.add(nonRobustEstimator.estimate());
+            } catch (final Exception e) {
+                // if points are coincident, no solution is added
+            }
+        }
+
+        @Override
+        public double computeResidual(final MetricTransformation2D currentEstimation, final int i) {
+            final var inputPoint = inputPoints.get(i);
+            final var outputPoint = outputPoints.get(i);
+
+            // transform input point and store result in mTestPoint
+            currentEstimation.transform(inputPoint, testPoint);
+
+            return outputPoint.distanceTo(testPoint);
+        }
+
+        @Override
+        public boolean isReady() {
+            return MetricTransformation2DRobustEstimator.this.isReady();
+        }
+
+        @Override
+        public void onEstimateStart(final RobustEstimator<MetricTransformation2D> estimator) {
+            if (listener != null) {
+                listener.onEstimateStart(MetricTransformation2DRobustEstimator.this);
+            }
+        }
+
+        @Override
+        public void onEstimateEnd(final RobustEstimator<MetricTransformation2D> estimator) {
+            if (listener != null) {
+                listener.onEstimateEnd(MetricTransformation2DRobustEstimator.this);
+            }
+        }
+
+        @Override
+        public void onEstimateNextIteration(
+                final RobustEstimator<MetricTransformation2D> estimator, final int iteration) {
+            if (listener != null) {
+                listener.onEstimateNextIteration(
+                        MetricTransformation2DRobustEstimator.this, iteration);
+            }
+        }
+
+        @Override
+        public void onEstimateProgressChange(
+                final RobustEstimator<MetricTransformation2D> estimator, final float progress) {
+            if (listener != null) {
+                listener.onEstimateProgressChange(
+                        MetricTransformation2DRobustEstimator.this, progress);
+            }
+        }
+
+        @Override
+        public double getThreshold() {
+            return 0.0;
+        }
+
+        @Override
+        public double[] getQualityScores() {
+            return null;
+        }
+    }
 }

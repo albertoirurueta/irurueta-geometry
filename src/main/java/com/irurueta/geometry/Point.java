@@ -20,6 +20,8 @@ import java.io.Serializable;
 
 /**
  * Interface defining a point (either in 2D or 3D, or any other further dimensions that might be defined).
+ *
+ * @param <P> type of point.
  */
 public interface Point<P extends Point<P>> extends Serializable {
 
@@ -37,7 +39,7 @@ public interface Point<P extends Point<P>> extends Serializable {
      * @return value of inhomogeneous coordinate.
      * @throws IllegalArgumentException if provided dimension value is negative or exceeds number of dimensions.
      */
-    double getInhomogeneousCoordinate(final int dim);
+    double getInhomogeneousCoordinate(int dim);
 
     /**
      * Sets value of inhomogeneous coordinate for provided dimension.
@@ -46,7 +48,7 @@ public interface Point<P extends Point<P>> extends Serializable {
      * @param value value to be set.
      * @throws IllegalArgumentException if provided dimension value is negative or exceeds number of dimensions.
      */
-    void setInhomogeneousCoordinate(final int dim, final double value);
+    void setInhomogeneousCoordinate(int dim, double value);
 
     /**
      * Returns Euclidean distance between this point and provided point.
@@ -54,7 +56,7 @@ public interface Point<P extends Point<P>> extends Serializable {
      * @param point point to compare.
      * @return Euclidean distance between this point and provided point.
      */
-    double distanceTo(final P point);
+    double distanceTo(P point);
 
     /**
      * Returns squared Euclidean distance between this point and provided point.
@@ -62,5 +64,5 @@ public interface Point<P extends Point<P>> extends Serializable {
      * @param point point to compare.
      * @return Euclidean distance between this point and provided point.
      */
-    double sqrDistanceTo(final P point);
+    double sqrDistanceTo(P point);
 }

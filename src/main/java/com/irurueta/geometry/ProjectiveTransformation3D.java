@@ -19,7 +19,6 @@ import com.irurueta.algebra.AlgebraException;
 import com.irurueta.algebra.ArrayUtils;
 import com.irurueta.algebra.LUDecomposer;
 import com.irurueta.algebra.Matrix;
-import com.irurueta.algebra.RQDecomposer;
 import com.irurueta.algebra.SingularValueDecomposer;
 import com.irurueta.algebra.Utils;
 import com.irurueta.algebra.WrongSizeException;
@@ -47,23 +46,23 @@ public class ProjectiveTransformation3D extends Transformation3D implements Seri
     public static final int NUM_PROJECTIVE_PARAMS = 4;
 
     /**
-     * Constant defining number of inhomogeneous coordinates in 3D space
+     * Constant defining number of inhomogeneous coordinates in 3D space.
      */
     public static final int INHOM_COORDS = 3;
 
     /**
-     * Constant defining number of homogeneous coordinates in 3D space
+     * Constant defining number of homogeneous coordinates in 3D space.
      */
     public static final int HOM_COORDS = 4;
 
     /**
-     * Machine precision
+     * Machine precision.
      */
     public static final double EPS = 1e-12;
 
     /**
      * Constant defining a large threshold to consider a matrix valid as
-     * rotation
+     * rotation.
      */
     private static final double LARGE_ROTATION_MATRIX_THRESHOLD = 1.0;
 
@@ -673,12 +672,11 @@ public class ProjectiveTransformation3D extends Transformation3D implements Seri
         // Use QR decomposition to retrieve rotation component of this
         // transformation
         normalize();
-        final var decomposer = new RQDecomposer(t.getSubmatrix(0, 0,
-                INHOM_COORDS - 1, INHOM_COORDS - 1));
+        final var q = TransformationMatrixHelper.rotationMatrix(t, INHOM_COORDS);
         try {
-            decomposer.decompose();
-            //a large threshold is used because Q matrix is always assumed to be orthonormal
-            return new MatrixRotation3D(decomposer.getQ(), LARGE_ROTATION_MATRIX_THRESHOLD);
+            // a large threshold is
+            // used because Q matrix is always assumed to be orthonormal
+            return new MatrixRotation3D(q, LARGE_ROTATION_MATRIX_THRESHOLD);
         } catch (final InvalidRotationMatrixException ignore) {
             return null;
         }
@@ -694,17 +692,7 @@ public class ProjectiveTransformation3D extends Transformation3D implements Seri
      *                              transformation).
      */
     public void setRotation(final Rotation3D rotation) throws AlgebraException {
-        final var rotMatrix = rotation.asInhomogeneousMatrix();
-
-        // Use QR decomposition to retrieve parameters matrix
-        final var decomposer = new RQDecomposer(t.getSubmatrix(0, 0,
-                INHOM_COORDS - 1, INHOM_COORDS - 1));
-        decomposer.decompose();
-        // retrieves params matrix
-        final var localA = decomposer.getR();
-        localA.multiply(rotMatrix);
-        t.setSubmatrix(0, 0, INHOM_COORDS - 1, INHOM_COORDS - 1,
-                localA);
+        TransformationMatrixHelper.setRotationMatrix(t, rotation.asInhomogeneousMatrix(), INHOM_COORDS);
         normalized = false;
     }
 
@@ -736,18 +724,7 @@ public class ProjectiveTransformation3D extends Transformation3D implements Seri
      */
     public void setScale(final double scale) throws AlgebraException {
         normalize();
-        final var value = t.getElementAt(HOM_COORDS - 1, HOM_COORDS - 1);
-        final var decomposer = new RQDecomposer(t.getSubmatrix(0, 0,
-                INHOM_COORDS - 1, INHOM_COORDS - 1));
-        decomposer.decompose();
-        // params
-        final var localA = decomposer.getR();
-        localA.setElementAt(0, 0, scale * value);
-        localA.setElementAt(1, 1, scale * value);
-        localA.setElementAt(2, 2, scale * value);
-        localA.multiply(decomposer.getQ());
-        t.setSubmatrix(0, 0, INHOM_COORDS - 1, INHOM_COORDS - 1,
-                localA);
+        TransformationMatrixHelper.setScaleMatrix(t, scale, INHOM_COORDS);
         normalized = false;
     }
 
@@ -780,13 +757,7 @@ public class ProjectiveTransformation3D extends Transformation3D implements Seri
      */
     public void getAffineParameters(final AffineParameters3D result) throws AlgebraException {
         normalize();
-        final var value = t.getElementAt(HOM_COORDS - 1, HOM_COORDS - 1);
-        final var decomposer = new RQDecomposer(t.getSubmatrix(0, 0,
-                INHOM_COORDS - 1, INHOM_COORDS - 1));
-        decomposer.decompose();
-        final var r = decomposer.getR();
-        r.multiplyByScalar(1.0 / value);
-        result.fromMatrix(r);
+        result.fromMatrix(TransformationMatrixHelper.affineParametersMatrix(t, INHOM_COORDS));
     }
 
     /**
@@ -801,20 +772,7 @@ public class ProjectiveTransformation3D extends Transformation3D implements Seri
      */
     public void setAffineParameters(final AffineParameters3D parameters) throws AlgebraException {
         normalize();
-        final var value = t.getElementAt(HOM_COORDS - 1, HOM_COORDS - 1);
-        final var decomposer = new RQDecomposer(t.getSubmatrix(0, 0,
-                INHOM_COORDS - 1, INHOM_COORDS - 1));
-        decomposer.decompose();
-        final var params = parameters.asMatrix();
-        final var rotation = decomposer.getQ();
-
-        // params is equivalent to A because it
-        // has been multiplied by rotation
-        params.multiply(rotation);
-        // normalize
-        params.multiplyByScalar(value);
-        t.setSubmatrix(0, 0, INHOM_COORDS - 1, INHOM_COORDS - 1,
-                params);
+        TransformationMatrixHelper.setAffineParametersMatrix(t, parameters.asMatrix(), INHOM_COORDS);
         normalized = false;
     }
 
@@ -1183,24 +1141,7 @@ public class ProjectiveTransformation3D extends Transformation3D implements Seri
         normalize();
 
         final var invT = inverseAndReturnNew().asMatrix();
-        // normalize transformation matrix invT to increase accuracy
-        var norm = Utils.normF(invT);
-        invT.multiplyByScalar(1.0 / norm);
-
-        final var m = invT.transposeAndReturnNew();
-        try {
-            m.multiply(q);
-            m.multiply(invT);
-        } catch (final WrongSizeException ignore) {
-            // never happens
-        }
-
-        // normalize resulting m matrix to increase accuracy so that it can be
-        // considered symmetric
-        norm = Utils.normF(m);
-        m.multiplyByScalar(1.0 / norm);
-
-        outputQuadric.setParameters(m);
+        outputQuadric.setParameters(TransformationMatrixHelper.transformQuadricMatrix(q, invT));
     }
 
     /**
@@ -1230,17 +1171,7 @@ public class ProjectiveTransformation3D extends Transformation3D implements Seri
         normalize();
 
         final var dualQ = inputDualQuadric.asMatrix();
-        final var transT = t.transposeAndReturnNew();
-
-        final var m = t.multiplyAndReturnNew(dualQ);
-        m.multiply(transT);
-
-        // normalize resulting m matrix to increase accuracy so that it can be
-        // considered symmetric
-        final var norm = Utils.normF(m);
-        m.multiplyByScalar(1.0 / norm);
-
-        outputDualQuadric.setParameters(m);
+        outputDualQuadric.setParameters(TransformationMatrixHelper.transformDualQuadricMatrix(t, dualQ, false));
     }
 
     /**
@@ -1266,12 +1197,7 @@ public class ProjectiveTransformation3D extends Transformation3D implements Seri
         normalize();
 
         final var invT = inverseAndReturnNew().asMatrix();
-        final var l = Matrix.newFromArray(inputPlane.asArray());
-
-        invT.transpose();
-        invT.multiply(l);
-
-        outputPlane.setParameters(invT.toArray());
+        outputPlane.setParameters(TransformationMatrixHelper.transformHyperplane(invT, inputPlane.asArray(), false));
     }
 
     /**
@@ -1788,12 +1714,14 @@ public class ProjectiveTransformation3D extends Transformation3D implements Seri
             if (decomposer.getRank() < 15) {
                 throw new CoincidentPointsException();
             }
-            v = decomposer.getV(); //V is 16x16
+            // V is 16x16
+            v = decomposer.getV();
 
             // last column of V will contain parameters of transformation
             t.setSubmatrix(0, 0, HOM_COORDS - 1, HOM_COORDS - 1,
                     v.getSubmatrix(0, 15, 15, 15).toArray(), false);
-            normalized = true; //because columns of V are normalized after SVD
+            // because columns of V are normalized after SVD
+            normalized = true;
 
         } catch (final AlgebraException e) {
             throw new CoincidentPointsException(e);

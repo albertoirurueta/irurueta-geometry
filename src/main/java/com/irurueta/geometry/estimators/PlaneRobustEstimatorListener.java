@@ -25,14 +25,14 @@ public interface PlaneRobustEstimatorListener {
      *
      * @param estimator reference to robust estimator.
      */
-    void onEstimateStart(final PlaneRobustEstimator estimator);
+    void onEstimateStart(PlaneRobustEstimator estimator);
 
     /**
      * Called when estimation ends.
      *
      * @param estimator reference to robust estimator.
      */
-    void onEstimateEnd(final PlaneRobustEstimator estimator);
+    void onEstimateEnd(PlaneRobustEstimator estimator);
 
     /**
      * Called when estimator iterates to refine a possible solution.
@@ -40,7 +40,7 @@ public interface PlaneRobustEstimatorListener {
      * @param estimator reference to robust estimator.
      * @param iteration current iteration.
      */
-    void onEstimateNextIteration(final PlaneRobustEstimator estimator, final int iteration);
+    void onEstimateNextIteration(PlaneRobustEstimator estimator, int iteration);
 
     /**
      * Called when estimation progress changes significantly.
@@ -49,5 +49,5 @@ public interface PlaneRobustEstimatorListener {
      * @param progress  progress of estimation expressed as a value between 0.0
      *                  and 1.0.
      */
-    void onEstimateProgressChange(final PlaneRobustEstimator estimator, final float progress);
+    void onEstimateProgressChange(PlaneRobustEstimator estimator, float progress);
 }

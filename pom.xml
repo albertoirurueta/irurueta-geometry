@@ -78,6 +78,56 @@
     </properties>
 
     <profiles>
+        <!-- Enforces code quality tools (fail build on violations) at verify phase. Enabled unless -Dquality.skip=true -->
+        <profile>
+            <id>quality</id>
+            <activation>
+                <property>
+                    <name>quality.skip</name>
+                    <value>!true</value>
+                </property>
+            </activation>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-checkstyle-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>quality-checkstyle</id>
+                                <phase>verify</phase>
+                                <goals><goal>check</goal></goals>
+                                <configuration><failOnViolation>true</failOnViolation></configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-pmd-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>quality-pmd</id>
+                                <phase>verify</phase>
+                                <goals><goal>check</goal><goal>cpd-check</goal></goals>
+                                <configuration><failOnViolation>true</failOnViolation></configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>com.github.spotbugs</groupId>
+                        <artifactId>spotbugs-maven-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>quality-spotbugs</id>
+                                <phase>verify</phase>
+                                <goals><goal>check</goal></goals>
+                                <configuration><failOnError>true</failOnError></configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
         <profile>
             <id>sign</id>
             <build>
@@ -177,6 +227,43 @@
                 <groupId>com.github.spotbugs</groupId>
                 <artifactId>spotbugs-maven-plugin</artifactId>
                 <version>4.9.6.0</version>
+                <configuration>
+                    <excludeFilterFile>spotbugs-exclude.xml</excludeFilterFile>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-checkstyle-plugin</artifactId>
+                <version>3.6.0</version>
+                <configuration>
+                    <configLocation>checkstyle.xml</configLocation>
+                    <suppressionsLocation>suppressions.xml</suppressionsLocation>
+                    <suppressionsFileExpression>checkstyle.suppressions.file</suppressionsFileExpression>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-pmd-plugin</artifactId>
+                <version>3.27.0</version>
+                <configuration>
+                    <rulesets>
+                        <ruleset>pmd-ruleset.xml</ruleset>
+                    </rulesets>
+                    <language>java</language>
+                    <minimumTokens>100</minimumTokens>
+                    <ignoreIdentifiers>false</ignoreIdentifiers>
+                    <!--
+                    Duplications (CPD) that are inherent to the library design and have been
+                    reviewed are listed explicitly, with their rationale, in cpd-exclusions.txt:
+                    mirrored 2D/3D geometry classes and robust estimators/refiners that expose
+                    the same public API (constructors, accessors, Javadoc) for different models.
+                    Each line lists the classes allowed to duplicate with each other.
+                    Safely shareable code has been extracted into package-private helpers
+                    (TransformationMatrixHelper, DecomposedPinholeCameraRefinerHelper).
+                    Known note: UPnP generalSolution2 keeps its (stale finalV) behaviour untouched.
+                    -->
+                    <excludeFromFailureFile>cpd-exclusions.txt</excludeFromFailureFile>
+                </configuration>
             </plugin>
             <!-- SonarCloud analysis -->
             <plugin>
@@ -319,6 +406,8 @@
                 <version>3.6.0</version>
                 <configuration>
                     <configLocation>checkstyle.xml</configLocation>
+                    <suppressionsLocation>suppressions.xml</suppressionsLocation>
+                    <suppressionsFileExpression>checkstyle.suppressions.file</suppressionsFileExpression>
                 </configuration>                
                 <reportSets>
                     <reportSet>
@@ -333,11 +422,33 @@
                 <groupId>com.github.spotbugs</groupId>
                 <artifactId>spotbugs-maven-plugin</artifactId>
                 <version>4.9.6.0</version>
+                <configuration>
+                    <excludeFilterFile>spotbugs-exclude.xml</excludeFilterFile>
+                </configuration>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-pmd-plugin</artifactId>
                 <version>3.27.0</version>
+                <configuration>
+                    <rulesets>
+                        <ruleset>pmd-ruleset.xml</ruleset>
+                    </rulesets>
+                    <language>java</language>
+                    <minimumTokens>100</minimumTokens>
+                    <ignoreIdentifiers>false</ignoreIdentifiers>
+                    <!--
+                    Duplications (CPD) that are inherent to the library design and have been
+                    reviewed are listed explicitly, with their rationale, in cpd-exclusions.txt:
+                    mirrored 2D/3D geometry classes and robust estimators/refiners that expose
+                    the same public API (constructors, accessors, Javadoc) for different models.
+                    Each line lists the classes allowed to duplicate with each other.
+                    Safely shareable code has been extracted into package-private helpers
+                    (TransformationMatrixHelper, DecomposedPinholeCameraRefinerHelper).
+                    Known note: UPnP generalSolution2 keeps its (stale finalV) behaviour untouched.
+                    -->
+                    <excludeFromFailureFile>cpd-exclusions.txt</excludeFromFailureFile>
+                </configuration>
             </plugin>
             <!-- 
             adds cross-reference into source for easier navigation of source in

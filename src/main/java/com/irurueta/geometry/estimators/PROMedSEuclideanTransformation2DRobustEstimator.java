@@ -15,16 +15,12 @@
  */
 package com.irurueta.geometry.estimators;
 
-import com.irurueta.geometry.CoordinatesType;
 import com.irurueta.geometry.EuclideanTransformation2D;
 import com.irurueta.geometry.Point2D;
 import com.irurueta.numerical.robust.PROMedSRobustEstimator;
-import com.irurueta.numerical.robust.PROMedSRobustEstimatorListener;
-import com.irurueta.numerical.robust.RobustEstimator;
 import com.irurueta.numerical.robust.RobustEstimatorException;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
 
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -524,104 +520,18 @@ public class PROMedSEuclideanTransformation2DRobustEstimator extends EuclideanTr
             throw new NotReadyException();
         }
 
-        final var innerEstimator = new PROMedSRobustEstimator<>(
-                new PROMedSRobustEstimatorListener<EuclideanTransformation2D>() {
+        final var innerEstimator = new PROMedSRobustEstimator<>(new RobustListener() {
 
-                    // point to be reused when computing residuals
-                    private final Point2D testPoint = Point2D.create(CoordinatesType.HOMOGENEOUS_COORDINATES);
-
-                    private final EuclideanTransformation2DEstimator nonRobustEstimator =
-                            new EuclideanTransformation2DEstimator(isWeakMinimumSizeAllowed());
-
-                    private final List<Point2D> subsetInputPoints = new ArrayList<>();
-                    private final List<Point2D> subsetOutputPoints = new ArrayList<>();
-
-                    @Override
-                    public double getThreshold() {
-                        return stopThreshold;
-                    }
-
-                    @Override
-                    public int getTotalSamples() {
-                        return inputPoints.size();
-                    }
-
-                    @Override
-                    public int getSubsetSize() {
-                        return nonRobustEstimator.getMinimumPoints();
-                    }
-
-                    @Override
-                    public void estimatePreliminarSolutions(
-                            final int[] samplesIndices, final List<EuclideanTransformation2D> solutions) {
-                        subsetInputPoints.clear();
-                        subsetOutputPoints.clear();
-                        for (final var samplesIndex : samplesIndices) {
-                            subsetInputPoints.add(inputPoints.get(samplesIndex));
-                            subsetOutputPoints.add(outputPoints.get(samplesIndex));
-                        }
-
-                        try {
-                            nonRobustEstimator.setPoints(subsetInputPoints, subsetOutputPoints);
-                            solutions.add(nonRobustEstimator.estimate());
-                        } catch (final Exception e) {
-                            // if points are coincident, no solution is added
-                        }
-                    }
-
-                    @Override
-                    public double computeResidual(final EuclideanTransformation2D currentEstimation, final int i) {
-                        final var inputPoint = inputPoints.get(i);
-                        final var outputPoint = outputPoints.get(i);
-
-                        // transform input point and store result in mTestPoint
-                        currentEstimation.transform(inputPoint, testPoint);
-
-                        return outputPoint.distanceTo(testPoint);
-                    }
-
-                    @Override
-                    public boolean isReady() {
-                        return PROMedSEuclideanTransformation2DRobustEstimator.this.isReady();
-                    }
-
-                    @Override
-                    public void onEstimateStart(final RobustEstimator<EuclideanTransformation2D> estimator) {
-                        if (listener != null) {
-                            listener.onEstimateStart(PROMedSEuclideanTransformation2DRobustEstimator.this);
-                        }
-                    }
-
-                    @Override
-                    public void onEstimateEnd(final RobustEstimator<EuclideanTransformation2D> estimator) {
-                        if (listener != null) {
-                            listener.onEstimateEnd(PROMedSEuclideanTransformation2DRobustEstimator.this);
-                        }
-                    }
-
-                    @Override
-                    public void onEstimateNextIteration(
-                            final RobustEstimator<EuclideanTransformation2D> estimator, final int iteration) {
-                        if (listener != null) {
-                            listener.onEstimateNextIteration(
-                                    PROMedSEuclideanTransformation2DRobustEstimator.this, iteration);
-                        }
-                    }
-
-                    @Override
-                    public void onEstimateProgressChange(
-                            final RobustEstimator<EuclideanTransformation2D> estimator, final float progress) {
-                        if (listener != null) {
-                            listener.onEstimateProgressChange(
-                                    PROMedSEuclideanTransformation2DRobustEstimator.this, progress);
-                        }
-                    }
-
-                    @Override
-                    public double[] getQualityScores() {
-                        return qualityScores;
-                    }
-                });
+            @Override
+            public double getThreshold() {
+                return stopThreshold;
+            }
+            
+            @Override
+            public double[] getQualityScores() {
+                return qualityScores;
+            }
+        });
 
         try {
             locked = true;

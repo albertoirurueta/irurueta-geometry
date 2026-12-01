@@ -119,7 +119,7 @@ public class Rectangle implements Serializable {
     }
 
     /**
-     * Sets rectangle boundaries
+     * Sets rectangle boundaries.
      *
      * @param topLeft     top-left coordinates.
      * @param bottomRight bottom-right coordinates.

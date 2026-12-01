@@ -21,7 +21,7 @@ import com.irurueta.geometry.Point2D;
 import com.irurueta.geometry.Point3D;
 import com.irurueta.geometry.refiners.DecomposedPointCorrespondencePinholeCameraRefiner;
 import com.irurueta.geometry.refiners.NonDecomposedPointCorrespondencePinholeCameraRefiner;
-import com.irurueta.numerical.robust.InliersData;
+import com.irurueta.geometry.refiners.RefinerException;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
 
 import java.util.List;
@@ -1435,7 +1435,7 @@ public abstract class PointCorrespondencePinholeCameraRobustEstimator extends Pi
 
                 return improved ? result : pinholeCamera;
 
-            } catch (final Exception e) {
+            } catch (final LockedException | NotReadyException ignore) {
                 return pinholeCamera;
             }
         } else {
@@ -1485,7 +1485,7 @@ public abstract class PointCorrespondencePinholeCameraRobustEstimator extends Pi
                 }
 
                 return improved ? result : pinholeCamera;
-            } catch (final Exception e) {
+            } catch (final LockedException | NotReadyException | RefinerException ignore) {
                 // refinement failed, so we return input value
                 return pinholeCamera;
             }

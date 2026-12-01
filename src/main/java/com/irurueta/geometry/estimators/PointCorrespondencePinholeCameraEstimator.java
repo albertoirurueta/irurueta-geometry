@@ -537,7 +537,7 @@ public abstract class PointCorrespondencePinholeCameraEstimator extends PinholeC
      * @throws PinholeCameraEstimatorException if estimation fails for some
      *                                         reason (i.e. numerical instability or geometric degeneracy).
      */
-    protected abstract Matrix internalEstimate(final List<Point3D> points3D, final List<Point2D> points2D)
+    protected abstract Matrix internalEstimate(List<Point3D> points3D, List<Point2D> points2D)
             throws PinholeCameraEstimatorException;
 
     /**
@@ -583,7 +583,7 @@ public abstract class PointCorrespondencePinholeCameraEstimator extends PinholeC
 
                 return improved ? result : pinholeCamera;
 
-            } catch (final Exception e) {
+            } catch (final LockedException | NotReadyException ignore) {
                 return pinholeCamera;
             }
         } else {
