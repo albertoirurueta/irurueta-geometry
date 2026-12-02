@@ -15,8 +15,12 @@
  */
 package com.irurueta.geometry.estimators;
 
+import com.irurueta.geometry.ColinearPointsException;
 import com.irurueta.geometry.Plane;
 import com.irurueta.geometry.Point3D;
+import com.irurueta.numerical.robust.MSACRobustEstimatorListener;
+import com.irurueta.numerical.robust.PROMedSRobustEstimatorListener;
+import com.irurueta.numerical.robust.RobustEstimator;
 import com.irurueta.numerical.robust.RobustEstimatorException;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
 
@@ -27,6 +31,11 @@ import java.util.List;
  * that passes through a collection of 3D points.
  * Implementations of this class should be able to detect and discard outliers
  * in order to find the best solution.
+ * <p>
+ * Instances of this class are not thread-safe: they are meant to be configured and
+ * executed from a single thread for performance reasons. The {@code locked} flag only
+ * prevents changing settings while an estimation started from that same thread is in
+ * progress; it does not provide any cross-thread visibility or synchronization.
  */
 @SuppressWarnings("DuplicatedCode")
 public abstract class PlaneRobustEstimator {
@@ -93,7 +102,7 @@ public abstract class PlaneRobustEstimator {
      * Indicates if this estimator is locked because an estimation is being
      * computed.
      */
-    protected volatile boolean locked;
+    protected boolean locked;
 
     /**
      * Amount of progress variation before notifying a progress change during
@@ -724,5 +733,85 @@ public abstract class PlaneRobustEstimator {
         point.normalize();
 
         return Math.abs(plane.signedDistance(point));
+    }
+
+    /**
+     * Listener shared by all the robust estimator implementations (RANSAC, LMedS, MSAC, PROSAC and PROMedS).
+     * Implementations only need to override the thresholds and quality scores they require.
+     */
+    class RobustListener implements PROMedSRobustEstimatorListener<Plane>,
+            MSACRobustEstimatorListener<Plane> {
+
+        @Override
+        public int getTotalSamples() {
+            return points.size();
+        }
+
+        @Override
+        public int getSubsetSize() {
+            return MINIMUM_SIZE;
+        }
+
+        @Override
+        public void estimatePreliminarSolutions(final int[] samplesIndices, final List<Plane> solutions) {
+            final var point1 = points.get(samplesIndices[0]);
+            final var point2 = points.get(samplesIndices[1]);
+            final var point3 = points.get(samplesIndices[2]);
+
+            try {
+                final var plane = new Plane(point1, point2, point3);
+                solutions.add(plane);
+            } catch (final ColinearPointsException e) {
+                // if points are coincident, no solution is added
+            }
+        }
+
+        @Override
+        public double computeResidual(final Plane currentEstimation, final int i) {
+            return residual(currentEstimation, points.get(i));
+        }
+
+        @Override
+        public boolean isReady() {
+            return PlaneRobustEstimator.this.isReady();
+        }
+
+        @Override
+        public void onEstimateStart(final RobustEstimator<Plane> estimator) {
+            if (listener != null) {
+                listener.onEstimateStart(PlaneRobustEstimator.this);
+            }
+        }
+
+        @Override
+        public void onEstimateEnd(final RobustEstimator<Plane> estimator) {
+            if (listener != null) {
+                listener.onEstimateEnd(PlaneRobustEstimator.this);
+            }
+        }
+
+        @Override
+        public void onEstimateNextIteration(final RobustEstimator<Plane> estimator, final int iteration) {
+            if (listener != null) {
+                listener.onEstimateNextIteration(PlaneRobustEstimator.this, iteration);
+            }
+        }
+
+        @Override
+        public void onEstimateProgressChange(final RobustEstimator<Plane> estimator, final float progress) {
+            if (listener != null) {
+                listener.onEstimateProgressChange(PlaneRobustEstimator.this, progress);
+            }
+        }
+
+        @Override
+        public double getThreshold() {
+            return 0.0;
+        }
+
+        @Override
+        public double[] getQualityScores() {
+            return null;
+        }
     }
 }

@@ -25,14 +25,14 @@ public interface Point3DRobustEstimatorListener {
      *
      * @param estimator reference to robust estimator.
      */
-    void onEstimateStart(final Point3DRobustEstimator estimator);
+    void onEstimateStart(Point3DRobustEstimator estimator);
 
     /**
      * Called when estimation ends.
      *
      * @param estimator reference to robust estimator.
      */
-    void onEstimateEnd(final Point3DRobustEstimator estimator);
+    void onEstimateEnd(Point3DRobustEstimator estimator);
 
     /**
      * Called when estimator iterates to refine a possible solution.
@@ -40,7 +40,7 @@ public interface Point3DRobustEstimatorListener {
      * @param estimator reference to robust estimator.
      * @param iteration current iteration.
      */
-    void onEstimateNextIteration(final Point3DRobustEstimator estimator, final int iteration);
+    void onEstimateNextIteration(Point3DRobustEstimator estimator, int iteration);
 
     /**
      * Called when estimation progress changes significantly.
@@ -49,5 +49,5 @@ public interface Point3DRobustEstimatorListener {
      * @param progress  progress of estimation expressed as a value between 0.0
      *                  and 1.0.
      */
-    void onEstimateProgressChange(final Point3DRobustEstimator estimator, final float progress);
+    void onEstimateProgressChange(Point3DRobustEstimator estimator, float progress);
 }

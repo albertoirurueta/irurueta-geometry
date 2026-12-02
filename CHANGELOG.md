@@ -7,8 +7,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- Reworked the Checkstyle, PMD and SpotBugs configuration (`checkstyle.xml`, `pmd-ruleset.xml`,
+  `spotbugs-exclude.xml`, `suppressions.xml`) so that all three tools report no findings (#37).
+- Refactored duplicated code (CPD) into shared package-private helpers (`TransformationMatrixHelper`,
+  `DecomposedPinholeCameraRefinerHelper`, `AbstractPnPPinholeCameraEstimator`); remaining reviewed duplications are
+  listed in `cpd-exclusions.txt`.
+- Code quality tools (Checkstyle, PMD, CPD and SpotBugs) now fail the build at the `verify` phase, and can be
+  skipped with `-Dquality.skip=true`.
+- Robust estimators are documented as not thread-safe (single-thread use) and no longer use `volatile` fields.
+- Renamed members using Hungarian notation (`mListener`, `mStopThreshold`, `mGradientEstimator`) to plain camel case.
+
 ### Fixed
 
+- Fixed `PinholeCameraIntrinsicParameters.clone`, which threw `CloneNotSupportedException`.
+- `Conic.getConicType` now detects circles with a scale-independent tolerance.
+- Fixed `UPnPPointCorrespondencePinholeCameraEstimator` reusing a stale vector for its last candidate solution.
 - Made `PinholeCameraTest` no longer project a back-projected (degenerate) quadric, which failed intermittently with
   `SingularMatrixException` (#34).
 

@@ -19,12 +19,9 @@ import com.irurueta.geometry.Line2D;
 import com.irurueta.geometry.PinholeCamera;
 import com.irurueta.geometry.Plane;
 import com.irurueta.numerical.robust.MSACRobustEstimator;
-import com.irurueta.numerical.robust.MSACRobustEstimatorListener;
-import com.irurueta.numerical.robust.RobustEstimator;
 import com.irurueta.numerical.robust.RobustEstimatorException;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
 
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -210,110 +207,13 @@ public class MSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator extends
         nonRobustEstimator.setLMSESolutionAllowed(false);
 
         // suggestions
-        nonRobustEstimator.setSuggestSkewnessValueEnabled(isSuggestSkewnessValueEnabled());
-        nonRobustEstimator.setSuggestedSkewnessValue(getSuggestedSkewnessValue());
-        nonRobustEstimator.setSuggestHorizontalFocalLengthEnabled(isSuggestHorizontalFocalLengthEnabled());
-        nonRobustEstimator.setSuggestedHorizontalFocalLengthValue(getSuggestedHorizontalFocalLengthValue());
-        nonRobustEstimator.setSuggestVerticalFocalLengthEnabled(isSuggestVerticalFocalLengthEnabled());
-        nonRobustEstimator.setSuggestedVerticalFocalLengthValue(getSuggestedVerticalFocalLengthValue());
-        nonRobustEstimator.setSuggestAspectRatioEnabled(isSuggestAspectRatioEnabled());
-        nonRobustEstimator.setSuggestedAspectRatioValue(getSuggestedAspectRatioValue());
-        nonRobustEstimator.setSuggestPrincipalPointEnabled(isSuggestPrincipalPointEnabled());
-        nonRobustEstimator.setSuggestedPrincipalPointValue(getSuggestedPrincipalPointValue());
-        nonRobustEstimator.setSuggestRotationEnabled(isSuggestRotationEnabled());
-        nonRobustEstimator.setSuggestedRotationValue(getSuggestedRotationValue());
-        nonRobustEstimator.setSuggestCenterEnabled(isSuggestCenterEnabled());
-        nonRobustEstimator.setSuggestedCenterValue(getSuggestedCenterValue());
+        copySuggestionsTo(nonRobustEstimator);
 
-        final var innerEstimator = new MSACRobustEstimator<>(new MSACRobustEstimatorListener<PinholeCamera>() {
-
-            // 3D planes for a subset of samples
-            private final List<Plane> subsetPlanes = new ArrayList<>();
-
-            // 2D lines for a subset of samples
-            private final List<Line2D> subsetLines = new ArrayList<>();
+        final var innerEstimator = new MSACRobustEstimator<>(new RobustListener(nonRobustEstimator) {
 
             @Override
             public double getThreshold() {
                 return threshold;
-            }
-
-            @Override
-            public int getTotalSamples() {
-                return planes.size();
-            }
-
-            @Override
-            public int getSubsetSize() {
-                return LinePlaneCorrespondencePinholeCameraEstimator.MIN_NUMBER_OF_LINE_PLANE_CORRESPONDENCES;
-            }
-
-            @Override
-            public void estimatePreliminarSolutions(final int[] samplesIndices, final List<PinholeCamera> solutions) {
-                subsetPlanes.clear();
-                subsetPlanes.add(planes.get(samplesIndices[0]));
-                subsetPlanes.add(planes.get(samplesIndices[1]));
-                subsetPlanes.add(planes.get(samplesIndices[2]));
-                subsetPlanes.add(planes.get(samplesIndices[3]));
-
-                subsetLines.clear();
-                subsetLines.add(lines.get(samplesIndices[0]));
-                subsetLines.add(lines.get(samplesIndices[1]));
-                subsetLines.add(lines.get(samplesIndices[2]));
-                subsetLines.add(lines.get(samplesIndices[3]));
-
-                try {
-                    nonRobustEstimator.setLists(subsetPlanes, subsetLines);
-
-                    final var cam = nonRobustEstimator.estimate();
-                    solutions.add(cam);
-                } catch (final Exception e) {
-                    // if lines/planes configuration is degenerate, no solution
-                    // is added
-                }
-            }
-
-            @Override
-            public double computeResidual(final PinholeCamera currentEstimation, final int i) {
-                final var inputLine = lines.get(i);
-                final var inputPlane = planes.get(i);
-
-                return singleBackprojectionResidual(currentEstimation, inputLine, inputPlane);
-            }
-
-            @Override
-            public boolean isReady() {
-                return MSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator.this.isReady();
-            }
-
-            @Override
-            public void onEstimateStart(final RobustEstimator<PinholeCamera> estimator) {
-                if (listener != null) {
-                    listener.onEstimateStart(MSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator.this);
-                }
-            }
-
-            @Override
-            public void onEstimateEnd(final RobustEstimator<PinholeCamera> estimator) {
-                if (listener != null) {
-                    listener.onEstimateEnd(MSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator.this);
-                }
-            }
-
-            @Override
-            public void onEstimateNextIteration(final RobustEstimator<PinholeCamera> estimator, final int iteration) {
-                if (listener != null) {
-                    listener.onEstimateNextIteration(
-                            MSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator.this, iteration);
-                }
-            }
-
-            @Override
-            public void onEstimateProgressChange(final RobustEstimator<PinholeCamera> estimator, final float progress) {
-                if (listener != null) {
-                    listener.onEstimateProgressChange(
-                            MSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator.this, progress);
-                }
             }
         });
 

@@ -15,17 +15,13 @@
  */
 package com.irurueta.geometry.estimators;
 
-import com.irurueta.geometry.CoordinatesType;
 import com.irurueta.geometry.PinholeCamera;
 import com.irurueta.geometry.Point2D;
 import com.irurueta.geometry.Point3D;
 import com.irurueta.numerical.robust.MSACRobustEstimator;
-import com.irurueta.numerical.robust.MSACRobustEstimatorListener;
-import com.irurueta.numerical.robust.RobustEstimator;
 import com.irurueta.numerical.robust.RobustEstimatorException;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
 
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -188,122 +184,13 @@ public class MSACUPnPPointCorrespondencePinholeCameraRobustEstimator extends
         nonRobustEstimator.setVerticalPrincipalPoint(verticalPrincipalPoint);
 
         // suggestions
-        nonRobustEstimator.setSuggestSkewnessValueEnabled(isSuggestSkewnessValueEnabled());
-        nonRobustEstimator.setSuggestedSkewnessValue(getSuggestedSkewnessValue());
-        nonRobustEstimator.setSuggestHorizontalFocalLengthEnabled(isSuggestHorizontalFocalLengthEnabled());
-        nonRobustEstimator.setSuggestedHorizontalFocalLengthValue(getSuggestedHorizontalFocalLengthValue());
-        nonRobustEstimator.setSuggestVerticalFocalLengthEnabled(isSuggestVerticalFocalLengthEnabled());
-        nonRobustEstimator.setSuggestedVerticalFocalLengthValue(getSuggestedVerticalFocalLengthValue());
-        nonRobustEstimator.setSuggestAspectRatioEnabled(isSuggestAspectRatioEnabled());
-        nonRobustEstimator.setSuggestedAspectRatioValue(getSuggestedAspectRatioValue());
-        nonRobustEstimator.setSuggestPrincipalPointEnabled(isSuggestPrincipalPointEnabled());
-        nonRobustEstimator.setSuggestedPrincipalPointValue(getSuggestedPrincipalPointValue());
-        nonRobustEstimator.setSuggestRotationEnabled(isSuggestRotationEnabled());
-        nonRobustEstimator.setSuggestedRotationValue(getSuggestedRotationValue());
-        nonRobustEstimator.setSuggestCenterEnabled(isSuggestCenterEnabled());
-        nonRobustEstimator.setSuggestedCenterValue(getSuggestedCenterValue());
+        copySuggestionsTo(nonRobustEstimator);
 
-        final var innerEstimator = new MSACRobustEstimator<>(new MSACRobustEstimatorListener<PinholeCamera>() {
-
-            // point to be reused when computing residuals
-            private final Point2D testPoint = Point2D.create(CoordinatesType.HOMOGENEOUS_COORDINATES);
-
-            // 3D points for a subset of samples
-            private final List<Point3D> subset3D = new ArrayList<>();
-
-            // 2D points for a subset of samples
-            private final List<Point2D> subset2D = new ArrayList<>();
+        final var innerEstimator = new MSACRobustEstimator<>(new RobustListener(nonRobustEstimator) {
 
             @Override
             public double getThreshold() {
                 return threshold;
-            }
-
-            @Override
-            public int getTotalSamples() {
-                return points3D.size();
-            }
-
-            @Override
-            public int getSubsetSize() {
-                return PointCorrespondencePinholeCameraEstimator.MIN_NUMBER_OF_POINT_CORRESPONDENCES;
-            }
-
-            @Override
-            public void estimatePreliminarSolutions(final int[] samplesIndices, final List<PinholeCamera> solutions) {
-                subset3D.clear();
-                subset3D.add(points3D.get(samplesIndices[0]));
-                subset3D.add(points3D.get(samplesIndices[1]));
-                subset3D.add(points3D.get(samplesIndices[2]));
-                subset3D.add(points3D.get(samplesIndices[3]));
-                subset3D.add(points3D.get(samplesIndices[4]));
-                subset3D.add(points3D.get(samplesIndices[5]));
-
-                subset2D.clear();
-                subset2D.add(points2D.get(samplesIndices[0]));
-                subset2D.add(points2D.get(samplesIndices[1]));
-                subset2D.add(points2D.get(samplesIndices[2]));
-                subset2D.add(points2D.get(samplesIndices[3]));
-                subset2D.add(points2D.get(samplesIndices[4]));
-                subset2D.add(points2D.get(samplesIndices[5]));
-
-                try {
-                    nonRobustEstimator.setLists(subset3D, subset2D);
-
-                    final var cam = nonRobustEstimator.estimate();
-                    solutions.add(cam);
-                } catch (final Exception e) {
-                    // if points configuration is degenerate, no solution is
-                    // added
-                }
-            }
-
-            @Override
-            public double computeResidual(final PinholeCamera currentEstimation, final int i) {
-                // pick i-th points
-                final var point3D = points3D.get(i);
-                final var point2D = points2D.get(i);
-
-                // project point3D into test point
-                currentEstimation.project(point3D, testPoint);
-
-                // compare test point and 2D point
-                return testPoint.distanceTo(point2D);
-            }
-
-            @Override
-            public boolean isReady() {
-                return MSACUPnPPointCorrespondencePinholeCameraRobustEstimator.this.isReady();
-            }
-
-            @Override
-            public void onEstimateStart(final RobustEstimator<PinholeCamera> estimator) {
-                if (listener != null) {
-                    listener.onEstimateStart(MSACUPnPPointCorrespondencePinholeCameraRobustEstimator.this);
-                }
-            }
-
-            @Override
-            public void onEstimateEnd(final RobustEstimator<PinholeCamera> estimator) {
-                if (listener != null) {
-                    listener.onEstimateEnd(MSACUPnPPointCorrespondencePinholeCameraRobustEstimator.this);
-                }
-            }
-
-            @Override
-            public void onEstimateNextIteration(final RobustEstimator<PinholeCamera> estimator, int iteration) {
-                if (listener != null) {
-                    listener.onEstimateNextIteration(
-                            MSACUPnPPointCorrespondencePinholeCameraRobustEstimator.this, iteration);
-                }
-            }
-
-            @Override
-            public void onEstimateProgressChange(final RobustEstimator<PinholeCamera> estimator, float progress) {
-                if (listener != null) {
-                    listener.onEstimateProgressChange(
-                            MSACUPnPPointCorrespondencePinholeCameraRobustEstimator.this, progress);
-                }
             }
         });
 

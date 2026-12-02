@@ -156,8 +156,9 @@ public class Quadric extends BaseQuadric implements Serializable {
             transHomPointA.setElementAt(0, 3, pointA.getHomW());
 
             final var tmp = transHomPointA.multiplyAndReturnNew(q);
-            tmp.multiply(transHomPointA.transposeAndReturnNew()); //This is
+            // This is
             // homPointA' * Q * homPointA
+            tmp.multiply(transHomPointA.transposeAndReturnNew());
 
             final var normA = tmp.getElementAt(0, 0);
 
@@ -701,6 +702,5 @@ public class Quadric extends BaseQuadric implements Serializable {
         return result;
     }
 
-    //TODO: shorted distance of point to quadric
-    //TODO: closest point to quadric
+    // Not supported yet: shortest distance of a point to a quadric and closest point to a quadric (GitHub issue #42).
 }

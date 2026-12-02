@@ -15,13 +15,9 @@
  */
 package com.irurueta.geometry.estimators;
 
-import com.irurueta.algebra.AlgebraException;
 import com.irurueta.geometry.AffineTransformation2D;
-import com.irurueta.geometry.CoincidentLinesException;
 import com.irurueta.geometry.Line2D;
 import com.irurueta.numerical.robust.LMedSRobustEstimator;
-import com.irurueta.numerical.robust.LMedSRobustEstimatorListener;
-import com.irurueta.numerical.robust.RobustEstimator;
 import com.irurueta.numerical.robust.RobustEstimatorException;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
 
@@ -218,101 +214,7 @@ public class LMedSLineCorrespondenceAffineTransformation2DRobustEstimator extend
             throw new NotReadyException();
         }
 
-        final var innerEstimator = new LMedSRobustEstimator<>(
-                new LMedSRobustEstimatorListener<AffineTransformation2D>() {
-
-                    // line to be reused when computing residuals
-                    private final Line2D testLine = new Line2D();
-
-                    @Override
-                    public int getTotalSamples() {
-                        return inputLines.size();
-                    }
-
-                    @Override
-                    public int getSubsetSize() {
-                        return AffineTransformation2DRobustEstimator.MINIMUM_SIZE;
-                    }
-
-                    @Override
-                    public void estimatePreliminarSolutions(
-                            final int[] samplesIndices, final List<AffineTransformation2D> solutions) {
-                        final var inputLine1 = inputLines.get(samplesIndices[0]);
-                        final var inputLine2 = inputLines.get(samplesIndices[1]);
-                        final var inputLine3 = inputLines.get(samplesIndices[2]);
-
-                        final var outputLine1 = outputLines.get(samplesIndices[0]);
-                        final var outputLine2 = outputLines.get(samplesIndices[1]);
-                        final var outputLine3 = outputLines.get(samplesIndices[2]);
-
-                        try {
-                            final var transformation = new AffineTransformation2D(inputLine1, inputLine2, inputLine3,
-                                    outputLine1, outputLine2, outputLine3);
-                            solutions.add(transformation);
-                        } catch (final CoincidentLinesException e) {
-                            // if lines are coincident, no solution is added
-                        }
-                    }
-
-                    @Override
-                    public double computeResidual(final AffineTransformation2D currentEstimation, final int i) {
-                        final var inputLine = inputLines.get(i);
-                        final var outputLine = outputLines.get(i);
-
-                        // transform input line and store result in mTestLine
-                        try {
-                            currentEstimation.transform(inputLine, testLine);
-
-                            return getResidual(outputLine, testLine);
-                        } catch (final AlgebraException e) {
-                            // this happens when internal matrix of affine transformation
-                            // cannot be reverse (i.e. transformation is not well-defined,
-                            // numerical instabilities, etc.)
-                            return Double.MAX_VALUE;
-                        }
-                    }
-
-                    @Override
-                    public boolean isReady() {
-                        return LMedSLineCorrespondenceAffineTransformation2DRobustEstimator.this.isReady();
-                    }
-
-                    @Override
-                    public void onEstimateStart(final RobustEstimator<AffineTransformation2D> estimator) {
-                        if (mListener != null) {
-                            mListener.onEstimateStart(
-                                    LMedSLineCorrespondenceAffineTransformation2DRobustEstimator.this);
-                        }
-                    }
-
-                    @Override
-                    public void onEstimateEnd(final RobustEstimator<AffineTransformation2D> estimator) {
-                        if (mListener != null) {
-                            mListener.onEstimateEnd(
-                                    LMedSLineCorrespondenceAffineTransformation2DRobustEstimator.this);
-                        }
-                    }
-
-                    @Override
-                    public void onEstimateNextIteration(
-                            final RobustEstimator<AffineTransformation2D> estimator, final int iteration) {
-                        if (mListener != null) {
-                            mListener.onEstimateNextIteration(
-                                    LMedSLineCorrespondenceAffineTransformation2DRobustEstimator.this,
-                                    iteration);
-                        }
-                    }
-
-                    @Override
-                    public void onEstimateProgressChange(
-                            final RobustEstimator<AffineTransformation2D> estimator, final float progress) {
-                        if (mListener != null) {
-                            mListener.onEstimateProgressChange(
-                                    LMedSLineCorrespondenceAffineTransformation2DRobustEstimator.this,
-                                    progress);
-                        }
-                    }
-                });
+        final var innerEstimator = new LMedSRobustEstimator<>(new RobustListener());
 
         try {
             locked = true;

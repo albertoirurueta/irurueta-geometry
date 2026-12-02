@@ -113,7 +113,7 @@ public abstract class Rotation3D implements Serializable {
      * @param theta Amount of rotation in radians.
      */
     public abstract void setAxisAndRotation(
-            final double axisX, final double axisY, final double axisZ, final double theta);
+            double axisX, double axisY, double axisZ, double theta);
 
     /**
      * Returns rotation axis corresponding to this instance as a new array
@@ -137,7 +137,7 @@ public abstract class Rotation3D implements Serializable {
      *                                  length 3.
      * @throws RotationException        Raised if numerical instabilities happen.
      */
-    public abstract void rotationAxis(final double[] axis) throws RotationException;
+    public abstract void rotationAxis(double[] axis) throws RotationException;
 
     /**
      * Returns rotation amount or angle in radians around the rotation axis
@@ -166,7 +166,7 @@ public abstract class Rotation3D implements Serializable {
      *
      * @param result Instance where inverse rotation will be set.
      */
-    public abstract void inverseRotation(final Rotation3D result);
+    public abstract void inverseRotation(Rotation3D result);
 
     /**
      * Reverses the rotation of this instance.
@@ -190,7 +190,7 @@ public abstract class Rotation3D implements Serializable {
      * @throws IllegalArgumentException Raised if provided instance does not
      *                                  have size 3x3.
      */
-    public abstract void asInhomogeneousMatrix(final Matrix result);
+    public abstract void asInhomogeneousMatrix(Matrix result);
 
     /**
      * Returns this 3D rotation instance expressed as a 4x4 homogeneous matrix.
@@ -207,7 +207,7 @@ public abstract class Rotation3D implements Serializable {
      * @throws IllegalArgumentException Raised if provided instance does not
      *                                  have size 4x4.
      */
-    public abstract void asHomogeneousMatrix(final Matrix result);
+    public abstract void asHomogeneousMatrix(Matrix result);
 
     /**
      * Sets amount of rotation from provided rotation matrix.
@@ -268,7 +268,7 @@ public abstract class Rotation3D implements Serializable {
      *                                        negative.
      *                                        {@link #isValidRotationMatrix(Matrix)}
      */
-    public abstract void fromInhomogeneousMatrix(final Matrix m, final double threshold)
+    public abstract void fromInhomogeneousMatrix(Matrix m, double threshold)
             throws InvalidRotationMatrixException;
 
     /**
@@ -303,7 +303,7 @@ public abstract class Rotation3D implements Serializable {
      *                                        negative.
      *                                        {@link #isValidRotationMatrix(Matrix)}
      */
-    public abstract void fromHomogeneousMatrix(final Matrix m, final double threshold)
+    public abstract void fromHomogeneousMatrix(Matrix m, double threshold)
             throws InvalidRotationMatrixException;
 
     /**
@@ -333,7 +333,7 @@ public abstract class Rotation3D implements Serializable {
      * @param inputPoint  Input point to be rotated.
      * @param resultPoint Rotated point.
      */
-    public abstract void rotate(final Point3D inputPoint, final Point3D resultPoint);
+    public abstract void rotate(Point3D inputPoint, Point3D resultPoint);
 
     /**
      * Returns a 3D point containing a rotated version of provided point.
@@ -454,7 +454,7 @@ public abstract class Rotation3D implements Serializable {
      * internal matrix of provided rotation with the internal matrix of this
      * instance.
      */
-    public abstract Rotation3D combineAndReturnNew(final Rotation3D rotation);
+    public abstract Rotation3D combineAndReturnNew(Rotation3D rotation);
 
     /**
      * Combines provided rotation into this rotation resulting in the
@@ -462,7 +462,7 @@ public abstract class Rotation3D implements Serializable {
      *
      * @param rotation Input rotation to be combined.
      */
-    public abstract void combine(final Rotation3D rotation);
+    public abstract void combine(Rotation3D rotation);
 
     /**
      * Factory method.
@@ -649,14 +649,7 @@ public abstract class Rotation3D implements Serializable {
      */
     @Override
     public boolean equals(final Object obj) {
-        if (obj == this) {
-            return true;
-        }
-        if (!(obj instanceof Rotation3D)) {
-            return false;
-        }
-
-        return equals((Rotation3D) obj);
+        return obj == this || (obj instanceof Rotation3D other && equals(other));
     }
 
     /**
@@ -696,7 +689,7 @@ public abstract class Rotation3D implements Serializable {
      *
      * @param q a quaternion to set values from.
      */
-    public abstract void fromRotation(final Quaternion q);
+    public abstract void fromRotation(Quaternion q);
 
     /**
      * Sets values of this rotation from another rotation.

@@ -28,7 +28,7 @@ public interface RefinerListener<T> {
      * @param refiner           refiner that raised the event.
      * @param initialEstimation initial estimation before refinement.
      */
-    void onRefineStart(final Refiner<T> refiner, final T initialEstimation);
+    void onRefineStart(Refiner<T> refiner, T initialEstimation);
 
     /**
      * Called when refinement finishes successfully.
@@ -39,5 +39,5 @@ public interface RefinerListener<T> {
      * @param errorDecreased    true if error decreased after refinement, false
      *                          otherwise.
      */
-    void onRefineEnd(final Refiner<T> refiner, final T initialEstimation, final T result, final boolean errorDecreased);
+    void onRefineEnd(Refiner<T> refiner, T initialEstimation, T result, boolean errorDecreased);
 }

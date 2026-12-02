@@ -126,12 +126,12 @@ public abstract class Point3D implements Serializable, Point<Point3D> {
     public abstract double[] asArray();
 
     /**
-     * Uses provided array to store the coordinates of this Point3D
+     * Uses provided array to store the coordinates of this Point3D.
      *
      * @param array Array where coordinates will be stored.
      * @throws IllegalArgumentException Raised if length of array is not valid.
      */
-    public abstract void asArray(final double[] array);
+    public abstract void asArray(double[] array);
 
     /**
      * Sets the coordinates of a 3D point using an array containing its
@@ -141,7 +141,7 @@ public abstract class Point3D implements Serializable, Point<Point3D> {
      * @throws IllegalArgumentException Raised if provided array does not have
      *                                  a valid size.
      */
-    public abstract void setCoordinates(final double[] v);
+    public abstract void setCoordinates(double[] v);
 
     /**
      * Sets coordinates of this instance using the coordinates of provided 3D
@@ -149,7 +149,7 @@ public abstract class Point3D implements Serializable, Point<Point3D> {
      *
      * @param point Input point.
      */
-    public abstract void setCoordinates(final Point3D point);
+    public abstract void setCoordinates(Point3D point);
 
     /**
      * Returns X homogeneous coordinate of this 3D point.
@@ -189,7 +189,7 @@ public abstract class Point3D implements Serializable, Point<Point3D> {
      * @param homW w homogeneous coordinate.
      */
     public abstract void setHomogeneousCoordinates(
-            final double homX, final double homY, final double homZ, final double homW);
+            double homX, double homY, double homZ, double homW);
 
     /**
      * Returns X inhomogeneous coordinate of this 3D point.
@@ -203,7 +203,7 @@ public abstract class Point3D implements Serializable, Point<Point3D> {
      *
      * @param inhomX X inhomogeneous coordinate.
      */
-    public abstract void setInhomX(final double inhomX);
+    public abstract void setInhomX(double inhomX);
 
     /**
      * Returns Y inhomogeneous coordinate of this 3D point.
@@ -217,7 +217,7 @@ public abstract class Point3D implements Serializable, Point<Point3D> {
      *
      * @param inhomY Y inhomogeneous coordinate.
      */
-    public abstract void setInhomY(final double inhomY);
+    public abstract void setInhomY(double inhomY);
 
     /**
      * Returns Z inhomogeneous coordinate of this 3D point.
@@ -231,7 +231,7 @@ public abstract class Point3D implements Serializable, Point<Point3D> {
      *
      * @param inhomZ Z inhomogeneous coordinate.
      */
-    public abstract void setInhomZ(final double inhomZ);
+    public abstract void setInhomZ(double inhomZ);
 
     /**
      * Sets coordinates of this 3D point instance using provided inhomogeneous
@@ -242,7 +242,7 @@ public abstract class Point3D implements Serializable, Point<Point3D> {
      * @param inhomZ z inhomogeneous coordinate.
      */
     public abstract void setInhomogeneousCoordinates(
-            final double inhomX, final double inhomY, final double inhomZ);
+            double inhomX, double inhomY, double inhomZ);
 
     /**
      * Checks if the 3D point described by this class equals the input Point3D
@@ -255,7 +255,7 @@ public abstract class Point3D implements Serializable, Point<Point3D> {
      * otherwise.
      * @throws IllegalArgumentException Raised if threshold is negative.
      */
-    public abstract boolean equals(final Point3D point, final double threshold);
+    public abstract boolean equals(Point3D point, double threshold);
 
     /**
      * Checks if the 3D point described by this class equals the input Point3D
@@ -277,14 +277,7 @@ public abstract class Point3D implements Serializable, Point<Point3D> {
      */
     @Override
     public boolean equals(final Object obj) {
-        if (!(obj instanceof Point3D point)) {
-            return false;
-        }
-        if (obj == this) {
-            return true;
-        }
-
-        return equals(point);
+        return obj == this || (obj instanceof Point3D point && equals(point));
     }
 
     /**
@@ -501,7 +494,7 @@ public abstract class Point3D implements Serializable, Point<Point3D> {
      * @return computed centroid.
      */
     public static Point3D centroid(final Collection<Point3D> points) {
-        final var result = Point3D.create();
+        final var result = create();
         centroid(points, result);
         return result;
     }

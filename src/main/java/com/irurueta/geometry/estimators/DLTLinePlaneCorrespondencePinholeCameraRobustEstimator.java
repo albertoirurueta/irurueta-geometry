@@ -16,9 +16,14 @@
 package com.irurueta.geometry.estimators;
 
 import com.irurueta.geometry.Line2D;
+import com.irurueta.geometry.PinholeCamera;
 import com.irurueta.geometry.Plane;
+import com.irurueta.numerical.robust.MSACRobustEstimatorListener;
+import com.irurueta.numerical.robust.PROMedSRobustEstimatorListener;
+import com.irurueta.numerical.robust.RobustEstimator;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -432,5 +437,125 @@ public abstract class DLTLinePlaneCorrespondencePinholeCameraRobustEstimator
             final PinholeCameraRobustEstimatorListener listener, final List<Plane> planes, final List<Line2D> lines,
             final double[] qualityScores) {
         return create(listener, planes, lines, qualityScores, DEFAULT_ROBUST_METHOD);
+    }
+
+    /**
+     * Listener shared by all the robust estimator implementations (RANSAC, LMedS, MSAC, PROSAC and PROMedS).
+     * Implementations only need to override the thresholds and quality scores they require.
+     */
+    class RobustListener implements PROMedSRobustEstimatorListener<PinholeCamera>,
+            MSACRobustEstimatorListener<PinholeCamera> {
+
+        /**
+         * 3D planes for a subset of samples.
+         */
+        private final List<Plane> subsetPlanes = new ArrayList<>();
+
+        /**
+         * 2D lines for a subset of samples.
+         */
+        private final List<Line2D> subsetLines = new ArrayList<>();
+
+        /**
+         * Non robust estimator used to estimate solutions for subsets of samples.
+         */
+        private final DLTLinePlaneCorrespondencePinholeCameraEstimator nonRobustEstimator;
+
+        /**
+         * Constructor.
+         *
+         * @param nonRobustEstimator non robust estimator used to estimate solutions for subsets of samples.
+         */
+        RobustListener(final DLTLinePlaneCorrespondencePinholeCameraEstimator nonRobustEstimator) {
+            this.nonRobustEstimator = nonRobustEstimator;
+        }
+
+        @Override
+        public int getTotalSamples() {
+            return planes.size();
+        }
+
+        @Override
+        public int getSubsetSize() {
+            return LinePlaneCorrespondencePinholeCameraEstimator.MIN_NUMBER_OF_LINE_PLANE_CORRESPONDENCES;
+        }
+
+        @Override
+        public void estimatePreliminarSolutions(final int[] samplesIndices, final List<PinholeCamera> solutions) {
+            subsetPlanes.clear();
+            subsetPlanes.add(planes.get(samplesIndices[0]));
+            subsetPlanes.add(planes.get(samplesIndices[1]));
+            subsetPlanes.add(planes.get(samplesIndices[2]));
+            subsetPlanes.add(planes.get(samplesIndices[3]));
+
+            subsetLines.clear();
+            subsetLines.add(lines.get(samplesIndices[0]));
+            subsetLines.add(lines.get(samplesIndices[1]));
+            subsetLines.add(lines.get(samplesIndices[2]));
+            subsetLines.add(lines.get(samplesIndices[3]));
+
+            try {
+                nonRobustEstimator.setLists(subsetPlanes, subsetLines);
+
+                final var cam = nonRobustEstimator.estimate();
+                solutions.add(cam);
+            } catch (final GeometryEstimatorException | RuntimeException ignore) {
+                // if lines/planes configuration is degenerate, no solution is added
+            }
+        }
+
+        @Override
+        public double computeResidual(final PinholeCamera currentEstimation, final int i) {
+            final var inputLine = lines.get(i);
+            final var inputPlane = planes.get(i);
+
+            return singleBackprojectionResidual(currentEstimation, inputLine, inputPlane);
+        }
+
+        @Override
+        public boolean isReady() {
+            return DLTLinePlaneCorrespondencePinholeCameraRobustEstimator.this.isReady();
+        }
+
+        @Override
+        public void onEstimateStart(final RobustEstimator<PinholeCamera> estimator) {
+            if (listener != null) {
+                listener.onEstimateStart(
+                        DLTLinePlaneCorrespondencePinholeCameraRobustEstimator.this);
+            }
+        }
+
+        @Override
+        public void onEstimateEnd(final RobustEstimator<PinholeCamera> estimator) {
+            if (listener != null) {
+                listener.onEstimateEnd(DLTLinePlaneCorrespondencePinholeCameraRobustEstimator.this);
+            }
+        }
+
+        @Override
+        public void onEstimateNextIteration(final RobustEstimator<PinholeCamera> estimator, final int iteration) {
+            if (listener != null) {
+                listener.onEstimateNextIteration(
+                        DLTLinePlaneCorrespondencePinholeCameraRobustEstimator.this, iteration);
+            }
+        }
+
+        @Override
+        public void onEstimateProgressChange(final RobustEstimator<PinholeCamera> estimator, final float progress) {
+            if (listener != null) {
+                listener.onEstimateProgressChange(
+                        DLTLinePlaneCorrespondencePinholeCameraRobustEstimator.this, progress);
+            }
+        }
+
+        @Override
+        public double getThreshold() {
+            return 0.0;
+        }
+
+        @Override
+        public double[] getQualityScores() {
+            return null;
+        }
     }
 }

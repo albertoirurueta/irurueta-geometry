@@ -346,14 +346,7 @@ public class InhomogeneousPoint3D extends Point3D implements Serializable {
      */
     @Override
     public boolean equals(final Object obj) {
-        if (!(obj instanceof Point3D point)) {
-            return false;
-        }
-        if (obj == this) {
-            return true;
-        }
-
-        return equals(point);
+        return obj == this || (obj instanceof Point3D point && equals(point));
     }
 
     /**
@@ -410,7 +403,7 @@ public class InhomogeneousPoint3D extends Point3D implements Serializable {
         final var dY = Math.abs((point.getY() / point.getW()) - y) <= threshold;
         final var dZ = Math.abs((point.getZ() / point.getW()) - z) <= threshold;
 
-        return (dX && dY && dZ);
+        return dX && dY && dZ;
     }
 
     /**
@@ -447,7 +440,7 @@ public class InhomogeneousPoint3D extends Point3D implements Serializable {
         final var dY = Math.abs(point.getY() - y) <= threshold;
         final var dZ = Math.abs(point.getZ() - z) <= threshold;
 
-        return (dX && dY && dZ);
+        return dX && dY && dZ;
     }
 
     /**
@@ -469,8 +462,8 @@ public class InhomogeneousPoint3D extends Point3D implements Serializable {
      */
     @Override
     public boolean isAtInfinity() {
-        return (Double.isInfinite(x) || Double.isNaN(x) || Double.isInfinite(y) || Double.isNaN(y)
-                || Double.isInfinite(z) || Double.isNaN(z));
+        return Double.isInfinite(x) || Double.isNaN(x) || Double.isInfinite(y) || Double.isNaN(y)
+                || Double.isInfinite(z) || Double.isNaN(z);
     }
 
     /**
@@ -506,15 +499,16 @@ public class InhomogeneousPoint3D extends Point3D implements Serializable {
     }
 
     /**
-     * Uses provided array to store the coordinates of this InhomogeneousPoint3D
+     * Uses provided array to store the coordinates of this InhomogeneousPoint3D.
      *
      * @param array Array where coordinates will be stored.
      * @throws IllegalArgumentException Raised if length of array is not 2.
      */
     @Override
     public void asArray(double[] array) {
-        if (array.length != POINT3D_INHOMOGENEOUS_COORDINATES_LENGTH)
+        if (array.length != POINT3D_INHOMOGENEOUS_COORDINATES_LENGTH) {
             throw new IllegalArgumentException();
+        }
         array[0] = x;
         array[1] = y;
         array[2] = z;

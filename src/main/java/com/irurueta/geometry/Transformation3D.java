@@ -62,7 +62,7 @@ public abstract class Transformation3D {
      * @param inputPoint  point to be transformed.
      * @param outputPoint instance where transformed point data will be stored.
      */
-    public abstract void transform(final Point3D inputPoint, final Point3D outputPoint);
+    public abstract void transform(Point3D inputPoint, Point3D outputPoint);
 
     /**
      * Transforms provided list of points using this transformation.
@@ -146,7 +146,7 @@ public abstract class Transformation3D {
      * @throws AlgebraException            raised if transform cannot be computed because of
      *                                     numerical instabilities.
      */
-    public abstract void transform(final Quadric inputQuadric, final Quadric outputQuadric)
+    public abstract void transform(Quadric inputQuadric, Quadric outputQuadric)
             throws NonSymmetricMatrixException, AlgebraException;
 
     /**
@@ -195,7 +195,7 @@ public abstract class Transformation3D {
      * @throws AlgebraException            raised if transform cannot be computed because
      *                                     of numerical instabilities.
      */
-    public abstract void transform(final DualQuadric inputDualQuadric, final DualQuadric outputDualQuadric)
+    public abstract void transform(DualQuadric inputDualQuadric, DualQuadric outputDualQuadric)
             throws NonSymmetricMatrixException, AlgebraException;
 
     /**
@@ -234,7 +234,7 @@ public abstract class Transformation3D {
      * @throws AlgebraException raised if transform cannot be computed because
      *                          of numerical instabilities.
      */
-    public abstract void transform(final Plane inputPlane, final Plane outputPlane) throws AlgebraException;
+    public abstract void transform(Plane inputPlane, Plane outputPlane) throws AlgebraException;
 
     /**
      * Transforms provided list of planes using this transformation.
@@ -488,7 +488,7 @@ public abstract class Transformation3D {
      * @throws IllegalArgumentException raised if provided instance is not a 3x3
      *                                  matrix.
      */
-    public abstract void asMatrix(final Matrix m);
+    public abstract void asMatrix(Matrix m);
 
     /**
      * Transforms a camera using this transformation.
@@ -525,6 +525,6 @@ public abstract class Transformation3D {
      * @throws AlgebraException raised if transform cannot be computed because
      *                          of numerical instabilities.
      */
-    public abstract void transform(final PinholeCamera inputCamera, final PinholeCamera outputCamera)
+    public abstract void transform(PinholeCamera inputCamera, PinholeCamera outputCamera)
             throws AlgebraException;
 }

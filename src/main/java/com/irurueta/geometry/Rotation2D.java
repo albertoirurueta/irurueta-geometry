@@ -620,14 +620,7 @@ public class Rotation2D implements Serializable {
      */
     @Override
     public boolean equals(final Object obj) {
-        if (obj == this) {
-            return true;
-        }
-        if (!(obj instanceof Rotation2D)) {
-            return false;
-        }
-
-        return equals((Rotation2D) obj);
+        return obj == this || (obj instanceof Rotation2D other && equals(other));
     }
 
     /**

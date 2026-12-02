@@ -16,13 +16,19 @@
 package com.irurueta.geometry.estimators;
 
 import com.irurueta.algebra.Matrix;
+import com.irurueta.geometry.CoordinatesType;
 import com.irurueta.geometry.EuclideanTransformation3D;
 import com.irurueta.geometry.Point3D;
 import com.irurueta.geometry.refiners.EuclideanTransformation3DRefiner;
+import com.irurueta.geometry.refiners.RefinerException;
 import com.irurueta.numerical.robust.InliersData;
+import com.irurueta.numerical.robust.MSACRobustEstimatorListener;
+import com.irurueta.numerical.robust.PROMedSRobustEstimatorListener;
+import com.irurueta.numerical.robust.RobustEstimator;
 import com.irurueta.numerical.robust.RobustEstimatorException;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -150,19 +156,6 @@ public abstract class EuclideanTransformation3DRobustEstimator {
     protected boolean refineResult;
 
     /**
-     * Indicates whether covariance must be kept after refining result.
-     * This setting is only taken into account if result is refined.
-     */
-    private boolean keepCovariance;
-
-    /**
-     * Estimated covariance of estimated 2D Euclidean transformation.
-     * This is only available when result has been refined and covariance is
-     * kept.
-     */
-    private Matrix covariance;
-
-    /**
      * List of points to be used to estimate an Euclidean 3D transformation.
      * Each point in the list of input points must be matched with the
      * corresponding point in the list of output points located at the same
@@ -179,6 +172,19 @@ public abstract class EuclideanTransformation3DRobustEstimator {
      * size, and their size must be greater or equal than MINIMUM_SIZE.
      */
     protected List<Point3D> outputPoints;
+
+    /**
+     * Indicates whether covariance must be kept after refining result.
+     * This setting is only taken into account if result is refined.
+     */
+    private boolean keepCovariance;
+
+    /**
+     * Estimated covariance of estimated 2D Euclidean transformation.
+     * This is only available when result has been refined and covariance is
+     * kept.
+     */
+    private Matrix covariance;
 
     /**
      * Indicates whether estimation can start with only 3 points or not.
@@ -1444,7 +1450,7 @@ public abstract class EuclideanTransformation3DRobustEstimator {
                 }
 
                 return improved ? result : transformation;
-            } catch (final Exception e) {
+            } catch (final LockedException | NotReadyException | RefinerException | RuntimeException ignore) {
                 // refinement failed, so we return input value
                 return transformation;
             }
@@ -1465,4 +1471,119 @@ public abstract class EuclideanTransformation3DRobustEstimator {
      * @return standard deviation used for refinement.
      */
     protected abstract double getRefinementStandardDeviation();
+
+    /**
+     * Listener shared by all the robust estimator implementations (RANSAC, LMedS, MSAC, PROSAC and PROMedS).
+     * Implementations only need to override the thresholds and quality scores they require.
+     */
+    class RobustListener implements PROMedSRobustEstimatorListener<EuclideanTransformation3D>,
+            MSACRobustEstimatorListener<EuclideanTransformation3D> {
+
+        /**
+         * Point to be reused when computing residuals.
+         */
+        private final Point3D testPoint = Point3D.create(CoordinatesType.HOMOGENEOUS_COORDINATES);
+
+        /**
+         * Field used by the shared listener.
+         */
+        private final EuclideanTransformation3DEstimator nonRobustEstimator =
+                new EuclideanTransformation3DEstimator(isWeakMinimumSizeAllowed());
+
+        /**
+         * Field used by the shared listener.
+         */
+        private final List<Point3D> subsetInputPoints = new ArrayList<>();
+
+        /**
+         * Field used by the shared listener.
+         */
+        private final List<Point3D> subsetOutputPoints = new ArrayList<>();
+
+        @Override
+        public int getTotalSamples() {
+            return inputPoints.size();
+        }
+
+        @Override
+        public int getSubsetSize() {
+            return nonRobustEstimator.getMinimumPoints();
+        }
+
+        @Override
+        public void estimatePreliminarSolutions(
+                final int[] samplesIndices, final List<EuclideanTransformation3D> solutions) {
+            subsetInputPoints.clear();
+            subsetOutputPoints.clear();
+            for (final var samplesIndex : samplesIndices) {
+                subsetInputPoints.add(inputPoints.get(samplesIndex));
+                subsetOutputPoints.add(outputPoints.get(samplesIndex));
+            }
+
+            try {
+                nonRobustEstimator.setPoints(subsetInputPoints, subsetOutputPoints);
+                solutions.add(nonRobustEstimator.estimate());
+            } catch (final Exception e) {
+                // if points are coincident, no solution is added
+            }
+        }
+
+        @Override
+        public double computeResidual(final EuclideanTransformation3D currentEstimation, final int i) {
+            final var inputPoint = inputPoints.get(i);
+            final var outputPoint = outputPoints.get(i);
+
+            // transform input point and store result in testPoint
+            currentEstimation.transform(inputPoint, testPoint);
+
+            return outputPoint.distanceTo(testPoint);
+        }
+
+        @Override
+        public boolean isReady() {
+            return EuclideanTransformation3DRobustEstimator.this.isReady();
+        }
+
+        @Override
+        public void onEstimateStart(final RobustEstimator<EuclideanTransformation3D> estimator) {
+            if (listener != null) {
+                listener.onEstimateStart(EuclideanTransformation3DRobustEstimator.this);
+            }
+        }
+
+        @Override
+        public void onEstimateEnd(final RobustEstimator<EuclideanTransformation3D> estimator) {
+            if (listener != null) {
+                listener.onEstimateEnd(EuclideanTransformation3DRobustEstimator.this);
+            }
+        }
+
+        @Override
+        public void onEstimateNextIteration(
+                final RobustEstimator<EuclideanTransformation3D> estimator, final int iteration) {
+            if (listener != null) {
+                listener.onEstimateNextIteration(
+                        EuclideanTransformation3DRobustEstimator.this, iteration);
+            }
+        }
+
+        @Override
+        public void onEstimateProgressChange(
+                final RobustEstimator<EuclideanTransformation3D> estimator, final float progress) {
+            if (listener != null) {
+                listener.onEstimateProgressChange(
+                        EuclideanTransformation3DRobustEstimator.this, progress);
+            }
+        }
+
+        @Override
+        public double getThreshold() {
+            return 0.0;
+        }
+
+        @Override
+        public double[] getQualityScores() {
+            return null;
+        }
+    }
 }

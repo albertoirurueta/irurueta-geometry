@@ -281,7 +281,7 @@ public class HomogeneousPoint2D extends Point2D implements Serializable {
      */
     @Override
     public double getInhomX() {
-        return (x / w);
+        return x / w;
     }
 
     /**
@@ -302,7 +302,7 @@ public class HomogeneousPoint2D extends Point2D implements Serializable {
      */
     @Override
     public double getInhomY() {
-        return (y / w);
+        return y / w;
     }
 
     /**
@@ -339,14 +339,7 @@ public class HomogeneousPoint2D extends Point2D implements Serializable {
      */
     @Override
     public boolean equals(final Object obj) {
-        if (!(obj instanceof Point2D point)) {
-            return false;
-        }
-        if (obj == this) {
-            return true;
-        }
-
-        return equals(point);
+        return obj == this || (obj instanceof Point2D point && equals(point));
     }
 
     /**
@@ -413,7 +406,7 @@ public class HomogeneousPoint2D extends Point2D implements Serializable {
         final var validY = Math.abs(y / normThis - point.y / normPoint) <= threshold;
         final var validW = Math.abs(w / normThis - point.w / normPoint) <= threshold;
 
-        return (validX && validY && validW);
+        return validX && validY && validW;
     }
 
     /**
@@ -448,7 +441,7 @@ public class HomogeneousPoint2D extends Point2D implements Serializable {
 
         final var dX = Math.abs(point.getX() - (x / w)) <= threshold;
         final var dY = Math.abs(point.getY() - (y / w)) <= threshold;
-        return (dX && dY);
+        return dX && dY;
     }
 
     /**
@@ -489,7 +482,7 @@ public class HomogeneousPoint2D extends Point2D implements Serializable {
             throw new IllegalArgumentException();
         }
 
-        return (Math.abs(w) <= threshold);
+        return Math.abs(w) <= threshold;
     }
 
     /**
@@ -522,9 +515,9 @@ public class HomogeneousPoint2D extends Point2D implements Serializable {
     }
 
     /**
-     * Returns boolean indicating whether this point has already been mNormalized
+     * Returns boolean indicating whether this point has already been normalized.
      *
-     * @return True if mNormalized, false otherwise.
+     * @return True if normalized, false otherwise.
      */
     @Override
     public boolean isNormalized() {
@@ -554,7 +547,7 @@ public class HomogeneousPoint2D extends Point2D implements Serializable {
     }
 
     /**
-     * Uses provided array to store the coordinates of this HomogeneousPoint2D
+     * Uses provided array to store the coordinates of this HomogeneousPoint2D.
      *
      * @param array Array where coordinates will be stored.
      * @throws IllegalArgumentException Raised if length of array is not 3.

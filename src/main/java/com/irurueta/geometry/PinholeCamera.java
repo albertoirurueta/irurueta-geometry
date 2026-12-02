@@ -1730,7 +1730,7 @@ public class PinholeCamera extends Camera implements Serializable {
             throws CameraException {
         result.clear();
         for (final var point : points) {
-            result.add(PinholeCamera.this.isPointInFrontOfCamera(point, threshold));
+            result.add(isPointInFrontOfCamera(point, threshold));
         }
     }
 
@@ -1859,7 +1859,8 @@ public class PinholeCamera extends Camera implements Serializable {
      */
     public void computeCameraCenterSVD(final Point3D result) throws CameraException {
         try {
-            normalize(); //to increase accuracy
+            // to increase accuracy
+            normalize();
 
             // camera center is the null-space of camera matrix
             final var decomposer = new SingularValueDecomposer(internalMatrix);

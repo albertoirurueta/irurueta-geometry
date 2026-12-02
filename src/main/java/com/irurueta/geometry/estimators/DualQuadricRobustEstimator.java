@@ -17,8 +17,12 @@ package com.irurueta.geometry.estimators;
 
 import com.irurueta.algebra.AlgebraException;
 import com.irurueta.algebra.Matrix;
+import com.irurueta.geometry.CoincidentPlanesException;
 import com.irurueta.geometry.DualQuadric;
 import com.irurueta.geometry.Plane;
+import com.irurueta.numerical.robust.MSACRobustEstimatorListener;
+import com.irurueta.numerical.robust.PROMedSRobustEstimatorListener;
+import com.irurueta.numerical.robust.RobustEstimator;
 import com.irurueta.numerical.robust.RobustEstimatorException;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
 
@@ -29,6 +33,11 @@ import java.util.List;
  * quadric that fits in a collection of 3D planes.
  * Implementations of this class should be able to detect and discard outliers
  * in order to find the best solution.
+ * <p>
+ * Instances of this class are not thread-safe: they are meant to be configured and
+ * executed from a single thread for performance reasons. The {@code locked} flag only
+ * prevents changing settings while an estimation started from that same thread is in
+ * progress; it does not provide any cross-thread visibility or synchronization.
  */
 @SuppressWarnings("DuplicatedCode")
 public abstract class DualQuadricRobustEstimator {
@@ -95,7 +104,7 @@ public abstract class DualQuadricRobustEstimator {
      * Indicates if this estimator is locked because an estimation is being
      * computed.
      */
-    protected volatile boolean locked;
+    protected boolean locked;
 
     /**
      * Amount of progress variation before notifying a progress change during
@@ -126,7 +135,7 @@ public abstract class DualQuadricRobustEstimator {
 
     /**
      * Matrix representation of a 3D plane to be reused when computing
-     * residuals
+     * residuals.
      */
     private Matrix testPlane;
 
@@ -756,6 +765,93 @@ public abstract class DualQuadricRobustEstimator {
             return Math.abs(locusMatrix.getElementAt(0, 0));
         } catch (final AlgebraException e) {
             return Double.MAX_VALUE;
+        }
+    }
+
+    /**
+     * Listener shared by all the robust estimator implementations (RANSAC, LMedS, MSAC, PROSAC and PROMedS).
+     * Implementations only need to override the thresholds and quality scores they require.
+     */
+    class RobustListener implements PROMedSRobustEstimatorListener<DualQuadric>,
+            MSACRobustEstimatorListener<DualQuadric> {
+
+        @Override
+        public int getTotalSamples() {
+            return planes.size();
+        }
+
+        @Override
+        public int getSubsetSize() {
+            return MINIMUM_SIZE;
+        }
+
+        @Override
+        public void estimatePreliminarSolutions(final int[] samplesIndices, final List<DualQuadric> solutions) {
+            final var plane1 = planes.get(samplesIndices[0]);
+            final var plane2 = planes.get(samplesIndices[1]);
+            final var plane3 = planes.get(samplesIndices[2]);
+            final var plane4 = planes.get(samplesIndices[3]);
+            final var plane5 = planes.get(samplesIndices[4]);
+            final var plane6 = planes.get(samplesIndices[5]);
+            final var plane7 = planes.get(samplesIndices[6]);
+            final var plane8 = planes.get(samplesIndices[7]);
+            final var plane9 = planes.get(samplesIndices[8]);
+
+            try {
+                final var dualQuadric = new DualQuadric(plane1, plane2, plane3, plane4, plane5, plane6, plane7,
+                        plane8, plane9);
+                solutions.add(dualQuadric);
+            } catch (final CoincidentPlanesException e) {
+                // if points are coincident, no solution is added
+            }
+        }
+
+        @Override
+        public double computeResidual(final DualQuadric currentEstimation, final int i) {
+            return residual(currentEstimation, planes.get(i));
+        }
+
+        @Override
+        public boolean isReady() {
+            return DualQuadricRobustEstimator.this.isReady();
+        }
+
+        @Override
+        public void onEstimateStart(final RobustEstimator<DualQuadric> estimator) {
+            if (listener != null) {
+                listener.onEstimateStart(DualQuadricRobustEstimator.this);
+            }
+        }
+
+        @Override
+        public void onEstimateEnd(final RobustEstimator<DualQuadric> estimator) {
+            if (listener != null) {
+                listener.onEstimateEnd(DualQuadricRobustEstimator.this);
+            }
+        }
+
+        @Override
+        public void onEstimateNextIteration(final RobustEstimator<DualQuadric> estimator, final int iteration) {
+            if (listener != null) {
+                listener.onEstimateNextIteration(DualQuadricRobustEstimator.this, iteration);
+            }
+        }
+
+        @Override
+        public void onEstimateProgressChange(final RobustEstimator<DualQuadric> estimator, final float progress) {
+            if (listener != null) {
+                listener.onEstimateProgressChange(DualQuadricRobustEstimator.this, progress);
+            }
+        }
+
+        @Override
+        public double getThreshold() {
+            return 0.0;
+        }
+
+        @Override
+        public double[] getQualityScores() {
+            return null;
         }
     }
 }

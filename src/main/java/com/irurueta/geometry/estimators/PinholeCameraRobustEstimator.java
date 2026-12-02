@@ -31,6 +31,11 @@ import java.util.List;
  * correspondence or plane/line correspondence is being used).
  * Implementations of this class should be able to detect and discard outliers
  * in order to find the best solution.
+ * <p>
+ * Instances of this class are not thread-safe: they are meant to be configured and
+ * executed from a single thread for performance reasons. The {@code locked} flag only
+ * prevents changing settings while an estimation started from that same thread is in
+ * progress; it does not provide any cross-thread visibility or synchronization.
  */
 public abstract class PinholeCameraRobustEstimator {
     /**
@@ -157,7 +162,7 @@ public abstract class PinholeCameraRobustEstimator {
      * Indicates if this estimator is locked because an estimation is being
      * computed.
      */
-    protected volatile boolean locked;
+    protected boolean locked;
 
     /**
      * Amount of progress variation before notifying a progress change during
@@ -1851,6 +1856,29 @@ public abstract class PinholeCameraRobustEstimator {
      */
     protected boolean hasSuggestions() {
         return hasIntrinsicSuggestions() || hasExtrinsicSuggestions();
+    }
+
+    /**
+     * Copies the suggestions configured in this robust estimator into provided non-robust estimator.
+     *
+     * @param estimator non-robust estimator where suggestions will be copied to.
+     * @throws LockedException if provided estimator is locked.
+     */
+    void copySuggestionsTo(final PinholeCameraEstimator estimator) throws LockedException {
+        estimator.setSuggestSkewnessValueEnabled(isSuggestSkewnessValueEnabled());
+        estimator.setSuggestedSkewnessValue(getSuggestedSkewnessValue());
+        estimator.setSuggestHorizontalFocalLengthEnabled(isSuggestHorizontalFocalLengthEnabled());
+        estimator.setSuggestedHorizontalFocalLengthValue(getSuggestedHorizontalFocalLengthValue());
+        estimator.setSuggestVerticalFocalLengthEnabled(isSuggestVerticalFocalLengthEnabled());
+        estimator.setSuggestedVerticalFocalLengthValue(getSuggestedVerticalFocalLengthValue());
+        estimator.setSuggestAspectRatioEnabled(isSuggestAspectRatioEnabled());
+        estimator.setSuggestedAspectRatioValue(getSuggestedAspectRatioValue());
+        estimator.setSuggestPrincipalPointEnabled(isSuggestPrincipalPointEnabled());
+        estimator.setSuggestedPrincipalPointValue(getSuggestedPrincipalPointValue());
+        estimator.setSuggestRotationEnabled(isSuggestRotationEnabled());
+        estimator.setSuggestedRotationValue(getSuggestedRotationValue());
+        estimator.setSuggestCenterEnabled(isSuggestCenterEnabled());
+        estimator.setSuggestedCenterValue(getSuggestedCenterValue());
     }
 
     /**

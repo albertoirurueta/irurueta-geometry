@@ -350,7 +350,7 @@ public class Plane implements Serializable {
             // if points were co-linear, their null-space has dimension greater
             // than one (a pencil of planes instead of just one plane can be
             // defined)
-            return (decomposer.getRank() < 3);
+            return decomposer.getRank() < 3;
         } catch (final AlgebraException e) {
             return true;
         }
@@ -595,8 +595,8 @@ public class Plane implements Serializable {
         }
 
         // move point in director vector direction until it belongs to this plane
-        // (point.getInhomX() + mA * amount) * mA + (point.getInhomY() +
-        // mB * amount) * mB + (point.getInhomZ + mC * amount) * mC + mD = 0
+        // (point.getInhomX() + a * amount) * a + (point.getInhomY() +
+        // b * amount) * b + (point.getInhomZ + c * amount) * c + d = 0
 
         final var amount = -(point.getHomX() * a + point.getHomY() * b + point.getHomZ() * c + point.getHomW() * d)
                 / (point.getHomW() * (a * a + b * b + c * c));
@@ -829,14 +829,7 @@ public class Plane implements Serializable {
      */
     @Override
     public boolean equals(final Object obj) {
-        if (!(obj instanceof Plane plane)) {
-            return false;
-        }
-        if (obj == this) {
-            return true;
-        }
-
-        return equals(plane);
+        return obj == this || (obj instanceof Plane plane && equals(plane));
     }
 
     /**

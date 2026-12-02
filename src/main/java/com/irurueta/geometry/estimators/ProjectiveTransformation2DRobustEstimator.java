@@ -30,6 +30,11 @@ import java.util.List;
  * 2D transformation for collections of matching 2D points, or 2D lines.
  * Implementations o this class should be able to detect and discard outliers
  * in order to find the best solution.
+ * <p>
+ * Instances of this class are not thread-safe: they are meant to be configured and
+ * executed from a single thread for performance reasons. The {@code locked} flag only
+ * prevents changing settings while an estimation started from that same thread is in
+ * progress; it does not provide any cross-thread visibility or synchronization.
  */
 public abstract class ProjectiveTransformation2DRobustEstimator {
 
@@ -103,7 +108,7 @@ public abstract class ProjectiveTransformation2DRobustEstimator {
      * Indicates if this estimator is locked because an estimation is being
      * computed.
      */
-    protected volatile boolean locked;
+    protected boolean locked;
 
     /**
      * Amount of progress variation before notifying a progress change during

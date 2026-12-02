@@ -25,14 +25,14 @@ public interface Line2DRobustEstimatorListener {
      *
      * @param estimator reference to robust estimator.
      */
-    void onEstimateStart(final Line2DRobustEstimator estimator);
+    void onEstimateStart(Line2DRobustEstimator estimator);
 
     /**
      * Called when estimation ends.
      *
      * @param estimator reference to robust estimator.
      */
-    void onEstimateEnd(final Line2DRobustEstimator estimator);
+    void onEstimateEnd(Line2DRobustEstimator estimator);
 
     /**
      * Called when estimator iterates to refine a possible solution.
@@ -40,7 +40,7 @@ public interface Line2DRobustEstimatorListener {
      * @param estimator reference to robust estimator.
      * @param iteration current iteration.
      */
-    void onEstimateNextIteration(final Line2DRobustEstimator estimator, final int iteration);
+    void onEstimateNextIteration(Line2DRobustEstimator estimator, int iteration);
 
     /**
      * Called when estimation progress changes significantly.
@@ -49,5 +49,5 @@ public interface Line2DRobustEstimatorListener {
      * @param progress  progress of estimation expressed as a value between 0.0
      *                  and 1.0.
      */
-    void onEstimateProgressChange(final Line2DRobustEstimator estimator, final float progress);
+    void onEstimateProgressChange(Line2DRobustEstimator estimator, float progress);
 }

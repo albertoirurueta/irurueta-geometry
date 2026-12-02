@@ -24,20 +24,20 @@ public interface ConicRobustEstimatorListener {
      * Called when estimation starts.
      * @param estimator reference to robust estimator.
      */
-    void onEstimateStart(final ConicRobustEstimator estimator);
+    void onEstimateStart(ConicRobustEstimator estimator);
     
     /**
      * Called when estimation ends.
      * @param estimator reference to robust estimator.
      */
-    void onEstimateEnd(final ConicRobustEstimator estimator);
+    void onEstimateEnd(ConicRobustEstimator estimator);
     
     /**
      * Called when estimator iterates to refine a possible solution.
      * @param estimator reference to robust estimator.
      * @param iteration current iteration.
      */
-    void onEstimateNextIteration(final ConicRobustEstimator estimator, final int iteration);
+    void onEstimateNextIteration(ConicRobustEstimator estimator, int iteration);
     
     /**
      * Called when estimation progress changes significantly.
@@ -45,5 +45,5 @@ public interface ConicRobustEstimatorListener {
      * @param progress progress of estimation expressed as a value between 0.0
      * and 1.0.
      */
-    void onEstimateProgressChange(final ConicRobustEstimator estimator, final float progress);
+    void onEstimateProgressChange(ConicRobustEstimator estimator, float progress);
 }

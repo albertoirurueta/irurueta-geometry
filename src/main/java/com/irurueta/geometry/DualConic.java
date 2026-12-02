@@ -150,8 +150,9 @@ public class DualConic extends BaseConic implements Serializable {
 
 
             final var tmp = transHomLineA.multiplyAndReturnNew(dualC);
-            tmp.multiply(transHomLineA.transposeAndReturnNew()); //This is 
+            // This is
             // homLineA' * dualC * homLineA
+            tmp.multiply(transHomLineA.transposeAndReturnNew());
 
             final var normA = tmp.getElementAt(0, 0);
 

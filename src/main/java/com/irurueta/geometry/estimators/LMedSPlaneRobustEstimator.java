@@ -15,12 +15,9 @@
  */
 package com.irurueta.geometry.estimators;
 
-import com.irurueta.geometry.ColinearPointsException;
 import com.irurueta.geometry.Plane;
 import com.irurueta.geometry.Point3D;
 import com.irurueta.numerical.robust.LMedSRobustEstimator;
-import com.irurueta.numerical.robust.LMedSRobustEstimatorListener;
-import com.irurueta.numerical.robust.RobustEstimator;
 import com.irurueta.numerical.robust.RobustEstimatorException;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
 
@@ -198,70 +195,7 @@ public class LMedSPlaneRobustEstimator extends PlaneRobustEstimator {
             throw new NotReadyException();
         }
 
-        final var innerEstimator = new LMedSRobustEstimator<>(new LMedSRobustEstimatorListener<Plane>() {
-
-            @Override
-            public int getTotalSamples() {
-                return points.size();
-            }
-
-            @Override
-            public int getSubsetSize() {
-                return PlaneRobustEstimator.MINIMUM_SIZE;
-            }
-
-            @Override
-            public void estimatePreliminarSolutions(final int[] samplesIndices, final List<Plane> solutions) {
-                final var point1 = points.get(samplesIndices[0]);
-                final var point2 = points.get(samplesIndices[1]);
-                final var point3 = points.get(samplesIndices[2]);
-
-                try {
-                    final var plane = new Plane(point1, point2, point3);
-                    solutions.add(plane);
-                } catch (final ColinearPointsException e) {
-                    // if points are coincident, no solution is added
-                }
-            }
-
-            @Override
-            public double computeResidual(final Plane currentEstimation, final int i) {
-                return residual(currentEstimation, points.get(i));
-            }
-
-            @Override
-            public boolean isReady() {
-                return LMedSPlaneRobustEstimator.this.isReady();
-            }
-
-            @Override
-            public void onEstimateStart(final RobustEstimator<Plane> estimator) {
-                if (listener != null) {
-                    listener.onEstimateStart(LMedSPlaneRobustEstimator.this);
-                }
-            }
-
-            @Override
-            public void onEstimateEnd(final RobustEstimator<Plane> estimator) {
-                if (listener != null) {
-                    listener.onEstimateEnd(LMedSPlaneRobustEstimator.this);
-                }
-            }
-
-            @Override
-            public void onEstimateNextIteration(final RobustEstimator<Plane> estimator, final int iteration) {
-                if (listener != null) {
-                    listener.onEstimateNextIteration(LMedSPlaneRobustEstimator.this, iteration);
-                }
-            }
-
-            @Override
-            public void onEstimateProgressChange(final RobustEstimator<Plane> estimator, final float progress) {
-                if (listener != null) {
-                    listener.onEstimateProgressChange(LMedSPlaneRobustEstimator.this, progress);
-                }
-            }
-        });
+        final var innerEstimator = new LMedSRobustEstimator<>(new RobustListener());
 
         try {
             locked = true;

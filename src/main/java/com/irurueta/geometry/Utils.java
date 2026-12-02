@@ -18,7 +18,7 @@ package com.irurueta.geometry;
 /**
  * Helper class containing commonly used methods related to geometry.
  */
-public class Utils {
+public final class Utils {
     /**
      * Amount to add/subtract to an angle in degrees to make a half turn.
      */
@@ -97,7 +97,7 @@ public class Utils {
         if (result > halfTurn) {
             var nTurns = (int) Math.ceil(result / fullTurn);
             result -= nTurns * fullTurn;
-            if(result <= -halfTurn){
+            if (result <= -halfTurn) {
                 result += fullTurn;
             }
         }

@@ -16,6 +16,7 @@
 package com.irurueta.geometry.estimators;
 
 import com.irurueta.algebra.Matrix;
+import com.irurueta.algebra.WrongSizeException;
 import com.irurueta.geometry.Point3D;
 import com.irurueta.geometry.ProjectiveTransformation3D;
 
@@ -313,7 +314,7 @@ public class Point3DNormalizer {
     }
 
     /**
-     * Computes normalization and de-normalization transformations
+     * Computes normalization and de-normalization transformations.
      *
      * @throws NotReadyException   if not enough data has been provided to
      *                             compute normalization.
@@ -386,7 +387,7 @@ public class Point3DNormalizer {
 
             inverseTransformation = new ProjectiveTransformation3D(invT);
             inverseTransformation.normalize();
-        } catch (final Exception e) {
+        } catch (final WrongSizeException | RuntimeException e) {
             throw new NormalizerException(e);
         } finally {
             locked = false;

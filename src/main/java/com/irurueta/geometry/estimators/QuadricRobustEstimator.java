@@ -17,8 +17,12 @@ package com.irurueta.geometry.estimators;
 
 import com.irurueta.algebra.AlgebraException;
 import com.irurueta.algebra.Matrix;
+import com.irurueta.geometry.CoincidentPointsException;
 import com.irurueta.geometry.Point3D;
 import com.irurueta.geometry.Quadric;
+import com.irurueta.numerical.robust.MSACRobustEstimatorListener;
+import com.irurueta.numerical.robust.PROMedSRobustEstimatorListener;
+import com.irurueta.numerical.robust.RobustEstimator;
 import com.irurueta.numerical.robust.RobustEstimatorException;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
 
@@ -29,6 +33,11 @@ import java.util.List;
  * that fits in a collection of 3D points.
  * Implementations of this class should be able to detect and discard outliers
  * in order to find the best solution.
+ * <p>
+ * Instances of this class are not thread-safe: they are meant to be configured and
+ * executed from a single thread for performance reasons. The {@code locked} flag only
+ * prevents changing settings while an estimation started from that same thread is in
+ * progress; it does not provide any cross-thread visibility or synchronization.
  */
 @SuppressWarnings("DuplicatedCode")
 public abstract class QuadricRobustEstimator {
@@ -96,7 +105,7 @@ public abstract class QuadricRobustEstimator {
      * Indicates if this estimator is locked because an estimation is being
      * computed.
      */
-    protected volatile boolean locked;
+    protected boolean locked;
 
     /**
      * Amount of progress variation before notifying a progress change during
@@ -758,6 +767,93 @@ public abstract class QuadricRobustEstimator {
             return Math.abs(locusMatrix.getElementAt(0, 0));
         } catch (final AlgebraException e) {
             return Double.MAX_VALUE;
+        }
+    }
+
+    /**
+     * Listener shared by all the robust estimator implementations (RANSAC, LMedS, MSAC, PROSAC and PROMedS).
+     * Implementations only need to override the thresholds and quality scores they require.
+     */
+    class RobustListener implements PROMedSRobustEstimatorListener<Quadric>,
+            MSACRobustEstimatorListener<Quadric> {
+
+        @Override
+        public int getTotalSamples() {
+            return points.size();
+        }
+
+        @Override
+        public int getSubsetSize() {
+            return MINIMUM_SIZE;
+        }
+
+        @Override
+        public void estimatePreliminarSolutions(final int[] samplesIndices, final List<Quadric> solutions) {
+            final var point1 = points.get(samplesIndices[0]);
+            final var point2 = points.get(samplesIndices[1]);
+            final var point3 = points.get(samplesIndices[2]);
+            final var point4 = points.get(samplesIndices[3]);
+            final var point5 = points.get(samplesIndices[4]);
+            final var point6 = points.get(samplesIndices[5]);
+            final var point7 = points.get(samplesIndices[6]);
+            final var point8 = points.get(samplesIndices[7]);
+            final var point9 = points.get(samplesIndices[8]);
+
+            try {
+                final var quadric = new Quadric(point1, point2, point3, point4, point5, point6, point7, point8,
+                        point9);
+                solutions.add(quadric);
+            } catch (final CoincidentPointsException e) {
+                // if points are coincident, no solution is added
+            }
+        }
+
+        @Override
+        public double computeResidual(final Quadric currentEstimation, final int i) {
+            return residual(currentEstimation, points.get(i));
+        }
+
+        @Override
+        public boolean isReady() {
+            return QuadricRobustEstimator.this.isReady();
+        }
+
+        @Override
+        public void onEstimateStart(final RobustEstimator<Quadric> estimator) {
+            if (listener != null) {
+                listener.onEstimateStart(QuadricRobustEstimator.this);
+            }
+        }
+
+        @Override
+        public void onEstimateEnd(final RobustEstimator<Quadric> estimator) {
+            if (listener != null) {
+                listener.onEstimateEnd(QuadricRobustEstimator.this);
+            }
+        }
+
+        @Override
+        public void onEstimateNextIteration(final RobustEstimator<Quadric> estimator, final int iteration) {
+            if (listener != null) {
+                listener.onEstimateNextIteration(QuadricRobustEstimator.this, iteration);
+            }
+        }
+
+        @Override
+        public void onEstimateProgressChange(final RobustEstimator<Quadric> estimator, final float progress) {
+            if (listener != null) {
+                listener.onEstimateProgressChange(QuadricRobustEstimator.this, progress);
+            }
+        }
+
+        @Override
+        public double getThreshold() {
+            return 0.0;
+        }
+
+        @Override
+        public double[] getQualityScores() {
+            return null;
         }
     }
 }

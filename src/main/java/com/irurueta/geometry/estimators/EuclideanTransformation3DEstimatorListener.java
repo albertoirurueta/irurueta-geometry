@@ -25,12 +25,12 @@ public interface EuclideanTransformation3DEstimatorListener {
      *
      * @param estimator estimator raising the event.
      */
-    void onEstimateStart(final EuclideanTransformation3DEstimator estimator);
+    void onEstimateStart(EuclideanTransformation3DEstimator estimator);
 
     /**
      * Called when estimation ends.
      *
      * @param estimator estimator raising the event.
      */
-    void onEstimateEnd(final EuclideanTransformation3DEstimator estimator);
+    void onEstimateEnd(EuclideanTransformation3DEstimator estimator);
 }

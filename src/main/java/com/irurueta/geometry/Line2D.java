@@ -247,7 +247,7 @@ public class Line2D implements Serializable {
      * @return Slope of this line.
      */
     public double getSlope() {
-        return (-a / b);
+        return -a / b;
     }
 
     /**
@@ -540,8 +540,8 @@ public class Line2D implements Serializable {
         }
 
         // move point in director vector direction until it belong to this line
-        // (point.getInhomX() + mA * amount) * mA + (point.getInhomY() +
-        // mB * amount) * mB + mC = 0
+        // (point.getInhomX() + a * amount) * a + (point.getInhomY() +
+        // b * amount) * b + c = 0
 
         final var amount = -(point.getHomX() * a + point.getHomY() * b + point.getHomW() * c)
                 / (point.getHomW() * (a * a + b * b));
@@ -758,14 +758,7 @@ public class Line2D implements Serializable {
      */
     @Override
     public boolean equals(final Object obj) {
-        if (!(obj instanceof Line2D line)) {
-            return false;
-        }
-        if (obj == this) {
-            return true;
-        }
-
-        return equals(line);
+        return obj == this || (obj instanceof Line2D line && equals(line));
     }
 
     /**

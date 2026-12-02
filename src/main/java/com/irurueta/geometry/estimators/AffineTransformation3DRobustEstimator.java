@@ -30,6 +30,11 @@ import java.util.List;
  * 3D transformation for collections of matching 3D points, or 3D planes.
  * Implementations of this class should be able to detect and discard outliers
  * in order to find the best solution.
+ * <p>
+ * Instances of this class are not thread-safe: they are meant to be configured and
+ * executed from a single thread for performance reasons. The {@code locked} flag only
+ * prevents changing settings while an estimation started from that same thread is in
+ * progress; it does not provide any cross-thread visibility or synchronization.
  */
 public abstract class AffineTransformation3DRobustEstimator {
 
@@ -103,7 +108,7 @@ public abstract class AffineTransformation3DRobustEstimator {
      * Indicates if this estimator is locked because an estimation is being
      * computed.
      */
-    protected volatile boolean locked;
+    protected boolean locked;
 
     /**
      * Amount of progress variation before notifying a progress change during
@@ -180,7 +185,7 @@ public abstract class AffineTransformation3DRobustEstimator {
 
     /**
      * Returns reference to listener to be notified of events such as when
-     * estimation starts, ends or its progress significantly changes
+     * estimation starts, ends or its progress significantly changes.
      *
      * @return listener to be notified of events.
      */

@@ -23,6 +23,8 @@ import java.util.Collection;
  * Implementation of a k-D tree in an arbitrary dimension.
  * Once a K-D tree is built for a collection of points, it can later be used to efficiently do certain operations
  * such as point location, nearest points searches, etc.
+ *
+ * @param <P> type of point.
  */
 public abstract class KDTree<P extends Point<P>> {
 
@@ -54,7 +56,7 @@ public abstract class KDTree<P extends Point<P>> {
 
     /**
      * Indices of points going from input collection of points to boxes in the tree.
-     * This is the reverse of mPtIndx.
+     * This is the reverse of ptIndx.
      */
     private final int[] rPtIndx;
 
@@ -111,7 +113,8 @@ public abstract class KDTree<P extends Point<P>> {
         for (ntmp = nPts; ntmp != 0; ntmp >>= 1) {
             m <<= 1;
         }
-        var nboxes = 2 * nPts - (m >> 1); // number of boxes to store points
+        // number of boxes to store points
+        var nboxes = 2 * nPts - (m >> 1);
         if (m < nboxes) {
             nboxes = m;
         }
@@ -239,8 +242,10 @@ public abstract class KDTree<P extends Point<P>> {
             pi = ptIndx[i];
             d = pts[pi].distanceTo(pt);
             if (d < dnrst) {
-                nrst = pi; // index of nearest point
-                dnrst = d; // distance to nearest point
+                // index of nearest point
+                // distance to nearest point
+                nrst = pi;
+                dnrst = d;
             }
         }
 
@@ -525,7 +530,7 @@ public abstract class KDTree<P extends Point<P>> {
      * @param value value to be set on point coordinates.
      * @return created point.
      */
-    protected abstract P createPoint(final double value);
+    protected abstract P createPoint(double value);
 
     /**
      * Copies a point.
@@ -533,7 +538,7 @@ public abstract class KDTree<P extends Point<P>> {
      * @param point point to be copied.
      * @return copied point.
      */
-    protected abstract P copyPoint(final P point);
+    protected abstract P copyPoint(P point);
 
     /**
      * Gets position of point on input collection for provided internal boxes position.
@@ -675,6 +680,8 @@ public abstract class KDTree<P extends Point<P>> {
 
     /**
      * Contains a node of a KD Tree.
+     *
+     * @param <P> type of point.
      */
     public static class BoxNode<P extends Point<P>> extends Box<P> {
 
@@ -695,13 +702,13 @@ public abstract class KDTree<P extends Point<P>> {
 
         /**
          * Low index of list of points inside this box.
-         * mPtLo and mPtHi define the range of points inside the box.
+         * ptLo and ptHi define the range of points inside the box.
          */
         private final int ptLo;
 
         /**
          * High index of list of points inside this box.
-         * mPtLo and mPtHi define the range of points inside the box.
+         * ptLo and ptHi define the range of points inside the box.
          */
         private final int ptHi;
 

@@ -44,12 +44,12 @@ public class AxisRotation3D extends Rotation3D implements Serializable {
     /**
      * x element of axis angle.
      */
-    private double axisX = 0.0;
+    private double axisX;
 
     /**
      * y element of axis angle.
      */
-    private double axisY = 0.0;
+    private double axisY;
 
     /**
      * z element of axis angle.
@@ -59,7 +59,7 @@ public class AxisRotation3D extends Rotation3D implements Serializable {
     /**
      * angle element of axis angle.
      */
-    private double theta = 0.0;
+    private double theta;
 
     /**
      * Constructor which allows initial value to be supplied as axis and angle.
@@ -428,7 +428,7 @@ public class AxisRotation3D extends Rotation3D implements Serializable {
         if (m.getRows() != INHOM_COORDS || m.getColumns() != INHOM_COORDS) {
             throw new InvalidRotationMatrixException();
         }
-        if (!Rotation3D.isValidRotationMatrix(m, threshold)) {
+        if (!isValidRotationMatrix(m, threshold)) {
             throw new InvalidRotationMatrixException();
         }
 
@@ -454,8 +454,9 @@ public class AxisRotation3D extends Rotation3D implements Serializable {
                     && (Math.abs(m.getElementAt(0, 0) + m.getElementAt(1, 1)
                     + m.getElementAt(2, 2) - 3.0) < epsilon2)) {
                 // this singularity is identity matrix so angle = 0
-                setAxisAndRotation(0.0, 0.0, 1.0, 0.0);  // zero angle,
+                // zero angle,
                 // arbitrary axis
+                setAxisAndRotation(0.0, 0.0, 1.0, 0.0);
                 return;
             }
             // otherwise this singularity is angle = 180
@@ -515,8 +516,9 @@ public class AxisRotation3D extends Rotation3D implements Serializable {
                 + (m.getElementAt(0, 2) - m.getElementAt(2, 0))
                 * (m.getElementAt(0, 2) - m.getElementAt(2, 0))
                 + (m.getElementAt(1, 0) - m.getElementAt(0, 1))
-                * (m.getElementAt(1, 0) - m.getElementAt(0, 1))); // used to
-        // normalise
+                // used to
+                // normalise
+                * (m.getElementAt(1, 0) - m.getElementAt(0, 1)));
         if (Math.abs(s) < 0.001) {
             s = 1.0;
         }
@@ -551,7 +553,7 @@ public class AxisRotation3D extends Rotation3D implements Serializable {
         if (m.getRows() != HOM_COORDS || m.getColumns() != HOM_COORDS) {
             throw new InvalidRotationMatrixException();
         }
-        if (!Rotation3D.isValidRotationMatrix(m, threshold)) {
+        if (!isValidRotationMatrix(m, threshold)) {
             throw new InvalidRotationMatrixException();
         }
         if (Math.abs(m.getElementAt(3, 0)) > threshold

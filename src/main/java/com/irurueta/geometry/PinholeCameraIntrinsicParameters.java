@@ -29,7 +29,7 @@ import java.io.Serializable;
  * skewness of axes or principal point of an image (which is usually related
  * to lens/sensor slanting).
  */
-public class PinholeCameraIntrinsicParameters implements Serializable {
+public class PinholeCameraIntrinsicParameters implements Serializable, Cloneable {
 
     /**
      * Constant defining the required number of rows of an intrinsic parameters
@@ -159,7 +159,7 @@ public class PinholeCameraIntrinsicParameters implements Serializable {
     }
 
     /**
-     * Returns a copy of the internal matrix defining this instance parameters
+     * Returns a copy of the internal matrix defining this instance parameters.
      *
      * @return A copy of the internal matrix of this instance.
      */
@@ -543,7 +543,8 @@ public class PinholeCameraIntrinsicParameters implements Serializable {
             return false;
         }
 
-        // TODO: create isUpperTriangular and isLowerTriangular methods in Utils class within Algebra library
+        // the Algebra library provides no triangular-matrix check yet, so it is done element by element
+        // (GitHub issue #44).
 
         // check that provided matrix is upper triangular
         for (var u = 0; u < INTRINSIC_MATRIX_ROWS; u++) {
@@ -601,8 +602,9 @@ public class PinholeCameraIntrinsicParameters implements Serializable {
             final int imageHeight) {
 
         // compute the size of a pixel taking into account sensor and image sizes
-        final var pixelWidth = sensorWidth / imageWidth; // mm/px
-        final var pixelHeight = sensorHeight / imageHeight; // mm/px
+        // pixel width and height are expressed in mm/px
+        final var pixelWidth = sensorWidth / imageWidth;
+        final var pixelHeight = sensorHeight / imageHeight;
 
         // compute focal lengths expressed in pixels
         final var horizontalFocalLength = focalLength / pixelWidth;

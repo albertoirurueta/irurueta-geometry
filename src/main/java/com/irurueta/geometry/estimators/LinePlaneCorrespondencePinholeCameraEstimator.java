@@ -245,7 +245,7 @@ public abstract class LinePlaneCorrespondencePinholeCameraEstimator extends Pinh
 
                 return improved ? result : pinholeCamera;
 
-            } catch (final Exception e) {
+            } catch (final LockedException | NotReadyException | RuntimeException ignore) {
                 return pinholeCamera;
             }
         } else {

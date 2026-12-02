@@ -189,7 +189,7 @@ public abstract class Refiner<T> {
      * @throws RefinerException  if refinement fails for some reason (e.g. unable
      *                           to converge to a result).
      */
-    public abstract boolean refine(final T result) throws NotReadyException, LockedException, RefinerException;
+    public abstract boolean refine(T result) throws NotReadyException, LockedException, RefinerException;
 
     /**
      * Refines provided initial estimation.

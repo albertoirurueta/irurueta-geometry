@@ -24,20 +24,20 @@ public interface EuclideanTransformation3DRobustEstimatorListener {
      * Called when estimation starts.
      * @param estimator reference to robust estimator.
      */
-    void onEstimateStart(final EuclideanTransformation3DRobustEstimator estimator);
+    void onEstimateStart(EuclideanTransformation3DRobustEstimator estimator);
     
     /**
      * Called when estimation ends.
      * @param estimator reference to robust estimator.
      */
-    void onEstimateEnd(final EuclideanTransformation3DRobustEstimator estimator);
+    void onEstimateEnd(EuclideanTransformation3DRobustEstimator estimator);
     
     /**
      * Called when estimator iterates to refine a possible solution.
      * @param estimator reference to robust estimator.
      * @param iteration current iteration.
      */
-    void onEstimateNextIteration(final EuclideanTransformation3DRobustEstimator estimator, final int iteration);
+    void onEstimateNextIteration(EuclideanTransformation3DRobustEstimator estimator, int iteration);
     
     /**
      * Called when estimation progress changes significantly.
@@ -45,5 +45,5 @@ public interface EuclideanTransformation3DRobustEstimatorListener {
      * @param progress progress of estimation expressed as a value between 0.0
      * and 1.0.
      */
-    void onEstimateProgressChange(final EuclideanTransformation3DRobustEstimator estimator, final float progress);
+    void onEstimateProgressChange(EuclideanTransformation3DRobustEstimator estimator, float progress);
 }

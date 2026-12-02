@@ -16,11 +16,8 @@
 package com.irurueta.geometry.estimators;
 
 import com.irurueta.geometry.Circle;
-import com.irurueta.geometry.ColinearPointsException;
 import com.irurueta.geometry.Point2D;
 import com.irurueta.numerical.robust.PROMedSRobustEstimator;
-import com.irurueta.numerical.robust.PROMedSRobustEstimatorListener;
-import com.irurueta.numerical.robust.RobustEstimator;
 import com.irurueta.numerical.robust.RobustEstimatorException;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
 
@@ -317,75 +314,13 @@ public class PROMedSCircleRobustEstimator extends CircleRobustEstimator {
             throw new NotReadyException();
         }
 
-        final var innerEstimator = new PROMedSRobustEstimator<>(new PROMedSRobustEstimatorListener<Circle>() {
+        final var innerEstimator = new PROMedSRobustEstimator<>(new RobustListener() {
 
             @Override
             public double getThreshold() {
                 return stopThreshold;
             }
-
-            @Override
-            public int getTotalSamples() {
-                return points.size();
-            }
-
-            @Override
-            public int getSubsetSize() {
-                return CircleRobustEstimator.MINIMUM_SIZE;
-            }
-
-            @Override
-            public void estimatePreliminarSolutions(final int[] samplesIndices, final List<Circle> solutions) {
-                final var point1 = points.get(samplesIndices[0]);
-                final var point2 = points.get(samplesIndices[1]);
-                final var point3 = points.get(samplesIndices[2]);
-
-                try {
-                    final var circle = new Circle(point1, point2, point3);
-                    solutions.add(circle);
-                } catch (final ColinearPointsException e) {
-                    // if points are coincident, no solution is added
-                }
-            }
-
-            @Override
-            public double computeResidual(final Circle currentEstimation, final int i) {
-                return residual(currentEstimation, points.get(i));
-            }
-
-            @Override
-            public boolean isReady() {
-                return PROMedSCircleRobustEstimator.this.isReady();
-            }
-
-            @Override
-            public void onEstimateStart(final RobustEstimator<Circle> estimator) {
-                if (listener != null) {
-                    listener.onEstimateStart(PROMedSCircleRobustEstimator.this);
-                }
-            }
-
-            @Override
-            public void onEstimateEnd(final RobustEstimator<Circle> estimator) {
-                if (listener != null) {
-                    listener.onEstimateEnd(PROMedSCircleRobustEstimator.this);
-                }
-            }
-
-            @Override
-            public void onEstimateNextIteration(final RobustEstimator<Circle> estimator, final int iteration) {
-                if (listener != null) {
-                    listener.onEstimateNextIteration(PROMedSCircleRobustEstimator.this, iteration);
-                }
-            }
-
-            @Override
-            public void onEstimateProgressChange(final RobustEstimator<Circle> estimator, final float progress) {
-                if (listener != null) {
-                    listener.onEstimateProgressChange(PROMedSCircleRobustEstimator.this, progress);
-                }
-            }
-
+            
             @Override
             public double[] getQualityScores() {
                 return qualityScores;

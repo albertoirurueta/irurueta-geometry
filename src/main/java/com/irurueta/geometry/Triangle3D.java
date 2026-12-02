@@ -31,17 +31,17 @@ public class Triangle3D implements Serializable {
     public static final double DEFAULT_THRESHOLD = 1e-9;
 
     /**
-     * Minimum allowed threshold value
+     * Minimum allowed threshold value.
      */
     public static final double MIN_THRESHOLD = 0.0;
 
     /**
-     * Constant defining number of coordinates
+     * Constant defining number of coordinates.
      */
     public static final int INHOM_COORDS = 3;
 
     /**
-     * Constant defining number of vertices on a triangle
+     * Constant defining number of vertices on a triangle.
      */
     public static final int NUM_VERTICES = 3;
 
@@ -399,9 +399,9 @@ public class Triangle3D implements Serializable {
 
         // If point (x, y) lies within triangle ABC, then we have 3 sub-triangles
         // ApB, BpC and ApC made of points:
-        // ApB: mVertex1, point, mVertex2
-        // BpC: mVertex2, point, mVertex3
-        // ApC: mVertex3, point, mVertex1
+        // ApB: vertex1, point, vertex2
+        // BpC: vertex2, point, vertex3
+        // ApC: vertex3, point, vertex1
 
         // The point will lie inside triangle ABC if the sum of the areas of the
         // 3 sub-triangles ApB, BpC and ApC equals the area of triangle ABC (up to

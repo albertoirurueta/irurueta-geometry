@@ -15,13 +15,9 @@
  */
 package com.irurueta.geometry.estimators;
 
-import com.irurueta.algebra.AlgebraException;
 import com.irurueta.geometry.AffineTransformation2D;
-import com.irurueta.geometry.CoincidentLinesException;
 import com.irurueta.geometry.Line2D;
 import com.irurueta.numerical.robust.PROMedSRobustEstimator;
-import com.irurueta.numerical.robust.PROMedSRobustEstimatorListener;
-import com.irurueta.numerical.robust.RobustEstimator;
 import com.irurueta.numerical.robust.RobustEstimatorException;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
 
@@ -180,8 +176,9 @@ public class PROMedSLineCorrespondenceAffineTransformation2DRobustEstimator
             final List<Line2D> inputLines, final List<Line2D> outputLines, final double[] qualityScores) {
         super(inputLines, outputLines);
 
-        if (qualityScores.length != inputLines.size())
+        if (qualityScores.length != inputLines.size()) {
             throw new IllegalArgumentException();
+        }
 
         stopThreshold = DEFAULT_STOP_THRESHOLD;
         internalSetQualityScores(qualityScores);
@@ -356,111 +353,18 @@ public class PROMedSLineCorrespondenceAffineTransformation2DRobustEstimator
             throw new NotReadyException();
         }
 
-        final var innerEstimator = new PROMedSRobustEstimator<>(
-                new PROMedSRobustEstimatorListener<AffineTransformation2D>() {
+        final var innerEstimator = new PROMedSRobustEstimator<>(new RobustListener() {
 
-                    // line to be reused when computing residuals
-                    private final Line2D mTestLine = new Line2D();
-
-                    @Override
-                    public double getThreshold() {
-                        return stopThreshold;
-                    }
-
-                    @Override
-                    public int getTotalSamples() {
-                        return inputLines.size();
-                    }
-
-                    @Override
-                    public int getSubsetSize() {
-                        return AffineTransformation2DRobustEstimator.MINIMUM_SIZE;
-                    }
-
-                    @Override
-                    public void estimatePreliminarSolutions(
-                            final int[] samplesIndices, final List<AffineTransformation2D> solutions) {
-                        final var inputLine1 = inputLines.get(samplesIndices[0]);
-                        final var inputLine2 = inputLines.get(samplesIndices[1]);
-                        final var inputLine3 = inputLines.get(samplesIndices[2]);
-
-                        final var outputLine1 = outputLines.get(samplesIndices[0]);
-                        final var outputLine2 = outputLines.get(samplesIndices[1]);
-                        final var outputLine3 = outputLines.get(samplesIndices[2]);
-
-                        try {
-                            final var transformation = new AffineTransformation2D(inputLine1, inputLine2, inputLine3,
-                                    outputLine1, outputLine2, outputLine3);
-                            solutions.add(transformation);
-                        } catch (final CoincidentLinesException e) {
-                            // if lines are coincident, no solution is added
-                        }
-                    }
-
-                    @Override
-                    public double computeResidual(final AffineTransformation2D currentEstimation, final int i) {
-                        final var inputLine = inputLines.get(i);
-                        final var outputLine = outputLines.get(i);
-
-                        // transform input line and store result in mTestLine
-                        try {
-                            currentEstimation.transform(inputLine, mTestLine);
-
-                            return getResidual(outputLine, mTestLine);
-                        } catch (final AlgebraException e) {
-                            // this happens when internal matrix of affine transformation
-                            // cannot be reverse (i.e. transformation is not well-defined,
-                            // numerical instabilities, etc.)
-                            return Double.MAX_VALUE;
-                        }
-                    }
-
-                    @Override
-                    public boolean isReady() {
-                        return PROMedSLineCorrespondenceAffineTransformation2DRobustEstimator.this.isReady();
-                    }
-
-                    @Override
-                    public void onEstimateStart(final RobustEstimator<AffineTransformation2D> estimator) {
-                        if (mListener != null) {
-                            mListener.onEstimateStart(
-                                    PROMedSLineCorrespondenceAffineTransformation2DRobustEstimator.this);
-                        }
-                    }
-
-                    @Override
-                    public void onEstimateEnd(final RobustEstimator<AffineTransformation2D> estimator) {
-                        if (mListener != null) {
-                            mListener.onEstimateEnd(
-                                    PROMedSLineCorrespondenceAffineTransformation2DRobustEstimator.this);
-                        }
-                    }
-
-                    @Override
-                    public void onEstimateNextIteration(
-                            final RobustEstimator<AffineTransformation2D> estimator, final int iteration) {
-                        if (mListener != null) {
-                            mListener.onEstimateNextIteration(
-                                    PROMedSLineCorrespondenceAffineTransformation2DRobustEstimator.this,
-                                    iteration);
-                        }
-                    }
-
-                    @Override
-                    public void onEstimateProgressChange(
-                            final RobustEstimator<AffineTransformation2D> estimator, final float progress) {
-                        if (mListener != null) {
-                            mListener.onEstimateProgressChange(
-                                    PROMedSLineCorrespondenceAffineTransformation2DRobustEstimator.this,
-                                    progress);
-                        }
-                    }
-
-                    @Override
-                    public double[] getQualityScores() {
-                        return qualityScores;
-                    }
-                });
+            @Override
+            public double getThreshold() {
+                return stopThreshold;
+            }
+            
+            @Override
+            public double[] getQualityScores() {
+                return qualityScores;
+            }
+        });
 
         try {
             locked = true;

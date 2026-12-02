@@ -344,6 +344,7 @@ public class VanGoghTriangulator3D extends Triangulator3D {
      * @param indices   Indices of original positions of resulting triangle's
      *                  vertices.
      */
+    @SuppressWarnings("PMD.CompareObjectsWithEquals")
     private static void computeIndices(
             final List<Point3D> vertices, final List<Triangle3D> triangles, final List<int[]> indices) {
         if (indices != null) {

@@ -16,6 +16,7 @@
 package com.irurueta.geometry.refiners;
 
 import com.irurueta.algebra.Matrix;
+import com.irurueta.algebra.WrongSizeException;
 import com.irurueta.geometry.CoordinatesType;
 import com.irurueta.geometry.EuclideanTransformation2D;
 import com.irurueta.geometry.Point2D;
@@ -23,6 +24,7 @@ import com.irurueta.geometry.estimators.LockedException;
 import com.irurueta.geometry.estimators.NotReadyException;
 import com.irurueta.numerical.EvaluationException;
 import com.irurueta.numerical.GradientEstimator;
+import com.irurueta.numerical.fitting.FittingException;
 import com.irurueta.numerical.fitting.LevenbergMarquardtMultiDimensionFitter;
 import com.irurueta.numerical.fitting.LevenbergMarquardtMultiDimensionFunctionEvaluator;
 import com.irurueta.numerical.robust.InliersData;
@@ -233,7 +235,7 @@ public class EuclideanTransformation2DRefiner extends
 
                 private final EuclideanTransformation2D transformation = new EuclideanTransformation2D();
 
-                private final GradientEstimator mGradientEstimator = new GradientEstimator(params -> {
+                private final GradientEstimator gradientEstimator = new GradientEstimator(params -> {
                     // copy values
                     transformation.getRotation().setTheta(params[0]);
                     System.arraycopy(params, 1, transformation.getTranslation(), 0,
@@ -264,7 +266,7 @@ public class EuclideanTransformation2DRefiner extends
                             EuclideanTransformation2D.NUM_TRANSLATION_COORDS);
 
                     final var y = residual(transformation, inputPoint, outputPoint);
-                    mGradientEstimator.gradient(params, derivatives);
+                    gradientEstimator.gradient(params, derivatives);
 
                     return y;
                 }
@@ -297,7 +299,9 @@ public class EuclideanTransformation2DRefiner extends
 
             return errorDecreased;
 
-        } catch (final Exception e) {
+        } catch (final WrongSizeException | FittingException | com.irurueta.numerical.NotReadyException
+
+                | RuntimeException e) {
             throw new RefinerException(e);
         } finally {
             locked = false;

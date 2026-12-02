@@ -15,16 +15,12 @@
  */
 package com.irurueta.geometry.estimators;
 
-import com.irurueta.geometry.CoordinatesType;
 import com.irurueta.geometry.MetricTransformation2D;
 import com.irurueta.geometry.Point2D;
 import com.irurueta.numerical.robust.PROSACRobustEstimator;
-import com.irurueta.numerical.robust.PROSACRobustEstimatorListener;
-import com.irurueta.numerical.robust.RobustEstimator;
 import com.irurueta.numerical.robust.RobustEstimatorException;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
 
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -583,104 +579,18 @@ public class PROSACMetricTransformation2DRobustEstimator extends MetricTransform
             throw new NotReadyException();
         }
 
-        final var innerEstimator = new PROSACRobustEstimator<>(
-                new PROSACRobustEstimatorListener<MetricTransformation2D>() {
+        final var innerEstimator = new PROSACRobustEstimator<>(new RobustListener() {
 
-                    // point to be reused when computing residuals
-                    private final Point2D testPoint = Point2D.create(CoordinatesType.HOMOGENEOUS_COORDINATES);
-
-                    private final MetricTransformation2DEstimator nonRobustEstimator =
-                            new MetricTransformation2DEstimator(isWeakMinimumSizeAllowed());
-
-                    private final List<Point2D> subsetInputPoints = new ArrayList<>();
-                    private final List<Point2D> subsetOutputPoints = new ArrayList<>();
-
-                    @Override
-                    public double getThreshold() {
-                        return threshold;
-                    }
-
-                    @Override
-                    public int getTotalSamples() {
-                        return inputPoints.size();
-                    }
-
-                    @Override
-                    public int getSubsetSize() {
-                        return nonRobustEstimator.getMinimumPoints();
-                    }
-
-                    @Override
-                    public void estimatePreliminarSolutions(
-                            final int[] samplesIndices, final List<MetricTransformation2D> solutions) {
-                        subsetInputPoints.clear();
-                        subsetOutputPoints.clear();
-                        for (final var samplesIndex : samplesIndices) {
-                            subsetInputPoints.add(inputPoints.get(samplesIndex));
-                            subsetOutputPoints.add(outputPoints.get(samplesIndex));
-                        }
-
-                        try {
-                            nonRobustEstimator.setPoints(subsetInputPoints, subsetOutputPoints);
-                            solutions.add(nonRobustEstimator.estimate());
-                        } catch (final Exception e) {
-                            // if points are coincident, no solution is added
-                        }
-                    }
-
-                    @Override
-                    public double computeResidual(final MetricTransformation2D currentEstimation, final int i) {
-                        final var inputPoint = inputPoints.get(i);
-                        final var outputPoint = outputPoints.get(i);
-
-                        // transform input point and store result in mTestPoint
-                        currentEstimation.transform(inputPoint, testPoint);
-
-                        return outputPoint.distanceTo(testPoint);
-                    }
-
-                    @Override
-                    public boolean isReady() {
-                        return PROSACMetricTransformation2DRobustEstimator.this.isReady();
-                    }
-
-                    @Override
-                    public void onEstimateStart(final RobustEstimator<MetricTransformation2D> estimator) {
-                        if (listener != null) {
-                            listener.onEstimateStart(PROSACMetricTransformation2DRobustEstimator.this);
-                        }
-                    }
-
-                    @Override
-                    public void onEstimateEnd(final RobustEstimator<MetricTransformation2D> estimator) {
-                        if (listener != null) {
-                            listener.onEstimateEnd(PROSACMetricTransformation2DRobustEstimator.this);
-                        }
-                    }
-
-                    @Override
-                    public void onEstimateNextIteration(
-                            final RobustEstimator<MetricTransformation2D> estimator, final int iteration) {
-                        if (listener != null) {
-                            listener.onEstimateNextIteration(
-                                    PROSACMetricTransformation2DRobustEstimator.this, iteration);
-                        }
-                    }
-
-                    @Override
-                    public void onEstimateProgressChange(
-                            final RobustEstimator<MetricTransformation2D> estimator, final float progress) {
-                        if (listener != null) {
-                            listener.onEstimateProgressChange(
-                                    PROSACMetricTransformation2DRobustEstimator.this, progress);
-                        }
-                    }
-
-                    @Override
-                    public double[] getQualityScores() {
-                        return qualityScores;
-                    }
-                });
+            @Override
+            public double getThreshold() {
+                return threshold;
+            }
+            
+            @Override
+            public double[] getQualityScores() {
+                return qualityScores;
+            }
+        });
 
         try {
             locked = true;

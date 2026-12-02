@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<FindBugsFilter>
+	<!--
+	Constructors deliberately throw (e.g. IllegalArgumentException) to validate their arguments, as documented in
+	their Javadoc. Finalizer attacks are not a concern for this library.
+	-->
+	<Match>
+		<Bug pattern="CT_CONSTRUCTOR_THROW"/>
+	</Match>
+
+	<!--
+	Getters intentionally return internal mutable objects (Matrix, Point, arrays, ...) without defensive copies
+	for performance reasons. This sharing is documented in the Javadoc of the affected methods.
+	-->
+	<Match>
+		<Bug pattern="EI_EXPOSE_REP"/>
+	</Match>
+
+	<!--
+	Setters and constructors intentionally keep references to the provided mutable objects (Matrix, Point, arrays,
+	...) without defensive copies for performance reasons. This sharing is documented in the Javadoc.
+	-->
+	<Match>
+		<Bug pattern="EI_EXPOSE_REP2"/>
+	</Match>
+
+	<!--
+	Classes of this library are not thread-safe and are meant to be used from a single thread for performance
+	reasons (see the Javadoc of the robust estimators). Fields are therefore intentionally not volatile.
+	-->
+	<Match>
+		<Bug pattern="AT_STALE_THREAD_WRITE_OF_PRIMITIVE,AT_NONATOMIC_64BIT_PRIMITIVE,AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE"/>
+	</Match>
+</FindBugsFilter>

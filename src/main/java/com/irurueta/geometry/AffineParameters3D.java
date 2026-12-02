@@ -307,7 +307,7 @@ public class AffineParameters3D implements Serializable {
     }
 
     /**
-     * Converts this affine parameters instance into matrix representation
+     * Converts this affine parameters instance into matrix representation.
      *
      * @return A matrix representation of this instance.
      */

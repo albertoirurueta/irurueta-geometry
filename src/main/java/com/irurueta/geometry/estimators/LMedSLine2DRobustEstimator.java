@@ -15,12 +15,9 @@
  */
 package com.irurueta.geometry.estimators;
 
-import com.irurueta.geometry.CoincidentPointsException;
 import com.irurueta.geometry.Line2D;
 import com.irurueta.geometry.Point2D;
 import com.irurueta.numerical.robust.LMedSRobustEstimator;
-import com.irurueta.numerical.robust.LMedSRobustEstimatorListener;
-import com.irurueta.numerical.robust.RobustEstimator;
 import com.irurueta.numerical.robust.RobustEstimatorException;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
 
@@ -197,71 +194,7 @@ public class LMedSLine2DRobustEstimator extends Line2DRobustEstimator {
             throw new NotReadyException();
         }
 
-        final var innerEstimator = new LMedSRobustEstimator<>(new LMedSRobustEstimatorListener<Line2D>() {
-
-            @Override
-            public int getTotalSamples() {
-                return points.size();
-            }
-
-            @Override
-            public int getSubsetSize() {
-                return Line2DRobustEstimator.MINIMUM_SIZE;
-            }
-
-            @Override
-            public void estimatePreliminarSolutions(final int[] samplesIndices, final List<Line2D> solutions) {
-                final var point1 = points.get(samplesIndices[0]);
-                final var point2 = points.get(samplesIndices[1]);
-
-                try {
-                    final var line = new Line2D(point1, point2, false);
-                    solutions.add(line);
-                } catch (final CoincidentPointsException e) {
-                    // if points are coincident, no solution is added
-                }
-            }
-
-            @Override
-            public double computeResidual(final Line2D currentEstimation, int i) {
-                return residual(currentEstimation, points.get(i));
-            }
-
-            @Override
-            public boolean isReady() {
-                return LMedSLine2DRobustEstimator.this.isReady();
-            }
-
-            @Override
-            public void onEstimateStart(final RobustEstimator<Line2D> estimator) {
-                if (listener != null) {
-                    listener.onEstimateStart(LMedSLine2DRobustEstimator.this);
-                }
-            }
-
-            @Override
-            public void onEstimateEnd(final RobustEstimator<Line2D> estimator) {
-                if (listener != null) {
-                    listener.onEstimateEnd(LMedSLine2DRobustEstimator.this);
-                }
-            }
-
-            @Override
-            public void onEstimateNextIteration(final RobustEstimator<Line2D> estimator, final int iteration) {
-                if (listener != null) {
-                    listener.onEstimateNextIteration(
-                            LMedSLine2DRobustEstimator.this, iteration);
-                }
-            }
-
-            @Override
-            public void onEstimateProgressChange(final RobustEstimator<Line2D> estimator, final float progress) {
-                if (listener != null) {
-                    listener.onEstimateProgressChange(
-                            LMedSLine2DRobustEstimator.this, progress);
-                }
-            }
-        });
+        final var innerEstimator = new LMedSRobustEstimator<>(new RobustListener());
 
         try {
             locked = true;

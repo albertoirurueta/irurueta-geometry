@@ -15,16 +15,12 @@
  */
 package com.irurueta.geometry.estimators;
 
-import com.irurueta.geometry.CoordinatesType;
 import com.irurueta.geometry.MetricTransformation3D;
 import com.irurueta.geometry.Point3D;
 import com.irurueta.numerical.robust.MSACRobustEstimator;
-import com.irurueta.numerical.robust.MSACRobustEstimatorListener;
-import com.irurueta.numerical.robust.RobustEstimator;
 import com.irurueta.numerical.robust.RobustEstimatorException;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
 
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -244,96 +240,11 @@ public class MSACMetricTransformation3DRobustEstimator extends MetricTransformat
             throw new NotReadyException();
         }
 
-        final var innerEstimator = new MSACRobustEstimator<>(new MSACRobustEstimatorListener<MetricTransformation3D>() {
-
-            // point to be reused when computing residuals
-            private final Point3D testPoint = Point3D.create(CoordinatesType.HOMOGENEOUS_COORDINATES);
-
-            private final MetricTransformation3DEstimator nonRobustEstimator = new MetricTransformation3DEstimator(
-                    isWeakMinimumSizeAllowed());
-
-            private final List<Point3D> subsetInputPoints = new ArrayList<>();
-            private final List<Point3D> subsetOutputPoints = new ArrayList<>();
+        final var innerEstimator = new MSACRobustEstimator<>(new RobustListener() {
 
             @Override
             public double getThreshold() {
                 return threshold;
-            }
-
-            @Override
-            public int getTotalSamples() {
-                return inputPoints.size();
-            }
-
-            @Override
-            public int getSubsetSize() {
-                return nonRobustEstimator.getMinimumPoints();
-            }
-
-            @Override
-            public void estimatePreliminarSolutions(
-                    final int[] samplesIndices, final List<MetricTransformation3D> solutions) {
-                subsetInputPoints.clear();
-                subsetOutputPoints.clear();
-                for (final var samplesIndex : samplesIndices) {
-                    subsetInputPoints.add(inputPoints.get(samplesIndex));
-                    subsetOutputPoints.add(outputPoints.get(samplesIndex));
-                }
-
-                try {
-                    nonRobustEstimator.setPoints(subsetInputPoints, subsetOutputPoints);
-                    solutions.add(nonRobustEstimator.estimate());
-                } catch (final Exception e) {
-                    // if points are coincident, no solution is added
-                }
-            }
-
-            @Override
-            public double computeResidual(final MetricTransformation3D currentEstimation, final int i) {
-                final var inputPoint = inputPoints.get(i);
-                final var outputPoint = outputPoints.get(i);
-
-                // transform input point and store result in mTestPoint
-                currentEstimation.transform(inputPoint, testPoint);
-
-                return outputPoint.distanceTo(testPoint);
-            }
-
-            @Override
-            public boolean isReady() {
-                return MSACMetricTransformation3DRobustEstimator.this.isReady();
-            }
-
-            @Override
-            public void onEstimateStart(final RobustEstimator<MetricTransformation3D> estimator) {
-                if (listener != null) {
-                    listener.onEstimateStart(MSACMetricTransformation3DRobustEstimator.this);
-                }
-            }
-
-            @Override
-            public void onEstimateEnd(final RobustEstimator<MetricTransformation3D> estimator) {
-                if (listener != null) {
-                    listener.onEstimateEnd(MSACMetricTransformation3DRobustEstimator.this);
-                }
-            }
-
-            @Override
-            public void onEstimateNextIteration(
-                    final RobustEstimator<MetricTransformation3D> estimator, final int iteration) {
-                if (listener != null) {
-                    listener.onEstimateNextIteration(MSACMetricTransformation3DRobustEstimator.this,
-                            iteration);
-                }
-            }
-
-            @Override
-            public void onEstimateProgressChange(
-                    final RobustEstimator<MetricTransformation3D> estimator, final float progress) {
-                if (listener != null) {
-                    listener.onEstimateProgressChange(
-                            MSACMetricTransformation3DRobustEstimator.this, progress);
-                }
             }
         });
 

@@ -15,12 +15,9 @@
  */
 package com.irurueta.geometry.estimators;
 
-import com.irurueta.geometry.ColinearPointsException;
 import com.irurueta.geometry.Plane;
 import com.irurueta.geometry.Point3D;
 import com.irurueta.numerical.robust.RANSACRobustEstimator;
-import com.irurueta.numerical.robust.RANSACRobustEstimatorListener;
-import com.irurueta.numerical.robust.RobustEstimator;
 import com.irurueta.numerical.robust.RobustEstimatorException;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
 
@@ -158,73 +155,11 @@ public class RANSACPlaneRobustEstimator extends PlaneRobustEstimator {
             throw new NotReadyException();
         }
 
-        final var innerEstimator = new RANSACRobustEstimator<>(new RANSACRobustEstimatorListener<Plane>() {
+        final var innerEstimator = new RANSACRobustEstimator<>(new RobustListener() {
 
             @Override
             public double getThreshold() {
                 return threshold;
-            }
-
-            @Override
-            public int getTotalSamples() {
-                return points.size();
-            }
-
-            @Override
-            public int getSubsetSize() {
-                return PlaneRobustEstimator.MINIMUM_SIZE;
-            }
-
-            @Override
-            public void estimatePreliminarSolutions(final int[] samplesIndices, final List<Plane> solutions) {
-                final var point1 = points.get(samplesIndices[0]);
-                final var point2 = points.get(samplesIndices[1]);
-                final var point3 = points.get(samplesIndices[2]);
-
-                try {
-                    final var plane = new Plane(point1, point2, point3);
-                    solutions.add(plane);
-                } catch (final ColinearPointsException e) {
-                    // if points are coincident, no solution is added
-                }
-            }
-
-            @Override
-            public double computeResidual(final Plane currentEstimation, final int i) {
-                return residual(currentEstimation, points.get(i));
-            }
-
-            @Override
-            public boolean isReady() {
-                return RANSACPlaneRobustEstimator.this.isReady();
-            }
-
-            @Override
-            public void onEstimateStart(final RobustEstimator<Plane> estimator) {
-                if (listener != null) {
-                    listener.onEstimateStart(RANSACPlaneRobustEstimator.this);
-                }
-            }
-
-            @Override
-            public void onEstimateEnd(final RobustEstimator<Plane> estimator) {
-                if (listener != null) {
-                    listener.onEstimateEnd(RANSACPlaneRobustEstimator.this);
-                }
-            }
-
-            @Override
-            public void onEstimateNextIteration(final RobustEstimator<Plane> estimator, final int iteration) {
-                if (listener != null) {
-                    listener.onEstimateNextIteration(RANSACPlaneRobustEstimator.this, iteration);
-                }
-            }
-
-            @Override
-            public void onEstimateProgressChange(final RobustEstimator<Plane> estimator, final float progress) {
-                if (listener != null) {
-                    listener.onEstimateProgressChange(RANSACPlaneRobustEstimator.this, progress);
-                }
             }
         });
 

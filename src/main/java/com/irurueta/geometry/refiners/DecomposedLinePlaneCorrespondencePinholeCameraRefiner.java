@@ -15,21 +15,12 @@
  */
 package com.irurueta.geometry.refiners;
 
-import com.irurueta.algebra.AlgebraException;
 import com.irurueta.algebra.Matrix;
-import com.irurueta.geometry.GeometryException;
 import com.irurueta.geometry.Line2D;
 import com.irurueta.geometry.PinholeCamera;
 import com.irurueta.geometry.Plane;
 import com.irurueta.geometry.estimators.LockedException;
 import com.irurueta.geometry.estimators.NotReadyException;
-import com.irurueta.numerical.EvaluationException;
-import com.irurueta.numerical.GradientEstimator;
-import com.irurueta.numerical.MultiDimensionFunctionEvaluatorListener;
-import com.irurueta.numerical.NumericalException;
-import com.irurueta.numerical.fitting.LevenbergMarquardtMultiDimensionFitter;
-import com.irurueta.numerical.fitting.LevenbergMarquardtMultiDimensionFunctionEvaluator;
-import com.irurueta.numerical.optimization.PowellMultiOptimizer;
 import com.irurueta.numerical.robust.InliersData;
 
 import java.util.BitSet;
@@ -53,7 +44,8 @@ public class DecomposedLinePlaneCorrespondencePinholeCameraRefiner extends LineP
      * The faster the weights are increased the less likely that suggested
      * values can be converged if they differ too much from the original ones.
      */
-    public static final double DEFAULT_MIN_SUGGESTION_WEIGHT = 0.1;
+    public static final double DEFAULT_MIN_SUGGESTION_WEIGHT =
+            DecomposedPinholeCameraRefinerHelper.DEFAULT_MIN_SUGGESTION_WEIGHT;
 
     /**
      * Default value for maximum suggestion weight. This weight is used to
@@ -63,7 +55,8 @@ public class DecomposedLinePlaneCorrespondencePinholeCameraRefiner extends LineP
      * The faster the weights are increased the less likely that suggested
      * values can be converged if they differ too much from the original ones.
      */
-    public static final double DEFAULT_MAX_SUGGESTION_WEIGHT = 2.0;
+    public static final double DEFAULT_MAX_SUGGESTION_WEIGHT =
+            DecomposedPinholeCameraRefinerHelper.DEFAULT_MAX_SUGGESTION_WEIGHT;
 
     /**
      * Default value for the step to increase suggestion weight. This weight is
@@ -74,52 +67,14 @@ public class DecomposedLinePlaneCorrespondencePinholeCameraRefiner extends LineP
      * suggested values can be converged if they differ too much from the
      * original ones.
      */
-    public static final double DEFAULT_SUGGESTION_WEIGHT_STEP = 0.475;
+    public static final double DEFAULT_SUGGESTION_WEIGHT_STEP =
+            DecomposedPinholeCameraRefinerHelper.DEFAULT_SUGGESTION_WEIGHT_STEP;
 
     /**
-     * Dimensions for refinement.
+     * Helper containing the refinement algorithm shared with other decomposed refiners.
      */
-    private static final int REFINE_DIMS = 12;
-
-    /**
-     * Minimum suggestion weight. This weight is used to slowly draw original
-     * camera parameters into desired suggested values.
-     * Suggestion weight slowly increases each time Levenberg-Marquardt is used
-     * to find a solution so that the algorithm can converge into desired value.
-     * The faster the weights are increased the less likely that suggested
-     * values can be converged if they differ too much from the original ones.
-     */
-    private double minSuggestionWeight = DEFAULT_MIN_SUGGESTION_WEIGHT;
-
-    /**
-     * Maximum suggestion weight. This weight is used to slowly draw original
-     * camera parameters into desired suggested values.
-     * Suggestion weight slowly increases each time Levenberg-Marquardt is used
-     * to find a solution so that the algorithm can converge into desired value.
-     * The faster the weights are increased the less likely that suggested
-     * values can be converged if they differ too much from the original ones.
-     */
-    private double maxSuggestionWeight = DEFAULT_MAX_SUGGESTION_WEIGHT;
-
-    /**
-     * Step to increase suggestion weight. This weight is used to slowly draw
-     * original camera parameters into desired suggested values. Suggestion
-     * weight slowly increases each time Levenberg-Marquardt is used to find a
-     * solution so that the algorithm can converge into desired value. The
-     * faster the weights are increased the less likely that suggested values
-     * can be converged if they differ too much from the original ones.
-     */
-    private double suggestionWeightStep = DEFAULT_SUGGESTION_WEIGHT_STEP;
-
-    /**
-     * Instance of a pinhole camera to be reused during refinement.
-     */
-    private PinholeCamera refineCamera;
-
-    /**
-     * Current weight during refinement.
-     */
-    private double currentWeight;
+    private final DecomposedPinholeCameraRefinerHelper helper =
+            new DecomposedPinholeCameraRefinerHelper(this, this::residualPowell);
 
     /**
      * Constructor.
@@ -179,7 +134,7 @@ public class DecomposedLinePlaneCorrespondencePinholeCameraRefiner extends LineP
      * @return minimum suggestion weight.
      */
     public double getMinSuggestionWeight() {
-        return minSuggestionWeight;
+        return helper.getMinSuggestionWeight();
     }
 
     /**
@@ -194,10 +149,7 @@ public class DecomposedLinePlaneCorrespondencePinholeCameraRefiner extends LineP
      * @throws LockedException if estimator is locked.
      */
     public void setMinSuggestionWeight(final double minSuggestionWeight) throws LockedException {
-        if (isLocked()) {
-            throw new LockedException();
-        }
-        this.minSuggestionWeight = minSuggestionWeight;
+        helper.setMinSuggestionWeight(minSuggestionWeight);
     }
 
     /**
@@ -211,7 +163,7 @@ public class DecomposedLinePlaneCorrespondencePinholeCameraRefiner extends LineP
      * @return maximum suggestion weight.
      */
     public double getMaxSuggestionWeight() {
-        return maxSuggestionWeight;
+        return helper.getMaxSuggestionWeight();
     }
 
     /**
@@ -226,10 +178,7 @@ public class DecomposedLinePlaneCorrespondencePinholeCameraRefiner extends LineP
      * @throws LockedException if estimator is locked.
      */
     public void setMaxSuggestionWeight(final double maxSuggestionWeight) throws LockedException {
-        if (isLocked()) {
-            throw new LockedException();
-        }
-        this.maxSuggestionWeight = maxSuggestionWeight;
+        helper.setMaxSuggestionWeight(maxSuggestionWeight);
     }
 
     /**
@@ -248,15 +197,7 @@ public class DecomposedLinePlaneCorrespondencePinholeCameraRefiner extends LineP
      */
     public void setMinMaxSuggestionWeight(final double minSuggestionWeight, final double maxSuggestionWeight)
             throws LockedException {
-        if (isLocked()) {
-            throw new LockedException();
-        }
-        if (minSuggestionWeight >= maxSuggestionWeight) {
-            throw new IllegalArgumentException();
-        }
-
-        this.minSuggestionWeight = minSuggestionWeight;
-        this.maxSuggestionWeight = maxSuggestionWeight;
+        helper.setMinMaxSuggestionWeight(minSuggestionWeight, maxSuggestionWeight);
     }
 
     /**
@@ -270,7 +211,7 @@ public class DecomposedLinePlaneCorrespondencePinholeCameraRefiner extends LineP
      * @return step to increase suggestion weight.
      */
     public double getSuggestionWeightStep() {
-        return suggestionWeightStep;
+        return helper.getSuggestionWeightStep();
     }
 
     /**
@@ -286,14 +227,7 @@ public class DecomposedLinePlaneCorrespondencePinholeCameraRefiner extends LineP
      * @throws IllegalArgumentException if provided step is negative or zero.
      */
     public void setSuggestionWeightStep(final double suggestionWeightStep) throws LockedException {
-        if (isLocked()) {
-            throw new LockedException();
-        }
-        if (suggestionWeightStep <= 0.0) {
-            throw new IllegalArgumentException();
-        }
-
-        this.suggestionWeightStep = suggestionWeightStep;
+        helper.setSuggestionWeightStep(suggestionWeightStep);
     }
 
     /**
@@ -310,229 +244,52 @@ public class DecomposedLinePlaneCorrespondencePinholeCameraRefiner extends LineP
      */
     @Override
     public boolean refine(final PinholeCamera result) throws NotReadyException, LockedException {
-        if (isLocked()) {
-            throw new LockedException();
-        }
-        if (!isReady()) {
-            throw new NotReadyException();
-        }
-
-        locked = true;
-
-        if (listener != null) {
-            listener.onRefineStart(this, initialEstimation);
-        }
-
-        final var improved = refinePowell(result);
-
-        if (keepCovariance) {
-            covariance = estimateCovarianceLevenbergMarquardt(improved ? result : initialEstimation, currentWeight);
-        }
-
-        if (listener != null) {
-            listener.onRefineEnd(this, initialEstimation, result, improved);
-        }
-
-        locked = false;
-
-        return improved;
+        return helper.refine(result, Plane.PLANE_NUMBER_PARAMS + Line2D.LINE_NUMBER_PARAMS, this::fillRow,
+                this::createSample);
     }
 
     /**
-     * Estimates covariance matrix for provided estimated and refined camera
+     * Fills a row of the matrix of samples used for covariance estimation.
      *
-     * @param pinholeCamera pinhole camera to estimate covariance for.
-     * @param weight        weight for suggestion residual.
-     * @return estimated covariance or null if anything fails.
+     * @param x   matrix to be filled.
+     * @param row row to be filled.
+     * @param i   index of sample.
      */
-    private Matrix estimateCovarianceLevenbergMarquardt(final PinholeCamera pinholeCamera, final double weight) {
-        try {
-            pinholeCamera.normalize();
+    private void fillRow(final Matrix x, final int row, final int i) {
+        final var plane = samples1.get(i);
+        final var line = samples2.get(i);
+        plane.normalize();
+        line.normalize();
+        x.setElementAt(row, 0, line.getA());
+        x.setElementAt(row, 1, line.getB());
+        x.setElementAt(row, 2, line.getC());
+        x.setElementAt(row, 3, plane.getA());
+        x.setElementAt(row, 4, plane.getB());
+        x.setElementAt(row, 5, plane.getC());
+        x.setElementAt(row, 6, plane.getD());
+    }
 
-            // output values to be fitted/optimized will contain residuals
-            final var y = new double[numInliers];
-            // input values will contain 2D line and 3D plane to compute
-            // residuals
-            final var nDims = Plane.PLANE_NUMBER_PARAMS + Line2D.LINE_NUMBER_PARAMS;
-            final var x = new Matrix(numInliers, nDims);
-            final var nSamples = inliers.length();
-            var pos = 0;
-            final var initParams = new double[REFINE_DIMS];
-            cameraToParameters(pinholeCamera, initParams);
+    /**
+     * Creates a sample evaluator for Levenberg-Marquardt fitting.
+     *
+     * @return sample evaluator.
+     */
+    private DecomposedPinholeCameraRefinerHelper.SampleResidual createSample() {
+        return new DecomposedPinholeCameraRefinerHelper.SampleResidual() {
+            private final Plane plane = new Plane();
 
-            final var suggestionResidual = hasSuggestions() ? suggestionResidual(initParams, weight) : 0.0;
-            for (var i = 0; i < nSamples; i++) {
-                if (inliers.get(i)) {
-                    // sample is inlier
-                    final var plane = samples1.get(i);
-                    final var line = samples2.get(i);
-                    plane.normalize();
-                    line.normalize();
-                    x.setElementAt(pos, 0, line.getA());
-                    x.setElementAt(pos, 1, line.getB());
-                    x.setElementAt(pos, 2, line.getC());
-                    x.setElementAt(pos, 3, plane.getA());
-                    x.setElementAt(pos, 4, plane.getB());
-                    x.setElementAt(pos, 5, plane.getC());
-                    x.setElementAt(pos, 6, plane.getD());
+            private final Line2D line = new Line2D();
 
-                    y[pos] = Math.pow(residuals[i], 2.0) + suggestionResidual;
-                    pos++;
-                }
+            @Override
+            public void setSample(final double[] point) {
+                line.setParameters(point[0], point[1], point[2]);
+                plane.setParameters(point[3], point[4], point[5], point[6]);
             }
 
-            final var evaluator = new LevenbergMarquardtMultiDimensionFunctionEvaluator() {
-
-                private final Plane plane = new Plane();
-
-                private final Line2D line = new Line2D();
-
-                private final PinholeCamera pinholeCamera = new PinholeCamera();
-
-                private final GradientEstimator gradientEstimator = new GradientEstimator(params -> {
-                    parametersToCamera(params, pinholeCamera);
-                    return residualLevenbergMarquardt(pinholeCamera, line, plane, params, weight);
-                });
-
-                @Override
-                public int getNumberOfDimensions() {
-                    return nDims;
-                }
-
-                @Override
-                public double[] createInitialParametersArray() {
-                    return initParams;
-                }
-
-                @Override
-                public double evaluate(final int i, final double[] point, final double[] params,
-                                       final double[] derivatives) throws EvaluationException {
-
-                    line.setParameters(point[0], point[1], point[2]);
-                    plane.setParameters(point[3], point[4], point[5], point[6]);
-
-                    parametersToCamera(params, pinholeCamera);
-                    final var y = residualLevenbergMarquardt(pinholeCamera, line, plane, params, weight);
-                    gradientEstimator.gradient(params, derivatives);
-
-                    return y;
-                }
-            };
-
-            final var fitter = new LevenbergMarquardtMultiDimensionFitter(evaluator, x, y,
-                    getRefinementStandardDeviation());
-
-            fitter.fit();
-
-            // obtain covariance
-            return fitter.getCovar();
-
-        } catch (final Exception e) {
-            // estimation failed, so we return null
-            return null;
-        }
-    }
-
-    /**
-     * Refines camera using Powell optimization to minimize a cost function
-     * consisting on the sum of squared projection residuals plus the
-     * suggestion residual for any suggested terms.
-     *
-     * @param result instance where refined estimation will be stored.
-     * @return true if result improves (decreases) in LMSE terms respect to
-     * initial estimation, false if no improvement has been achieved.
-     */
-    private boolean refinePowell(final PinholeCamera result) {
-        var improvedAtLeastOnce = false;
-        currentWeight = minSuggestionWeight;
-
-        if (hasSuggestions()) {
-            try {
-                // copy camera into a new instance
-                refineCamera = new PinholeCamera(new Matrix(initialEstimation.getInternalMatrix()));
-                refineCamera.normalize();
-
-                final var startPoint = new double[REFINE_DIMS];
-                final var listener = new RefinementMultiDimensionFunctionEvaluatorListener();
-                final var optimizer = new PowellMultiOptimizer(listener, PowellMultiOptimizer.DEFAULT_TOLERANCE);
-
-                boolean improved;
-                do {
-                    improved = refinementStepPowell(optimizer, listener, startPoint, currentWeight);
-
-                    if (improved) {
-                        // update result
-                        result.setInternalMatrix(new Matrix(refineCamera.getInternalMatrix()));
-                        improvedAtLeastOnce = true;
-                    }
-
-                    currentWeight += suggestionWeightStep;
-                } while (currentWeight < maxSuggestionWeight && improved);
-
-                return improvedAtLeastOnce;
-            } catch (final GeometryException | NumericalException | AlgebraException e) {
-                // refinement failed, so we return input value
-                return improvedAtLeastOnce;
+            @Override
+            public double residual(final PinholeCamera camera, final double[] params, final double weight) {
+                return residualLevenbergMarquardt(camera, line, plane, params, weight);
             }
-        }
-        return false;
-    }
-
-    /**
-     * Computes one refinement step using Powell optimizer for a given weight
-     * on suggestion terms.
-     *
-     * @param optimizer  Powell optimizer to be reused.
-     * @param listener   Powell optimizer listener to be reused.
-     * @param startPoint starting point for powell optimization. This array is
-     *                   passed only for reuse purposes.
-     * @param weight     suggestion terms weight.
-     * @return true if this refinement step decreased projection error in LMSE
-     * terms, false otherwise.
-     * @throws GeometryException  if something failed.
-     * @throws NumericalException if something failed.
-     */
-    private boolean refinementStepPowell(
-            final PowellMultiOptimizer optimizer, final RefinementMultiDimensionFunctionEvaluatorListener listener,
-            final double[] startPoint, final double weight) throws GeometryException, NumericalException {
-
-        listener.weight = weight;
-        cameraToParameters(refineCamera, startPoint);
-        final var initResidual = residualPowell(refineCamera, startPoint, weight);
-
-        optimizer.setStartPoint(startPoint);
-        optimizer.minimize();
-
-        final var resultParams = optimizer.getResult();
-        parametersToCamera(resultParams, refineCamera);
-
-        final var finalResidual = residualPowell(refineCamera, resultParams, weight);
-
-        return finalResidual < initResidual;
-    }
-
-    /**
-     * Listener for powell optimizer to minimize cost function during
-     * refinement.
-     * A weight can be provided so that required parameters are slowly drawn
-     * to suggested values.
-     */
-    private class RefinementMultiDimensionFunctionEvaluatorListener implements MultiDimensionFunctionEvaluatorListener {
-        /**
-         * Weight to slowly draw parameters to suggested values.
-         */
-        double weight;
-
-        /**
-         * Evaluates cost function
-         *
-         * @param point parameters to evaluate cost function.
-         * @return cost value.
-         */
-        @Override
-        public double evaluate(final double[] point) {
-            parametersToCamera(point, refineCamera);
-            return residualPowell(refineCamera, point, weight);
-        }
+        };
     }
 }

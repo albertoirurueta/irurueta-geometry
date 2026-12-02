@@ -17,12 +17,14 @@ package com.irurueta.geometry.refiners;
 
 import com.irurueta.algebra.AlgebraException;
 import com.irurueta.algebra.Matrix;
+import com.irurueta.algebra.WrongSizeException;
 import com.irurueta.geometry.Plane;
 import com.irurueta.geometry.ProjectiveTransformation3D;
 import com.irurueta.geometry.estimators.LockedException;
 import com.irurueta.geometry.estimators.NotReadyException;
 import com.irurueta.numerical.EvaluationException;
 import com.irurueta.numerical.GradientEstimator;
+import com.irurueta.numerical.fitting.FittingException;
 import com.irurueta.numerical.fitting.LevenbergMarquardtMultiDimensionFitter;
 import com.irurueta.numerical.fitting.LevenbergMarquardtMultiDimensionFunctionEvaluator;
 import com.irurueta.numerical.robust.InliersData;
@@ -228,7 +230,9 @@ public class PlaneCorrespondenceProjectiveTransformation3DRefiner extends
 
             return errorDecreased;
 
-        } catch (final Exception e) {
+        } catch (final WrongSizeException | FittingException | com.irurueta.numerical.NotReadyException
+
+                | RuntimeException e) {
             throw new RefinerException(e);
         } finally {
             locked = false;

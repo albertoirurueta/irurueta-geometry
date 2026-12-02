@@ -25,14 +25,14 @@ public interface MetricTransformation3DRobustEstimatorListener {
      *
      * @param estimator reference to robust estimator.
      */
-    void onEstimateStart(final MetricTransformation3DRobustEstimator estimator);
+    void onEstimateStart(MetricTransformation3DRobustEstimator estimator);
 
     /**
      * Called when estimation ends.
      *
      * @param estimator reference to robust estimator.
      */
-    void onEstimateEnd(final MetricTransformation3DRobustEstimator estimator);
+    void onEstimateEnd(MetricTransformation3DRobustEstimator estimator);
 
     /**
      * Called when estimator iterates to refine a possible solution.
@@ -41,7 +41,7 @@ public interface MetricTransformation3DRobustEstimatorListener {
      * @param iteration current iteration.
      */
     void onEstimateNextIteration(
-            final MetricTransformation3DRobustEstimator estimator, final int iteration);
+            MetricTransformation3DRobustEstimator estimator, int iteration);
 
     /**
      * Called when estimation progress changes significantly.
@@ -51,5 +51,5 @@ public interface MetricTransformation3DRobustEstimatorListener {
      *                  and 1.0.
      */
     void onEstimateProgressChange(
-            final MetricTransformation3DRobustEstimator estimator, final float progress);
+            MetricTransformation3DRobustEstimator estimator, float progress);
 }

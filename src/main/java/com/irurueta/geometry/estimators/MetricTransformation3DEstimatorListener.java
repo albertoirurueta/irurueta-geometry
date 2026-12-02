@@ -25,12 +25,12 @@ public interface MetricTransformation3DEstimatorListener {
      *
      * @param estimator estimator raising the event.
      */
-    void onEstimateStart(final MetricTransformation3DEstimator estimator);
+    void onEstimateStart(MetricTransformation3DEstimator estimator);
 
     /**
      * Called when estimation ends.
      *
      * @param estimator estimator raising the event.
      */
-    void onEstimateEnd(final MetricTransformation3DEstimator estimator);
+    void onEstimateEnd(MetricTransformation3DEstimator estimator);
 }

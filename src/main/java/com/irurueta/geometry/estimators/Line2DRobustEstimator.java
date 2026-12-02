@@ -15,8 +15,12 @@
  */
 package com.irurueta.geometry.estimators;
 
+import com.irurueta.geometry.CoincidentPointsException;
 import com.irurueta.geometry.Line2D;
 import com.irurueta.geometry.Point2D;
+import com.irurueta.numerical.robust.MSACRobustEstimatorListener;
+import com.irurueta.numerical.robust.PROMedSRobustEstimatorListener;
+import com.irurueta.numerical.robust.RobustEstimator;
 import com.irurueta.numerical.robust.RobustEstimatorException;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
 
@@ -27,6 +31,11 @@ import java.util.List;
  * that passes through a collection of 2D points.
  * Implementations of this class should be able to detect and discard outliers
  * in order to find the best solution.
+ * <p>
+ * Instances of this class are not thread-safe: they are meant to be configured and
+ * executed from a single thread for performance reasons. The {@code locked} flag only
+ * prevents changing settings while an estimation started from that same thread is in
+ * progress; it does not provide any cross-thread visibility or synchronization.
  */
 @SuppressWarnings("DuplicatedCode")
 public abstract class Line2DRobustEstimator {
@@ -93,7 +102,7 @@ public abstract class Line2DRobustEstimator {
      * Indicates if this estimator is locked because an estimation is being
      * computed.
      */
-    protected volatile boolean locked;
+    protected boolean locked;
 
     /**
      * Amount of progress variation before notifying a progress change during
@@ -724,5 +733,84 @@ public abstract class Line2DRobustEstimator {
         point.normalize();
 
         return Math.abs(l.signedDistance(point));
+    }
+
+    /**
+     * Listener shared by all the robust estimator implementations (RANSAC, LMedS, MSAC, PROSAC and PROMedS).
+     * Implementations only need to override the thresholds and quality scores they require.
+     */
+    class RobustListener implements PROMedSRobustEstimatorListener<Line2D>,
+            MSACRobustEstimatorListener<Line2D> {
+
+        @Override
+        public int getTotalSamples() {
+            return points.size();
+        }
+
+        @Override
+        public int getSubsetSize() {
+            return MINIMUM_SIZE;
+        }
+
+        @Override
+        public void estimatePreliminarSolutions(final int[] samplesIndices, final List<Line2D> solutions) {
+            final var point1 = points.get(samplesIndices[0]);
+            final var point2 = points.get(samplesIndices[1]);
+
+            try {
+                final var line = new Line2D(point1, point2, false);
+                solutions.add(line);
+            } catch (final CoincidentPointsException e) {
+                // if points are coincident, no solution is added
+            }
+        }
+
+        @Override
+        public double computeResidual(final Line2D currentEstimation, final int i) {
+            return residual(currentEstimation, points.get(i));
+        }
+
+        @Override
+        public boolean isReady() {
+            return Line2DRobustEstimator.this.isReady();
+        }
+
+        @Override
+        public void onEstimateStart(final RobustEstimator<Line2D> estimator) {
+            if (listener != null) {
+                listener.onEstimateStart(Line2DRobustEstimator.this);
+            }
+        }
+
+        @Override
+        public void onEstimateEnd(final RobustEstimator<Line2D> estimator) {
+            if (listener != null) {
+                listener.onEstimateEnd(Line2DRobustEstimator.this);
+            }
+        }
+
+        @Override
+        public void onEstimateNextIteration(final RobustEstimator<Line2D> estimator, final int iteration) {
+            if (listener != null) {
+                listener.onEstimateNextIteration(Line2DRobustEstimator.this, iteration);
+            }
+        }
+
+        @Override
+        public void onEstimateProgressChange(final RobustEstimator<Line2D> estimator, final float progress) {
+            if (listener != null) {
+                listener.onEstimateProgressChange(Line2DRobustEstimator.this, progress);
+            }
+        }
+
+        @Override
+        public double getThreshold() {
+            return 0.0;
+        }
+
+        @Override
+        public double[] getQualityScores() {
+            return null;
+        }
     }
 }

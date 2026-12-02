@@ -146,8 +146,9 @@ public class Conic extends BaseConic implements Serializable {
             transHomPointA.setElementAt(0, 2, pointA.getHomW());
 
             final var tmp = transHomPointA.multiplyAndReturnNew(c);
-            tmp.multiply(transHomPointA.transposeAndReturnNew()); //This is 
+            // This is
             // homPointA' * C * homPointA
+            tmp.multiply(transHomPointA.transposeAndReturnNew());
 
             final var normA = tmp.getElementAt(0, 0);
 
@@ -281,7 +282,10 @@ public class Conic extends BaseConic implements Serializable {
         final var expression = (b * b) - (a * c);
 
         if (expression < 0) {
-            if (a == c && b == 0) {
+            // conics are homogeneous, so a tolerance relative to the magnitude of the
+            // conic parameters is used to keep the result independent of scale
+            final var tolerance = DEFAULT_LOCUS_THRESHOLD * Math.max(Math.abs(a), Math.abs(c));
+            if (Math.abs(a - c) <= tolerance && Math.abs(b) <= tolerance) {
                 return ConicType.CIRCLE_CONIC_TYPE;
             } else {
                 return ConicType.ELLIPSE_CONIC_TYPE;
@@ -473,7 +477,7 @@ public class Conic extends BaseConic implements Serializable {
         return new Conic(1.0, 0.0, 1.0, 0.0, 0.0, 1.0);
     }
 
-    //TODO: shortest distance of point to conic
-    //TODO: closest point to conic
-    //TODO: intersection of Line2D with Conic results in two points (page 9 PHD report.pdf)
+    // Not supported yet:
+    // - shortest distance of a point to a conic and closest point to a conic (GitHub issue #40).
+    // - intersection of a Line2D with a conic, which results in two points (GitHub issue #41).
 }

@@ -15,12 +15,9 @@
  */
 package com.irurueta.geometry.estimators;
 
-import com.irurueta.geometry.CoincidentLinesException;
 import com.irurueta.geometry.DualConic;
 import com.irurueta.geometry.Line2D;
 import com.irurueta.numerical.robust.RANSACRobustEstimator;
-import com.irurueta.numerical.robust.RANSACRobustEstimatorListener;
-import com.irurueta.numerical.robust.RobustEstimator;
 import com.irurueta.numerical.robust.RobustEstimatorException;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
 
@@ -162,75 +159,11 @@ public class RANSACDualConicRobustEstimator extends DualConicRobustEstimator {
             throw new NotReadyException();
         }
 
-        final var innerEstimator = new RANSACRobustEstimator<>(new RANSACRobustEstimatorListener<DualConic>() {
+        final var innerEstimator = new RANSACRobustEstimator<>(new RobustListener() {
 
             @Override
             public double getThreshold() {
                 return threshold;
-            }
-
-            @Override
-            public int getTotalSamples() {
-                return lines.size();
-            }
-
-            @Override
-            public int getSubsetSize() {
-                return DualConicRobustEstimator.MINIMUM_SIZE;
-            }
-
-            @Override
-            public void estimatePreliminarSolutions(final int[] samplesIndices, final List<DualConic> solutions) {
-                final var line1 = lines.get(samplesIndices[0]);
-                final var line2 = lines.get(samplesIndices[1]);
-                final var line3 = lines.get(samplesIndices[2]);
-                final var line4 = lines.get(samplesIndices[3]);
-                final var line5 = lines.get(samplesIndices[4]);
-
-                try {
-                    final var dualConic = new DualConic(line1, line2, line3, line4, line5);
-                    solutions.add(dualConic);
-                } catch (final CoincidentLinesException e) {
-                    // if points are coincident, no solution is added
-                }
-            }
-
-            @Override
-            public double computeResidual(final DualConic currentEstimation, final int i) {
-                return residual(currentEstimation, lines.get(i));
-            }
-
-            @Override
-            public boolean isReady() {
-                return RANSACDualConicRobustEstimator.this.isReady();
-            }
-
-            @Override
-            public void onEstimateStart(final RobustEstimator<DualConic> estimator) {
-                if (listener != null) {
-                    listener.onEstimateStart(RANSACDualConicRobustEstimator.this);
-                }
-            }
-
-            @Override
-            public void onEstimateEnd(final RobustEstimator<DualConic> estimator) {
-                if (listener != null) {
-                    listener.onEstimateEnd(RANSACDualConicRobustEstimator.this);
-                }
-            }
-
-            @Override
-            public void onEstimateNextIteration(final RobustEstimator<DualConic> estimator, final int iteration) {
-                if (listener != null) {
-                    listener.onEstimateNextIteration(RANSACDualConicRobustEstimator.this, iteration);
-                }
-            }
-
-            @Override
-            public void onEstimateProgressChange(final RobustEstimator<DualConic> estimator, final float progress) {
-                if (listener != null) {
-                    listener.onEstimateProgressChange(RANSACDualConicRobustEstimator.this, progress);
-                }
             }
         });
 

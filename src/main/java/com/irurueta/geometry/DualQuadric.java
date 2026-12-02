@@ -171,8 +171,9 @@ public class DualQuadric extends BaseQuadric implements Serializable {
             transHomPlaneA.setElementAt(0, 3, planeA.getD());
 
             final var tmp = transHomPlaneA.multiplyAndReturnNew(dualQ);
-            tmp.multiply(transHomPlaneA.transposeAndReturnNew()); //This is
+            // This is
             // homPlaneA' * dualQ * homPlaneA
+            tmp.multiply(transHomPlaneA.transposeAndReturnNew());
 
             final var normA = tmp.getElementAt(0, 0);
 
@@ -478,8 +479,9 @@ public class DualQuadric extends BaseQuadric implements Serializable {
             for (var j = 0; j < 9; j++) {
                 m.getSubmatrixAsArray(j, 0, j, 9, row);
                 rowNorm = com.irurueta.algebra.Utils.normF(row);
-                for (var i = 0; i < 10; i++)
+                for (var i = 0; i < 10; i++) {
                     m.setElementAt(j, i, m.getElementAt(j, i) / rowNorm);
+                }
             }
 
             final var decomposer = new SingularValueDecomposer(m);

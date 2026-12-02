@@ -185,8 +185,9 @@ public class VanGoghTriangulator2D extends Triangulator2D {
 
         // only add final triangle if not co-linear (area greater than small
         // threshold)
-        if (!arePointsColinear)
+        if (!arePointsColinear) {
             result.add(triangle);
+        }
 
         // add indices of triangles verticesCopy
         computeIndices(originalVertices, result, indices);
@@ -203,6 +204,7 @@ public class VanGoghTriangulator2D extends Triangulator2D {
      * @param indices   Indices of original positions of resulting triangle's
      *                  vertices.
      */
+    @SuppressWarnings("PMD.CompareObjectsWithEquals")
     private static void computeIndices(
             final List<Point2D> vertices, final List<Triangle2D> triangles, final List<int[]> indices) {
         if (indices != null) {

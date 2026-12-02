@@ -15,12 +15,9 @@
  */
 package com.irurueta.geometry.estimators;
 
-import com.irurueta.geometry.CoincidentPlanesException;
 import com.irurueta.geometry.DualQuadric;
 import com.irurueta.geometry.Plane;
 import com.irurueta.numerical.robust.RANSACRobustEstimator;
-import com.irurueta.numerical.robust.RANSACRobustEstimatorListener;
-import com.irurueta.numerical.robust.RobustEstimator;
 import com.irurueta.numerical.robust.RobustEstimatorException;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
 
@@ -162,80 +159,11 @@ public class RANSACDualQuadricRobustEstimator extends DualQuadricRobustEstimator
             throw new NotReadyException();
         }
 
-        final var innerEstimator = new RANSACRobustEstimator<>(new RANSACRobustEstimatorListener<DualQuadric>() {
+        final var innerEstimator = new RANSACRobustEstimator<>(new RobustListener() {
 
             @Override
             public double getThreshold() {
                 return threshold;
-            }
-
-            @Override
-            public int getTotalSamples() {
-                return planes.size();
-            }
-
-            @Override
-            public int getSubsetSize() {
-                return DualQuadricRobustEstimator.MINIMUM_SIZE;
-            }
-
-            @Override
-            public void estimatePreliminarSolutions(final int[] samplesIndices, final List<DualQuadric> solutions) {
-                final var plane1 = planes.get(samplesIndices[0]);
-                final var plane2 = planes.get(samplesIndices[1]);
-                final var plane3 = planes.get(samplesIndices[2]);
-                final var plane4 = planes.get(samplesIndices[3]);
-                final var plane5 = planes.get(samplesIndices[4]);
-                final var plane6 = planes.get(samplesIndices[5]);
-                final var plane7 = planes.get(samplesIndices[6]);
-                final var plane8 = planes.get(samplesIndices[7]);
-                final var plane9 = planes.get(samplesIndices[8]);
-
-                try {
-                    final var dualQuadric = new DualQuadric(plane1, plane2, plane3, plane4, plane5, plane6, plane7,
-                            plane8, plane9);
-                    solutions.add(dualQuadric);
-                } catch (final CoincidentPlanesException e) {
-                    // if points are coincident, no solution is added
-                }
-            }
-
-            @Override
-            public double computeResidual(final DualQuadric currentEstimation, final int i) {
-                return residual(currentEstimation, planes.get(i));
-            }
-
-            @Override
-            public boolean isReady() {
-                return RANSACDualQuadricRobustEstimator.this.isReady();
-            }
-
-            @Override
-            public void onEstimateStart(final RobustEstimator<DualQuadric> estimator) {
-                if (listener != null) {
-                    listener.onEstimateStart(RANSACDualQuadricRobustEstimator.this);
-                }
-            }
-
-            @Override
-            public void onEstimateEnd(final RobustEstimator<DualQuadric> estimator) {
-                if (listener != null) {
-                    listener.onEstimateEnd(RANSACDualQuadricRobustEstimator.this);
-                }
-            }
-
-            @Override
-            public void onEstimateNextIteration(final RobustEstimator<DualQuadric> estimator, final int iteration) {
-                if (listener != null) {
-                    listener.onEstimateNextIteration(RANSACDualQuadricRobustEstimator.this, iteration);
-                }
-            }
-
-            @Override
-            public void onEstimateProgressChange(final RobustEstimator<DualQuadric> estimator, final float progress) {
-                if (listener != null) {
-                    listener.onEstimateProgressChange(RANSACDualQuadricRobustEstimator.this, progress);
-                }
             }
         });
 

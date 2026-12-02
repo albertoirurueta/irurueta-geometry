@@ -25,14 +25,14 @@ public interface CircleRobustEstimatorListener {
      *
      * @param estimator reference to robust estimator.
      */
-    void onEstimateStart(final CircleRobustEstimator estimator);
+    void onEstimateStart(CircleRobustEstimator estimator);
 
     /**
      * Called when estimation ends.
      *
      * @param estimator reference to robust estimator.
      */
-    void onEstimateEnd(final CircleRobustEstimator estimator);
+    void onEstimateEnd(CircleRobustEstimator estimator);
 
     /**
      * Called when estimator iterates to refine a possible solution.
@@ -40,7 +40,7 @@ public interface CircleRobustEstimatorListener {
      * @param estimator reference to robust estimator.
      * @param iteration current iteration.
      */
-    void onEstimateNextIteration(final CircleRobustEstimator estimator, final int iteration);
+    void onEstimateNextIteration(CircleRobustEstimator estimator, int iteration);
 
     /**
      * Called when estimation progress changes significantly.
@@ -49,5 +49,5 @@ public interface CircleRobustEstimatorListener {
      * @param progress  progress of estimation expressed as a value between 0.0
      *                  and 1.0.
      */
-    void onEstimateProgressChange(final CircleRobustEstimator estimator, final float progress);
+    void onEstimateProgressChange(CircleRobustEstimator estimator, float progress);
 }

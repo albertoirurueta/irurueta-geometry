@@ -16,12 +16,8 @@
 package com.irurueta.geometry.estimators;
 
 import com.irurueta.geometry.AffineTransformation2D;
-import com.irurueta.geometry.CoincidentPointsException;
-import com.irurueta.geometry.CoordinatesType;
 import com.irurueta.geometry.Point2D;
 import com.irurueta.numerical.robust.MSACRobustEstimator;
-import com.irurueta.numerical.robust.MSACRobustEstimatorListener;
-import com.irurueta.numerical.robust.RobustEstimator;
 import com.irurueta.numerical.robust.RobustEstimatorException;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
 
@@ -178,93 +174,11 @@ public class MSACPointCorrespondenceAffineTransformation2DRobustEstimator
             throw new NotReadyException();
         }
 
-        final var innerEstimator = new MSACRobustEstimator<>(new MSACRobustEstimatorListener<AffineTransformation2D>() {
-
-            // point to be reused when computing residuals
-            private final Point2D testPoint = Point2D.create(CoordinatesType.HOMOGENEOUS_COORDINATES);
+        final var innerEstimator = new MSACRobustEstimator<>(new RobustListener() {
 
             @Override
             public double getThreshold() {
                 return threshold;
-            }
-
-            @Override
-            public int getTotalSamples() {
-                return inputPoints.size();
-            }
-
-            @Override
-            public int getSubsetSize() {
-                return AffineTransformation2DRobustEstimator.MINIMUM_SIZE;
-            }
-
-            @Override
-            public void estimatePreliminarSolutions(
-                    final int[] samplesIndices, final List<AffineTransformation2D> solutions) {
-                final var inputPoint1 = inputPoints.get(samplesIndices[0]);
-                final var inputPoint2 = inputPoints.get(samplesIndices[1]);
-                final var inputPoint3 = inputPoints.get(samplesIndices[2]);
-
-                final var outputPoint1 = outputPoints.get(samplesIndices[0]);
-                final var outputPoint2 = outputPoints.get(samplesIndices[1]);
-                final var outputPoint3 = outputPoints.get(samplesIndices[2]);
-
-                try {
-                    final var transformation = new AffineTransformation2D(inputPoint1, inputPoint2, inputPoint3,
-                            outputPoint1, outputPoint2, outputPoint3);
-                    solutions.add(transformation);
-                } catch (final CoincidentPointsException e) {
-                    // if points are coincident, no solution is added
-                }
-            }
-
-            @Override
-            public double computeResidual(final AffineTransformation2D currentEstimation, final int i) {
-                final var inputPoint = inputPoints.get(i);
-                final var outputPoint = outputPoints.get(i);
-
-                // transform input point and store result in mTestPoint
-                currentEstimation.transform(inputPoint, testPoint);
-
-                return outputPoint.distanceTo(testPoint);
-            }
-
-            @Override
-            public boolean isReady() {
-                return MSACPointCorrespondenceAffineTransformation2DRobustEstimator.this.isReady();
-            }
-
-            @Override
-            public void onEstimateStart(final RobustEstimator<AffineTransformation2D> estimator) {
-                if (mListener != null) {
-                    mListener.onEstimateStart(
-                            MSACPointCorrespondenceAffineTransformation2DRobustEstimator.this);
-                }
-            }
-
-            @Override
-            public void onEstimateEnd(final RobustEstimator<AffineTransformation2D> estimator) {
-                if (mListener != null) {
-                    mListener.onEstimateEnd(MSACPointCorrespondenceAffineTransformation2DRobustEstimator.this);
-                }
-            }
-
-            @Override
-            public void onEstimateNextIteration(
-                    final RobustEstimator<AffineTransformation2D> estimator, final int iteration) {
-                if (mListener != null) {
-                    mListener.onEstimateNextIteration(
-                            MSACPointCorrespondenceAffineTransformation2DRobustEstimator.this, iteration);
-                }
-            }
-
-            @Override
-            public void onEstimateProgressChange(
-                    final RobustEstimator<AffineTransformation2D> estimator, final float progress) {
-                if (mListener != null) {
-                    mListener.onEstimateProgressChange(
-                            MSACPointCorrespondenceAffineTransformation2DRobustEstimator.this, progress);
-                }
             }
         });
 

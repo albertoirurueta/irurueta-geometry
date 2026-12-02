@@ -20,8 +20,6 @@ import com.irurueta.geometry.AffineTransformation3D;
 import com.irurueta.geometry.CoincidentPlanesException;
 import com.irurueta.geometry.Plane;
 import com.irurueta.numerical.robust.LMedSRobustEstimator;
-import com.irurueta.numerical.robust.LMedSRobustEstimatorListener;
-import com.irurueta.numerical.robust.RobustEstimator;
 import com.irurueta.numerical.robust.RobustEstimatorException;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
 
@@ -218,103 +216,48 @@ public class LMedSPlaneCorrespondenceAffineTransformation3DRobustEstimator
             throw new NotReadyException();
         }
 
-        final var innerEstimator = new LMedSRobustEstimator<>(
-                new LMedSRobustEstimatorListener<AffineTransformation3D>() {
+        final var innerEstimator = new LMedSRobustEstimator<>(new RobustListener() {
 
-                    // plane to be reused when computing residuals
-                    private final Plane testPlane = new Plane();
-
-                    @Override
-                    public int getTotalSamples() {
-                        return inputPlanes.size();
-                    }
-
-                    @Override
-                    public int getSubsetSize() {
-                        return AffineTransformation3DRobustEstimator.MINIMUM_SIZE;
-                    }
-
-                    @Override
-                    public void estimatePreliminarSolutions(
-                            final int[] samplesIndices, final List<AffineTransformation3D> solutions) {
-                        final var inputLine1 = inputPlanes.get(samplesIndices[0]);
-                        final var inputLine2 = inputPlanes.get(samplesIndices[1]);
-                        final var inputLine3 = inputPlanes.get(samplesIndices[2]);
-                        final var inputLine4 = inputPlanes.get(samplesIndices[3]);
-
-                        final var outputLine1 = outputPlanes.get(samplesIndices[0]);
-                        final var outputLine2 = outputPlanes.get(samplesIndices[1]);
-                        final var outputLine3 = outputPlanes.get(samplesIndices[2]);
-                        final var outputLine4 = outputPlanes.get(samplesIndices[3]);
-
-                        try {
-                            final var transformation = new AffineTransformation3D(inputLine1, inputLine2, inputLine3,
-                                    inputLine4, outputLine1, outputLine2, outputLine3, outputLine4);
-                            solutions.add(transformation);
-                        } catch (final CoincidentPlanesException e) {
-                            // if lines are coincident, no solution is added
-                        }
-                    }
-
-                    @Override
-                    public double computeResidual(final AffineTransformation3D currentEstimation, final int i) {
-                        final var inputLine = inputPlanes.get(i);
-                        final var outputLine = outputPlanes.get(i);
-
-                        // transform input line and store result in mTestLine
-                        try {
-                            currentEstimation.transform(inputLine, testPlane);
-
-                            return getResidual(outputLine, testPlane);
-                        } catch (final AlgebraException e) {
-                            // this happens when internal matrix of affine transformation
-                            // cannot be reverse (i.e. transformation is not well-defined,
-                            // numerical instabilities, etc.)
-                            return Double.MAX_VALUE;
-                        }
-                    }
-
-                    @Override
-                    public boolean isReady() {
-                        return LMedSPlaneCorrespondenceAffineTransformation3DRobustEstimator.this.isReady();
-                    }
-
-                    @Override
-                    public void onEstimateStart(final RobustEstimator<AffineTransformation3D> estimator) {
-                        if (listener != null) {
-                            listener.onEstimateStart(
-                                    LMedSPlaneCorrespondenceAffineTransformation3DRobustEstimator.this);
-                        }
-                    }
-
-                    @Override
-                    public void onEstimateEnd(final RobustEstimator<AffineTransformation3D> estimator) {
-                        if (listener != null) {
-                            listener.onEstimateEnd(
-                                    LMedSPlaneCorrespondenceAffineTransformation3DRobustEstimator.this);
-                        }
-                    }
-
-                    @Override
-                    public void onEstimateNextIteration(
-                            final RobustEstimator<AffineTransformation3D> estimator, final int iteration) {
-                        if (listener != null) {
-                            listener.onEstimateNextIteration(
-                                    LMedSPlaneCorrespondenceAffineTransformation3DRobustEstimator.this,
-                                    iteration);
-                        }
-                    }
-
-                    @Override
-                    public void onEstimateProgressChange(
-                            final RobustEstimator<AffineTransformation3D> estimator, final float progress) {
-                        if (listener != null) {
-                            listener.onEstimateProgressChange(
-                                    LMedSPlaneCorrespondenceAffineTransformation3DRobustEstimator.this,
-                                    progress);
-                        }
-                    }
-                });
+            @Override
+            public void estimatePreliminarSolutions(
+                    final int[] samplesIndices, final List<AffineTransformation3D> solutions) {
+                final var inputLine1 = inputPlanes.get(samplesIndices[0]);
+                final var inputLine2 = inputPlanes.get(samplesIndices[1]);
+                final var inputLine3 = inputPlanes.get(samplesIndices[2]);
+                final var inputLine4 = inputPlanes.get(samplesIndices[3]);
+            
+                final var outputLine1 = outputPlanes.get(samplesIndices[0]);
+                final var outputLine2 = outputPlanes.get(samplesIndices[1]);
+                final var outputLine3 = outputPlanes.get(samplesIndices[2]);
+                final var outputLine4 = outputPlanes.get(samplesIndices[3]);
+            
+                try {
+                    final var transformation = new AffineTransformation3D(inputLine1, inputLine2, inputLine3,
+                            inputLine4, outputLine1, outputLine2, outputLine3, outputLine4);
+                    solutions.add(transformation);
+                } catch (final CoincidentPlanesException e) {
+                    // if lines are coincident, no solution is added
+                }
+            }
+            
+            @Override
+            public double computeResidual(final AffineTransformation3D currentEstimation, final int i) {
+                final var inputLine = inputPlanes.get(i);
+                final var outputLine = outputPlanes.get(i);
+            
+                // transform input line and store result in testLine
+                try {
+                    currentEstimation.transform(inputLine, testPlane);
+            
+                    return getResidual(outputLine, testPlane);
+                } catch (final AlgebraException e) {
+                    // this happens when internal matrix of affine transformation
+                    // cannot be reverse (i.e. transformation is not well-defined,
+                    // numerical instabilities, etc.)
+                    return Double.MAX_VALUE;
+                }
+            }
+        });
 
         try {
             locked = true;

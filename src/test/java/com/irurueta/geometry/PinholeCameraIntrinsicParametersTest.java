@@ -378,6 +378,20 @@ class PinholeCameraIntrinsicParametersTest {
     }
 
     @Test
+    void testCloneMethod() throws CloneNotSupportedException {
+        final var k = new PinholeCameraIntrinsicParameters(100.0, 200.0, 10.0, 20.0, 0.5);
+
+        final var k2 = k.clone();
+
+        assertNotSame(k, k2);
+        assertNotSame(k.getInternalMatrix(), k2.getInternalMatrix());
+        assertTrue(k.getInternalMatrix().equals(k2.getInternalMatrix(), ABSOLUTE_ERROR));
+
+        k.setHorizontalFocalLength(101.0);
+        assertEquals(100.0, k2.getHorizontalFocalLength(), ABSOLUTE_ERROR);
+    }
+
+    @Test
     void testIsValidMatrix() throws WrongSizeException {
 
         // Build a random upper triangular matrix

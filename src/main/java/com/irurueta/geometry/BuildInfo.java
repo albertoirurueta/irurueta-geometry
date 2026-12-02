@@ -26,7 +26,7 @@ import java.util.logging.Logger;
 /**
  * Contains build data of this library.
  */
-public class BuildInfo {
+public final class BuildInfo {
 
     /**
      * This class logger.
@@ -126,7 +126,7 @@ public class BuildInfo {
      */
     private BuildInfo() {
         // loads properties file data
-        try (final var stream = BuildInfo.class.getResourceAsStream(BUILD_INFO_PROPERTIES)) {
+        try (var stream = BuildInfo.class.getResourceAsStream(BUILD_INFO_PROPERTIES)) {
             final var props = new Properties();
             props.load(stream);
 
@@ -150,9 +150,10 @@ public class BuildInfo {
      *
      * @return singleton instance.
      */
+    @SuppressWarnings("PMD.SingletonClassReturningNewInstance")
     public static synchronized BuildInfo getInstance() {
-        BuildInfo info;
-        if (reference == null || (info = reference.get()) == null) {
+        BuildInfo info = reference != null ? reference.get() : null;
+        if (info == null) {
             info = new BuildInfo();
             reference = new SoftReference<>(info);
         }

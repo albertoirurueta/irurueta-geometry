@@ -15,12 +15,9 @@
  */
 package com.irurueta.geometry.estimators;
 
-import com.irurueta.geometry.NoIntersectionException;
 import com.irurueta.geometry.Plane;
 import com.irurueta.geometry.Point3D;
 import com.irurueta.numerical.robust.MSACRobustEstimator;
-import com.irurueta.numerical.robust.MSACRobustEstimatorListener;
-import com.irurueta.numerical.robust.RobustEstimator;
 import com.irurueta.numerical.robust.RobustEstimatorException;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
 
@@ -158,74 +155,11 @@ public class MSACPoint3DRobustEstimator extends Point3DRobustEstimator {
             throw new NotReadyException();
         }
 
-        final var innerEstimator = new MSACRobustEstimator<>(new MSACRobustEstimatorListener<Point3D>() {
+        final var innerEstimator = new MSACRobustEstimator<>(new RobustListener() {
 
             @Override
             public double getThreshold() {
                 return threshold;
-            }
-
-            @Override
-            public int getTotalSamples() {
-                return planes.size();
-            }
-
-            @Override
-            public int getSubsetSize() {
-                return Point3DRobustEstimator.MINIMUM_SIZE;
-            }
-
-            @SuppressWarnings("DuplicatedCode")
-            @Override
-            public void estimatePreliminarSolutions(final int[] samplesIndices, final List<Point3D> solutions) {
-                final var plane1 = planes.get(samplesIndices[0]);
-                final var plane2 = planes.get(samplesIndices[1]);
-                final var plane3 = planes.get(samplesIndices[2]);
-
-                try {
-                    final var point = plane1.getIntersection(plane2, plane3);
-                    solutions.add(point);
-                } catch (final NoIntersectionException e) {
-                    // if points are coincident, no solution is added
-                }
-            }
-
-            @Override
-            public double computeResidual(final Point3D currentEstimation, int i) {
-                return residual(currentEstimation, planes.get(i));
-            }
-
-            @Override
-            public boolean isReady() {
-                return MSACPoint3DRobustEstimator.this.isReady();
-            }
-
-            @Override
-            public void onEstimateStart(final RobustEstimator<Point3D> estimator) {
-                if (listener != null) {
-                    listener.onEstimateStart(MSACPoint3DRobustEstimator.this);
-                }
-            }
-
-            @Override
-            public void onEstimateEnd(final RobustEstimator<Point3D> estimator) {
-                if (listener != null) {
-                    listener.onEstimateEnd(MSACPoint3DRobustEstimator.this);
-                }
-            }
-
-            @Override
-            public void onEstimateNextIteration(final RobustEstimator<Point3D> estimator, final int iteration) {
-                if (listener != null) {
-                    listener.onEstimateNextIteration(MSACPoint3DRobustEstimator.this, iteration);
-                }
-            }
-
-            @Override
-            public void onEstimateProgressChange(final RobustEstimator<Point3D> estimator, final float progress) {
-                if (listener != null) {
-                    listener.onEstimateProgressChange(MSACPoint3DRobustEstimator.this, progress);
-                }
             }
         });
 
