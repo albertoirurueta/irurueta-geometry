@@ -14,6 +14,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `Conic` can now compute the closest point of the conic to a 2D point (`getClosestPoint`, `closestPoint`) and the
   shortest distance from a 2D point to the conic (`getShortestDistance`), for ellipses, circles, parabolas and
   hyperbolas. Added `DegenerateConicException`, thrown for degenerate conics or conics without real points (#40).
+- `Conic` can now compute the intersections of a `Line2D` with the conic (`getIntersections`, `intersections`):
+  two points for a secant line and one for a tangent line, returned as `HomogeneousPoint2D` so points at infinity
+  are supported. A line that misses the conic or is contained in it throws `NoIntersectionException` (#41).
 
 ### Changed
 

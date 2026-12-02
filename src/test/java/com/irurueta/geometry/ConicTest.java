@@ -20,6 +20,8 @@ import com.irurueta.statistics.UniformRandomizer;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.util.Arrays;
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -40,6 +42,8 @@ class ConicTest {
     private static final double MAX_RANDOM_DEGREES = 180.0;
 
     private static final int TIMES = 10;
+
+    private static final long SEED = 20260101L;
 
     @Test
     void testConstants() {
@@ -1549,6 +1553,666 @@ class ConicTest {
         assertThrows(DegenerateConicException.class, () -> imaginary.getShortestDistance(point));
     }
 
+    @Test
+    void testIntersectionsUnitCircle() throws NoIntersectionException {
+        // x^2 + y^2 - 1 = 0
+        final var conic = new Conic(1.0, 0.0, 1.0, 0.0, 0.0, -1.0);
+        final var sqrt3over2 = Math.sqrt(3.0) / 2.0;
+        final var sqrt2over2 = Math.sqrt(2.0) / 2.0;
+
+        // secant line y = 0.5 meets the circle at (+-sqrt(3)/2, 0.5)
+        var points = conic.getIntersections(new Line2D(0.0, 1.0, -0.5));
+        assertHomogeneousPoints(points, new double[]{-sqrt3over2, 0.5, 1.0}, new double[]{sqrt3over2, 0.5, 1.0});
+        points = conic.getIntersections(new Line2D(0.0, 1.0, -0.5), 1e-9);
+        assertHomogeneousPoints(points, new double[]{-sqrt3over2, 0.5, 1.0}, new double[]{sqrt3over2, 0.5, 1.0});
+
+        // tangent line y = 1 touches the circle at (0, 1)
+        points = conic.getIntersections(new Line2D(0.0, 1.0, -1.0));
+        assertHomogeneousPoints(points, new double[]{0.0, 1.0, 1.0});
+
+        // tangent line x = -1 touches the circle at (-1, 0)
+        points = conic.getIntersections(new Line2D(1.0, 0.0, 1.0));
+        assertHomogeneousPoints(points, new double[]{-1.0, 0.0, 1.0});
+
+        // external line y = 2
+        final var external = new Line2D(0.0, 1.0, -2.0);
+        assertThrows(NoIntersectionException.class, () -> conic.getIntersections(external));
+        assertThrows(NoIntersectionException.class, () -> conic.getIntersections(external, 1e-9));
+
+        // lines through the center
+        points = conic.getIntersections(new Line2D(1.0, -1.0, 0.0));
+        assertHomogeneousPoints(points, new double[]{-sqrt2over2, -sqrt2over2, 1.0},
+                new double[]{sqrt2over2, sqrt2over2, 1.0});
+        points = conic.getIntersections(new Line2D(0.0, 1.0, 0.0));
+        assertHomogeneousPoints(points, new double[]{-1.0, 0.0, 1.0}, new double[]{1.0, 0.0, 1.0});
+
+        // the returned points are homogeneous and can be normalized to inhomogeneous coordinates
+        for (final var point : points) {
+            assertInstanceOf(HomogeneousPoint2D.class, point);
+            assertFalse(((HomogeneousPoint2D) point).isAtInfinity());
+        }
+
+        // line scaled by a negative factor gives the same result
+        points = conic.getIntersections(new Line2D(0.0, -4.0, 2.0));
+        assertHomogeneousPoints(points, new double[]{-sqrt3over2, 0.5, 1.0}, new double[]{sqrt3over2, 0.5, 1.0});
+
+        // translated and scaled circle (x - 2)^2 + (y + 3)^2 = 4 and the line x = 2
+        final var translated = new Conic(1.0, 0.0, 1.0, -2.0, 3.0, 9.0);
+        points = translated.getIntersections(new Line2D(1.0, 0.0, -2.0));
+        assertHomogeneousPoints(points, new double[]{2.0, -5.0, 1.0}, new double[]{2.0, -1.0, 1.0});
+    }
+
+    @Test
+    void testIntersectionsAxisAlignedEllipse() throws NoIntersectionException {
+        // x^2 / 4 + y^2 = 1
+        final var conic = new Conic(0.25, 0.0, 1.0, 0.0, 0.0, -1.0);
+        final var sqrt3over2 = Math.sqrt(3.0) / 2.0;
+
+        // secant x = 1
+        var points = conic.getIntersections(new Line2D(1.0, 0.0, -1.0));
+        assertHomogeneousPoints(points, new double[]{1.0, -sqrt3over2, 1.0}, new double[]{1.0, sqrt3over2, 1.0});
+
+        // tangent x = 2 and y = -1
+        points = conic.getIntersections(new Line2D(1.0, 0.0, -2.0));
+        assertHomogeneousPoints(points, new double[]{2.0, 0.0, 1.0});
+        points = conic.getIntersections(new Line2D(0.0, 1.0, 1.0));
+        assertHomogeneousPoints(points, new double[]{0.0, -1.0, 1.0});
+
+        // external x = 3
+        final var external = new Line2D(1.0, 0.0, -3.0);
+        assertThrows(NoIntersectionException.class, () -> conic.getIntersections(external));
+
+        // through the center: y = x / 2 meets the ellipse at (+-sqrt(2), +-sqrt(2) / 2)
+        points = conic.getIntersections(new Line2D(1.0, -2.0, 0.0));
+        final var sqrt2 = Math.sqrt(2.0);
+        assertHomogeneousPoints(points, new double[]{-sqrt2, -sqrt2 / 2.0, 1.0},
+                new double[]{sqrt2, sqrt2 / 2.0, 1.0});
+
+        // the major axis meets the ellipse at its vertices
+        points = conic.getIntersections(new Line2D(0.0, 1.0, 0.0));
+        assertHomogeneousPoints(points, new double[]{-2.0, 0.0, 1.0}, new double[]{2.0, 0.0, 1.0});
+    }
+
+    @Test
+    void testIntersectionsParabola() throws NoIntersectionException {
+        // y = x^2 <=> x^2 - y = 0
+        final var conic = new Conic(1.0, 0.0, 0.0, 0.0, -0.5, 0.0);
+
+        // secant y = x + 2 meets the parabola at (2, 4) and (-1, 1)
+        var points = conic.getIntersections(new Line2D(1.0, -1.0, 2.0));
+        assertHomogeneousPoints(points, new double[]{2.0, 4.0, 1.0}, new double[]{-1.0, 1.0, 1.0});
+
+        // tangent line at (1, 1): y = 2x - 1
+        points = conic.getIntersections(new Line2D(2.0, -1.0, -1.0));
+        assertHomogeneousPoints(points, new double[]{1.0, 1.0, 1.0});
+
+        // tangent line at the vertex
+        points = conic.getIntersections(new Line2D(0.0, 1.0, 0.0));
+        assertHomogeneousPoints(points, new double[]{0.0, 0.0, 1.0});
+
+        // external line y = -1
+        final var external = new Line2D(0.0, 1.0, 1.0);
+        assertThrows(NoIntersectionException.class, () -> conic.getIntersections(external));
+
+        // vertical line x = 1 (parallel to the axis) meets the parabola at (1, 1) and at the point at infinity
+        // in the direction of the axis (0, 1, 0)
+        points = conic.getIntersections(new Line2D(1.0, 0.0, -1.0));
+        assertHomogeneousPoints(points, new double[]{1.0, 1.0, 1.0}, new double[]{0.0, 1.0, 0.0});
+        assertEquals(1, countPointsAtInfinity(points));
+
+        // the axis itself x = 0 meets the parabola at the vertex and at infinity
+        points = conic.getIntersections(new Line2D(1.0, 0.0, 0.0));
+        assertHomogeneousPoints(points, new double[]{0.0, 0.0, 1.0}, new double[]{0.0, 1.0, 0.0});
+        assertEquals(1, countPointsAtInfinity(points));
+
+        // the line at infinity is tangent to the parabola at the point at infinity of its axis
+        points = conic.getIntersections(new Line2D(0.0, 0.0, 1.0));
+        assertHomogeneousPoints(points, new double[]{0.0, 1.0, 0.0});
+        assertEquals(1, countPointsAtInfinity(points));
+    }
+
+    @Test
+    void testIntersectionsHyperbola() throws NoIntersectionException {
+        // x * y = 1 <=> 2 * 0.5 * x * y - 1 = 0
+        final var conic = new Conic(0.0, 0.5, 0.0, 0.0, 0.0, -1.0);
+
+        // secant through the origin y = x meets the branches at (1, 1) and (-1, -1)
+        var points = conic.getIntersections(new Line2D(1.0, -1.0, 0.0));
+        assertHomogeneousPoints(points, new double[]{1.0, 1.0, 1.0}, new double[]{-1.0, -1.0, 1.0});
+
+        // secant x + y = 2.5 meets the same branch at (2, 0.5) and (0.5, 2)
+        points = conic.getIntersections(new Line2D(1.0, 1.0, -2.5));
+        assertHomogeneousPoints(points, new double[]{2.0, 0.5, 1.0}, new double[]{0.5, 2.0, 1.0});
+
+        // tangent line x + y = 2 at (1, 1)
+        points = conic.getIntersections(new Line2D(1.0, 1.0, -2.0));
+        assertHomogeneousPoints(points, new double[]{1.0, 1.0, 1.0});
+
+        // line parallel to the asymptote y = 0: y = 2 meets at (0.5, 2) and at infinity (1, 0, 0)
+        points = conic.getIntersections(new Line2D(0.0, 1.0, -2.0));
+        assertHomogeneousPoints(points, new double[]{0.5, 2.0, 1.0}, new double[]{1.0, 0.0, 0.0});
+        assertEquals(1, countPointsAtInfinity(points));
+
+        // line parallel to the asymptote x = 0: x = -4 meets at (-4, -0.25) and at infinity (0, 1, 0)
+        points = conic.getIntersections(new Line2D(1.0, 0.0, 4.0));
+        assertHomogeneousPoints(points, new double[]{-4.0, -0.25, 1.0}, new double[]{0.0, 1.0, 0.0});
+        assertEquals(1, countPointsAtInfinity(points));
+
+        // the asymptotes themselves meet the hyperbola only at infinity (tangent at infinity)
+        points = conic.getIntersections(new Line2D(0.0, 1.0, 0.0));
+        assertHomogeneousPoints(points, new double[]{1.0, 0.0, 0.0});
+        assertEquals(1, countPointsAtInfinity(points));
+
+        // line x + y = 0 passes between the branches and does not meet them
+        final var missing = new Line2D(1.0, 1.0, 0.0);
+        assertThrows(NoIntersectionException.class, () -> conic.getIntersections(missing));
+
+        // line x + y = 1 also passes between the branches
+        final var missing2 = new Line2D(1.0, 1.0, -1.0);
+        assertThrows(NoIntersectionException.class, () -> conic.getIntersections(missing2));
+    }
+
+    @Test
+    void testIntersectionsRotatedTranslatedEllipse() throws CoincidentPointsException, NoIntersectionException {
+        final var cx = 1.5;
+        final var cy = -2.0;
+        final var ra = 4.0;
+        final var rb = 1.5;
+        final var theta = Math.toRadians(30.0);
+        final var cos = Math.cos(theta);
+        final var sin = Math.sin(theta);
+
+        final var samples = new Point2D[5];
+        for (var i = 0; i < samples.length; i++) {
+            final var t = 0.7 * i + 0.3;
+            final var ex = ra * Math.cos(t);
+            final var ey = rb * Math.sin(t);
+            samples[i] = inhom(cx + cos * ex - sin * ey, cy + sin * ex + cos * ey);
+        }
+        final var conic = new Conic(samples[0], samples[1], samples[2], samples[3], samples[4]);
+
+        // major axis through the center, meets the ellipse at its vertices
+        final var center = inhom(cx, cy);
+        final var axisPoint = inhom(cx + cos, cy + sin);
+        final var majorAxis = new Line2D(center, axisPoint);
+        var points = conic.getIntersections(majorAxis);
+        assertHomogeneousPoints(points,
+                new double[]{cx - cos * ra, cy - sin * ra, 1.0},
+                new double[]{cx + cos * ra, cy + sin * ra, 1.0});
+
+        // minor axis through the center, meets the ellipse at the co-vertices
+        final var minorAxis = new Line2D(center, inhom(cx - sin, cy + cos));
+        points = conic.getIntersections(minorAxis);
+        assertHomogeneousPoints(points,
+                new double[]{cx + sin * rb, cy - cos * rb, 1.0},
+                new double[]{cx - sin * rb, cy + cos * rb, 1.0});
+
+        // tangent at the vertex: line perpendicular to the major axis through the vertex
+        final var vertex = inhom(cx + cos * ra, cy + sin * ra);
+        final var tangent = new Line2D(vertex, inhom(cx + cos * ra - sin, cy + sin * ra + cos));
+        points = conic.getIntersections(tangent, 1e-9);
+        assertHomogeneousPoints(points, new double[]{cx + cos * ra, cy + sin * ra, 1.0});
+
+        // external line parallel to the minor axis, beyond the vertex
+        final var external = new Line2D(inhom(cx + cos * (ra + 1.0), cy + sin * (ra + 1.0)),
+                inhom(cx + cos * (ra + 1.0) - sin, cy + sin * (ra + 1.0) + cos));
+        assertThrows(NoIntersectionException.class, () -> conic.getIntersections(external));
+
+        // every returned point is locus of the conic and of the line
+        assertLocus(conic, majorAxis, conic.getIntersections(majorAxis), LOCUS_THRESHOLD);
+    }
+
+    @Test
+    void testIntersectionsRandomConicsAndLines() throws NoIntersectionException {
+        final var randomizer = new UniformRandomizer(new Random(SEED));
+
+        var secants = 0;
+        var externals = 0;
+        var skipped = 0;
+        for (var n = 0; n < 1000; n++) {
+            // random conic passing through 5 random points (any type)
+            final var samples = new Point2D[5];
+            for (var i = 0; i < samples.length; i++) {
+                samples[i] = inhom(randomizer.nextDouble(-5.0, 5.0), randomizer.nextDouble(-5.0, 5.0));
+            }
+            final Conic conic;
+            try {
+                conic = new Conic(samples[0], samples[1], samples[2], samples[3], samples[4]);
+            } catch (final CoincidentPointsException ignore) {
+                continue;
+            }
+
+            // random line through two random points
+            final var ax = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+            final var ay = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+            final var bx = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+            final var by = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+            final var dx = bx - ax;
+            final var dy = by - ay;
+            final var line = lineThrough(ax, ay, bx, by, randomizer.nextDouble(0.1, 10.0));
+
+            // independent reference: substitute (x, y) = (ax, ay) + t * (dx, dy) into the conic equation, which gives
+            // qa * t^2 + qb * t + qc = 0, and solve it with the quadratic formula
+            final var a = conic.getA();
+            final var b = conic.getB();
+            final var c = conic.getC();
+            final var d = conic.getD();
+            final var e = conic.getE();
+            final var f = conic.getF();
+            final var norm = Math.sqrt(a * a + c * c + f * f + 2.0 * (b * b + d * d + e * e));
+            final var qa = (a * dx * dx + 2.0 * b * dx * dy + c * dy * dy) / norm / (dx * dx + dy * dy);
+            final var qb = 2.0 * (a * ax * dx + b * (ax * dy + ay * dx) + c * ay * dy + d * dx + e * dy) / norm
+                    / Math.hypot(dx, dy);
+            final var qc = (a * ax * ax + 2.0 * b * ax * ay + c * ay * ay + 2.0 * d * ax + 2.0 * e * ay + f) / norm;
+            final var discriminant = qb * qb - 4.0 * qa * qc;
+            if (Math.abs(qa) < 1e-3 || Math.abs(discriminant) < 1e-6 * (qb * qb + Math.abs(4.0 * qa * qc))) {
+                // line almost parallel to an asymptote or axis, or almost tangent: reference is ill-conditioned
+                skipped++;
+                continue;
+            }
+
+            final var conicBefore = conicParameters(conic);
+            final var lineBefore = new double[]{line.getA(), line.getB(), line.getC()};
+
+            if (discriminant < 0.0) {
+                externals++;
+                assertThrows(NoIntersectionException.class, () -> conic.getIntersections(line));
+                assertArrayEquals(conicBefore, conicParameters(conic), 0.0);
+                continue;
+            }
+
+            secants++;
+            final var points = conic.getIntersections(line);
+
+            // the conic and the line are not modified
+            assertArrayEquals(conicBefore, conicParameters(conic), 0.0);
+            assertArrayEquals(lineBefore, new double[]{line.getA(), line.getB(), line.getC()}, 0.0);
+
+            // the number of points matches the sign of the discriminant
+            assertEquals(2, points.length);
+
+            // every point is locus of the conic and the line
+            assertLocus(conic, line, points, LOCUS_THRESHOLD);
+
+            // returned points agree with the reference roots (both finite, since qa != 0)
+            final var sqrtDiscriminant = Math.sqrt(discriminant);
+            final var t1 = (-qb - sqrtDiscriminant) / (2.0 * qa);
+            final var t2 = (-qb + sqrtDiscriminant) / (2.0 * qa);
+            final var length = Math.hypot(dx, dy);
+            assertHomogeneousPoints(points,
+                    new double[]{ax + t1 * dx / length, ay + t1 * dy / length, 1.0},
+                    new double[]{ax + t2 * dx / length, ay + t2 * dy / length, 1.0});
+
+            // invariance to scaling of the conic and of the line by nonzero factors (also negative)
+            final var conicScale = randomizer.nextDouble(0.01, 100.0) * (randomizer.nextBoolean() ? 1.0 : -1.0);
+            final var lineScale = randomizer.nextDouble(0.01, 100.0) * (randomizer.nextBoolean() ? 1.0 : -1.0);
+            final var scaledConic = new Conic(conicScale * a, conicScale * b, conicScale * c, conicScale * d,
+                    conicScale * e, conicScale * f);
+            final var scaledLine = new Line2D(lineScale * lineBefore[0], lineScale * lineBefore[1],
+                    lineScale * lineBefore[2]);
+            final var scaledPoints = scaledConic.getIntersections(scaledLine);
+            assertEquals(2, scaledPoints.length);
+            assertHomogeneousPoints(scaledPoints, hom(points[0]), hom(points[1]));
+        }
+
+        // make sure the test is not vacuous
+        assertTrue(secants > 100);
+        assertTrue(externals > 100);
+        assertTrue(skipped < 500);
+    }
+
+    @Test
+    void testIntersectionsRandomEllipsesThroughInterior() throws NoIntersectionException {
+        final var randomizer = new UniformRandomizer(new Random(SEED));
+
+        for (var n = 0; n < 200; n++) {
+            final var cx = randomizer.nextDouble(-5.0, 5.0);
+            final var cy = randomizer.nextDouble(-5.0, 5.0);
+            final var ra = randomizer.nextDouble(1.0, 5.0);
+            final var rb = randomizer.nextDouble(1.0, 5.0);
+            final var theta = Math.toRadians(randomizer.nextDouble(MIN_RANDOM_DEGREES, MAX_RANDOM_DEGREES));
+            final var scale = randomizer.nextDouble(0.1, 10.0) * (randomizer.nextBoolean() ? 1.0 : -1.0);
+            final var conic = ellipse(cx, cy, ra, rb, theta, scale);
+
+            // a line passing through the center always crosses the ellipse at two points
+            final var angle = Math.toRadians(randomizer.nextDouble(MIN_RANDOM_DEGREES, MAX_RANDOM_DEGREES));
+            final var line = lineThrough(cx, cy, cx + Math.cos(angle), cy + Math.sin(angle),
+                    randomizer.nextDouble(0.1, 10.0));
+
+            final var points = conic.getIntersections(line);
+            assertEquals(2, points.length);
+            assertLocus(conic, line, points, LOCUS_THRESHOLD);
+
+            // both points are symmetric with respect to the center
+            final var p1 = inhomCoordinates(points[0]);
+            final var p2 = inhomCoordinates(points[1]);
+            assertEquals(2.0 * cx, p1[0] + p2[0], 1e-6);
+            assertEquals(2.0 * cy, p1[1] + p2[1], 1e-6);
+
+            // distance to the center matches the radius of the ellipse along that direction
+            final var u = Math.cos(angle - theta);
+            final var v = Math.sin(angle - theta);
+            final var radius = 1.0 / Math.sqrt(u * u / (ra * ra) + v * v / (rb * rb));
+            assertEquals(radius, Math.hypot(p1[0] - cx, p1[1] - cy), 1e-6);
+            assertEquals(radius, Math.hypot(p2[0] - cx, p2[1] - cy), 1e-6);
+        }
+    }
+
+    @Test
+    void testIntersectionsRandomTangentLines() throws NoIntersectionException {
+        final var randomizer = new UniformRandomizer(new Random(SEED));
+
+        for (var n = 0; n < 200; n++) {
+            final var cx = randomizer.nextDouble(-5.0, 5.0);
+            final var cy = randomizer.nextDouble(-5.0, 5.0);
+            final var ra = randomizer.nextDouble(1.0, 5.0);
+            final var rb = randomizer.nextDouble(1.0, 5.0);
+            final var theta = Math.toRadians(randomizer.nextDouble(MIN_RANDOM_DEGREES, MAX_RANDOM_DEGREES));
+            final var conic = ellipse(cx, cy, ra, rb, theta, 1.0);
+
+            // point of the ellipse
+            final var t = Math.toRadians(randomizer.nextDouble(MIN_RANDOM_DEGREES, MAX_RANDOM_DEGREES));
+            final var ex = ra * Math.cos(t);
+            final var ey = rb * Math.sin(t);
+            final var x = cx + Math.cos(theta) * ex - Math.sin(theta) * ey;
+            final var y = cy + Math.sin(theta) * ex + Math.cos(theta) * ey;
+
+            // tangent line at that point is l = C * p
+            final var a = conic.getA();
+            final var b = conic.getB();
+            final var c = conic.getC();
+            final var d = conic.getD();
+            final var e = conic.getE();
+            final var f = conic.getF();
+            final var line = new Line2D(a * x + b * y + d, b * x + c * y + e, d * x + e * y + f);
+
+            final var points = conic.getIntersections(line, 1e-9);
+            assertEquals(1, points.length);
+            assertHomogeneousPoints(points, 1e-6, new double[]{x, y, 1.0});
+        }
+    }
+
+    @Test
+    void testIntersectionsErrors() {
+        final var conic = new Conic(1.0, 0.0, 1.0, 0.0, 0.0, -1.0);
+        final var line = new Line2D(0.0, 1.0, -0.5);
+        final var result1 = new HomogeneousPoint2D();
+        final var result2 = new HomogeneousPoint2D();
+
+        // negative threshold
+        assertThrows(IllegalArgumentException.class, () -> conic.getIntersections(line, -1.0));
+        assertThrows(IllegalArgumentException.class, () -> conic.intersections(line, result1, result2, -1e-12));
+
+        // zero threshold is valid
+        assertDoesNotThrow(() -> conic.getIntersections(line, 0.0));
+
+        // invalid lines
+        final var zeroLine = new Line2D();
+        assertThrows(NoIntersectionException.class, () -> conic.getIntersections(zeroLine));
+        final var nanLine = new Line2D(Double.NaN, 1.0, 0.0);
+        assertThrows(NoIntersectionException.class, () -> conic.getIntersections(nanLine));
+        final var infiniteLine = new Line2D(Double.POSITIVE_INFINITY, 1.0, 0.0);
+        assertThrows(NoIntersectionException.class, () -> conic.getIntersections(infiniteLine));
+
+        // invalid conics
+        final var zeroConic = new Conic();
+        assertThrows(NoIntersectionException.class, () -> zeroConic.getIntersections(line));
+        final var nanConic = new Conic(Double.NaN, 0.0, 1.0, 0.0, 0.0, -1.0);
+        assertThrows(NoIntersectionException.class, () -> nanConic.getIntersections(line));
+    }
+
+    @Test
+    void testIntersectionsDegenerateConics() throws NoIntersectionException {
+        // pair of lines x * y = 0, singular point at the origin
+        final var linePair = new Conic(0.0, 0.5, 0.0, 0.0, 0.0, 0.0);
+
+        // each of the lines is contained in the conic
+        final var xAxis = new Line2D(0.0, 1.0, 0.0);
+        final var yAxis = new Line2D(1.0, 0.0, 0.0);
+        final var ex1 = assertThrows(NoIntersectionException.class, () -> linePair.getIntersections(xAxis));
+        assertNotNull(ex1.getMessage());
+        assertThrows(NoIntersectionException.class, () -> linePair.getIntersections(yAxis));
+
+        // line through the singular point meets the pair of lines at the singular point (double root)
+        var points = linePair.getIntersections(new Line2D(1.0, -1.0, 0.0));
+        assertHomogeneousPoints(points, new double[]{0.0, 0.0, 1.0});
+
+        // any other line meets each line of the pair once
+        points = linePair.getIntersections(new Line2D(1.0, 1.0, -2.0));
+        assertHomogeneousPoints(points, new double[]{0.0, 2.0, 1.0}, new double[]{2.0, 0.0, 1.0});
+
+        // line parallel to one of the lines of the pair meets the other and the point at infinity of the former
+        points = linePair.getIntersections(new Line2D(0.0, 1.0, -3.0));
+        assertHomogeneousPoints(points, new double[]{0.0, 3.0, 1.0}, new double[]{1.0, 0.0, 0.0});
+
+        // double line x^2 = 0
+        final var doubleLine = new Conic(1.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+        assertThrows(NoIntersectionException.class, () -> doubleLine.getIntersections(yAxis));
+        points = doubleLine.getIntersections(xAxis);
+        assertHomogeneousPoints(points, new double[]{0.0, 0.0, 1.0});
+
+        // pair of parallel lines x^2 - 1 = 0
+        final var parallelLines = new Conic(1.0, 0.0, 0.0, 0.0, 0.0, -1.0);
+        assertThrows(NoIntersectionException.class, () -> parallelLines.getIntersections(new Line2D(1.0, 0.0, -1.0)));
+        assertThrows(NoIntersectionException.class, () -> parallelLines.getIntersections(new Line2D(1.0, 0.0, 1.0)));
+        points = parallelLines.getIntersections(new Line2D(0.0, 1.0, -5.0));
+        assertHomogeneousPoints(points, new double[]{-1.0, 5.0, 1.0}, new double[]{1.0, 5.0, 1.0});
+
+        // imaginary ellipse x^2 + y^2 + 1 = 0 does not meet any real line
+        final var imaginary = new Conic(1.0, 0.0, 1.0, 0.0, 0.0, 1.0);
+        assertThrows(NoIntersectionException.class, () -> imaginary.getIntersections(new Line2D(0.0, 1.0, 0.0)));
+    }
+
+    @Test
+    void testIntersectionsDoNotModifyInputs() throws NoIntersectionException {
+        final var conic = new Conic(2.0, 0.3, 3.0, -1.0, 0.5, -4.0);
+        final var conicBefore = conicParameters(conic);
+        final var line = new Line2D(3.0, -2.0, 1.0);
+        final var lineBefore = new double[]{line.getA(), line.getB(), line.getC()};
+
+        assertFalse(conic.isNormalized());
+        assertFalse(line.isNormalized());
+
+        final var points = conic.getIntersections(line);
+        assertEquals(2, points.length);
+        assertArrayEquals(conicBefore, conicParameters(conic), 0.0);
+        assertArrayEquals(lineBefore, new double[]{line.getA(), line.getB(), line.getC()}, 0.0);
+        assertFalse(conic.isNormalized());
+        assertFalse(line.isNormalized());
+
+        // also when no intersection is found
+        final var external = new Line2D(0.0, 1.0, 100.0);
+        final var externalBefore = new double[]{external.getA(), external.getB(), external.getC()};
+        assertThrows(NoIntersectionException.class, () -> conic.getIntersections(external));
+        assertArrayEquals(conicBefore, conicParameters(conic), 0.0);
+        assertArrayEquals(externalBefore, new double[]{external.getA(), external.getB(), external.getC()}, 0.0);
+        assertFalse(conic.isNormalized());
+        assertFalse(external.isNormalized());
+    }
+
+    @Test
+    void testIntersectionsResultPoints() throws NoIntersectionException {
+        final var conic = new Conic(1.0, 0.0, 1.0, 0.0, 0.0, -1.0);
+
+        // two points: both results are set and the count is returned
+        final var result1 = new HomogeneousPoint2D(7.0, 8.0, 9.0);
+        final var result2 = new HomogeneousPoint2D(7.0, 8.0, 9.0);
+        var count = conic.intersections(new Line2D(0.0, 1.0, -0.5), result1, result2, 1e-9);
+        assertEquals(2, count);
+        final var sqrt3over2 = Math.sqrt(3.0) / 2.0;
+        assertHomogeneousPoints(new Point2D[]{result1, result2}, new double[]{-sqrt3over2, 0.5, 1.0},
+                new double[]{sqrt3over2, 0.5, 1.0});
+
+        // one point: result2 is left untouched
+        final var tangent1 = new HomogeneousPoint2D(7.0, 8.0, 9.0);
+        final var tangent2 = new HomogeneousPoint2D(7.0, 8.0, 9.0);
+        count = conic.intersections(new Line2D(0.0, 1.0, -1.0), tangent1, tangent2, 1e-9);
+        assertEquals(1, count);
+        assertHomogeneousPoints(new Point2D[]{tangent1}, new double[]{0.0, 1.0, 1.0});
+        assertEquals(7.0, tangent2.getHomX(), 0.0);
+        assertEquals(8.0, tangent2.getHomY(), 0.0);
+        assertEquals(9.0, tangent2.getHomW(), 0.0);
+
+        // inhomogeneous results can also be used for finite points
+        final var inhom1 = new InhomogeneousPoint2D();
+        final var inhom2 = new InhomogeneousPoint2D();
+        count = conic.intersections(new Line2D(0.0, 1.0, -0.5), inhom1, inhom2, 1e-9);
+        assertEquals(2, count);
+        final var minX = Math.min(inhom1.getInhomX(), inhom2.getInhomX());
+        final var maxX = Math.max(inhom1.getInhomX(), inhom2.getInhomX());
+        assertEquals(-sqrt3over2, minX, ABSOLUTE_ERROR);
+        assertEquals(sqrt3over2, maxX, ABSOLUTE_ERROR);
+        assertEquals(0.5, inhom1.getInhomY(), ABSOLUTE_ERROR);
+        assertEquals(0.5, inhom2.getInhomY(), ABSOLUTE_ERROR);
+
+        // array version returns one point for a tangent line and two for a secant
+        assertEquals(1, conic.getIntersections(new Line2D(0.0, 1.0, -1.0)).length);
+        assertEquals(2, conic.getIntersections(new Line2D(0.0, 1.0, -0.5)).length);
+    }
+
+    @Test
+    void testIntersectionsThreshold() throws NoIntersectionException {
+        final var conic = new Conic(1.0, 0.0, 1.0, 0.0, 0.0, -1.0);
+
+        // line y = 1 - 1e-6 is secant, but almost tangent
+        final var line = new Line2D(0.0, 1.0, -(1.0 - 1e-6));
+        assertEquals(2, conic.getIntersections(line).length);
+
+        // with a large threshold it is considered tangent
+        final var points = conic.getIntersections(line, 1e-3);
+        assertEquals(1, points.length);
+        assertLocus(conic, line, points, 1e-4);
+
+        // line y = 1 + 1e-6 does not meet the circle, but with a large threshold it is considered tangent
+        final var almost = new Line2D(0.0, 1.0, -(1.0 + 1e-6));
+        assertThrows(NoIntersectionException.class, () -> conic.getIntersections(almost));
+        assertEquals(1, conic.getIntersections(almost, 1e-3).length);
+
+        // a tiny circle is a valid conic: scale of the conic does not affect the outcome
+        final var tiny = new Conic(1e-10, 0.0, 1e-10, 0.0, 0.0, -1e-10);
+        assertEquals(2, tiny.getIntersections(new Line2D(0.0, 1.0, -0.5)).length);
+        final var huge = new Conic(1e10, 0.0, 1e10, 0.0, 0.0, -1e10);
+        assertEquals(2, huge.getIntersections(new Line2D(0.0, 1.0, -0.5)).length);
+        assertEquals(1, huge.getIntersections(new Line2D(0.0, 1.0, -1.0)).length);
+        assertThrows(NoIntersectionException.class, () -> huge.getIntersections(new Line2D(0.0, 1.0, -2.0)));
+    }
+
+    @Test
+    void testIntersectionsLineOrientations() throws NoIntersectionException {
+        // lines for which each one of the homogeneous coordinates of the line has the smallest magnitude
+        final var conic = new Conic(1.0, 0.0, 1.0, 0.0, 0.0, -1.0);
+
+        // |a| is the smallest: y = 0.5
+        var points = conic.getIntersections(new Line2D(1e-3, 1.0, -0.5));
+        assertLocus(conic, new Line2D(1e-3, 1.0, -0.5), points, LOCUS_THRESHOLD);
+
+        // |b| is the smallest: x = 0.5
+        final var lineB = new Line2D(1.0, 1e-3, -0.5);
+        points = conic.getIntersections(lineB);
+        assertEquals(2, points.length);
+        assertLocus(conic, lineB, points, LOCUS_THRESHOLD);
+
+        // |c| is the smallest: lines almost through the origin
+        final var lineC = new Line2D(1.0, 2.0, 1e-3);
+        points = conic.getIntersections(lineC);
+        assertEquals(2, points.length);
+        assertLocus(conic, lineC, points, LOCUS_THRESHOLD);
+
+        // negative coefficients in all the previous cases
+        final var negative = new Line2D(-1.0, -2.0, -1e-3);
+        points = conic.getIntersections(negative);
+        assertEquals(2, points.length);
+        assertLocus(conic, negative, points, LOCUS_THRESHOLD);
+    }
+
+    @Test
+    void testIntersectionsThesisEquation144() throws NoIntersectionException {
+        // Source: A. Irurueta PhD thesis, section 1.2.6.1 "Line-conic intersections", Proof 1.2, equations 1.34 to
+        // 1.44 (derivation only, the thesis does not print a numeric example): if m and m' are two points of line l
+        // (l'm = l'm' = 0), then m + lambda * m' belongs to the line and is locus of conic C when
+        // S(m) + 2 * lambda * S(m, m') + lambda^2 * S(m') = 0, where S(u, v) = u' * C * v.
+        // The values below are the analytical solution of that equation, computed by hand for each case.
+
+        // Case 1: unit circle and line y = 0.5, with m = (0, 0.5, 1) and m' = (1, 0.5, 1) on the line.
+        // S(m) = -0.75, S(m') = 0.25, S(m, m') = -0.75 ==> lambda^2 - 6 * lambda - 3 = 0 ==> lambda = 3 +- 2 * sqrt(3)
+        final var circle = new Conic(1.0, 0.0, 1.0, 0.0, 0.0, -1.0);
+        var m = new double[]{0.0, 0.5, 1.0};
+        var mp = new double[]{1.0, 0.5, 1.0};
+        assertEquals(-0.75, bilinear(circle, m, m), 1e-12);
+        assertEquals(0.25, bilinear(circle, mp, mp), 1e-12);
+        assertEquals(-0.75, bilinear(circle, m, mp), 1e-12);
+        var lambdas = new double[]{3.0 + 2.0 * Math.sqrt(3.0), 3.0 - 2.0 * Math.sqrt(3.0)};
+        var expected = new double[2][];
+        for (var i = 0; i < lambdas.length; i++) {
+            final var lambda = lambdas[i];
+            // the quadratic of equation 1.44 vanishes at lambda
+            assertEquals(0.0, bilinear(circle, m, m) + 2.0 * lambda * bilinear(circle, m, mp)
+                    + lambda * lambda * bilinear(circle, mp, mp), 1e-9);
+            expected[i] = new double[]{m[0] + lambda * mp[0], m[1] + lambda * mp[1], m[2] + lambda * mp[2]};
+        }
+        var points = circle.getIntersections(new Line2D(0.0, 1.0, -0.5));
+        assertHomogeneousPoints(points, expected[0], expected[1]);
+
+        // Case 2: parabola x^2 - y = 0 (a = 1, e = -0.5) and the vertical line x = 1, with m = (1, 0, 1) and
+        // m' = (1, 1, 1). S(m) = 1, S(m') = 0, S(m, m') = 0.5 ==> 1 + lambda = 0 ==> lambda = -1 (finite root, which
+        // gives the point at infinity m - m' = (0, -1, 0)). The other root is lambda -> infinity (leading coefficient
+        // S(m') = 0), which corresponds to m' itself = (1, 1, 1).
+        final var parabola = new Conic(1.0, 0.0, 0.0, 0.0, -0.5, 0.0);
+        m = new double[]{1.0, 0.0, 1.0};
+        mp = new double[]{1.0, 1.0, 1.0};
+        assertEquals(1.0, bilinear(parabola, m, m), 1e-12);
+        assertEquals(0.0, bilinear(parabola, mp, mp), 1e-12);
+        assertEquals(0.5, bilinear(parabola, m, mp), 1e-12);
+        points = parabola.getIntersections(new Line2D(1.0, 0.0, -1.0));
+        assertHomogeneousPoints(points, new double[]{m[0] - mp[0], m[1] - mp[1], m[2] - mp[2]}, mp);
+
+        // Case 3: hyperbola x * y = 1 (b = 0.5, f = -1) and line x + y = 2.5, with m = (2, 0.5, 1) and
+        // m' = (0.5, 2, 1) (both on the line and on the conic). S(m) = S(m') = 0, S(m, m') = 0.5 * (2 * 2 + 0.5 * 0.5)
+        // - 1 = 1.125, so the equation is 2 * lambda * 1.125 = 0 ==> lambda = 0 (point m) and lambda -> infinity
+        // (point m').
+        final var hyperbola = new Conic(0.0, 0.5, 0.0, 0.0, 0.0, -1.0);
+        m = new double[]{2.0, 0.5, 1.0};
+        mp = new double[]{0.5, 2.0, 1.0};
+        assertEquals(0.0, bilinear(hyperbola, m, m), 1e-12);
+        assertEquals(0.0, bilinear(hyperbola, mp, mp), 1e-12);
+        assertEquals(1.125, bilinear(hyperbola, m, mp), 1e-12);
+        points = hyperbola.getIntersections(new Line2D(1.0, 1.0, -2.5));
+        assertHomogeneousPoints(points, m, mp);
+    }
+
+    @Test
+    void testIntersectionsDualConic() throws NoIntersectionException {
+        // Property: the matrix [l]x * C * [l]x, where [l]x is the skew-symmetric matrix of line l, is a rank-2
+        // matrix proportional to p * q' + q * p', where p and q are the two intersection points of the line with
+        // the conic (dual conic of the pair of points). Source: this is the property attributed to Hartley and
+        // Zisserman, Multiple View Geometry in Computer Vision, exercise 2.8(viii), in the repository documentation
+        // (docs/modules/ROOT/pages/reference.adoc). The book itself has NOT been consulted: the check below relies
+        // on that paraphrase and on the mathematical identity, which is verified numerically here.
+
+        // unit circle and line y = 0.5
+        assertDualConic(new Conic(1.0, 0.0, 1.0, 0.0, 0.0, -1.0), new Line2D(0.0, 1.0, -0.5));
+
+        // parabola with a vertical line (one of the points is at infinity)
+        assertDualConic(new Conic(1.0, 0.0, 0.0, 0.0, -0.5, 0.0), new Line2D(1.0, 0.0, -1.0));
+
+        // hyperbola with a line parallel to an asymptote (one of the points is at infinity)
+        assertDualConic(new Conic(0.0, 0.5, 0.0, 0.0, 0.0, -1.0), new Line2D(0.0, 1.0, -2.0));
+
+        // rotated and translated ellipse with a general line
+        assertDualConic(ellipse(1.5, -2.0, 4.0, 1.5, Math.toRadians(30.0), -3.0), new Line2D(0.3, -1.1, -2.0));
+
+        // random ellipses and lines through their center
+        final var randomizer = new UniformRandomizer(new Random(SEED));
+        for (var n = 0; n < 50; n++) {
+            final var cx = randomizer.nextDouble(-5.0, 5.0);
+            final var cy = randomizer.nextDouble(-5.0, 5.0);
+            final var conic = ellipse(cx, cy, randomizer.nextDouble(1.0, 5.0), randomizer.nextDouble(1.0, 5.0),
+                    Math.toRadians(randomizer.nextDouble(MIN_RANDOM_DEGREES, MAX_RANDOM_DEGREES)), 1.0);
+            final var angle = Math.toRadians(randomizer.nextDouble(MIN_RANDOM_DEGREES, MAX_RANDOM_DEGREES));
+            assertDualConic(conic, lineThrough(cx, cy, cx + Math.cos(angle), cy + Math.sin(angle), 1.0));
+        }
+    }
+
     private static Point2D inhom(final double x, final double y) {
         return Point2D.create(CoordinatesType.INHOMOGENEOUS_COORDINATES, new double[]{x, y});
     }
@@ -1595,5 +2259,170 @@ class ConicTest {
             best = Math.min(best, Math.hypot(-x - px, -1.0 / x - py));
         }
         return best;
+    }
+
+    private static Line2D lineThrough(
+            final double ax, final double ay, final double bx, final double by, final double scale) {
+        // cross product of the homogeneous coordinates of both points
+        return new Line2D(scale * (ay - by), scale * (bx - ax), scale * (ax * by - ay * bx));
+    }
+
+    private static double[] conicParameters(final Conic conic) {
+        return new double[]{conic.getA(), conic.getB(), conic.getC(), conic.getD(), conic.getE(), conic.getF()};
+    }
+
+    private static double[][] conicMatrix(final Conic conic) {
+        return new double[][]{
+                {conic.getA(), conic.getB(), conic.getD()},
+                {conic.getB(), conic.getC(), conic.getE()},
+                {conic.getD(), conic.getE(), conic.getF()}
+        };
+    }
+
+    /**
+     * Computes u' * C * v.
+     */
+    private static double bilinear(final Conic conic, final double[] u, final double[] v) {
+        final var c = conicMatrix(conic);
+        var result = 0.0;
+        for (var i = 0; i < 3; i++) {
+            for (var j = 0; j < 3; j++) {
+                result += u[i] * c[i][j] * v[j];
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Gets homogeneous coordinates of a point scaled to unit norm.
+     */
+    private static double[] hom(final Point2D point) {
+        final var x = point.getHomX();
+        final var y = point.getHomY();
+        final var w = point.getHomW();
+        final var norm = Math.sqrt(x * x + y * y + w * w);
+        return new double[]{x / norm, y / norm, w / norm};
+    }
+
+    private static double[] inhomCoordinates(final Point2D point) {
+        return new double[]{point.getHomX() / point.getHomW(), point.getHomY() / point.getHomW()};
+    }
+
+    private static int countPointsAtInfinity(final Point2D[] points) {
+        var count = 0;
+        for (final var point : points) {
+            if (Math.abs(hom(point)[2]) < 1e-9) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /**
+     * Sine of the angle between two homogeneous vectors (zero when they represent the same point).
+     */
+    private static double angleBetween(final double[] u, final double[] v) {
+        final var nu = Math.sqrt(u[0] * u[0] + u[1] * u[1] + u[2] * u[2]);
+        final var nv = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+        final var cx = u[1] * v[2] - u[2] * v[1];
+        final var cy = u[2] * v[0] - u[0] * v[2];
+        final var cz = u[0] * v[1] - u[1] * v[0];
+        return Math.sqrt(cx * cx + cy * cy + cz * cz) / (nu * nv);
+    }
+
+    private static void assertHomogeneousPoints(final Point2D[] points, final double[]... expected) {
+        assertHomogeneousPoints(points, 1e-6, expected);
+    }
+
+    /**
+     * Asserts that points contain the expected homogeneous points (in any order, up to scale and sign).
+     */
+    private static void assertHomogeneousPoints(
+            final Point2D[] points, final double tolerance, final double[]... expected) {
+        assertEquals(expected.length, points.length);
+        final var used = new boolean[points.length];
+        for (final var e : expected) {
+            var found = false;
+            for (var i = 0; i < points.length && !found; i++) {
+                if (!used[i] && angleBetween(e, hom(points[i])) <= tolerance) {
+                    used[i] = true;
+                    found = true;
+                }
+            }
+            assertTrue(found, "Expected point not found: " + Arrays.toString(e));
+        }
+    }
+
+    /**
+     * Asserts that every point is locus of both the conic and the line, without modifying them.
+     */
+    private static void assertLocus(
+            final Conic conic, final Line2D line, final Point2D[] points, final double threshold) {
+        for (final var point : points) {
+            // isLocus normalizes its operands, so copies are used
+            assertTrue(new Conic(conic.getA(), conic.getB(), conic.getC(), conic.getD(), conic.getE(), conic.getF())
+                    .isLocus(new HomogeneousPoint2D(point), threshold));
+            assertTrue(new Line2D(line.getA(), line.getB(), line.getC())
+                    .isLocus(new HomogeneousPoint2D(point), threshold));
+        }
+    }
+
+    /**
+     * Checks that [l]x * C * [l]x is proportional to p * q' + q * p', where p and q are the intersections of line l
+     * with conic C.
+     */
+    private static void assertDualConic(final Conic conic, final Line2D line) throws NoIntersectionException {
+        final var points = conic.getIntersections(line);
+        assertEquals(2, points.length);
+
+        final var a = line.getA();
+        final var b = line.getB();
+        final var c = line.getC();
+        final var skew = new double[][]{{0.0, -c, b}, {c, 0.0, -a}, {-b, a, 0.0}};
+        final var cm = conicMatrix(conic);
+        final var m = new double[3][3];
+        for (var i = 0; i < 3; i++) {
+            for (var j = 0; j < 3; j++) {
+                for (var k = 0; k < 3; k++) {
+                    for (var l = 0; l < 3; l++) {
+                        m[i][j] += skew[i][k] * cm[k][l] * skew[l][j];
+                    }
+                }
+            }
+        }
+
+        final var p = hom(points[0]);
+        final var q = hom(points[1]);
+        final var n = new double[3][3];
+        for (var i = 0; i < 3; i++) {
+            for (var j = 0; j < 3; j++) {
+                n[i][j] = p[i] * q[j] + q[i] * p[j];
+            }
+        }
+
+        var normM = 0.0;
+        var normN = 0.0;
+        var dot = 0.0;
+        for (var i = 0; i < 3; i++) {
+            for (var j = 0; j < 3; j++) {
+                normM += m[i][j] * m[i][j];
+                normN += n[i][j] * n[i][j];
+                dot += m[i][j] * n[i][j];
+            }
+        }
+        normM = Math.sqrt(normM);
+        normN = Math.sqrt(normN);
+        final var sign = dot >= 0.0 ? 1.0 : -1.0;
+        for (var i = 0; i < 3; i++) {
+            for (var j = 0; j < 3; j++) {
+                assertEquals(sign * n[i][j] / normN, m[i][j] / normM, 1e-8);
+            }
+        }
+
+        // rank 2: determinant of the normalized matrix vanishes
+        final var det = (m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1])
+                - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
+                + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0])) / (normM * normM * normM);
+        assertEquals(0.0, det, 1e-9);
     }
 }
