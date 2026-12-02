@@ -477,6 +477,7 @@ public class Conic extends BaseConic implements Serializable {
         return new Conic(1.0, 0.0, 1.0, 0.0, 0.0, 1.0);
     }
 
-    // Not supported: shortest distance of a point to a conic, closest point to a conic and intersection of
-    // a Line2D with a conic (which results in two points).
+    // Not supported yet: shortest distance of a point to a conic and closest point to a conic
+    // (https://github.com/albertoirurueta/irurueta-geometry/issues/40), and intersection of a Line2D with a conic, which results in two points
+    // (https://github.com/albertoirurueta/irurueta-geometry/issues/41).
 }

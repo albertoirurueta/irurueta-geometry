@@ -24,5 +24,5 @@ public enum TriangulatorMethod {
      */
     VAN_GOGH_TRIANGULATOR
 
-    // A Delaunay triangulator is not supported.
+    // A Delaunay triangulator is not supported yet (https://github.com/albertoirurueta/irurueta-geometry/issues/43).
 }

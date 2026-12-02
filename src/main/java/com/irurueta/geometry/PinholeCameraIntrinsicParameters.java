@@ -543,7 +543,8 @@ public class PinholeCameraIntrinsicParameters implements Serializable, Cloneable
             return false;
         }
 
-        // the Algebra library provides no triangular-matrix check, so it is done element by element
+        // the Algebra library provides no triangular-matrix check yet, so it is done element by element
+        // (https://github.com/albertoirurueta/irurueta-geometry/issues/44)
 
         // check that provided matrix is upper triangular
         for (var u = 0; u < INTRINSIC_MATRIX_ROWS; u++) {

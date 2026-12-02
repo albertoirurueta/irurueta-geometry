@@ -951,5 +951,5 @@ public class Triangle2D implements Serializable {
         return areVerticesClockwise(0.0);
     }
 
-    // Not supported: computation of the surrounding circle and the inner circle.
+    // Not supported yet: computation of the surrounding circle and the inner circle (https://github.com/albertoirurueta/irurueta-geometry/issues/39).
 }
