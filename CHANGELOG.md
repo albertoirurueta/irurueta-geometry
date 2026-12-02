@@ -11,6 +11,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - `Triangle2D` can now compute its circumscribed and inscribed circles (`getCircumscribedCircle`,
   `circumscribedCircle`, `getInscribedCircle`, `inscribedCircle`) as `Circle` instances (#39).
+- `Conic` can now compute the closest point of the conic to a 2D point (`getClosestPoint`, `closestPoint`) and the
+  shortest distance from a 2D point to the conic (`getShortestDistance`), for ellipses, circles, parabolas and
+  hyperbolas. Added `DegenerateConicException`, thrown for degenerate conics or conics without real points (#40).
 
 ### Changed
 

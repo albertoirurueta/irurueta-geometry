@@ -137,7 +137,7 @@ S(\mathbf{m}) + 2\lambda\,S(\mathbf{m},\mathbf{m}') + \lambda^2 S(\mathbf{m}') =
 ++++
 
 which always has (up to) two roots -- a line meets a conic in two points. This is exactly what the internal
-TODO at `Conic.java:478` cites (see <<references>> for the resolved citation); the full derivation is
+TODO at the end of `Conic.java` (GitHub issue #41) cites (see <<references>> for the resolved citation); the full derivation is
 xref:reference.adoc#bib-phd-report[PHD], &#167;1.2.6.1 "Line-conic intersections", Proof 1.2, eq. 1.34-1.44
 (printed pp. 8-9 / xref:attachment$irurueta-phd-thesis.pdf#page=20[PDF pp. 20-21]).
 
@@ -257,11 +257,98 @@ metric stratum -- is the subject of xref:transformations.adoc[]; this page only 
 target looks like and why, since `Conic`/`DualQuadric` are the classes that hold it (also used in camera
 self-calibration, see xref:pinhole-camera.adoc[]).
 
+[#distance-to-conic]
+=== Distance from a point to a conic
+
+image::conic-closest-point.svg[A point P, a conic and its closest point X: the vector P - X is parallel to the gradient of the conic at X, hence perpendicular to the tangent line]
+
+`Conic.getClosestPoint(Point2D)` / `closestPoint(Point2D, Point2D, double)` return the point of the conic nearest to a
+given 2D point, and `getShortestDistance(Point2D)` returns the distance to it. In inhomogeneous coordinates the conic
+matrix is split as stem:[\mathbf{A}=\begin{bmatrix}a&b\\b&c\end{bmatrix}], stem:[\mathbf{g}=(d,e)^{\mathsf T}] and
+stem:[f], so the conic is the set of points stem:[\mathbf{x}] satisfying
+(xref:reference.adoc#bib-wikipedia-conic-section[Wikipedia, "Conic section"], matrix form):
+
+[stem]
+++++
+\mathbf{x}^{\mathsf T}\mathbf{A}\,\mathbf{x} + 2\,\mathbf{g}^{\mathsf T}\mathbf{x} + f = 0
+++++
+
+Given a query point stem:[\mathbf{p}], the closest point solves the constrained minimization
+
+[stem]
+++++
+\min_{\mathbf{x}} \lVert \mathbf{x}-\mathbf{p} \rVert^2 \quad\text{subject to}\quad
+F(\mathbf{x}) = \mathbf{x}^{\mathsf T}\mathbf{A}\,\mathbf{x} + 2\,\mathbf{g}^{\mathsf T}\mathbf{x} + f = 0
+++++
+
+At the solution the displacement stem:[\mathbf{x}-\mathbf{p}] is parallel to the gradient stem:[\nabla F = 2(\mathbf{A}\mathbf{x}+\mathbf{g})]
+(the normal of the conic), which is the property used by
+xref:reference.adoc#bib-eberly-point-ellipse[Eberly] for ellipses. Introducing a Lagrange multiplier
+stem:[\lambda], the stationarity condition becomes
+
+[stem]
+++++
+\mathbf{x}-\mathbf{p} + \lambda\,(\mathbf{A}\mathbf{x}+\mathbf{g}) = 0
+\;\Longleftrightarrow\;
+(\mathbf{I}+\lambda\mathbf{A})\,\mathbf{x} = \mathbf{p} - \lambda\,\mathbf{g}
+++++
+
+The symmetric stem:[2\times 2] matrix stem:[\mathbf{A}] is diagonalised in closed form,
+stem:[\mathbf{A}=\mathbf{R}\,\mathrm{diag}(\mu_1,\mu_2)\,\mathbf{R}^{\mathsf T}]. In the rotated frame, with
+stem:[\mathbf{q}=\mathbf{R}^{\mathsf T}\mathbf{p}] and stem:[\mathbf{h}=\mathbf{R}^{\mathsf T}\mathbf{g}], the system decouples:
+
+[stem]
+++++
+u_i(\lambda) = \frac{q_i - \lambda\,h_i}{1+\lambda\,\mu_i},\quad i=1,2
+++++
+
+Replacing them into the conic equation and clearing denominators gives a polynomial of degree at most 4 in stem:[\lambda]:
+
+[stem]
+++++
+\mu_1 u_1^2 + \mu_2 u_2^2 + 2 h_1 u_1 + 2 h_2 u_2 + f = 0
+\;\Longrightarrow\;
+\sum_{k=0}^{4} c_k\,\lambda^k = 0
+++++
+
+image::conic-normals.svg[An ellipse and the four normals through a point P: the closest point, the farthest point and two saddle points]
+
+Each real root stem:[\lambda] yields one candidate point (a point of the conic whose normal passes through
+stem:[\mathbf{p}]); there are up to four of them (see the figure) and the nearest one to stem:[\mathbf{p}] is the
+answer. The roots are found with `LaguerrePolynomialRootsEstimator` from `irurueta-numerical` and polished with a few
+Newton iterations. Special and degenerate cases:
+
+* *Circle*: solved in closed form, stem:[\mathbf{x}=\mathbf{c}+r\,(\mathbf{p}-\mathbf{c})/\lVert\mathbf{p}-\mathbf{c}\rVert]. If
+  stem:[\mathbf{p}] is the center all the points are equally close and the one along the positive x axis from the
+  center is returned (distance stem:[r]).
+* *Hard case*: when stem:[1+\lambda\mu_i=0] and stem:[q_i-\lambda h_i=0] (e.g. a point on a symmetry axis of an
+  ellipse near its center) the formula above is a stem:[0/0] and the candidates are computed separately on the
+  axis, as discussed by xref:reference.adoc#bib-eberly-point-ellipse[Eberly].
+* *Degenerate conics* (singular matrix, such as a point or a pair of lines, detected with a scale-independent
+  determinant test, xref:reference.adoc#bib-wikipedia-conic-section[Wikipedia, "Conic section"]) and conics with no real
+  points (imaginary ellipse) have no well defined closest point and throw the checked `DegenerateConicException`.
+  Negative thresholds or a point at infinity throw `IllegalArgumentException`.
+
+The query point is never modified.
+
+[source,java]
+----
+final var conic = new Conic(1.0 / 25.0, 0.0, 1.0 / 9.0, 0.0, 0.0, -1.0); // x^2/25 + y^2/9 = 1
+final var point = new InhomogeneousPoint2D(6.0, 1.0);
+try {
+    final var closest = conic.getClosestPoint(point);   // nearest point of the ellipse
+    final var distance = conic.getShortestDistance(point);
+} catch (DegenerateConicException e) {
+    // conic is degenerate or has no real points
+}
+----
+
 [#references]
 == References
 
 Full citations are in the xref:reference.adoc#bibliography[bibliography]; in detail:
 
+* The point-to-conic distance algorithm (<<distance-to-conic>>) follows xref:reference.adoc#bib-eberly-point-ellipse[Eberly, "Distance from a Point to an Ellipse, an Ellipsoid, or a Hyperellipsoid"] (normal at the closest point, circle and hard cases) and uses the matrix form and determinant degeneracy test of xref:reference.adoc#bib-wikipedia-conic-section[Wikipedia, "Conic section"].
 * The conic/dual-conic derivations above (tangent line, dual-is-inverse, transform rule) and the quadric/dual-
   quadric derivations that mirror them one dimension up are drawn from Alberto Irurueta's PhD thesis (cover
   title _Fixed Scene 3D Reconstruction for Mobile Applications_; the document's running header instead reads
@@ -272,11 +359,11 @@ Full citations are in the xref:reference.adoc#bibliography[bibliography]; in det
   and &#167;1.4.3.1-1.4.3.3 (printed pp. 28-34 /
   xref:attachment$irurueta-phd-thesis.pdf#page=40[PDF pp. 40-46]) for the absolute conic and dual absolute
   quadric in the metric stratum.
-* `Conic.java:478` carries the internal TODO comment `//TODO: intersection of Line2D with Conic results in two
-  points (page 9 PHD report.pdf)`, alongside two still-unimplemented sibling TODOs at `Conic.java:476-477`
-  (shortest distance to conic, closest point to conic) and an analogous unimplemented pair at
-  `Quadric.java:704-705` (shortest distance to quadric, closest point to quadric) -- none of these five carry
-  code today. "page 9 PHD report.pdf" refers to the same thesis cited above: printed page 9
+* `Conic.java` ends with the internal comment `// - intersection of a Line2D with a conic, which results in two
+  points (GitHub issue #41)`, and `Quadric.java:704-705` carries an analogous unimplemented pair (shortest distance
+  to quadric, closest point to quadric) -- neither carries
+  code today (the conic shortest distance and closest point are implemented, see
+  <<distance-to-conic>>). The historical "page 9 PHD report.pdf" reference refers to the same thesis cited above: printed page 9
   (xref:attachment$irurueta-phd-thesis.pdf#page=21[PDF page 21]) is
   &#167;1.2.6.1 "Line-conic intersections", Proof 1.2, which proves eq. 1.34-1.44 -- that a line meeting a conic
   at a fixed point stem:[\mathbf{m}] yields a second intersection point stem:[\mathbf{m}''= \mathbf{m} + \lambda \mathbf{m}'] where
