@@ -75,59 +75,11 @@
         <sonar.projectKey>albertoirurueta_irurueta-geometry</sonar.projectKey>
         <sonar.host.url>https://sonarcloud.io</sonar.host.url>
         <sonar.coverage.jacoco.xmlReportPaths>${project.build.directory}/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
+        <!-- set -Dquality.skip=true to skip Checkstyle, PMD, CPD and SpotBugs checks at verify phase -->
+        <quality.skip>false</quality.skip>
     </properties>
 
     <profiles>
-        <!-- Enforces code quality tools (fail build on violations) at verify phase. Enabled unless -Dquality.skip=true -->
-        <profile>
-            <id>quality</id>
-            <activation>
-                <property>
-                    <name>quality.skip</name>
-                    <value>!true</value>
-                </property>
-            </activation>
-            <build>
-                <plugins>
-                    <plugin>
-                        <groupId>org.apache.maven.plugins</groupId>
-                        <artifactId>maven-checkstyle-plugin</artifactId>
-                        <executions>
-                            <execution>
-                                <id>quality-checkstyle</id>
-                                <phase>verify</phase>
-                                <goals><goal>check</goal></goals>
-                                <configuration><failOnViolation>true</failOnViolation></configuration>
-                            </execution>
-                        </executions>
-                    </plugin>
-                    <plugin>
-                        <groupId>org.apache.maven.plugins</groupId>
-                        <artifactId>maven-pmd-plugin</artifactId>
-                        <executions>
-                            <execution>
-                                <id>quality-pmd</id>
-                                <phase>verify</phase>
-                                <goals><goal>check</goal><goal>cpd-check</goal></goals>
-                                <configuration><failOnViolation>true</failOnViolation></configuration>
-                            </execution>
-                        </executions>
-                    </plugin>
-                    <plugin>
-                        <groupId>com.github.spotbugs</groupId>
-                        <artifactId>spotbugs-maven-plugin</artifactId>
-                        <executions>
-                            <execution>
-                                <id>quality-spotbugs</id>
-                                <phase>verify</phase>
-                                <goals><goal>check</goal></goals>
-                                <configuration><failOnError>true</failOnError></configuration>
-                            </execution>
-                        </executions>
-                    </plugin>
-                </plugins>
-            </build>
-        </profile>
         <profile>
             <id>sign</id>
             <build>
@@ -230,6 +182,17 @@
                 <configuration>
                     <excludeFilterFile>spotbugs-exclude.xml</excludeFilterFile>
                 </configuration>
+                <executions>
+                    <execution>
+                        <id>quality-spotbugs</id>
+                        <phase>verify</phase>
+                        <goals><goal>check</goal></goals>
+                        <configuration>
+                            <skip>${quality.skip}</skip>
+                            <failOnError>true</failOnError>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
@@ -240,6 +203,17 @@
                     <suppressionsLocation>suppressions.xml</suppressionsLocation>
                     <suppressionsFileExpression>checkstyle.suppressions.file</suppressionsFileExpression>
                 </configuration>
+                <executions>
+                    <execution>
+                        <id>quality-checkstyle</id>
+                        <phase>verify</phase>
+                        <goals><goal>check</goal></goals>
+                        <configuration>
+                            <skip>${quality.skip}</skip>
+                            <failOnViolation>true</failOnViolation>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
@@ -260,10 +234,20 @@
                     Each line lists the classes allowed to duplicate with each other.
                     Safely shareable code has been extracted into package-private helpers
                     (TransformationMatrixHelper, DecomposedPinholeCameraRefinerHelper).
-                    Known note: UPnP generalSolution2 keeps its (stale finalV) behaviour untouched.
                     -->
                     <excludeFromFailureFile>cpd-exclusions.txt</excludeFromFailureFile>
                 </configuration>
+                <executions>
+                    <execution>
+                        <id>quality-pmd</id>
+                        <phase>verify</phase>
+                        <goals><goal>check</goal><goal>cpd-check</goal></goals>
+                        <configuration>
+                            <skip>${quality.skip}</skip>
+                            <failOnViolation>true</failOnViolation>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
             <!-- SonarCloud analysis -->
             <plugin>
@@ -445,7 +429,6 @@
                     Each line lists the classes allowed to duplicate with each other.
                     Safely shareable code has been extracted into package-private helpers
                     (TransformationMatrixHelper, DecomposedPinholeCameraRefinerHelper).
-                    Known note: UPnP generalSolution2 keeps its (stale finalV) behaviour untouched.
                     -->
                     <excludeFromFailureFile>cpd-exclusions.txt</excludeFromFailureFile>
                 </configuration>

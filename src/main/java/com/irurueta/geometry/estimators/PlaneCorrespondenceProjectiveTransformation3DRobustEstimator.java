@@ -634,7 +634,7 @@ public abstract class PlaneCorrespondenceProjectiveTransformation3DRobustEstimat
                 }
 
                 return improved ? result : transformation;
-            } catch (final LockedException | NotReadyException | RefinerException ignore) {
+            } catch (final LockedException | NotReadyException | RefinerException | RuntimeException ignore) {
                 // refinement failed, so we return input value
                 return transformation;
             }
@@ -695,7 +695,7 @@ public abstract class PlaneCorrespondenceProjectiveTransformation3DRobustEstimat
             final var inputPlane = inputPlanes.get(i);
             final var outputPlane = outputPlanes.get(i);
 
-            // transform input plane and store result in mTestPlane
+            // transform input plane and store result in testPlane
             try {
                 currentEstimation.transform(inputPlane, testPlane);
 

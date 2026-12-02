@@ -540,8 +540,8 @@ public class Line2D implements Serializable {
         }
 
         // move point in director vector direction until it belong to this line
-        // (point.getInhomX() + mA * amount) * mA + (point.getInhomY() +
-        // mB * amount) * mB + mC = 0
+        // (point.getInhomX() + a * amount) * a + (point.getInhomY() +
+        // b * amount) * b + c = 0
 
         final var amount = -(point.getHomX() * a + point.getHomY() * b + point.getHomW() * c)
                 / (point.getHomW() * (a * a + b * b));

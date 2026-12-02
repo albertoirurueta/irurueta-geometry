@@ -267,7 +267,7 @@ public class NonDecomposedPointCorrespondencePinholeCameraRefiner extends PointC
             return errorDecreased;
 
         } catch (final WrongSizeException | CameraException | NotAvailableException | FittingException |
-                com.irurueta.numerical.NotReadyException e) {
+                com.irurueta.numerical.NotReadyException | RuntimeException e) {
             throw new RefinerException(e);
         } finally {
             locked = false;

@@ -172,26 +172,27 @@ final class DecomposedPinholeCameraRefinerHelper {
         }
 
         refiner.locked = true;
+        try {
+            final var initialEstimation = refiner.initialEstimation;
+            if (refiner.listener != null) {
+                refiner.listener.onRefineStart(refiner, initialEstimation);
+            }
 
-        final var initialEstimation = refiner.initialEstimation;
-        if (refiner.listener != null) {
-            refiner.listener.onRefineStart(refiner, initialEstimation);
+            final var improved = refinePowell(result);
+
+            if (refiner.keepCovariance) {
+                refiner.covariance = estimateCovarianceLevenbergMarquardt(improved ? result : initialEstimation,
+                        currentWeight, nDims, rowFiller, sampleSetup);
+            }
+
+            if (refiner.listener != null) {
+                refiner.listener.onRefineEnd(refiner, initialEstimation, result, improved);
+            }
+
+            return improved;
+        } finally {
+            refiner.locked = false;
         }
-
-        final var improved = refinePowell(result);
-
-        if (refiner.keepCovariance) {
-            refiner.covariance = estimateCovarianceLevenbergMarquardt(improved ? result : initialEstimation,
-                    currentWeight, nDims, rowFiller, sampleSetup);
-        }
-
-        if (refiner.listener != null) {
-            refiner.listener.onRefineEnd(refiner, initialEstimation, result, improved);
-        }
-
-        refiner.locked = false;
-
-        return improved;
     }
 
     private void checkLocked() throws LockedException {
@@ -270,7 +271,7 @@ final class DecomposedPinholeCameraRefinerHelper {
             return fitter.getCovar();
 
         } catch (final WrongSizeException | CameraException | NotAvailableException | FittingException |
-                com.irurueta.numerical.NotReadyException ignore) {
+                com.irurueta.numerical.NotReadyException | RuntimeException ignore) {
             // estimation failed, so we return null
             return null;
         }

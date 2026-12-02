@@ -515,9 +515,9 @@ public class HomogeneousPoint2D extends Point2D implements Serializable {
     }
 
     /**
-     * Returns boolean indicating whether this point has already been mNormalized.
+     * Returns boolean indicating whether this point has already been normalized.
      *
-     * @return True if mNormalized, false otherwise.
+     * @return True if normalized, false otherwise.
      */
     @Override
     public boolean isNormalized() {

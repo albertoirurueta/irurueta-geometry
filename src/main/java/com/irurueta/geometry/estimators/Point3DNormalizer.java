@@ -387,7 +387,7 @@ public class Point3DNormalizer {
 
             inverseTransformation = new ProjectiveTransformation3D(invT);
             inverseTransformation.normalize();
-        } catch (final WrongSizeException e) {
+        } catch (final WrongSizeException | RuntimeException e) {
             throw new NormalizerException(e);
         } finally {
             locked = false;

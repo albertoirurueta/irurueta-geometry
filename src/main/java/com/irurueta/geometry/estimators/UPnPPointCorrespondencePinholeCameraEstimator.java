@@ -489,7 +489,7 @@ public class UPnPPointCorrespondencePinholeCameraEstimator extends AbstractPnPPi
 
         ArrayUtils.multiplyByScalar(va, beta1, tmp1);
         ArrayUtils.multiplyByScalar(vb, beta2, tmp2);
-        ArrayUtils.sum(tmp1, tmp2, tmp1);
+        ArrayUtils.sum(tmp1, tmp2, finalV);
         denormalizeV(finalV, focalLength);
 
         controlCameraPoints = controlPointsFromV(finalV);

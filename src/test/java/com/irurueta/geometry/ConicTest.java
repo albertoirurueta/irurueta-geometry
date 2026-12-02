@@ -802,6 +802,14 @@ class ConicTest {
         conic.setParameters(3.0, 0.0, 3.1, d, e, f);
         assertEquals(ConicType.ELLIPSE_CONIC_TYPE, conic.getConicType());
 
+        // conic type does not depend on the scale of the conic parameters
+        conic.setParameters(1e-13, 0.0, 5e-13, 1e-13, 1e-13, 1e-13);
+        assertEquals(ConicType.ELLIPSE_CONIC_TYPE, conic.getConicType());
+        conic.setParameters(1e-13, 0.0, 1e-13, 1e-13, 1e-13, 1e-13);
+        assertEquals(ConicType.CIRCLE_CONIC_TYPE, conic.getConicType());
+        conic.setParameters(3e6, 1e-8, 3e6 + 1e-8, d, e, f);
+        assertEquals(ConicType.CIRCLE_CONIC_TYPE, conic.getConicType());
+
         // passing a circle conic
         a = 2.0;
         b = 1.0;

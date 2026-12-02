@@ -625,7 +625,7 @@ public abstract class LineCorrespondenceAffineTransformation2DRobustEstimator
                 }
 
                 return improved ? result : transformation;
-            } catch (final LockedException | NotReadyException | RefinerException ignore) {
+            } catch (final LockedException | NotReadyException | RefinerException | RuntimeException ignore) {
                 // refinement failed, so we return input value
                 return transformation;
             }
@@ -681,7 +681,7 @@ public abstract class LineCorrespondenceAffineTransformation2DRobustEstimator
             final var inputLine = inputLines.get(i);
             final var outputLine = outputLines.get(i);
 
-            // transform input line and store result in mTestLine
+            // transform input line and store result in testLine
             try {
                 currentEstimation.transform(inputLine, testLine);
 
@@ -701,16 +701,16 @@ public abstract class LineCorrespondenceAffineTransformation2DRobustEstimator
 
         @Override
         public void onEstimateStart(final RobustEstimator<AffineTransformation2D> estimator) {
-            if (mListener != null) {
-                mListener.onEstimateStart(
+            if (listener != null) {
+                listener.onEstimateStart(
                         LineCorrespondenceAffineTransformation2DRobustEstimator.this);
             }
         }
 
         @Override
         public void onEstimateEnd(final RobustEstimator<AffineTransformation2D> estimator) {
-            if (mListener != null) {
-                mListener.onEstimateEnd(
+            if (listener != null) {
+                listener.onEstimateEnd(
                         LineCorrespondenceAffineTransformation2DRobustEstimator.this);
             }
         }
@@ -718,8 +718,8 @@ public abstract class LineCorrespondenceAffineTransformation2DRobustEstimator
         @Override
         public void onEstimateNextIteration(
                 final RobustEstimator<AffineTransformation2D> estimator, final int iteration) {
-            if (mListener != null) {
-                mListener.onEstimateNextIteration(
+            if (listener != null) {
+                listener.onEstimateNextIteration(
                         LineCorrespondenceAffineTransformation2DRobustEstimator.this,
                         iteration);
             }
@@ -728,8 +728,8 @@ public abstract class LineCorrespondenceAffineTransformation2DRobustEstimator
         @Override
         public void onEstimateProgressChange(
                 final RobustEstimator<AffineTransformation2D> estimator, final float progress) {
-            if (mListener != null) {
-                mListener.onEstimateProgressChange(
+            if (listener != null) {
+                listener.onEstimateProgressChange(
                         LineCorrespondenceAffineTransformation2DRobustEstimator.this,
                         progress);
             }

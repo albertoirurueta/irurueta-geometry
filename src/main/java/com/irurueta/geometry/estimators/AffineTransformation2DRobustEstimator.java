@@ -30,6 +30,11 @@ import java.util.List;
  * 2D transformation for collections of matching 2D points, or 2D lines.
  * Implementations of this class should be able to detect and discard outliers
  * in order to find the best solution.
+ * <p>
+ * Instances of this class are not thread-safe: they are meant to be configured and
+ * executed from a single thread for performance reasons. The {@code locked} flag only
+ * prevents changing settings while an estimation started from that same thread is in
+ * progress; it does not provide any cross-thread visibility or synchronization.
  */
 public abstract class AffineTransformation2DRobustEstimator {
 
@@ -97,19 +102,19 @@ public abstract class AffineTransformation2DRobustEstimator {
      * Listener to be notified of events such as when estimation starts, ends
      * or its progress significantly changes.
      */
-    protected AffineTransformation2DRobustEstimatorListener mListener;
+    protected AffineTransformation2DRobustEstimatorListener listener;
 
     /**
      * Indicates if this estimator is locked because an estimation is being
      * computed.
      */
-    protected volatile boolean locked;
+    protected boolean locked;
 
     /**
      * Amount of progress variation before notifying a progress change during
      * estimation.
      */
-    protected volatile float progressDelta;
+    protected float progressDelta;
 
     /**
      * Amount of confidence expressed as a value between 0.0 and 1.0 (which is
@@ -117,14 +122,14 @@ public abstract class AffineTransformation2DRobustEstimator {
      * that the estimated result is correct. Usually this value will be close
      * to 1.0, but not exactly 1.0.
      */
-    protected volatile double confidence;
+    protected double confidence;
 
     /**
      * Maximum allowed number of iterations. When the maximum number of
      * iterations is exceeded, result will not be available, however an
      * approximate result will be available for retrieval.
      */
-    protected volatile int maxIterations;
+    protected int maxIterations;
 
     /**
      * Data related to inliers found after estimation.
@@ -137,13 +142,13 @@ public abstract class AffineTransformation2DRobustEstimator {
      * If true, inliers will be computed and kept in any implementation
      * regardless of the settings.
      */
-    protected volatile boolean refineResult;
+    protected boolean refineResult;
 
     /**
      * Indicates whether covariance must be kept after refining result.
      * This setting is only taken into account if result is refined.
      */
-    protected volatile boolean keepCovariance;
+    protected boolean keepCovariance;
 
     /**
      * Estimated covariance of estimated 2D affine transformation.
@@ -170,7 +175,7 @@ public abstract class AffineTransformation2DRobustEstimator {
      *                 starts, ends or its progress significantly changes.
      */
     protected AffineTransformation2DRobustEstimator(final AffineTransformation2DRobustEstimatorListener listener) {
-        mListener = listener;
+        this.listener = listener;
         progressDelta = DEFAULT_PROGRESS_DELTA;
         confidence = DEFAULT_CONFIDENCE;
         maxIterations = DEFAULT_MAX_ITERATIONS;
@@ -185,7 +190,7 @@ public abstract class AffineTransformation2DRobustEstimator {
      * @return listener to be notified of events.
      */
     public AffineTransformation2DRobustEstimatorListener getListener() {
-        return mListener;
+        return listener;
     }
 
     /**
@@ -199,7 +204,7 @@ public abstract class AffineTransformation2DRobustEstimator {
         if (isLocked()) {
             throw new LockedException();
         }
-        mListener = listener;
+        this.listener = listener;
     }
 
     /**
@@ -209,7 +214,7 @@ public abstract class AffineTransformation2DRobustEstimator {
      * @return true if available, false otherwise.
      */
     public boolean isListenerAvailable() {
-        return mListener != null;
+        return listener != null;
     }
 
     /**

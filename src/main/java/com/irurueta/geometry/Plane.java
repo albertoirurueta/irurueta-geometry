@@ -595,8 +595,8 @@ public class Plane implements Serializable {
         }
 
         // move point in director vector direction until it belongs to this plane
-        // (point.getInhomX() + mA * amount) * mA + (point.getInhomY() +
-        // mB * amount) * mB + (point.getInhomZ + mC * amount) * mC + mD = 0
+        // (point.getInhomX() + a * amount) * a + (point.getInhomY() +
+        // b * amount) * b + (point.getInhomZ + c * amount) * c + d = 0
 
         final var amount = -(point.getHomX() * a + point.getHomY() * b + point.getHomZ() * c + point.getHomW() * d)
                 / (point.getHomW() * (a * a + b * b + c * c));

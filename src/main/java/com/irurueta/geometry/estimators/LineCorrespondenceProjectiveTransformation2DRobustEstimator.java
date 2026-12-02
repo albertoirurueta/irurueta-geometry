@@ -626,7 +626,7 @@ public abstract class LineCorrespondenceProjectiveTransformation2DRobustEstimato
                 }
 
                 return improved ? result : transformation;
-            } catch (final LockedException | NotReadyException | RefinerException ignore) {
+            } catch (final LockedException | NotReadyException | RefinerException | RuntimeException ignore) {
                 // refinement failed, so we return input value
                 return transformation;
             }
@@ -684,7 +684,7 @@ public abstract class LineCorrespondenceProjectiveTransformation2DRobustEstimato
             final var inputLine = inputLines.get(i);
             final var outputLine = outputLines.get(i);
 
-            // transform input line and store result in mTestLine
+            // transform input line and store result in testLine
             try {
                 currentEstimation.transform(inputLine, testLine);
 

@@ -399,9 +399,9 @@ public class Triangle3D implements Serializable {
 
         // If point (x, y) lies within triangle ABC, then we have 3 sub-triangles
         // ApB, BpC and ApC made of points:
-        // ApB: mVertex1, point, mVertex2
-        // BpC: mVertex2, point, mVertex3
-        // ApC: mVertex3, point, mVertex1
+        // ApB: vertex1, point, vertex2
+        // BpC: vertex2, point, vertex3
+        // ApC: vertex3, point, vertex1
 
         // The point will lie inside triangle ABC if the sum of the areas of the
         // 3 sub-triangles ApB, BpC and ApC equals the area of triangle ABC (up to

@@ -601,8 +601,7 @@ public class PinholeCameraIntrinsicParameters implements Serializable, Cloneable
             final int imageHeight) {
 
         // compute the size of a pixel taking into account sensor and image sizes
-        // mm/px
-        // mm/px
+        // pixel width and height are expressed in mm/px
         final var pixelWidth = sensorWidth / imageWidth;
         final var pixelHeight = sensorHeight / imageHeight;
 

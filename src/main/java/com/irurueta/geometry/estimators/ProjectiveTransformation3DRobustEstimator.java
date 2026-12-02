@@ -30,6 +30,11 @@ import java.util.List;
  * 3D transformation for collections of matching 3D points, or 3D planes.
  * Implementations of this class should be able to detect and discard outliers
  * in order to find the best solution.
+ * <p>
+ * Instances of this class are not thread-safe: they are meant to be configured and
+ * executed from a single thread for performance reasons. The {@code locked} flag only
+ * prevents changing settings while an estimation started from that same thread is in
+ * progress; it does not provide any cross-thread visibility or synchronization.
  */
 public abstract class ProjectiveTransformation3DRobustEstimator {
 
@@ -103,13 +108,13 @@ public abstract class ProjectiveTransformation3DRobustEstimator {
      * Indicates if this estimator is locked because an estimation is being
      * computed.
      */
-    protected volatile boolean locked;
+    protected boolean locked;
 
     /**
      * Amount of progress variation before notifying a progress change during
      * estimation.
      */
-    protected volatile float progressDelta;
+    protected float progressDelta;
 
     /**
      * Amount of confidence expressed as a value between 0.0 and 1.0 (which is
@@ -117,14 +122,14 @@ public abstract class ProjectiveTransformation3DRobustEstimator {
      * that the estimated result is correct. Usually this value will be close
      * to 1.0, but not exactly 1.0.
      */
-    protected volatile double confidence;
+    protected double confidence;
 
     /**
      * Maximum allowed number of iterations. When the maximum number of
      * iterations is exceeded, result will not be available, however an
      * approximate result will be available for retrieval.
      */
-    protected volatile int maxIterations;
+    protected int maxIterations;
 
     /**
      * Data related to inliers found after estimation.
@@ -137,13 +142,13 @@ public abstract class ProjectiveTransformation3DRobustEstimator {
      * If true, inliers will be computed and kept in any implementation
      * regardless of the settings.
      */
-    protected volatile boolean refineResult;
+    protected boolean refineResult;
 
     /**
      * Indicates whether covariance must be kept after refining result.
      * This setting is only taken into account if result is refined.
      */
-    protected volatile boolean keepCovariance;
+    protected boolean keepCovariance;
 
     /**
      * Estimated covariance of estimated 2D affine transformation.

@@ -583,7 +583,7 @@ public abstract class PointCorrespondencePinholeCameraEstimator extends PinholeC
 
                 return improved ? result : pinholeCamera;
 
-            } catch (final LockedException | NotReadyException ignore) {
+            } catch (final LockedException | NotReadyException | RuntimeException ignore) {
                 return pinholeCamera;
             }
         } else {

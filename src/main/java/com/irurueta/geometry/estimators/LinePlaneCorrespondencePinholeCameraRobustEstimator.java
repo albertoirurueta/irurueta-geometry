@@ -608,7 +608,7 @@ public abstract class LinePlaneCorrespondencePinholeCameraRobustEstimator extend
 
                 return improved ? result : pinholeCamera;
 
-            } catch (final LockedException | NotReadyException ignore) {
+            } catch (final LockedException | NotReadyException | RuntimeException ignore) {
                 return pinholeCamera;
             }
         } else {
@@ -658,7 +658,7 @@ public abstract class LinePlaneCorrespondencePinholeCameraRobustEstimator extend
                 }
 
                 return improved ? result : pinholeCamera;
-            } catch (final LockedException | NotReadyException | RefinerException ignore) {
+            } catch (final LockedException | NotReadyException | RefinerException | RuntimeException ignore) {
                 // refinement failed, so we return input value
                 return pinholeCamera;
             }

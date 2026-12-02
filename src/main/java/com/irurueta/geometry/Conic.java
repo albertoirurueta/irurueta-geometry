@@ -282,7 +282,10 @@ public class Conic extends BaseConic implements Serializable {
         final var expression = (b * b) - (a * c);
 
         if (expression < 0) {
-            if (Math.abs(a - c) <= DEFAULT_LOCUS_THRESHOLD && Math.abs(b) <= DEFAULT_LOCUS_THRESHOLD) {
+            // conics are homogeneous, so a tolerance relative to the magnitude of the
+            // conic parameters is used to keep the result independent of scale
+            final var tolerance = DEFAULT_LOCUS_THRESHOLD * Math.max(Math.abs(a), Math.abs(c));
+            if (Math.abs(a - c) <= tolerance && Math.abs(b) <= tolerance) {
                 return ConicType.CIRCLE_CONIC_TYPE;
             } else {
                 return ConicType.ELLIPSE_CONIC_TYPE;

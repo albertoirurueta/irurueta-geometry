@@ -23,4 +23,12 @@
 	<Match>
 		<Bug pattern="EI_EXPOSE_REP2"/>
 	</Match>
+
+	<!--
+	Classes of this library are not thread-safe and are meant to be used from a single thread for performance
+	reasons (see the Javadoc of the robust estimators). Fields are therefore intentionally not volatile.
+	-->
+	<Match>
+		<Bug pattern="AT_STALE_THREAD_WRITE_OF_PRIMITIVE,AT_NONATOMIC_64BIT_PRIMITIVE,AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE"/>
+	</Match>
 </FindBugsFilter>

@@ -100,7 +100,7 @@ public abstract class BaseConic implements Serializable {
     private double f;
 
     /**
-     * Determines whether this instance is already mNormalized.
+     * Determines whether this instance is already normalized.
      */
     private boolean normalized;
 

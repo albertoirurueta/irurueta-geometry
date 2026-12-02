@@ -304,7 +304,9 @@ public class MetricTransformation2DRefiner extends
 
             return errorDecreased;
 
-        } catch (final WrongSizeException | FittingException | com.irurueta.numerical.NotReadyException e) {
+        } catch (final WrongSizeException | FittingException | com.irurueta.numerical.NotReadyException
+
+                | RuntimeException e) {
             throw new RefinerException(e);
         } finally {
             locked = false;

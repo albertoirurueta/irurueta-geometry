@@ -1450,7 +1450,7 @@ public abstract class EuclideanTransformation3DRobustEstimator {
                 }
 
                 return improved ? result : transformation;
-            } catch (final LockedException | NotReadyException | RefinerException ignore) {
+            } catch (final LockedException | NotReadyException | RefinerException | RuntimeException ignore) {
                 // refinement failed, so we return input value
                 return transformation;
             }
@@ -1533,7 +1533,7 @@ public abstract class EuclideanTransformation3DRobustEstimator {
             final var inputPoint = inputPoints.get(i);
             final var outputPoint = outputPoints.get(i);
 
-            // transform input point and store result in mTestPoint
+            // transform input point and store result in testPoint
             currentEstimation.transform(inputPoint, testPoint);
 
             return outputPoint.distanceTo(testPoint);

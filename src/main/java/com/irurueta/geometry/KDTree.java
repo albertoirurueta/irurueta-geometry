@@ -56,7 +56,7 @@ public abstract class KDTree<P extends Point<P>> {
 
     /**
      * Indices of points going from input collection of points to boxes in the tree.
-     * This is the reverse of mPtIndx.
+     * This is the reverse of ptIndx.
      */
     private final int[] rPtIndx;
 
@@ -702,13 +702,13 @@ public abstract class KDTree<P extends Point<P>> {
 
         /**
          * Low index of list of points inside this box.
-         * mPtLo and mPtHi define the range of points inside the box.
+         * ptLo and ptHi define the range of points inside the box.
          */
         private final int ptLo;
 
         /**
          * High index of list of points inside this box.
-         * mPtLo and mPtHi define the range of points inside the box.
+         * ptLo and ptHi define the range of points inside the box.
          */
         private final int ptHi;
 

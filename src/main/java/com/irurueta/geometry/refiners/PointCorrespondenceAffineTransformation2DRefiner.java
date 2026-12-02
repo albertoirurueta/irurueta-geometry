@@ -246,7 +246,9 @@ public class PointCorrespondenceAffineTransformation2DRefiner extends AffineTran
 
             return errorDecreased;
 
-        } catch (final WrongSizeException | FittingException | com.irurueta.numerical.NotReadyException e) {
+        } catch (final WrongSizeException | FittingException | com.irurueta.numerical.NotReadyException
+
+                | RuntimeException e) {
             throw new RefinerException(e);
         } finally {
             locked = false;

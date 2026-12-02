@@ -67,14 +67,14 @@ public class LMedSSphereRobustEstimator extends SphereRobustEstimator {
      * lower than the one typically used in RANSAC, and yet the algorithm could
      * still produce even smaller thresholds in estimated results.
      */
-    private double mStopThreshold;
+    private double stopThreshold;
 
     /**
      * Constructor.
      */
     public LMedSSphereRobustEstimator() {
         super();
-        mStopThreshold = DEFAULT_STOP_THRESHOLD;
+        stopThreshold = DEFAULT_STOP_THRESHOLD;
     }
 
     /**
@@ -86,7 +86,7 @@ public class LMedSSphereRobustEstimator extends SphereRobustEstimator {
      */
     public LMedSSphereRobustEstimator(final List<Point3D> points) {
         super(points);
-        mStopThreshold = DEFAULT_STOP_THRESHOLD;
+        stopThreshold = DEFAULT_STOP_THRESHOLD;
     }
 
     /**
@@ -97,7 +97,7 @@ public class LMedSSphereRobustEstimator extends SphereRobustEstimator {
      */
     public LMedSSphereRobustEstimator(final SphereRobustEstimatorListener listener) {
         super(listener);
-        mStopThreshold = DEFAULT_STOP_THRESHOLD;
+        stopThreshold = DEFAULT_STOP_THRESHOLD;
     }
 
 
@@ -112,7 +112,7 @@ public class LMedSSphereRobustEstimator extends SphereRobustEstimator {
      */
     public LMedSSphereRobustEstimator(final SphereRobustEstimatorListener listener, final List<Point3D> points) {
         super(listener, points);
-        mStopThreshold = DEFAULT_STOP_THRESHOLD;
+        stopThreshold = DEFAULT_STOP_THRESHOLD;
     }
 
     /**
@@ -135,7 +135,7 @@ public class LMedSSphereRobustEstimator extends SphereRobustEstimator {
      * accuracy has been reached.
      */
     public double getStopThreshold() {
-        return mStopThreshold;
+        return stopThreshold;
     }
 
     /**
@@ -168,7 +168,7 @@ public class LMedSSphereRobustEstimator extends SphereRobustEstimator {
             throw new IllegalArgumentException();
         }
 
-        mStopThreshold = stopThreshold;
+        this.stopThreshold = stopThreshold;
     }
 
     /**
@@ -201,7 +201,7 @@ public class LMedSSphereRobustEstimator extends SphereRobustEstimator {
             innerEstimator.setConfidence(confidence);
             innerEstimator.setMaxIterations(maxIterations);
             innerEstimator.setProgressDelta(progressDelta);
-            innerEstimator.setStopThreshold(mStopThreshold);
+            innerEstimator.setStopThreshold(stopThreshold);
             return innerEstimator.estimate();
         } catch (final com.irurueta.numerical.LockedException e) {
             throw new LockedException(e);

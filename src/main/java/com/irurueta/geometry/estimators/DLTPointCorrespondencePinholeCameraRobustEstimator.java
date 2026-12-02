@@ -505,7 +505,7 @@ public abstract class DLTPointCorrespondencePinholeCameraRobustEstimator
 
                 final var cam = nonRobustEstimator.estimate();
                 solutions.add(cam);
-            } catch (final GeometryEstimatorException ignore) {
+            } catch (final GeometryEstimatorException | RuntimeException ignore) {
                 // if points configuration is degenerate, no solution is added
             }
         }

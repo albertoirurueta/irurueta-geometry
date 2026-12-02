@@ -245,7 +245,7 @@ public class LMedSPlaneCorrespondenceAffineTransformation3DRobustEstimator
                 final var inputLine = inputPlanes.get(i);
                 final var outputLine = outputPlanes.get(i);
             
-                // transform input line and store result in mTestLine
+                // transform input line and store result in testLine
                 try {
                     currentEstimation.transform(inputLine, testPlane);
             

@@ -586,7 +586,7 @@ public abstract class PointCorrespondenceAffineTransformation2DRobustEstimator
                 }
 
                 return improved ? result : transformation;
-            } catch (final LockedException | NotReadyException | RefinerException ignore) {
+            } catch (final LockedException | NotReadyException | RefinerException | RuntimeException ignore) {
                 // refinement failed, so we return input value
                 return transformation;
             }
@@ -665,7 +665,7 @@ public abstract class PointCorrespondenceAffineTransformation2DRobustEstimator
             final var inputPoint = inputPoints.get(i);
             final var outputPoint = outputPoints.get(i);
 
-            // transform input point and store result in mTestPoint
+            // transform input point and store result in testPoint
             currentEstimation.transform(inputPoint, testPoint);
 
             return outputPoint.distanceTo(testPoint);
@@ -678,16 +678,16 @@ public abstract class PointCorrespondenceAffineTransformation2DRobustEstimator
 
         @Override
         public void onEstimateStart(final RobustEstimator<AffineTransformation2D> estimator) {
-            if (mListener != null) {
-                mListener.onEstimateStart(
+            if (listener != null) {
+                listener.onEstimateStart(
                         PointCorrespondenceAffineTransformation2DRobustEstimator.this);
             }
         }
 
         @Override
         public void onEstimateEnd(final RobustEstimator<AffineTransformation2D> estimator) {
-            if (mListener != null) {
-                mListener.onEstimateEnd(
+            if (listener != null) {
+                listener.onEstimateEnd(
                         PointCorrespondenceAffineTransformation2DRobustEstimator.this);
             }
         }
@@ -695,8 +695,8 @@ public abstract class PointCorrespondenceAffineTransformation2DRobustEstimator
         @Override
         public void onEstimateNextIteration(
                 final RobustEstimator<AffineTransformation2D> estimator, final int iteration) {
-            if (mListener != null) {
-                mListener.onEstimateNextIteration(
+            if (listener != null) {
+                listener.onEstimateNextIteration(
                         PointCorrespondenceAffineTransformation2DRobustEstimator.this,
                         iteration);
             }
@@ -705,8 +705,8 @@ public abstract class PointCorrespondenceAffineTransformation2DRobustEstimator
         @Override
         public void onEstimateProgressChange(
                 final RobustEstimator<AffineTransformation2D> estimator, final float progress) {
-            if (mListener != null) {
-                mListener.onEstimateProgressChange(
+            if (listener != null) {
+                listener.onEstimateProgressChange(
                         PointCorrespondenceAffineTransformation2DRobustEstimator.this,
                         progress);
             }

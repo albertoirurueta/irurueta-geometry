@@ -31,6 +31,11 @@ import java.util.List;
  * correspondence or plane/line correspondence is being used).
  * Implementations of this class should be able to detect and discard outliers
  * in order to find the best solution.
+ * <p>
+ * Instances of this class are not thread-safe: they are meant to be configured and
+ * executed from a single thread for performance reasons. The {@code locked} flag only
+ * prevents changing settings while an estimation started from that same thread is in
+ * progress; it does not provide any cross-thread visibility or synchronization.
  */
 public abstract class PinholeCameraRobustEstimator {
     /**
@@ -157,13 +162,13 @@ public abstract class PinholeCameraRobustEstimator {
      * Indicates if this estimator is locked because an estimation is being
      * computed.
      */
-    protected volatile boolean locked;
+    protected boolean locked;
 
     /**
      * Amount of progress variation before notifying a progress change during
      * estimation.
      */
-    protected volatile float progressDelta;
+    protected float progressDelta;
 
     /**
      * Amount of confidence expressed as a value between 0.0 and 1.0 (which is
@@ -171,14 +176,14 @@ public abstract class PinholeCameraRobustEstimator {
      * that the estimated result is correct. Usually this value will be close
      * to 1.0, but not exactly 1.0.
      */
-    protected volatile double confidence;
+    protected double confidence;
 
     /**
      * Maximum allowed number of iterations. When the maximum number of
      * iterations is exceeded, result will not be available, however an
      * approximate result will be available for retrieval.
      */
-    protected volatile int maxIterations;
+    protected int maxIterations;
 
     /**
      * Data related to inliers found after estimation.
@@ -191,13 +196,13 @@ public abstract class PinholeCameraRobustEstimator {
      * If true, inliers will be computed and kept in any implementation
      * regardless of the settings.
      */
-    protected volatile boolean refineResult;
+    protected boolean refineResult;
 
     /**
      * Indicates whether covariance must be kept after refining result.
      * This setting is only taken into account if result is refined.
      */
-    protected volatile boolean keepCovariance;
+    protected boolean keepCovariance;
 
     /**
      * Indicates whether fast refinement must be used or not.
@@ -205,7 +210,7 @@ public abstract class PinholeCameraRobustEstimator {
      * an initial Powell optimization is done and then Levenberg/Marquard is
      * used for covariance estimation if needed.
      */
-    protected volatile boolean useFastRefinement;
+    protected boolean useFastRefinement;
 
     /**
      * Estimated covariance of estimated fundamental matrix.
@@ -222,7 +227,7 @@ public abstract class PinholeCameraRobustEstimator {
      * suggested value if the initial value largely differs from the suggested
      * value.
      */
-    protected volatile boolean suggestSkewnessValueEnabled = DEFAULT_SUGGEST_SKEWNESS_VALUE_ENABLED;
+    protected boolean suggestSkewnessValueEnabled = DEFAULT_SUGGEST_SKEWNESS_VALUE_ENABLED;
 
     /**
      * Suggested skewness value to be reached when suggestion is enabled.
@@ -230,7 +235,7 @@ public abstract class PinholeCameraRobustEstimator {
      * otherwise the iterative refinement might not converge to provided
      * value.
      */
-    protected volatile double suggestedSkewnessValue = DEFAULT_SUGGESTED_SKEWNESS_VALUE;
+    protected double suggestedSkewnessValue = DEFAULT_SUGGESTED_SKEWNESS_VALUE;
 
     /**
      * Indicates whether horizontal focal length is suggested or not. When
@@ -240,7 +245,7 @@ public abstract class PinholeCameraRobustEstimator {
      * suggested value if the initial value largely differs from the suggested
      * value.
      */
-    protected volatile boolean suggestHorizontalFocalLengthEnabled = DEFAULT_SUGGEST_HORIZONTAL_FOCAL_LENGTH_ENABLED;
+    protected boolean suggestHorizontalFocalLengthEnabled = DEFAULT_SUGGEST_HORIZONTAL_FOCAL_LENGTH_ENABLED;
 
     /**
      * Suggested horizontal focal length value to be reached when suggestion is
@@ -248,7 +253,7 @@ public abstract class PinholeCameraRobustEstimator {
      * Suggested value should be close to the initially estimated value
      * otherwise the iterative refinement might not converge to provided value.
      */
-    protected volatile double suggestedHorizontalFocalLengthValue;
+    protected double suggestedHorizontalFocalLengthValue;
 
     /**
      * Indicates whether vertical focal length is suggested or not. When
@@ -258,7 +263,7 @@ public abstract class PinholeCameraRobustEstimator {
      * suggested value if the initial value largely differs from the suggested
      * value.
      */
-    protected volatile boolean suggestVerticalFocalLengthEnabled = DEFAULT_SUGGEST_VERTICAL_FOCAL_LENGTH_ENABLED;
+    protected boolean suggestVerticalFocalLengthEnabled = DEFAULT_SUGGEST_VERTICAL_FOCAL_LENGTH_ENABLED;
 
     /**
      * Suggested vertical focal length value to be reached when suggestion is
@@ -266,7 +271,7 @@ public abstract class PinholeCameraRobustEstimator {
      * Suggested value should be close to the initially estimated value
      * otherwise the iterative refinement might not converge to provided value.
      */
-    protected volatile double suggestedVerticalFocalLengthValue;
+    protected double suggestedVerticalFocalLengthValue;
 
     /**
      * Indicates whether aspect ratio is suggested or not. When enabled, the
@@ -276,14 +281,14 @@ public abstract class PinholeCameraRobustEstimator {
      * suggested value if the initial value largely differs from the suggested
      * value.
      */
-    protected volatile boolean suggestAspectRatioEnabled = DEFAULT_SUGGEST_ASPECT_RATIO_ENABLED;
+    protected boolean suggestAspectRatioEnabled = DEFAULT_SUGGEST_ASPECT_RATIO_ENABLED;
 
     /**
      * Suggested aspect ratio value to be reached when suggestion is enabled.
      * Suggested value should be close to the initially estimated value
      * otherwise the iterative refinement might not converge to provided value.
      */
-    protected volatile double suggestedAspectRatioValue = DEFAULT_SUGGESTED_ASPECT_RATIO_VALUE;
+    protected double suggestedAspectRatioValue = DEFAULT_SUGGESTED_ASPECT_RATIO_VALUE;
 
     /**
      * Indicates whether principal point is suggested or not. When enabled, the
@@ -293,7 +298,7 @@ public abstract class PinholeCameraRobustEstimator {
      * suggested value if the initial value largely differs from the suggested
      * value.
      */
-    protected volatile boolean suggestPrincipalPointEnabled = DEFAULT_SUGGEST_PRINCIPAL_POINT_ENABLED;
+    protected boolean suggestPrincipalPointEnabled = DEFAULT_SUGGEST_PRINCIPAL_POINT_ENABLED;
 
     /**
      * Suggested principal point value to be reached when suggestion is enabled.
@@ -310,7 +315,7 @@ public abstract class PinholeCameraRobustEstimator {
      * suggested value if the initial value largely differs from the suggested
      * value.
      */
-    protected volatile boolean suggestRotationEnabled = DEFAULT_SUGGEST_ROTATION_ENABLED;
+    protected boolean suggestRotationEnabled = DEFAULT_SUGGEST_ROTATION_ENABLED;
 
     /**
      * Suggested rotation to be reached when suggestion is enabled.
@@ -327,7 +332,7 @@ public abstract class PinholeCameraRobustEstimator {
      * suggested value if the initial value largely differs from the suggested
      * value.
      */
-    protected volatile boolean suggestCenterEnabled;
+    protected boolean suggestCenterEnabled;
 
     /**
      * Suggested center to be reached when suggestion is enabled.

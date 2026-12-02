@@ -499,7 +499,7 @@ public abstract class DLTLinePlaneCorrespondencePinholeCameraRobustEstimator
 
                 final var cam = nonRobustEstimator.estimate();
                 solutions.add(cam);
-            } catch (final GeometryEstimatorException ignore) {
+            } catch (final GeometryEstimatorException | RuntimeException ignore) {
                 // if lines/planes configuration is degenerate, no solution is added
             }
         }
