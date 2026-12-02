@@ -53,6 +53,13 @@ public class Conic extends BaseConic implements Serializable {
     private static final double RESIDUAL_THRESHOLD = 1e-6;
 
     /**
+     * Ratio between the smallest and largest (in absolute value) eigenvalues of
+     * the quadratic part of a conic below which the conic is treated as a
+     * parabola when computing closest points.
+     */
+    private static final double PARABOLA_THRESHOLD = 1e-9;
+
+    /**
      * Constructor.
      */
     public Conic() {
@@ -553,6 +560,12 @@ public class Conic extends BaseConic implements Serializable {
      * x axis from the center is returned). This formulation handles ellipses,
      * circles, parabolas and hyperbolas uniformly.
      * <p>
+     * To make results and tolerances independent of the size and position of
+     * the conic, the computation is done in a canonical frame whose origin is
+     * the center (ellipses, hyperbolas) or the vertex (parabolas) of the conic
+     * and whose unit length is a characteristic length of the conic (largest
+     * semi-axis or focal parameter).
+     * <p>
      * References:
      * <ul>
      * <li>D. Eberly. "Distance from a Point to an Ellipse, an Ellipsoid, or a
@@ -565,7 +578,7 @@ public class Conic extends BaseConic implements Serializable {
      * <li>"Conic section". Wikipedia.
      * <a href="https://en.wikipedia.org/wiki/Conic_section">
      * https://en.wikipedia.org/wiki/Conic_section</a> (matrix form of a conic
-     * and determinant based detection of degenerate conics).</li>
+     * and classification of conics and degenerate conics).</li>
      * </ul>
      * Provided point is not modified.
      *
@@ -573,8 +586,10 @@ public class Conic extends BaseConic implements Serializable {
      *                  be a finite point (i.e. not at infinity).
      * @param result    instance where the closest point will be stored.
      * @param threshold relative threshold used to detect degenerate conics (the
-     *                  determinant of the conic matrix, once normalized, must be
-     *                  larger than this value in absolute value).
+     *                  value of the conic equation at its center, or the linear
+     *                  term along the axis of a parabola, must be larger than
+     *                  this fraction of the terms it is computed from) and
+     *                  circles.
      * @throws DegenerateConicException if this conic is degenerate (singular
      *                                  matrix, such as a point or a pair of lines)
      *                                  or has no real points (imaginary ellipse).
@@ -653,6 +668,12 @@ public class Conic extends BaseConic implements Serializable {
     /**
      * Computes inhomogeneous coordinates of the point of this conic closest to
      * provided inhomogeneous coordinates.
+     * <p>
+     * To make the computation independent of the size and position of the
+     * conic, coordinates are first expressed in a canonical frame whose origin
+     * is the center of the conic (ellipses and hyperbolas) or its vertex
+     * (parabolas), and whose unit length is a characteristic length of the
+     * conic (largest semi-axis or focal parameter).
      *
      * @param px        x coordinate of the query point.
      * @param py        y coordinate of the query point.
@@ -663,8 +684,7 @@ public class Conic extends BaseConic implements Serializable {
      */
     private double[] computeClosestPoint(final double px, final double py, final double threshold)
             throws DegenerateConicException {
-        // normalize parameters so that the conic matrix has unit Frobenius norm,
-        // which makes all tolerances scale independent
+        // normalize parameters so that the conic matrix has unit Frobenius norm
         final var norm = Math.sqrt(a * a + 2.0 * b * b + c * c + 2.0 * getD() * getD() + 2.0 * getE() * getE()
                 + getF() * getF());
         if (norm == 0.0 || !Double.isFinite(norm)) {
@@ -677,14 +697,145 @@ public class Conic extends BaseConic implements Serializable {
         final var ne = getE() / norm;
         final var nf = getF() / norm;
 
-        final var det = na * (nc * nf - ne * ne) - nb * (nb * nf - ne * nd) + nd * (nb * ne - nc * nd);
-        if (Math.abs(det) <= threshold) {
+        final var frame = computeCanonicalFrame(na, nb, nc, nd, ne, nf, threshold);
+        final var tx = frame[0];
+        final var ty = frame[1];
+        final var length = frame[2];
+
+        // conic expressed in canonical coordinates x' such that x = t + length * x'
+        final var length2 = length * length;
+        final var ta = na * length2;
+        final var tb = nb * length2;
+        final var tc = nc * length2;
+        final var td = length * (na * tx + nb * ty + nd);
+        final var te = length * (nb * tx + nc * ty + ne);
+        final var tf = evaluate(na, nb, nc, nd, ne, nf, tx, ty);
+        final var params = new double[]{ta, tb, tc, td, te, tf};
+
+        final var x = computeClosestPointInCanonicalFrame((px - tx) / length, (py - ty) / length, params,
+                threshold);
+        return new double[]{tx + length * x[0], ty + length * x[1]};
+    }
+
+    /**
+     * Computes the origin and unit length of a canonical frame of a conic, and
+     * checks that the conic is not degenerate and has real points.
+     * For ellipses and hyperbolas the origin is the center of the conic and the
+     * unit length its largest semi-axis. For parabolas the origin is the vertex
+     * and the unit length the focal parameter. Degeneracy is detected with
+     * relative tests (cancellation of the terms evaluating the conic at its
+     * center, or vanishing linear term along the axis of a parabola), so that it
+     * does not depend on the size or position of the conic.
+     *
+     * @param na        normalized conic parameter a.
+     * @param nb        normalized conic parameter b.
+     * @param nc        normalized conic parameter c.
+     * @param nd        normalized conic parameter d.
+     * @param ne        normalized conic parameter e.
+     * @param nf        normalized conic parameter f.
+     * @param threshold relative threshold to detect degenerate conics.
+     * @return array containing x and y coordinates of the origin and the unit
+     * length of the canonical frame.
+     * @throws DegenerateConicException if conic is degenerate or has no real
+     *                                  points.
+     */
+    private static double[] computeCanonicalFrame(
+            final double na, final double nb, final double nc, final double nd, final double ne, final double nf,
+            final double threshold) throws DegenerateConicException {
+        final var mean = 0.5 * (na + nc);
+        final var rad = Math.hypot(0.5 * (na - nc), nb);
+        final var m1 = mean + rad;
+        final var m2 = mean - rad;
+        final var mBig = Math.max(Math.abs(m1), Math.abs(m2));
+        final var mSmall = Math.min(Math.abs(m1), Math.abs(m2));
+        if (mBig == 0.0) {
+            // no quadratic terms: a line or no points at all
             throw new DegenerateConicException();
         }
-        if (na * nc - nb * nb > 0.0 && (na + nc) * det > 0.0) {
-            // imaginary ellipse
+
+        final double tx;
+        final double ty;
+        final double length;
+        if (mSmall > PARABOLA_THRESHOLD * mBig) {
+            // ellipse or hyperbola: origin at center t = -A^-1 * g
+            final var det2 = na * nc - nb * nb;
+            tx = (nb * ne - nc * nd) / det2;
+            ty = (nb * nd - na * ne) / det2;
+
+            // value of the conic equation at its center: f + g't
+            final var gt = nd * tx + ne * ty;
+            final var k = nf + gt;
+            if (Math.abs(k) <= threshold * Math.max(Math.abs(nf), Math.abs(gt))) {
+                // a point or a pair of intersecting lines
+                throw new DegenerateConicException();
+            }
+            if (det2 > 0.0 && k * (na + nc) > 0.0) {
+                // imaginary ellipse
+                throw new DegenerateConicException();
+            }
+            length = Math.sqrt(Math.abs(k) / mSmall);
+        } else {
+            // parabola: origin at vertex
+            final var theta = 0.5 * Math.atan2(2.0 * nb, na - nc);
+            final var cs = Math.cos(theta);
+            final var sn = Math.sin(theta);
+            // (cs, sn) is the eigenvector of m1 and (-sn, cs) the one of m2
+            final var bigFirst = Math.abs(m1) >= Math.abs(m2);
+            final var mb = bigFirst ? m1 : m2;
+            final var bx = bigFirst ? cs : -sn;
+            final var by = bigFirst ? sn : cs;
+            final var sx = bigFirst ? -sn : cs;
+            final var sy = bigFirst ? cs : sn;
+            final var hb = bx * nd + by * ne;
+            final var hs = sx * nd + sy * ne;
+            if (Math.abs(hs) <= threshold * Math.hypot(nd, ne)) {
+                // a pair of parallel lines, a single line or no points at all
+                throw new DegenerateConicException();
+            }
+            final var ub = -hb / mb;
+            final var us = (hb * hb / mb - nf) / (2.0 * hs);
+            tx = ub * bx + us * sx;
+            ty = ub * by + us * sy;
+            length = Math.abs(hs / mb);
+        }
+
+        if (!Double.isFinite(tx) || !Double.isFinite(ty) || !Double.isFinite(length) || length == 0.0) {
             throw new DegenerateConicException();
         }
+        return new double[]{tx, ty, length};
+    }
+
+    /**
+     * Computes inhomogeneous coordinates of the point of a conic closest to
+     * provided inhomogeneous coordinates, both expressed in the canonical frame
+     * of the conic (see {@link #computeCanonicalFrame}), where the conic has
+     * approximately unit size and is centered at the origin.
+     *
+     * @param px        x coordinate of the query point.
+     * @param py        y coordinate of the query point.
+     * @param conic     conic parameters (a, b, c, d, e, f) in the canonical
+     *                  frame.
+     * @param threshold relative threshold to detect circles.
+     * @return array containing x and y coordinates of the closest point.
+     * @throws DegenerateConicException if no candidate point can be found.
+     */
+    private static double[] computeClosestPointInCanonicalFrame(
+            final double px, final double py, final double[] conic, final double threshold)
+            throws DegenerateConicException {
+        var norm = 0.0;
+        for (final var value : conic) {
+            norm += value * value;
+        }
+        norm = Math.sqrt(norm);
+        if (norm == 0.0 || !Double.isFinite(norm)) {
+            throw new DegenerateConicException();
+        }
+        final var na = conic[0] / norm;
+        final var nb = conic[1] / norm;
+        final var nc = conic[2] / norm;
+        final var nd = conic[3] / norm;
+        final var ne = conic[4] / norm;
+        final var nf = conic[5] / norm;
 
         // eigen decomposition of A = [[a, b], [b, c]]
         final var mean = 0.5 * (na + nc);

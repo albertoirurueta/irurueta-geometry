@@ -324,10 +324,18 @@ Newton iterations. Special and degenerate cases:
 * *Hard case*: when stem:[1+\lambda\mu_i=0] and stem:[q_i-\lambda h_i=0] (e.g. a point on a symmetry axis of an
   ellipse near its center) the formula above is a stem:[0/0] and the candidates are computed separately on the
   axis, as discussed by xref:reference.adoc#bib-eberly-point-ellipse[Eberly].
-* *Degenerate conics* (singular matrix, such as a point or a pair of lines, detected with a scale-independent
-  determinant test, xref:reference.adoc#bib-wikipedia-conic-section[Wikipedia, "Conic section"]) and conics with no real
-  points (imaginary ellipse) have no well defined closest point and throw the checked `DegenerateConicException`.
-  Negative thresholds or a point at infinity throw `IllegalArgumentException`.
+* *Canonical frame*: so that results and tolerances do not depend on the size or position of the conic, the
+  computation runs in a frame whose origin is the center stem:[\mathbf{t}=-\mathbf{A}^{-1}\mathbf{g}] (ellipses and
+  hyperbolas) or the vertex (parabolas, stem:[\mathbf{A}] singular) of the conic, and whose unit length stem:[L] is
+  its largest semi-axis stem:[\sqrt{|k|/\min_i|\mu_i|}], with stem:[k=f+\mathbf{g}^{\mathsf T}\mathbf{t}], or its focal
+  parameter. The query point becomes stem:[(\mathbf{p}-\mathbf{t})/L] and the result is mapped back with
+  stem:[\mathbf{x}=\mathbf{t}+L\,\mathbf{x}'].
+* *Degenerate conics* (singular matrix, such as a point or a pair of lines) are detected with relative tests in that
+  frame: stem:[k] vanishing compared with the terms it is computed from (a point or two intersecting lines,
+  stem:[\det\mathbf{C}=\det\mathbf{A}\cdot k]), or the linear term along the axis of a parabola vanishing (two
+  parallel lines), xref:reference.adoc#bib-wikipedia-conic-section[Wikipedia, "Conic section"]. They, and conics with
+  no real points (imaginary ellipse), have no well defined closest point and throw the checked
+  `DegenerateConicException`. Negative thresholds or a point at infinity throw `IllegalArgumentException`.
 
 The query point is never modified.
 
@@ -348,7 +356,7 @@ try {
 
 Full citations are in the xref:reference.adoc#bibliography[bibliography]; in detail:
 
-* The point-to-conic distance algorithm (<<distance-to-conic>>) follows xref:reference.adoc#bib-eberly-point-ellipse[Eberly, "Distance from a Point to an Ellipse, an Ellipsoid, or a Hyperellipsoid"] (normal at the closest point, circle and hard cases) and uses the matrix form and determinant degeneracy test of xref:reference.adoc#bib-wikipedia-conic-section[Wikipedia, "Conic section"].
+* The point-to-conic distance algorithm (<<distance-to-conic>>) follows xref:reference.adoc#bib-eberly-point-ellipse[Eberly, "Distance from a Point to an Ellipse, an Ellipsoid, or a Hyperellipsoid"] (normal at the closest point, circle and hard cases) and uses the matrix form and degenerate conic classification of xref:reference.adoc#bib-wikipedia-conic-section[Wikipedia, "Conic section"].
 * The conic/dual-conic derivations above (tangent line, dual-is-inverse, transform rule) and the quadric/dual-
   quadric derivations that mirror them one dimension up are drawn from Alberto Irurueta's PhD thesis (cover
   title _Fixed Scene 3D Reconstruction for Mobile Applications_; the document's running header instead reads
