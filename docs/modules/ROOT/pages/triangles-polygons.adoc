@@ -46,6 +46,8 @@ both returned as a `Circle`. The circumcenter is obtained in closed form from th
 (xref:reference.adoc#bib-wikipedia-circumcircle[Wikipedia, "Circumcircle"];
 xref:reference.adoc#bib-mathworld-circumcircle[MathWorld, "Circumcircle"]):
 
+image::triangle-circumcircle.svg[Circumscribed circle of a triangle: the perpendicular bisectors of the sides meet at the circumcenter U, at distance R from every vertex]
+
 [stem]
 ++++
 B' = v_2 - v_1,\quad C' = v_3 - v_1,\quad D' = 2\,(B'_x C'_y - B'_y C'_x)
@@ -62,6 +64,8 @@ The incenter is the average of the vertices weighted by the lengths of their opp
 area divided by the semiperimeter
 (xref:reference.adoc#bib-wikipedia-incircle[Wikipedia, "Incircle and excircles"];
 xref:reference.adoc#bib-mathworld-incircle[MathWorld, "Incircle"]):
+
+image::triangle-incircle.svg[Inscribed circle of a triangle: the angle bisectors meet at the incenter I, at distance r from every side, with side lengths a, b and c opposite each vertex]
 
 [stem]
 ++++
