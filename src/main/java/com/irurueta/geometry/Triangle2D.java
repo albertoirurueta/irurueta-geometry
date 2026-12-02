@@ -955,6 +955,10 @@ public class Triangle2D implements Serializable {
      * Computes the circumscribed circle (circumcircle, passing through the three vertices) of a triangle defined by
      * provided vertices and stores it into provided result.
      * Provided vertices are not modified.
+     * The circumcenter is obtained in closed form after translating the first vertex to the origin: having
+     * B' = vertex2 - vertex1 and C' = vertex3 - vertex1, then D' = 2 (B'x C'y - B'y C'x),
+     * U'x = (C'y |B'|^2 - B'y |C'|^2) / D' and U'y = (B'x |C'|^2 - C'x |B'|^2) / D'. The circumcenter is
+     * vertex1 + U' and the radius is |U'|.
      *
      * @param vertex1   1st vertex of a triangle.
      * @param vertex2   2nd vertex of a triangle.
@@ -967,6 +971,9 @@ public class Triangle2D implements Serializable {
      * @throws ColinearPointsException  if vertices are coincident or colinear, or if any vertex is at infinity or
      *                                  has non-finite coordinates.
      * @throws IllegalArgumentException if provided threshold is negative.
+     * @see <a href="https://en.wikipedia.org/wiki/Circumcircle#Cartesian_coordinates_2">Wikipedia, "Circumcircle",
+     * circumcenter Cartesian coordinates</a>
+     * @see <a href="https://mathworld.wolfram.com/Circumcircle.html">Weisstein, "Circumcircle", MathWorld</a>
      */
     public static void circumscribedCircle(
             final Point2D vertex1, final Point2D vertex2, final Point2D vertex3, final Circle result,
@@ -1123,6 +1130,10 @@ public class Triangle2D implements Serializable {
      * Computes the inscribed circle (incircle, tangent to the three sides) of a triangle defined by provided
      * vertices and stores it into provided result.
      * Provided vertices are not modified.
+     * The incenter is the average of the vertices weighted by the lengths of their opposite sides
+     * (a = |vertex2 - vertex3|, b = |vertex3 - vertex1|, c = |vertex1 - vertex2|):
+     * I = (a vertex1 + b vertex2 + c vertex3) / (a + b + c), and the inradius is the area divided by the
+     * semiperimeter: r = 2 area / (a + b + c).
      *
      * @param vertex1   1st vertex of a triangle.
      * @param vertex2   2nd vertex of a triangle.
@@ -1135,6 +1146,11 @@ public class Triangle2D implements Serializable {
      * @throws ColinearPointsException  if vertices are coincident or colinear, or if any vertex is at infinity or
      *                                  has non-finite coordinates.
      * @throws IllegalArgumentException if provided threshold is negative.
+     * @see <a href="https://en.wikipedia.org/wiki/Incircle_and_excircles#Cartesian_coordinates">Wikipedia,
+     * "Incircle and excircles", incenter Cartesian coordinates</a>
+     * @see <a href="https://en.wikipedia.org/wiki/Incircle_and_excircles#Radius">Wikipedia,
+     * "Incircle and excircles", inradius</a>
+     * @see <a href="https://mathworld.wolfram.com/Incircle.html">Weisstein, "Incircle", MathWorld</a>
      */
     public static void inscribedCircle(
             final Point2D vertex1, final Point2D vertex2, final Point2D vertex3, final Circle result,
