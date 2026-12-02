@@ -7,6 +7,9 @@ NOTE: This documentation was generated with the assistance of AI. Please report 
 == Unreleased
 
 * ✨ `Triangle2D` can now compute its circumscribed and inscribed circles, returned as `Circle` instances.
+* ✨ `Conic` can now compute the closest point of the conic to a 2D point and the shortest distance from a 2D point
+  to the conic (`getClosestPoint`, `closestPoint`, `getShortestDistance`). Degenerate conics or conics without real
+  points are rejected with the new `DegenerateConicException`.
 
 == 1.6.2 (2026-11-24)
 

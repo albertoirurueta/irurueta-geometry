@@ -1163,4 +1163,437 @@ class ConicTest {
         assertEquals(conic1.getF(), conic2.getF(), 0.0);
         assertEquals(conic1.isNormalized(), conic2.isNormalized());
     }
+
+    @Test
+    void testClosestPointUnitCircle() throws DegenerateConicException {
+        final var conic = new Conic(1.0, 0.0, 1.0, 0.0, 0.0, -1.0);
+
+        // outside
+        var point = inhom(3.0, 4.0);
+        var closest = conic.getClosestPoint(point);
+        assertEquals(0.6, closest.getInhomX(), ABSOLUTE_ERROR);
+        assertEquals(0.8, closest.getInhomY(), ABSOLUTE_ERROR);
+        assertEquals(4.0, conic.getShortestDistance(point), ABSOLUTE_ERROR);
+        assertEquals(4.0, conic.getShortestDistance(point, 1e-9), ABSOLUTE_ERROR);
+        closest = conic.getClosestPoint(point, 1e-9);
+        assertEquals(0.6, closest.getInhomX(), ABSOLUTE_ERROR);
+
+        // inside
+        point = inhom(0.0, -0.25);
+        closest = conic.getClosestPoint(point);
+        assertEquals(0.0, closest.getInhomX(), ABSOLUTE_ERROR);
+        assertEquals(-1.0, closest.getInhomY(), ABSOLUTE_ERROR);
+        assertEquals(0.75, conic.getShortestDistance(point), ABSOLUTE_ERROR);
+
+        // on the conic
+        point = inhom(0.0, 1.0);
+        closest = conic.getClosestPoint(point);
+        assertEquals(0.0, closest.getInhomX(), ABSOLUTE_ERROR);
+        assertEquals(1.0, closest.getInhomY(), ABSOLUTE_ERROR);
+        assertEquals(0.0, conic.getShortestDistance(point), ABSOLUTE_ERROR);
+
+        // at the center: any point is valid, distance is the radius
+        point = inhom(0.0, 0.0);
+        closest = conic.getClosestPoint(point);
+        assertEquals(1.0, conic.getShortestDistance(point), ABSOLUTE_ERROR);
+        assertEquals(1.0, closest.distanceTo(point), ABSOLUTE_ERROR);
+
+        // translated circle with center at its center
+        final var translated = new Conic(1.0, 0.0, 1.0, -2.0, 3.0, 9.0);
+        // (x-2)^2 + (y+3)^2 = 4
+        point = inhom(2.0, -3.0);
+        assertEquals(2.0, translated.getShortestDistance(point), ABSOLUTE_ERROR);
+        assertEquals(1.0, translated.getShortestDistance(inhom(2.0, 0.0)), ABSOLUTE_ERROR);
+    }
+
+    @Test
+    void testClosestPointDoesNotModifyInput() throws DegenerateConicException {
+        final var conic = new Conic(1.0, 0.0, 1.0, 0.0, 0.0, -1.0);
+        final var point = Point2D.create(CoordinatesType.HOMOGENEOUS_COORDINATES, new double[]{6.0, 8.0, 2.0});
+        final var result = Point2D.create();
+        conic.closestPoint(point, result, 1e-12);
+
+        assertEquals(6.0, point.getHomX(), 0.0);
+        assertEquals(8.0, point.getHomY(), 0.0);
+        assertEquals(2.0, point.getHomW(), 0.0);
+        assertEquals(0.6, result.getInhomX(), ABSOLUTE_ERROR);
+        assertEquals(0.8, result.getInhomY(), ABSOLUTE_ERROR);
+    }
+
+    @Test
+    void testClosestPointAxisAlignedEllipse() throws DegenerateConicException {
+        // x^2/9 + y^2/4 = 1
+        final var conic = new Conic(1.0 / 9.0, 0.0, 1.0 / 4.0, 0.0, 0.0, -1.0);
+
+        // points on the axes
+        assertEquals(1.0, conic.getShortestDistance(inhom(4.0, 0.0)), ABSOLUTE_ERROR);
+        assertEquals(1.0, conic.getShortestDistance(inhom(-4.0, 0.0)), ABSOLUTE_ERROR);
+        assertEquals(1.0, conic.getShortestDistance(inhom(0.0, 3.0)), ABSOLUTE_ERROR);
+        assertEquals(1.0, conic.getShortestDistance(inhom(0.0, -3.0)), ABSOLUTE_ERROR);
+        assertEquals(0.0, conic.getShortestDistance(inhom(3.0, 0.0)), ABSOLUTE_ERROR);
+
+        final var closest = conic.getClosestPoint(inhom(5.0, 0.0));
+        assertEquals(3.0, closest.getInhomX(), ABSOLUTE_ERROR);
+        assertEquals(0.0, closest.getInhomY(), ABSOLUTE_ERROR);
+
+        // inside, on the major axis far from the center: closest is the vertex
+        assertEquals(0.5, conic.getShortestDistance(inhom(2.5, 0.0)), ABSOLUTE_ERROR);
+    }
+
+    @Test
+    void testClosestPointEberlyEllipse() throws DegenerateConicException {
+        // Worked example from D. Eberly, "Distance from a Point to an Ellipse, an
+        // Ellipsoid, or a Hyperellipsoid", Geometric Tools,
+        // https://www.geometrictools.com/Documentation/DistancePointEllipseEllipsoid.pdf
+        // Ellipse x^2/9 + y^2/4 = 1 (semi-axes 3 and 2).
+        final var conic = new Conic(1.0 / 9.0, 0.0, 1.0 / 4.0, 0.0, 0.0, -1.0);
+
+        // query point (1, 0): inside the ellipse on the major axis, where the
+        // nearest points are (9/5, +-1.6) at distance 2 * sqrt(1 - 1/5)
+        // (distance to the focal-type region of the evolute)
+        final var expected = 2.0 * Math.sqrt(1.0 - 1.0 / 5.0);
+        assertEquals(1.78885438199983, expected, 1e-12);
+
+        final var point = inhom(1.0, 0.0);
+        assertEquals(expected, conic.getShortestDistance(point), ABSOLUTE_ERROR);
+        final var closest = conic.getClosestPoint(point);
+        assertEquals(9.0 / 5.0, closest.getInhomX(), ABSOLUTE_ERROR);
+        assertEquals(1.6, Math.abs(closest.getInhomY()), ABSOLUTE_ERROR);
+
+        // query at the origin: distance is the minor semi-axis, closest (0, +-2)
+        final var origin = inhom(0.0, 0.0);
+        assertEquals(2.0, conic.getShortestDistance(origin), ABSOLUTE_ERROR);
+        final var closestOrigin = conic.getClosestPoint(origin);
+        assertEquals(0.0, closestOrigin.getInhomX(), ABSOLUTE_ERROR);
+        assertEquals(2.0, Math.abs(closestOrigin.getInhomY()), ABSOLUTE_ERROR);
+    }
+
+    @Test
+    void testClosestPointParabola() throws DegenerateConicException {
+        // y = x^2  <=>  x^2 - y = 0
+        final var conic = new Conic(1.0, 0.0, 0.0, 0.0, -0.5, 0.0);
+
+        // point on the axis of symmetry above the vertex
+        // closest points satisfy x = +-sqrt(t - 1/2) for p = (0, t), t > 1/2
+        final var t = 3.0;
+        final var x = Math.sqrt(t - 0.5);
+        var closest = conic.getClosestPoint(inhom(0.0, t));
+        assertEquals(x, Math.abs(closest.getInhomX()), ABSOLUTE_ERROR);
+        assertEquals(x * x, closest.getInhomY(), ABSOLUTE_ERROR);
+        assertEquals(Math.hypot(x, x * x - t), conic.getShortestDistance(inhom(0.0, t)), ABSOLUTE_ERROR);
+
+        // point below the vertex: closest is the vertex
+        closest = conic.getClosestPoint(inhom(0.0, -2.0));
+        assertEquals(0.0, closest.getInhomX(), ABSOLUTE_ERROR);
+        assertEquals(0.0, closest.getInhomY(), ABSOLUTE_ERROR);
+        assertEquals(2.0, conic.getShortestDistance(inhom(0.0, -2.0)), ABSOLUTE_ERROR);
+
+        // point (2, 0): stationary condition 2 x^3 + (1 - 2 y_p) x - x_p = 0
+        // -> 2x^3 + x - 2 = 0
+        closest = conic.getClosestPoint(inhom(2.0, 0.0));
+        final var cx = closest.getInhomX();
+        assertEquals(0.0, 2.0 * cx * cx * cx + cx - 2.0, ABSOLUTE_ERROR);
+        assertEquals(cx * cx, closest.getInhomY(), ABSOLUTE_ERROR);
+    }
+
+    @Test
+    void testClosestPointHyperbola() throws DegenerateConicException {
+        // xy = 1  <=>  2 * 0.5 xy - 1 = 0
+        final var conic = new Conic(0.0, 0.5, 0.0, 0.0, 0.0, -1.0);
+
+        // by symmetry, points on the line y = x close to a vertex (closer than
+        // the radius of curvature sqrt(2)) have that vertex as closest point
+        var closest = conic.getClosestPoint(inhom(1.5, 1.5));
+        assertEquals(1.0, closest.getInhomX(), ABSOLUTE_ERROR);
+        assertEquals(1.0, closest.getInhomY(), ABSOLUTE_ERROR);
+        assertEquals(Math.sqrt(0.5), conic.getShortestDistance(inhom(1.5, 1.5)), ABSOLUTE_ERROR);
+
+        // beyond the center of curvature the closest points are off the diagonal
+        assertEquals(bruteForceHyperbola(3.0, 3.0), conic.getShortestDistance(inhom(3.0, 3.0)), 1e-4);
+
+        closest = conic.getClosestPoint(inhom(-0.5, -0.5));
+        assertEquals(-1.0, closest.getInhomX(), ABSOLUTE_ERROR);
+        assertEquals(-1.0, closest.getInhomY(), ABSOLUTE_ERROR);
+
+        // origin: equidistant to both branches
+        assertEquals(Math.sqrt(2.0), conic.getShortestDistance(inhom(0.0, 0.0)), ABSOLUTE_ERROR);
+
+        // general point: brute force check
+        final var point = inhom(2.0, -0.7);
+        assertEquals(bruteForceHyperbola(2.0, -0.7), conic.getShortestDistance(point), 1e-4);
+    }
+
+    @Test
+    void testClosestPointRotatedTranslatedEllipse() throws CoincidentPointsException, DegenerateConicException {
+        final var cx = 1.5;
+        final var cy = -2.0;
+        final var ra = 4.0;
+        final var rb = 1.5;
+        final var theta = Math.toRadians(30.0);
+        final var cos = Math.cos(theta);
+        final var sin = Math.sin(theta);
+
+        final var points = new Point2D[5];
+        for (var i = 0; i < points.length; i++) {
+            final var t = 0.7 * i + 0.3;
+            final var ex = ra * Math.cos(t);
+            final var ey = rb * Math.sin(t);
+            points[i] = inhom(cx + cos * ex - sin * ey, cy + sin * ex + cos * ey);
+        }
+        final var conic = new Conic(points[0], points[1], points[2], points[3], points[4]);
+
+        // point along the (rotated) major axis, outside the ellipse
+        final var px = cx + cos * 6.0;
+        final var py = cy + sin * 6.0;
+        assertEquals(2.0, conic.getShortestDistance(inhom(px, py)), 1e-6);
+        final var closest = conic.getClosestPoint(inhom(px, py));
+        assertEquals(cx + cos * ra, closest.getInhomX(), 1e-6);
+        assertEquals(cy + sin * ra, closest.getInhomY(), 1e-6);
+
+        // arbitrary point
+        assertEquals(bruteForceEllipse(cx, cy, ra, rb, theta, 5.0, 3.0),
+                conic.getShortestDistance(inhom(5.0, 3.0)), 1e-4);
+    }
+
+    @Test
+    void testClosestPointRandomEllipses() throws DegenerateConicException {
+        final var randomizer = new UniformRandomizer();
+
+        for (var n = 0; n < 50; n++) {
+            final var cx = randomizer.nextDouble(-5.0, 5.0);
+            final var cy = randomizer.nextDouble(-5.0, 5.0);
+            final var ra = randomizer.nextDouble(1.0, 5.0);
+            final var rb = randomizer.nextDouble(1.0, 5.0);
+            final var theta = randomizer.nextDouble(MIN_RANDOM_DEGREES, MAX_RANDOM_DEGREES) * Math.PI / 180.0;
+            final var px = randomizer.nextDouble(-10.0, 10.0);
+            final var py = randomizer.nextDouble(-10.0, 10.0);
+
+            final var conic = ellipse(cx, cy, ra, rb, theta, 1.0);
+            final var point = inhom(px, py);
+
+            final var closest = conic.getClosestPoint(point);
+            final var distance = conic.getShortestDistance(point);
+
+            // point is not mutated
+            assertEquals(px, point.getInhomX(), 0.0);
+            assertEquals(py, point.getInhomY(), 0.0);
+
+            // closest point is locus
+            assertTrue(conic.isLocus(closest, 1e-5));
+
+            // distance matches the point to closest point distance
+            assertEquals(point.distanceTo(closest), distance, ABSOLUTE_ERROR);
+
+            // no sampled point is closer
+            final var brute = bruteForceEllipse(cx, cy, ra, rb, theta, px, py);
+            assertTrue(distance <= brute + 1e-6);
+            assertEquals(brute, distance, 1e-3);
+
+            // invariance to scaling
+            final var scale = randomizer.nextDouble(0.1, 10.0) * (randomizer.nextBoolean() ? 1.0 : -1.0);
+            final var scaled = ellipse(cx, cy, ra, rb, theta, scale);
+            assertEquals(distance, scaled.getShortestDistance(point), 1e-5);
+            final var scaledClosest = scaled.getClosestPoint(point);
+            assertEquals(closest.getInhomX(), scaledClosest.getInhomX(), 1e-4);
+            assertEquals(closest.getInhomY(), scaledClosest.getInhomY(), 1e-4);
+        }
+    }
+
+    @Test
+    void testClosestPointRandomParabolasAndHyperbolas() throws DegenerateConicException {
+        final var randomizer = new UniformRandomizer();
+
+        for (var n = 0; n < 50; n++) {
+            final var k = randomizer.nextDouble(0.3, 3.0);
+            final var px = randomizer.nextDouble(-4.0, 4.0);
+            final var py = randomizer.nextDouble(-4.0, 4.0);
+            final var point = inhom(px, py);
+
+            // parabola y = k x^2
+            final var parabola = new Conic(k, 0.0, 0.0, 0.0, -0.5, 0.0);
+            var closest = parabola.getClosestPoint(point);
+            var distance = parabola.getShortestDistance(point);
+            assertEquals(k * closest.getInhomX() * closest.getInhomX(), closest.getInhomY(), 1e-5);
+            assertEquals(point.distanceTo(closest), distance, ABSOLUTE_ERROR);
+            var brute = Double.MAX_VALUE;
+            for (var i = -40000; i <= 40000; i++) {
+                final var x = i * 1e-3;
+                brute = Math.min(brute, Math.hypot(x - px, k * x * x - py));
+            }
+            assertTrue(distance <= brute + 1e-6);
+            assertEquals(brute, distance, 1e-3);
+
+            // hyperbola x y = k
+            final var hyperbola = new Conic(0.0, 0.5, 0.0, 0.0, 0.0, -k);
+            closest = hyperbola.getClosestPoint(point);
+            distance = hyperbola.getShortestDistance(point);
+            assertEquals(k, closest.getInhomX() * closest.getInhomY(), 1e-5);
+            assertEquals(point.distanceTo(closest), distance, ABSOLUTE_ERROR);
+            brute = Double.MAX_VALUE;
+            for (var i = 1; i <= 100000; i++) {
+                final var x = i * 1e-3;
+                brute = Math.min(brute, Math.hypot(x - px, k / x - py));
+                brute = Math.min(brute, Math.hypot(-x - px, -k / x - py));
+            }
+            assertTrue(distance <= brute + 1e-6);
+            assertEquals(brute, distance, 1e-2);
+        }
+    }
+
+    @Test
+    void testClosestPointIsInvariantToSizeAndPosition() throws DegenerateConicException {
+        final var randomizer = new UniformRandomizer();
+        final var sizes = new double[]{1e-6, 1e-4, 1e-2, 1.0, 1e2, 1e3, 1e4, 1e6};
+
+        for (final var size : sizes) {
+            // circle and axis aligned ellipse centered at origin, point on major axis:
+            // closest point is the vertex (size, 0) at distance size
+            final var circle = new Conic(1.0, 0.0, 1.0, 0.0, 0.0, -size * size);
+            final var ellipse = new Conic(1.0, 0.0, 4.0, 0.0, 0.0, -size * size);
+            final var onAxis = inhom(2.0 * size, 0.0);
+            assertEquals(size, circle.getShortestDistance(onAxis), 1e-9 * size);
+            assertEquals(size, ellipse.getShortestDistance(onAxis), 1e-9 * size);
+            final var vertex = ellipse.getClosestPoint(onAxis);
+            assertEquals(size, vertex.getInhomX(), 1e-9 * size);
+            assertEquals(0.0, vertex.getInhomY(), 1e-9 * size);
+
+            // parabola y = x^2 / size, point (0, 2 * size): closest points have
+            // x^2 = 1.5 * size^2 and distance sqrt(1.75) * size
+            final var parabola = new Conic(1.0 / size, 0.0, 0.0, 0.0, -0.5, 0.0);
+            assertEquals(Math.sqrt(1.75) * size, parabola.getShortestDistance(inhom(0.0, 2.0 * size)),
+                    1e-8 * size);
+
+            // hyperbola x y = size^2, point at origin: closest points are
+            // (size, size) and (-size, -size)
+            final var hyperbola = new Conic(0.0, 0.5, 0.0, 0.0, 0.0, -size * size);
+            assertEquals(Math.sqrt(2.0) * size, hyperbola.getShortestDistance(inhom(0.0, 0.0)), 1e-9 * size);
+
+            // random rotated and translated ellipses: results scale with the conic
+            for (var n = 0; n < 10; n++) {
+                final var cx = randomizer.nextDouble(-5.0, 5.0);
+                final var cy = randomizer.nextDouble(-5.0, 5.0);
+                final var ra = randomizer.nextDouble(1.0, 5.0);
+                final var rb = randomizer.nextDouble(1.0, 5.0);
+                final var theta = randomizer.nextDouble(MIN_RANDOM_DEGREES, MAX_RANDOM_DEGREES) * Math.PI / 180.0;
+                final var px = randomizer.nextDouble(-10.0, 10.0);
+                final var py = randomizer.nextDouble(-10.0, 10.0);
+
+                final var unit = ellipse(cx, cy, ra, rb, theta, 1.0);
+                final var scaled = ellipse(size * cx, size * cy, size * ra, size * rb, theta, 1.0);
+                final var expected = unit.getShortestDistance(inhom(px, py));
+                assertEquals(size * expected, scaled.getShortestDistance(inhom(size * px, size * py)),
+                        1e-7 * size);
+            }
+        }
+
+        // unit circle and ellipse far away from the origin
+        final var t = 1e4;
+        final var farCircle = new Conic(1.0, 0.0, 1.0, -t, -t, 2.0 * t * t - 1.0);
+        assertEquals(1.0, farCircle.getShortestDistance(inhom(t + 2.0, t)), 1e-6);
+        final var farEllipse = ellipse(t, t, 2.0, 1.0, Math.toRadians(30.0), 1.0);
+        final var nearEllipse = ellipse(0.0, 0.0, 2.0, 1.0, Math.toRadians(30.0), 1.0);
+        assertEquals(nearEllipse.getShortestDistance(inhom(1.0, 3.0)),
+                farEllipse.getShortestDistance(inhom(t + 1.0, t + 3.0)), 1e-6);
+
+        // degenerate conics are still detected at any size
+        for (final var size : sizes) {
+            final var point = inhom(2.0 * size, size);
+            final var linePair = new Conic(1.0, 0.0, -1.0, 0.0, 0.0, 0.0);
+            assertThrows(DegenerateConicException.class, () -> linePair.getShortestDistance(point));
+            // parallel lines y = +-size
+            final var parallelLines = new Conic(0.0, 0.0, 1.0, 0.0, 0.0, -size * size);
+            assertThrows(DegenerateConicException.class, () -> parallelLines.getShortestDistance(point));
+            // imaginary circle
+            final var imaginary = new Conic(1.0, 0.0, 1.0, 0.0, 0.0, size * size);
+            assertThrows(DegenerateConicException.class, () -> imaginary.getShortestDistance(point));
+            // single point at (size, size)
+            final var singlePoint = new Conic(1.0, 0.0, 1.0, -size, -size, 2.0 * size * size);
+            assertThrows(DegenerateConicException.class, () -> singlePoint.getShortestDistance(point));
+        }
+    }
+
+    @Test
+    void testClosestPointErrors() {
+        final var conic = new Conic(1.0, 0.0, 1.0, 0.0, 0.0, -1.0);
+        final var point = inhom(2.0, 0.0);
+        final var result = Point2D.create();
+
+        assertThrows(IllegalArgumentException.class, () -> conic.getClosestPoint(point, -1.0));
+        assertThrows(IllegalArgumentException.class, () -> conic.getShortestDistance(point, -1.0));
+        assertThrows(IllegalArgumentException.class, () -> conic.closestPoint(point, result, -1.0));
+
+        final var infinite = Point2D.create(CoordinatesType.HOMOGENEOUS_COORDINATES, new double[]{1.0, 0.0, 0.0});
+        assertThrows(IllegalArgumentException.class, () -> conic.getClosestPoint(infinite));
+        assertThrows(IllegalArgumentException.class, () -> conic.getShortestDistance(infinite));
+
+        // line pair x^2 - y^2 = 0
+        final var linePair = new Conic(1.0, 0.0, -1.0, 0.0, 0.0, 0.0);
+        assertThrows(DegenerateConicException.class, () -> linePair.getClosestPoint(point));
+        assertThrows(DegenerateConicException.class, () -> linePair.getShortestDistance(point));
+
+        // single point x^2 + y^2 = 0
+        final var singlePoint = new Conic(1.0, 0.0, 1.0, 0.0, 0.0, 0.0);
+        assertThrows(DegenerateConicException.class, () -> singlePoint.getClosestPoint(point));
+
+        // double line x^2 = 0
+        final var doubleLine = new Conic(1.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+        assertThrows(DegenerateConicException.class, () -> doubleLine.getClosestPoint(point));
+
+        // zero conic
+        final var zero = new Conic();
+        assertThrows(DegenerateConicException.class, () -> zero.getClosestPoint(point));
+
+        // imaginary ellipse x^2 + y^2 + 1 = 0
+        final var imaginary = new Conic(1.0, 0.0, 1.0, 0.0, 0.0, 1.0);
+        assertThrows(DegenerateConicException.class, () -> imaginary.getClosestPoint(point));
+        assertThrows(DegenerateConicException.class, () -> imaginary.getShortestDistance(point));
+    }
+
+    private static Point2D inhom(final double x, final double y) {
+        return Point2D.create(CoordinatesType.INHOMOGENEOUS_COORDINATES, new double[]{x, y});
+    }
+
+    private static Conic ellipse(
+            final double cx, final double cy, final double ra, final double rb, final double theta,
+            final double scale) {
+        final var cos = Math.cos(theta);
+        final var sin = Math.sin(theta);
+        final var ia = 1.0 / (ra * ra);
+        final var ib = 1.0 / (rb * rb);
+        final var a00 = cos * cos * ia + sin * sin * ib;
+        final var a01 = cos * sin * (ia - ib);
+        final var a11 = sin * sin * ia + cos * cos * ib;
+        final var g0 = -(a00 * cx + a01 * cy);
+        final var g1 = -(a01 * cx + a11 * cy);
+        final var f = cx * (a00 * cx + a01 * cy) + cy * (a01 * cx + a11 * cy) - 1.0;
+        return new Conic(scale * a00, scale * a01, scale * a11, scale * g0, scale * g1, scale * f);
+    }
+
+    private static double bruteForceEllipse(
+            final double cx, final double cy, final double ra, final double rb, final double theta,
+            final double px, final double py) {
+        final var cos = Math.cos(theta);
+        final var sin = Math.sin(theta);
+        final var n = 200000;
+        var best = Double.MAX_VALUE;
+        for (var i = 0; i < n; i++) {
+            final var t = 2.0 * Math.PI * i / n;
+            final var ex = ra * Math.cos(t);
+            final var ey = rb * Math.sin(t);
+            final var x = cx + cos * ex - sin * ey;
+            final var y = cy + sin * ex + cos * ey;
+            best = Math.min(best, Math.hypot(x - px, y - py));
+        }
+        return best;
+    }
+
+    private static double bruteForceHyperbola(final double px, final double py) {
+        var best = Double.MAX_VALUE;
+        for (var i = 1; i <= 200000; i++) {
+            final var x = i * 1e-3;
+            best = Math.min(best, Math.hypot(x - px, 1.0 / x - py));
+            best = Math.min(best, Math.hypot(-x - px, -1.0 / x - py));
+        }
+        return best;
+    }
 }
