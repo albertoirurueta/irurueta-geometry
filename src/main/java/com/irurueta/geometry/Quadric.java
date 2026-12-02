@@ -702,6 +702,5 @@ public class Quadric extends BaseQuadric implements Serializable {
         return result;
     }
 
-    // Not supported yet: shortest distance of a point to a quadric and closest point to a quadric
-    // (https://github.com/albertoirurueta/irurueta-geometry/issues/42).
+    // Not supported yet: shortest distance of a point to a quadric and closest point to a quadric (GitHub issue #42).
 }
