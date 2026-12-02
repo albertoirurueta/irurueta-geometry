@@ -19,6 +19,7 @@ import com.irurueta.algebra.AlgebraException;
 import com.irurueta.algebra.Complex;
 import com.irurueta.algebra.Matrix;
 import com.irurueta.algebra.SingularValueDecomposer;
+import com.irurueta.algebra.Utils;
 import com.irurueta.algebra.WrongSizeException;
 import com.irurueta.numerical.NumericalException;
 import com.irurueta.numerical.roots.LaguerrePolynomialRootsEstimator;
@@ -268,7 +269,7 @@ public class Conic extends BaseConic implements Serializable {
 
         final var conicMatrix = asMatrix();
         try {
-            final var invMatrix = com.irurueta.algebra.Utils.inverse(conicMatrix);
+            final var invMatrix = Utils.inverse(conicMatrix);
 
             // ensure that resulting matrix after inversion is symmetric
             // by computing the mean of off-diagonal elements
@@ -412,7 +413,7 @@ public class Conic extends BaseConic implements Serializable {
 
             for (var j = 0; j < 5; j++) {
                 m.getSubmatrixAsArray(j, 0, j, 5, row);
-                rowNorm = com.irurueta.algebra.Utils.normF(row);
+                rowNorm = Utils.normF(row);
                 for (var i = 0; i < 6; i++) {
                     m.setElementAt(j, i, m.getElementAt(j, i) / rowNorm);
                 }
@@ -509,6 +510,7 @@ public class Conic extends BaseConic implements Serializable {
      *                                 on real points, or the line is contained in this conic (which
      *                                 is then degenerate), so that the intersection is not a set of
      *                                 up to two points.
+     * @throws NullPointerException    if provided line is null.
      */
     public Point2D[] getIntersections(final Line2D line) throws NoIntersectionException {
         return getIntersections(line, DEFAULT_LOCUS_THRESHOLD);
@@ -534,6 +536,7 @@ public class Conic extends BaseConic implements Serializable {
      *                                  is then degenerate), so that the intersection is not a set of
      *                                  up to two points.
      * @throws IllegalArgumentException if provided threshold is negative.
+     * @throws NullPointerException     if provided line is null.
      */
     public Point2D[] getIntersections(final Line2D line, final double threshold) throws NoIntersectionException {
         final var result1 = new HomogeneousPoint2D();
@@ -571,11 +574,14 @@ public class Conic extends BaseConic implements Serializable {
      *     <li>negative: the roots are complex, so the line does not meet the
      *     conic on real points and a {@link NoIntersectionException} is
      *     thrown.</li>
-     *     <li>the three coefficients of the quadratic are zero up to provided
-     *     threshold: the line is contained in the conic, which is then a
-     *     degenerate conic that contains the whole line, so the intersection
-     *     is not a set of up to two points and a
-     *     {@link NoIntersectionException} is thrown.</li>
+     *     <li>zero up to provided threshold, and additionally the trace of the
+     *     quadratic's matrix ({@code S(p1, p1) + S(p2, p2)}) is also zero up to
+     *     the same threshold: the quadratic is identically zero, so the whole
+     *     line is contained in this conic, which is then degenerate. The
+     *     intersection is not a set of up to two points, so a
+     *     {@link NoIntersectionException} is thrown. This is checked only once
+     *     the discriminant itself is already within the tangency threshold, so
+     *     it can never override a robustly secant or tangent classification.</li>
      * </ul>
      * Because the line is parametrized in homogeneous coordinates, points at
      * infinity (e.g. a line parallel to the axis of a parabola or to an
@@ -608,13 +614,21 @@ public class Conic extends BaseConic implements Serializable {
      * secant line).
      * @throws NoIntersectionException  if the line does not intersect this conic
      *                                  on real points, or the line is contained in this conic.
-     * @throws IllegalArgumentException if provided threshold is negative.
+     * @throws IllegalArgumentException if provided threshold is negative, or if
+     *                                  {@code result1} and {@code result2} are the same instance (aliasing
+     *                                  them would silently lose the first intersection point when the line
+     *                                  is secant).
+     * @throws NullPointerException     if provided line is null.
      */
+    @SuppressWarnings("PMD.CompareObjectsWithEquals")
     public int intersections(
             final Line2D line, final Point2D result1, final Point2D result2, final double threshold)
             throws NoIntersectionException {
         if (threshold < MIN_THRESHOLD) {
             throw new IllegalArgumentException();
+        }
+        if (result1 == result2) {
+            throw new IllegalArgumentException("result1 and result2 must be distinct instances");
         }
 
         final var points = computeLineIntersections(line, threshold);
@@ -1345,87 +1359,95 @@ public class Conic extends BaseConic implements Serializable {
      */
     private double[][] computeLineIntersections(final Line2D line, final double threshold)
             throws NoIntersectionException {
-        // line parameters, scaled to unit norm on local variables
-        final var lineNorm = Math.sqrt(line.getA() * line.getA() + line.getB() * line.getB()
-                + line.getC() * line.getC());
-        if (lineNorm <= 0.0 || !Double.isFinite(lineNorm)) {
-            throw new NoIntersectionException("Line parameters are not valid");
-        }
-        final var la = line.getA() / lineNorm;
-        final var lb = line.getB() / lineNorm;
-        final var lc = line.getC() / lineNorm;
-
-        // conic scaled to unit Frobenius norm (only used to assess thresholds)
-        final var params = new double[]{getA(), getB(), getC(), getD(), getE(), getF()};
-        final var conicNorm = Math.sqrt(params[0] * params[0] + params[2] * params[2] + params[5] * params[5]
-                + 2.0 * (params[1] * params[1] + params[3] * params[3] + params[4] * params[4]));
-        if (conicNorm <= 0.0 || !Double.isFinite(conicNorm)) {
-            throw new NoIntersectionException("Conic parameters are not valid");
-        }
-
-        // orthonormal basis p1, p2 of the null-space of the line: p1 is the
-        // normalized cross product of the line and the coordinate axis that is
-        // less aligned with it, p2 is the cross product of the line and p1
-        final double[] p1;
-        final var absA = Math.abs(la);
-        final var absB = Math.abs(lb);
-        final var absC = Math.abs(lc);
-        if (absA <= absB && absA <= absC) {
-            // l x (1, 0, 0) = (0, lc, -lb)
-            p1 = new double[]{0.0, lc, -lb};
-        } else if (absB <= absC) {
-            // l x (0, 1, 0) = (-lc, 0, la)
-            p1 = new double[]{-lc, 0.0, la};
-        } else {
-            // l x (0, 0, 1) = (lb, -la, 0)
-            p1 = new double[]{lb, -la, 0.0};
-        }
-        final var p1Norm = Math.sqrt(p1[0] * p1[0] + p1[1] * p1[1] + p1[2] * p1[2]);
-        p1[0] /= p1Norm;
-        p1[1] /= p1Norm;
-        p1[2] /= p1Norm;
-
-        final var p2 = new double[]{
-            lb * p1[2] - lc * p1[1],
-            lc * p1[0] - la * p1[2],
-            la * p1[1] - lb * p1[0]
-        };
-
-        // coefficients of the homogeneous quadratic s^2 * s11 + 2 * s * t * s12 + t^2 * s22 = 0,
-        // where sij = pi' * C * pj / conicNorm. Because pi are unit vectors, |sij| <= 1
-        final var s11 = bilinear(params, p1, p1) / conicNorm;
-        final var s12 = bilinear(params, p1, p2) / conicNorm;
-        final var s22 = bilinear(params, p2, p2) / conicNorm;
-
-        final var scale = Math.max(Math.abs(s11), Math.max(Math.abs(s12), Math.abs(s22)));
-        if (scale <= threshold || Double.isNaN(scale)) {
-            // all the points of the line belong to the conic
-            throw new NoIntersectionException("Line is contained in the conic");
-        }
-
-        final var discriminant = s12 * s12 - s11 * s22;
-        final var tolerance = threshold * scale * scale;
-        if (discriminant < -tolerance) {
-            // complex roots: the line does not meet the conic
-            throw new NoIntersectionException("Line does not intersect the conic");
-        }
-
-        if (discriminant <= tolerance) {
-            // double root (tangent line). Roots are (s, t) = (-s12, s11) or (-s22, s12)
-            // choose the better conditioned one
-            if (Math.abs(s11) >= Math.abs(s22)) {
-                return new double[][]{toPoint(p1, p2, -s12, s11)};
-            } else {
-                return new double[][]{toPoint(p1, p2, -s22, s12)};
+        try {
+            // line normalized on a clone (reusing Line2D's own normalize(), including its
+            // precision guard), so provided line is not modified
+            final var normalizedLine = new Line2D(line.getA(), line.getB(), line.getC());
+            normalizedLine.normalize();
+            if (!normalizedLine.isNormalized()) {
+                throw new NoIntersectionException("Line parameters are not valid");
             }
-        }
+            final var l = new double[]{normalizedLine.getA(), normalizedLine.getB(), normalizedLine.getC()};
 
-        // two distinct real roots. Numerically stable solution that avoids
-        // cancellation: w has the same sign as s12 and roots are
-        // (s, t) = (-w, s11) and (-s22, w)
-        final var sqrtDiscriminant = Math.sqrt(discriminant);
-        final var w = s12 >= 0.0 ? s12 + sqrtDiscriminant : s12 - sqrtDiscriminant;
-        return new double[][]{toPoint(p1, p2, -w, s11), toPoint(p1, p2, -s22, w)};
+            // conic scaled to unit Frobenius norm (only used to assess thresholds); asMatrix()
+            // builds a new matrix, so this conic is not modified either
+            final var conicNorm = Utils.normF(asMatrix());
+            if (conicNorm <= 0.0 || !Double.isFinite(conicNorm)) {
+                throw new NoIntersectionException("Conic parameters are not valid");
+            }
+            final var params = new double[]{getA(), getB(), getC(), getD(), getE(), getF()};
+
+            // orthonormal basis p1, p2 of the null-space of the line: p1 is the normalized
+            // cross product of the line and the coordinate axis that is less aligned with it
+            // (for numerical conditioning), p2 is the cross product of the line and p1
+            final double[] axis;
+            final var absA = Math.abs(l[0]);
+            final var absB = Math.abs(l[1]);
+            final var absC = Math.abs(l[2]);
+            if (absA <= absB && absA <= absC) {
+                axis = new double[]{1.0, 0.0, 0.0};
+            } else if (absB <= absC) {
+                axis = new double[]{0.0, 1.0, 0.0};
+            } else {
+                axis = new double[]{0.0, 0.0, 1.0};
+            }
+
+            final var p1 = Utils.crossProduct(l, axis);
+            final var p1Norm = Utils.normF(p1);
+            p1[0] /= p1Norm;
+            p1[1] /= p1Norm;
+            p1[2] /= p1Norm;
+            final var p2 = Utils.crossProduct(l, p1);
+
+            // coefficients of the homogeneous quadratic s^2 * s11 + 2 * s * t * s12 + t^2 * s22 = 0,
+            // where sij = pi' * C * pj / conicNorm. Because pi are unit vectors, |sij| <= 1
+            final var s11 = bilinear(params, p1, p1) / conicNorm;
+            final var s12 = bilinear(params, p1, p2) / conicNorm;
+            final var s22 = bilinear(params, p2, p2) / conicNorm;
+
+            final var scale = Math.max(Math.abs(s11), Math.max(Math.abs(s12), Math.abs(s22)));
+            final var discriminant = s12 * s12 - s11 * s22;
+            if (Double.isNaN(discriminant)) {
+                throw new NoIntersectionException("Line or conic parameters are not valid");
+            }
+            final var tolerance = threshold * scale * scale;
+            if (discriminant < -tolerance) {
+                // complex roots: the line does not meet the conic
+                throw new NoIntersectionException("Line does not intersect the conic");
+            }
+
+            if (discriminant <= tolerance) {
+                // the quadratic restricted to the line is singular (rank <= 1). This branch is
+                // only reached once the discriminant itself is within tolerance, so it can never
+                // override a robustly secant classification regardless of how small s11, s12 or
+                // s22 individually are. Within it, distinguish a genuine tangency (rank 1, one
+                // nonzero eigenvalue) from the line being contained in a degenerate conic (rank 0,
+                // i.e. s11, s12 and s22 all zero): that happens exactly when the trace s11 + s22
+                // (the surviving eigenvalue once the other one vanishes with the discriminant) is
+                // also zero up to the same threshold.
+                final var trace = s11 + s22;
+                if (Math.abs(trace) <= threshold) {
+                    throw new NoIntersectionException("Line is contained in the conic");
+                }
+                // double root (tangent line). Roots are (s, t) = (-s12, s11) or (-s22, s12);
+                // choose the better conditioned one
+                if (Math.abs(s11) >= Math.abs(s22)) {
+                    return new double[][]{toPoint(p1, p2, -s12, s11)};
+                } else {
+                    return new double[][]{toPoint(p1, p2, -s22, s12)};
+                }
+            }
+
+            // two distinct real roots. Numerically stable solution that avoids
+            // cancellation: w has the same sign as s12 and roots are
+            // (s, t) = (-w, s11) and (-s22, w)
+            final var sqrtDiscriminant = Math.sqrt(discriminant);
+            final var w = s12 >= 0.0 ? s12 + sqrtDiscriminant : s12 - sqrtDiscriminant;
+            return new double[][]{toPoint(p1, p2, -w, s11), toPoint(p1, p2, -s22, w)};
+        } catch (final AlgebraException e) {
+            // line or conic parameters are numerically unstable
+            throw new NoIntersectionException(e);
+        }
     }
 
     /**

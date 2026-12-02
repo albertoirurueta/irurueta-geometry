@@ -1962,6 +1962,36 @@ class ConicTest {
     }
 
     @Test
+    void testIntersectionsAliasedResultsThrows() {
+        // a secant line, so without the aliasing guard the first point would be silently
+        // overwritten by the second when result1 and result2 are the same instance
+        final var conic = new Conic(1.0, 0.0, 1.0, 0.0, 0.0, -1.0);
+        final var line = new Line2D(0.0, 1.0, 0.0);
+        final var result = new HomogeneousPoint2D();
+
+        assertThrows(IllegalArgumentException.class,
+                () -> conic.intersections(line, result, result, BaseConic.DEFAULT_LOCUS_THRESHOLD));
+    }
+
+    @Test
+    void testIntersectionsSmallScaleRobustlySecantLine() throws NoIntersectionException {
+        // non-degenerate conic (det(C) != 0) and line for which s11, s12 and s22 (the normalized
+        // coefficients of the quadratic restricted to the line) are all individually small
+        // (scale on the order of 1e-4), yet the discriminant is robustly positive relative to
+        // that scale (discriminant / scale^2 is on the order of 1, far from the tangency
+        // boundary): the line must be classified as secant regardless of threshold, never as
+        // "contained in the conic"
+        final var conic = new Conic(0.97148058, 1.08681696, -0.46350177, -1.20004696, -0.77587515, 1.29421231);
+        final var line = new Line2D(-0.53690877, -1.30525107, 0.90117393);
+
+        for (final var threshold : new double[]{BaseConic.DEFAULT_LOCUS_THRESHOLD, 1e-6, 1e-3}) {
+            final var points = conic.getIntersections(line, threshold);
+            assertEquals(2, points.length);
+            assertLocus(conic, line, points, 1e-6);
+        }
+    }
+
+    @Test
     void testIntersectionsDegenerateConics() throws NoIntersectionException {
         // pair of lines x * y = 0, singular point at the origin
         final var linePair = new Conic(0.0, 0.5, 0.0, 0.0, 0.0, 0.0);

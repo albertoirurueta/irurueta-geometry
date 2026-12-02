@@ -33,6 +33,7 @@ com.irurueta.geometry.Circle,com.irurueta.geometry.Ellipse
 com.irurueta.geometry.Conic,com.irurueta.geometry.DualConic
 com.irurueta.geometry.Conic,com.irurueta.geometry.DualConic,com.irurueta.geometry.Ellipse
 com.irurueta.geometry.Conic,com.irurueta.geometry.Ellipse
+com.irurueta.geometry.DualConic,com.irurueta.geometry.Ellipse
 com.irurueta.geometry.DualQuadric,com.irurueta.geometry.Quadric
 com.irurueta.geometry.Ellipse
 com.irurueta.geometry.EuclideanTransformation2D,com.irurueta.geometry.EuclideanTransformation3D
