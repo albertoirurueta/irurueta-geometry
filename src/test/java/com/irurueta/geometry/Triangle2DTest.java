@@ -800,4 +800,248 @@ class Triangle2DTest {
         assertEquals(triangle1.getVertex2(), triangle2.getVertex2());
         assertEquals(triangle1.getVertex3(), triangle2.getVertex3());
     }
+
+    @Test
+    void testCircumscribedCircleRightTriangle() throws ColinearPointsException {
+        final var triangle = new Triangle2D(
+                new InhomogeneousPoint2D(0.0, 0.0), new InhomogeneousPoint2D(4.0, 0.0),
+                new InhomogeneousPoint2D(0.0, 3.0));
+
+        final var circle = triangle.getCircumscribedCircle();
+
+        assertEquals(2.0, circle.getCenter().getInhomX(), ABSOLUTE_ERROR);
+        assertEquals(1.5, circle.getCenter().getInhomY(), ABSOLUTE_ERROR);
+        assertEquals(2.5, circle.getRadius(), ABSOLUTE_ERROR);
+    }
+
+    @Test
+    void testCircumscribedCircleEquilateral() throws ColinearPointsException {
+        final var h = Math.sqrt(3.0) / 2.0;
+        final var triangle = new Triangle2D(
+                new InhomogeneousPoint2D(0.0, 0.0), new InhomogeneousPoint2D(1.0, 0.0),
+                new InhomogeneousPoint2D(0.5, h));
+
+        final var circle = Triangle2D.circumscribedCircle(triangle);
+
+        assertEquals(0.5, circle.getCenter().getInhomX(), ABSOLUTE_ERROR);
+        assertEquals(h / 3.0, circle.getCenter().getInhomY(), ABSOLUTE_ERROR);
+        assertEquals(1.0 / Math.sqrt(3.0), circle.getRadius(), ABSOLUTE_ERROR);
+    }
+
+    @Test
+    void testCircumscribedCircleRandom() throws ColinearPointsException {
+        final var randomizer = new UniformRandomizer();
+        for (var i = 0; i < TIMES; i++) {
+            final var triangle = randomTriangle(randomizer);
+            final var v1 = triangle.getVertex1();
+            final var v2 = triangle.getVertex2();
+            final var v3 = triangle.getVertex3();
+            final var v1Copy = new InhomogeneousPoint2D(v1);
+            final var v2Copy = new InhomogeneousPoint2D(v2);
+            final var v3Copy = new InhomogeneousPoint2D(v3);
+
+            final var circle = triangle.getCircumscribedCircle();
+
+            // tolerance relative to the radius, since thin triangles may have very large circumcircles
+            final var locusError = ABSOLUTE_ERROR * Math.max(1.0, circle.getRadius());
+            assertTrue(circle.isLocus(v1, locusError));
+            assertTrue(circle.isLocus(v2, locusError));
+            assertTrue(circle.isLocus(v3, locusError));
+
+            final var expected = new Circle(
+                    new InhomogeneousPoint2D(v1Copy), new InhomogeneousPoint2D(v2Copy),
+                    new InhomogeneousPoint2D(v3Copy));
+            assertEquals(expected.getRadius(), circle.getRadius(), ABSOLUTE_ERROR * circle.getRadius());
+            assertEquals(expected.getCenter().getInhomX(), circle.getCenter().getInhomX(),
+                    ABSOLUTE_ERROR * circle.getRadius());
+            assertEquals(expected.getCenter().getInhomY(), circle.getCenter().getInhomY(),
+                    ABSOLUTE_ERROR * circle.getRadius());
+
+            // variants agree
+            final var result = new Circle();
+            triangle.circumscribedCircle(result);
+            final var result2 = new Circle();
+            Triangle2D.circumscribedCircle(triangle, result2);
+            final var result3 = new Circle();
+            Triangle2D.circumscribedCircle(v1, v2, v3, result3, 1e-6);
+            final var result4 = new Circle();
+            triangle.circumscribedCircle(result4, 1e-6);
+            final var result5 = Triangle2D.circumscribedCircle(v1, v2, v3);
+            final var result6 = triangle.getCircumscribedCircle(1e-6);
+            final var result7 = new Circle();
+            Triangle2D.circumscribedCircle(triangle, result7, 1e-6);
+            for (final var other : new Circle[]{result, result2, result3, result4, result5, result6, result7}) {
+                assertEquals(circle.getRadius(), other.getRadius(), 0.0);
+                assertEquals(circle.getCenter(), other.getCenter());
+            }
+
+            // vertices unchanged
+            assertEquals(v1Copy, v1);
+            assertEquals(v2Copy, v2);
+            assertEquals(v3Copy, v3);
+        }
+    }
+
+    @Test
+    void testInscribedCircleRightTriangle() throws ColinearPointsException {
+        final var triangle = new Triangle2D(
+                new InhomogeneousPoint2D(0.0, 0.0), new InhomogeneousPoint2D(4.0, 0.0),
+                new InhomogeneousPoint2D(0.0, 3.0));
+
+        final var circle = triangle.getInscribedCircle();
+
+        assertEquals(1.0, circle.getCenter().getInhomX(), ABSOLUTE_ERROR);
+        assertEquals(1.0, circle.getCenter().getInhomY(), ABSOLUTE_ERROR);
+        assertEquals(1.0, circle.getRadius(), ABSOLUTE_ERROR);
+    }
+
+    @Test
+    void testInscribedCircleRandom() throws ColinearPointsException {
+        final var randomizer = new UniformRandomizer();
+        for (var i = 0; i < TIMES; i++) {
+            final var triangle = randomTriangle(randomizer);
+            final var v1 = triangle.getVertex1();
+            final var v2 = triangle.getVertex2();
+            final var v3 = triangle.getVertex3();
+            final var v1Copy = new InhomogeneousPoint2D(v1);
+            final var v2Copy = new InhomogeneousPoint2D(v2);
+            final var v3Copy = new InhomogeneousPoint2D(v3);
+
+            final var circle = triangle.getInscribedCircle();
+            final var center = circle.getCenter();
+            final var radius = circle.getRadius();
+
+            assertEquals(triangle.getArea() / (triangle.getPerimeter() / 2.0), radius, ABSOLUTE_ERROR);
+            assertTrue(triangle.isInside(center));
+            assertEquals(radius, distanceToLine(center, v1, v2), ABSOLUTE_ERROR);
+            assertEquals(radius, distanceToLine(center, v2, v3), ABSOLUTE_ERROR);
+            assertEquals(radius, distanceToLine(center, v3, v1), ABSOLUTE_ERROR);
+
+            // variants agree
+            final var result = new Circle();
+            triangle.inscribedCircle(result);
+            final var result2 = new Circle();
+            Triangle2D.inscribedCircle(triangle, result2);
+            final var result3 = new Circle();
+            Triangle2D.inscribedCircle(v1, v2, v3, result3, 1e-6);
+            final var result4 = new Circle();
+            triangle.inscribedCircle(result4, 1e-6);
+            final var result5 = Triangle2D.inscribedCircle(v1, v2, v3);
+            final var result6 = triangle.getInscribedCircle(1e-6);
+            final var result7 = new Circle();
+            Triangle2D.inscribedCircle(triangle, result7, 1e-6);
+            final var result8 = Triangle2D.inscribedCircle(triangle);
+            for (final var other : new Circle[]{result, result2, result3, result4, result5, result6, result7,
+                    result8}) {
+                assertEquals(radius, other.getRadius(), 0.0);
+                assertEquals(center, other.getCenter());
+            }
+
+            assertEquals(v1Copy, v1);
+            assertEquals(v2Copy, v2);
+            assertEquals(v3Copy, v3);
+        }
+    }
+
+    @Test
+    void testCircleErrors() {
+        final var colinear = new Triangle2D(
+                new InhomogeneousPoint2D(0.0, 0.0), new InhomogeneousPoint2D(1.0, 1.0),
+                new InhomogeneousPoint2D(2.0, 2.0));
+        final var coincident = new Triangle2D(
+                new InhomogeneousPoint2D(1.0, 1.0), new InhomogeneousPoint2D(1.0, 1.0),
+                new InhomogeneousPoint2D(1.0, 1.0));
+        final var valid = new Triangle2D(
+                new InhomogeneousPoint2D(0.0, 0.0), new InhomogeneousPoint2D(4.0, 0.0),
+                new InhomogeneousPoint2D(0.0, 3.0));
+        final var result = new Circle();
+
+        for (final var triangle : new Triangle2D[]{colinear, coincident}) {
+            assertThrows(ColinearPointsException.class, triangle::getCircumscribedCircle);
+            assertThrows(ColinearPointsException.class, triangle::getInscribedCircle);
+            assertThrows(ColinearPointsException.class, () -> triangle.circumscribedCircle(result));
+            assertThrows(ColinearPointsException.class, () -> triangle.inscribedCircle(result));
+            assertThrows(ColinearPointsException.class, () -> Triangle2D.circumscribedCircle(triangle));
+            assertThrows(ColinearPointsException.class, () -> Triangle2D.inscribedCircle(triangle));
+        }
+
+        assertThrows(IllegalArgumentException.class, () -> valid.getCircumscribedCircle(-1.0));
+        assertThrows(IllegalArgumentException.class, () -> valid.getInscribedCircle(-1.0));
+        assertThrows(IllegalArgumentException.class, () -> valid.circumscribedCircle(result, -1.0));
+        assertThrows(IllegalArgumentException.class, () -> valid.inscribedCircle(result, -1.0));
+
+        // a large threshold makes a valid triangle be considered degenerate
+        assertThrows(ColinearPointsException.class, () -> valid.getCircumscribedCircle(10.0));
+        assertThrows(ColinearPointsException.class, () -> valid.getInscribedCircle(10.0));
+
+        assertEquals(new InhomogeneousPoint2D(0.0, 0.0), valid.getVertex1());
+        assertEquals(new InhomogeneousPoint2D(4.0, 0.0), valid.getVertex2());
+        assertEquals(new InhomogeneousPoint2D(0.0, 3.0), valid.getVertex3());
+    }
+
+    @Test
+    void testCircleNonFiniteVertices() {
+        final var atInfinity = new Triangle2D(
+                new HomogeneousPoint2D(1.0, 0.0, 0.0), new InhomogeneousPoint2D(4.0, 0.0),
+                new InhomogeneousPoint2D(0.0, 3.0));
+        final var atInfinityXY = new Triangle2D(
+                new InhomogeneousPoint2D(0.0, 0.0), new HomogeneousPoint2D(1.0, 1.0, 0.0),
+                new InhomogeneousPoint2D(0.0, 3.0));
+        final var withNaN = new Triangle2D(
+                new InhomogeneousPoint2D(Double.NaN, 0.0), new InhomogeneousPoint2D(4.0, 0.0),
+                new InhomogeneousPoint2D(0.0, 3.0));
+
+        for (final var triangle : new Triangle2D[]{atInfinity, atInfinityXY, withNaN}) {
+            assertThrows(ColinearPointsException.class, triangle::getCircumscribedCircle);
+            assertThrows(ColinearPointsException.class, triangle::getInscribedCircle);
+            assertThrows(ColinearPointsException.class, () -> triangle.getCircumscribedCircle(0.0));
+            assertThrows(ColinearPointsException.class, () -> triangle.getInscribedCircle(0.0));
+        }
+    }
+
+    @Test
+    void testCircleSmallTriangleThreshold() throws ColinearPointsException {
+        // area is 5e-11, below the default threshold, which is an absolute area
+        final var small = new Triangle2D(
+                new InhomogeneousPoint2D(0.0, 0.0), new InhomogeneousPoint2D(1e-5, 0.0),
+                new InhomogeneousPoint2D(0.0, 1e-5));
+
+        assertThrows(ColinearPointsException.class, small::getCircumscribedCircle);
+        assertThrows(ColinearPointsException.class, small::getInscribedCircle);
+
+        // a smaller threshold must be provided for very small triangles
+        final var circumcircle = small.getCircumscribedCircle(0.0);
+        assertEquals(0.5e-5, circumcircle.getCenter().getInhomX(), 1e-18);
+        assertEquals(0.5e-5, circumcircle.getCenter().getInhomY(), 1e-18);
+        assertEquals(Math.sqrt(2.0) * 0.5e-5, circumcircle.getRadius(), 1e-18);
+
+        final var incircle = small.getInscribedCircle(0.0);
+        final var expectedRadius = 1e-5 / (2.0 + Math.sqrt(2.0));
+        assertEquals(expectedRadius, incircle.getCenter().getInhomX(), 1e-18);
+        assertEquals(expectedRadius, incircle.getCenter().getInhomY(), 1e-18);
+        assertEquals(expectedRadius, incircle.getRadius(), 1e-18);
+    }
+
+    private static Triangle2D randomTriangle(final UniformRandomizer randomizer) {
+        while (true) {
+            final var triangle = new Triangle2D(
+                    new InhomogeneousPoint2D(randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                            randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE)),
+                    new InhomogeneousPoint2D(randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                            randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE)),
+                    new InhomogeneousPoint2D(randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                            randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE)));
+            // avoid nearly degenerate (very thin) triangles to keep numerical errors small
+            if (triangle.getArea() > 100.0) {
+                return triangle;
+            }
+        }
+    }
+
+    private static double distanceToLine(final Point2D p, final Point2D a, final Point2D b) {
+        final var dx = b.getInhomX() - a.getInhomX();
+        final var dy = b.getInhomY() - a.getInhomY();
+        return Math.abs(dx * (p.getInhomY() - a.getInhomY()) - dy * (p.getInhomX() - a.getInhomX()))
+                / Math.hypot(dx, dy);
+    }
 }

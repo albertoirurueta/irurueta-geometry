@@ -40,7 +40,43 @@ on the boundary.
 `Triangle3D` additionally requires the query point to lie in the triangle's own plane for `isInside`, and adds
 `toPlane()` (builds the infinite `Plane` through the 3 vertices) and `getOrientation()` (unit normal vector,
 via the cross product of two edge vectors, throwing `CoincidentPointsException` if the triangle is degenerate).
-A TODO comment in `Triangle2D` notes that the circumscribed/inscribed circle are not implemented.
+`Triangle2D` also computes its circumscribed circle (`getCircumscribedCircle` / `circumscribedCircle`, passing through
+the three vertices) and its inscribed circle (`getInscribedCircle` / `inscribedCircle`, tangent to the three sides),
+both returned as a `Circle`. The circumcenter is obtained in closed form from the vertices translated to the first one
+(xref:reference.adoc#bib-wikipedia-circumcircle[Wikipedia, "Circumcircle"];
+xref:reference.adoc#bib-mathworld-circumcircle[MathWorld, "Circumcircle"]):
+
+image::triangle-circumcircle.svg[Circumscribed circle of a triangle: the perpendicular bisectors of the sides meet at the circumcenter U, at distance R from every vertex]
+
+[stem]
+++++
+B' = v_2 - v_1,\quad C' = v_3 - v_1,\quad D' = 2\,(B'_x C'_y - B'_y C'_x)
+++++
+
+[stem]
+++++
+U'_x = \frac{C'_y \lVert B' \rVert^2 - B'_y \lVert C' \rVert^2}{D'},\quad
+U'_y = \frac{B'_x \lVert C' \rVert^2 - C'_x \lVert B' \rVert^2}{D'},\quad
+\text{center} = v_1 + U',\quad R = \lVert U' \rVert
+++++
+
+The incenter is the average of the vertices weighted by the lengths of their opposite sides, and the inradius is the
+area divided by the semiperimeter
+(xref:reference.adoc#bib-wikipedia-incircle[Wikipedia, "Incircle and excircles"];
+xref:reference.adoc#bib-mathworld-incircle[MathWorld, "Incircle"]):
+
+image::triangle-incircle.svg[Inscribed circle of a triangle: the angle bisectors meet at the incenter I, at distance r from every side, with side lengths a, b and c opposite each vertex]
+
+[stem]
+++++
+I = \frac{a\,v_1 + b\,v_2 + c\,v_3}{a + b + c},\quad r = \frac{2\,\text{area}}{a + b + c},\quad
+a = \lVert v_2 - v_3 \rVert,\ b = \lVert v_3 - v_1 \rVert,\ c = \lVert v_1 - v_2 \rVert
+++++
+
+The vertices are not modified. Degenerate (colinear or coincident) triangles, and triangles with a vertex at infinity
+or with non-finite coordinates, throw `ColinearPointsException`, using the same threshold semantics as
+`areVerticesColinear`. The threshold is an absolute area in squared coordinate units (not scale
+invariant), so very small triangles need a smaller threshold than the default `1e-9`.
 
 == Polygon2D / Polygon3D
 
@@ -76,7 +112,13 @@ smaller polygon.
 
 == References
 
-No book, paper or external URL is cited anywhere in `Triangle2D`/`3D`, `Polygon2D`/`3D`,
+The circumscribed and inscribed circles of `Triangle2D` cite their formulas in the javadoc:
+xref:reference.adoc#bib-wikipedia-circumcircle[Wikipedia, "Circumcircle"] and
+xref:reference.adoc#bib-mathworld-circumcircle[MathWorld, "Circumcircle"] for the circumcircle, and
+xref:reference.adoc#bib-wikipedia-incircle[Wikipedia, "Incircle and excircles"] and
+xref:reference.adoc#bib-mathworld-incircle[MathWorld, "Incircle"] for the incircle.
+
+Apart from those, no book, paper or external URL is cited anywhere in `Triangle2D`/`3D`, `Polygon2D`/`3D`,
 `Triangulator2D`/`3D`, or `VanGoghTriangulator2D`/`3D` -- only the informal algorithm name "Van Gogh or Ear
 Cutting algorithm" appears in the javadoc (with the source's own typos, "Trangulator"/"Vang Gogh", preserved
 for context). Ear-clipping triangulation is standard computational-geometry material; a commonly cited

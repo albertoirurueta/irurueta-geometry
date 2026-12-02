@@ -7,6 +7,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- `Triangle2D` can now compute its circumscribed and inscribed circles (`getCircumscribedCircle`,
+  `circumscribedCircle`, `getInscribedCircle`, `inscribedCircle`) as `Circle` instances (#39).
+
 ### Changed
 
 - Reworked the Checkstyle, PMD and SpotBugs configuration (`checkstyle.xml`, `pmd-ruleset.xml`,

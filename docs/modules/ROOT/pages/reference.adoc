@@ -285,6 +285,28 @@ DLT-style solve, and the camera DLT solve, respectively.
 * Wikipedia, "Ellipse", https://en.wikipedia.org/wiki/Ellipse[en.wikipedia.org/wiki/Ellipse]. Cited directly in
   `Ellipse.java` javadoc as the source of its formulas. Used by: xref:conics-quadrics.adoc[].
 
+[[bib-wikipedia-circumcircle]]
+* Wikipedia, "Circumcircle" (section "Circumcenter coordinates -- Cartesian coordinates"),
+  https://en.wikipedia.org/wiki/Circumcircle#Cartesian_coordinates_2[en.wikipedia.org/wiki/Circumcircle]. Cited
+  in `Triangle2D` javadoc as the source of the closed-form circumcenter after translating a vertex to the origin.
+  Used by: xref:triangles-polygons.adoc[].
+
+[[bib-mathworld-circumcircle]]
+* Eric W. Weisstein, "Circumcircle", _MathWorld -- A Wolfram Web Resource_,
+  https://mathworld.wolfram.com/Circumcircle.html[mathworld.wolfram.com/Circumcircle.html]. Cited in `Triangle2D`
+  javadoc. Used by: xref:triangles-polygons.adoc[].
+
+[[bib-wikipedia-incircle]]
+* Wikipedia, "Incircle and excircles" (sections "Incenter -- Cartesian coordinates" and "Radius"),
+  https://en.wikipedia.org/wiki/Incircle_and_excircles[en.wikipedia.org/wiki/Incircle_and_excircles]. Cited in
+  `Triangle2D` javadoc as the source of the side-length-weighted incenter and the inradius `r = area / s`.
+  Used by: xref:triangles-polygons.adoc[].
+
+[[bib-mathworld-incircle]]
+* Eric W. Weisstein, "Incircle", _MathWorld -- A Wolfram Web Resource_,
+  https://mathworld.wolfram.com/Incircle.html[mathworld.wolfram.com/Incircle.html]. Cited in `Triangle2D` javadoc.
+  Used by: xref:triangles-polygons.adoc[].
+
 [[bib-thomsen-ellipsoid]]
 * Knud Thomsen's ellipsoid surface-area approximation (exponent p &#8776; 1.6075, first proposed 2004), used by
   `Ellipsoid.getSurface()`. Not cited in the source; see e.g.
