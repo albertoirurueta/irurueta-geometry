@@ -44,8 +44,10 @@ via the cross product of two edge vectors, throwing `CoincidentPointsException` 
 the three vertices) and its inscribed circle (`getInscribedCircle` / `inscribedCircle`, tangent to the three sides),
 both returned as a `Circle`. The circumcenter is obtained in closed form from the vertices translated to the first one,
 and the incenter as the average of the vertices weighted by the opposite side lengths, with radius equal to twice the
-area divided by the perimeter. The vertices are not modified. Degenerate (colinear or coincident) triangles throw
-`ColinearPointsException`, using the same threshold semantics as `areVerticesColinear`.
+area divided by the perimeter. The vertices are not modified. Degenerate (colinear or coincident) triangles, and
+triangles with a vertex at infinity or with non-finite coordinates, throw `ColinearPointsException`, using the same
+threshold semantics as `areVerticesColinear`. The threshold is an absolute area in squared coordinate units (not scale
+invariant), so very small triangles need a smaller threshold than the default `1e-9`.
 
 == Polygon2D / Polygon3D
 

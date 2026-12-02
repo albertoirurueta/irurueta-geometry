@@ -842,9 +842,11 @@ class Triangle2DTest {
 
             final var circle = triangle.getCircumscribedCircle();
 
-            assertTrue(circle.isLocus(v1, ABSOLUTE_ERROR));
-            assertTrue(circle.isLocus(v2, ABSOLUTE_ERROR));
-            assertTrue(circle.isLocus(v3, ABSOLUTE_ERROR));
+            // tolerance relative to the radius, since thin triangles may have very large circumcircles
+            final var locusError = ABSOLUTE_ERROR * Math.max(1.0, circle.getRadius());
+            assertTrue(circle.isLocus(v1, locusError));
+            assertTrue(circle.isLocus(v2, locusError));
+            assertTrue(circle.isLocus(v3, locusError));
 
             final var expected = new Circle(
                     new InhomogeneousPoint2D(v1Copy), new InhomogeneousPoint2D(v2Copy),
@@ -975,6 +977,49 @@ class Triangle2DTest {
         assertEquals(new InhomogeneousPoint2D(0.0, 0.0), valid.getVertex1());
         assertEquals(new InhomogeneousPoint2D(4.0, 0.0), valid.getVertex2());
         assertEquals(new InhomogeneousPoint2D(0.0, 3.0), valid.getVertex3());
+    }
+
+    @Test
+    void testCircleNonFiniteVertices() {
+        final var atInfinity = new Triangle2D(
+                new HomogeneousPoint2D(1.0, 0.0, 0.0), new InhomogeneousPoint2D(4.0, 0.0),
+                new InhomogeneousPoint2D(0.0, 3.0));
+        final var atInfinityXY = new Triangle2D(
+                new InhomogeneousPoint2D(0.0, 0.0), new HomogeneousPoint2D(1.0, 1.0, 0.0),
+                new InhomogeneousPoint2D(0.0, 3.0));
+        final var withNaN = new Triangle2D(
+                new InhomogeneousPoint2D(Double.NaN, 0.0), new InhomogeneousPoint2D(4.0, 0.0),
+                new InhomogeneousPoint2D(0.0, 3.0));
+
+        for (final var triangle : new Triangle2D[]{atInfinity, atInfinityXY, withNaN}) {
+            assertThrows(ColinearPointsException.class, triangle::getCircumscribedCircle);
+            assertThrows(ColinearPointsException.class, triangle::getInscribedCircle);
+            assertThrows(ColinearPointsException.class, () -> triangle.getCircumscribedCircle(0.0));
+            assertThrows(ColinearPointsException.class, () -> triangle.getInscribedCircle(0.0));
+        }
+    }
+
+    @Test
+    void testCircleSmallTriangleThreshold() throws ColinearPointsException {
+        // area is 5e-11, below the default threshold, which is an absolute area
+        final var small = new Triangle2D(
+                new InhomogeneousPoint2D(0.0, 0.0), new InhomogeneousPoint2D(1e-5, 0.0),
+                new InhomogeneousPoint2D(0.0, 1e-5));
+
+        assertThrows(ColinearPointsException.class, small::getCircumscribedCircle);
+        assertThrows(ColinearPointsException.class, small::getInscribedCircle);
+
+        // a smaller threshold must be provided for very small triangles
+        final var circumcircle = small.getCircumscribedCircle(0.0);
+        assertEquals(0.5e-5, circumcircle.getCenter().getInhomX(), 1e-18);
+        assertEquals(0.5e-5, circumcircle.getCenter().getInhomY(), 1e-18);
+        assertEquals(Math.sqrt(2.0) * 0.5e-5, circumcircle.getRadius(), 1e-18);
+
+        final var incircle = small.getInscribedCircle(0.0);
+        final var expectedRadius = 1e-5 / (2.0 + Math.sqrt(2.0));
+        assertEquals(expectedRadius, incircle.getCenter().getInhomX(), 1e-18);
+        assertEquals(expectedRadius, incircle.getCenter().getInhomY(), 1e-18);
+        assertEquals(expectedRadius, incircle.getRadius(), 1e-18);
     }
 
     private static Triangle2D randomTriangle(final UniformRandomizer randomizer) {
