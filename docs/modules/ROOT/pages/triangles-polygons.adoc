@@ -40,7 +40,12 @@ on the boundary.
 `Triangle3D` additionally requires the query point to lie in the triangle's own plane for `isInside`, and adds
 `toPlane()` (builds the infinite `Plane` through the 3 vertices) and `getOrientation()` (unit normal vector,
 via the cross product of two edge vectors, throwing `CoincidentPointsException` if the triangle is degenerate).
-A TODO comment in `Triangle2D` notes that the circumscribed/inscribed circle are not implemented.
+`Triangle2D` also computes its circumscribed circle (`getCircumscribedCircle` / `circumscribedCircle`, passing through
+the three vertices) and its inscribed circle (`getInscribedCircle` / `inscribedCircle`, tangent to the three sides),
+both returned as a `Circle`. The circumcenter is obtained in closed form from the vertices translated to the first one,
+and the incenter as the average of the vertices weighted by the opposite side lengths, with radius equal to twice the
+area divided by the perimeter. The vertices are not modified. Degenerate (colinear or coincident) triangles throw
+`ColinearPointsException`, using the same threshold semantics as `areVerticesColinear`.
 
 == Polygon2D / Polygon3D
 

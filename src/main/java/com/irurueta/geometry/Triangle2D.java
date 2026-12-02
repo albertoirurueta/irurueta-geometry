@@ -951,5 +951,309 @@ public class Triangle2D implements Serializable {
         return areVerticesClockwise(0.0);
     }
 
-    // Not supported yet: computation of the surrounding circle and the inner circle (GitHub issue #39).
+
+    /**
+     * Computes the circumscribed circle (circumcircle, passing through the three vertices) of a triangle defined by provided vertices and stores it into provided result.
+     * Provided vertices are not modified.
+     *
+     * @param vertex1   1st vertex of a triangle.
+     * @param vertex2   2nd vertex of a triangle.
+     * @param vertex3   3rd vertex of a triangle.
+     * @param result    instance where the resulting circle will be stored.
+     * @param threshold threshold to determine whether vertices are colinear. Vertices are considered
+     *                  colinear when the area of the triangle is smaller or equal than this threshold.
+     * @throws ColinearPointsException  if vertices are coincident or colinear.
+     * @throws IllegalArgumentException if provided threshold is negative.
+     */
+    public static void circumscribedCircle(
+            final Point2D vertex1, final Point2D vertex2, final Point2D vertex3, final Circle result,
+            final double threshold) throws ColinearPointsException {
+        if (threshold < MIN_THRESHOLD) {
+            throw new IllegalArgumentException();
+        }
+        if (area(vertex1, vertex2, vertex3) <= threshold) {
+            throw new ColinearPointsException();
+        }
+        final var ax = vertex1.getInhomX();
+        final var ay = vertex1.getInhomY();
+        final var bx = vertex2.getInhomX() - ax;
+        final var by = vertex2.getInhomY() - ay;
+        final var cx = vertex3.getInhomX() - ax;
+        final var cy = vertex3.getInhomY() - ay;
+        final var bSqr = bx * bx + by * by;
+        final var cSqr = cx * cx + cy * cy;
+        final var d = 2.0 * (bx * cy - by * cx);
+        final var ux = (cy * bSqr - by * cSqr) / d;
+        final var uy = (bx * cSqr - cx * bSqr) / d;
+        result.setCenterAndRadius(new InhomogeneousPoint2D(ax + ux, ay + uy), Math.hypot(ux, uy));
+    }
+
+    /**
+     * Computes the circumscribed circle (circumcircle, passing through the three vertices) of a triangle defined by provided vertices and stores it into provided result,
+     * using the default threshold to determine whether vertices are colinear.
+     * Provided vertices are not modified.
+     *
+     * @param vertex1 1st vertex of a triangle.
+     * @param vertex2 2nd vertex of a triangle.
+     * @param vertex3 3rd vertex of a triangle.
+     * @param result  instance where the resulting circle will be stored.
+     * @throws ColinearPointsException if vertices are coincident or colinear.
+     */
+    public static void circumscribedCircle(
+            final Point2D vertex1, final Point2D vertex2, final Point2D vertex3, final Circle result)
+            throws ColinearPointsException {
+        circumscribedCircle(vertex1, vertex2, vertex3, result, DEFAULT_THRESHOLD);
+    }
+
+    /**
+     * Computes the circumscribed circle (circumcircle, passing through the three vertices) of provided triangle and stores it into provided result.
+     *
+     * @param triangle  triangle to be checked.
+     * @param result    instance where the resulting circle will be stored.
+     * @param threshold threshold to determine whether vertices are colinear.
+     * @throws ColinearPointsException  if vertices are coincident or colinear.
+     * @throws IllegalArgumentException if provided threshold is negative.
+     */
+    public static void circumscribedCircle(final Triangle2D triangle, final Circle result, final double threshold)
+            throws ColinearPointsException {
+        circumscribedCircle(triangle.getVertex1(), triangle.getVertex2(), triangle.getVertex3(), result, threshold);
+    }
+
+    /**
+     * Computes the circumscribed circle (circumcircle, passing through the three vertices) of provided triangle and stores it into provided result, using the default
+     * threshold to determine whether vertices are colinear.
+     *
+     * @param triangle triangle to be checked.
+     * @param result   instance where the resulting circle will be stored.
+     * @throws ColinearPointsException if vertices are coincident or colinear.
+     */
+    public static void circumscribedCircle(final Triangle2D triangle, final Circle result)
+            throws ColinearPointsException {
+        circumscribedCircle(triangle, result, DEFAULT_THRESHOLD);
+    }
+
+    /**
+     * Computes the circumscribed circle (circumcircle, passing through the three vertices) of a triangle defined by provided vertices.
+     *
+     * @param vertex1 1st vertex of a triangle.
+     * @param vertex2 2nd vertex of a triangle.
+     * @param vertex3 3rd vertex of a triangle.
+     * @return a new circle.
+     * @throws ColinearPointsException if vertices are coincident or colinear.
+     */
+    public static Circle circumscribedCircle(final Point2D vertex1, final Point2D vertex2, final Point2D vertex3)
+            throws ColinearPointsException {
+        final var result = new Circle();
+        circumscribedCircle(vertex1, vertex2, vertex3, result);
+        return result;
+    }
+
+    /**
+     * Computes the circumscribed circle (circumcircle, passing through the three vertices) of provided triangle.
+     *
+     * @param triangle triangle to be checked.
+     * @return a new circle.
+     * @throws ColinearPointsException if vertices are coincident or colinear.
+     */
+    public static Circle circumscribedCircle(final Triangle2D triangle) throws ColinearPointsException {
+        return circumscribedCircle(triangle.getVertex1(), triangle.getVertex2(), triangle.getVertex3());
+    }
+
+    /**
+     * Computes the circumscribed circle (circumcircle, passing through the three vertices) of this triangle and stores it into provided result.
+     *
+     * @param result    instance where the resulting circle will be stored.
+     * @param threshold threshold to determine whether vertices are colinear.
+     * @throws ColinearPointsException  if vertices are coincident or colinear.
+     * @throws IllegalArgumentException if provided threshold is negative.
+     */
+    public void circumscribedCircle(final Circle result, final double threshold) throws ColinearPointsException {
+        circumscribedCircle(vertex1, vertex2, vertex3, result, threshold);
+    }
+
+    /**
+     * Computes the circumscribed circle (circumcircle, passing through the three vertices) of this triangle and stores it into provided result, using the default
+     * threshold to determine whether vertices are colinear.
+     *
+     * @param result instance where the resulting circle will be stored.
+     * @throws ColinearPointsException if vertices are coincident or colinear.
+     */
+    public void circumscribedCircle(final Circle result) throws ColinearPointsException {
+        circumscribedCircle(result, DEFAULT_THRESHOLD);
+    }
+
+    /**
+     * Computes the circumscribed circle (circumcircle, passing through the three vertices) of this triangle.
+     *
+     * @param threshold threshold to determine whether vertices are colinear.
+     * @return a new circle.
+     * @throws ColinearPointsException  if vertices are coincident or colinear.
+     * @throws IllegalArgumentException if provided threshold is negative.
+     */
+    public Circle getCircumscribedCircle(final double threshold) throws ColinearPointsException {
+        final var result = new Circle();
+        circumscribedCircle(result, threshold);
+        return result;
+    }
+
+    /**
+     * Computes the circumscribed circle (circumcircle, passing through the three vertices) of this triangle, using the default threshold to determine whether
+     * vertices are colinear.
+     *
+     * @return a new circle.
+     * @throws ColinearPointsException if vertices are coincident or colinear.
+     */
+    public Circle getCircumscribedCircle() throws ColinearPointsException {
+        return getCircumscribedCircle(DEFAULT_THRESHOLD);
+    }
+
+    /**
+     * Computes the inscribed circle (incircle, tangent to the three sides) of a triangle defined by provided vertices and stores it into provided result.
+     * Provided vertices are not modified.
+     *
+     * @param vertex1   1st vertex of a triangle.
+     * @param vertex2   2nd vertex of a triangle.
+     * @param vertex3   3rd vertex of a triangle.
+     * @param result    instance where the resulting circle will be stored.
+     * @param threshold threshold to determine whether vertices are colinear. Vertices are considered
+     *                  colinear when the area of the triangle is smaller or equal than this threshold.
+     * @throws ColinearPointsException  if vertices are coincident or colinear.
+     * @throws IllegalArgumentException if provided threshold is negative.
+     */
+    public static void inscribedCircle(
+            final Point2D vertex1, final Point2D vertex2, final Point2D vertex3, final Circle result,
+            final double threshold) throws ColinearPointsException {
+        if (threshold < MIN_THRESHOLD) {
+            throw new IllegalArgumentException();
+        }
+        if (area(vertex1, vertex2, vertex3) <= threshold) {
+            throw new ColinearPointsException();
+        }
+        final var la = vertex2.distanceTo(vertex3);
+        final var lb = vertex3.distanceTo(vertex1);
+        final var lc = vertex1.distanceTo(vertex2);
+        final var p = la + lb + lc;
+        final var x = (la * vertex1.getInhomX() + lb * vertex2.getInhomX() + lc * vertex3.getInhomX()) / p;
+        final var y = (la * vertex1.getInhomY() + lb * vertex2.getInhomY() + lc * vertex3.getInhomY()) / p;
+        final var radius = 2.0 * area(vertex1, vertex2, vertex3) / p;
+        result.setCenterAndRadius(new InhomogeneousPoint2D(x, y), radius);
+    }
+
+    /**
+     * Computes the inscribed circle (incircle, tangent to the three sides) of a triangle defined by provided vertices and stores it into provided result,
+     * using the default threshold to determine whether vertices are colinear.
+     * Provided vertices are not modified.
+     *
+     * @param vertex1 1st vertex of a triangle.
+     * @param vertex2 2nd vertex of a triangle.
+     * @param vertex3 3rd vertex of a triangle.
+     * @param result  instance where the resulting circle will be stored.
+     * @throws ColinearPointsException if vertices are coincident or colinear.
+     */
+    public static void inscribedCircle(
+            final Point2D vertex1, final Point2D vertex2, final Point2D vertex3, final Circle result)
+            throws ColinearPointsException {
+        inscribedCircle(vertex1, vertex2, vertex3, result, DEFAULT_THRESHOLD);
+    }
+
+    /**
+     * Computes the inscribed circle (incircle, tangent to the three sides) of provided triangle and stores it into provided result.
+     *
+     * @param triangle  triangle to be checked.
+     * @param result    instance where the resulting circle will be stored.
+     * @param threshold threshold to determine whether vertices are colinear.
+     * @throws ColinearPointsException  if vertices are coincident or colinear.
+     * @throws IllegalArgumentException if provided threshold is negative.
+     */
+    public static void inscribedCircle(final Triangle2D triangle, final Circle result, final double threshold)
+            throws ColinearPointsException {
+        inscribedCircle(triangle.getVertex1(), triangle.getVertex2(), triangle.getVertex3(), result, threshold);
+    }
+
+    /**
+     * Computes the inscribed circle (incircle, tangent to the three sides) of provided triangle and stores it into provided result, using the default
+     * threshold to determine whether vertices are colinear.
+     *
+     * @param triangle triangle to be checked.
+     * @param result   instance where the resulting circle will be stored.
+     * @throws ColinearPointsException if vertices are coincident or colinear.
+     */
+    public static void inscribedCircle(final Triangle2D triangle, final Circle result) throws ColinearPointsException {
+        inscribedCircle(triangle, result, DEFAULT_THRESHOLD);
+    }
+
+    /**
+     * Computes the inscribed circle (incircle, tangent to the three sides) of a triangle defined by provided vertices.
+     *
+     * @param vertex1 1st vertex of a triangle.
+     * @param vertex2 2nd vertex of a triangle.
+     * @param vertex3 3rd vertex of a triangle.
+     * @return a new circle.
+     * @throws ColinearPointsException if vertices are coincident or colinear.
+     */
+    public static Circle inscribedCircle(final Point2D vertex1, final Point2D vertex2, final Point2D vertex3)
+            throws ColinearPointsException {
+        final var result = new Circle();
+        inscribedCircle(vertex1, vertex2, vertex3, result);
+        return result;
+    }
+
+    /**
+     * Computes the inscribed circle (incircle, tangent to the three sides) of provided triangle.
+     *
+     * @param triangle triangle to be checked.
+     * @return a new circle.
+     * @throws ColinearPointsException if vertices are coincident or colinear.
+     */
+    public static Circle inscribedCircle(final Triangle2D triangle) throws ColinearPointsException {
+        return inscribedCircle(triangle.getVertex1(), triangle.getVertex2(), triangle.getVertex3());
+    }
+
+    /**
+     * Computes the inscribed circle (incircle, tangent to the three sides) of this triangle and stores it into provided result.
+     *
+     * @param result    instance where the resulting circle will be stored.
+     * @param threshold threshold to determine whether vertices are colinear.
+     * @throws ColinearPointsException  if vertices are coincident or colinear.
+     * @throws IllegalArgumentException if provided threshold is negative.
+     */
+    public void inscribedCircle(final Circle result, final double threshold) throws ColinearPointsException {
+        inscribedCircle(vertex1, vertex2, vertex3, result, threshold);
+    }
+
+    /**
+     * Computes the inscribed circle (incircle, tangent to the three sides) of this triangle and stores it into provided result, using the default
+     * threshold to determine whether vertices are colinear.
+     *
+     * @param result instance where the resulting circle will be stored.
+     * @throws ColinearPointsException if vertices are coincident or colinear.
+     */
+    public void inscribedCircle(final Circle result) throws ColinearPointsException {
+        inscribedCircle(result, DEFAULT_THRESHOLD);
+    }
+
+    /**
+     * Computes the inscribed circle (incircle, tangent to the three sides) of this triangle.
+     *
+     * @param threshold threshold to determine whether vertices are colinear.
+     * @return a new circle.
+     * @throws ColinearPointsException  if vertices are coincident or colinear.
+     * @throws IllegalArgumentException if provided threshold is negative.
+     */
+    public Circle getInscribedCircle(final double threshold) throws ColinearPointsException {
+        final var result = new Circle();
+        inscribedCircle(result, threshold);
+        return result;
+    }
+
+    /**
+     * Computes the inscribed circle (incircle, tangent to the three sides) of this triangle, using the default threshold to determine whether
+     * vertices are colinear.
+     *
+     * @return a new circle.
+     * @throws ColinearPointsException if vertices are coincident or colinear.
+     */
+    public Circle getInscribedCircle() throws ColinearPointsException {
+        return getInscribedCircle(DEFAULT_THRESHOLD);
+    }
 }
