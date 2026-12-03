@@ -45,6 +45,7 @@ class MatrixRotation3DTest {
     private static final double MAX_ANGLE_DEGREES = 90.0;
 
     private static final double ABSOLUTE_ERROR = 1e-6;
+    private static final double SMALL_ANGLE_ERROR = 1e-12;
 
     private static final int TIMES = 100;
 
@@ -1226,4 +1227,43 @@ class MatrixRotation3DTest {
         assertEquals(rotation1, rotation2);
         assertNotSame(rotation1, rotation2);
     }
+
+    /**
+     * Regression test: the rotation angle is accurate (and never NaN) for
+     * tiny rotations and rotations close to 180 degrees, where it was
+     * previously computed with acos.
+     *
+     * @throws RotationException if axis or angle cannot be determined (never
+     *                           happens).
+     */
+    @Test
+    void testGetRotationAngleWhenSmallOrNearHalfTurnAngles() throws RotationException {
+        final var norm = Math.sqrt(1.0 + 4.0 + 9.0);
+        final var axis = new double[]{1.0 / norm, -2.0 / norm, 3.0 / norm};
+        final var angles = new double[]{0.0, 1e-10, 1e-8, 1e-6, 1e-3, Math.PI / 2.0, Math.PI - 1e-3,
+                Math.PI - 1e-8, Math.PI};
+        for (final var theta : angles) {
+            final var rotation = new MatrixRotation3D(axis, theta);
+
+            final var angle = rotation.getRotationAngle();
+            final var rotationAxis = rotation.getRotationAxis();
+
+            assertFalse(Double.isNaN(angle));
+            assertEquals(theta, Math.abs(angle), SMALL_ANGLE_ERROR);
+            if (theta > 0.0) {
+                // the axis may be reversed together with the sign of the angle
+                final var sign = Math.signum(angle) * Math.signum(rotationAxis[0] * axis[0]
+                        + rotationAxis[1] * axis[1] + rotationAxis[2] * axis[2]);
+                assertTrue(sign > 0.0 || theta == Math.PI);
+            }
+            // axis and angle reproduce the original rotation
+            final var rebuilt = new MatrixRotation3D(rotationAxis, angle);
+            assertTrue(rotation.asInhomogeneousMatrix().equals(rebuilt.asInhomogeneousMatrix(), SMALL_ANGLE_ERROR));
+            if (theta > 0.0) {
+                // Rotation3D#equals compares axes, which are arbitrary for the identity
+                assertEquals(rotation, new AxisRotation3D(axis, theta));
+            }
+        }
+    }
+
 }

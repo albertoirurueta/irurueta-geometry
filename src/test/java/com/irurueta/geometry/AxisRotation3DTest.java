@@ -41,7 +41,6 @@ class AxisRotation3DTest {
     private static final double LARGE_ABSOLUTE_ERROR = 1e-5;
     private static final double SMALL_ANGLE_ERROR = 1e-12;
     private static final double SMALL_ANGLE_AXIS_ERROR = 1e-6;
-    private static final double MIN_COMPARABLE_ANGLE = 1e-6;
 
     private static final int TIMES = 10;
 
@@ -934,11 +933,7 @@ class AxisRotation3DTest {
             assertEquals(axis[2], rotation.getAxisZ(), SMALL_ANGLE_AXIS_ERROR);
             assertTrue(matrixRotation.asInhomogeneousMatrix().equals(rotation.asInhomogeneousMatrix(),
                     SMALL_ANGLE_ERROR));
-            if (theta >= MIN_COMPARABLE_ANGLE) {
-                // Rotation3D#equals uses MatrixRotation3D#getRotationAngle, which is based on acos and is not
-                // accurate for smaller angles
-                assertEquals(matrixRotation, rotation);
-            }
+            assertEquals(matrixRotation, rotation);
         }
     }
 
