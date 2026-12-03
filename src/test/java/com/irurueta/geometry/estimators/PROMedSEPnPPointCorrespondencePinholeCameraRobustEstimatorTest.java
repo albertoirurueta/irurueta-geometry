@@ -2136,6 +2136,8 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
             try {
                 camera2 = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -3268,6 +3270,8 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
             try {
                 camera2 = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -3482,6 +3486,8 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
             try {
                 camera2 = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -3701,6 +3707,8 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
             try {
                 camera2 = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -3919,6 +3927,8 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
             try {
                 estimatedCamera = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -3942,6 +3952,8 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
             try {
                 estimatedCameraNoSuggestion = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -4105,6 +4117,8 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
             try {
                 estimatedCamera = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -4135,6 +4149,8 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
             try {
                 estimatedCameraNoSuggestion = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -4301,6 +4317,8 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
             try {
                 estimatedCamera = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -4331,6 +4349,8 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
             try {
                 estimatedCameraNoSuggestion = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -4493,6 +4513,8 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
             try {
                 estimatedCamera = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -4515,6 +4537,8 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
             try {
                 estimatedCameraNoSuggestion = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -4670,6 +4694,8 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
             try {
                 estimatedCamera = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -4699,6 +4725,8 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
             try {
                 estimatedCameraNoSuggestion = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -4855,6 +4883,8 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
             try {
                 estimatedCamera = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -4884,6 +4914,8 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
             try {
                 estimatedCameraNoSuggestion = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 

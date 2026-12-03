@@ -1602,6 +1602,8 @@ class RANSACEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements P
             try {
                 camera2 = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -1777,6 +1779,8 @@ class RANSACEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements P
             try {
                 estimatedCamera = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -1801,6 +1805,8 @@ class RANSACEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements P
             try {
                 estimatedCameraNoSuggestion = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -1925,6 +1931,8 @@ class RANSACEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements P
             try {
                 estimatedCamera = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -1956,6 +1964,8 @@ class RANSACEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements P
             try {
                 estimatedCameraNoSuggestion = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -2699,6 +2709,8 @@ class RANSACEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements P
             try {
                 camera2 = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -2907,6 +2919,8 @@ class RANSACEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements P
             try {
                 camera2 = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -3120,6 +3134,8 @@ class RANSACEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements P
             try {
                 camera2 = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -3332,6 +3348,8 @@ class RANSACEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements P
             try {
                 estimatedCamera = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -3355,6 +3373,8 @@ class RANSACEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements P
             try {
                 estimatedCameraNoSuggestion = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -3515,6 +3535,8 @@ class RANSACEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements P
             try {
                 estimatedCamera = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -3545,6 +3567,8 @@ class RANSACEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements P
             try {
                 estimatedCameraNoSuggestion = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -3705,6 +3729,8 @@ class RANSACEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements P
             try {
                 estimatedCamera = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -3735,6 +3761,8 @@ class RANSACEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements P
             try {
                 estimatedCameraNoSuggestion = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -3891,6 +3919,8 @@ class RANSACEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements P
             try {
                 estimatedCamera = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -3913,6 +3943,8 @@ class RANSACEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements P
             try {
                 estimatedCameraNoSuggestion = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -4062,6 +4094,8 @@ class RANSACEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements P
             try {
                 estimatedCamera = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -4091,6 +4125,8 @@ class RANSACEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements P
             try {
                 estimatedCameraNoSuggestion = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -4242,6 +4278,8 @@ class RANSACEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements P
             try {
                 estimatedCamera = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -4271,6 +4309,8 @@ class RANSACEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements P
             try {
                 estimatedCameraNoSuggestion = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 

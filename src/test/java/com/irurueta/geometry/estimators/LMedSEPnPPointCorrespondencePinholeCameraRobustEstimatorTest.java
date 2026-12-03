@@ -1514,6 +1514,8 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
             try {
                 camera2 = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -2802,6 +2804,8 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
             try {
                 camera2 = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -3013,6 +3017,8 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
             try {
                 camera2 = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -3224,6 +3230,8 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
             try {
                 estimatedCamera = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -3247,6 +3255,8 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
             try {
                 estimatedCameraNoSuggestion = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -3403,6 +3413,8 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
             try {
                 estimatedCamera = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -3433,6 +3445,8 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
             try {
                 estimatedCameraNoSuggestion = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -3591,6 +3605,8 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
             try {
                 estimatedCamera = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -3621,6 +3637,8 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
             try {
                 estimatedCameraNoSuggestion = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -3775,6 +3793,8 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
             try {
                 estimatedCamera = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -3797,6 +3817,8 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
             try {
                 estimatedCameraNoSuggestion = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -3944,6 +3966,8 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
             try {
                 estimatedCamera = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -3973,6 +3997,8 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
             try {
                 estimatedCameraNoSuggestion = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -4122,6 +4148,8 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
             try {
                 estimatedCamera = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -4151,6 +4179,8 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
             try {
                 estimatedCameraNoSuggestion = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
