@@ -16,17 +16,145 @@
 package com.irurueta.geometry;
 
 import com.irurueta.algebra.AlgebraException;
+import com.irurueta.algebra.Complex;
 import com.irurueta.algebra.Matrix;
 import com.irurueta.algebra.SingularValueDecomposer;
 import com.irurueta.algebra.WrongSizeException;
+import com.irurueta.numerical.NumericalException;
+import com.irurueta.numerical.roots.LaguerrePolynomialRootsEstimator;
 
 import java.io.Serializable;
+import java.util.Arrays;
 
 /**
  * This class contains the implementation of a quadric.
  */
 @SuppressWarnings("DuplicatedCode")
 public class Quadric extends BaseQuadric implements Serializable {
+
+    /**
+     * Number of inhomogeneous coordinates of a 3D point.
+     */
+    private static final int DIMENSIONS = 3;
+
+    /**
+     * Minimum absolute value of a denominator (1 + lambda * eigenvalue) for it
+     * to be considered non-zero when computing closest points.
+     */
+    private static final double POLE_THRESHOLD = 1e-10;
+
+    /**
+     * Threshold, relative to the size of the query point in the canonical
+     * frame, to consider that a component of the query point along a principal
+     * axis vanishes (hard case).
+     */
+    private static final double HARD_CASE_THRESHOLD = 1e-9;
+
+    /**
+     * Relative threshold of the residual of the quadric equation to accept a
+     * candidate closest point obtained from a root of the polynomial in the
+     * Lagrange multiplier.
+     */
+    private static final double RESIDUAL_THRESHOLD = 1e-6;
+
+    /**
+     * Threshold, relative to the largest absolute eigenvalue, to consider that
+     * an eigenvalue of the quadratic part of a quadric vanishes (paraboloids
+     * and cylinders).
+     */
+    private static final double NULL_EIGENVALUE_THRESHOLD = 1e-9;
+
+    /**
+     * Relative threshold to discard leading coefficients of the polynomial in
+     * the Lagrange multiplier that vanish because of rounding errors.
+     */
+    private static final double POLYNOMIAL_TRIM_THRESHOLD = 1e-14;
+
+    /**
+     * Relative threshold of the imaginary part of a root of the polynomial in
+     * the Lagrange multiplier to consider such root as real.
+     */
+    private static final double IMAGINARY_ROOT_THRESHOLD = 1e-6;
+
+    /**
+     * Number of Newton iterations used to polish roots of the polynomial in the
+     * Lagrange multiplier and to polish the closest point.
+     */
+    private static final int POLISH_ITERATIONS = 3;
+
+    /**
+     * Shift of the variable of the polynomial in the Lagrange multiplier used
+     * to estimate its roots again when Laguerre's method fails to converge.
+     */
+    private static final double ROOT_SHIFT = 0.5;
+
+    /**
+     * Maximum number of bisection iterations used to find real roots of the
+     * polynomial in the Lagrange multiplier when Laguerre's method fails.
+     */
+    private static final int MAX_BISECTION_ITERATIONS = 200;
+
+    /**
+     * Relative threshold (with respect to the sum of the absolute values of its
+     * terms) of the value of the polynomial in the Lagrange multiplier at a
+     * critical point to consider it a multiple root, when real roots are found
+     * by isolation and bisection.
+     */
+    private static final double TOUCHING_ROOT_THRESHOLD = 1e-12;
+
+    /**
+     * Maximum number of Newton iterations used to refine candidate stationary
+     * points on the Lagrange system.
+     */
+    private static final int NEWTON_ITERATIONS = 10;
+
+    /**
+     * Relative threshold of the squared Newton step to stop refining a
+     * stationary point.
+     */
+    private static final double NEWTON_STEP_THRESHOLD = 1e-30;
+
+    /**
+     * Maximum number of sweeps of the Jacobi eigenvalue algorithm.
+     */
+    private static final int MAX_JACOBI_SWEEPS = 50;
+
+    /**
+     * Relative threshold of the off-diagonal terms to stop the Jacobi
+     * eigenvalue algorithm.
+     */
+    private static final double JACOBI_THRESHOLD = 1e-32;
+
+    /**
+     * Position of the length of the canonical frame in the array returned by
+     * {@link #computeCanonicalForm(double[], double[], double, double)}.
+     */
+    private static final int CANONICAL_LENGTH_POS = 3;
+
+    /**
+     * Position of the first eigenvalue in the canonical frame in the array
+     * returned by {@link #computeCanonicalForm(double[], double[], double, double)}.
+     */
+    private static final int CANONICAL_EIGENVALUES_POS = 4;
+
+    /**
+     * Position of the first component of the linear term in the canonical frame
+     * in the array returned by
+     * {@link #computeCanonicalForm(double[], double[], double, double)}.
+     */
+    private static final int CANONICAL_LINEAR_POS = 7;
+
+    /**
+     * Position of the constant term in the canonical frame in the array
+     * returned by {@link #computeCanonicalForm(double[], double[], double, double)}.
+     */
+    private static final int CANONICAL_CONSTANT_POS = 10;
+
+    /**
+     * Length of the array returned by
+     * {@link #computeCanonicalForm(double[], double[], double, double)}.
+     */
+    private static final int CANONICAL_LENGTH = 11;
 
     /**
      * Constructor.
@@ -702,5 +830,1393 @@ public class Quadric extends BaseQuadric implements Serializable {
         return result;
     }
 
-    // Not supported yet: shortest distance of a point to a quadric and closest point to a quadric (GitHub issue #42).
+    /**
+     * Gets the point of this quadric that is closest to provided point, using
+     * {@link #DEFAULT_LOCUS_THRESHOLD} as threshold to detect degenerate
+     * quadrics.
+     * <p>
+     * See {@link #closestPoint(Point3D, Point3D, double)} for details about the
+     * algorithm and its references. Provided point is not modified.
+     *
+     * @param point point whose closest point on this quadric is wanted. It must
+     *              be a finite point (i.e. not at infinity).
+     * @return a new point containing the closest point of this quadric.
+     * @throws DegenerateQuadricException if this quadric is degenerate or has no
+     *                                    real points.
+     * @throws IllegalArgumentException   if provided point is not finite.
+     */
+    public Point3D getClosestPoint(final Point3D point) throws DegenerateQuadricException {
+        return getClosestPoint(point, DEFAULT_LOCUS_THRESHOLD);
+    }
+
+    /**
+     * Gets the point of this quadric that is closest to provided point.
+     * <p>
+     * See {@link #closestPoint(Point3D, Point3D, double)} for details about the
+     * algorithm and its references. Provided point is not modified.
+     *
+     * @param point     point whose closest point on this quadric is wanted. It
+     *                  must be a finite point (i.e. not at infinity).
+     * @param threshold relative threshold used to detect degenerate quadrics.
+     * @return a new point containing the closest point of this quadric.
+     * @throws DegenerateQuadricException if this quadric is degenerate or has no
+     *                                    real points.
+     * @throws IllegalArgumentException   if provided threshold is negative or
+     *                                    provided point is not finite.
+     */
+    public Point3D getClosestPoint(final Point3D point, final double threshold) throws DegenerateQuadricException {
+        final var result = Point3D.create();
+        closestPoint(point, result, threshold);
+        return result;
+    }
+
+    /**
+     * Computes the point of this quadric that is closest to provided point.
+     * <p>
+     * The quadric is expressed as {@code x'Ax + 2g'x + j = 0}, where
+     * {@code A = [[a, d, f], [d, b, e], [f, e, c]]} is the upper-left 3x3 block
+     * of the quadric matrix, {@code g = (g, h, i)}, {@code j} is the last
+     * element of the quadric matrix and {@code x} are inhomogeneous
+     * coordinates. The closest point {@code x} to a point {@code p} is a
+     * stationary point of {@code |x - p|^2} subject to the quadric constraint,
+     * so the Lagrange multiplier method gives
+     * {@code (I + lambda * A) x = p - lambda * g} (i.e. the vector from the
+     * closest point to the query point is normal to the quadric).
+     * <p>
+     * Diagonalizing {@code A = R diag(m1, m2, m3) R'} (Jacobi eigenvalue
+     * algorithm for symmetric matrices) and expressing {@code p} and {@code g}
+     * in the rotated frame ({@code q = R'p}, {@code h = R'g}) gives
+     * {@code u_i = (q_i - lambda * h_i) / (1 + lambda * m_i)}, and replacing
+     * those values into the quadric equation
+     * {@code sum_i(m_i u_i^2 + 2 h_i u_i) + j = 0} yields, after multiplying by
+     * {@code prod_i (1 + lambda * m_i)^2}, the polynomial
+     * {@code sum_i [m_i (q_i - lambda h_i)^2 + 2 h_i (q_i - lambda h_i)
+     * (1 + lambda m_i)] prod_{k != i} (1 + lambda m_k)^2
+     * + j prod_i (1 + lambda m_i)^2 = 0} of degree at most 6 in
+     * {@code lambda}. Its real roots (found with
+     * {@link LaguerrePolynomialRootsEstimator}, or by real-root isolation and
+     * bisection if Laguerre's method fails to converge, and polished with
+     * Newton steps) give the candidate points.
+     * <p>
+     * Principal axes along which the query point has a vanishing component
+     * (e.g. a query point on a principal plane or axis of an ellipsoid, or the
+     * center of a sphere) are excluded from the polynomial, and the "hard case"
+     * where {@code lambda = -1 / m_i} (so that the component along such axis is
+     * not determined by the stationarity condition) is solved separately.
+     * Repeated eigenvalues (spheres, spheroids and other quadrics of
+     * revolution) are handled by choosing, within the eigenspace of the
+     * repeated eigenvalue, an axis aligned with the query point, so that the
+     * remaining axes of such eigenspace become hard-case axes. If the query
+     * point is the center of a sphere, any point of the sphere is equally close
+     * and the one along the positive x axis from the center is returned.
+     * <p>
+     * When the query point is close to (but not on) a principal plane, the
+     * polynomial has nearly repeated roots that cannot be accurately estimated,
+     * so every candidate (including approximate hard-case candidates) is
+     * refined with Newton's method on the Lagrange system
+     * {@code (I + lambda * A) x = p - lambda * g}, {@code x'Ax + 2g'x + j = 0}.
+     * Refinements that do not converge, and candidates not lying on the
+     * quadric, are discarded, and the candidate
+     * nearest to {@code p} is returned after a few Newton steps projecting it
+     * onto the quadric.
+     * Ellipsoids, spheres, paraboloids, hyperboloids of one and two sheets and
+     * elliptic, hyperbolic and parabolic cylinders are handled uniformly.
+     * <p>
+     * To make results and tolerances independent of the size, position and
+     * scale of the quadric, the computation is done in a canonical frame whose
+     * origin is the center of the quadric (central quadrics and cylinders) or
+     * its vertex (paraboloids and parabolic cylinders), whose axes are the
+     * principal axes of the quadric, and whose unit length is a characteristic
+     * length of the quadric (largest semi-axis or focal parameter).
+     * <p>
+     * References:
+     * <ul>
+     * <li>D. Eberly. "Distance from a Point to an Ellipse, an Ellipsoid, or a
+     * Hyperellipsoid". Geometric Tools, 2013 (last modified 2020).
+     * <a href="https://www.geometrictools.com/Documentation/DistancePointEllipseEllipsoid.pdf">
+     * https://www.geometrictools.com/Documentation/DistancePointEllipseEllipsoid.pdf</a>
+     * (normal of the closest point directed towards the query point,
+     * stationarity condition in terms of a scalar multiplier, conversion to a
+     * polynomial of degree 6, reduction of spheres and spheroids, and hard
+     * cases of query points with vanishing components along the principal
+     * axes).</li>
+     * <li>"Quadric". Wikipedia.
+     * <a href="https://en.wikipedia.org/wiki/Quadric">
+     * https://en.wikipedia.org/wiki/Quadric</a> (matrix form of a quadric and
+     * classification of quadrics and degenerate quadrics).</li>
+     * </ul>
+     * Provided point is not modified.
+     *
+     * @param point     point whose closest point on this quadric is wanted. It
+     *                  must be a finite point (i.e. not at infinity).
+     * @param result    instance where the closest point will be stored.
+     * @param threshold relative threshold used to detect degenerate quadrics (the
+     *                  value of the quadric equation at its center, or the
+     *                  linear term along the axis of a paraboloid, must be larger
+     *                  than this fraction of the terms it is computed from) and
+     *                  repeated eigenvalues (quadrics of revolution).
+     * @throws DegenerateQuadricException if this quadric is degenerate (such as a
+     *                                    cone, a single point, a line, a plane or
+     *                                    a pair of planes), has no real points
+     *                                    (such as an imaginary ellipsoid), or the
+     *                                    numerical computation fails.
+     * @throws IllegalArgumentException   if provided threshold is negative or
+     *                                    provided point is not finite.
+     */
+    public void closestPoint(final Point3D point, final Point3D result, final double threshold)
+            throws DegenerateQuadricException {
+        if (threshold < MIN_THRESHOLD) {
+            throw new IllegalArgumentException();
+        }
+
+        final var p = new double[]{point.getInhomX(), point.getInhomY(), point.getInhomZ()};
+        if (!Arrays.stream(p).allMatch(Double::isFinite)) {
+            throw new IllegalArgumentException();
+        }
+
+        final double[] x;
+        try {
+            x = computeClosestPoint(p, threshold);
+        } catch (final RuntimeException ex) {
+            throw new DegenerateQuadricException(ex);
+        }
+        result.setInhomogeneousCoordinates(x[0], x[1], x[2]);
+    }
+
+    /**
+     * Gets the shortest (euclidean) distance from provided point to this
+     * quadric, using {@link #DEFAULT_LOCUS_THRESHOLD} as threshold to detect
+     * degenerate quadrics.
+     * <p>
+     * See {@link #closestPoint(Point3D, Point3D, double)} for details about the
+     * algorithm and its references. Provided point is not modified.
+     *
+     * @param point point to compute the distance from. It must be a finite
+     *              point (i.e. not at infinity).
+     * @return shortest distance to this quadric (non-negative).
+     * @throws DegenerateQuadricException if this quadric is degenerate or has no
+     *                                    real points.
+     * @throws IllegalArgumentException   if provided point is not finite.
+     */
+    public double getShortestDistance(final Point3D point) throws DegenerateQuadricException {
+        return getShortestDistance(point, DEFAULT_LOCUS_THRESHOLD);
+    }
+
+    /**
+     * Gets the shortest (euclidean) distance from provided point to this
+     * quadric.
+     * <p>
+     * See {@link #closestPoint(Point3D, Point3D, double)} for details about the
+     * algorithm and its references. Provided point is not modified.
+     *
+     * @param point     point to compute the distance from. It must be a finite
+     *                  point (i.e. not at infinity).
+     * @param threshold relative threshold used to detect degenerate quadrics.
+     * @return shortest distance to this quadric (non-negative).
+     * @throws DegenerateQuadricException if this quadric is degenerate or has no
+     *                                    real points.
+     * @throws IllegalArgumentException   if provided threshold is negative or
+     *                                    provided point is not finite.
+     */
+    public double getShortestDistance(final Point3D point, final double threshold)
+            throws DegenerateQuadricException {
+        final var closest = getClosestPoint(point, threshold);
+        return point.distanceTo(closest);
+    }
+
+    /**
+     * Computes inhomogeneous coordinates of the point of this quadric closest
+     * to provided inhomogeneous coordinates.
+     * <p>
+     * To make the computation independent of the size, position and scale of
+     * the quadric, coordinates are first expressed in a canonical frame (see
+     * {@link #computeCanonicalForm(double[], double[], double, double)}).
+     *
+     * @param p         inhomogeneous coordinates of the query point.
+     * @param threshold relative threshold to detect degenerate quadrics.
+     * @return array containing inhomogeneous coordinates of the closest point.
+     * @throws DegenerateQuadricException if this quadric is degenerate or has no
+     *                                    real points.
+     */
+    private double[] computeClosestPoint(final double[] p, final double threshold)
+            throws DegenerateQuadricException {
+        final var a = getA();
+        final var b = getB();
+        final var c = getC();
+        final var d = getD();
+        final var e = getE();
+        final var f = getF();
+        final var g = getG();
+        final var h = getH();
+        final var i = getI();
+        final var j = getJ();
+
+        // normalize parameters so that the quadric matrix has unit Frobenius norm
+        final var norm = Math.sqrt(a * a + b * b + c * c + j * j
+                + 2.0 * (d * d + e * e + f * f + g * g + h * h + i * i));
+        if (norm == 0.0 || !Double.isFinite(norm)) {
+            throw new DegenerateQuadricException();
+        }
+
+        final var quadratic = new double[][]{
+                {a / norm, d / norm, f / norm},
+                {d / norm, b / norm, e / norm},
+                {f / norm, e / norm, c / norm}};
+        final var linear = new double[]{g / norm, h / norm, i / norm};
+        final var constant = j / norm;
+
+        // A = R diag(m) R', where columns of R are the eigenvectors of A
+        final var rotation = new double[DIMENSIONS][DIMENSIONS];
+        final var eigenvalues = symmetricEigenDecomposition(quadratic, rotation);
+        final var rotatedLinear = rotateToPrincipalAxes(rotation, linear);
+        final var rotatedPoint = rotateToPrincipalAxes(rotation, p);
+
+        final var canonical = computeCanonicalForm(eigenvalues, rotatedLinear, constant, threshold);
+        final var length = canonical[CANONICAL_LENGTH_POS];
+
+        // quadric and query point expressed in canonical coordinates v such that u = origin + length * v
+        final var query = new double[DIMENSIONS];
+        for (var k = 0; k < DIMENSIONS; k++) {
+            query[k] = (rotatedPoint[k] - canonical[k]) / length;
+        }
+        final var canonicalEigenvalues = Arrays.copyOfRange(canonical, CANONICAL_EIGENVALUES_POS,
+                CANONICAL_EIGENVALUES_POS + DIMENSIONS);
+        final var canonicalLinear = Arrays.copyOfRange(canonical, CANONICAL_LINEAR_POS,
+                CANONICAL_LINEAR_POS + DIMENSIONS);
+
+        final var v = computeClosestPointInCanonicalForm(canonicalEigenvalues, canonicalLinear,
+                canonical[CANONICAL_CONSTANT_POS], query, rotation, threshold);
+
+        final var u = new double[DIMENSIONS];
+        for (var k = 0; k < DIMENSIONS; k++) {
+            u[k] = canonical[k] + length * v[k];
+        }
+        return rotateFromPrincipalAxes(rotation, u);
+    }
+
+    /**
+     * Computes the canonical form of a quadric expressed in its principal axes
+     * as {@code sum_i(m_i u_i^2 + 2 h_i u_i) + j = 0}, and checks that the
+     * quadric is not degenerate and has real points.
+     * <p>
+     * For central quadrics (ellipsoids and hyperboloids) and cylinders whose
+     * axis has no linear term, the origin of the canonical frame is the center
+     * (or a point of the axis) of the quadric and its unit length the largest
+     * semi-axis. For paraboloids and parabolic cylinders the origin is the
+     * vertex and the unit length the focal parameter. Degeneracy is detected
+     * with relative tests (cancellation of the terms evaluating the quadric at
+     * its center, or vanishing linear term along the null space of the
+     * quadratic part), so that it does not depend on the size or position of
+     * the quadric.
+     *
+     * @param eigenvalues eigenvalues of the normalized quadratic part.
+     * @param linear      normalized linear term expressed in the principal axes.
+     * @param constant    normalized constant term.
+     * @param threshold   relative threshold to detect degenerate quadrics.
+     * @return array containing the origin of the canonical frame (3 values,
+     * expressed in principal axes), the unit length of the canonical frame,
+     * the eigenvalues (3 values), the linear term (3 values) and the constant
+     * term of the quadric in the canonical frame.
+     * @throws DegenerateQuadricException if quadric is degenerate or has no real
+     *                                    points.
+     */
+    private static double[] computeCanonicalForm(
+            final double[] eigenvalues, final double[] linear, final double constant, final double threshold)
+            throws DegenerateQuadricException {
+        var maxEigenvalue = 0.0;
+        for (final var eigenvalue : eigenvalues) {
+            maxEigenvalue = Math.max(maxEigenvalue, Math.abs(eigenvalue));
+        }
+        if (maxEigenvalue == 0.0) {
+            // no quadratic terms: a plane or no points at all
+            throw new DegenerateQuadricException();
+        }
+
+        final var isNull = new boolean[DIMENSIONS];
+        var nullCount = 0;
+        var nullLinear2 = 0.0;
+        var linear2 = 0.0;
+        var minEigenvalue = Double.POSITIVE_INFINITY;
+        var inverseSum = 0.0;
+        final var origin = new double[DIMENSIONS];
+        for (var k = 0; k < DIMENSIONS; k++) {
+            linear2 += linear[k] * linear[k];
+            isNull[k] = Math.abs(eigenvalues[k]) <= NULL_EIGENVALUE_THRESHOLD * maxEigenvalue;
+            if (isNull[k]) {
+                nullCount++;
+                nullLinear2 += linear[k] * linear[k];
+            } else {
+                minEigenvalue = Math.min(minEigenvalue, Math.abs(eigenvalues[k]));
+                origin[k] = -linear[k] / eigenvalues[k];
+                inverseSum += linear[k] * linear[k] / eigenvalues[k];
+            }
+        }
+
+        final var nullLinear = Math.sqrt(nullLinear2);
+        final var parabolic = nullCount > 0 && nullLinear > threshold * Math.sqrt(linear2);
+
+        final double length;
+        final double canonicalConstant;
+        if (parabolic) {
+            // paraboloid or parabolic cylinder: origin at vertex
+            final var s = (inverseSum - constant) / (2.0 * nullLinear);
+            for (var k = 0; k < DIMENSIONS; k++) {
+                if (isNull[k]) {
+                    origin[k] = s * linear[k] / nullLinear;
+                }
+            }
+            length = nullLinear / maxEigenvalue;
+            canonicalConstant = 0.0;
+        } else {
+            // central quadric or cylinder: origin at center
+            final var gt = -inverseSum;
+            final var k = constant + gt;
+            if (Math.abs(k) <= threshold * Math.max(Math.abs(constant), Math.abs(gt))) {
+                // a cone, a pair of intersecting planes, a line, a point or a double plane
+                throw new DegenerateQuadricException();
+            }
+            if (nullCount > 1) {
+                // a pair of parallel planes or no points at all
+                throw new DegenerateQuadricException();
+            }
+            var imaginary = true;
+            for (var i = 0; i < DIMENSIONS; i++) {
+                if (!isNull[i] && eigenvalues[i] * k < 0.0) {
+                    imaginary = false;
+                }
+            }
+            if (imaginary) {
+                // imaginary ellipsoid or imaginary elliptic cylinder
+                throw new DegenerateQuadricException();
+            }
+            length = Math.sqrt(Math.abs(k) / minEigenvalue);
+            canonicalConstant = k;
+        }
+
+        if (!Double.isFinite(length) || length == 0.0 || !Arrays.stream(origin).allMatch(Double::isFinite)) {
+            throw new DegenerateQuadricException();
+        }
+
+        final var result = new double[CANONICAL_LENGTH];
+        System.arraycopy(origin, 0, result, 0, DIMENSIONS);
+        result[CANONICAL_LENGTH_POS] = length;
+        final var length2 = length * length;
+        for (var k = 0; k < DIMENSIONS; k++) {
+            result[CANONICAL_EIGENVALUES_POS + k] = isNull[k] ? 0.0 : eigenvalues[k] * length2;
+            result[CANONICAL_LINEAR_POS + k] = parabolic && isNull[k] ? length * linear[k] : 0.0;
+        }
+        result[CANONICAL_CONSTANT_POS] = canonicalConstant;
+        return result;
+    }
+
+    /**
+     * Computes the point of a quadric closest to provided query point, both
+     * expressed in the canonical frame of the quadric (see
+     * {@link #computeCanonicalForm(double[], double[], double, double)}), where
+     * the quadric is {@code sum_i(m_i v_i^2 + 2 h_i v_i) + f = 0}, has
+     * approximately unit size and is centered at the origin.
+     *
+     * @param eigenvalues eigenvalues m of the quadric in the canonical frame.
+     * @param linear      linear term h of the quadric in the canonical frame.
+     * @param constant    constant term f of the quadric in the canonical frame.
+     * @param query       query point in the canonical frame.
+     * @param rotation    matrix whose columns are the principal axes of the
+     *                    quadric expressed in the original frame (i.e. its rows
+     *                    are the axes of the original frame expressed in the
+     *                    principal axes).
+     * @param threshold   relative threshold to detect repeated eigenvalues.
+     * @return closest point in the canonical frame.
+     * @throws DegenerateQuadricException if no candidate point can be found.
+     */
+    private static double[] computeClosestPointInCanonicalForm(
+            final double[] eigenvalues, final double[] linear, final double constant, final double[] query,
+            final double[][] rotation, final double threshold) throws DegenerateQuadricException {
+        var norm2 = constant * constant;
+        for (var k = 0; k < DIMENSIONS; k++) {
+            norm2 += eigenvalues[k] * eigenvalues[k] + linear[k] * linear[k];
+        }
+        final var norm = Math.sqrt(norm2);
+        if (norm == 0.0 || !Double.isFinite(norm)) {
+            throw new DegenerateQuadricException();
+        }
+        final var m = new double[DIMENSIONS];
+        final var h = new double[DIMENSIONS];
+        for (var k = 0; k < DIMENSIONS; k++) {
+            m[k] = eigenvalues[k] / norm;
+            h[k] = linear[k] / norm;
+        }
+        final var f = constant / norm;
+
+        // principal axes adapted to the query point when there are repeated eigenvalues
+        final var axes = new double[DIMENSIONS][DIMENSIONS];
+        final var axisEigenvalues = buildPrincipalAxes(m, h, query, rotation, threshold, axes);
+        final var axisLinear = new double[DIMENSIONS];
+        final var axisQuery = new double[DIMENSIONS];
+        var queryNorm2 = 0.0;
+        for (var k = 0; k < DIMENSIONS; k++) {
+            axisLinear[k] = dot(axes[k], h);
+            axisQuery[k] = dot(axes[k], query);
+            queryNorm2 += query[k] * query[k];
+        }
+
+        // axes along which the query point has a vanishing component are excluded from the polynomial
+        final var scale = Math.max(1.0, Math.sqrt(queryNorm2));
+        final var active = new boolean[DIMENSIONS];
+        for (var k = 0; k < DIMENSIONS; k++) {
+            active[k] = axisEigenvalues[k] == 0.0 || axisLinear[k] != 0.0
+                    || Math.abs(axisQuery[k]) > HARD_CASE_THRESHOLD * scale;
+            if (!active[k]) {
+                // vanishing components are set to zero, so that ties among hard case candidates are exact
+                axisQuery[k] = 0.0;
+            }
+        }
+
+        final var best = new double[]{Double.NaN, Double.NaN, Double.NaN, Double.POSITIVE_INFINITY};
+        addCandidatesFromPolynomialRoots(axisEigenvalues, axisLinear, f, axisQuery, active, best);
+        addHardCaseCandidates(axisEigenvalues, axisLinear, f, axisQuery, active, best);
+
+        if (Double.isNaN(best[0])) {
+            throw new DegenerateQuadricException();
+        }
+
+        // refine the result by projecting it onto the quadric (Newton steps)
+        final var v = Arrays.copyOf(best, DIMENSIONS);
+        final var gradient = new double[DIMENSIONS];
+        for (var iter = 0; iter < POLISH_ITERATIONS; iter++) {
+            final var value = evaluateCanonical(axisEigenvalues, axisLinear, f, v);
+            var gradient2 = 0.0;
+            for (var k = 0; k < DIMENSIONS; k++) {
+                gradient[k] = 2.0 * (axisEigenvalues[k] * v[k] + axisLinear[k]);
+                gradient2 += gradient[k] * gradient[k];
+            }
+            if (gradient2 == 0.0) {
+                break;
+            }
+            for (var k = 0; k < DIMENSIONS; k++) {
+                v[k] -= value * gradient[k] / gradient2;
+            }
+        }
+
+        // express result in the principal axes of the canonical frame
+        final var result = new double[DIMENSIONS];
+        for (var k = 0; k < DIMENSIONS; k++) {
+            for (var r = 0; r < DIMENSIONS; r++) {
+                result[r] += v[k] * axes[k][r];
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Builds an orthonormal set of principal axes of a quadric expressed in
+     * canonical form. When the quadric has repeated eigenvalues (quadrics of
+     * revolution and spheres) the principal axes are not unique, and the first
+     * axis of each eigenspace of a repeated eigenvalue is chosen aligned with
+     * the component of the query point in such eigenspace, so that the query
+     * point has vanishing components along the remaining axes of such
+     * eigenspace. When all eigenvalues are equal (sphere) and the query point
+     * is the center, the axes of the original frame are used, so that the
+     * closest point along the positive x axis from the center is returned.
+     *
+     * @param m         eigenvalues of the quadric in the canonical frame.
+     * @param h         linear term of the quadric in the canonical frame.
+     * @param query     query point in the canonical frame.
+     * @param rotation  matrix whose rows are the axes of the original frame
+     *                  expressed in the principal axes.
+     * @param threshold relative threshold to detect repeated eigenvalues.
+     * @param axes      array where the principal axes will be stored (one axis
+     *                  per row, expressed in the canonical frame).
+     * @return eigenvalue associated to each principal axis.
+     */
+    private static double[] buildPrincipalAxes(
+            final double[] m, final double[] h, final double[] query, final double[][] rotation,
+            final double threshold, final double[][] axes) {
+        final var labels = new int[DIMENSIONS];
+        for (var k = 0; k < DIMENSIONS; k++) {
+            labels[k] = k;
+            Arrays.fill(axes[k], 0.0);
+            axes[k][k] = 1.0;
+        }
+        for (var k = 0; k < DIMENSIONS; k++) {
+            for (var l = k + 1; l < DIMENSIONS; l++) {
+                if (m[k] != 0.0 && m[l] != 0.0 && h[k] == 0.0 && h[l] == 0.0
+                        && Math.abs(m[k] - m[l]) <= threshold * Math.max(Math.abs(m[k]), Math.abs(m[l]))) {
+                    labels[l] = labels[k];
+                }
+            }
+        }
+
+        final var result = m.clone();
+        for (var label = 0; label < DIMENSIONS; label++) {
+            final var members = new int[DIMENSIONS];
+            var count = 0;
+            var sum = 0.0;
+            var r2 = 0.0;
+            for (var k = 0; k < DIMENSIONS; k++) {
+                if (labels[k] == label) {
+                    members[count] = k;
+                    count++;
+                    sum += m[k];
+                    r2 += query[k] * query[k];
+                }
+            }
+            if (count < 2) {
+                continue;
+            }
+
+            final var mean = sum / count;
+            for (var n = 0; n < count; n++) {
+                result[members[n]] = mean;
+            }
+
+            final var r = Math.sqrt(r2);
+            if (r <= HARD_CASE_THRESHOLD * Math.max(1.0, Math.sqrt(dot(query, query)))) {
+                if (count == DIMENSIONS) {
+                    // sphere center: use the axes of the original frame
+                    for (var k = 0; k < DIMENSIONS; k++) {
+                        axes[k] = rotation[k].clone();
+                    }
+                }
+                continue;
+            }
+            final var direction = new double[DIMENSIONS];
+            for (var n = 0; n < count; n++) {
+                direction[members[n]] = query[members[n]] / r;
+            }
+            if (count == 2) {
+                final var first = members[0];
+                final var second = members[1];
+                axes[first] = direction;
+                final var perpendicular = new double[DIMENSIONS];
+                perpendicular[first] = -direction[second];
+                perpendicular[second] = direction[first];
+                axes[second] = perpendicular;
+            } else {
+                // the three eigenvalues are equal (sphere)
+                var minIndex = 0;
+                for (var k = 1; k < DIMENSIONS; k++) {
+                    if (Math.abs(direction[k]) < Math.abs(direction[minIndex])) {
+                        minIndex = k;
+                    }
+                }
+                final var unit = new double[DIMENSIONS];
+                unit[minIndex] = 1.0;
+                final var perpendicular1 = cross(direction, unit);
+                final var perpendicularNorm = Math.sqrt(dot(perpendicular1, perpendicular1));
+                for (var k = 0; k < DIMENSIONS; k++) {
+                    perpendicular1[k] /= perpendicularNorm;
+                }
+                axes[0] = direction;
+                axes[1] = perpendicular1;
+                axes[2] = cross(direction, perpendicular1);
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Finds real roots of the polynomial in lambda and adds the resulting
+     * candidates to the best result found so far.
+     *
+     * @param m      eigenvalue associated to each principal axis.
+     * @param h      linear term along each principal axis.
+     * @param f      constant term.
+     * @param w      query point along each principal axis.
+     * @param active indicates the axes included in the polynomial.
+     * @param best   array containing the coordinates and squared distance of
+     *               the best candidate so far.
+     */
+    private static void addCandidatesFromPolynomialRoots(
+            final double[] m, final double[] h, final double f, final double[] w, final boolean[] active,
+            final double[] best) {
+        final var poly = buildLambdaPolynomial(m, h, f, w, active);
+        var maxCoeff = 0.0;
+        for (final var coeff : poly) {
+            maxCoeff = Math.max(maxCoeff, Math.abs(coeff));
+        }
+        var length = poly.length;
+        while (length > 1 && Math.abs(poly[length - 1]) <= POLYNOMIAL_TRIM_THRESHOLD * maxCoeff) {
+            length--;
+        }
+        if (length < 2) {
+            return;
+        }
+
+        final var trimmed = Arrays.copyOf(poly, length);
+        for (final var root : estimateRealRoots(trimmed)) {
+            var lambda = root;
+
+            // polish root with a few Newton steps
+            for (var i = 0; i < POLISH_ITERATIONS; i++) {
+                final var ev = evaluatePolynomial(trimmed, lambda);
+                if (ev[1] == 0.0) {
+                    break;
+                }
+                lambda -= ev[0] / ev[1];
+            }
+
+            final var v = computeStationaryPoint(lambda, m, h, w, active);
+            if (v != null) {
+                addCandidate(v, lambda, m, h, f, w, best);
+            }
+        }
+    }
+
+    /**
+     * Estimates the real roots of a polynomial (ascending order of powers)
+     * using {@link LaguerrePolynomialRootsEstimator}.
+     * <p>
+     * Laguerre's method may occasionally fail to converge. When that happens,
+     * roots are estimated again from the reversed polynomial (whose roots are
+     * the inverses of the original roots) and, if that also fails, from the
+     * polynomial with a shifted variable. If every attempt fails, real roots
+     * are found by isolation and bisection (see
+     * {@link #isolateRealRoots(double[])}), so that a failure of Laguerre's
+     * method never prevents the closest point of a valid quadric from being
+     * found.
+     *
+     * @param poly polynomial coefficients (ascending powers). Its leading
+     *             coefficient must be non-zero.
+     * @return estimated real roots (not polished).
+     */
+    private static double[] estimateRealRoots(final double[] poly) {
+        // roots at zero are factored out
+        var zeros = 0;
+        while (zeros < poly.length - 1 && poly[zeros] == 0.0) {
+            zeros++;
+        }
+        final var reduced = Arrays.copyOfRange(poly, zeros, poly.length);
+        final var result = new double[poly.length - 1];
+        if (reduced.length < 2) {
+            return result;
+        }
+
+        final var roots = estimateComplexRootsWithRetries(reduced);
+        if (roots == null) {
+            // fallback: every attempt of Laguerre's method failed
+            final var isolated = isolateRealRoots(reduced);
+            final var all = new double[zeros + isolated.length];
+            System.arraycopy(isolated, 0, all, zeros, isolated.length);
+            return all;
+        }
+
+        var count = zeros;
+        for (final var root : roots) {
+            final var re = root.getReal();
+            if (Double.isFinite(re)
+                    && Math.abs(root.getImaginary()) <= IMAGINARY_ROOT_THRESHOLD * Math.max(1.0, Math.abs(re))) {
+                result[count] = re;
+                count++;
+            }
+        }
+        return Arrays.copyOf(result, count);
+    }
+
+    /**
+     * Estimates the complex roots of a polynomial (ascending order of powers)
+     * with no roots at zero using {@link LaguerrePolynomialRootsEstimator},
+     * retrying with the reversed polynomial and with a shifted variable when
+     * Laguerre's method fails.
+     *
+     * @param poly polynomial coefficients (ascending powers). Its leading and
+     *             constant coefficients must be non-zero.
+     * @return estimated roots, or null if every attempt failed.
+     */
+    private static Complex[] estimateComplexRootsWithRetries(final double[] poly) {
+        try {
+            return estimateComplexRoots(poly);
+        } catch (final NumericalException | RuntimeException ignore) {
+            // retry with the reversed polynomial
+        }
+
+        final var degree = poly.length - 1;
+        final var reversed = new double[poly.length];
+        for (var i = 0; i < poly.length; i++) {
+            reversed[i] = poly[degree - i];
+        }
+        try {
+            final var roots = estimateComplexRoots(reversed);
+            for (final var root : roots) {
+                final var modulus2 = root.getReal() * root.getReal()
+                        + root.getImaginary() * root.getImaginary();
+                root.setRealAndImaginary(root.getReal() / modulus2, -root.getImaginary() / modulus2);
+            }
+            return roots;
+        } catch (final NumericalException | RuntimeException ignore) {
+            // retry with a shifted variable
+        }
+
+        try {
+            final var roots = estimateComplexRoots(shift(poly, ROOT_SHIFT));
+            for (final var root : roots) {
+                root.setReal(root.getReal() + ROOT_SHIFT);
+            }
+            return roots;
+        } catch (final NumericalException | RuntimeException ignore) {
+            return null;
+        }
+    }
+
+    /**
+     * Finds the real roots of a polynomial (ascending order of powers) by
+     * isolation and bisection, as a fallback when Laguerre's method fails.
+     * <p>
+     * Real roots of the derivative (found recursively) split the interval
+     * {@code [-B, B]}, where {@code B = 1 + max_i |p_i / p_n|} is the Cauchy
+     * bound containing every root, into intervals where the polynomial is
+     * monotonic, so that each of them contains at most one simple root, which
+     * is found by bisection when the polynomial changes its sign at the ends
+     * of the interval. Critical points where the polynomial vanishes (up to
+     * rounding errors) are also returned as (multiple) roots.
+     *
+     * @param poly polynomial coefficients (ascending powers). Its leading
+     *             coefficient must be non-zero and its degree must be at least
+     *             one.
+     * @return real roots, sorted in ascending order.
+     */
+    private static double[] isolateRealRoots(final double[] poly) {
+        final var degree = poly.length - 1;
+        final var leading = poly[degree];
+        if (degree == 1) {
+            return new double[]{-poly[0] / leading};
+        }
+
+        final var derivative = new double[degree];
+        for (var i = 1; i <= degree; i++) {
+            derivative[i - 1] = i * poly[i];
+        }
+        final var criticalPoints = isolateRealRoots(derivative);
+
+        var bound = 0.0;
+        for (var i = 0; i < degree; i++) {
+            bound = Math.max(bound, Math.abs(poly[i] / leading));
+        }
+        bound += 1.0;
+
+        final var ends = new double[criticalPoints.length + 2];
+        ends[0] = -bound;
+        var numEnds = 1;
+        for (final var criticalPoint : criticalPoints) {
+            if (criticalPoint > ends[numEnds - 1] && criticalPoint < bound) {
+                ends[numEnds] = criticalPoint;
+                numEnds++;
+            }
+        }
+        ends[numEnds] = bound;
+        numEnds++;
+
+        // each end may add a multiple root and each interval a simple root
+        final var result = new double[2 * numEnds];
+        var count = 0;
+        for (var n = 0; n < numEnds; n++) {
+            final var a = ends[n];
+            final var fa = evaluatePolynomial(poly, a)[0];
+            if (n > 0 && n < numEnds - 1 && Math.abs(fa) <= TOUCHING_ROOT_THRESHOLD * evaluateAbsolute(poly, a)) {
+                // critical point where the polynomial vanishes (multiple root)
+                result[count] = a;
+                count++;
+                continue;
+            }
+            if (n == numEnds - 1) {
+                continue;
+            }
+            final var b = ends[n + 1];
+            final var fb = evaluatePolynomial(poly, b)[0];
+            if (Math.signum(fa) * Math.signum(fb) < 0.0) {
+                result[count] = bisect(poly, a, b, fa);
+                count++;
+            }
+        }
+        return Arrays.copyOf(result, count);
+    }
+
+    /**
+     * Finds the root of a polynomial within an interval where it changes its
+     * sign, using bisection.
+     *
+     * @param poly polynomial coefficients (ascending powers).
+     * @param a    lower end of the interval.
+     * @param b    upper end of the interval.
+     * @param fa   value of the polynomial at the lower end of the interval.
+     * @return root of the polynomial within the interval.
+     */
+    private static double bisect(final double[] poly, final double a, final double b, final double fa) {
+        var lower = a;
+        var upper = b;
+        final var lowerSign = Math.signum(fa);
+        for (var iter = 0; iter < MAX_BISECTION_ITERATIONS; iter++) {
+            final var middle = 0.5 * (lower + upper);
+            if (middle <= lower || middle >= upper) {
+                break;
+            }
+            final var value = evaluatePolynomial(poly, middle)[0];
+            if (value == 0.0) {
+                return middle;
+            }
+            if (Math.signum(value) == lowerSign) {
+                lower = middle;
+            } else {
+                upper = middle;
+            }
+        }
+        return 0.5 * (lower + upper);
+    }
+
+    /**
+     * Evaluates the sum of the absolute values of the terms of a polynomial
+     * (ascending order of powers), which bounds the rounding error of its
+     * evaluation.
+     *
+     * @param poly polynomial coefficients.
+     * @param x    value where the terms are evaluated.
+     * @return sum of the absolute values of the terms.
+     */
+    private static double evaluateAbsolute(final double[] poly, final double x) {
+        final var absX = Math.abs(x);
+        var value = 0.0;
+        for (var i = poly.length - 1; i >= 0; i--) {
+            value = value * absX + Math.abs(poly[i]);
+        }
+        return value;
+    }
+
+    /**
+     * Estimates the complex roots of a polynomial (ascending order of powers)
+     * using {@link LaguerrePolynomialRootsEstimator}.
+     * <p>
+     * Roots are polished, since unpolished roots may have errors (and spurious
+     * imaginary parts) large enough to make real roots be discarded.
+     *
+     * @param poly polynomial coefficients (ascending powers).
+     * @return estimated roots.
+     * @throws NumericalException if roots cannot be estimated.
+     */
+    private static Complex[] estimateComplexRoots(final double[] poly) throws NumericalException {
+        final var complexPoly = new Complex[poly.length];
+        for (var i = 0; i < poly.length; i++) {
+            complexPoly[i] = new Complex(poly[i]);
+        }
+        final var estimator = new LaguerrePolynomialRootsEstimator(complexPoly, true);
+        estimator.estimate();
+        return estimator.getRoots();
+    }
+
+    /**
+     * Computes the coefficients of {@code q(x) = p(x + t)} (ascending order of
+     * powers).
+     *
+     * @param poly polynomial p.
+     * @param t    shift of the variable.
+     * @return coefficients of the shifted polynomial q.
+     */
+    private static double[] shift(final double[] poly, final double t) {
+        var result = new double[]{poly[poly.length - 1]};
+        final var factor = new double[]{t, 1.0};
+        for (var i = poly.length - 2; i >= 0; i--) {
+            result = multiply(result, factor);
+            result[0] += poly[i];
+        }
+        return result;
+    }
+
+    /**
+     * Computes the stationary point associated to a Lagrange multiplier, using
+     * zero as the component along non-active axes.
+     *
+     * @param lambda Lagrange multiplier.
+     * @param m      eigenvalue associated to each principal axis.
+     * @param h      linear term along each principal axis.
+     * @param w      query point along each principal axis.
+     * @param active indicates the axes included in the polynomial.
+     * @return stationary point, or null if the multiplier is a pole of an
+     * active axis (handled as a hard case).
+     */
+    private static double[] computeStationaryPoint(
+            final double lambda, final double[] m, final double[] h, final double[] w, final boolean[] active) {
+        final var v = new double[DIMENSIONS];
+        for (var k = 0; k < DIMENSIONS; k++) {
+            if (active[k]) {
+                final var den = 1.0 + lambda * m[k];
+                if (Math.abs(den) < POLE_THRESHOLD) {
+                    return null;
+                }
+                v[k] = (w[k] - lambda * h[k]) / den;
+            }
+        }
+        return v;
+    }
+
+    /**
+     * Adds candidates for the hard case, where the multiplier is the inverse of
+     * an eigenvalue (negated) of an axis along which the query point has a
+     * vanishing component, so that such component of the closest point is not
+     * determined by the stationarity condition and is obtained from the
+     * quadric equation instead.
+     * <p>
+     * These candidates are also added for axes along which the query point has
+     * a small (but non-vanishing) component, where the polynomial in the
+     * multiplier has nearly repeated roots that cannot be accurately estimated.
+     * In such case the candidates are approximate, and they are refined by
+     * {@link #addCandidate(double[], double, double[], double[], double, double[], double[])}.
+     *
+     * @param m      eigenvalue associated to each principal axis.
+     * @param h      linear term along each principal axis.
+     * @param f      constant term.
+     * @param w      query point along each principal axis.
+     * @param active indicates the axes included in the polynomial.
+     * @param best   array containing the coordinates and squared distance of
+     *               the best candidate so far.
+     */
+    private static void addHardCaseCandidates(
+            final double[] m, final double[] h, final double f, final double[] w, final boolean[] active,
+            final double[] best) {
+        for (var k = 0; k < DIMENSIONS; k++) {
+            if (m[k] == 0.0 || h[k] != 0.0) {
+                continue;
+            }
+
+            final var lambda = -1.0 / m[k];
+            final var others = active.clone();
+            others[k] = false;
+            final var v = computeStationaryPoint(lambda, m, h, w, others);
+            if (v == null) {
+                continue;
+            }
+            final var value = evaluateCanonical(m, h, f, v);
+            final var disc = -value / m[k];
+            if (disc < 0.0) {
+                continue;
+            }
+
+            final var sqrtDisc = Math.sqrt(disc);
+            v[k] = sqrtDisc;
+            addCandidate(v, lambda, m, h, f, w, best);
+            v[k] = -sqrtDisc;
+            addCandidate(v, lambda, m, h, f, w, best);
+        }
+    }
+
+    /**
+     * Considers a candidate point and its refinement (see
+     * {@link #refineStationaryPoint(double[], double[], double, double[], double[])})
+     * as closest points. Each of them is discarded if it does not lie on the
+     * quadric, and otherwise, if it is closer to the query point than the best
+     * one so far, it is stored as the best candidate.
+     *
+     * @param v      candidate point along each principal axis.
+     * @param lambda Lagrange multiplier associated to the candidate point.
+     * @param m      eigenvalue associated to each principal axis.
+     * @param h      linear term along each principal axis.
+     * @param f      constant term.
+     * @param w      query point along each principal axis.
+     * @param best   array containing the coordinates and squared distance of
+     *               the best candidate so far.
+     */
+    private static void addCandidate(
+            final double[] v, final double lambda, final double[] m, final double[] h, final double f,
+            final double[] w, final double[] best) {
+        updateBest(v, m, h, f, w, best);
+
+        final var refined = Arrays.copyOf(v, DIMENSIONS + 1);
+        refined[DIMENSIONS] = lambda;
+        if (refineStationaryPoint(m, h, f, w, refined)) {
+            updateBest(Arrays.copyOf(refined, DIMENSIONS), m, h, f, w, best);
+        }
+    }
+
+    /**
+     * Verifies that a candidate lies on the quadric and, if it is closer to the
+     * query point than the best one so far, stores it as the best candidate.
+     *
+     * @param v    candidate point along each principal axis.
+     * @param m    eigenvalue associated to each principal axis.
+     * @param h    linear term along each principal axis.
+     * @param f    constant term.
+     * @param w    query point along each principal axis.
+     * @param best array containing the coordinates and squared distance of the
+     *             best candidate so far.
+     */
+    private static void updateBest(
+            final double[] v, final double[] m, final double[] h, final double f, final double[] w,
+            final double[] best) {
+        if (!Arrays.stream(v).allMatch(Double::isFinite)) {
+            return;
+        }
+        final var value = evaluateCanonical(m, h, f, v);
+        if (Math.abs(value) > RESIDUAL_THRESHOLD * (1.0 + dot(v, v))) {
+            return;
+        }
+        var sqrDist = 0.0;
+        for (var k = 0; k < DIMENSIONS; k++) {
+            final var diff = v[k] - w[k];
+            sqrDist += diff * diff;
+        }
+        if (sqrDist < best[DIMENSIONS]) {
+            System.arraycopy(v, 0, best, 0, DIMENSIONS);
+            best[DIMENSIONS] = sqrDist;
+        }
+    }
+
+    /**
+     * Refines a stationary point and its Lagrange multiplier using Newton's
+     * method on the Lagrange system {@code v - w + lambda * (M v + h) = 0},
+     * {@code v'M v + 2 h'v + f = 0}, where {@code M = diag(m)}.
+     *
+     * @param m        eigenvalue associated to each principal axis.
+     * @param h        linear term along each principal axis.
+     * @param f        constant term.
+     * @param w        query point along each principal axis.
+     * @param solution array containing the initial point (3 values) and
+     *                 multiplier, where the refined solution is stored.
+     * @return true if the refinement converged to a finite solution within
+     * {@link #NEWTON_ITERATIONS} iterations, false otherwise (in which case the
+     * refined candidate must be rejected).
+     */
+    private static boolean refineStationaryPoint(
+            final double[] m, final double[] h, final double f, final double[] w, final double[] solution) {
+        final var size = DIMENSIONS + 1;
+        final var jacobian = new double[size][size];
+        final var residual = new double[size];
+        for (var iter = 0; iter < NEWTON_ITERATIONS; iter++) {
+            final var lambda = solution[DIMENSIONS];
+            var norm2 = 0.0;
+            for (var r = 0; r < DIMENSIONS; r++) {
+                final var normal = m[r] * solution[r] + h[r];
+                Arrays.fill(jacobian[r], 0.0);
+                jacobian[r][r] = 1.0 + lambda * m[r];
+                jacobian[r][DIMENSIONS] = normal;
+                jacobian[DIMENSIONS][r] = 2.0 * normal;
+                residual[r] = -(solution[r] - w[r] + lambda * normal);
+                norm2 += solution[r] * solution[r];
+            }
+            jacobian[DIMENSIONS][DIMENSIONS] = 0.0;
+            residual[DIMENSIONS] = -evaluateCanonical(m, h, f, solution);
+
+            if (!solveLinearSystem(jacobian, residual)) {
+                return false;
+            }
+            var step2 = 0.0;
+            for (var r = 0; r < size; r++) {
+                solution[r] += residual[r];
+                if (r < DIMENSIONS) {
+                    step2 += residual[r] * residual[r];
+                }
+            }
+            if (!Arrays.stream(solution).allMatch(Double::isFinite)) {
+                return false;
+            }
+            if (step2 <= NEWTON_STEP_THRESHOLD * (1.0 + norm2)) {
+                return true;
+            }
+        }
+        // Newton did not converge: the candidate is rejected, so that a point that is neither stationary nor
+        // exactly on the quadric can never be returned as the closest point
+        return false;
+    }
+
+    /**
+     * Solves a small linear system using Gaussian elimination with partial
+     * pivoting.
+     *
+     * @param a matrix of the system. It is modified.
+     * @param b right hand side of the system, where the solution is stored.
+     * @return true if the system was solved, false if the matrix is singular.
+     */
+    private static boolean solveLinearSystem(final double[][] a, final double[] b) {
+        final var n = b.length;
+        for (var col = 0; col < n; col++) {
+            var pivot = col;
+            for (var r = col + 1; r < n; r++) {
+                if (Math.abs(a[r][col]) > Math.abs(a[pivot][col])) {
+                    pivot = r;
+                }
+            }
+            if (a[pivot][col] == 0.0) {
+                return false;
+            }
+            final var tmpRow = a[pivot];
+            a[pivot] = a[col];
+            a[col] = tmpRow;
+            final var tmp = b[pivot];
+            b[pivot] = b[col];
+            b[col] = tmp;
+
+            for (var r = col + 1; r < n; r++) {
+                final var factor = a[r][col] / a[col][col];
+                for (var c = col; c < n; c++) {
+                    a[r][c] -= factor * a[col][c];
+                }
+                b[r] -= factor * b[col];
+            }
+        }
+        for (var r = n - 1; r >= 0; r--) {
+            var sum = b[r];
+            for (var c = r + 1; c < n; c++) {
+                sum -= a[r][c] * b[c];
+            }
+            b[r] = sum / a[r][r];
+        }
+        return true;
+    }
+
+    /**
+     * Builds the polynomial in lambda (ascending order of powers) whose roots
+     * are the Lagrange multipliers of the stationary points, including only
+     * active axes.
+     *
+     * @param m      eigenvalue associated to each principal axis.
+     * @param h      linear term along each principal axis.
+     * @param f      constant term.
+     * @param w      query point along each principal axis.
+     * @param active indicates the axes included in the polynomial.
+     * @return polynomial coefficients (ascending powers).
+     */
+    private static double[] buildLambdaPolynomial(
+            final double[] m, final double[] h, final double f, final double[] w, final boolean[] active) {
+        final var squaredDenominators = new double[DIMENSIONS][];
+        var result = new double[]{f};
+        for (var k = 0; k < DIMENSIONS; k++) {
+            final var den = new double[]{1.0, m[k]};
+            squaredDenominators[k] = multiply(den, den);
+            if (active[k]) {
+                result = multiply(result, squaredDenominators[k]);
+            }
+        }
+
+        for (var k = 0; k < DIMENSIONS; k++) {
+            if (!active[k]) {
+                continue;
+            }
+            final var numerator = new double[]{w[k], -h[k]};
+            final var den = new double[]{1.0, m[k]};
+            var term = addScaled(scale(multiply(numerator, numerator), m[k]), multiply(numerator, den),
+                    2.0 * h[k]);
+            for (var l = 0; l < DIMENSIONS; l++) {
+                if (l != k && active[l]) {
+                    term = multiply(term, squaredDenominators[l]);
+                }
+            }
+            result = addScaled(result, term, 1.0);
+        }
+        return result;
+    }
+
+    /**
+     * Multiplies two polynomials (ascending order of powers).
+     *
+     * @param u first polynomial.
+     * @param v second polynomial.
+     * @return product polynomial.
+     */
+    private static double[] multiply(final double[] u, final double[] v) {
+        final var result = new double[u.length + v.length - 1];
+        for (var i = 0; i < u.length; i++) {
+            for (var j = 0; j < v.length; j++) {
+                result[i + j] += u[i] * v[j];
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Multiplies a polynomial by a scalar.
+     *
+     * @param u      polynomial.
+     * @param factor scalar factor.
+     * @return scaled polynomial.
+     */
+    private static double[] scale(final double[] u, final double factor) {
+        final var result = new double[u.length];
+        for (var i = 0; i < u.length; i++) {
+            result[i] = factor * u[i];
+        }
+        return result;
+    }
+
+    /**
+     * Computes {@code u + factor * v} for two polynomials of possibly
+     * different degrees (ascending order of powers).
+     *
+     * @param u      first polynomial.
+     * @param v      second polynomial.
+     * @param factor factor multiplying the second polynomial.
+     * @return resulting polynomial.
+     */
+    private static double[] addScaled(final double[] u, final double[] v, final double factor) {
+        final var result = Arrays.copyOf(u, Math.max(u.length, v.length));
+        for (var i = 0; i < v.length; i++) {
+            result[i] += factor * v[i];
+        }
+        return result;
+    }
+
+    /**
+     * Evaluates a polynomial (ascending order of powers) and its derivative.
+     *
+     * @param poly   polynomial coefficients.
+     * @param lambda value where polynomial is evaluated.
+     * @return array containing the value and the derivative.
+     */
+    private static double[] evaluatePolynomial(final double[] poly, final double lambda) {
+        var value = 0.0;
+        var derivative = 0.0;
+        for (var i = poly.length - 1; i >= 0; i--) {
+            derivative = derivative * lambda + value;
+            value = value * lambda + poly[i];
+        }
+        return new double[]{value, derivative};
+    }
+
+    /**
+     * Evaluates the equation of a quadric expressed in principal axes as
+     * {@code sum_i(m_i v_i^2 + 2 h_i v_i) + f}.
+     *
+     * @param m eigenvalue associated to each principal axis.
+     * @param h linear term along each principal axis.
+     * @param f constant term.
+     * @param v point where the equation is evaluated.
+     * @return value of the quadric equation.
+     */
+    private static double evaluateCanonical(final double[] m, final double[] h, final double f, final double[] v) {
+        var value = f;
+        for (var k = 0; k < DIMENSIONS; k++) {
+            value += (m[k] * v[k] + 2.0 * h[k]) * v[k];
+        }
+        return value;
+    }
+
+    /**
+     * Computes the eigenvalues and eigenvectors of a symmetric 3x3 matrix using
+     * the cyclic Jacobi eigenvalue algorithm, which returns an orthonormal set
+     * of eigenvectors even when eigenvalues are repeated.
+     *
+     * @param matrix       symmetric matrix. It is not modified.
+     * @param eigenvectors array where the eigenvectors will be stored as
+     *                     columns.
+     * @return eigenvalues, in the same order as the eigenvectors.
+     */
+    private static double[] symmetricEigenDecomposition(final double[][] matrix, final double[][] eigenvectors) {
+        final var a = new double[DIMENSIONS][];
+        var total = 0.0;
+        for (var r = 0; r < DIMENSIONS; r++) {
+            a[r] = matrix[r].clone();
+            Arrays.fill(eigenvectors[r], 0.0);
+            eigenvectors[r][r] = 1.0;
+            for (var c = 0; c < DIMENSIONS; c++) {
+                total += a[r][c] * a[r][c];
+            }
+        }
+
+        for (var sweep = 0; sweep < MAX_JACOBI_SWEEPS; sweep++) {
+            final var off = a[0][1] * a[0][1] + a[0][2] * a[0][2] + a[1][2] * a[1][2];
+            if (off <= JACOBI_THRESHOLD * total) {
+                break;
+            }
+            for (var p = 0; p < DIMENSIONS - 1; p++) {
+                for (var q = p + 1; q < DIMENSIONS; q++) {
+                    if (a[p][q] != 0.0) {
+                        applyJacobiRotation(a, eigenvectors, p, q);
+                    }
+                }
+            }
+        }
+        return new double[]{a[0][0], a[1][1], a[2][2]};
+    }
+
+    /**
+     * Applies a Jacobi rotation that annihilates element (p, q) of a symmetric
+     * matrix, and accumulates such rotation into the eigenvectors.
+     *
+     * @param a            symmetric matrix being diagonalized.
+     * @param eigenvectors accumulated eigenvectors (as columns).
+     * @param p            row of the element to annihilate.
+     * @param q            column of the element to annihilate.
+     */
+    private static void applyJacobiRotation(final double[][] a, final double[][] eigenvectors, final int p,
+                                            final int q) {
+        final var theta = (a[q][q] - a[p][p]) / (2.0 * a[p][q]);
+        final var t = (theta >= 0.0 ? 1.0 : -1.0) / (Math.abs(theta) + Math.sqrt(theta * theta + 1.0));
+        final var c = 1.0 / Math.sqrt(t * t + 1.0);
+        final var s = t * c;
+
+        for (var k = 0; k < DIMENSIONS; k++) {
+            final var akp = a[k][p];
+            final var akq = a[k][q];
+            a[k][p] = c * akp - s * akq;
+            a[k][q] = s * akp + c * akq;
+        }
+        for (var k = 0; k < DIMENSIONS; k++) {
+            final var apk = a[p][k];
+            final var aqk = a[q][k];
+            a[p][k] = c * apk - s * aqk;
+            a[q][k] = s * apk + c * aqk;
+        }
+        for (var k = 0; k < DIMENSIONS; k++) {
+            final var vkp = eigenvectors[k][p];
+            final var vkq = eigenvectors[k][q];
+            eigenvectors[k][p] = c * vkp - s * vkq;
+            eigenvectors[k][q] = s * vkp + c * vkq;
+        }
+    }
+
+    /**
+     * Expresses a vector in the principal axes of a quadric (i.e. computes
+     * {@code R'x}).
+     *
+     * @param rotation matrix whose columns are the principal axes.
+     * @param x        vector to be rotated.
+     * @return rotated vector.
+     */
+    private static double[] rotateToPrincipalAxes(final double[][] rotation, final double[] x) {
+        final var result = new double[DIMENSIONS];
+        for (var k = 0; k < DIMENSIONS; k++) {
+            for (var r = 0; r < DIMENSIONS; r++) {
+                result[k] += rotation[r][k] * x[r];
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Expresses a vector given in the principal axes of a quadric in the
+     * original frame (i.e. computes {@code Ru}).
+     *
+     * @param rotation matrix whose columns are the principal axes.
+     * @param u        vector expressed in the principal axes.
+     * @return vector expressed in the original frame.
+     */
+    private static double[] rotateFromPrincipalAxes(final double[][] rotation, final double[] u) {
+        final var result = new double[DIMENSIONS];
+        for (var r = 0; r < DIMENSIONS; r++) {
+            for (var k = 0; k < DIMENSIONS; k++) {
+                result[r] += rotation[r][k] * u[k];
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Computes the dot product of two 3D vectors.
+     *
+     * @param u first vector.
+     * @param v second vector.
+     * @return dot product.
+     */
+    private static double dot(final double[] u, final double[] v) {
+        return u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+    }
+
+    /**
+     * Computes the cross product of two 3D vectors.
+     *
+     * @param u first vector.
+     * @param v second vector.
+     * @return cross product.
+     */
+    private static double[] cross(final double[] u, final double[] v) {
+        return new double[]{
+                u[1] * v[2] - u[2] * v[1],
+                u[2] * v[0] - u[0] * v[2],
+                u[0] * v[1] - u[1] * v[0]};
+    }
 }

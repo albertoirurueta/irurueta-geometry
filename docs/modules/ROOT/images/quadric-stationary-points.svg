@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 420" font-family="'Segoe UI', Helvetica, Arial, sans-serif">
+  <rect x="0" y="0" width="620" height="420" fill="#ffffff"/>
+  <text x="310.0" y="28" text-anchor="middle" font-size="17" font-weight="600" fill="#111827">Normals through P: principal section of an ellipsoid</text>
+  <line x1="100.0" y1="205" x2="520.0" y2="205" stroke="#cbd5e1" stroke-width="1"/>
+  <line x1="310" y1="90.0" x2="310" y2="320.0" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="524.0" y="209" font-size="12" fill="#64748b">x'</text>
+  <text x="316" y="87.0" font-size="12" fill="#64748b">z'</text>
+  <ellipse cx="310" cy="205" rx="180.0" ry="90.0" fill="#f8fafc" stroke="#2563eb" stroke-width="2.5"/>
+  <line x1="340.00" y1="187.00" x2="347.45" y2="116.97" stroke="#16a34a" stroke-width="2.5"/>
+  <line x1="340.00" y1="187.00" x2="352.95" y2="292.40" stroke="#64748b" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <line x1="340.00" y1="187.00" x2="489.34" y2="212.72" stroke="#64748b" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <line x1="340.00" y1="187.00" x2="130.27" y2="209.91" stroke="#dc2626" stroke-width="2.5"/>
+  <circle cx="347.45" cy="116.97" r="5" fill="#16a34a"/>
+  <text x="341.4" y="104.1" font-size="15" font-style="italic" paint-order="stroke" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" fill="#16a34a">X1</text>
+  <circle cx="352.95" cy="292.40" r="5" fill="#64748b"/>
+  <text x="347.1" y="315.3" font-size="15" font-style="italic" paint-order="stroke" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" fill="#64748b">X2</text>
+  <circle cx="489.34" cy="212.72" r="5" fill="#64748b"/>
+  <text x="499.1" y="220.8" font-size="15" font-style="italic" paint-order="stroke" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" fill="#64748b">X3</text>
+  <circle cx="130.27" cy="209.91" r="5" fill="#dc2626"/>
+  <text x="104.4" y="216.9" font-size="15" font-style="italic" paint-order="stroke" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" fill="#dc2626">X4</text>
+  <circle cx="340.00" cy="187.00" r="5" fill="#111827"/>
+  <text x="348.0" y="207.0" font-size="15" font-style="italic" paint-order="stroke" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" fill="#111827">P</text>
+  <text x="120.0" y="125.0" font-size="13" fill="#2563eb">section y' = 0</text>
+  <text x="310.0" y="362" text-anchor="middle" font-size="12.5" fill="#334155">Each real root lambda of the degree-6 polynomial is a point of the quadric with a normal through P.</text>
+  <text x="310.0" y="382" text-anchor="middle" font-size="12.5" fill="#334155">Ellipsoid with semi-axes 3, 2, 1.5 cut by the principal plane y' = 0 that contains P.</text>
+  <text x="310.0" y="402" text-anchor="middle" font-size="12.5" fill="#334155">Green: closest (X1, returned). Red: farthest (X4). Gray dashed: other stationary points (X2, X3).</text>
+</svg>

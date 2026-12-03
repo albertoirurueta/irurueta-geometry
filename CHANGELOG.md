@@ -17,6 +17,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `Conic` can now compute the intersections of a `Line2D` with the conic (`getIntersections`, `intersections`):
   two points for a secant line and one for a tangent line, returned as `HomogeneousPoint2D` so points at infinity
   are supported. A line that misses the conic or is contained in it throws `NoIntersectionException` (#41).
+- `Quadric` can now compute the closest point of the quadric to a 3D point (`getClosestPoint`, `closestPoint`) and
+  the shortest distance from a 3D point to the quadric (`getShortestDistance`), for ellipsoids, spheres,
+  paraboloids, hyperboloids of one and two sheets and cylinders. Added `DegenerateQuadricException`, thrown for
+  degenerate quadrics or quadrics without real points (#42).
 
 ### Changed
 

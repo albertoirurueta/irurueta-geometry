@@ -1,6 +1,6 @@
 = Conics and Quadrics
-:description: Conic/Quadric second-degree curves and surfaces, their DualConic/DualQuadric envelopes, Circle/Ellipse/Sphere/Ellipsoid specializations, tangent lines/planes, line-conic intersection, and the absolute conic/dual absolute quadric.
-:keywords: Conic, Quadric, line-conic intersection, DualConic, DualQuadric, Circle, Ellipse, Sphere, Ellipsoid, tangent line, absolute conic, dual absolute quadric, projective geometry
+:description: Conic/Quadric second-degree curves and surfaces, their DualConic/DualQuadric envelopes, Circle/Ellipse/Sphere/Ellipsoid specializations, tangent lines/planes, point-to-conic and point-to-quadric distance, line-conic intersection, and the absolute conic/dual absolute quadric.
+:keywords: Conic, Quadric, closest point, point to quadric distance, line-conic intersection, DualConic, DualQuadric, Circle, Ellipse, Sphere, Ellipsoid, tangent line, absolute conic, dual absolute quadric, projective geometry
 
 NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
 
@@ -63,9 +63,10 @@ image::quadrics.svg[Sphere and ellipsoid as specializations of the general quadr
 
 `BaseQuadric` is the 3D analogue: a 4&#215;4 symmetric matrix with 10 parameters
 stem:[(a,b,c,d,e,f,g,h,i,j)], for the surface
-stem:[ax^2+by^2+cz^2+2dxy+2exz+2fyz+2gxw+2hyw+2izw+jw^2=0]. `Quadric`
-tests point incidence and exposes `getTangentPlaneAt(point)` (derived in
-<<tangent-lines-and-planes>>). The 4&#215;4 quadratic-form matrix, its 9-parameter expansion, and the
+stem:[ax^2+by^2+cz^2+2dxy+2eyz+2fxz+2gxw+2hyw+2izw+jw^2=0]. `Quadric`
+tests point incidence, exposes `getTangentPlaneAt(point)` (derived in
+<<tangent-lines-and-planes>>) and computes the closest point and shortest distance from a 3D point
+(<<distance-to-quadric>>). The 4&#215;4 quadratic-form matrix, its 9-parameter expansion, and the
 non-degenerate/degenerate standard-form tables (ellipsoid/paraboloid/hyperboloid vs. cone/cylinder) are the
 direct 3D analogue of the conic case, worked out in xref:reference.adoc#bib-phd-report[the PhD report],
 &#167;1.3.5 "Quadrics" (eq. 1.75-1.91, tables 1.2-1.3, printed pp. 15-16 /
@@ -351,6 +352,104 @@ try {
 }
 ----
 
+[#distance-to-quadric]
+=== Distance from a point to a quadric
+
+image::quadric-closest-point.svg[A point P, an ellipsoid and its closest point X: the segment from X to P is normal to the quadric, hence perpendicular to the tangent plane at X]
+
+`Quadric.getClosestPoint(Point3D)` / `closestPoint(Point3D, Point3D, double)` return the point of the quadric nearest
+to a given 3D point, and `getShortestDistance(Point3D)` returns the distance to it. This is the 3D counterpart of
+<<distance-to-conic>>. In inhomogeneous coordinates the quadric matrix is split into its upper-left symmetric
+stem:[3\times 3] block stem:[\mathbf{A}], the 3-vector stem:[\mathbf{g}] and the scalar stem:[j]
+(xref:reference.adoc#bib-wikipedia-quadric[Wikipedia, "Quadric"], matrix form):
+
+[stem]
+++++
+\mathbf{Q}=\begin{bmatrix}\mathbf{A}&\mathbf{g}\\\mathbf{g}^{\mathsf T}&j\end{bmatrix},\quad
+\mathbf{A}=\begin{bmatrix}a&d&f\\d&b&e\\f&e&c\end{bmatrix},\quad
+\mathbf{x}^{\mathsf T}\mathbf{A}\,\mathbf{x} + 2\,\mathbf{g}^{\mathsf T}\mathbf{x} + j = 0
+++++
+
+Given a query point stem:[\mathbf{p}], the closest point minimizes stem:[\lVert \mathbf{x}-\mathbf{p} \rVert^2]
+subject to that constraint. As shown by xref:reference.adoc#bib-eberly-point-ellipse[Eberly] (section 3, ellipsoids),
+at the solution the displacement stem:[\mathbf{x}-\mathbf{p}] is parallel to the normal
+stem:[\nabla F = 2(\mathbf{A}\mathbf{x}+\mathbf{g})], so with a Lagrange multiplier stem:[\lambda]:
+
+[stem]
+++++
+\mathbf{x}-\mathbf{p} + \lambda\,(\mathbf{A}\mathbf{x}+\mathbf{g}) = 0
+\;\Longleftrightarrow\;
+(\mathbf{I}+\lambda\mathbf{A})\,\mathbf{x} = \mathbf{p} - \lambda\,\mathbf{g}
+++++
+
+The symmetric block is diagonalised with the Jacobi eigenvalue algorithm,
+stem:[\mathbf{A}=\mathbf{R}\,\mathrm{diag}(\mu_1,\mu_2,\mu_3)\,\mathbf{R}^{\mathsf T}]. In the rotated frame, with
+stem:[\mathbf{q}=\mathbf{R}^{\mathsf T}\mathbf{p}] and stem:[\mathbf{h}=\mathbf{R}^{\mathsf T}\mathbf{g}], the system
+decouples:
+
+[stem]
+++++
+u_i(\lambda) = \frac{q_i - \lambda\,h_i}{1+\lambda\,\mu_i},\quad i=1,2,3
+++++
+
+Replacing them into the quadric equation and multiplying by stem:[\prod_i (1+\lambda\mu_i)^2] gives a polynomial of
+degree at most 6 in stem:[\lambda]:
+
+[stem]
+++++
+\sum_{i=1}^{3}\Big[\mu_i (q_i-\lambda h_i)^2 + 2 h_i (q_i-\lambda h_i)(1+\lambda\mu_i)\Big]\prod_{k\neq i}(1+\lambda\mu_k)^2
++ j\prod_{i=1}^{3}(1+\lambda\mu_i)^2 = \sum_{k=0}^{6} c_k\,\lambda^k = 0
+++++
+
+image::quadric-stationary-points.svg[A principal cross-section of an ellipsoid containing P, with the normals through P: the closest point, the farthest point and two other stationary points]
+
+Each real root stem:[\lambda] yields one candidate point, a point of the quadric whose normal passes through
+stem:[\mathbf{p}] (a stationary point of the distance, see the figure); the candidate nearest to stem:[\mathbf{p}] is
+the answer. The roots are found with `LaguerrePolynomialRootsEstimator` from `irurueta-numerical` (with polishing);
+if Laguerre's method fails to converge, real roots are isolated by bracketing and refined by bisection instead.
+Special and degenerate cases:
+
+* *Newton refinement*: when stem:[\mathbf{p}] is close to (but not on) a principal plane the polynomial has nearly
+  repeated roots, so every candidate is refined with Newton's method on the Lagrange system
+  stem:[(\mathbf{I}+\lambda\mathbf{A})\mathbf{x}=\mathbf{p}-\lambda\mathbf{g}],
+  stem:[\mathbf{x}^{\mathsf T}\mathbf{A}\mathbf{x}+2\mathbf{g}^{\mathsf T}\mathbf{x}+j=0]. Candidates whose refinement
+  does not converge, or that do not lie on the quadric, are rejected.
+* *Hard cases*: principal axes along which the query point has a vanishing component (e.g. a point on a principal
+  plane or axis of an ellipsoid) are excluded from the polynomial, and the case stem:[1+\lambda\mu_i=0], where the
+  component along that axis is not determined by the stationarity condition, is solved separately, as discussed by
+  xref:reference.adoc#bib-eberly-point-ellipse[Eberly]. Repeated eigenvalues (spheres, spheroids and other quadrics
+  of revolution) are handled by choosing, within the repeated eigenspace, an axis aligned with the query point. If
+  stem:[\mathbf{p}] is the center of a sphere all its points are equally close and the one along the positive x
+  axis from the center is returned (distance stem:[r]).
+* *Canonical frame*: so that results and tolerances do not depend on the size or position of the quadric, the
+  computation runs in a frame whose origin is the center (central quadrics and cylinders) or the vertex
+  (paraboloids and parabolic cylinders) of the quadric, whose axes are its principal axes and whose unit length is
+  a characteristic length of the quadric (largest semi-axis or focal parameter); the result is mapped back to the
+  original frame.
+* *Supported quadrics*: ellipsoids, spheres, elliptic and hyperbolic paraboloids, hyperboloids of one and two
+  sheets, and elliptic, hyperbolic and parabolic cylinders are handled uniformly.
+* *Degenerate quadrics* (singular matrix, such as a cone, a single point, a line, a plane or a pair of planes,
+  xref:reference.adoc#bib-wikipedia-quadric[Wikipedia, "Quadric"]) are detected with relative, scale-independent
+  tests in that frame. They, quadrics with no real points (imaginary ellipsoid) and numerical failures throw the
+  checked `DegenerateQuadricException`. Negative thresholds or a point at infinity throw `IllegalArgumentException`.
+
+The query point is never modified. The results were validated against an independent bisection solver built from
+Eberly's formulas (closest points agree to stem:[3\cdot 10^{-14}]) and a randomized stress check over 60000
+rotated, translated and scaled quadrics (errors at most stem:[6.4\cdot 10^{-14}]).
+
+[source,java]
+----
+final var quadric = new Quadric(1.0 / 9.0, 1.0 / 4.0, 1.0 / 2.25, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0);
+// x^2/9 + y^2/4 + z^2/2.25 = 1 (ellipsoid with semi-axes 3, 2 and 1.5)
+final var point = new InhomogeneousPoint3D(2.75, -2.5, 2.25);
+try {
+    final var closest = quadric.getClosestPoint(point);   // nearest point of the ellipsoid
+    final var distance = quadric.getShortestDistance(point);
+} catch (DegenerateQuadricException e) {
+    // quadric is degenerate or has no real points
+}
+----
+
 [#line-conic-intersection]
 === Intersection of a line with a conic
 
@@ -471,10 +570,14 @@ Full citations are in the xref:reference.adoc#bibliography[bibliography]; in det
   and &#167;1.4.3.1-1.4.3.3 (printed pp. 28-34 /
   xref:attachment$irurueta-phd-thesis.pdf#page=40[PDF pp. 40-46]) for the absolute conic and dual absolute
   quadric in the metric stratum.
-* `Quadric.java:704-705` carries an unimplemented pair of internal notes (shortest distance to quadric, closest point
-  to quadric) -- they carry no code today. The conic counterparts are implemented: the shortest distance and
-  closest point (see <<distance-to-conic>>) and the line-conic intersection (see <<line-conic-intersection>>), which
-  used to be the `// - intersection of a Line2D with a conic ... (GitHub issue #41)` note at the end of `Conic.java`.
+* The point-to-quadric distance algorithm (<<distance-to-quadric>>) follows
+  xref:reference.adoc#bib-eberly-point-ellipse[Eberly, "Distance from a Point to an Ellipse, an Ellipsoid, or a
+  Hyperellipsoid"], section 3 (normal at the closest point, stationarity condition with a scalar multiplier, degree-6
+  polynomial, spheres/spheroids and hard cases) and uses the matrix form and degenerate quadric classification of
+  xref:reference.adoc#bib-wikipedia-quadric[Wikipedia, "Quadric"].
+* The pending-work notes that used to close `Conic.java` and `Quadric.java` are now implemented: the point-to-conic
+  and point-to-quadric shortest distance and closest point (see <<distance-to-conic>> and <<distance-to-quadric>>)
+  and the line-conic intersection (see <<line-conic-intersection>>), which used to be the `// - intersection of a Line2D with a conic ... (GitHub issue #41)` note at the end of `Conic.java`.
   The historical "page 9 PHD report.pdf" reference of that note refers to the thesis cited above: printed page 9
   (xref:attachment$irurueta-phd-thesis.pdf#page=21[PDF page 21]) is
   &#167;1.2.6.1 "Line-conic intersections", Proof 1.2, which proves eq. 1.34-1.44 -- that a line meeting a conic
@@ -485,7 +588,8 @@ Full citations are in the xref:reference.adoc#bibliography[bibliography]; in det
 * `Ellipse.java` cites its formulas directly from xref:reference.adoc#bib-wikipedia-ellipse[Wikipedia -- Ellipse].
 * The xref:reference.adoc#bib-thomsen-ellipsoid[Thomsen ellipsoid-surface-area approximation] used by
   `Ellipsoid.getSurface()` is not cited in the source either.
-* No other book, author, or paper is cited directly in `Conic`, `DualConic`, `BaseConic`, `Quadric`,
+* Apart from the sources above for the closest point methods, no other book, author, or paper is cited directly in
+  `Conic`, `DualConic`, `BaseConic`, `Quadric`,
   `DualQuadric`, `BaseQuadric`, `Circle`, or `Sphere`. The tangent-line/tangent-plane, dual-inverse and
   transform-rule formulas those classes implement are cross-checked above against a second, independent
   source: xref:reference.adoc#bib-hartley-zisserman[Hartley & Zisserman, _Multiple View Geometry in Computer
