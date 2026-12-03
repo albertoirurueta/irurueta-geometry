@@ -21,6 +21,7 @@ import com.irurueta.statistics.UniformRandomizer;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -41,6 +42,216 @@ class QuadricTest {
     private static final double MAX_RANDOM_DEGREES = 180.0;
 
     private static final int TIMES = 100;
+
+    /**
+     * Tolerance of distances and coordinates of closest points.
+     */
+    private static final double CLOSEST_POINT_ERROR = 1e-9;
+
+    /**
+     * Relative threshold used to detect degenerate quadrics in closest point tests.
+     */
+    private static final double CLOSEST_POINT_THRESHOLD = 1e-9;
+
+    /**
+     * Largest semi-axis of the ellipsoid used in Eberly's examples.
+     */
+    private static final double EBERLY_E0 = 3.0;
+
+    /**
+     * Middle semi-axis of the ellipsoid used in Eberly's examples.
+     */
+    private static final double EBERLY_E1 = 2.0;
+
+    /**
+     * Smallest semi-axis of the ellipsoid used in Eberly's examples.
+     */
+    private static final double EBERLY_E2 = 1.0;
+
+    /**
+     * First coordinate of a query point on the plane z = 0 inside the
+     * subellipse of Eberly's ellipsoid example.
+     */
+    private static final double EBERLY_Y0 = 1.0;
+
+    /**
+     * Second coordinate of a query point on the plane z = 0 inside the
+     * subellipse of Eberly's ellipsoid example.
+     */
+    private static final double EBERLY_Y1 = 0.5;
+
+    /**
+     * Scale factor applied to a quadric matrix to check scale independence.
+     */
+    private static final double QUADRIC_SCALE = -1e6;
+
+    /**
+     * Seed of the random generator used in randomized closest point tests, so
+     * that they are deterministic.
+     */
+    private static final long CLOSEST_POINT_SEED = 20261203L;
+
+    /**
+     * Number of randomized quadrics checked in closest point property tests.
+     * It is larger than the iterations (22 and 62) where stress runs with
+     * other seeds found root estimation failures, so that such iteration
+     * indices are exercised.
+     */
+    private static final int CLOSEST_POINT_TIMES = 100;
+
+    /**
+     * Relaxed threshold to check that closest points belong to the quadric.
+     */
+    private static final double CLOSEST_POINT_LOCUS_THRESHOLD = 1e-7;
+
+    /**
+     * Relative tolerance of distances compared with the brute force reference.
+     */
+    private static final double BRUTE_FORCE_ERROR = 1e-7;
+
+    /**
+     * Number of polar angles of the grid of ray directions used by the brute
+     * force reference.
+     */
+    private static final int BRUTE_FORCE_POLAR_STEPS = 180;
+
+    /**
+     * Number of azimuthal angles of the grid of ray directions used by the
+     * brute force reference.
+     */
+    private static final int BRUTE_FORCE_AZIMUTH_STEPS = 360;
+
+    /**
+     * Smallest angular step of the local refinement of the brute force
+     * reference.
+     */
+    private static final double BRUTE_FORCE_MIN_STEP = 1e-12;
+
+    /**
+     * Relative threshold below which the quadratic coefficient of a ray
+     * intersection is considered zero by the brute force reference.
+     */
+    private static final double RAY_LINEAR_THRESHOLD = 1e-14;
+
+    /**
+     * Number of bisection iterations used to solve Eberly's equation.
+     */
+    private static final int BISECTION_ITERATIONS = 200;
+
+    /**
+     * Minimum random semi-axis length.
+     */
+    private static final double MIN_SEMI_AXIS = 0.5;
+
+    /**
+     * Maximum random semi-axis length.
+     */
+    private static final double MAX_SEMI_AXIS = 3.0;
+
+    /**
+     * Minimum random coordinate of query points and centers.
+     */
+    private static final double MIN_CLOSEST_COORDINATE = -5.0;
+
+    /**
+     * Maximum random coordinate of query points and centers.
+     */
+    private static final double MAX_CLOSEST_COORDINATE = 5.0;
+
+    /**
+     * Minimum absolute value of random factors multiplying quadric matrices.
+     */
+    private static final double MIN_MATRIX_FACTOR = 0.1;
+
+    /**
+     * Maximum absolute value of random factors multiplying quadric matrices.
+     */
+    private static final double MAX_MATRIX_FACTOR = 10.0;
+
+    /**
+     * Minimum random coordinate of query points in Eberly's ellipsoid test.
+     */
+    private static final double MIN_EBERLY_COORDINATE = 0.05;
+
+    /**
+     * Sizes used to check invariance to the size of the quadric.
+     */
+    private static final double[] CLOSEST_POINT_SIZES = {1e-3, 1.0, 1e3};
+
+    /**
+     * Translation used to check invariance to the position of the quadric.
+     */
+    private static final double FAR_TRANSLATION = 1e4;
+
+    /**
+     * Query point (regression input) whose closest point on Eberly's
+     * ellipsoid was not stationary because a non-converged Newton refinement
+     * of a spurious hard-case candidate was accepted.
+     */
+    private static final double[] EBERLY_REGRESSION_POINT = {4.7832020371237265, 0.9386206677450566, 0.435154336909712};
+
+    /**
+     * Parameters {@code a, b, c, d, e, f, g, h, i, j} of a rotated and
+     * translated two-sheet hyperboloid (regression input, resize test with seed
+     * 42, iteration 62 and size 1e3) where Laguerre's method failed on every
+     * retry.
+     */
+    private static final double[] HYPERBOLOID_LARGE_PARAMS = {-6.71786533063768E-8, -4.946162244892783E-7,
+            1.2053379182654864E-6, 1.6841630346618563E-7, -3.7462124130666114E-7, -4.1214740494259097E-7,
+            -7.269795505621932E-4, -0.002396234475133063, 0.004145023421331241, 9.390896707593711};
+
+    /**
+     * Query point for {@link #HYPERBOLOID_LARGE_PARAMS}.
+     */
+    private static final double[] HYPERBOLOID_LARGE_POINT = {2099.734070911867, 3553.2134353287415,
+            -2260.5516733783847};
+
+    /**
+     * Shortest distance for {@link #HYPERBOLOID_LARGE_PARAMS} and
+     * {@link #HYPERBOLOID_LARGE_POINT}: 1e3 times the distance of the unit-size
+     * hyperboloid, which matches a brute force search to 1e-15.
+     */
+    private static final double HYPERBOLOID_LARGE_DISTANCE = 2805.2955643552266;
+
+    /**
+     * Parameters {@code a, b, c, d, e, f, g, h, i, j} of a rotated and
+     * translated two-sheet hyperboloid (regression input, resize test with seed
+     * 123456, iteration 22 and size 1) where Laguerre's method failed on every
+     * retry.
+     */
+    private static final double[] HYPERBOLOID_UNIT_PARAMS = {-0.137819117529637, -0.13495684594384869,
+            0.24898820806795538, 0.024347602020077075, 0.0075235625678881975, -0.06430298474047562,
+            -0.25681363608720564, 0.3601799045766472, -0.926092627218888, 0.14578090287365275};
+
+    /**
+     * Query point for {@link #HYPERBOLOID_UNIT_PARAMS}.
+     */
+    private static final double[] HYPERBOLOID_UNIT_POINT = {4.668649042144597, -4.0045237221189875,
+            1.600156642180865};
+
+    /**
+     * Parameters {@code a, b, c, d, e, f, g, h, i, j} of a rotated and
+     * translated elliptic paraboloid multiplied by a negative factor
+     * (regression input, property test with seed 1089 and iteration 96) where
+     * unpolished Laguerre roots had imaginary parts above the threshold and two
+     * real roots were missed.
+     */
+    private static final double[] NEGATED_PARABOLOID_PARAMS = {-20.737787020739685, -17.85462646410566,
+            -0.25330017973720514, -0.13077347001084058, -0.8035367434174693, -2.127852172768291,
+            -72.50457788672507, 13.006373840552154, -2.658131668493531, -221.94690663517733};
+
+    /**
+     * Query point for {@link #NEGATED_PARABOLOID_PARAMS}.
+     */
+    private static final double[] NEGATED_PARABOLOID_POINT = {-0.7941967248138173, 2.9370469657134715,
+            3.596655010062058};
+
+    /**
+     * Shortest distance for {@link #NEGATED_PARABOLOID_PARAMS} and
+     * {@link #NEGATED_PARABOLOID_POINT} (obtained with the positive factor and
+     * matching a brute force search to 1e-15).
+     */
+    private static final double NEGATED_PARABOLOID_DISTANCE = 1.9587962501864824;
 
     @Test
     void testConstants() {
@@ -1722,5 +1933,1166 @@ class QuadricTest {
         assertEquals(quadric1.getI(), quadric2.getI(), 0.0);
         assertEquals(quadric1.getJ(), quadric2.getJ(), 0.0);
         assertEquals(quadric1.isNormalized(), quadric2.isNormalized());
+    }
+
+    /**
+     * Checks that the closest point of a unit sphere to an outside point is its
+     * radial projection, using every overload.
+     *
+     * @throws DegenerateQuadricException if the quadric is degenerate (never
+     *                                    happens).
+     */
+    @Test
+    void getClosestPoint_whenUnitSphereAndPointOutside_returnsRadialProjection() throws DegenerateQuadricException {
+        final var sphere = new Quadric(1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0);
+        final var point = new InhomogeneousPoint3D(0.0, 0.0, 5.0);
+
+        final var closest1 = sphere.getClosestPoint(point);
+        final var closest2 = sphere.getClosestPoint(point, CLOSEST_POINT_THRESHOLD);
+        final var closest3 = Point3D.create();
+        sphere.closestPoint(point, closest3, CLOSEST_POINT_THRESHOLD);
+
+        for (final var closest : new Point3D[]{closest1, closest2, closest3}) {
+            assertEquals(0.0, closest.getInhomX(), CLOSEST_POINT_ERROR);
+            assertEquals(0.0, closest.getInhomY(), CLOSEST_POINT_ERROR);
+            assertEquals(1.0, closest.getInhomZ(), CLOSEST_POINT_ERROR);
+        }
+        assertEquals(4.0, sphere.getShortestDistance(point), CLOSEST_POINT_ERROR);
+        assertEquals(4.0, sphere.getShortestDistance(point, CLOSEST_POINT_THRESHOLD), CLOSEST_POINT_ERROR);
+    }
+
+    /**
+     * Checks that when the query point is the center of a sphere, the point of
+     * the sphere along the positive x axis from the center is returned.
+     *
+     * @throws DegenerateQuadricException if the quadric is degenerate (never
+     *                                    happens).
+     */
+    @Test
+    void getClosestPoint_whenQueryIsSphereCenter_returnsPointAlongPositiveX() throws DegenerateQuadricException {
+        // (x - 1)^2 + (y - 2)^2 + (z - 3)^2 = 4
+        final var sphere = new Quadric(1.0, 1.0, 1.0, 0.0, 0.0, 0.0, -1.0, -2.0, -3.0, 10.0);
+        final var center = new InhomogeneousPoint3D(1.0, 2.0, 3.0);
+
+        final var closest = sphere.getClosestPoint(center);
+
+        assertEquals(3.0, closest.getInhomX(), CLOSEST_POINT_ERROR);
+        assertEquals(2.0, closest.getInhomY(), CLOSEST_POINT_ERROR);
+        assertEquals(3.0, closest.getInhomZ(), CLOSEST_POINT_ERROR);
+        assertEquals(2.0, sphere.getShortestDistance(center), CLOSEST_POINT_ERROR);
+    }
+
+    /**
+     * Checks the hard cases of an ellipsoid described by D. Eberly, "Distance
+     * from a Point to an Ellipse, an Ellipsoid, or a Hyperellipsoid" (Geometric
+     * Tools, sections 3.5 and 3.7): the closest point to the center is the end
+     * of the smallest semi-axis, and the closest point to a query point on the
+     * plane of the two largest semi-axes and inside the subellipse is
+     * {@code (e0^2 y0 / (e0^2 - e2^2), e1^2 y1 / (e1^2 - e2^2),
+     * e2 sqrt(1 - (x0 / e0)^2 - (x1 / e1)^2))}.
+     *
+     * @throws DegenerateQuadricException if the quadric is degenerate (never
+     *                                    happens).
+     */
+    @Test
+    void getClosestPoint_whenEberlyEllipsoidHardCases_returnsPublishedSolution() throws DegenerateQuadricException {
+        final var e0Sqr = EBERLY_E0 * EBERLY_E0;
+        final var e1Sqr = EBERLY_E1 * EBERLY_E1;
+        final var e2Sqr = EBERLY_E2 * EBERLY_E2;
+        final var ellipsoid = new Quadric(1.0 / e0Sqr, 1.0 / e1Sqr, 1.0 / e2Sqr, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                -1.0);
+
+        final var origin = new InhomogeneousPoint3D(0.0, 0.0, 0.0);
+        final var closestToOrigin = ellipsoid.getClosestPoint(origin);
+        assertEquals(0.0, closestToOrigin.getInhomX(), CLOSEST_POINT_ERROR);
+        assertEquals(0.0, closestToOrigin.getInhomY(), CLOSEST_POINT_ERROR);
+        assertEquals(EBERLY_E2, Math.abs(closestToOrigin.getInhomZ()), CLOSEST_POINT_ERROR);
+        assertEquals(EBERLY_E2, ellipsoid.getShortestDistance(origin), CLOSEST_POINT_ERROR);
+
+        final var x0 = e0Sqr * EBERLY_Y0 / (e0Sqr - e2Sqr);
+        final var x1 = e1Sqr * EBERLY_Y1 / (e1Sqr - e2Sqr);
+        final var x2 = EBERLY_E2 * Math.sqrt(1.0 - x0 * x0 / e0Sqr - x1 * x1 / e1Sqr);
+        final var point = new InhomogeneousPoint3D(EBERLY_Y0, EBERLY_Y1, 0.0);
+        final var closest = ellipsoid.getClosestPoint(point);
+        assertEquals(x0, closest.getInhomX(), CLOSEST_POINT_ERROR);
+        assertEquals(x1, closest.getInhomY(), CLOSEST_POINT_ERROR);
+        assertEquals(x2, Math.abs(closest.getInhomZ()), CLOSEST_POINT_ERROR);
+        final var expected = Math.sqrt((x0 - EBERLY_Y0) * (x0 - EBERLY_Y0) + (x1 - EBERLY_Y1) * (x1 - EBERLY_Y1)
+                + x2 * x2);
+        assertEquals(expected, ellipsoid.getShortestDistance(point), CLOSEST_POINT_ERROR);
+    }
+
+    /**
+     * Checks that the shortest distance does not change when the quadric matrix
+     * is multiplied by a non-zero factor.
+     *
+     * @throws DegenerateQuadricException if the quadric is degenerate (never
+     *                                    happens).
+     */
+    @Test
+    void getShortestDistance_whenQuadricIsScaled_returnsSameDistance() throws DegenerateQuadricException {
+        // hyperboloid of one sheet x^2 + y^2 / 4 - z^2 / 9 = 1
+        final var quadric = new Quadric(1.0, 0.25, -1.0 / 9.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0);
+        final var scaled = new Quadric(QUADRIC_SCALE, 0.25 * QUADRIC_SCALE, -QUADRIC_SCALE / 9.0, 0.0, 0.0, 0.0,
+                0.0, 0.0, 0.0, -QUADRIC_SCALE);
+        final var point = new InhomogeneousPoint3D(0.3, -2.5, 1.7);
+
+        final var distance = quadric.getShortestDistance(point);
+
+        assertEquals(distance, scaled.getShortestDistance(point), CLOSEST_POINT_ERROR);
+        assertTrue(quadric.isLocus(quadric.getClosestPoint(point), LOCUS_THRESHOLD));
+    }
+
+    /**
+     * Checks that the provided query point is not modified.
+     *
+     * @throws DegenerateQuadricException if the quadric is degenerate (never
+     *                                    happens).
+     */
+    @Test
+    void closestPoint_whenHomogeneousPoint_doesNotModifyInput() throws DegenerateQuadricException {
+        final var sphere = new Quadric(1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0);
+        final var point = new HomogeneousPoint3D(2.0, 4.0, 6.0, 2.0);
+
+        final var distance = sphere.getShortestDistance(point);
+
+        assertEquals(Math.sqrt(14.0) - 1.0, distance, CLOSEST_POINT_ERROR);
+        assertEquals(2.0, point.getX(), 0.0);
+        assertEquals(4.0, point.getY(), 0.0);
+        assertEquals(6.0, point.getZ(), 0.0);
+        assertEquals(2.0, point.getW(), 0.0);
+    }
+
+    /**
+     * Checks that a negative threshold is rejected.
+     */
+    @Test
+    void getClosestPoint_whenThresholdIsNegative_throwsIllegalArgumentException() {
+        final var sphere = new Quadric(1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0);
+        final var point = new InhomogeneousPoint3D(0.0, 0.0, 5.0);
+
+        assertThrows(IllegalArgumentException.class, () -> sphere.getClosestPoint(point, -1.0));
+        assertThrows(IllegalArgumentException.class, () -> sphere.getShortestDistance(point, -1.0));
+    }
+
+    /**
+     * Checks that degenerate quadrics (cone, pair of planes, single point) and
+     * quadrics without real points (imaginary ellipsoid) are rejected.
+     */
+    @Test
+    void getClosestPoint_whenQuadricIsDegenerate_throwsDegenerateQuadricException() {
+        final var point = new InhomogeneousPoint3D(0.3, 0.7, -1.1);
+        final var cone = new Quadric(1.0, 1.0, -1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+        final var planes = new Quadric(1.0, -1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+        final var singlePoint = new Quadric(1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+        final var imaginary = new Quadric(1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0);
+
+        assertThrows(DegenerateQuadricException.class, () -> cone.getClosestPoint(point));
+        assertThrows(DegenerateQuadricException.class, () -> planes.getClosestPoint(point));
+        assertThrows(DegenerateQuadricException.class, () -> singlePoint.getClosestPoint(point));
+        assertThrows(DegenerateQuadricException.class, () -> imaginary.getShortestDistance(point));
+    }
+
+    /**
+     * Checks the closest point of a unit sphere to points inside it and on it.
+     *
+     * @throws DegenerateQuadricException if the quadric is degenerate (never
+     *                                    happens).
+     */
+    @Test
+    void getClosestPoint_whenUnitSphereAndPointInsideOrOnIt_returnsRadialProjection()
+            throws DegenerateQuadricException {
+        final var sphere = new Quadric(1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0);
+
+        final var inside = new InhomogeneousPoint3D(0.0, -0.3, 0.0);
+        final var closestToInside = sphere.getClosestPoint(inside);
+        assertPoint(closestToInside, 0.0, -1.0, 0.0);
+        assertEquals(0.7, sphere.getShortestDistance(inside), CLOSEST_POINT_ERROR);
+
+        final var onSphere = new InhomogeneousPoint3D(0.6, 0.0, 0.8);
+        final var closestToOnSphere = sphere.getClosestPoint(onSphere);
+        assertPoint(closestToOnSphere, 0.6, 0.0, 0.8);
+        assertEquals(0.0, sphere.getShortestDistance(onSphere), CLOSEST_POINT_ERROR);
+    }
+
+    /**
+     * Checks the closest point of an axis-aligned ellipsoid with semi-axes 3, 2
+     * and 1 to points on its principal axes, whose closest points are the
+     * vertices of the ellipsoid.
+     *
+     * @throws DegenerateQuadricException if the quadric is degenerate (never
+     *                                    happens).
+     */
+    @Test
+    void getClosestPoint_whenAxisAlignedEllipsoidAndPointOnAxes_returnsVertex() throws DegenerateQuadricException {
+        final var ellipsoid = new Quadric(1.0 / (EBERLY_E0 * EBERLY_E0), 1.0 / (EBERLY_E1 * EBERLY_E1),
+                1.0 / (EBERLY_E2 * EBERLY_E2), 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0);
+
+        final var onX = new InhomogeneousPoint3D(5.0, 0.0, 0.0);
+        assertPoint(ellipsoid.getClosestPoint(onX), EBERLY_E0, 0.0, 0.0);
+        assertEquals(2.0, ellipsoid.getShortestDistance(onX), CLOSEST_POINT_ERROR);
+
+        final var onY = new InhomogeneousPoint3D(0.0, -4.0, 0.0);
+        assertPoint(ellipsoid.getClosestPoint(onY), 0.0, -EBERLY_E1, 0.0);
+        assertEquals(2.0, ellipsoid.getShortestDistance(onY), CLOSEST_POINT_ERROR);
+
+        final var onZ = new InhomogeneousPoint3D(0.0, 0.0, -3.0);
+        assertPoint(ellipsoid.getClosestPoint(onZ), 0.0, 0.0, -EBERLY_E2);
+        assertEquals(2.0, ellipsoid.getShortestDistance(onZ), CLOSEST_POINT_ERROR);
+
+        // inside the ellipsoid on its smallest axis the closest point is still the vertex
+        final var insideOnZ = new InhomogeneousPoint3D(0.0, 0.0, 0.4);
+        assertPoint(ellipsoid.getClosestPoint(insideOnZ), 0.0, 0.0, EBERLY_E2);
+        assertEquals(0.6, ellipsoid.getShortestDistance(insideOnZ), CLOSEST_POINT_ERROR);
+    }
+
+    /**
+     * Checks the closest point of spheroids (ellipsoids of revolution) to points
+     * on their symmetry axis and to points off it, comparing with the hard case
+     * solution of D. Eberly, "Distance from a Point to an Ellipse, an Ellipsoid,
+     * or a Hyperellipsoid" (Geometric Tools, section 2) for the meridian
+     * ellipse, and with a brute force reference.
+     *
+     * @throws DegenerateQuadricException if the quadric is degenerate (never
+     *                                    happens).
+     */
+    @Test
+    void getClosestPoint_whenSpheroid_returnsMeridianEllipseSolution() throws DegenerateQuadricException {
+        // prolate spheroid x^2 + y^2 + z^2 / 4 = 1, query point on the major (symmetry) axis inside it:
+        // closest points form a circle with z = a^2 y / (a^2 - b^2), r = b sqrt(1 - (z / a)^2)
+        final var prolate = new Quadric(1.0, 1.0, 0.25, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0);
+        final var a = 2.0;
+        final var b = 1.0;
+        final var y = 0.5;
+        final var z = a * a * y / (a * a - b * b);
+        final var r = b * Math.sqrt(1.0 - z * z / (a * a));
+        final var onAxis = new InhomogeneousPoint3D(0.0, 0.0, y);
+        final var closestOnAxis = prolate.getClosestPoint(onAxis);
+        assertEquals(z, closestOnAxis.getInhomZ(), CLOSEST_POINT_ERROR);
+        assertEquals(r, Math.hypot(closestOnAxis.getInhomX(), closestOnAxis.getInhomY()), CLOSEST_POINT_ERROR);
+        assertEquals(Math.hypot(r, z - y), prolate.getShortestDistance(onAxis), CLOSEST_POINT_ERROR);
+
+        // oblate spheroid x^2 / 4 + y^2 / 4 + z^2 = 1, query on the minor axis: closest point is the pole
+        final var oblate = new Quadric(0.25, 0.25, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0);
+        final var onMinorAxis = new InhomogeneousPoint3D(0.0, 0.0, 0.2);
+        assertPoint(oblate.getClosestPoint(onMinorAxis), 0.0, 0.0, 1.0);
+        assertEquals(0.8, oblate.getShortestDistance(onMinorAxis), CLOSEST_POINT_ERROR);
+
+        // off-axis query point: brute force reference
+        final var offAxis = new InhomogeneousPoint3D(1.0, 1.0, 2.0);
+        final var distance = oblate.getShortestDistance(offAxis);
+        final var brute = bruteForceDistance(oblate, offAxis);
+        assertEquals(brute, distance, BRUTE_FORCE_ERROR);
+    }
+
+    /**
+     * Checks the closest point of the circular paraboloid {@code z = x^2 + y^2}
+     * to points on its axis: below the focal height the vertex is the closest
+     * point, above it the closest points form a circle of radius
+     * {@code sqrt(z0 - 1/2)} at height {@code z0 - 1/2}.
+     *
+     * @throws DegenerateQuadricException if the quadric is degenerate (never
+     *                                    happens).
+     */
+    @Test
+    void getClosestPoint_whenCircularParaboloid_returnsAnalyticSolution() throws DegenerateQuadricException {
+        final var paraboloid = new Quadric(1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.5, 0.0);
+
+        final var below = new InhomogeneousPoint3D(0.0, 0.0, -1.0);
+        assertPoint(paraboloid.getClosestPoint(below), 0.0, 0.0, 0.0);
+        assertEquals(1.0, paraboloid.getShortestDistance(below), CLOSEST_POINT_ERROR);
+
+        final var nearVertex = new InhomogeneousPoint3D(0.0, 0.0, 0.25);
+        assertPoint(paraboloid.getClosestPoint(nearVertex), 0.0, 0.0, 0.0);
+        assertEquals(0.25, paraboloid.getShortestDistance(nearVertex), CLOSEST_POINT_ERROR);
+
+        final var above = new InhomogeneousPoint3D(0.0, 0.0, 2.0);
+        final var closest = paraboloid.getClosestPoint(above);
+        assertEquals(1.5, closest.getInhomZ(), CLOSEST_POINT_ERROR);
+        assertEquals(Math.sqrt(1.5), Math.hypot(closest.getInhomX(), closest.getInhomY()), CLOSEST_POINT_ERROR);
+        assertEquals(Math.sqrt(1.75), paraboloid.getShortestDistance(above), CLOSEST_POINT_ERROR);
+
+        final var offAxis = new InhomogeneousPoint3D(2.0, -1.0, 0.5);
+        assertEquals(bruteForceDistance(paraboloid, offAxis), paraboloid.getShortestDistance(offAxis),
+                BRUTE_FORCE_ERROR);
+    }
+
+    /**
+     * Checks the closest point of the hyperboloid of one sheet
+     * {@code x^2 + y^2 - z^2 = 1}: from its center the closest points form the
+     * throat circle, and from {@code (3, 0, 0)} they are
+     * {@code (1.5, 0, +-sqrt(1.25))}.
+     *
+     * @throws DegenerateQuadricException if the quadric is degenerate (never
+     *                                    happens).
+     */
+    @Test
+    void getClosestPoint_whenHyperboloidOfOneSheet_returnsAnalyticSolution() throws DegenerateQuadricException {
+        final var hyperboloid = new Quadric(1.0, 1.0, -1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0);
+
+        final var center = new InhomogeneousPoint3D(0.0, 0.0, 0.0);
+        final var closestToCenter = hyperboloid.getClosestPoint(center);
+        assertEquals(0.0, closestToCenter.getInhomZ(), CLOSEST_POINT_ERROR);
+        assertEquals(1.0, Math.hypot(closestToCenter.getInhomX(), closestToCenter.getInhomY()),
+                CLOSEST_POINT_ERROR);
+        assertEquals(1.0, hyperboloid.getShortestDistance(center), CLOSEST_POINT_ERROR);
+
+        final var outside = new InhomogeneousPoint3D(3.0, 0.0, 0.0);
+        final var closest = hyperboloid.getClosestPoint(outside);
+        assertEquals(1.5, closest.getInhomX(), CLOSEST_POINT_ERROR);
+        assertEquals(0.0, closest.getInhomY(), CLOSEST_POINT_ERROR);
+        assertEquals(Math.sqrt(1.25), Math.abs(closest.getInhomZ()), CLOSEST_POINT_ERROR);
+        assertEquals(Math.sqrt(3.5), hyperboloid.getShortestDistance(outside), CLOSEST_POINT_ERROR);
+    }
+
+    /**
+     * Checks the closest point of the hyperboloid of two sheets
+     * {@code z^2 - x^2 - y^2 = 1} to points on its axis.
+     *
+     * @throws DegenerateQuadricException if the quadric is degenerate (never
+     *                                    happens).
+     */
+    @Test
+    void getClosestPoint_whenHyperboloidOfTwoSheets_returnsAnalyticSolution() throws DegenerateQuadricException {
+        final var hyperboloid = new Quadric(-1.0, -1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0);
+
+        final var center = new InhomogeneousPoint3D(0.0, 0.0, 0.0);
+        final var closestToCenter = hyperboloid.getClosestPoint(center);
+        assertEquals(0.0, closestToCenter.getInhomX(), CLOSEST_POINT_ERROR);
+        assertEquals(0.0, closestToCenter.getInhomY(), CLOSEST_POINT_ERROR);
+        assertEquals(1.0, Math.abs(closestToCenter.getInhomZ()), CLOSEST_POINT_ERROR);
+        assertEquals(1.0, hyperboloid.getShortestDistance(center), CLOSEST_POINT_ERROR);
+
+        final var nearVertex = new InhomogeneousPoint3D(0.0, 0.0, 1.2);
+        assertPoint(hyperboloid.getClosestPoint(nearVertex), 0.0, 0.0, 1.0);
+        assertEquals(0.2, hyperboloid.getShortestDistance(nearVertex), CLOSEST_POINT_ERROR);
+
+        // minimizing r^2 + (z - 3)^2 with r^2 = z^2 - 1 gives z = 1.5
+        final var farOnAxis = new InhomogeneousPoint3D(0.0, 0.0, -3.0);
+        final var closest = hyperboloid.getClosestPoint(farOnAxis);
+        assertEquals(-1.5, closest.getInhomZ(), CLOSEST_POINT_ERROR);
+        assertEquals(Math.sqrt(1.25), Math.hypot(closest.getInhomX(), closest.getInhomY()), CLOSEST_POINT_ERROR);
+        assertEquals(Math.sqrt(3.5), hyperboloid.getShortestDistance(farOnAxis), CLOSEST_POINT_ERROR);
+    }
+
+    /**
+     * Checks the closest point of elliptic, hyperbolic and parabolic cylinders.
+     *
+     * @throws DegenerateQuadricException if the quadric is degenerate (never
+     *                                    happens).
+     */
+    @Test
+    void getClosestPoint_whenCylinder_returnsAnalyticSolution() throws DegenerateQuadricException {
+        // elliptic cylinder x^2 / 4 + y^2 = 1
+        final var elliptic = new Quadric(0.25, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0);
+        final var onAxis = new InhomogeneousPoint3D(0.0, 0.0, 7.0);
+        final var closestToAxis = elliptic.getClosestPoint(onAxis);
+        assertEquals(0.0, closestToAxis.getInhomX(), CLOSEST_POINT_ERROR);
+        assertEquals(1.0, Math.abs(closestToAxis.getInhomY()), CLOSEST_POINT_ERROR);
+        assertEquals(7.0, closestToAxis.getInhomZ(), CLOSEST_POINT_ERROR);
+        assertEquals(1.0, elliptic.getShortestDistance(onAxis), CLOSEST_POINT_ERROR);
+        final var outside = new InhomogeneousPoint3D(5.0, 0.0, -2.0);
+        assertPoint(elliptic.getClosestPoint(outside), 2.0, 0.0, -2.0);
+        assertEquals(3.0, elliptic.getShortestDistance(outside), CLOSEST_POINT_ERROR);
+
+        // hyperbolic cylinder x^2 - y^2 = 1
+        final var hyperbolic = new Quadric(1.0, -1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0);
+        final var nearVertex = new InhomogeneousPoint3D(1.5, 0.0, 4.0);
+        assertPoint(hyperbolic.getClosestPoint(nearVertex), 1.0, 0.0, 4.0);
+        assertEquals(0.5, hyperbolic.getShortestDistance(nearVertex), CLOSEST_POINT_ERROR);
+
+        // parabolic cylinder z = x^2
+        final var parabolic = new Quadric(1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.5, 0.0);
+        final var below = new InhomogeneousPoint3D(0.0, 5.0, -1.0);
+        assertPoint(parabolic.getClosestPoint(below), 0.0, 5.0, 0.0);
+        assertEquals(1.0, parabolic.getShortestDistance(below), CLOSEST_POINT_ERROR);
+        final var general = new InhomogeneousPoint3D(1.0, -2.0, 3.0);
+        assertEquals(bruteForceDistance(parabolic, general), parabolic.getShortestDistance(general),
+                BRUTE_FORCE_ERROR);
+    }
+
+    /**
+     * Checks the closest point of a rotated and translated ellipsoid estimated
+     * from 9 of its points.
+     *
+     * @throws CoincidentPointsException if points are degenerate (never
+     *                                    happens).
+     * @throws DegenerateQuadricException if the quadric is degenerate (never
+     *                                    happens).
+     */
+    @Test
+    void getClosestPoint_whenRotatedTranslatedEllipsoidFromPoints_returnsTransformedVertex()
+            throws CoincidentPointsException, DegenerateQuadricException {
+        final var rotation = rotationMatrix(Math.toRadians(30.0), Math.toRadians(-50.0), Math.toRadians(70.0));
+        final var center = new double[]{1.5, -2.0, 0.5};
+        final var semiAxes = new double[]{4.0, 2.0, 1.0};
+
+        final var points = new Point3D[9];
+        for (var n = 0; n < points.length; n++) {
+            final var theta = 0.3 + 0.31 * n;
+            final var phi = 0.7 * n + 0.2;
+            final var local = new double[]{
+                    semiAxes[0] * Math.sin(theta) * Math.cos(phi),
+                    semiAxes[1] * Math.sin(theta) * Math.sin(phi),
+                    semiAxes[2] * Math.cos(theta)};
+            final var global = transform(rotation, center, local);
+            points[n] = new InhomogeneousPoint3D(global[0], global[1], global[2]);
+        }
+        final var quadric = new Quadric();
+        quadric.setParametersFromPoints(points[0], points[1], points[2], points[3], points[4], points[5],
+                points[6], points[7], points[8]);
+
+        // point along the (rotated) largest axis, outside the ellipsoid
+        final var query = transform(rotation, center, new double[]{6.0, 0.0, 0.0});
+        final var vertex = transform(rotation, center, new double[]{semiAxes[0], 0.0, 0.0});
+        final var point = new InhomogeneousPoint3D(query[0], query[1], query[2]);
+        assertEquals(2.0, quadric.getShortestDistance(point), ABSOLUTE_ERROR);
+        assertPoint(quadric.getClosestPoint(point), vertex[0], vertex[1], vertex[2], ABSOLUTE_ERROR);
+
+        // arbitrary point compared with the brute force reference
+        final var arbitrary = new InhomogeneousPoint3D(5.0, 3.0, -1.0);
+        assertEquals(bruteForceDistance(quadric, arbitrary), quadric.getShortestDistance(arbitrary),
+                ABSOLUTE_ERROR);
+    }
+
+    /**
+     * Checks properties of closest points of randomized rotated and translated
+     * ellipsoids, hyperboloids, paraboloids and cylinders: closest point is
+     * locus, distance matches the distance to the closest point, no point of
+     * the quadric found by a dense brute force search (refined locally) is
+     * closer, the query point is not modified, and the result does not change
+     * when the quadric matrix is multiplied by a non-zero factor.
+     *
+     * @throws DegenerateQuadricException if the quadric is degenerate (never
+     *                                    happens).
+     */
+    @Test
+    void getClosestPoint_whenRandomQuadrics_satisfiesClosestPointProperties() throws DegenerateQuadricException {
+        final var randomizer = new UniformRandomizer(new Random(CLOSEST_POINT_SEED));
+        final var signs = new double[][]{
+                {1.0, 1.0, 1.0}, {1.0, 1.0, -1.0}, {1.0, -1.0, -1.0}, {1.0, 1.0, 0.0}, {1.0, -1.0, 0.0},
+                {1.0, 1.0, 0.0}, {1.0, -1.0, 0.0}};
+        final var axialLinear = new double[]{0.0, 0.0, 0.0, 0.0, 0.0, -0.5, -0.5};
+
+        for (var n = 0; n < CLOSEST_POINT_TIMES; n++) {
+            final var type = n % signs.length;
+            final var rotation = randomRotation(randomizer);
+            final var center = randomVector(randomizer);
+            final var coefficients = new double[3];
+            for (var k = 0; k < coefficients.length; k++) {
+                final var semiAxis = randomizer.nextDouble(MIN_SEMI_AXIS, MAX_SEMI_AXIS);
+                coefficients[k] = signs[type][k] / (semiAxis * semiAxis);
+            }
+            final var constant = axialLinear[type] == 0.0 ? -1.0 : 0.0;
+            final var quadric = buildQuadric(rotation, center, coefficients, axialLinear[type], constant, 1.0);
+            final var factor = randomizer.nextDouble(MIN_MATRIX_FACTOR, MAX_MATRIX_FACTOR)
+                    * (randomizer.nextBoolean() ? 1.0 : -1.0);
+            final var scaled = buildQuadric(rotation, center, coefficients, axialLinear[type], constant, factor);
+
+            final var p = randomVector(randomizer);
+            final var point = new InhomogeneousPoint3D(p[0], p[1], p[2]);
+
+            final var closest = quadric.getClosestPoint(point);
+            final var distance = quadric.getShortestDistance(point);
+            final var scaledDistance = scaled.getShortestDistance(point);
+            final var brute = bruteForceDistance(quadric, point);
+
+            // query point is not modified
+            assertEquals(p[0], point.getInhomX(), 0.0);
+            assertEquals(p[1], point.getInhomY(), 0.0);
+            assertEquals(p[2], point.getInhomZ(), 0.0);
+
+            // distance matches the distance to the closest point
+            assertEquals(point.distanceTo(closest), distance, CLOSEST_POINT_ERROR);
+
+            // no point of the quadric found by brute force is closer
+            assertTrue(distance <= brute + BRUTE_FORCE_ERROR * (1.0 + brute));
+            assertEquals(brute, distance, BRUTE_FORCE_ERROR * (1.0 + brute));
+
+            // invariance to the scale of the quadric matrix
+            assertEquals(distance, scaledDistance, CLOSEST_POINT_ERROR * (1.0 + distance));
+
+            // closest point is locus (isLocus normalizes the quadric, so it is checked last)
+            assertTrue(quadric.isLocus(closest, CLOSEST_POINT_LOCUS_THRESHOLD));
+        }
+    }
+
+    /**
+     * Checks that results scale with the size of the quadric and do not depend
+     * on its position.
+     *
+     * @throws DegenerateQuadricException if the quadric is degenerate (never
+     *                                    happens).
+     */
+    @Test
+    void getShortestDistance_whenQuadricIsResizedAndTranslated_returnsScaledDistance()
+            throws DegenerateQuadricException {
+        final var randomizer = new UniformRandomizer(new Random(CLOSEST_POINT_SEED));
+        final var signs = new double[][]{{1.0, 1.0, 1.0}, {1.0, 1.0, -1.0}, {1.0, -1.0, -1.0}, {1.0, -1.0, 0.0}};
+
+        for (var n = 0; n < CLOSEST_POINT_TIMES; n++) {
+            final var type = n % signs.length;
+            final var rotation = randomRotation(randomizer);
+            final var center = randomVector(randomizer);
+            final var p = randomVector(randomizer);
+            final var coefficients = new double[3];
+            for (var k = 0; k < coefficients.length; k++) {
+                final var semiAxis = randomizer.nextDouble(MIN_SEMI_AXIS, MAX_SEMI_AXIS);
+                coefficients[k] = signs[type][k] / (semiAxis * semiAxis);
+            }
+            final var unit = buildQuadric(rotation, center, coefficients, 0.0, -1.0, 1.0);
+            final var expected = unit.getShortestDistance(new InhomogeneousPoint3D(p[0], p[1], p[2]));
+
+            // resized quadric and query point
+            for (final var size : CLOSEST_POINT_SIZES) {
+                final var sizedCenter = new double[3];
+                final var sizedPoint = new double[3];
+                final var sizedCoefficients = new double[3];
+                for (var k = 0; k < 3; k++) {
+                    sizedCenter[k] = size * center[k];
+                    sizedPoint[k] = size * p[k];
+                    sizedCoefficients[k] = coefficients[k] / (size * size);
+                }
+                final var sized = buildQuadric(rotation, sizedCenter, sizedCoefficients, 0.0, -1.0, 1.0);
+                final var distance = sized.getShortestDistance(
+                        new InhomogeneousPoint3D(sizedPoint[0], sizedPoint[1], sizedPoint[2]));
+                assertEquals(size * expected, distance, CLOSEST_POINT_ERROR * size * (1.0 + expected));
+            }
+
+            // quadric and query point far away from the origin
+            final var farCenter = new double[3];
+            final var farPoint = new double[3];
+            for (var k = 0; k < 3; k++) {
+                farCenter[k] = center[k] + FAR_TRANSLATION;
+                farPoint[k] = p[k] + FAR_TRANSLATION;
+            }
+            final var far = buildQuadric(rotation, farCenter, coefficients, 0.0, -1.0, 1.0);
+            final var farDistance = far.getShortestDistance(
+                    new InhomogeneousPoint3D(farPoint[0], farPoint[1], farPoint[2]));
+            assertEquals(expected, farDistance, ABSOLUTE_ERROR * (1.0 + expected));
+        }
+    }
+
+    /**
+     * Checks the closest point of Eberly's ellipsoid with semi-axes 3, 2 and 1
+     * to random query points with positive coordinates (inside and outside the
+     * ellipsoid), comparing with an independent implementation of the
+     * formulation given by D. Eberly, "Distance from a Point to an Ellipse, an
+     * Ellipsoid, or a Hyperellipsoid" (Geometric Tools, section 3): the closest
+     * point is {@code x_i = e_i^2 y_i / (t + e_i^2)}, where {@code t} is the
+     * unique root larger than {@code -e_2^2} of
+     * {@code F(t) = sum_i (e_i y_i / (t + e_i^2))^2 - 1}, here found by
+     * bisection. The source contains no numeric worked examples, so expected
+     * values are derived from its formulas, and both the Eberly reference and
+     * the result of the quadric are cross-checked against an independent
+     * dense brute force search refined locally: the reference distance must
+     * match the brute force distance, and the closest point must be a
+     * stationary point of the distance lying on the ellipsoid.
+     *
+     * @throws DegenerateQuadricException if the quadric is degenerate (never
+     *                                    happens).
+     */
+    @Test
+    void getClosestPoint_whenEberlyEllipsoidAndGeneralPoints_matchesEberlyRootFindingAndBruteForce()
+            throws DegenerateQuadricException {
+        final var randomizer = new UniformRandomizer(new Random(CLOSEST_POINT_SEED));
+        final var e = new double[]{EBERLY_E0, EBERLY_E1, EBERLY_E2};
+        final var ellipsoid = new Quadric(1.0 / (e[0] * e[0]), 1.0 / (e[1] * e[1]), 1.0 / (e[2] * e[2]),
+                0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0);
+
+        for (var n = 0; n < CLOSEST_POINT_TIMES; n++) {
+            final var y = new double[3];
+            for (var k = 0; k < y.length; k++) {
+                // alternatively inside and outside the ellipsoid
+                final var max = n % 2 == 0 ? 0.5 * e[k] : 2.0 * e[k];
+                y[k] = randomizer.nextDouble(MIN_EBERLY_COORDINATE, max);
+            }
+            final var expected = eberlyClosestPoint(e, y);
+            final var point = new InhomogeneousPoint3D(y[0], y[1], y[2]);
+
+            final var expectedDistance = Math.sqrt(
+                    (expected[0] - y[0]) * (expected[0] - y[0]) + (expected[1] - y[1]) * (expected[1] - y[1])
+                            + (expected[2] - y[2]) * (expected[2] - y[2]));
+            final var brute = bruteForceDistance(ellipsoid, point);
+
+            final var closest = ellipsoid.getClosestPoint(point);
+            final var distance = ellipsoid.getShortestDistance(point);
+
+            // Eberly reference agrees with the independent brute force search
+            assertEquals(brute, expectedDistance, BRUTE_FORCE_ERROR * (1.0 + brute));
+
+            // result matches Eberly reference and brute force
+            assertPoint(closest, expected[0], expected[1], expected[2]);
+            assertEquals(expectedDistance, distance, CLOSEST_POINT_ERROR);
+            assertTrue(distance <= brute + BRUTE_FORCE_ERROR * (1.0 + brute));
+            assertEquals(brute, distance, BRUTE_FORCE_ERROR * (1.0 + brute));
+
+            // closest point is a stationary point of the distance on the ellipsoid
+            assertStationary(ellipsoid, point, closest);
+            assertTrue(ellipsoid.isLocus(closest, CLOSEST_POINT_LOCUS_THRESHOLD));
+        }
+    }
+
+    /**
+     * Regression test: the closest point of Eberly's ellipsoid with semi-axes
+     * 3, 2 and 1 to a query point near a principal plane must be the
+     * stationary point given by Eberly's formulation (a spurious, non-converged
+     * hard-case refinement must never win).
+     *
+     * @throws DegenerateQuadricException if the quadric is degenerate (never
+     *                                    happens).
+     */
+    @Test
+    void getClosestPoint_whenEberlyEllipsoidRegressionPoint_returnsStationaryPoint()
+            throws DegenerateQuadricException {
+        final var e = new double[]{EBERLY_E0, EBERLY_E1, EBERLY_E2};
+        final var ellipsoid = new Quadric(1.0 / (e[0] * e[0]), 1.0 / (e[1] * e[1]), 1.0 / (e[2] * e[2]),
+                0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0);
+        final var y = EBERLY_REGRESSION_POINT;
+        final var point = new InhomogeneousPoint3D(y[0], y[1], y[2]);
+        final var expected = eberlyClosestPoint(e, y);
+
+        final var closest = ellipsoid.getClosestPoint(point);
+
+        assertPoint(closest, expected[0], expected[1], expected[2]);
+        assertStationary(ellipsoid, point, closest);
+        assertTrue(ellipsoid.isLocus(closest, CLOSEST_POINT_LOCUS_THRESHOLD));
+    }
+
+    /**
+     * Regression test: closest point of a large two-sheet hyperboloid where
+     * Laguerre's method fails on every retry is found by the fallback root
+     * finder instead of raising {@link DegenerateQuadricException}.
+     *
+     * @throws DegenerateQuadricException if the quadric is degenerate (never
+     *                                    happens).
+     */
+    @Test
+    void getShortestDistance_whenLargeHyperboloidAndLaguerreFails_returnsExpectedDistance()
+            throws DegenerateQuadricException {
+        final var hyperboloid = buildQuadric(HYPERBOLOID_LARGE_PARAMS);
+        final var p = HYPERBOLOID_LARGE_POINT;
+        final var point = new InhomogeneousPoint3D(p[0], p[1], p[2]);
+
+        final var distance = hyperboloid.getShortestDistance(point);
+        final var closest = hyperboloid.getClosestPoint(point);
+
+        assertEquals(HYPERBOLOID_LARGE_DISTANCE, distance,
+                CLOSEST_POINT_ERROR * (1.0 + HYPERBOLOID_LARGE_DISTANCE));
+        assertEquals(point.distanceTo(closest), distance, CLOSEST_POINT_ERROR * (1.0 + distance));
+        assertStationary(hyperboloid, point, closest);
+        assertTrue(hyperboloid.isLocus(closest, CLOSEST_POINT_LOCUS_THRESHOLD));
+    }
+
+    /**
+     * Regression test: closest point of a unit-size two-sheet hyperboloid
+     * where Laguerre's method fails on every retry is found by the fallback
+     * root finder and matches a brute force search.
+     *
+     * @throws DegenerateQuadricException if the quadric is degenerate (never
+     *                                    happens).
+     */
+    @Test
+    void getShortestDistance_whenUnitHyperboloidAndLaguerreFails_matchesBruteForce()
+            throws DegenerateQuadricException {
+        final var hyperboloid = buildQuadric(HYPERBOLOID_UNIT_PARAMS);
+        final var p = HYPERBOLOID_UNIT_POINT;
+        final var point = new InhomogeneousPoint3D(p[0], p[1], p[2]);
+
+        final var distance = hyperboloid.getShortestDistance(point);
+        final var closest = hyperboloid.getClosestPoint(point);
+        final var brute = bruteForceDistance(hyperboloid, point);
+
+        assertEquals(brute, distance, BRUTE_FORCE_ERROR * (1.0 + brute));
+        assertEquals(point.distanceTo(closest), distance, CLOSEST_POINT_ERROR);
+        assertStationary(hyperboloid, point, closest);
+        assertTrue(hyperboloid.isLocus(closest, CLOSEST_POINT_LOCUS_THRESHOLD));
+    }
+
+    /**
+     * Regression test: the closest point of a paraboloid whose matrix is
+     * multiplied by a negative factor is the same as with a positive factor
+     * (no real root of the polynomial in the multiplier is missed).
+     *
+     * @throws DegenerateQuadricException if the quadric is degenerate (never
+     *                                    happens).
+     */
+    @Test
+    void getShortestDistance_whenNegatedParaboloid_returnsSameDistanceAsPositive()
+            throws DegenerateQuadricException {
+        final var paraboloid = buildQuadric(NEGATED_PARABOLOID_PARAMS);
+        final var p = NEGATED_PARABOLOID_POINT;
+        final var point = new InhomogeneousPoint3D(p[0], p[1], p[2]);
+
+        final var distance = paraboloid.getShortestDistance(point);
+        final var closest = paraboloid.getClosestPoint(point);
+
+        assertEquals(NEGATED_PARABOLOID_DISTANCE, distance, CLOSEST_POINT_ERROR);
+        assertStationary(paraboloid, point, closest);
+        assertTrue(paraboloid.isLocus(closest, CLOSEST_POINT_LOCUS_THRESHOLD));
+    }
+
+    /**
+     * Checks that a negative threshold is rejected by
+     * {@link Quadric#closestPoint(Point3D, Point3D, double)}.
+     */
+    @Test
+    void closestPoint_whenThresholdIsNegative_throwsIllegalArgumentException() {
+        final var sphere = new Quadric(1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0);
+        final var point = new InhomogeneousPoint3D(0.0, 0.0, 5.0);
+        final var result = Point3D.create();
+
+        assertThrows(IllegalArgumentException.class, () -> sphere.closestPoint(point, result, -1.0));
+    }
+
+    /**
+     * Checks that a point at infinity is rejected.
+     */
+    @Test
+    void getClosestPoint_whenPointAtInfinity_throwsIllegalArgumentException() {
+        final var sphere = new Quadric(1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0);
+        final var point = new HomogeneousPoint3D(1.0, 0.0, 0.0, 0.0);
+
+        assertThrows(IllegalArgumentException.class, () -> sphere.getClosestPoint(point));
+    }
+
+    /**
+     * Checks that other degenerate quadrics (null quadric, single plane, pair
+     * of parallel planes, imaginary cylinder, rotated and translated cone and
+     * single point at any size) are rejected.
+     */
+    @Test
+    void getShortestDistance_whenOtherDegenerateQuadrics_throwsDegenerateQuadricException() {
+        final var point = new InhomogeneousPoint3D(0.3, 0.7, -1.1);
+        final var zero = new Quadric(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+        final var plane = new Quadric(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0, -1.0);
+        final var parallelPlanes = new Quadric(1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0);
+        final var imaginaryCylinder = new Quadric(1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0);
+
+        assertThrows(DegenerateQuadricException.class, () -> zero.getShortestDistance(point));
+        assertThrows(DegenerateQuadricException.class, () -> plane.getShortestDistance(point));
+        assertThrows(DegenerateQuadricException.class, () -> parallelPlanes.getShortestDistance(point));
+        assertThrows(DegenerateQuadricException.class, () -> imaginaryCylinder.getShortestDistance(point));
+
+        final var rotation = rotationMatrix(Math.toRadians(20.0), Math.toRadians(40.0), Math.toRadians(-60.0));
+        for (final var size : CLOSEST_POINT_SIZES) {
+            final var center = new double[]{size, -2.0 * size, 3.0 * size};
+            final var query = new InhomogeneousPoint3D(2.0 * size, size, -size);
+            final var inverseSize2 = 1.0 / (size * size);
+            final var cone = buildQuadric(rotation, center, new double[]{inverseSize2, 4.0 * inverseSize2,
+                    -inverseSize2}, 0.0, 0.0, 1.0);
+            final var singlePoint = buildQuadric(rotation, center, new double[]{inverseSize2, 4.0 * inverseSize2,
+                    inverseSize2}, 0.0, 0.0, 1.0);
+            assertThrows(DegenerateQuadricException.class, () -> cone.getShortestDistance(query));
+            assertThrows(DegenerateQuadricException.class, () -> singlePoint.getShortestDistance(query));
+        }
+    }
+
+    /**
+     * Regression test: very elongated ellipsoids (semi-axes ratio of 1e5) are
+     * not mistaken for cylinders, so the closest point to a point beyond the
+     * tip of the ellipsoid is the tip itself.
+     *
+     * @throws DegenerateQuadricException if the quadric is degenerate (never
+     *                                    happens).
+     */
+    @Test
+    void getClosestPoint_whenElongatedEllipsoid_returnsTip() throws DegenerateQuadricException {
+        // ellipsoid with semi-axes (1, 1, 1e5)
+        final var ellipsoid = new Quadric(1.0, 1.0, 1e-10, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0);
+        final var point = new InhomogeneousPoint3D(0.0, 0.0, 2e5);
+
+        final var closest = ellipsoid.getClosestPoint(point);
+
+        assertPoint(closest, 0.0, 0.0, 1e5, CLOSEST_POINT_ERROR * 1e5);
+        assertEquals(1e5, ellipsoid.getShortestDistance(point), CLOSEST_POINT_ERROR * 1e5);
+    }
+
+    /**
+     * Regression test: a zero threshold (which is a valid threshold) does not
+     * make a rotated and translated cylinder be mistaken for a parabolic
+     * cylinder, so the result is the same as with the default threshold.
+     *
+     * @throws DegenerateQuadricException if the quadric is degenerate (never
+     *                                    happens).
+     */
+    @Test
+    void getClosestPoint_whenZeroThresholdAndRotatedTranslatedCylinder_returnsSameAsDefault()
+            throws DegenerateQuadricException {
+        // elliptic cylinder x'^2 + y'^2 / 4 = 1 with a generic rotation, translated to (1, 2, 3)
+        final var rotation = rotationMatrix(0.3, 0.4, 0.5);
+        final var cylinder = buildQuadric(rotation, new double[]{1.0, 2.0, 3.0}, new double[]{1.0, 0.25, 0.0},
+                0.0, -1.0, 1.0);
+        final var point = new InhomogeneousPoint3D(4.0, 1.0, -2.0);
+
+        final var expected = cylinder.getClosestPoint(point);
+        final var closest = cylinder.getClosestPoint(point, 0.0);
+
+        assertPoint(closest, expected.getInhomX(), expected.getInhomY(), expected.getInhomZ());
+        assertEquals(cylinder.getShortestDistance(point), cylinder.getShortestDistance(point, 0.0),
+                CLOSEST_POINT_ERROR);
+        assertStationary(cylinder, point, closest);
+    }
+
+    /**
+     * Regression test: a large threshold does not make an ellipsoid with
+     * slightly different semi-axes be handled as a spheroid, so the result is
+     * the same as with the default threshold.
+     *
+     * @throws DegenerateQuadricException if the quadric is degenerate (never
+     *                                    happens).
+     */
+    @Test
+    void getClosestPoint_whenLargeThresholdAndNearlySpheroid_returnsSameAsDefault()
+            throws DegenerateQuadricException {
+        // ellipsoid with semi-axes (1, 1.0005, 2)
+        final var ellipsoid = new Quadric(1.0, 1.0 / (1.0005 * 1.0005), 0.25, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0);
+        final var point = new InhomogeneousPoint3D(3.0, 3.0, 1.0);
+
+        final var expected = ellipsoid.getClosestPoint(point);
+        final var closest = ellipsoid.getClosestPoint(point, 1e-3);
+
+        assertPoint(closest, expected.getInhomX(), expected.getInhomY(), expected.getInhomZ());
+        assertStationary(ellipsoid, point, closest);
+    }
+
+    /**
+     * Asserts that a point has the expected inhomogeneous coordinates within
+     * {@link #CLOSEST_POINT_ERROR}.
+     *
+     * @param point point to be checked.
+     * @param x     expected x coordinate.
+     * @param y     expected y coordinate.
+     * @param z     expected z coordinate.
+     */
+    private static void assertPoint(final Point3D point, final double x, final double y, final double z) {
+        assertPoint(point, x, y, z, CLOSEST_POINT_ERROR);
+    }
+
+    /**
+     * Asserts that a point has the expected inhomogeneous coordinates.
+     *
+     * @param point     point to be checked.
+     * @param x         expected x coordinate.
+     * @param y         expected y coordinate.
+     * @param z         expected z coordinate.
+     * @param tolerance allowed absolute error.
+     */
+    private static void assertPoint(final Point3D point, final double x, final double y, final double z,
+                                    final double tolerance) {
+        assertEquals(x, point.getInhomX(), tolerance);
+        assertEquals(y, point.getInhomY(), tolerance);
+        assertEquals(z, point.getInhomZ(), tolerance);
+    }
+
+    /**
+     * Builds the rotation matrix {@code Rz(alpha) Ry(beta) Rx(gamma)}.
+     *
+     * @param alpha rotation around z axis (radians).
+     * @param beta  rotation around y axis (radians).
+     * @param gamma rotation around x axis (radians).
+     * @return rotation matrix.
+     */
+    private static double[][] rotationMatrix(final double alpha, final double beta, final double gamma) {
+        final var ca = Math.cos(alpha);
+        final var sa = Math.sin(alpha);
+        final var cb = Math.cos(beta);
+        final var sb = Math.sin(beta);
+        final var cg = Math.cos(gamma);
+        final var sg = Math.sin(gamma);
+        return new double[][]{
+                {ca * cb, ca * sb * sg - sa * cg, ca * sb * cg + sa * sg},
+                {sa * cb, sa * sb * sg + ca * cg, sa * sb * cg - ca * sg},
+                {-sb, cb * sg, cb * cg}};
+    }
+
+    /**
+     * Builds a random rotation matrix.
+     *
+     * @param randomizer randomizer.
+     * @return random rotation matrix.
+     */
+    private static double[][] randomRotation(final UniformRandomizer randomizer) {
+        return rotationMatrix(
+                Math.toRadians(randomizer.nextDouble(MIN_RANDOM_DEGREES, MAX_RANDOM_DEGREES)),
+                Math.toRadians(randomizer.nextDouble(MIN_RANDOM_DEGREES, MAX_RANDOM_DEGREES)),
+                Math.toRadians(randomizer.nextDouble(MIN_RANDOM_DEGREES, MAX_RANDOM_DEGREES)));
+    }
+
+    /**
+     * Builds a random 3D vector.
+     *
+     * @param randomizer randomizer.
+     * @return random vector.
+     */
+    private static double[] randomVector(final UniformRandomizer randomizer) {
+        return new double[]{
+                randomizer.nextDouble(MIN_CLOSEST_COORDINATE, MAX_CLOSEST_COORDINATE),
+                randomizer.nextDouble(MIN_CLOSEST_COORDINATE, MAX_CLOSEST_COORDINATE),
+                randomizer.nextDouble(MIN_CLOSEST_COORDINATE, MAX_CLOSEST_COORDINATE)};
+    }
+
+    /**
+     * Transforms local coordinates into {@code center + R * local}.
+     *
+     * @param rotation rotation matrix.
+     * @param center   translation.
+     * @param local    local coordinates.
+     * @return transformed coordinates.
+     */
+    private static double[] transform(final double[][] rotation, final double[] center, final double[] local) {
+        final var result = center.clone();
+        for (var r = 0; r < 3; r++) {
+            for (var k = 0; k < 3; k++) {
+                result[r] += rotation[r][k] * local[k];
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Builds the quadric {@code (x - c)' A (x - c) + 2 l (R e3)' (x - c) + k = 0},
+     * with {@code A = R diag(coefficients) R'}, multiplied by provided factor.
+     *
+     * @param rotation     rotation matrix whose columns are the principal axes.
+     * @param center       center (or vertex) of the quadric.
+     * @param coefficients eigenvalues of the quadratic part.
+     * @param axialLinear  linear coefficient along the third principal axis.
+     * @param constant     constant term.
+     * @param factor       factor multiplying every parameter of the quadric.
+     * @return built quadric.
+     */
+    private static Quadric buildQuadric(final double[][] rotation, final double[] center,
+                                        final double[] coefficients, final double axialLinear,
+                                        final double constant, final double factor) {
+        final var a = new double[3][3];
+        for (var r = 0; r < 3; r++) {
+            for (var s = 0; s < 3; s++) {
+                for (var k = 0; k < 3; k++) {
+                    a[r][s] += rotation[r][k] * coefficients[k] * rotation[s][k];
+                }
+            }
+        }
+        final var g = new double[3];
+        var j = constant;
+        for (var r = 0; r < 3; r++) {
+            final var axial = axialLinear * rotation[r][2];
+            g[r] = axial;
+            j -= 2.0 * axial * center[r];
+            for (var s = 0; s < 3; s++) {
+                g[r] -= a[r][s] * center[s];
+                j += center[r] * a[r][s] * center[s];
+            }
+        }
+        return new Quadric(factor * a[0][0], factor * a[1][1], factor * a[2][2], factor * a[0][1],
+                factor * a[1][2], factor * a[0][2], factor * g[0], factor * g[1], factor * g[2], factor * j);
+    }
+
+    /**
+     * Builds a quadric from its parameters.
+     *
+     * @param params quadric parameters {@code a, b, c, d, e, f, g, h, i, j}.
+     * @return built quadric.
+     */
+    private static Quadric buildQuadric(final double[] params) {
+        return new Quadric(params[0], params[1], params[2], params[3], params[4], params[5], params[6], params[7],
+                params[8], params[9]);
+    }
+
+    /**
+     * Computes the closest point of an axis-aligned ellipsoid to a query point
+     * with positive coordinates, following the formulation of D. Eberly,
+     * "Distance from a Point to an Ellipse, an Ellipsoid, or a
+     * Hyperellipsoid" (Geometric Tools, section 3) and solving its equation by
+     * bisection.
+     *
+     * @param e semi-axes, sorted in decreasing order.
+     * @param y query point (all coordinates positive).
+     * @return closest point of the ellipsoid.
+     */
+    private static double[] eberlyClosestPoint(final double[] e, final double[] y) {
+        final var e2Sqr = e[2] * e[2];
+        var norm2 = 0.0;
+        for (var k = 0; k < 3; k++) {
+            norm2 += e[k] * y[k] * e[k] * y[k];
+        }
+        // F(t0) >= 0 and F(t1) <= 0, and F is decreasing for t > -e2^2
+        var t0 = -e2Sqr + e[2] * y[2];
+        var t1 = -e2Sqr + Math.sqrt(norm2);
+        for (var iter = 0; iter < BISECTION_ITERATIONS; iter++) {
+            final var t = 0.5 * (t0 + t1);
+            var f = -1.0;
+            for (var k = 0; k < 3; k++) {
+                final var ratio = e[k] * y[k] / (t + e[k] * e[k]);
+                f += ratio * ratio;
+            }
+            if (f > 0.0) {
+                t0 = t;
+            } else {
+                t1 = t;
+            }
+        }
+        final var t = 0.5 * (t0 + t1);
+        final var result = new double[3];
+        for (var k = 0; k < 3; k++) {
+            result[k] = e[k] * e[k] * y[k] / (t + e[k] * e[k]);
+        }
+        return result;
+    }
+
+    /**
+     * Computes the shortest distance from a point to a quadric by brute force:
+     * the nearest intersection of the quadric with rays leaving the point is
+     * found along a dense grid of directions, and the best direction is then
+     * refined with a pattern search. Since the closest point of the quadric is
+     * the nearest intersection along the ray pointing to it, the minimum over
+     * all directions is the shortest distance.
+     *
+     * @param quadric quadric.
+     * @param point   query point.
+     * @return estimated shortest distance.
+     */
+    private static double bruteForceDistance(final Quadric quadric, final Point3D point) {
+        final var params = new double[]{quadric.getA(), quadric.getB(), quadric.getC(), quadric.getD(),
+                quadric.getE(), quadric.getF(), quadric.getG(), quadric.getH(), quadric.getI(), quadric.getJ()};
+        final var p = new double[]{point.getInhomX(), point.getInhomY(), point.getInhomZ()};
+
+        var bestTheta = 0.0;
+        var bestPhi = 0.0;
+        var best = Double.POSITIVE_INFINITY;
+        final var thetaStep = Math.PI / BRUTE_FORCE_POLAR_STEPS;
+        final var phiStep = 2.0 * Math.PI / BRUTE_FORCE_AZIMUTH_STEPS;
+        for (var i = 0; i < BRUTE_FORCE_POLAR_STEPS; i++) {
+            final var theta = (i + 0.5) * thetaStep;
+            for (var k = 0; k < BRUTE_FORCE_AZIMUTH_STEPS; k++) {
+                final var phi = k * phiStep;
+                final var distance = rayDistance(params, p, theta, phi);
+                if (distance < best) {
+                    best = distance;
+                    bestTheta = theta;
+                    bestPhi = phi;
+                }
+            }
+        }
+
+        // local refinement (pattern search)
+        var step = thetaStep;
+        while (step > BRUTE_FORCE_MIN_STEP) {
+            var improved = false;
+            final var candidates = new double[][]{
+                    {bestTheta + step, bestPhi}, {bestTheta - step, bestPhi},
+                    {bestTheta, bestPhi + step}, {bestTheta, bestPhi - step}};
+            for (final var candidate : candidates) {
+                final var distance = rayDistance(params, p, candidate[0], candidate[1]);
+                if (distance < best) {
+                    best = distance;
+                    bestTheta = candidate[0];
+                    bestPhi = candidate[1];
+                    improved = true;
+                }
+            }
+            if (!improved) {
+                step *= 0.5;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * Computes the distance from a point to the nearest intersection of a
+     * quadric with the ray leaving the point in provided direction.
+     *
+     * @param params quadric parameters {@code a, b, c, d, e, f, g, h, i, j}.
+     * @param p      ray origin.
+     * @param theta  polar angle of ray direction.
+     * @param phi    azimuth angle of ray direction.
+     * @return distance to the nearest intersection, or infinity if there is
+     * none.
+     */
+    private static double rayDistance(final double[] params, final double[] p, final double theta,
+                                      final double phi) {
+        final var dir = new double[]{
+                Math.sin(theta) * Math.cos(phi), Math.sin(theta) * Math.sin(phi), Math.cos(theta)};
+        final var ap = multiplyQuadratic(params, p);
+        final var ad = multiplyQuadratic(params, dir);
+        var qa = 0.0;
+        var qb = 0.0;
+        var qc = params[9];
+        for (var k = 0; k < 3; k++) {
+            qa += dir[k] * ad[k];
+            qb += 2.0 * (dir[k] * ap[k] + params[6 + k] * dir[k]);
+            qc += p[k] * ap[k] + 2.0 * params[6 + k] * p[k];
+        }
+
+        if (Math.abs(qa) <= RAY_LINEAR_THRESHOLD * (Math.abs(qb) + Math.abs(qc))) {
+            if (qb == 0.0) {
+                return Double.POSITIVE_INFINITY;
+            }
+            final var t = -qc / qb;
+            return t >= 0.0 ? t : Double.POSITIVE_INFINITY;
+        }
+        final var disc = qb * qb - 4.0 * qa * qc;
+        if (disc < 0.0) {
+            return Double.POSITIVE_INFINITY;
+        }
+        // numerically stable roots
+        final var q = -0.5 * (qb + Math.copySign(Math.sqrt(disc), qb));
+        final var t1 = q / qa;
+        final var t2 = q != 0.0 ? qc / q : t1;
+        var result = Double.POSITIVE_INFINITY;
+        for (final var t : new double[]{t1, t2}) {
+            if (t >= 0.0 && t < result) {
+                result = t;
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Asserts that a closest point is a stationary point of the distance to the
+     * query point on the quadric, i.e. that the vector from the closest point
+     * to the query point is parallel to the gradient of the quadric (its
+     * component perpendicular to the gradient is at most
+     * {@link #CLOSEST_POINT_ERROR} relative to the distance).
+     *
+     * @param quadric quadric.
+     * @param point   query point.
+     * @param closest closest point of the quadric.
+     */
+    private static void assertStationary(final Quadric quadric, final Point3D point, final Point3D closest) {
+        final var params = new double[]{quadric.getA(), quadric.getB(), quadric.getC(), quadric.getD(),
+                quadric.getE(), quadric.getF(), quadric.getG(), quadric.getH(), quadric.getI(), quadric.getJ()};
+        final var x = new double[]{closest.getInhomX(), closest.getInhomY(), closest.getInhomZ()};
+        final var gradient = multiplyQuadratic(params, x);
+        final var diff = new double[]{point.getInhomX() - x[0], point.getInhomY() - x[1],
+                point.getInhomZ() - x[2]};
+        var gradient2 = 0.0;
+        var diff2 = 0.0;
+        for (var k = 0; k < 3; k++) {
+            gradient[k] += params[6 + k];
+            gradient2 += gradient[k] * gradient[k];
+            diff2 += diff[k] * diff[k];
+        }
+        final var cross = new double[]{
+                diff[1] * gradient[2] - diff[2] * gradient[1],
+                diff[2] * gradient[0] - diff[0] * gradient[2],
+                diff[0] * gradient[1] - diff[1] * gradient[0]};
+        final var perpendicular = Math.sqrt(
+                (cross[0] * cross[0] + cross[1] * cross[1] + cross[2] * cross[2]) / gradient2);
+        assertTrue(perpendicular <= CLOSEST_POINT_ERROR * (1.0 + Math.sqrt(diff2)));
+    }
+
+    /**
+     * Multiplies the quadratic part of a quadric by a vector.
+     *
+     * @param params quadric parameters {@code a, b, c, d, e, f, g, h, i, j}.
+     * @param v      vector.
+     * @return product {@code A v}.
+     */
+    private static double[] multiplyQuadratic(final double[] params, final double[] v) {
+        return new double[]{
+                params[0] * v[0] + params[3] * v[1] + params[5] * v[2],
+                params[3] * v[0] + params[1] * v[1] + params[4] * v[2],
+                params[5] * v[0] + params[4] * v[1] + params[2] * v[2]};
     }
 }

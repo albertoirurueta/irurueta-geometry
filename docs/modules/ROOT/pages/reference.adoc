@@ -296,7 +296,15 @@ DLT-style solve, and the camera DLT solve, respectively.
   created 2013-06-28, last modified 2020-09-11,
   https://www.geometrictools.com/Documentation/DistancePointEllipseEllipsoid.pdf[geometrictools.com/Documentation/DistancePointEllipseEllipsoid.pdf].
   Cited in `Conic` javadoc (`closestPoint`) for the property that the normal at the closest point points towards the
-  query point, the circle case and the hard case of points on the axes. Used by: xref:conics-quadrics.adoc[].
+  query point, the circle case and the hard case of points on the axes, and in `Quadric` javadoc (`closestPoint`)
+  for section 3 (ellipsoids): the stationarity condition with a scalar multiplier, its conversion to a polynomial of
+  degree 6, the reduction of spheres and spheroids and the hard cases of query points with vanishing components
+  along the principal axes. Used by: xref:conics-quadrics.adoc[].
+
+[[bib-wikipedia-quadric]]
+* Wikipedia, "Quadric", https://en.wikipedia.org/wiki/Quadric[en.wikipedia.org/wiki/Quadric]. Cited in `Quadric`
+  javadoc (`closestPoint`) for the matrix form of a quadric and the classification of quadrics and degenerate
+  quadrics. Used by: xref:conics-quadrics.adoc[].
 
 [[bib-wikipedia-circumcircle]]
 * Wikipedia, "Circumcircle" (section "Circumcenter coordinates -- Cartesian coordinates"),
