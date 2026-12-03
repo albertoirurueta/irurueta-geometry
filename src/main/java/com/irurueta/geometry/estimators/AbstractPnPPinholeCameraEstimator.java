@@ -55,6 +55,16 @@ abstract class AbstractPnPPinholeCameraEstimator extends PointCorrespondencePinh
     static final int PLANAR_NUM_CONTROL_POINTS = 3;
 
     /**
+     * Number of inhomogeneous coordinates of 3D points.
+     */
+    private static final int INHOM_COORDS = 3;
+
+    /**
+     * Number of homogeneous coordinates of 3D points.
+     */
+    private static final int HOM_COORDS = 4;
+
+    /**
      * Indicates whether the case where a dimension 2 null-space is allowed.
      * When allowed, additional constraints are taken into account to ensure
      * equality of scales so that less point correspondences are required.
@@ -341,6 +351,62 @@ abstract class AbstractPnPPinholeCameraEstimator extends PointCorrespondencePinh
      * @return best solution.
      */
     Solution pickBestSolution() {
+        return pickSmallestReprojectionError();
+    }
+
+    /**
+     * Picks best solution for planar configurations when intrinsic parameters
+     * are known: the one having the smallest re-projection error among those
+     * having most of the 3D points in front of the camera.
+     * <p>
+     * For planar configurations, a camera {@code Pm} that sees the plane from
+     * behind (all points behind the camera) produces exactly the same
+     * projections as the camera {@code Pt = -Pm * S} located at its reflection
+     * across the plane, where {@code S} is the 4x4 reflection across the
+     * plane. Solutions are obtained up to sign, so the computed solutions may
+     * contain only the mirrored camera. Hence, the reflected counterpart of
+     * each solution having most points behind the camera is also considered.
+     * Re-projection error alone cannot tell both cameras apart (homogeneous
+     * projection does not distinguish them), so cheirality (points in front of
+     * the camera) breaks the tie. If no solution has most of its points in
+     * front of the camera, the one with the smallest re-projection error is
+     * returned.
+     *
+     * @return best solution.
+     */
+    Solution pickBestPlanarSolution() {
+        final var reflection = planeReflection();
+
+        Solution bestSolution = null;
+        var bestInFront = false;
+        var bestError = Double.MAX_VALUE;
+        for (final var s : solutions) {
+            var candidate = s;
+            var inFront = areMostPointsInFront(s.camera);
+            if (!inFront && reflection != null) {
+                final var reflected = reflectedSolution(s, reflection);
+                if (reflected != null && areMostPointsInFront(reflected.camera)) {
+                    candidate = reflected;
+                    inFront = true;
+                }
+            }
+            if (bestSolution == null || (inFront && !bestInFront)
+                    || (inFront == bestInFront && candidate.reprojectionError < bestError)) {
+                bestError = candidate.reprojectionError;
+                bestInFront = inFront;
+                bestSolution = candidate;
+            }
+        }
+
+        return bestSolution;
+    }
+
+    /**
+     * Picks the solution having the smallest re-projection error.
+     *
+     * @return solution having the smallest re-projection error.
+     */
+    private Solution pickSmallestReprojectionError() {
         Solution bestSolution = null;
         var bestError = Double.MAX_VALUE;
         for (final var s : solutions) {
@@ -349,8 +415,107 @@ abstract class AbstractPnPPinholeCameraEstimator extends PointCorrespondencePinh
                 bestSolution = s;
             }
         }
-
         return bestSolution;
+    }
+
+    /**
+     * Computes the 4x4 matrix of the reflection across the plane containing the
+     * control points in world coordinates (only for planar configurations).
+     *
+     * @return reflection matrix, or null if it cannot be computed.
+     */
+    private Matrix planeReflection() {
+        if (controlWorldPoints == null || controlWorldPoints.size() < PLANAR_NUM_CONTROL_POINTS) {
+            return null;
+        }
+        // last control point is the centroid, and the others span the plane
+        final var origin = controlWorldPoints.get(controlWorldPoints.size() - 1);
+        final var c0 = controlWorldPoints.get(0);
+        final var c1 = controlWorldPoints.get(1);
+        final var u = new double[]{
+                c0.getInhomX() - origin.getInhomX(), c0.getInhomY() - origin.getInhomY(),
+                c0.getInhomZ() - origin.getInhomZ()};
+        final var v = new double[]{
+                c1.getInhomX() - origin.getInhomX(), c1.getInhomY() - origin.getInhomY(),
+                c1.getInhomZ() - origin.getInhomZ()};
+        final var normal = new double[]{
+                u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]};
+        final var norm = Math.sqrt(normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2]);
+        if (norm == 0.0 || !Double.isFinite(norm)) {
+            return null;
+        }
+        for (var i = 0; i < normal.length; i++) {
+            normal[i] /= norm;
+        }
+        final var o = new double[]{origin.getInhomX(), origin.getInhomY(), origin.getInhomZ()};
+        final var offset = 2.0 * (normal[0] * o[0] + normal[1] * o[1] + normal[2] * o[2]);
+
+        try {
+            // X' = (I - 2 n n') X + 2 (n' o) n
+            final var result = Matrix.identity(HOM_COORDS, HOM_COORDS);
+            for (var r = 0; r < INHOM_COORDS; r++) {
+                for (var c = 0; c < INHOM_COORDS; c++) {
+                    result.setElementAt(r, c, result.getElementAt(r, c) - 2.0 * normal[r] * normal[c]);
+                }
+                result.setElementAt(r, INHOM_COORDS, offset * normal[r]);
+            }
+            return result;
+        } catch (final WrongSizeException e) {
+            return null;
+        }
+    }
+
+    /**
+     * Computes the solution whose camera is the reflection across the plane of
+     * the points of the camera of provided solution, i.e. {@code -P * S}. The
+     * resulting camera is decomposed, so that its intrinsic parameters,
+     * rotation and center are available.
+     *
+     * @param solution   solution to be reflected.
+     * @param reflection 4x4 reflection across the plane.
+     * @return reflected solution, or null if it cannot be computed.
+     */
+    private Solution reflectedSolution(final Solution solution, final Matrix reflection) {
+        try {
+            final var matrix = solution.camera.getInternalMatrix().multiplyAndReturnNew(reflection);
+            matrix.multiplyByScalar(-1.0);
+            final var result = new Solution();
+            result.camera = new PinholeCamera(matrix);
+            // decompose so that intrinsic parameters, rotation and center are available, as for other solutions
+            result.camera.decompose();
+            result.reprojectionError = reprojectionError(result.camera);
+            return result;
+        } catch (final WrongSizeException | CameraException e) {
+            return null;
+        }
+    }
+
+    /**
+     * Indicates whether more than half of provided 3D points are located in
+     * front of provided camera. Provided 3D points are not modified.
+     *
+     * @param camera camera to be checked.
+     * @return true if most points are in front of the camera, false otherwise
+     * (or if cheirality cannot be determined).
+     */
+    private boolean areMostPointsInFront(final PinholeCamera camera) {
+        if (camera == null) {
+            return false;
+        }
+        try {
+            // a copy is used, since computing cheirality normalizes the point
+            final var copy = Point3D.create();
+            var inFront = 0;
+            for (final var point : points3D) {
+                copy.setHomogeneousCoordinates(point.getHomX(), point.getHomY(), point.getHomZ(), point.getHomW());
+                if (camera.isPointInFrontOfCamera(copy)) {
+                    inFront++;
+                }
+            }
+            return 2 * inFront > points3D.size();
+        } catch (final CameraException e) {
+            return false;
+        }
     }
 
     /**
