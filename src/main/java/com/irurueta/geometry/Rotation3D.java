@@ -591,6 +591,13 @@ public abstract class Rotation3D implements Serializable {
         final var otherAxis = other.getRotationAxis();
         final var otherAngle = other.getRotationAngle();
 
+        // the axis of an identity rotation (zero angle, up to multiples of 2 pi) is arbitrary, so two identity
+        // rotations are equal regardless of their axes
+        if (Math.abs(Math.IEEEremainder(thisAngle, 2.0 * Math.PI)) <= threshold
+                && Math.abs(Math.IEEEremainder(otherAngle, 2.0 * Math.PI)) <= threshold) {
+            return true;
+        }
+
         final var cosAngle = ArrayUtils.dotProduct(thisAxis, otherAxis);
         if (cosAngle >= 0.0) {
             // axis have same direction

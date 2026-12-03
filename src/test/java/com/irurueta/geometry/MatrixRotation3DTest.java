@@ -1259,10 +1259,7 @@ class MatrixRotation3DTest {
             // axis and angle reproduce the original rotation
             final var rebuilt = new MatrixRotation3D(rotationAxis, angle);
             assertTrue(rotation.asInhomogeneousMatrix().equals(rebuilt.asInhomogeneousMatrix(), SMALL_ANGLE_ERROR));
-            if (theta > 0.0) {
-                // Rotation3D#equals compares axes, which are arbitrary for the identity
-                assertEquals(rotation, new AxisRotation3D(axis, theta));
-            }
+            assertEquals(rotation, new AxisRotation3D(axis, theta));
         }
     }
 
