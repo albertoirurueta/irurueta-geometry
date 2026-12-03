@@ -39,6 +39,8 @@ class AxisRotation3DTest {
 
     private static final double ABSOLUTE_ERROR = 1e-5;
     private static final double LARGE_ABSOLUTE_ERROR = 1e-5;
+    private static final double SMALL_ANGLE_ERROR = 1e-12;
+    private static final double SMALL_ANGLE_AXIS_ERROR = 1e-6;
 
     private static final int TIMES = 10;
 
@@ -904,6 +906,35 @@ class AxisRotation3DTest {
         // check correctness
         //noinspection AssertBetweenInconvertibleTypes
         assertEquals(quaternion, rotation3);
+    }
+
+    /**
+     * Regression test: converting small rotations (below about 0.6 degrees,
+     * which made {@link #testFromRotation()} fail randomly) and rotations close
+     * to 180 degrees from a rotation matrix keeps the rotation instead of
+     * returning the identity or losing accuracy.
+     */
+    @Test
+    void testFromRotationWhenSmallOrNearHalfTurnAngles() {
+        final var norm = Math.sqrt(1.0 + 4.0 + 9.0);
+        final var axis = new double[]{1.0 / norm, -2.0 / norm, 3.0 / norm};
+        final var angles = new double[]{1e-8, 1e-6, 1e-3, 5e-3, Math.PI / 2.0, Math.PI - 1e-3, Math.PI - 1e-6};
+        for (final var theta : angles) {
+            final var matrixRotation = new MatrixRotation3D();
+            matrixRotation.setAxisAndRotation(axis, theta);
+
+            final var rotation = new AxisRotation3D();
+            rotation.fromRotation(matrixRotation);
+
+            // the angle is accurate even for tiny rotations (the identity would give an error of theta)
+            assertEquals(theta, rotation.getRotationAngle(), SMALL_ANGLE_ERROR);
+            assertEquals(axis[0], rotation.getAxisX(), SMALL_ANGLE_AXIS_ERROR);
+            assertEquals(axis[1], rotation.getAxisY(), SMALL_ANGLE_AXIS_ERROR);
+            assertEquals(axis[2], rotation.getAxisZ(), SMALL_ANGLE_AXIS_ERROR);
+            assertTrue(matrixRotation.asInhomogeneousMatrix().equals(rotation.asInhomogeneousMatrix(),
+                    SMALL_ANGLE_ERROR));
+            assertEquals(matrixRotation, rotation);
+        }
     }
 
     @Test

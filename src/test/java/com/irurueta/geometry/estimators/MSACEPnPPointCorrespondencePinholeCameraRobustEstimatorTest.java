@@ -1165,6 +1165,8 @@ class MSACEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
             try {
                 camera2 = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -1337,6 +1339,8 @@ class MSACEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
             try {
                 camera2 = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -1533,6 +1537,8 @@ class MSACEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
             try {
                 camera2 = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -2617,6 +2623,8 @@ class MSACEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
             try {
                 camera2 = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -2823,6 +2831,8 @@ class MSACEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
             try {
                 camera2 = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -3034,6 +3044,8 @@ class MSACEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
             try {
                 camera2 = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -3244,6 +3256,8 @@ class MSACEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
             try {
                 estimatedCamera = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -3267,6 +3281,8 @@ class MSACEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
             try {
                 estimatedCameraNoSuggestion = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -3424,6 +3440,8 @@ class MSACEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
             try {
                 estimatedCamera = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -3454,6 +3472,8 @@ class MSACEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
             try {
                 estimatedCameraNoSuggestion = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -3613,6 +3633,8 @@ class MSACEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
             try {
                 estimatedCamera = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -3643,6 +3665,8 @@ class MSACEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
             try {
                 estimatedCameraNoSuggestion = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -3797,6 +3821,8 @@ class MSACEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
             try {
                 estimatedCamera = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -3819,6 +3845,8 @@ class MSACEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
             try {
                 estimatedCameraNoSuggestion = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -3966,6 +3994,8 @@ class MSACEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
             try {
                 estimatedCamera = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -3995,6 +4025,8 @@ class MSACEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
             try {
                 estimatedCameraNoSuggestion = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -4144,6 +4176,8 @@ class MSACEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
             try {
                 estimatedCamera = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -4173,6 +4207,8 @@ class MSACEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
             try {
                 estimatedCameraNoSuggestion = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 

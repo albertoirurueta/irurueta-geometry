@@ -1249,6 +1249,8 @@ class PROMedSUPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
             try {
                 camera2 = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -1435,6 +1437,8 @@ class PROMedSUPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
             try {
                 camera2 = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 
@@ -1642,6 +1646,8 @@ class PROMedSUPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
             try {
                 camera2 = estimator.estimate();
             } catch (final RobustEstimatorException e) {
+                // listener counters must be reset before the next attempt
+                reset();
                 continue;
             }
 

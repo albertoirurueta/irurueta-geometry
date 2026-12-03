@@ -432,104 +432,70 @@ public class AxisRotation3D extends Rotation3D implements Serializable {
             throw new InvalidRotationMatrixException();
         }
 
-        double angle;
-        double x;
-        double y;
-        // variables for result
-        double z;
-        // margin to allow for rounding errors
-        var epsilon = 0.01;
-        // margin to distinguish between 0 and 180 degrees
-        var epsilon2 = 0.1;
+        // A rotation matrix is R = cos(theta) I + (1 - cos(theta)) a a' + sin(theta) [a]x, where a is the unit
+        // rotation axis and [a]x its skew-symmetric matrix. Hence:
+        // - trace(R) = 1 + 2 cos(theta)
+        // - R - R' = 2 sin(theta) [a]x
+        // - R + R' = 2 cos(theta) I + 2 (1 - cos(theta)) a a'
+        final var cosTheta = 0.5 * (m.getElementAt(0, 0) + m.getElementAt(1, 1) + m.getElementAt(2, 2) - 1.0);
+        final var skewX = m.getElementAt(2, 1) - m.getElementAt(1, 2);
+        final var skewY = m.getElementAt(0, 2) - m.getElementAt(2, 0);
+        final var skewZ = m.getElementAt(1, 0) - m.getElementAt(0, 1);
+        // 2 sin(theta), which is non-negative since theta is in [0, pi]
+        final var twoSinTheta = Math.sqrt(skewX * skewX + skewY * skewY + skewZ * skewZ);
 
-        if ((Math.abs(m.getElementAt(0, 1) - m.getElementAt(1, 0)) < epsilon) &&
-                (Math.abs(m.getElementAt(0, 2) - m.getElementAt(2, 0)) < epsilon) &&
-                (Math.abs(m.getElementAt(1, 2) - m.getElementAt(2, 1)) < epsilon)) {
-            // singularity found
-            // first check for identity matrix which must have +1 for all terms
-            // in leading diagonal and zero in other terms
-            if ((Math.abs(m.getElementAt(0, 1) + m.getElementAt(1, 0)) < epsilon2)
-                    && (Math.abs(m.getElementAt(0, 2) + m.getElementAt(2, 0)) < epsilon2)
-                    && (Math.abs(m.getElementAt(1, 2) + m.getElementAt(2, 1)) < epsilon2)
-                    && (Math.abs(m.getElementAt(0, 0) + m.getElementAt(1, 1)
-                    + m.getElementAt(2, 2) - 3.0) < epsilon2)) {
-                // this singularity is identity matrix so angle = 0
-                // zero angle,
-                // arbitrary axis
-                setAxisAndRotation(0.0, 0.0, 1.0, 0.0);
-                return;
-            }
-            // otherwise this singularity is angle = 180
-            angle = Math.PI;
-            final var xx = (m.getElementAt(0, 0) + 1.0) / 2.0;
-            final var yy = (m.getElementAt(1, 1) + 1.0) / 2.0;
-            final var zz = (m.getElementAt(2, 2) + 1.0) / 2.0;
-            final var xy = (m.getElementAt(0, 1) + m.getElementAt(1, 0)) / 4.0;
-            final var xz = (m.getElementAt(0, 2) + m.getElementAt(2, 0)) / 4.0;
-            final var yz = (m.getElementAt(1, 2) + m.getElementAt(2, 1)) / 4.0;
-            if ((xx > yy) && (xx > zz)) {
-                // m.getElementAt(0, 0) is the
-                // largest diagonal term
-                if (xx < epsilon) {
-                    x = 0.0;
-                    y = Math.sqrt(2.0) / 2.0;
-                    z = Math.sqrt(2.0) / 2.0;
-                } else {
-                    x = Math.sqrt(xx);
-                    y = xy / x;
-                    z = xz / x;
-                }
-            } else if (yy > zz) {
-                // m.getElementAt(1, 1) is the largest
-                // diagonal term
-                if (yy < epsilon) {
-                    x = Math.sqrt(2.0) / 2.0;
-                    y = 0.0;
-                    z = Math.sqrt(2.0) / 2.0;
-                } else {
-                    y = Math.sqrt(yy);
-                    x = xy / y;
-                    z = yz / y;
-                }
-            } else {
-                // m.getElementAt(2, 2) is the largest diagonal term so
-                // base result on this
-                if (zz < epsilon) {
-                    x = Math.sqrt(2.0) / 2.0;
-                    y = Math.sqrt(2.0) / 2.0;
-                    z = 0.0;
-                } else {
-                    z = Math.sqrt(zz);
-                    x = xz / z;
-                    y = yz / z;
-                }
-            }
-            setAxisAndRotation(x, y, z, angle);
-            // return 180 deg rotation
+        if (twoSinTheta == 0.0 && cosTheta >= 0.0) {
+            // identity: zero angle and arbitrary axis
+            setAxisAndRotation(0.0, 0.0, 1.0, 0.0);
             return;
         }
 
-        // as we have reached here there are no singularities, so we can handle
-        // normally
-        var s = Math.sqrt((m.getElementAt(2, 1) - m.getElementAt(1, 2))
-                * (m.getElementAt(2, 1) - m.getElementAt(1, 2))
-                + (m.getElementAt(0, 2) - m.getElementAt(2, 0))
-                * (m.getElementAt(0, 2) - m.getElementAt(2, 0))
-                + (m.getElementAt(1, 0) - m.getElementAt(0, 1))
-                // used to
-                // normalise
-                * (m.getElementAt(1, 0) - m.getElementAt(0, 1)));
-        if (Math.abs(s) < 0.001) {
-            s = 1.0;
+        // atan2 is accurate for every angle, unlike acos near 0 and pi or asin near pi / 2
+        final var angle = Math.atan2(0.5 * twoSinTheta, cosTheta);
+
+        double x;
+        double y;
+        double z;
+        if (cosTheta >= 0.0) {
+            // angle up to 90 degrees: the axis is accurately obtained from the skew-symmetric part, even for very
+            // small angles
+            x = skewX / twoSinTheta;
+            y = skewY / twoSinTheta;
+            z = skewZ / twoSinTheta;
+        } else {
+            // angle above 90 degrees: the skew-symmetric part vanishes near 180 degrees, so the axis is obtained
+            // from the symmetric part instead, using the largest diagonal term to avoid cancellation
+            final var oneMinusCos = 1.0 - cosTheta;
+            final var xx = (m.getElementAt(0, 0) - cosTheta) / oneMinusCos;
+            final var yy = (m.getElementAt(1, 1) - cosTheta) / oneMinusCos;
+            final var zz = (m.getElementAt(2, 2) - cosTheta) / oneMinusCos;
+            final var xy = (m.getElementAt(0, 1) + m.getElementAt(1, 0)) / (2.0 * oneMinusCos);
+            final var xz = (m.getElementAt(0, 2) + m.getElementAt(2, 0)) / (2.0 * oneMinusCos);
+            final var yz = (m.getElementAt(1, 2) + m.getElementAt(2, 1)) / (2.0 * oneMinusCos);
+            if (xx >= yy && xx >= zz) {
+                x = Math.sqrt(Math.max(xx, 0.0));
+                y = xy / x;
+                z = xz / x;
+            } else if (yy >= zz) {
+                y = Math.sqrt(Math.max(yy, 0.0));
+                x = xy / y;
+                z = yz / y;
+            } else {
+                z = Math.sqrt(Math.max(zz, 0.0));
+                x = xz / z;
+                y = yz / z;
+            }
+            // the symmetric part does not determine the sign of the axis: choose the one consistent with the
+            // skew-symmetric part, so that the rotation is counterclockwise around the axis
+            if (x * skewX + y * skewY + z * skewZ < 0.0) {
+                x = -x;
+                y = -y;
+                z = -z;
+            }
         }
-        // prevent divide by zero, should not happen if matrix is orthogonal and
-        // should be caught by singularity test above, but I've left it in just
-        // in case
-        theta = Math.acos((m.getElementAt(0, 0) + m.getElementAt(1, 1)
-                + m.getElementAt(2, 2) - 1.0) / 2.0);
-        axisX = (m.getElementAt(2, 1) - m.getElementAt(1, 2)) / s;
-        axisY = (m.getElementAt(0, 2) - m.getElementAt(2, 0)) / s;
-        axisZ = (m.getElementAt(1, 0) - m.getElementAt(0, 1)) / s;
+
+        final var norm = Math.sqrt(x * x + y * y + z * z);
+        setAxisAndRotation(x / norm, y / norm, z / norm, angle);
     }
 
     /**

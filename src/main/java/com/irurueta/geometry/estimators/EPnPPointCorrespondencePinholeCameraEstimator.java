@@ -321,8 +321,9 @@ public class EPnPPointCorrespondencePinholeCameraEstimator extends AbstractPnPPi
             }
         }
 
-        // pick best solution
-        final var bestSolution = pickBestSolution();
+        // pick best solution (for planar configurations, solutions with the points behind the camera are replaced
+        // by their reflection across the plane, which produces the same projections)
+        final var bestSolution = isPlanar ? pickBestPlanarSolution() : pickBestSolution();
 
         if (listener != null) {
             listener.onEstimateEnd(this);

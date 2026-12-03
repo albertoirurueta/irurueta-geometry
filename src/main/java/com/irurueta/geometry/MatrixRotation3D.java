@@ -621,75 +621,17 @@ public class MatrixRotation3D extends Rotation3D implements Serializable {
         // obtain rotation axis
         final var axis = getRotationAxis();
 
-        try {
-            final var axisMatrix = new Matrix(1, ROTATION3D_INHOM_MATRIX_COLS);
-            axisMatrix.setSubmatrix(0, 0, 0,
-                    ROTATION3D_INHOM_MATRIX_COLS - 1, axis);
-
-            final var decomposer = new SingularValueDecomposer(axisMatrix);
-            decomposer.decompose();
-
-            final var v = decomposer.getV();
-
-            // because axisMatrix has rank 1, its null-space will contain a
-            // two-dimensional space (two vectors) perpendicular to axisMatrix
-            final var perpendicular = v.getSubmatrix(0, 2, 2, 2);
-            final var normPerpendicular = Utils.normF(perpendicular);
-
-            // use internal matrix to rotate perpendicular vector
-            final var rotated = internalMatrix.multiplyAndReturnNew(perpendicular);
-            final var normRotated = Utils.normF(rotated);
-
-            // normalize vectors
-            perpendicular.multiplyByScalar(1.0 / normPerpendicular);
-            rotated.multiplyByScalar(1.0 / normRotated);
-
-            // their dot product is the cosine of their angle
-            // (we transpose rotated matrix to compute dot product)
-            rotated.transpose();
-            rotated.multiply(perpendicular);
-            final var dotProduct = rotated.getElementAtIndex(0);
-
-            final var theta = Math.acos(dotProduct);
-
-            // we need to determine sign of theta, for that reason we instantiate
-            // two camera rotations with theta and -theta using the same rotation
-            // axis and check for the rotation matrix that produces less error
-            final var rotation1 = new MatrixRotation3D(axis, theta);
-            final var rotation2 = new MatrixRotation3D(axis, -theta);
-
-            final var rotationMatrix1 = rotation1.internalMatrix;
-            final var rotationMatrix2 = rotation2.internalMatrix;
-
-            // normalize rotation matrices for their comparison
-            final var norm1 = Utils.normF(rotationMatrix1);
-            final var norm2 = Utils.normF(rotationMatrix2);
-            rotationMatrix1.multiplyByScalar(1.0 / norm1);
-            rotationMatrix2.multiplyByScalar(1.0 / norm2);
-
-            // normalize current internal matrix for its comparison
-            final var internalNorm = Utils.normF(internalMatrix);
-            final var internal = internalMatrix.multiplyByScalarAndReturnNew(1.0 / internalNorm);
-
-            // compare matrices
-            rotationMatrix1.subtract(internal);
-            rotationMatrix2.subtract(internal);
-
-            // now rotation matrices 1 and 2 contain the difference
-            final var normDiff1 = Utils.normF(rotationMatrix1);
-            final var normDiff2 = Utils.normF(rotationMatrix2);
-
-            // pick the rotation matrix that produces less error
-            if (normDiff1 < normDiff2) {
-                // positive theta
-                return theta;
-            } else {
-                // negative theta
-                return -theta;
-            }
-        } catch (final AlgebraException e) {
-            throw new RotationException(e);
-        }
+        // A rotation matrix is R = cos(theta) I + (1 - cos(theta)) a a' + sin(theta) [a]x, where a is the unit
+        // rotation axis and [a]x its skew-symmetric matrix. Hence trace(R) = 1 + 2 cos(theta) and the
+        // skew-symmetric part R - R' = 2 sin(theta) [a]x, whose associated vector projected on the axis gives
+        // 2 sin(theta) with the sign of the rotation around the provided axis.
+        // atan2 is accurate for every angle, unlike acos near 0 and pi (where it lost accuracy or returned NaN).
+        final var m = internalMatrix;
+        final var cosTheta = 0.5 * (m.getElementAt(0, 0) + m.getElementAt(1, 1) + m.getElementAt(2, 2) - 1.0);
+        final var sinTheta = 0.5 * (axis[0] * (m.getElementAt(2, 1) - m.getElementAt(1, 2))
+                + axis[1] * (m.getElementAt(0, 2) - m.getElementAt(2, 0))
+                + axis[2] * (m.getElementAt(1, 0) - m.getElementAt(0, 1)));
+        return Math.atan2(sinTheta, cosTheta);
     }
 
     /**

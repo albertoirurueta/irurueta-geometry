@@ -399,6 +399,35 @@ class Rotation3DTest {
         assertTrue(numValid > 0);
     }
 
+    /**
+     * Checks that identity rotations are equal regardless of their (arbitrary)
+     * axes and of the rotation implementation, while rotations with a small
+     * non-zero angle are still compared using their axes.
+     *
+     * @throws RotationException never happens.
+     */
+    @Test
+    void testEqualsWhenIdentityWithDifferentAxes() throws RotationException {
+        final var identity1 = new AxisRotation3D(0.0, 0.0, 1.0, 0.0);
+        final var identity2 = new AxisRotation3D(1.0, 0.0, 0.0, 0.0);
+        final var identity3 = new MatrixRotation3D();
+        final var identity4 = new Quaternion(new double[]{0.0, 1.0, 0.0}, 2.0 * Math.PI);
+
+        assertEquals(identity1, identity2);
+        assertEquals(identity2, identity1);
+        assertEquals(identity1, identity3);
+        assertEquals(identity3, identity2);
+        assertEquals(identity1, identity4);
+        assertTrue(identity2.equals(identity3, Rotation3D.DEFAULT_COMPARISON_THRESHOLD));
+
+        // rotations with a non-negligible angle and different axes are not equal
+        final var rotation1 = new AxisRotation3D(0.0, 0.0, 1.0, 1e-3);
+        final var rotation2 = new AxisRotation3D(1.0, 0.0, 0.0, 1e-3);
+        assertNotEquals(rotation1, rotation2);
+        assertNotEquals(identity1, rotation1);
+        assertNotEquals(rotation2, identity2);
+    }
+
     @Test
     void testFromRotation() throws AlgebraException, RotationException {
         var numValid = 0;
