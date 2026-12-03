@@ -1,5 +1,5 @@
 = Triangles and Polygons
-:description: Triangle2D/Triangle3D and Polygon2D/Polygon3D composite entities: area, perimeter, centroid, point-in-triangle/polygon tests, and ear-clipping (Van Gogh) triangulation.
+:description: Triangle2D/Triangle3D and Polygon2D/Polygon3D composite entities: area, perimeter, centroid, point-in-triangle/polygon tests, and ear-clipping (Van Gogh) and Delaunay triangulation.
 :keywords: Triangle2D, Polygon2D, ear clipping triangulation, point in polygon, computational geometry, Van Gogh triangulator
 
 NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
@@ -95,9 +95,9 @@ computed, cached triangulation. Key operations:
 
 == Triangulation: ear clipping ("Van Gogh" algorithm)
 
-`TriangulatorMethod` currently has a single supported value, `VAN_GOGH_TRIANGULATOR` (a `DELAUNAY_TRIANGULATOR`
-is listed as a TODO but not implemented). `VanGoghTriangulator2D`/`3D` implement the classic **ear-clipping**
-algorithm:
+`TriangulatorMethod` supports three values: `VAN_GOGH_TRIANGULATOR` (the default), `DELAUNAY_TRIANGULATOR` and
+`CONSTRAINED_DELAUNAY_TRIANGULATOR` (see <<delaunay,Delaunay triangulation>> below).
+`VanGoghTriangulator2D`/`3D` implement the classic **ear-clipping** algorithm:
 
 . Repeatedly scan the (mutable) vertex list; at each vertex, form the candidate triangle with its two
   neighbors.
@@ -110,6 +110,60 @@ This is exactly what the diagram above shows: the reflex vertex `v3` cannot be a
 algorithm clips one of the convex vertices (`v1`/`v2`/`v3` triangle) first, then continues on the remaining
 smaller polygon.
 
+[[delaunay]]
+== Triangulation: Delaunay methods
+
+Two additional methods produce triangles of better quality (fewer thin slivers) than plain ear clipping. They are
+available in 2D and 3D through `Triangulator2D.create(method)`/`Triangulator3D.create(method)` and through
+`Polygon2D`/`Polygon3D.setTriangulatorMethod(method)`:
+
+[cols="2,3,3"]
+|===
+|Method |Behavior |When to use
+
+|`DELAUNAY_TRIANGULATOR`
+|Pure Delaunay triangulation (`DelaunayTriangulator2D`/`3D`): no vertex lies inside the circumcircle of any
+ triangle. The result covers the **convex hull** of the points. The `List<Point>` overloads always treat the list
+ as an unordered point set. `triangulate(Polygon)` uses the pure algorithm only if the polygon is convex (hull
+ and polygon coincide); a non-convex polygon is delegated to the constrained method so its boundary is kept.
+|Point clouds, convex polygons, or when the convex hull is wanted.
+
+|`CONSTRAINED_DELAUNAY_TRIANGULATOR`
+|Boundary-preserving, near-Delaunay triangulation of any simple polygon, concave included
+ (`ConstrainedDelaunayTriangulator2D`/`3D`). Vertices are an ordered boundary. Ear clipping is followed by
+ Lawson edge flips over interior diagonals only. It is not a full constrained Delaunay triangulation (no Steiner
+ points), so it is Delaunay only where the boundary allows it.
+|Concave polygons where triangle quality matters.
+|===
+
+The pure algorithm is a port of the Numerical Recipes Delaunay triangulation (super-triangle, deterministic
+pseudo-random insertion order, triangle tree and edge flips with an in-circle test); points that are degenerate
+even after fuzzing, colinear or coincident point sets, and fewer than three points raise `TriangulatorException`.
+Duplicated points are merged, degenerate triangles are discarded, and the thin hull triangles that the finite
+super-triangle can miss are restored, so the whole convex hull is always covered. Points at infinity or with
+non-finite coordinates are rejected by both Delaunay based methods.
+
+In 3D, polygons (planar or not) are projected onto the plane orthogonal to their Newell normal, whereas point sets
+(the `List<Point3D>` overloads of `DelaunayTriangulator3D`) are projected onto their best fitting plane (computed
+with a singular value decomposition), so the result does not depend on the order of the points. The 2D
+triangulator runs, and the triangles are mapped back so that every output triangle uses the original vertices.
+Strongly non-planar polygons may yield overlapping or inverted projections. True 3D tetrahedralization is not
+supported, since it yields volume cells rather than triangles.
+
+[source,java]
+----
+Polygon2D polygon = new Polygon2D(vertices);
+polygon.setTriangulatorMethod(TriangulatorMethod.CONSTRAINED_DELAUNAY_TRIANGULATOR);
+List<Triangle2D> triangles = polygon.getTriangles();
+
+// or directly, obtaining the vertex indices of each triangle
+List<int[]> indices = new ArrayList<>();
+Triangulator2D triangulator = Triangulator2D.create(TriangulatorMethod.DELAUNAY_TRIANGULATOR);
+List<Triangle2D> pointSetTriangles = triangulator.triangulate(points, indices);
+----
+
+Instances of these triangulators are not thread-safe.
+
 == References
 
 The circumscribed and inscribed circles of `Triangle2D` cite their formulas in the javadoc:
@@ -118,7 +172,11 @@ xref:reference.adoc#bib-mathworld-circumcircle[MathWorld, "Circumcircle"] for th
 xref:reference.adoc#bib-wikipedia-incircle[Wikipedia, "Incircle and excircles"] and
 xref:reference.adoc#bib-mathworld-incircle[MathWorld, "Incircle"] for the incircle.
 
-Apart from those, no book, paper or external URL is cited anywhere in `Triangle2D`/`3D`, `Polygon2D`/`3D`,
+The Delaunay methods cite xref:reference.adoc#bib-nr-delaunay[Numerical Recipes, 3rd ed.],
+xref:reference.adoc#bib-mei-ear-clipping[Mei, Tipper and Xu] and
+xref:reference.adoc#bib-openflipper-newell[the OpenFlipper documentation] (Newell normal).
+
+Apart from those, no other book, paper or external URL is cited anywhere in `Triangle2D`/`3D`, `Polygon2D`/`3D`,
 `Triangulator2D`/`3D`, or `VanGoghTriangulator2D`/`3D` -- only the informal algorithm name "Van Gogh or Ear
 Cutting algorithm" appears in the javadoc (with the source's own typos, "Trangulator"/"Vang Gogh", preserved
 for context). Ear-clipping triangulation is standard computational-geometry material; a commonly cited

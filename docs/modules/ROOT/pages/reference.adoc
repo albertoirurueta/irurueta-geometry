@@ -333,3 +333,18 @@ DLT-style solve, and the camera DLT solve, respectively.
   `Ellipsoid.getSurface()`. Not cited in the source; see e.g.
   https://www.johndcook.com/blog/2021/03/24/surface-area-ellipsoid/[John D. Cook's write-up] for a derivation
   and accuracy discussion (error margin below ~1.18%). Used by: xref:conics-quadrics.adoc[].
+
+[[bib-nr-delaunay]]
+* W. H. Press, S. A. Teukolsky, W. T. Vetterling and B. P. Flannery, _Numerical Recipes: The Art of Scientific
+  Computing_, 3rd ed., Cambridge University Press, 2007, section on Delaunay triangulation (`delaunay.h`). Cited in
+  `DelaunayTriangulator2D` javadoc; the algorithm is ported to Java. Used by: xref:triangles-polygons.adoc[].
+
+[[bib-mei-ear-clipping]]
+* G. Mei, J. C. Tipper and N. Xu, "Ear-clipping Based Algorithms of Generating High-quality Polygon
+  Triangulation", https://arxiv.org/abs/1212.6038[arxiv.org/abs/1212.6038]. Cited in
+  `ConstrainedDelaunayTriangulator2D` javadoc. Used by: xref:triangles-polygons.adoc[].
+
+[[bib-openflipper-newell]]
+* OpenFlipper documentation, `Triangulator` (Newell method for polygon normals),
+  https://graphics.rwth-aachen.de/software/openflipper/[graphics.rwth-aachen.de/software/openflipper]. Cited in
+  the 3D Delaunay triangulators' javadoc. Used by: xref:triangles-polygons.adoc[].

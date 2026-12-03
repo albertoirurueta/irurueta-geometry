@@ -55,6 +55,22 @@ class Triangulator2DTest {
 
         // check method correctness
         assertEquals(TriangulatorMethod.VAN_GOGH_TRIANGULATOR, triangulator.getMethod());
+        assertInstanceOf(VanGoghTriangulator2D.class, triangulator);
+
+        // all enum values
+        for (final var method : TriangulatorMethod.values()) {
+            final var t = Triangulator2D.create(method);
+            assertEquals(method, t.getMethod());
+        }
+
+        triangulator = Triangulator2D.create(TriangulatorMethod.DELAUNAY_TRIANGULATOR);
+        assertInstanceOf(DelaunayTriangulator2D.class, triangulator);
+
+        triangulator = Triangulator2D.create(TriangulatorMethod.CONSTRAINED_DELAUNAY_TRIANGULATOR);
+        assertInstanceOf(ConstrainedDelaunayTriangulator2D.class, triangulator);
+
+        // default still Van Gogh
+        assertInstanceOf(VanGoghTriangulator2D.class, Triangulator2D.create());
     }
 
     @Test

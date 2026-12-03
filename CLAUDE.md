@@ -17,6 +17,10 @@ Java 21 geometry library built with Maven (no wrapper). Packages: `com.irurueta.
 - **No Hungarian notation for member variables.** Never prefix fields with `m` (e.g. `mListener`, `mTestPoint`);
   use plain camel case (`listener`, `testPoint`). When a constructor/setter parameter has the same name as the
   field, assign with `this.field = field`. Checkstyle's `MemberName` rule enforces this.
+- **Order members by access, from public to private.** Within each kind of member, declare `public` first, then
+  `protected`, then package-private, then `private`: constants and static fields, then instance fields, then
+  constructors, then methods (static and instance), then inner classes, interfaces, enums and records. This applies
+  to test classes too: `@Test` methods (package-private) go before the `private` helper methods they use.
 - **Never use `volatile` (nor other synchronization primitives) in this library.** Classes are meant to be used
   from a single thread for performance reasons; `volatile` only adds overhead. Instead, document the restriction
   in the class Javadoc (e.g. "Instances of this class are not thread-safe: they are meant to be configured and

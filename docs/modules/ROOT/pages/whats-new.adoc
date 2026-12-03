@@ -17,6 +17,11 @@ NOTE: This documentation was generated with the assistance of AI. Please report 
   point to the quadric (`getClosestPoint`, `closestPoint`, `getShortestDistance`), for ellipsoids, spheres,
   paraboloids, hyperboloids and cylinders. Degenerate quadrics or quadrics without real points are rejected with the
   new `DegenerateQuadricException`.
+* ✨ Added Delaunay triangulation: `TriangulatorMethod.DELAUNAY_TRIANGULATOR` (pure Delaunay of a point set or
+  convex polygon) and `TriangulatorMethod.CONSTRAINED_DELAUNAY_TRIANGULATOR` (boundary-preserving near-Delaunay
+  triangulation of any simple polygon), in 2D and 3D (`DelaunayTriangulator2D`/`3D`,
+  `ConstrainedDelaunayTriangulator2D`/`3D`), available through `Triangulator2D`/`3D.create` and
+  `Polygon2D`/`3D.setTriangulatorMethod`. The default method is still `VAN_GOGH_TRIANGULATOR`.
 
 == 1.6.2 (2026-11-24)
 
