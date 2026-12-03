@@ -25,9 +25,10 @@ public enum TriangulatorMethod {
     VAN_GOGH_TRIANGULATOR,
 
     /**
-     * Triangulator using a pure Delaunay triangulation of a point set (Numerical Recipes algorithm). The result
-     * is the triangulation of the convex hull of the points, so polygon boundaries are only preserved for
-     * convex polygons.
+     * Triangulator using a Delaunay triangulation (Numerical Recipes algorithm). Point lists are treated as
+     * unordered point sets and the result is the Delaunay triangulation of their convex hull. Polygons always keep
+     * their boundary: convex polygons are triangulated with the pure Delaunay algorithm and non-convex polygons
+     * fall back to the {@link #CONSTRAINED_DELAUNAY_TRIANGULATOR} method.
      */
     DELAUNAY_TRIANGULATOR,
 

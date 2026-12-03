@@ -28,60 +28,6 @@ class DelaunayTriangulator3DTest {
 
     private static final double ABSOLUTE_ERROR = 1e-9;
 
-    private static Point3D tilt(final double x, final double y) {
-        // plane z = 0.5 x + 0.25 y + 1
-        return new InhomogeneousPoint3D(x, y, 0.5 * x + 0.25 * y + 1.0);
-    }
-
-    private static List<Point3D> lShape() {
-        return List.of(tilt(0, 0), tilt(2, 0), tilt(2, 1), tilt(1, 1), tilt(1, 2), tilt(0, 2));
-    }
-
-    private static Point3D rotated(final double x, final double y) {
-        // isometric embedding of the XY plane: e1 = (2, 1, 2) / 3, e2 = (-2, 2, 1) / 3 (orthonormal), origin (1, 1, 1)
-        return new InhomogeneousPoint3D(1.0 + (2.0 * x - 2.0 * y) / 3.0, 1.0 + (x + 2.0 * y) / 3.0,
-                1.0 + (2.0 * x + y) / 3.0);
-    }
-
-    private static double area(final List<Triangle3D> triangles) {
-        var sum = 0.0;
-        for (final var t : triangles) {
-            sum += t.getArea();
-        }
-        return sum;
-    }
-
-    private static Set<Long> edges(final List<int[]> indices) {
-        final var result = new HashSet<Long>();
-        for (final var tri : indices) {
-            for (var i = 0; i < 3; i++) {
-                final var a = tri[i];
-                final var b = tri[(i + 1) % 3];
-                result.add((long) Math.min(a, b) * 1000 + Math.max(a, b));
-            }
-        }
-        return result;
-    }
-
-    private static void assertBoundaryPreserved(final int n, final List<int[]> indices) {
-        final var edges = edges(indices);
-        for (var i = 0; i < n; i++) {
-            final var j = (i + 1) % n;
-            assertTrue(edges.contains((long) Math.min(i, j) * 1000 + Math.max(i, j)));
-        }
-    }
-
-    private static void assertUsesOriginalVertices(final List<Point3D> vertices, final List<Triangle3D> triangles,
-                                                   final List<int[]> indices) {
-        assertEquals(indices.size(), triangles.size());
-        for (var t = 0; t < triangles.size(); t++) {
-            final var tv = triangles.get(t).getVertices();
-            for (var k = 0; k < 3; k++) {
-                assertSame(vertices.get(indices.get(t)[k]), tv.get(k));
-            }
-        }
-    }
-
     @Test
     void testGetMethod() {
         assertEquals(TriangulatorMethod.DELAUNAY_TRIANGULATOR, new DelaunayTriangulator3D().getMethod());
@@ -155,5 +101,82 @@ class DelaunayTriangulator3DTest {
         assertThrows(TriangulatorException.class, () -> triangulator.triangulate(tooFew));
         final var colinear = List.<Point3D>of(tilt(0, 0), tilt(1, 1), tilt(2, 2), tilt(3, 3));
         assertThrows(TriangulatorException.class, () -> triangulator.triangulate(colinear, null));
+    }
+
+    @Test
+    void testPointSetDoesNotDependOnOrder() throws Exception {
+        final var triangulator = new DelaunayTriangulator3D();
+        // bow-tie order: Newell normal of this order is zero
+        final var bowTie = List.of(tilt(0, 0), tilt(1, 1), tilt(1, 0), tilt(0, 1));
+        final var square = List.of(tilt(0, 0), tilt(1, 0), tilt(1, 1), tilt(0, 1));
+        final var bowTieTriangles = triangulator.triangulate(bowTie);
+        final var squareTriangles = triangulator.triangulate(square);
+        assertEquals(2, bowTieTriangles.size());
+        assertEquals(area(squareTriangles), area(bowTieTriangles), ABSOLUTE_ERROR);
+
+        // a random coplanar cloud gives the same area whatever its order
+        final var random = new java.util.Random(7L);
+        final var cloud = new ArrayList<Point3D>();
+        for (var i = 0; i < 30; i++) {
+            cloud.add(tilt(random.nextDouble(), random.nextDouble()));
+        }
+        final var shuffled = new ArrayList<>(cloud);
+        java.util.Collections.shuffle(shuffled, random);
+        assertEquals(area(triangulator.triangulate(cloud)), area(triangulator.triangulate(shuffled)),
+                ABSOLUTE_ERROR);
+    }
+
+    private static Point3D tilt(final double x, final double y) {
+        // plane z = 0.5 x + 0.25 y + 1
+        return new InhomogeneousPoint3D(x, y, 0.5 * x + 0.25 * y + 1.0);
+    }
+
+    private static List<Point3D> lShape() {
+        return List.of(tilt(0, 0), tilt(2, 0), tilt(2, 1), tilt(1, 1), tilt(1, 2), tilt(0, 2));
+    }
+
+    private static Point3D rotated(final double x, final double y) {
+        // isometric embedding of the XY plane: e1 = (2, 1, 2) / 3, e2 = (-2, 2, 1) / 3 (orthonormal), origin (1, 1, 1)
+        return new InhomogeneousPoint3D(1.0 + (2.0 * x - 2.0 * y) / 3.0, 1.0 + (x + 2.0 * y) / 3.0,
+                1.0 + (2.0 * x + y) / 3.0);
+    }
+
+    private static double area(final List<Triangle3D> triangles) {
+        var sum = 0.0;
+        for (final var t : triangles) {
+            sum += t.getArea();
+        }
+        return sum;
+    }
+
+    private static Set<Long> edges(final List<int[]> indices) {
+        final var result = new HashSet<Long>();
+        for (final var tri : indices) {
+            for (var i = 0; i < 3; i++) {
+                final var a = tri[i];
+                final var b = tri[(i + 1) % 3];
+                result.add((long) Math.min(a, b) * 1000 + Math.max(a, b));
+            }
+        }
+        return result;
+    }
+
+    private static void assertBoundaryPreserved(final int n, final List<int[]> indices) {
+        final var edges = edges(indices);
+        for (var i = 0; i < n; i++) {
+            final var j = (i + 1) % n;
+            assertTrue(edges.contains((long) Math.min(i, j) * 1000 + Math.max(i, j)));
+        }
+    }
+
+    private static void assertUsesOriginalVertices(final List<Point3D> vertices, final List<Triangle3D> triangles,
+                                                   final List<int[]> indices) {
+        assertEquals(indices.size(), triangles.size());
+        for (var t = 0; t < triangles.size(); t++) {
+            final var tv = triangles.get(t).getVertices();
+            for (var k = 0; k < 3; k++) {
+                assertSame(vertices.get(indices.get(t)[k]), tv.get(k));
+            }
+        }
     }
 }

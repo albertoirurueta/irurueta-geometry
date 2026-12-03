@@ -16,7 +16,10 @@
 package com.irurueta.geometry;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Triangulator of 2D point sets using a Delaunay triangulation.
@@ -43,7 +46,13 @@ public class DelaunayTriangulator2D extends Triangulator2D {
     /**
      * Relative tolerance used to detect colinear points and convex corners.
      */
-    private static final double RELATIVE_TOLERANCE = 1e-12;
+    static final double RELATIVE_TOLERANCE = 1e-12;
+
+    /**
+     * Triangulator used for non-convex polygons, reused between calls.
+     */
+    private final ConstrainedDelaunayTriangulator2D constrainedTriangulator =
+            new ConstrainedDelaunayTriangulator2D();
 
     /**
      * Returns triangulator method.
@@ -58,7 +67,7 @@ public class DelaunayTriangulator2D extends Triangulator2D {
     /**
      * Triangulates provided polygon by dividing it into a set of triangles.
      * Convex polygons are triangulated using the pure Delaunay algorithm, non-convex polygons use a boundary
-     * preserving algorithm.
+     * preserving algorithm, so the polygon boundary is always preserved.
      *
      * @param polygon Polygon to be triangulated.
      * @return List of triangles forming the polygon that has been triangulated.
@@ -67,11 +76,7 @@ public class DelaunayTriangulator2D extends Triangulator2D {
      */
     @Override
     public List<Triangle2D> triangulate(final Polygon2D polygon) throws TriangulatorException {
-        final var vertices = polygon.getVertices();
-        if (isConvex(vertices)) {
-            return triangulate(vertices, null);
-        }
-        return new ConstrainedDelaunayTriangulator2D().triangulate(vertices, null);
+        return triangulatePolygon(polygon.getVertices(), null);
     }
 
     /**
@@ -89,6 +94,11 @@ public class DelaunayTriangulator2D extends Triangulator2D {
 
     /**
      * Triangulates a set of points. The result is the Delaunay triangulation of their convex hull.
+     * Duplicated points are merged (triangles refer to the first occurrence of each point), degenerate triangles
+     * (zero or negative area in the original coordinates, which may appear when degenerate points are fuzzed)
+     * are discarded, and the thin triangles along the convex hull that the finite super-triangle of the
+     * Numerical Recipes algorithm can miss are restored (and made Delaunay with edge flips), so the whole convex
+     * hull is always covered.
      *
      * @param vertices List of points.
      * @param indices  List where indices of original points of each triangle will be stored (cleared first),
@@ -101,47 +111,67 @@ public class DelaunayTriangulator2D extends Triangulator2D {
     public List<Triangle2D> triangulate(final List<Point2D> vertices, final List<int[]> indices)
             throws TriangulatorException {
         final var n = vertices.size();
-        if (n < MIN_VERTICES) {
-            throw new TriangulatorException();
-        }
-
-        final var x = new double[n];
-        final var y = new double[n];
-        for (var i = 0; i < n; i++) {
-            final var point = vertices.get(i);
-            if (point.isAtInfinity()) {
-                throw new TriangulatorException("point at infinity");
-            }
-            x[i] = point.getInhomX();
-            y[i] = point.getInhomY();
-            if (!Double.isFinite(x[i]) || !Double.isFinite(y[i])) {
-                throw new TriangulatorException("non finite point");
-            }
-        }
+        final var coordinates = readCoordinates(vertices);
+        final var x = coordinates[0];
+        final var y = coordinates[1];
         if (areColinear(x, y)) {
             throw new TriangulatorException("colinear or coincident points");
         }
 
-        final var engine = new DelaunayEngine(x, y);
-
-        final var result = new ArrayList<Triangle2D>();
-        if (indices != null) {
-            indices.clear();
+        // merge duplicated points so that they are not fuzzed into degenerate triangles
+        final var uniqueToOriginal = new ArrayList<Integer>(n);
+        final var firstOccurrence = new HashMap<Coordinates, Integer>();
+        for (var i = 0; i < n; i++) {
+            if (firstOccurrence.putIfAbsent(new Coordinates(x[i] + 0.0, y[i] + 0.0), i) == null) {
+                uniqueToOriginal.add(i);
+            }
         }
+        final var m = uniqueToOriginal.size();
+        final var ux = new double[m];
+        final var uy = new double[m];
+        for (var i = 0; i < m; i++) {
+            ux[i] = x[uniqueToOriginal.get(i)];
+            uy[i] = y[uniqueToOriginal.get(i)];
+        }
+
+        final var engine = new DelaunayEngine(ux, uy);
+        final var minArea = minArea(x, y);
+        final var tris = new ArrayList<int[]>();
         final var size = engine.getTreeSize();
         for (var t = 0; t < size; t++) {
             if (!engine.isResultTriangle(t)) {
                 continue;
             }
-            final var a = engine.getVertex(t, 0);
-            final var b = engine.getVertex(t, 1);
-            final var c = engine.getVertex(t, 2);
-            result.add(new Triangle2D(vertices.get(a), vertices.get(b), vertices.get(c)));
-            if (indices != null) {
-                indices.add(new int[]{a, b, c});
+            final var a = uniqueToOriginal.get(engine.getVertex(t, 0));
+            final var b = uniqueToOriginal.get(engine.getVertex(t, 1));
+            final var c = uniqueToOriginal.get(engine.getVertex(t, 2));
+            // fuzzed points may produce degenerate triangles in original coordinates
+            if (area(x, y, a, b, c) > minArea) {
+                tris.add(new int[]{a, b, c});
             }
         }
-        return result;
+
+        fillHullPockets(tris, x, y, minArea);
+        ConstrainedDelaunayTriangulator2D.flip(tris, Set.of(), x, y, minArea);
+
+        return buildTriangles(vertices, tris, indices);
+    }
+
+    /**
+     * Triangulates an ordered polygon. Convex polygons use the pure Delaunay algorithm, non-convex ones use the
+     * boundary preserving algorithm.
+     *
+     * @param vertices ordered polygon vertices.
+     * @param indices  list where indices of each triangle will be stored, or null.
+     * @return list of triangles.
+     * @throws TriangulatorException if triangulation fails.
+     */
+    List<Triangle2D> triangulatePolygon(final List<Point2D> vertices, final List<int[]> indices)
+            throws TriangulatorException {
+        if (isConvex(vertices)) {
+            return triangulate(vertices, indices);
+        }
+        return constrainedTriangulator.triangulate(vertices, indices);
     }
 
     /**
@@ -187,6 +217,193 @@ public class DelaunayTriangulator2D extends Triangulator2D {
     }
 
     /**
+     * Reads the inhomogeneous coordinates of provided points, checking that there are enough points and that they
+     * are finite.
+     *
+     * @param vertices points.
+     * @return array containing the X coordinates (position 0) and Y coordinates (position 1).
+     * @throws TriangulatorException if there are less than {@link #MIN_VERTICES} points, or any point is at
+     *                               infinity or has non-finite coordinates.
+     */
+    static double[][] readCoordinates(final List<Point2D> vertices) throws TriangulatorException {
+        final var n = vertices.size();
+        if (n < MIN_VERTICES) {
+            throw new TriangulatorException();
+        }
+        final var x = new double[n];
+        final var y = new double[n];
+        for (var i = 0; i < n; i++) {
+            final var point = vertices.get(i);
+            if (point.isAtInfinity()) {
+                throw new TriangulatorException("point at infinity");
+            }
+            x[i] = point.getInhomX();
+            y[i] = point.getInhomY();
+            if (!Double.isFinite(x[i]) || !Double.isFinite(y[i])) {
+                throw new TriangulatorException("non finite point");
+            }
+        }
+        return new double[][]{x, y};
+    }
+
+    /**
+     * Computes the minimum area of a non-degenerate triangle relative to the size of the bounding box of the
+     * points.
+     *
+     * @param x X coordinates.
+     * @param y Y coordinates.
+     * @return minimum area.
+     */
+    static double minArea(final double[] x, final double[] y) {
+        var minX = Double.MAX_VALUE;
+        var maxX = -Double.MAX_VALUE;
+        var minY = Double.MAX_VALUE;
+        var maxY = -Double.MAX_VALUE;
+        for (var i = 0; i < x.length; i++) {
+            minX = Math.min(minX, x[i]);
+            maxX = Math.max(maxX, x[i]);
+            minY = Math.min(minY, y[i]);
+            maxY = Math.max(maxY, y[i]);
+        }
+        final var scale = Math.max(maxX - minX, maxY - minY);
+        return RELATIVE_TOLERANCE * scale * scale;
+    }
+
+    /**
+     * Twice the signed area of triangle (i, j, k): positive when counter-clockwise.
+     *
+     * @param x X coordinates.
+     * @param y Y coordinates.
+     * @param i first vertex.
+     * @param j second vertex.
+     * @param k third vertex.
+     * @return twice the signed area.
+     */
+    static double area(final double[] x, final double[] y, final int i, final int j, final int k) {
+        return (x[j] - x[i]) * (y[k] - y[i]) - (x[k] - x[i]) * (y[j] - y[i]);
+    }
+
+    /**
+     * Builds the key of a directed edge.
+     *
+     * @param i start vertex.
+     * @param j end vertex.
+     * @return key.
+     */
+    static long key(final int i, final int j) {
+        return ((long) i << 32) | (j & 0xffffffffL);
+    }
+
+    /**
+     * Builds the resulting triangles from vertex index triplets.
+     *
+     * @param vertices original vertices.
+     * @param tris     vertex index triplets.
+     * @param indices  list where index triplets are stored (cleared first), or null.
+     * @return triangles using the original vertex instances.
+     */
+    static List<Triangle2D> buildTriangles(final List<Point2D> vertices, final List<int[]> tris,
+                                           final List<int[]> indices) {
+        final var result = new ArrayList<Triangle2D>(tris.size());
+        if (indices != null) {
+            indices.clear();
+        }
+        for (final var tri : tris) {
+            result.add(new Triangle2D(vertices.get(tri[0]), vertices.get(tri[1]), vertices.get(tri[2])));
+            if (indices != null) {
+                indices.add(tri);
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Adds the triangles missing along the convex hull. The finite super-triangle of the Numerical Recipes
+     * algorithm can discard thin hull triangles (those whose circumcircle encloses a super-triangle vertex),
+     * leaving reflex vertices on the outer boundary. Each reflex boundary vertex whose ear contains no other
+     * boundary vertex is cut off until the boundary is convex.
+     * If the boundary is not a single simple loop nothing is done.
+     *
+     * @param tris    counter-clockwise triangles (modified).
+     * @param x       X coordinates.
+     * @param y       Y coordinates.
+     * @param minArea minimum area of a non-degenerate triangle.
+     */
+    private static void fillHullPockets(final List<int[]> tris, final double[] x, final double[] y,
+                                        final double minArea) {
+        final var directed = new HashSet<Long>();
+        for (final var tri : tris) {
+            for (var k = 0; k < 3; k++) {
+                directed.add(key(tri[k], tri[(k + 1) % 3]));
+            }
+        }
+        final var next = new HashMap<Integer, Integer>();
+        for (final var tri : tris) {
+            for (var k = 0; k < 3; k++) {
+                final var a = tri[k];
+                final var b = tri[(k + 1) % 3];
+                if (!directed.contains(key(b, a)) && next.put(a, b) != null) {
+                    // pinched boundary, not a simple loop
+                    return;
+                }
+            }
+        }
+        if (next.isEmpty()) {
+            return;
+        }
+        final var loop = new ArrayList<Integer>(next.size());
+        final var first = next.keySet().iterator().next();
+        var current = first;
+        do {
+            loop.add(current);
+            current = next.get(current);
+        } while (current != null && current.intValue() != first && loop.size() <= next.size());
+        if (current == null || loop.size() != next.size()) {
+            return;
+        }
+
+        var changed = true;
+        while (changed && loop.size() > 3) {
+            changed = false;
+            final var size = loop.size();
+            for (var i = 0; i < size; i++) {
+                final var a = loop.get((i + size - 1) % size);
+                final var b = loop.get(i);
+                final var c = loop.get((i + 1) % size);
+                if (area(x, y, a, b, c) < -minArea && isEmptyEar(loop, x, y, a, c, b)) {
+                    tris.add(new int[]{a, c, b});
+                    loop.remove(i);
+                    changed = true;
+                    break;
+                }
+            }
+        }
+    }
+
+    /**
+     * Checks that no boundary vertex other than the triangle ones lies inside or on counter-clockwise triangle
+     * (a, b, c).
+     *
+     * @param loop boundary vertices.
+     * @param x    X coordinates.
+     * @param y    Y coordinates.
+     * @param a    first vertex.
+     * @param b    second vertex.
+     * @param c    third vertex.
+     * @return true if the ear is empty.
+     */
+    private static boolean isEmptyEar(final List<Integer> loop, final double[] x, final double[] y,
+                                      final int a, final int b, final int c) {
+        for (final int p : loop) {
+            if (p != a && p != b && p != c && area(x, y, a, b, p) >= 0.0 && area(x, y, b, c, p) >= 0.0
+                    && area(x, y, c, a, p) >= 0.0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
      * Checks whether all points are colinear (or coincident) using a relative tolerance.
      *
      * @param x X coordinates.
@@ -214,5 +431,14 @@ public class DelaunayTriangulator2D extends Triangulator2D {
             maxCross = Math.max(maxCross, Math.abs(dx * (y[i] - y[0]) - dy * (x[i] - x[0])));
         }
         return maxCross <= RELATIVE_TOLERANCE * maxDist * maxDist;
+    }
+
+    /**
+     * Exact coordinates of a point, used to merge duplicated points.
+     *
+     * @param x X coordinate.
+     * @param y Y coordinate.
+     */
+    private record Coordinates(double x, double y) {
     }
 }

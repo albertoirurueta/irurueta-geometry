@@ -19,8 +19,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Helper shared by the 3D Delaunay based triangulators: projects 3D vertices onto the plane orthogonal to their
- * Newell normal, runs a 2D triangulator and maps the resulting triangles back to the original 3D vertices.
+ * Helper shared by the 3D Delaunay based triangulators: projects 3D vertices onto a plane (orthogonal to their
+ * Newell normal for ordered polygons, or best fitting an unordered point set), runs a 2D triangulator and maps the
+ * resulting triangles back to the original 3D vertices.
  * Instances of this class are not thread-safe.
  */
 final class ProjectedTriangulation {
@@ -35,15 +36,16 @@ final class ProjectedTriangulation {
      * Triangulates 3D vertices using a 2D triangulator on their planar projection.
      *
      * @param triangulator 2D triangulator.
+     * @param projection   projection onto the plane of the vertices.
      * @param vertices     3D vertices.
      * @param indices      list where original vertex indices of each triangle are stored (cleared first). It can
      *                     be null.
      * @return list of triangles using the original 3D vertices.
      * @throws TriangulatorException if triangulation cannot be done.
      */
-    static List<Triangle3D> triangulate(final Triangulator2D triangulator, final List<Point3D> vertices,
-                                        final List<int[]> indices) throws TriangulatorException {
-        final var projection = new PlanarProjection(vertices);
+    static List<Triangle3D> triangulate(final Triangulator2D triangulator, final PlanarProjection projection,
+                                        final List<Point3D> vertices, final List<int[]> indices)
+            throws TriangulatorException {
         final var projected = projection.project(vertices);
         final var triangleIndices = new ArrayList<int[]>();
         return build(vertices, triangulator.triangulate(projected, triangleIndices), triangleIndices, indices);
@@ -53,20 +55,20 @@ final class ProjectedTriangulation {
      * Triangulates 3D polygon vertices: convex projections use the pure Delaunay algorithm, otherwise the boundary
      * preserving constrained algorithm is used.
      *
-     * @param vertices ordered 3D polygon vertices.
-     * @param indices  list where original vertex indices of each triangle are stored (cleared first). It can
-     *                 be null.
+     * @param triangulator 2D Delaunay triangulator.
+     * @param vertices     ordered 3D polygon vertices.
+     * @param indices      list where original vertex indices of each triangle are stored (cleared first). It can
+     *                     be null.
      * @return list of triangles using the original 3D vertices.
      * @throws TriangulatorException if triangulation cannot be done.
      */
-    static List<Triangle3D> triangulatePolygon(final List<Point3D> vertices, final List<int[]> indices)
+    static List<Triangle3D> triangulatePolygon(final DelaunayTriangulator2D triangulator,
+                                               final List<Point3D> vertices, final List<int[]> indices)
             throws TriangulatorException {
-        final var projection = new PlanarProjection(vertices);
-        final var projected = projection.project(vertices);
-        final Triangulator2D triangulator = DelaunayTriangulator2D.isConvex(projected)
-                ? new DelaunayTriangulator2D() : new ConstrainedDelaunayTriangulator2D();
+        final var projected = new PlanarProjection(vertices).project(vertices);
         final var triangleIndices = new ArrayList<int[]>();
-        return build(vertices, triangulator.triangulate(projected, triangleIndices), triangleIndices, indices);
+        return build(vertices, triangulator.triangulatePolygon(projected, triangleIndices), triangleIndices,
+                indices);
     }
 
     /**

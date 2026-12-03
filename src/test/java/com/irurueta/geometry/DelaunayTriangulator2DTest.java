@@ -269,6 +269,70 @@ class DelaunayTriangulator2DTest {
         assertFalse(DelaunayTriangulator2D.isConvex(star));
     }
 
+    @Test
+    void testDuplicatePointsDoNotProduceDegenerateTriangles() throws TriangulatorException {
+        final var points = new ArrayList<Point2D>(buildRegularPolygon(6, 1.0, 0.0));
+        points.add(new InhomogeneousPoint2D(points.get(2).getInhomX(), points.get(2).getInhomY()));
+        points.add(new InhomogeneousPoint2D(0.0, 0.0));
+        points.add(new InhomogeneousPoint2D(0.0, 0.0));
+        final var indices = new ArrayList<int[]>();
+        final var triangles = new DelaunayTriangulator2D().triangulate(points, indices);
+        for (final var triangle : triangles) {
+            assertTrue(triangle.getSignedArea() > 1e-9);
+        }
+        for (final var tri : indices) {
+            for (final var index : tri) {
+                // duplicates refer to the first occurrence
+                assertTrue(index != 6 && index != 8);
+            }
+        }
+        assertEquals(hullArea(points), totalArea(triangles), ABSOLUTE_ERROR);
+    }
+
+    @Test
+    void testGridHasNoDegenerateTriangles() throws TriangulatorException {
+        final var points = new ArrayList<Point2D>();
+        for (var i = 0; i < 6; i++) {
+            for (var j = 0; j < 5; j++) {
+                points.add(new InhomogeneousPoint2D(i, j));
+            }
+        }
+        final var triangles = new DelaunayTriangulator2D().triangulate(points);
+        for (final var triangle : triangles) {
+            assertTrue(triangle.getSignedArea() > 1e-9);
+        }
+        assertEquals(20.0, totalArea(triangles), ABSOLUTE_ERROR);
+        assertDelaunay(points, triangles);
+    }
+
+    @Test
+    void testNearlyFlatHullIsCovered() throws TriangulatorException, NotEnoughVerticesException {
+        final var points = List.<Point2D>of(new InhomogeneousPoint2D(0.0, 0.0),
+                new InhomogeneousPoint2D(0.5, -1e-9), new InhomogeneousPoint2D(1.0, 0.0),
+                new InhomogeneousPoint2D(1.0, 1.0), new InhomogeneousPoint2D(0.0, 1.0));
+        final var triangulator = new DelaunayTriangulator2D();
+        assertTrue(DelaunayTriangulator2D.isConvex(points));
+
+        final var triangles = triangulator.triangulate(points);
+        assertEquals(hullArea(points), totalArea(triangles), 1e-15);
+        assertDelaunay(points, triangles);
+
+        final var polygonTriangles = triangulator.triangulate(new Polygon2D(points));
+        assertEquals(1.0 + 0.5e-9, totalArea(polygonTriangles), 1e-15);
+        assertTrue(Triangle2D.isInside(polygonTriangles.stream()
+                .filter(t -> t.isInside(new InhomogeneousPoint2D(0.5, -0.4e-9), 0.0))
+                .findFirst().orElseThrow(), new InhomogeneousPoint2D(0.5, -0.4e-9), 0.0));
+    }
+
+    @Test
+    void testNonFinitePolygonThrows() {
+        final var triangulator = new DelaunayTriangulator2D();
+        final var withNaN = List.<Point2D>of(new InhomogeneousPoint2D(0.0, 0.0),
+                new InhomogeneousPoint2D(2.0, 0.0), new InhomogeneousPoint2D(1.0, Double.NaN),
+                new InhomogeneousPoint2D(2.0, 2.0), new InhomogeneousPoint2D(0.0, 2.0));
+        assertThrows(TriangulatorException.class, () -> triangulator.triangulatePolygon(withNaN, null));
+    }
+
     private static List<Point2D> buildRegularPolygon(final int sides, final double radius, final double phase) {
         final var result = new ArrayList<Point2D>();
         for (var i = 0; i < sides; i++) {

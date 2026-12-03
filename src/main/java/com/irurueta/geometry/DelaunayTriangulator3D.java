@@ -23,15 +23,21 @@ import java.util.List;
  * {@link #triangulate(Polygon3D)} overload preserves the polygon boundary: a polygon whose projection is convex
  * uses the pure algorithm and a non-convex one uses the boundary preserving constrained algorithm.
  * <p>
- * Vertices (planar or not) are projected onto the plane orthogonal to their Newell normal (see Newell method as
- * described in the OpenFlipper {@code Triangulator} documentation), the 2D triangulator is executed and the
- * resulting triangles are mapped back to the original 3D vertices, so every output triangle uses original
- * vertices. Strongly non-planar polygons may yield overlapping or inverted projections. The Newell normal is
- * computed from the vertices order, hence vertices should be provided in a meaningful (boundary) order.
+ * Polygon vertices (planar or not) are projected onto the plane orthogonal to their Newell normal (see Newell
+ * method as described in the OpenFlipper {@code Triangulator} documentation). Point sets (list overloads) are
+ * projected onto their best fitting plane (smallest singular vector of the centred coordinates), so the result does
+ * not depend on the order of the points. The 2D triangulator is then executed and the resulting triangles are
+ * mapped back to the original 3D vertices, so every output triangle uses original vertices. Strongly non-planar
+ * inputs may yield overlapping or inverted projections.
  * Instances of this class are not thread-safe: they are meant to be configured and executed from a single thread
  * for performance reasons.
  */
 public class DelaunayTriangulator3D extends Triangulator3D {
+
+    /**
+     * 2D triangulator, reused between calls.
+     */
+    private final DelaunayTriangulator2D triangulator2D = new DelaunayTriangulator2D();
 
     /**
      * Returns triangulator method.
@@ -53,7 +59,7 @@ public class DelaunayTriangulator3D extends Triangulator3D {
      */
     @Override
     public List<Triangle3D> triangulate(final Polygon3D polygon) throws TriangulatorException {
-        return ProjectedTriangulation.triangulatePolygon(polygon.getVertices(), null);
+        return ProjectedTriangulation.triangulatePolygon(triangulator2D, polygon.getVertices(), null);
     }
 
     /**
@@ -82,6 +88,7 @@ public class DelaunayTriangulator3D extends Triangulator3D {
     @Override
     public List<Triangle3D> triangulate(final List<Point3D> vertices, final List<int[]> indices)
             throws TriangulatorException {
-        return ProjectedTriangulation.triangulate(new DelaunayTriangulator2D(), vertices, indices);
+        return ProjectedTriangulation.triangulate(triangulator2D, PlanarProjection.fitPlane(vertices), vertices,
+                indices);
     }
 }

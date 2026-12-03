@@ -41,14 +41,14 @@ import java.util.Set;
 public class ConstrainedDelaunayTriangulator2D extends Triangulator2D {
 
     /**
-     * Relative tolerance (respect to the squared polygon scale) of the minimum area of flipped triangles.
-     */
-    private static final double RELATIVE_TOLERANCE = 1e-12;
-
-    /**
      * Factor multiplying the number of triangles to obtain the maximum number of flip sweeps.
      */
     private static final int SWEEPS_PER_TRIANGLE = 10;
+
+    /**
+     * Ear clipping triangulator, reused between calls.
+     */
+    private final VanGoghTriangulator2D earTriangulator = new VanGoghTriangulator2D();
 
     /**
      * Returns triangulator method.
@@ -101,32 +101,16 @@ public class ConstrainedDelaunayTriangulator2D extends Triangulator2D {
     public List<Triangle2D> triangulate(final List<Point2D> vertices, final List<int[]> indices)
             throws TriangulatorException {
         final var n = vertices.size();
-        if (n < MIN_VERTICES) {
-            throw new TriangulatorException();
-        }
-
-        final var x = new double[n];
-        final var y = new double[n];
-        var minX = Double.MAX_VALUE;
-        var maxX = -Double.MAX_VALUE;
-        var minY = Double.MAX_VALUE;
-        var maxY = -Double.MAX_VALUE;
-        for (var i = 0; i < n; i++) {
-            x[i] = vertices.get(i).getInhomX();
-            y[i] = vertices.get(i).getInhomY();
-            minX = Math.min(minX, x[i]);
-            maxX = Math.max(maxX, x[i]);
-            minY = Math.min(minY, y[i]);
-            maxY = Math.max(maxY, y[i]);
-        }
-        final var scale = Math.max(maxX - minX, maxY - minY);
-        final var minArea = RELATIVE_TOLERANCE * scale * scale;
+        final var coordinates = DelaunayTriangulator2D.readCoordinates(vertices);
+        final var x = coordinates[0];
+        final var y = coordinates[1];
+        final var minArea = DelaunayTriangulator2D.minArea(x, y);
 
         final var earIndices = earClip(vertices, x, y);
         final var tris = new ArrayList<int[]>(earIndices.size());
         for (final var t : earIndices) {
             final var tri = t.clone();
-            if (area(x, y, tri[0], tri[1], tri[2]) < 0.0) {
+            if (DelaunayTriangulator2D.area(x, y, tri[0], tri[1], tri[2]) < 0.0) {
                 tri[1] = t[2];
                 tri[2] = t[1];
             }
@@ -140,55 +124,7 @@ public class ConstrainedDelaunayTriangulator2D extends Triangulator2D {
 
         flip(tris, locked, x, y, minArea);
 
-        final var result = new ArrayList<Triangle2D>(tris.size());
-        if (indices != null) {
-            indices.clear();
-        }
-        for (final var tri : tris) {
-            result.add(new Triangle2D(vertices.get(tri[0]), vertices.get(tri[1]), vertices.get(tri[2])));
-            if (indices != null) {
-                indices.add(tri);
-            }
-        }
-        return result;
-    }
-
-    /**
-     * Triangulates the polygon using ear clipping, which requires counter-clockwise vertices. Clockwise polygons
-     * are reversed and the resulting indices are mapped back to the original order.
-     *
-     * @param vertices polygon vertices.
-     * @param x        X coordinates of vertices.
-     * @param y        Y coordinates of vertices.
-     * @return index triplets of the original vertices of each triangle.
-     * @throws TriangulatorException if ear clipping fails.
-     */
-    private static List<int[]> earClip(final List<Point2D> vertices, final double[] x, final double[] y)
-            throws TriangulatorException {
-        final var n = x.length;
-        var polygonArea = 0.0;
-        for (var i = 0; i < n; i++) {
-            final var j = (i + 1) % n;
-            polygonArea += x[i] * y[j] - x[j] * y[i];
-        }
-
-        final var earIndices = new ArrayList<int[]>();
-        if (polygonArea >= 0.0) {
-            new VanGoghTriangulator2D().triangulate(vertices, earIndices);
-            return earIndices;
-        }
-
-        final var reversed = new ArrayList<Point2D>(n);
-        for (var i = n - 1; i >= 0; i--) {
-            reversed.add(vertices.get(i));
-        }
-        new VanGoghTriangulator2D().triangulate(reversed, earIndices);
-        for (final var tri : earIndices) {
-            for (var k = 0; k < 3; k++) {
-                tri[k] = n - 1 - tri[k];
-            }
-        }
-        return earIndices;
+        return DelaunayTriangulator2D.buildTriangles(vertices, tris, indices);
     }
 
     /**
@@ -200,8 +136,8 @@ public class ConstrainedDelaunayTriangulator2D extends Triangulator2D {
      * @param y       Y coordinates of vertices.
      * @param minArea minimum area of triangles resulting of a flip.
      */
-    private static void flip(final List<int[]> tris, final Set<Long> locked, final double[] x,
-                             final double[] y, final double minArea) {
+    static void flip(final List<int[]> tris, final Set<Long> locked, final double[] x,
+                     final double[] y, final double minArea) {
         final Map<Long, Integer> edges = new HashMap<>();
         for (var t = 0; t < tris.size(); t++) {
             addEdges(edges, tris.get(t), t);
@@ -222,6 +158,44 @@ public class ConstrainedDelaunayTriangulator2D extends Triangulator2D {
                 break;
             }
         }
+    }
+
+    /**
+     * Triangulates the polygon using ear clipping, which requires counter-clockwise vertices. Clockwise polygons
+     * are reversed and the resulting indices are mapped back to the original order.
+     *
+     * @param vertices polygon vertices.
+     * @param x        X coordinates of vertices.
+     * @param y        Y coordinates of vertices.
+     * @return index triplets of the original vertices of each triangle.
+     * @throws TriangulatorException if ear clipping fails.
+     */
+    private List<int[]> earClip(final List<Point2D> vertices, final double[] x, final double[] y)
+            throws TriangulatorException {
+        final var n = x.length;
+        var polygonArea = 0.0;
+        for (var i = 0; i < n; i++) {
+            final var j = (i + 1) % n;
+            polygonArea += x[i] * y[j] - x[j] * y[i];
+        }
+
+        final var earIndices = new ArrayList<int[]>();
+        if (polygonArea >= 0.0) {
+            earTriangulator.triangulate(vertices, earIndices);
+            return earIndices;
+        }
+
+        final var reversed = new ArrayList<Point2D>(n);
+        for (var i = n - 1; i >= 0; i--) {
+            reversed.add(vertices.get(i));
+        }
+        earTriangulator.triangulate(reversed, earIndices);
+        for (final var tri : earIndices) {
+            for (var k = 0; k < 3; k++) {
+                tri[k] = n - 1 - tri[k];
+            }
+        }
+        return earIndices;
     }
 
     /**
@@ -248,7 +222,7 @@ public class ConstrainedDelaunayTriangulator2D extends Triangulator2D {
         if (locked.contains(undirectedKey(i, j))) {
             return false;
         }
-        final var u = edges.get(key(j, i));
+        final var u = edges.get(DelaunayTriangulator2D.key(j, i));
         if (u == null) {
             return false;
         }
@@ -261,7 +235,8 @@ public class ConstrainedDelaunayTriangulator2D extends Triangulator2D {
         }
         // inCircle is the in-circle predicate shared with the pure Delaunay algorithm
         if (DelaunayEngine.inCircle(x[i], y[i], x[j], y[j], x[a], y[a], x[b], y[b]) <= 0.0
-                || area(x, y, i, b, a) <= minArea || area(x, y, b, j, a) <= minArea) {
+                || DelaunayTriangulator2D.area(x, y, i, b, a) <= minArea
+                || DelaunayTriangulator2D.area(x, y, b, j, a) <= minArea) {
             return false;
         }
 
@@ -285,7 +260,7 @@ public class ConstrainedDelaunayTriangulator2D extends Triangulator2D {
      */
     private static void addEdges(final Map<Long, Integer> edges, final int[] tri, final int t) {
         for (var k = 0; k < 3; k++) {
-            edges.put(key(tri[k], tri[(k + 1) % 3]), t);
+            edges.put(DelaunayTriangulator2D.key(tri[k], tri[(k + 1) % 3]), t);
         }
     }
 
@@ -297,33 +272,8 @@ public class ConstrainedDelaunayTriangulator2D extends Triangulator2D {
      */
     private static void removeEdges(final Map<Long, Integer> edges, final int[] tri) {
         for (var k = 0; k < 3; k++) {
-            edges.remove(key(tri[k], tri[(k + 1) % 3]));
+            edges.remove(DelaunayTriangulator2D.key(tri[k], tri[(k + 1) % 3]));
         }
-    }
-
-    /**
-     * Computes twice the signed area of a triangle.
-     *
-     * @param x X coordinates.
-     * @param y Y coordinates.
-     * @param i first vertex.
-     * @param j second vertex.
-     * @param k third vertex.
-     * @return twice the signed area.
-     */
-    private static double area(final double[] x, final double[] y, final int i, final int j, final int k) {
-        return (x[j] - x[i]) * (y[k] - y[i]) - (x[k] - x[i]) * (y[j] - y[i]);
-    }
-
-    /**
-     * Builds the key of a directed edge.
-     *
-     * @param i start vertex.
-     * @param j end vertex.
-     * @return key.
-     */
-    private static long key(final int i, final int j) {
-        return ((long) i << 32) | (j & 0xffffffffL);
     }
 
     /**
@@ -334,6 +284,6 @@ public class ConstrainedDelaunayTriangulator2D extends Triangulator2D {
      * @return key.
      */
     private static long undirectedKey(final int i, final int j) {
-        return i < j ? key(i, j) : key(j, i);
+        return i < j ? DelaunayTriangulator2D.key(i, j) : DelaunayTriangulator2D.key(j, i);
     }
 }

@@ -25,36 +25,6 @@ class PlanarProjectionTest {
 
     private static final double ABSOLUTE_ERROR = 1e-9;
 
-    private static Point3D p(final double x, final double y, final double z) {
-        return new InhomogeneousPoint3D(x, y, z);
-    }
-
-    private static double signedArea(final List<Point2D> pts) {
-        var sum = 0.0;
-        for (var i = 0; i < pts.size(); i++) {
-            final var a = pts.get(i);
-            final var b = pts.get((i + 1) % pts.size());
-            sum += a.getInhomX() * b.getInhomY() - b.getInhomX() * a.getInhomY();
-        }
-        return sum / 2.0;
-    }
-
-    private static void assertBasis(final PlanarProjection projection) {
-        final var n = projection.getNormal();
-        final var u = projection.getU();
-        final var v = projection.getV();
-        assertEquals(1.0, n[0] * n[0] + n[1] * n[1] + n[2] * n[2], ABSOLUTE_ERROR);
-        assertEquals(1.0, u[0] * u[0] + u[1] * u[1] + u[2] * u[2], ABSOLUTE_ERROR);
-        assertEquals(1.0, v[0] * v[0] + v[1] * v[1] + v[2] * v[2], ABSOLUTE_ERROR);
-        assertEquals(0.0, n[0] * u[0] + n[1] * u[1] + n[2] * u[2], ABSOLUTE_ERROR);
-        assertEquals(0.0, n[0] * v[0] + n[1] * v[1] + n[2] * v[2], ABSOLUTE_ERROR);
-        assertEquals(0.0, u[0] * v[0] + u[1] * v[1] + u[2] * v[2], ABSOLUTE_ERROR);
-        // u x v = n
-        assertEquals(n[0], u[1] * v[2] - u[2] * v[1], ABSOLUTE_ERROR);
-        assertEquals(n[1], u[2] * v[0] - u[0] * v[2], ABSOLUTE_ERROR);
-        assertEquals(n[2], u[0] * v[1] - u[1] * v[0], ABSOLUTE_ERROR);
-    }
-
     @Test
     void testPlanes() throws TriangulatorException {
         // XY plane, normal +Z (helper axis X is least aligned)
@@ -172,5 +142,62 @@ class PlanarProjectionTest {
         // non finite
         final var nan = List.of(p(0, 0, 0), p(1, 0, 0), p(Double.NaN, 1, 0));
         assertThrows(TriangulatorException.class, () -> new PlanarProjection(nan));
+    }
+
+    @Test
+    void testFitPlane() throws TriangulatorException {
+        // bow-tie order on the plane z = 1: zero Newell normal, but a well-defined fitted plane
+        final var projection = PlanarProjection.fitPlane(List.of(p(0, 0, 1), p(1, 1, 1), p(1, 0, 1), p(0, 1, 1)));
+        assertBasis(projection);
+        assertEquals(1.0, Math.abs(projection.getNormal()[2]), ABSOLUTE_ERROR);
+
+        // counter-clockwise order keeps the +Z orientation of the Newell normal
+        final var ccw = PlanarProjection.fitPlane(List.of(p(0, 0, 1), p(1, 0, 1), p(1, 1, 1), p(0, 1, 1)));
+        assertEquals(1.0, ccw.getNormal()[2], ABSOLUTE_ERROR);
+        final var cw = PlanarProjection.fitPlane(List.of(p(0, 1, 1), p(1, 1, 1), p(1, 0, 1), p(0, 0, 1)));
+        assertEquals(-1.0, cw.getNormal()[2], ABSOLUTE_ERROR);
+    }
+
+    @Test
+    void testFitPlaneInvalidInput() {
+        assertThrows(TriangulatorException.class, () -> PlanarProjection.fitPlane(List.of(p(0, 0, 0), p(1, 0, 0))));
+        assertThrows(TriangulatorException.class,
+                () -> PlanarProjection.fitPlane(List.of(p(0, 0, 0), p(1, 1, 1), p(2, 2, 2))));
+        assertThrows(TriangulatorException.class,
+                () -> PlanarProjection.fitPlane(List.of(p(1, 1, 1), p(1, 1, 1), p(1, 1, 1))));
+        assertThrows(TriangulatorException.class,
+                () -> PlanarProjection.fitPlane(List.of(p(0, 0, 0), p(1, 0, 0), p(0, Double.NaN, 0))));
+        assertThrows(TriangulatorException.class, () -> PlanarProjection.fitPlane(List.of(p(0, 0, 0),
+                p(1, 0, 0), new HomogeneousPoint3D(0.0, 1.0, 0.0, 0.0))));
+    }
+
+    private static Point3D p(final double x, final double y, final double z) {
+        return new InhomogeneousPoint3D(x, y, z);
+    }
+
+    private static double signedArea(final List<Point2D> pts) {
+        var sum = 0.0;
+        for (var i = 0; i < pts.size(); i++) {
+            final var a = pts.get(i);
+            final var b = pts.get((i + 1) % pts.size());
+            sum += a.getInhomX() * b.getInhomY() - b.getInhomX() * a.getInhomY();
+        }
+        return sum / 2.0;
+    }
+
+    private static void assertBasis(final PlanarProjection projection) {
+        final var n = projection.getNormal();
+        final var u = projection.getU();
+        final var v = projection.getV();
+        assertEquals(1.0, n[0] * n[0] + n[1] * n[1] + n[2] * n[2], ABSOLUTE_ERROR);
+        assertEquals(1.0, u[0] * u[0] + u[1] * u[1] + u[2] * u[2], ABSOLUTE_ERROR);
+        assertEquals(1.0, v[0] * v[0] + v[1] * v[1] + v[2] * v[2], ABSOLUTE_ERROR);
+        assertEquals(0.0, n[0] * u[0] + n[1] * u[1] + n[2] * u[2], ABSOLUTE_ERROR);
+        assertEquals(0.0, n[0] * v[0] + n[1] * v[1] + n[2] * v[2], ABSOLUTE_ERROR);
+        assertEquals(0.0, u[0] * v[0] + u[1] * v[1] + u[2] * v[2], ABSOLUTE_ERROR);
+        // u x v = n
+        assertEquals(n[0], u[1] * v[2] - u[2] * v[1], ABSOLUTE_ERROR);
+        assertEquals(n[1], u[2] * v[0] - u[0] * v[2], ABSOLUTE_ERROR);
+        assertEquals(n[2], u[0] * v[1] - u[1] * v[0], ABSOLUTE_ERROR);
     }
 }

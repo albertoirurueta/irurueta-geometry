@@ -34,6 +34,9 @@ import java.util.SplittableRandom;
  * translated to the queried point instead of the circumcircle radius form, because it does not fail for
  * colinear triangles and is cheaper in the inner loop.
  * <p>
+ * As in the original, the super-triangle is finite, so thin triangles along the convex hull (whose circumcircle
+ * encloses a super-triangle vertex) may be missing from the result. {@link DelaunayTriangulator2D} restores them.
+ * <p>
  * Instances are not thread-safe: they are meant to be used from a single thread for performance reasons.
  */
 final class DelaunayEngine {

@@ -32,6 +32,11 @@ import java.util.List;
 public class ConstrainedDelaunayTriangulator3D extends Triangulator3D {
 
     /**
+     * 2D triangulator, reused between calls.
+     */
+    private final ConstrainedDelaunayTriangulator2D triangulator2D = new ConstrainedDelaunayTriangulator2D();
+
+    /**
      * Returns triangulator method.
      *
      * @return Triangulator method.
@@ -80,6 +85,6 @@ public class ConstrainedDelaunayTriangulator3D extends Triangulator3D {
     @Override
     public List<Triangle3D> triangulate(final List<Point3D> vertices, final List<int[]> indices)
             throws TriangulatorException {
-        return ProjectedTriangulation.triangulate(new ConstrainedDelaunayTriangulator2D(), vertices, indices);
+        return ProjectedTriangulation.triangulate(triangulator2D, new PlanarProjection(vertices), vertices, indices);
     }
 }

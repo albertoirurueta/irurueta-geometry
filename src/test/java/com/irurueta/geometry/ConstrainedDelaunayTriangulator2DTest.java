@@ -27,6 +27,131 @@ class ConstrainedDelaunayTriangulator2DTest {
 
     private static final double ABSOLUTE_ERROR = 1e-9;
 
+    @Test
+    void testGetMethod() {
+        assertEquals(TriangulatorMethod.CONSTRAINED_DELAUNAY_TRIANGULATOR,
+                new ConstrainedDelaunayTriangulator2D().getMethod());
+    }
+
+    @Test
+    void testConcavePolygons() throws TriangulatorException {
+        final var triangulator = new ConstrainedDelaunayTriangulator2D();
+        for (final var polygon : List.of(lShape(), uShape(), star())) {
+            final var indices = new ArrayList<int[]>();
+            final var triangles = triangulator.triangulate(polygon, indices);
+            assertValid(polygon, triangles, indices);
+        }
+    }
+
+    @Test
+    void testClockwisePolygon() throws TriangulatorException {
+        final var polygon = new ArrayList<>(uShape());
+        java.util.Collections.reverse(polygon);
+        final var indices = new ArrayList<int[]>();
+        final var triangles = new ConstrainedDelaunayTriangulator2D().triangulate(polygon, indices);
+        assertValid(polygon, triangles, indices);
+    }
+
+    @Test
+    void testPolygonOverload() throws NotEnoughVerticesException, TriangulatorException {
+        final var triangles = new ConstrainedDelaunayTriangulator2D().triangulate(new Polygon2D(lShape()));
+        assertEquals(4, triangles.size());
+        assertEquals(3.0, triangles.stream().mapToDouble(Triangle2D::signedArea).sum(), ABSOLUTE_ERROR);
+        assertEquals(4, new ConstrainedDelaunayTriangulator2D().triangulate(lShape()).size());
+    }
+
+    @Test
+    void testConvexPolygonIsDelaunay() throws TriangulatorException {
+        final var polygon = new ArrayList<Point2D>();
+        for (var i = 0; i < 12; i++) {
+            final var angle = 2.0 * Math.PI * i / 12.0;
+            final var radius = 1.0 + 0.2 * Math.sin(3.0 * angle);
+            polygon.add(pt(radius * Math.cos(angle), radius * Math.sin(angle) * 0.7));
+        }
+        // make sure polygon is convex enough for Delaunay property over boundary-constrained diagonals
+        final var indices = new ArrayList<int[]>();
+        final var triangles = new ConstrainedDelaunayTriangulator2D().triangulate(polygon, indices);
+        assertValid(polygon, triangles, indices);
+        if (DelaunayTriangulator2D.isConvex(polygon)) {
+            assertDelaunayOverInteriorEdges(polygon, triangles);
+        }
+
+        // regular polygon, co-circular points must not cycle
+        final var regular = new ArrayList<Point2D>();
+        for (var i = 0; i < 8; i++) {
+            final var angle = 2.0 * Math.PI * i / 8.0;
+            regular.add(pt(Math.cos(angle), Math.sin(angle)));
+        }
+        final var regularIndices = new ArrayList<int[]>();
+        final var regularTriangles = new ConstrainedDelaunayTriangulator2D().triangulate(regular, regularIndices);
+        assertValid(regular, regularTriangles, regularIndices);
+        assertDelaunayOverInteriorEdges(regular, regularTriangles);
+
+        // skinny convex quadrilateral that needs a flip
+        final var quad = List.of(pt(0, 0), pt(10, 0), pt(10, 1), pt(0, 1.5));
+        final var quadIndices = new ArrayList<int[]>();
+        final var quadTriangles = new ConstrainedDelaunayTriangulator2D().triangulate(quad, quadIndices);
+        assertValid(quad, quadTriangles, quadIndices);
+        assertDelaunayOverInteriorEdges(quad, quadTriangles);
+    }
+
+    @Test
+    void testQualityNotWorseThanEarClipping() throws TriangulatorException {
+        for (final var polygon : List.of(lShape(), uShape(), star())) {
+            final var ears = new VanGoghTriangulator2D().triangulate(polygon);
+            final var triangles = new ConstrainedDelaunayTriangulator2D().triangulate(polygon);
+            assertTrue(minAngle(triangles) >= minAngle(ears) - 1e-9);
+        }
+    }
+
+    @Test
+    void testFlipOccurs() throws TriangulatorException {
+        // convex pentagon with a long skinny ear clipping result
+        final var polygon = List.of(pt(0, 0), pt(4, 0), pt(4, 1), pt(2, 1.2), pt(0, 1));
+        final var indices = new ArrayList<int[]>();
+        final var triangles = new ConstrainedDelaunayTriangulator2D().triangulate(polygon, indices);
+        assertValid(polygon, triangles, indices);
+        final var ears = new VanGoghTriangulator2D().triangulate(polygon);
+        assertTrue(minAngle(triangles) >= minAngle(ears) - 1e-9);
+    }
+
+    @Test
+    void testIndicesOverloadClearsList() throws TriangulatorException {
+        final var indices = new ArrayList<int[]>();
+        indices.add(new int[]{9, 9, 9});
+        final var triangles = new ConstrainedDelaunayTriangulator2D().triangulate(lShape(), indices);
+        assertEquals(triangles.size(), indices.size());
+        for (var t = 0; t < triangles.size(); t++) {
+            final var idx = indices.get(t);
+            for (var k = 0; k < 3; k++) {
+                assertTrue(idx[k] >= 0 && idx[k] < 6);
+            }
+        }
+    }
+
+    @Test
+    void testInvalidInput() {
+        final var triangulator = new ConstrainedDelaunayTriangulator2D();
+        final var two = List.of(pt(0, 0), pt(1, 0));
+        assertThrows(TriangulatorException.class, () -> triangulator.triangulate(two));
+        assertThrows(TriangulatorException.class, () -> triangulator.triangulate(two, null));
+        assertThrows(TriangulatorException.class, () -> triangulator.triangulate(List.of()));
+    }
+
+    @Test
+    void testNonFiniteAndInfiniteVerticesThrow() {
+        final var triangulator = new ConstrainedDelaunayTriangulator2D();
+        final var withNaN = List.<Point2D>of(pt(0, 0), pt(2, 0), new InhomogeneousPoint2D(Double.NaN, 1.0),
+                pt(2, 2), pt(0, 2));
+        assertThrows(TriangulatorException.class, () -> triangulator.triangulate(withNaN));
+        final var withInfinite = List.<Point2D>of(pt(0, 0), pt(2, 0),
+                new InhomogeneousPoint2D(Double.POSITIVE_INFINITY, 1.0), pt(2, 2), pt(0, 2));
+        assertThrows(TriangulatorException.class, () -> triangulator.triangulate(withInfinite, null));
+        final var atInfinity = List.<Point2D>of(pt(0, 0), pt(2, 0), new HomogeneousPoint2D(1.0, 1.0, 0.0),
+                pt(2, 2), pt(0, 2));
+        assertThrows(TriangulatorException.class, () -> triangulator.triangulate(atInfinity));
+    }
+
     private static Point2D pt(final double x, final double y) {
         return new InhomogeneousPoint2D(x, y);
     }
@@ -147,116 +272,5 @@ class ConstrainedDelaunayTriangulator2DTest {
                 assertTrue(det <= 1e-9);
             }
         }
-    }
-
-    @Test
-    void testGetMethod() {
-        assertEquals(TriangulatorMethod.CONSTRAINED_DELAUNAY_TRIANGULATOR,
-                new ConstrainedDelaunayTriangulator2D().getMethod());
-    }
-
-    @Test
-    void testConcavePolygons() throws TriangulatorException {
-        final var triangulator = new ConstrainedDelaunayTriangulator2D();
-        for (final var polygon : List.of(lShape(), uShape(), star())) {
-            final var indices = new ArrayList<int[]>();
-            final var triangles = triangulator.triangulate(polygon, indices);
-            assertValid(polygon, triangles, indices);
-        }
-    }
-
-    @Test
-    void testClockwisePolygon() throws TriangulatorException {
-        final var polygon = new ArrayList<>(uShape());
-        java.util.Collections.reverse(polygon);
-        final var indices = new ArrayList<int[]>();
-        final var triangles = new ConstrainedDelaunayTriangulator2D().triangulate(polygon, indices);
-        assertValid(polygon, triangles, indices);
-    }
-
-    @Test
-    void testPolygonOverload() throws NotEnoughVerticesException, TriangulatorException {
-        final var triangles = new ConstrainedDelaunayTriangulator2D().triangulate(new Polygon2D(lShape()));
-        assertEquals(4, triangles.size());
-        assertEquals(3.0, triangles.stream().mapToDouble(Triangle2D::signedArea).sum(), ABSOLUTE_ERROR);
-        assertEquals(4, new ConstrainedDelaunayTriangulator2D().triangulate(lShape()).size());
-    }
-
-    @Test
-    void testConvexPolygonIsDelaunay() throws TriangulatorException {
-        final var polygon = new ArrayList<Point2D>();
-        for (var i = 0; i < 12; i++) {
-            final var angle = 2.0 * Math.PI * i / 12.0;
-            final var radius = 1.0 + 0.2 * Math.sin(3.0 * angle);
-            polygon.add(pt(radius * Math.cos(angle), radius * Math.sin(angle) * 0.7));
-        }
-        // make sure polygon is convex enough for Delaunay property over boundary-constrained diagonals
-        final var indices = new ArrayList<int[]>();
-        final var triangles = new ConstrainedDelaunayTriangulator2D().triangulate(polygon, indices);
-        assertValid(polygon, triangles, indices);
-        if (DelaunayTriangulator2D.isConvex(polygon)) {
-            assertDelaunayOverInteriorEdges(polygon, triangles);
-        }
-
-        // regular polygon, co-circular points must not cycle
-        final var regular = new ArrayList<Point2D>();
-        for (var i = 0; i < 8; i++) {
-            final var angle = 2.0 * Math.PI * i / 8.0;
-            regular.add(pt(Math.cos(angle), Math.sin(angle)));
-        }
-        final var regularIndices = new ArrayList<int[]>();
-        final var regularTriangles = new ConstrainedDelaunayTriangulator2D().triangulate(regular, regularIndices);
-        assertValid(regular, regularTriangles, regularIndices);
-        assertDelaunayOverInteriorEdges(regular, regularTriangles);
-
-        // skinny convex quadrilateral that needs a flip
-        final var quad = List.of(pt(0, 0), pt(10, 0), pt(10, 1), pt(0, 1.5));
-        final var quadIndices = new ArrayList<int[]>();
-        final var quadTriangles = new ConstrainedDelaunayTriangulator2D().triangulate(quad, quadIndices);
-        assertValid(quad, quadTriangles, quadIndices);
-        assertDelaunayOverInteriorEdges(quad, quadTriangles);
-    }
-
-    @Test
-    void testQualityNotWorseThanEarClipping() throws TriangulatorException {
-        for (final var polygon : List.of(lShape(), uShape(), star())) {
-            final var ears = new VanGoghTriangulator2D().triangulate(polygon);
-            final var triangles = new ConstrainedDelaunayTriangulator2D().triangulate(polygon);
-            assertTrue(minAngle(triangles) >= minAngle(ears) - 1e-9);
-        }
-    }
-
-    @Test
-    void testFlipOccurs() throws TriangulatorException {
-        // convex pentagon with a long skinny ear clipping result
-        final var polygon = List.of(pt(0, 0), pt(4, 0), pt(4, 1), pt(2, 1.2), pt(0, 1));
-        final var indices = new ArrayList<int[]>();
-        final var triangles = new ConstrainedDelaunayTriangulator2D().triangulate(polygon, indices);
-        assertValid(polygon, triangles, indices);
-        final var ears = new VanGoghTriangulator2D().triangulate(polygon);
-        assertTrue(minAngle(triangles) >= minAngle(ears) - 1e-9);
-    }
-
-    @Test
-    void testIndicesOverloadClearsList() throws TriangulatorException {
-        final var indices = new ArrayList<int[]>();
-        indices.add(new int[]{9, 9, 9});
-        final var triangles = new ConstrainedDelaunayTriangulator2D().triangulate(lShape(), indices);
-        assertEquals(triangles.size(), indices.size());
-        for (var t = 0; t < triangles.size(); t++) {
-            final var idx = indices.get(t);
-            for (var k = 0; k < 3; k++) {
-                assertTrue(idx[k] >= 0 && idx[k] < 6);
-            }
-        }
-    }
-
-    @Test
-    void testInvalidInput() {
-        final var triangulator = new ConstrainedDelaunayTriangulator2D();
-        final var two = List.of(pt(0, 0), pt(1, 0));
-        assertThrows(TriangulatorException.class, () -> triangulator.triangulate(two));
-        assertThrows(TriangulatorException.class, () -> triangulator.triangulate(two, null));
-        assertThrows(TriangulatorException.class, () -> triangulator.triangulate(List.of()));
     }
 }

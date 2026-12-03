@@ -15,6 +15,10 @@
  */
 package com.irurueta.geometry;
 
+import com.irurueta.algebra.AlgebraException;
+import com.irurueta.algebra.Matrix;
+import com.irurueta.algebra.SingularValueDecomposer;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -38,6 +42,11 @@ class PlanarProjection {
      * polygon is considered degenerate.
      */
     private static final double RELATIVE_TOLERANCE = 1e-12;
+
+    /**
+     * Message of the exception raised for points at infinity.
+     */
+    private static final String POINT_AT_INFINITY = "point at infinity";
 
     /**
      * Unit Newell normal.
@@ -80,7 +89,7 @@ class PlanarProjection {
             final var p = vertices.get(i);
             final var q = vertices.get((i + 1) % n);
             if (p.isAtInfinity() || q.isAtInfinity()) {
-                throw new TriangulatorException("point at infinity");
+                throw new TriangulatorException(POINT_AT_INFINITY);
             }
             final var px = p.getInhomX();
             final var py = p.getInhomY();
@@ -105,47 +114,98 @@ class PlanarProjection {
             throw new TriangulatorException("degenerate polygon");
         }
 
-        normal[0] = nx / length;
-        normal[1] = ny / length;
-        normal[2] = nz / length;
+        computeBasis(nx, ny, nz, length);
+    }
 
-        // helper axis: the one least aligned with the normal
-        final var ax = Math.abs(normal[0]);
-        final var ay = Math.abs(normal[1]);
-        final var az = Math.abs(normal[2]);
-        final double hx;
-        final double hy;
-        final double hz;
-        if (ax <= ay && ax <= az) {
-            hx = 1.0;
-            hy = 0.0;
-            hz = 0.0;
-        } else if (ay <= az) {
-            hx = 0.0;
-            hy = 1.0;
-            hz = 0.0;
-        } else {
-            hx = 0.0;
-            hy = 0.0;
-            hz = 1.0;
+    /**
+     * Constructor from a plane normal.
+     *
+     * @param nx     X coordinate of the normal.
+     * @param ny     Y coordinate of the normal.
+     * @param nz     Z coordinate of the normal.
+     * @param length length of the normal.
+     */
+    private PlanarProjection(final double nx, final double ny, final double nz, final double length) {
+        computeBasis(nx, ny, nz, length);
+    }
+
+    /**
+     * Creates a projection onto the plane that best fits an unordered set of points (total least squares): the
+     * normal is the right singular vector of the centred coordinates with the smallest singular value, obtained
+     * with the {@link SingularValueDecomposer} of irurueta-algebra. Unlike the Newell normal, the result does not
+     * depend on the order of the points. When the Newell normal of the points (in list order) is not negligible,
+     * the normal is oriented along it so that ordered inputs keep their orientation.
+     *
+     * @param points points.
+     * @return a projection.
+     * @throws TriangulatorException if there are less than 3 points, any is not finite or at infinity, or all
+     *                               points are colinear or coincident.
+     */
+    static PlanarProjection fitPlane(final List<Point3D> points) throws TriangulatorException {
+        final var n = points.size();
+        if (n < Triangulator3D.MIN_VERTICES) {
+            throw new TriangulatorException();
         }
 
-        // u = normalize(helper x normal)
-        var ux = hy * normal[2] - hz * normal[1];
-        var uy = hz * normal[0] - hx * normal[2];
-        var uz = hx * normal[1] - hy * normal[0];
-        final var ulen = Math.sqrt(ux * ux + uy * uy + uz * uz);
-        ux /= ulen;
-        uy /= ulen;
-        uz /= ulen;
-        u[0] = ux;
-        u[1] = uy;
-        u[2] = uz;
+        var cx = 0.0;
+        var cy = 0.0;
+        var cz = 0.0;
+        for (final var p : points) {
+            if (p.isAtInfinity()) {
+                throw new TriangulatorException(POINT_AT_INFINITY);
+            }
+            cx += p.getInhomX();
+            cy += p.getInhomY();
+            cz += p.getInhomZ();
+        }
+        if (!Double.isFinite(cx) || !Double.isFinite(cy) || !Double.isFinite(cz)) {
+            throw new TriangulatorException("non finite point");
+        }
+        cx /= n;
+        cy /= n;
+        cz /= n;
 
-        // v = normal x u
-        v[0] = normal[1] * uz - normal[2] * uy;
-        v[1] = normal[2] * ux - normal[0] * uz;
-        v[2] = normal[0] * uy - normal[1] * ux;
+        try {
+            final var m = new Matrix(n, 3);
+            for (var i = 0; i < n; i++) {
+                final var p = points.get(i);
+                m.setElementAt(i, 0, p.getInhomX() - cx);
+                m.setElementAt(i, 1, p.getInhomY() - cy);
+                m.setElementAt(i, 2, p.getInhomZ() - cz);
+            }
+            final var decomposer = new SingularValueDecomposer(m);
+            decomposer.decompose();
+            final var singularValues = decomposer.getSingularValues();
+            var min = 0;
+            var max = 0;
+            for (var i = 1; i < 3; i++) {
+                if (singularValues[i] < singularValues[min]) {
+                    min = i;
+                }
+                if (singularValues[i] > singularValues[max]) {
+                    max = i;
+                }
+            }
+            final var middle = 3 - min - max;
+            if (min == max || singularValues[middle] <= RELATIVE_TOLERANCE * singularValues[max]) {
+                // all points are colinear or coincident
+                throw new TriangulatorException("degenerate point set");
+            }
+            final var v = decomposer.getV();
+            var nx = v.getElementAt(0, min);
+            var ny = v.getElementAt(1, min);
+            var nz = v.getElementAt(2, min);
+
+            final var newell = newellNormal(points);
+            if (nx * newell[0] + ny * newell[1] + nz * newell[2] < 0.0) {
+                nx = -nx;
+                ny = -ny;
+                nz = -nz;
+            }
+            return new PlanarProjection(nx, ny, nz, Math.sqrt(nx * nx + ny * ny + nz * nz));
+        } catch (final AlgebraException e) {
+            throw new TriangulatorException(e);
+        }
     }
 
     /**
@@ -191,5 +251,76 @@ class PlanarProjection {
                     x * u[0] + y * u[1] + z * u[2], x * v[0] + y * v[1] + z * v[2]));
         }
         return result;
+    }
+
+    /**
+     * Computes the (non-normalized) Newell normal of points in list order.
+     *
+     * @param points points.
+     * @return Newell normal.
+     */
+    private static double[] newellNormal(final List<Point3D> points) {
+        final var n = points.size();
+        final var result = new double[3];
+        for (var i = 0; i < n; i++) {
+            final var p = points.get(i);
+            final var q = points.get((i + 1) % n);
+            result[0] += (p.getInhomY() - q.getInhomY()) * (p.getInhomZ() + q.getInhomZ());
+            result[1] += (p.getInhomZ() - q.getInhomZ()) * (p.getInhomX() + q.getInhomX());
+            result[2] += (p.getInhomX() - q.getInhomX()) * (p.getInhomY() + q.getInhomY());
+        }
+        return result;
+    }
+
+    /**
+     * Computes the unit normal and an orthonormal basis (u, v) of the plane, with u x v = normal.
+     *
+     * @param nx     X coordinate of the normal.
+     * @param ny     Y coordinate of the normal.
+     * @param nz     Z coordinate of the normal.
+     * @param length length of the normal.
+     */
+    private void computeBasis(final double nx, final double ny, final double nz, final double length) {
+        normal[0] = nx / length;
+        normal[1] = ny / length;
+        normal[2] = nz / length;
+
+        // helper axis: the one least aligned with the normal
+        final var ax = Math.abs(normal[0]);
+        final var ay = Math.abs(normal[1]);
+        final var az = Math.abs(normal[2]);
+        final double hx;
+        final double hy;
+        final double hz;
+        if (ax <= ay && ax <= az) {
+            hx = 1.0;
+            hy = 0.0;
+            hz = 0.0;
+        } else if (ay <= az) {
+            hx = 0.0;
+            hy = 1.0;
+            hz = 0.0;
+        } else {
+            hx = 0.0;
+            hy = 0.0;
+            hz = 1.0;
+        }
+
+        // u = normalize(helper x normal)
+        var ux = hy * normal[2] - hz * normal[1];
+        var uy = hz * normal[0] - hx * normal[2];
+        var uz = hx * normal[1] - hy * normal[0];
+        final var ulen = Math.sqrt(ux * ux + uy * uy + uz * uz);
+        ux /= ulen;
+        uy /= ulen;
+        uz /= ulen;
+        u[0] = ux;
+        u[1] = uy;
+        u[2] = uz;
+
+        // v = normal x u
+        v[0] = normal[1] * uz - normal[2] * uy;
+        v[1] = normal[2] * ux - normal[0] * uz;
+        v[2] = normal[0] * uy - normal[1] * ux;
     }
 }

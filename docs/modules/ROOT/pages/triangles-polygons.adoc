@@ -139,8 +139,13 @@ available in 2D and 3D through `Triangulator2D.create(method)`/`Triangulator3D.c
 The pure algorithm is a port of the Numerical Recipes Delaunay triangulation (super-triangle, deterministic
 pseudo-random insertion order, triangle tree and edge flips with an in-circle test); points that are degenerate
 even after fuzzing, colinear or coincident point sets, and fewer than three points raise `TriangulatorException`.
+Duplicated points are merged, degenerate triangles are discarded, and the thin hull triangles that the finite
+super-triangle can miss are restored, so the whole convex hull is always covered. Points at infinity or with
+non-finite coordinates are rejected by both Delaunay based methods.
 
-In 3D the vertices (planar or not) are projected onto the plane orthogonal to their Newell normal, the 2D
+In 3D, polygons (planar or not) are projected onto the plane orthogonal to their Newell normal, whereas point sets
+(the `List<Point3D>` overloads of `DelaunayTriangulator3D`) are projected onto their best fitting plane (computed
+with a singular value decomposition), so the result does not depend on the order of the points. The 2D
 triangulator runs, and the triangles are mapped back so that every output triangle uses the original vertices.
 Strongly non-planar polygons may yield overlapping or inverted projections. True 3D tetrahedralization is not
 supported, since it yields volume cells rather than triangles.
