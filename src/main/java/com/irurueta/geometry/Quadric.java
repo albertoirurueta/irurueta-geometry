@@ -21,6 +21,8 @@ import com.irurueta.algebra.Matrix;
 import com.irurueta.algebra.SingularValueDecomposer;
 import com.irurueta.algebra.WrongSizeException;
 import com.irurueta.numerical.NumericalException;
+import com.irurueta.numerical.polynomials.Polynomial;
+import com.irurueta.numerical.roots.BrentSingleRootEstimator;
 import com.irurueta.numerical.roots.LaguerrePolynomialRootsEstimator;
 
 import java.io.Serializable;
@@ -60,15 +62,39 @@ public class Quadric extends BaseQuadric implements Serializable {
     /**
      * Threshold, relative to the largest absolute eigenvalue, to consider that
      * an eigenvalue of the quadratic part of a quadric vanishes (paraboloids
-     * and cylinders).
+     * and cylinders). It is only slightly above the rounding error of the
+     * eigen-decomposition, so that very elongated (but valid) ellipsoids and
+     * hyperboloids, with ratios between semi-axes up to about 1e6, are not
+     * mistaken for cylinders.
      */
-    private static final double NULL_EIGENVALUE_THRESHOLD = 1e-9;
+    private static final double NULL_EIGENVALUE_THRESHOLD = 1e-13;
+
+    /**
+     * Minimum relative threshold used to detect degenerate quadrics and
+     * paraboloids. Smaller user thresholds (including zero) are raised to this
+     * value, since the tests they are used in are always affected by rounding
+     * errors (e.g. the linear term along the axis of a rotated and translated
+     * cylinder never vanishes exactly).
+     */
+    private static final double MIN_DEGENERACY_THRESHOLD = 1e-13;
+
+    /**
+     * Relative threshold to consider that two eigenvalues are repeated
+     * (quadrics of revolution and spheres). It is independent of the threshold
+     * provided by the user to detect degenerate quadrics, since merging
+     * eigenvalues changes the quadric whose closest point is computed, so it
+     * must only absorb rounding errors.
+     */
+    private static final double REPEATED_EIGENVALUE_THRESHOLD = 1e-12;
 
     /**
      * Relative threshold to discard leading coefficients of the polynomial in
-     * the Lagrange multiplier that vanish because of rounding errors.
+     * the Lagrange multiplier that vanish because of rounding errors. Leading
+     * coefficients are products of eigenvalues, which may legitimately be very
+     * small for elongated quadrics, so only coefficients that are negligible
+     * at double precision are discarded.
      */
-    private static final double POLYNOMIAL_TRIM_THRESHOLD = 1e-14;
+    private static final double POLYNOMIAL_TRIM_THRESHOLD = 1e-60;
 
     /**
      * Relative threshold of the imaginary part of a root of the polynomial in
@@ -89,16 +115,10 @@ public class Quadric extends BaseQuadric implements Serializable {
     private static final double ROOT_SHIFT = 0.5;
 
     /**
-     * Maximum number of bisection iterations used to find real roots of the
-     * polynomial in the Lagrange multiplier when Laguerre's method fails.
-     */
-    private static final int MAX_BISECTION_ITERATIONS = 200;
-
-    /**
      * Relative threshold (with respect to the sum of the absolute values of its
      * terms) of the value of the polynomial in the Lagrange multiplier at a
      * critical point to consider it a multiple root, when real roots are found
-     * by isolation and bisection.
+     * by isolation and bracketing.
      */
     private static final double TOUCHING_ROOT_THRESHOLD = 1e-12;
 
@@ -895,8 +915,9 @@ public class Quadric extends BaseQuadric implements Serializable {
      * + j prod_i (1 + lambda m_i)^2 = 0} of degree at most 6 in
      * {@code lambda}. Its real roots (found with
      * {@link LaguerrePolynomialRootsEstimator}, or by real-root isolation and
-     * bisection if Laguerre's method fails to converge, and polished with
-     * Newton steps) give the candidate points.
+     * {@link BrentSingleRootEstimator} if Laguerre's method fails to converge,
+     * and polished with Newton steps that are only accepted when they reduce
+     * the value of the polynomial) give the candidate points.
      * <p>
      * Principal axes along which the query point has a vanishing component
      * (e.g. a query point on a principal plane or axis of an ellipsoid, or the
@@ -953,8 +974,12 @@ public class Quadric extends BaseQuadric implements Serializable {
      * @param threshold relative threshold used to detect degenerate quadrics (the
      *                  value of the quadric equation at its center, or the
      *                  linear term along the axis of a paraboloid, must be larger
-     *                  than this fraction of the terms it is computed from) and
-     *                  repeated eigenvalues (quadrics of revolution).
+     *                  than this fraction of the terms it is computed from).
+     *                  Values below 1e-13 (including zero) are raised to 1e-13,
+     *                  since those tests are always affected by rounding
+     *                  errors. Repeated eigenvalues (quadrics of revolution) are
+     *                  detected with an internal tolerance that does not depend
+     *                  on this threshold.
      * @throws DegenerateQuadricException if this quadric is degenerate (such as a
      *                                    cone, a single point, a line, a plane or
      *                                    a pair of planes), has no real points
@@ -1058,15 +1083,15 @@ public class Quadric extends BaseQuadric implements Serializable {
             throw new DegenerateQuadricException();
         }
 
-        final var quadratic = new double[][]{
-                {a / norm, d / norm, f / norm},
-                {d / norm, b / norm, e / norm},
-                {f / norm, e / norm, c / norm}};
+        final var quadratic = createSquareMatrix(DIMENSIONS,
+                a / norm, d / norm, f / norm,
+                d / norm, b / norm, e / norm,
+                f / norm, e / norm, c / norm);
         final var linear = new double[]{g / norm, h / norm, i / norm};
         final var constant = j / norm;
 
         // A = R diag(m) R', where columns of R are the eigenvectors of A
-        final var rotation = new double[DIMENSIONS][DIMENSIONS];
+        final var rotation = createSquareMatrix(DIMENSIONS);
         final var eigenvalues = symmetricEigenDecomposition(quadratic, rotation);
         final var rotatedLinear = rotateToPrincipalAxes(rotation, linear);
         final var rotatedPoint = rotateToPrincipalAxes(rotation, p);
@@ -1085,7 +1110,7 @@ public class Quadric extends BaseQuadric implements Serializable {
                 CANONICAL_LINEAR_POS + DIMENSIONS);
 
         final var v = computeClosestPointInCanonicalForm(canonicalEigenvalues, canonicalLinear,
-                canonical[CANONICAL_CONSTANT_POS], query, rotation, threshold);
+                canonical[CANONICAL_CONSTANT_POS], query, rotation);
 
         final var u = new double[DIMENSIONS];
         for (var k = 0; k < DIMENSIONS; k++) {
@@ -1123,6 +1148,8 @@ public class Quadric extends BaseQuadric implements Serializable {
     private static double[] computeCanonicalForm(
             final double[] eigenvalues, final double[] linear, final double constant, final double threshold)
             throws DegenerateQuadricException {
+        // tests below are always affected by rounding errors, so the threshold has a lower bound
+        final var effectiveThreshold = Math.max(threshold, MIN_DEGENERACY_THRESHOLD);
         var maxEigenvalue = 0.0;
         for (final var eigenvalue : eigenvalues) {
             maxEigenvalue = Math.max(maxEigenvalue, Math.abs(eigenvalue));
@@ -1153,7 +1180,7 @@ public class Quadric extends BaseQuadric implements Serializable {
         }
 
         final var nullLinear = Math.sqrt(nullLinear2);
-        final var parabolic = nullCount > 0 && nullLinear > threshold * Math.sqrt(linear2);
+        final var parabolic = nullCount > 0 && nullLinear > effectiveThreshold * Math.sqrt(linear2);
 
         final double length;
         final double canonicalConstant;
@@ -1171,7 +1198,7 @@ public class Quadric extends BaseQuadric implements Serializable {
             // central quadric or cylinder: origin at center
             final var gt = -inverseSum;
             final var k = constant + gt;
-            if (Math.abs(k) <= threshold * Math.max(Math.abs(constant), Math.abs(gt))) {
+            if (Math.abs(k) <= effectiveThreshold * Math.max(Math.abs(constant), Math.abs(gt))) {
                 // a cone, a pair of intersecting planes, a line, a point or a double plane
                 throw new DegenerateQuadricException();
             }
@@ -1224,13 +1251,12 @@ public class Quadric extends BaseQuadric implements Serializable {
      *                    quadric expressed in the original frame (i.e. its rows
      *                    are the axes of the original frame expressed in the
      *                    principal axes).
-     * @param threshold   relative threshold to detect repeated eigenvalues.
      * @return closest point in the canonical frame.
      * @throws DegenerateQuadricException if no candidate point can be found.
      */
     private static double[] computeClosestPointInCanonicalForm(
             final double[] eigenvalues, final double[] linear, final double constant, final double[] query,
-            final double[][] rotation, final double threshold) throws DegenerateQuadricException {
+            final Matrix rotation) throws DegenerateQuadricException {
         var norm2 = constant * constant;
         for (var k = 0; k < DIMENSIONS; k++) {
             norm2 += eigenvalues[k] * eigenvalues[k] + linear[k] * linear[k];
@@ -1249,7 +1275,7 @@ public class Quadric extends BaseQuadric implements Serializable {
 
         // principal axes adapted to the query point when there are repeated eigenvalues
         final var axes = new double[DIMENSIONS][DIMENSIONS];
-        final var axisEigenvalues = buildPrincipalAxes(m, h, query, rotation, threshold, axes);
+        final var axisEigenvalues = buildPrincipalAxes(m, h, query, rotation, axes);
         final var axisLinear = new double[DIMENSIONS];
         final var axisQuery = new double[DIMENSIONS];
         var queryNorm2 = 0.0;
@@ -1321,27 +1347,34 @@ public class Quadric extends BaseQuadric implements Serializable {
      * @param m         eigenvalues of the quadric in the canonical frame.
      * @param h         linear term of the quadric in the canonical frame.
      * @param query     query point in the canonical frame.
-     * @param rotation  matrix whose rows are the axes of the original frame
-     *                  expressed in the principal axes.
-     * @param threshold relative threshold to detect repeated eigenvalues.
-     * @param axes      array where the principal axes will be stored (one axis
-     *                  per row, expressed in the canonical frame).
+     * @param rotation matrix whose rows are the axes of the original frame
+     *                 expressed in the principal axes.
+     * @param axes     array where the principal axes will be stored (one axis
+     *                 per row, expressed in the canonical frame).
      * @return eigenvalue associated to each principal axis.
      */
     private static double[] buildPrincipalAxes(
-            final double[] m, final double[] h, final double[] query, final double[][] rotation,
-            final double threshold, final double[][] axes) {
+            final double[] m, final double[] h, final double[] query, final Matrix rotation,
+            final double[][] axes) {
         final var labels = new int[DIMENSIONS];
         for (var k = 0; k < DIMENSIONS; k++) {
             labels[k] = k;
             Arrays.fill(axes[k], 0.0);
             axes[k][k] = 1.0;
         }
+        // repeated eigenvalues are grouped (merging whole groups, so that grouping is transitive)
         for (var k = 0; k < DIMENSIONS; k++) {
             for (var l = k + 1; l < DIMENSIONS; l++) {
                 if (m[k] != 0.0 && m[l] != 0.0 && h[k] == 0.0 && h[l] == 0.0
-                        && Math.abs(m[k] - m[l]) <= threshold * Math.max(Math.abs(m[k]), Math.abs(m[l]))) {
-                    labels[l] = labels[k];
+                        && Math.abs(m[k] - m[l])
+                        <= REPEATED_EIGENVALUE_THRESHOLD * Math.max(Math.abs(m[k]), Math.abs(m[l]))) {
+                    final var oldLabel = labels[l];
+                    final var newLabel = labels[k];
+                    for (var n = 0; n < DIMENSIONS; n++) {
+                        if (labels[n] == oldLabel) {
+                            labels[n] = newLabel;
+                        }
+                    }
                 }
             }
         }
@@ -1374,7 +1407,7 @@ public class Quadric extends BaseQuadric implements Serializable {
                 if (count == DIMENSIONS) {
                     // sphere center: use the axes of the original frame
                     for (var k = 0; k < DIMENSIONS; k++) {
-                        axes[k] = rotation[k].clone();
+                        axes[k] = rotation.getSubmatrixAsArray(k, 0, k, DIMENSIONS - 1);
                     }
                 }
                 continue;
@@ -1429,7 +1462,7 @@ public class Quadric extends BaseQuadric implements Serializable {
     private static void addCandidatesFromPolynomialRoots(
             final double[] m, final double[] h, final double f, final double[] w, final boolean[] active,
             final double[] best) {
-        final var poly = buildLambdaPolynomial(m, h, f, w, active);
+        final var poly = buildLambdaPolynomial(m, h, f, w, active).getPolyParams();
         var maxCoeff = 0.0;
         for (final var coeff : poly) {
             maxCoeff = Math.max(maxCoeff, Math.abs(coeff));
@@ -1442,24 +1475,46 @@ public class Quadric extends BaseQuadric implements Serializable {
             return;
         }
 
-        final var trimmed = Arrays.copyOf(poly, length);
-        for (final var root : estimateRealRoots(trimmed)) {
-            var lambda = root;
-
-            // polish root with a few Newton steps
-            for (var i = 0; i < POLISH_ITERATIONS; i++) {
-                final var ev = evaluatePolynomial(trimmed, lambda);
-                if (ev[1] == 0.0) {
-                    break;
-                }
-                lambda -= ev[0] / ev[1];
-            }
-
+        // Polynomial#trim and Polynomial#getDegree are not used, since they discard coefficients below an absolute
+        // threshold (1e-10), which removes legitimate leading coefficients of elongated quadrics
+        final var trimmed = new Polynomial(Arrays.copyOf(poly, length));
+        for (final var root : estimateRealRoots(trimmed.getPolyParams())) {
+            final var lambda = polishRoot(trimmed, root);
             final var v = computeStationaryPoint(lambda, m, h, w, active);
             if (v != null) {
-                addCandidate(v, lambda, m, h, f, w, best);
+                // stationary by construction, so it may be accepted even if it cannot be refined
+                addCandidate(v, lambda, m, h, f, w, best, true);
             }
         }
+    }
+
+    /**
+     * Polishes a root of a polynomial with a few Newton steps. Each step is
+     * only accepted if it reduces the absolute value of the polynomial, so that
+     * a step taken where the derivative nearly vanishes (nearly repeated roots)
+     * never moves the root far away from its initial estimate.
+     *
+     * @param poly polynomial.
+     * @param root initial estimate of the root.
+     * @return polished root.
+     */
+    private static double polishRoot(final Polynomial poly, final double root) {
+        var lambda = root;
+        var value = Math.abs(poly.evaluate(lambda));
+        for (var i = 0; i < POLISH_ITERATIONS && value > 0.0; i++) {
+            final var derivative = poly.evaluateDerivative(lambda);
+            if (derivative == 0.0) {
+                break;
+            }
+            final var next = lambda - poly.evaluate(lambda) / derivative;
+            final var nextValue = Math.abs(poly.evaluate(next));
+            if (Double.isNaN(nextValue) || nextValue >= value) {
+                break;
+            }
+            lambda = next;
+            value = nextValue;
+        }
+        return lambda;
     }
 
     /**
@@ -1470,8 +1525,8 @@ public class Quadric extends BaseQuadric implements Serializable {
      * roots are estimated again from the reversed polynomial (whose roots are
      * the inverses of the original roots) and, if that also fails, from the
      * polynomial with a shifted variable. If every attempt fails, real roots
-     * are found by isolation and bisection (see
-     * {@link #isolateRealRoots(double[])}), so that a failure of Laguerre's
+     * are found by isolation and bracketing (see
+     * {@link #isolateRealRoots(Polynomial)}), so that a failure of Laguerre's
      * method never prevents the closest point of a valid quadric from being
      * found.
      *
@@ -1494,7 +1549,7 @@ public class Quadric extends BaseQuadric implements Serializable {
         final var roots = estimateComplexRootsWithRetries(reduced);
         if (roots == null) {
             // fallback: every attempt of Laguerre's method failed
-            final var isolated = isolateRealRoots(reduced);
+            final var isolated = isolateRealRoots(new Polynomial(reduced));
             final var all = new double[zeros + isolated.length];
             System.arraycopy(isolated, 0, all, zeros, isolated.length);
             return all;
@@ -1558,38 +1613,35 @@ public class Quadric extends BaseQuadric implements Serializable {
     }
 
     /**
-     * Finds the real roots of a polynomial (ascending order of powers) by
-     * isolation and bisection, as a fallback when Laguerre's method fails.
+     * Finds the real roots of a polynomial by isolation and bracketing, as a
+     * fallback when Laguerre's method fails.
      * <p>
      * Real roots of the derivative (found recursively) split the interval
      * {@code [-B, B]}, where {@code B = 1 + max_i |p_i / p_n|} is the Cauchy
      * bound containing every root, into intervals where the polynomial is
      * monotonic, so that each of them contains at most one simple root, which
-     * is found by bisection when the polynomial changes its sign at the ends
-     * of the interval. Critical points where the polynomial vanishes (up to
-     * rounding errors) are also returned as (multiple) roots.
+     * is found with {@link BrentSingleRootEstimator} when the polynomial
+     * changes its sign at the ends of the interval. Critical points where the
+     * polynomial vanishes (up to rounding errors) are also returned as
+     * (multiple) roots.
      *
-     * @param poly polynomial coefficients (ascending powers). Its leading
-     *             coefficient must be non-zero and its degree must be at least
-     *             one.
+     * @param poly polynomial. Its leading coefficient must be non-zero and its
+     *             degree must be at least one.
      * @return real roots, sorted in ascending order.
      */
-    private static double[] isolateRealRoots(final double[] poly) {
-        final var degree = poly.length - 1;
-        final var leading = poly[degree];
+    private static double[] isolateRealRoots(final Polynomial poly) {
+        final var params = poly.getPolyParams();
+        final var degree = params.length - 1;
+        final var leading = params[degree];
         if (degree == 1) {
-            return new double[]{-poly[0] / leading};
+            return new double[]{-params[0] / leading};
         }
 
-        final var derivative = new double[degree];
-        for (var i = 1; i <= degree; i++) {
-            derivative[i - 1] = i * poly[i];
-        }
-        final var criticalPoints = isolateRealRoots(derivative);
+        final var criticalPoints = isolateRealRoots(poly.derivativeAndReturnNew());
 
         var bound = 0.0;
         for (var i = 0; i < degree; i++) {
-            bound = Math.max(bound, Math.abs(poly[i] / leading));
+            bound = Math.max(bound, Math.abs(params[i] / leading));
         }
         bound += 1.0;
 
@@ -1605,13 +1657,21 @@ public class Quadric extends BaseQuadric implements Serializable {
         ends[numEnds] = bound;
         numEnds++;
 
+        // sum of the absolute values of the terms, which bounds the rounding error of an evaluation
+        final var absolute = new double[params.length];
+        for (var i = 0; i < params.length; i++) {
+            absolute[i] = Math.abs(params[i]);
+        }
+        final var absolutePoly = new Polynomial(absolute);
+
         // each end may add a multiple root and each interval a simple root
         final var result = new double[2 * numEnds];
         var count = 0;
         for (var n = 0; n < numEnds; n++) {
             final var a = ends[n];
-            final var fa = evaluatePolynomial(poly, a)[0];
-            if (n > 0 && n < numEnds - 1 && Math.abs(fa) <= TOUCHING_ROOT_THRESHOLD * evaluateAbsolute(poly, a)) {
+            final var fa = poly.evaluate(a);
+            if (n > 0 && n < numEnds - 1
+                    && Math.abs(fa) <= TOUCHING_ROOT_THRESHOLD * absolutePoly.evaluate(Math.abs(a))) {
                 // critical point where the polynomial vanishes (multiple root)
                 result[count] = a;
                 count++;
@@ -1621,9 +1681,9 @@ public class Quadric extends BaseQuadric implements Serializable {
                 continue;
             }
             final var b = ends[n + 1];
-            final var fb = evaluatePolynomial(poly, b)[0];
+            final var fb = poly.evaluate(b);
             if (Math.signum(fa) * Math.signum(fb) < 0.0) {
-                result[count] = bisect(poly, a, b, fa);
+                result[count] = findBracketedRoot(poly, a, b);
                 count++;
             }
         }
@@ -1632,52 +1692,23 @@ public class Quadric extends BaseQuadric implements Serializable {
 
     /**
      * Finds the root of a polynomial within an interval where it changes its
-     * sign, using bisection.
+     * sign, using {@link BrentSingleRootEstimator}.
      *
-     * @param poly polynomial coefficients (ascending powers).
+     * @param poly polynomial.
      * @param a    lower end of the interval.
      * @param b    upper end of the interval.
-     * @param fa   value of the polynomial at the lower end of the interval.
-     * @return root of the polynomial within the interval.
+     * @return root of the polynomial within the interval (the middle of the
+     * interval if the estimation fails, which is later polished).
      */
-    private static double bisect(final double[] poly, final double a, final double b, final double fa) {
-        var lower = a;
-        var upper = b;
-        final var lowerSign = Math.signum(fa);
-        for (var iter = 0; iter < MAX_BISECTION_ITERATIONS; iter++) {
-            final var middle = 0.5 * (lower + upper);
-            if (middle <= lower || middle >= upper) {
-                break;
-            }
-            final var value = evaluatePolynomial(poly, middle)[0];
-            if (value == 0.0) {
-                return middle;
-            }
-            if (Math.signum(value) == lowerSign) {
-                lower = middle;
-            } else {
-                upper = middle;
-            }
+    private static double findBracketedRoot(final Polynomial poly, final double a, final double b) {
+        try {
+            final var tolerance = Math.ulp(Math.max(Math.abs(a), Math.abs(b)));
+            final var estimator = new BrentSingleRootEstimator(poly::evaluate, a, b, tolerance);
+            estimator.estimate();
+            return estimator.getRoot();
+        } catch (final NumericalException | RuntimeException e) {
+            return 0.5 * (a + b);
         }
-        return 0.5 * (lower + upper);
-    }
-
-    /**
-     * Evaluates the sum of the absolute values of the terms of a polynomial
-     * (ascending order of powers), which bounds the rounding error of its
-     * evaluation.
-     *
-     * @param poly polynomial coefficients.
-     * @param x    value where the terms are evaluated.
-     * @return sum of the absolute values of the terms.
-     */
-    private static double evaluateAbsolute(final double[] poly, final double x) {
-        final var absX = Math.abs(x);
-        var value = 0.0;
-        for (var i = poly.length - 1; i >= 0; i--) {
-            value = value * absX + Math.abs(poly[i]);
-        }
-        return value;
     }
 
     /**
@@ -1685,7 +1716,9 @@ public class Quadric extends BaseQuadric implements Serializable {
      * using {@link LaguerrePolynomialRootsEstimator}.
      * <p>
      * Roots are polished, since unpolished roots may have errors (and spurious
-     * imaginary parts) large enough to make real roots be discarded.
+     * imaginary parts) large enough to make real roots be discarded. This is
+     * why {@link Polynomial#getRoots()} (which does not polish roots and
+     * neglects coefficients below an absolute threshold) is not used.
      *
      * @param poly polynomial coefficients (ascending powers).
      * @return estimated roots.
@@ -1710,13 +1743,13 @@ public class Quadric extends BaseQuadric implements Serializable {
      * @return coefficients of the shifted polynomial q.
      */
     private static double[] shift(final double[] poly, final double t) {
-        var result = new double[]{poly[poly.length - 1]};
-        final var factor = new double[]{t, 1.0};
+        final var result = new Polynomial(poly[poly.length - 1]);
+        final var factor = new Polynomial(t, 1.0);
         for (var i = poly.length - 2; i >= 0; i--) {
-            result = multiply(result, factor);
-            result[0] += poly[i];
+            result.multiply(factor);
+            result.getPolyParams()[0] += poly[i];
         }
-        return result;
+        return result.getPolyParams();
     }
 
     /**
@@ -1756,8 +1789,10 @@ public class Quadric extends BaseQuadric implements Serializable {
      * These candidates are also added for axes along which the query point has
      * a small (but non-vanishing) component, where the polynomial in the
      * multiplier has nearly repeated roots that cannot be accurately estimated.
-     * In such case the candidates are approximate, and they are refined by
-     * {@link #addCandidate(double[], double, double[], double[], double, double[], double[])}.
+     * In such case the candidates are approximate (they lie on the quadric but
+     * are not stationary), so only their refinement (see
+     * {@link #refineStationaryPoint(double[], double[], double, double[], double[])})
+     * may be accepted.
      *
      * @param m      eigenvalue associated to each principal axis.
      * @param h      linear term along each principal axis.
@@ -1788,11 +1823,13 @@ public class Quadric extends BaseQuadric implements Serializable {
                 continue;
             }
 
+            // when the query point has a non-vanishing component along this axis, the candidate is approximate
+            final var exact = !active[k];
             final var sqrtDisc = Math.sqrt(disc);
             v[k] = sqrtDisc;
-            addCandidate(v, lambda, m, h, f, w, best);
+            addCandidate(v, lambda, m, h, f, w, best, exact);
             v[k] = -sqrtDisc;
-            addCandidate(v, lambda, m, h, f, w, best);
+            addCandidate(v, lambda, m, h, f, w, best, exact);
         }
     }
 
@@ -1803,19 +1840,25 @@ public class Quadric extends BaseQuadric implements Serializable {
      * quadric, and otherwise, if it is closer to the query point than the best
      * one so far, it is stored as the best candidate.
      *
-     * @param v      candidate point along each principal axis.
-     * @param lambda Lagrange multiplier associated to the candidate point.
-     * @param m      eigenvalue associated to each principal axis.
-     * @param h      linear term along each principal axis.
-     * @param f      constant term.
-     * @param w      query point along each principal axis.
-     * @param best   array containing the coordinates and squared distance of
-     *               the best candidate so far.
+     * @param v          candidate point along each principal axis.
+     * @param lambda     Lagrange multiplier associated to the candidate point.
+     * @param m          eigenvalue associated to each principal axis.
+     * @param h          linear term along each principal axis.
+     * @param f          constant term.
+     * @param w          query point along each principal axis.
+     * @param best       array containing the coordinates and squared distance
+     *                   of the best candidate so far.
+     * @param stationary true if the candidate is a stationary point (so that it
+     *                   can be accepted even if its refinement fails), false if
+     *                   it is an approximation that is only accepted once
+     *                   refined.
      */
     private static void addCandidate(
             final double[] v, final double lambda, final double[] m, final double[] h, final double f,
-            final double[] w, final double[] best) {
-        updateBest(v, m, h, f, w, best);
+            final double[] w, final double[] best, final boolean stationary) {
+        if (stationary) {
+            updateBest(v, m, h, f, w, best);
+        }
 
         final var refined = Arrays.copyOf(v, DIMENSIONS + 1);
         refined[DIMENSIONS] = lambda;
@@ -1860,7 +1903,8 @@ public class Quadric extends BaseQuadric implements Serializable {
     /**
      * Refines a stationary point and its Lagrange multiplier using Newton's
      * method on the Lagrange system {@code v - w + lambda * (M v + h) = 0},
-     * {@code v'M v + 2 h'v + f = 0}, where {@code M = diag(m)}.
+     * {@code v'M v + 2 h'v + f = 0}, where {@code M = diag(m)}. Each Newton
+     * step solves a 4x4 linear system with {@link com.irurueta.algebra.Utils}.
      *
      * @param m        eigenvalue associated to each principal axis.
      * @param h        linear term along each principal axis.
@@ -1875,31 +1919,34 @@ public class Quadric extends BaseQuadric implements Serializable {
     private static boolean refineStationaryPoint(
             final double[] m, final double[] h, final double f, final double[] w, final double[] solution) {
         final var size = DIMENSIONS + 1;
-        final var jacobian = new double[size][size];
+        final var jacobian = createSquareMatrix(size);
         final var residual = new double[size];
         for (var iter = 0; iter < NEWTON_ITERATIONS; iter++) {
             final var lambda = solution[DIMENSIONS];
             var norm2 = 0.0;
+            jacobian.initialize(0.0);
             for (var r = 0; r < DIMENSIONS; r++) {
                 final var normal = m[r] * solution[r] + h[r];
-                Arrays.fill(jacobian[r], 0.0);
-                jacobian[r][r] = 1.0 + lambda * m[r];
-                jacobian[r][DIMENSIONS] = normal;
-                jacobian[DIMENSIONS][r] = 2.0 * normal;
+                jacobian.setElementAt(r, r, 1.0 + lambda * m[r]);
+                jacobian.setElementAt(r, DIMENSIONS, normal);
+                jacobian.setElementAt(DIMENSIONS, r, 2.0 * normal);
                 residual[r] = -(solution[r] - w[r] + lambda * normal);
                 norm2 += solution[r] * solution[r];
             }
-            jacobian[DIMENSIONS][DIMENSIONS] = 0.0;
             residual[DIMENSIONS] = -evaluateCanonical(m, h, f, solution);
 
-            if (!solveLinearSystem(jacobian, residual)) {
+            final double[] step;
+            try {
+                step = com.irurueta.algebra.Utils.solve(jacobian, residual);
+            } catch (final AlgebraException e) {
+                // singular system
                 return false;
             }
             var step2 = 0.0;
             for (var r = 0; r < size; r++) {
-                solution[r] += residual[r];
+                solution[r] += step[r];
                 if (r < DIMENSIONS) {
-                    step2 += residual[r] * residual[r];
+                    step2 += step[r] * step[r];
                 }
             }
             if (!Arrays.stream(solution).allMatch(Double::isFinite)) {
@@ -1915,71 +1962,25 @@ public class Quadric extends BaseQuadric implements Serializable {
     }
 
     /**
-     * Solves a small linear system using Gaussian elimination with partial
-     * pivoting.
-     *
-     * @param a matrix of the system. It is modified.
-     * @param b right hand side of the system, where the solution is stored.
-     * @return true if the system was solved, false if the matrix is singular.
-     */
-    private static boolean solveLinearSystem(final double[][] a, final double[] b) {
-        final var n = b.length;
-        for (var col = 0; col < n; col++) {
-            var pivot = col;
-            for (var r = col + 1; r < n; r++) {
-                if (Math.abs(a[r][col]) > Math.abs(a[pivot][col])) {
-                    pivot = r;
-                }
-            }
-            if (a[pivot][col] == 0.0) {
-                return false;
-            }
-            final var tmpRow = a[pivot];
-            a[pivot] = a[col];
-            a[col] = tmpRow;
-            final var tmp = b[pivot];
-            b[pivot] = b[col];
-            b[col] = tmp;
-
-            for (var r = col + 1; r < n; r++) {
-                final var factor = a[r][col] / a[col][col];
-                for (var c = col; c < n; c++) {
-                    a[r][c] -= factor * a[col][c];
-                }
-                b[r] -= factor * b[col];
-            }
-        }
-        for (var r = n - 1; r >= 0; r--) {
-            var sum = b[r];
-            for (var c = r + 1; c < n; c++) {
-                sum -= a[r][c] * b[c];
-            }
-            b[r] = sum / a[r][r];
-        }
-        return true;
-    }
-
-    /**
-     * Builds the polynomial in lambda (ascending order of powers) whose roots
-     * are the Lagrange multipliers of the stationary points, including only
-     * active axes.
+     * Builds the polynomial in lambda whose roots are the Lagrange multipliers
+     * of the stationary points, including only active axes.
      *
      * @param m      eigenvalue associated to each principal axis.
      * @param h      linear term along each principal axis.
      * @param f      constant term.
      * @param w      query point along each principal axis.
      * @param active indicates the axes included in the polynomial.
-     * @return polynomial coefficients (ascending powers).
+     * @return polynomial in lambda.
      */
-    private static double[] buildLambdaPolynomial(
+    private static Polynomial buildLambdaPolynomial(
             final double[] m, final double[] h, final double f, final double[] w, final boolean[] active) {
-        final var squaredDenominators = new double[DIMENSIONS][];
-        var result = new double[]{f};
+        final var squaredDenominators = new Polynomial[DIMENSIONS];
+        final var result = new Polynomial(f);
         for (var k = 0; k < DIMENSIONS; k++) {
-            final var den = new double[]{1.0, m[k]};
-            squaredDenominators[k] = multiply(den, den);
+            final var den = new Polynomial(1.0, m[k]);
+            squaredDenominators[k] = den.multiplyAndReturnNew(den);
             if (active[k]) {
-                result = multiply(result, squaredDenominators[k]);
+                result.multiply(squaredDenominators[k]);
             }
         }
 
@@ -1987,84 +1988,20 @@ public class Quadric extends BaseQuadric implements Serializable {
             if (!active[k]) {
                 continue;
             }
-            final var numerator = new double[]{w[k], -h[k]};
-            final var den = new double[]{1.0, m[k]};
-            var term = addScaled(scale(multiply(numerator, numerator), m[k]), multiply(numerator, den),
-                    2.0 * h[k]);
+            // m_k (w_k - lambda h_k)^2 + 2 h_k (w_k - lambda h_k)(1 + lambda m_k)
+            final var numerator = new Polynomial(w[k], -h[k]);
+            final var den = new Polynomial(1.0, m[k]);
+            final var term = numerator.multiplyAndReturnNew(numerator);
+            term.multiplyByScalar(m[k]);
+            term.add(numerator.multiplyAndReturnNew(den).multiplyByScalarAndReturnNew(2.0 * h[k]));
             for (var l = 0; l < DIMENSIONS; l++) {
                 if (l != k && active[l]) {
-                    term = multiply(term, squaredDenominators[l]);
+                    term.multiply(squaredDenominators[l]);
                 }
             }
-            result = addScaled(result, term, 1.0);
+            result.add(term);
         }
         return result;
-    }
-
-    /**
-     * Multiplies two polynomials (ascending order of powers).
-     *
-     * @param u first polynomial.
-     * @param v second polynomial.
-     * @return product polynomial.
-     */
-    private static double[] multiply(final double[] u, final double[] v) {
-        final var result = new double[u.length + v.length - 1];
-        for (var i = 0; i < u.length; i++) {
-            for (var j = 0; j < v.length; j++) {
-                result[i + j] += u[i] * v[j];
-            }
-        }
-        return result;
-    }
-
-    /**
-     * Multiplies a polynomial by a scalar.
-     *
-     * @param u      polynomial.
-     * @param factor scalar factor.
-     * @return scaled polynomial.
-     */
-    private static double[] scale(final double[] u, final double factor) {
-        final var result = new double[u.length];
-        for (var i = 0; i < u.length; i++) {
-            result[i] = factor * u[i];
-        }
-        return result;
-    }
-
-    /**
-     * Computes {@code u + factor * v} for two polynomials of possibly
-     * different degrees (ascending order of powers).
-     *
-     * @param u      first polynomial.
-     * @param v      second polynomial.
-     * @param factor factor multiplying the second polynomial.
-     * @return resulting polynomial.
-     */
-    private static double[] addScaled(final double[] u, final double[] v, final double factor) {
-        final var result = Arrays.copyOf(u, Math.max(u.length, v.length));
-        for (var i = 0; i < v.length; i++) {
-            result[i] += factor * v[i];
-        }
-        return result;
-    }
-
-    /**
-     * Evaluates a polynomial (ascending order of powers) and its derivative.
-     *
-     * @param poly   polynomial coefficients.
-     * @param lambda value where polynomial is evaluated.
-     * @return array containing the value and the derivative.
-     */
-    private static double[] evaluatePolynomial(final double[] poly, final double lambda) {
-        var value = 0.0;
-        var derivative = 0.0;
-        for (var i = poly.length - 1; i >= 0; i--) {
-            derivative = derivative * lambda + value;
-            value = value * lambda + poly[i];
-        }
-        return new double[]{value, derivative};
     }
 
     /**
@@ -2086,41 +2023,67 @@ public class Quadric extends BaseQuadric implements Serializable {
     }
 
     /**
+     * Creates a square matrix.
+     *
+     * @param size   number of rows and columns.
+     * @param values values of the matrix in row order. If none is provided, the
+     *               matrix is filled with zeros.
+     * @return a new square matrix.
+     */
+    private static Matrix createSquareMatrix(final int size, final double... values) {
+        try {
+            final var result = new Matrix(size, size);
+            if (values.length > 0) {
+                result.fromArray(values, false);
+            }
+            return result;
+        } catch (final WrongSizeException e) {
+            // never happens: size is always positive and matches the number of values
+            throw new IllegalArgumentException(e);
+        }
+    }
+
+    /**
      * Computes the eigenvalues and eigenvectors of a symmetric 3x3 matrix using
      * the cyclic Jacobi eigenvalue algorithm, which returns an orthonormal set
      * of eigenvectors even when eigenvalues are repeated.
+     * <p>
+     * irurueta-algebra provides no eigen-decomposition of symmetric matrices,
+     * and its {@link SingularValueDecomposer} cannot be used instead: singular
+     * values lose the sign of the eigenvalues, which cannot be recovered when
+     * two eigenvalues have the same magnitude and opposite signs (e.g. the
+     * hyperboloid {@code x^2 - y^2 + z^2 = 1}), since singular vectors of such
+     * eigenvalues get mixed.
      *
      * @param matrix       symmetric matrix. It is not modified.
-     * @param eigenvectors array where the eigenvectors will be stored as
+     * @param eigenvectors matrix where the eigenvectors will be stored as
      *                     columns.
      * @return eigenvalues, in the same order as the eigenvectors.
      */
-    private static double[] symmetricEigenDecomposition(final double[][] matrix, final double[][] eigenvectors) {
-        final var a = new double[DIMENSIONS][];
-        var total = 0.0;
-        for (var r = 0; r < DIMENSIONS; r++) {
-            a[r] = matrix[r].clone();
-            Arrays.fill(eigenvectors[r], 0.0);
-            eigenvectors[r][r] = 1.0;
-            for (var c = 0; c < DIMENSIONS; c++) {
-                total += a[r][c] * a[r][c];
-            }
-        }
+    private static double[] symmetricEigenDecomposition(final Matrix matrix, final Matrix eigenvectors) {
+        final var a = new Matrix(matrix);
+        Matrix.identity(eigenvectors);
+        final var total = com.irurueta.algebra.Utils.normF(a);
 
         for (var sweep = 0; sweep < MAX_JACOBI_SWEEPS; sweep++) {
-            final var off = a[0][1] * a[0][1] + a[0][2] * a[0][2] + a[1][2] * a[1][2];
-            if (off <= JACOBI_THRESHOLD * total) {
+            var off = 0.0;
+            for (var p = 0; p < DIMENSIONS - 1; p++) {
+                for (var q = p + 1; q < DIMENSIONS; q++) {
+                    off += a.getElementAt(p, q) * a.getElementAt(p, q);
+                }
+            }
+            if (off <= JACOBI_THRESHOLD * total * total) {
                 break;
             }
             for (var p = 0; p < DIMENSIONS - 1; p++) {
                 for (var q = p + 1; q < DIMENSIONS; q++) {
-                    if (a[p][q] != 0.0) {
+                    if (a.getElementAt(p, q) != 0.0) {
                         applyJacobiRotation(a, eigenvectors, p, q);
                     }
                 }
             }
         }
-        return new double[]{a[0][0], a[1][1], a[2][2]};
+        return new double[]{a.getElementAt(0, 0), a.getElementAt(1, 1), a.getElementAt(2, 2)};
     }
 
     /**
@@ -2132,30 +2095,29 @@ public class Quadric extends BaseQuadric implements Serializable {
      * @param p            row of the element to annihilate.
      * @param q            column of the element to annihilate.
      */
-    private static void applyJacobiRotation(final double[][] a, final double[][] eigenvectors, final int p,
-                                            final int q) {
-        final var theta = (a[q][q] - a[p][p]) / (2.0 * a[p][q]);
+    private static void applyJacobiRotation(final Matrix a, final Matrix eigenvectors, final int p, final int q) {
+        final var theta = (a.getElementAt(q, q) - a.getElementAt(p, p)) / (2.0 * a.getElementAt(p, q));
         final var t = (theta >= 0.0 ? 1.0 : -1.0) / (Math.abs(theta) + Math.sqrt(theta * theta + 1.0));
         final var c = 1.0 / Math.sqrt(t * t + 1.0);
         final var s = t * c;
 
         for (var k = 0; k < DIMENSIONS; k++) {
-            final var akp = a[k][p];
-            final var akq = a[k][q];
-            a[k][p] = c * akp - s * akq;
-            a[k][q] = s * akp + c * akq;
+            final var akp = a.getElementAt(k, p);
+            final var akq = a.getElementAt(k, q);
+            a.setElementAt(k, p, c * akp - s * akq);
+            a.setElementAt(k, q, s * akp + c * akq);
         }
         for (var k = 0; k < DIMENSIONS; k++) {
-            final var apk = a[p][k];
-            final var aqk = a[q][k];
-            a[p][k] = c * apk - s * aqk;
-            a[q][k] = s * apk + c * aqk;
+            final var apk = a.getElementAt(p, k);
+            final var aqk = a.getElementAt(q, k);
+            a.setElementAt(p, k, c * apk - s * aqk);
+            a.setElementAt(q, k, s * apk + c * aqk);
         }
         for (var k = 0; k < DIMENSIONS; k++) {
-            final var vkp = eigenvectors[k][p];
-            final var vkq = eigenvectors[k][q];
-            eigenvectors[k][p] = c * vkp - s * vkq;
-            eigenvectors[k][q] = s * vkp + c * vkq;
+            final var vkp = eigenvectors.getElementAt(k, p);
+            final var vkq = eigenvectors.getElementAt(k, q);
+            eigenvectors.setElementAt(k, p, c * vkp - s * vkq);
+            eigenvectors.setElementAt(k, q, s * vkp + c * vkq);
         }
     }
 
@@ -2167,11 +2129,11 @@ public class Quadric extends BaseQuadric implements Serializable {
      * @param x        vector to be rotated.
      * @return rotated vector.
      */
-    private static double[] rotateToPrincipalAxes(final double[][] rotation, final double[] x) {
+    private static double[] rotateToPrincipalAxes(final Matrix rotation, final double[] x) {
         final var result = new double[DIMENSIONS];
         for (var k = 0; k < DIMENSIONS; k++) {
             for (var r = 0; r < DIMENSIONS; r++) {
-                result[k] += rotation[r][k] * x[r];
+                result[k] += rotation.getElementAt(r, k) * x[r];
             }
         }
         return result;
@@ -2185,11 +2147,11 @@ public class Quadric extends BaseQuadric implements Serializable {
      * @param u        vector expressed in the principal axes.
      * @return vector expressed in the original frame.
      */
-    private static double[] rotateFromPrincipalAxes(final double[][] rotation, final double[] u) {
+    private static double[] rotateFromPrincipalAxes(final Matrix rotation, final double[] u) {
         final var result = new double[DIMENSIONS];
         for (var r = 0; r < DIMENSIONS; r++) {
             for (var k = 0; k < DIMENSIONS; k++) {
-                result[r] += rotation[r][k] * u[k];
+                result[r] += rotation.getElementAt(r, k) * u[k];
             }
         }
         return result;

@@ -2689,6 +2689,74 @@ class QuadricTest {
     }
 
     /**
+     * Regression test: very elongated ellipsoids (semi-axes ratio of 1e5) are
+     * not mistaken for cylinders, so the closest point to a point beyond the
+     * tip of the ellipsoid is the tip itself.
+     *
+     * @throws DegenerateQuadricException if the quadric is degenerate (never
+     *                                    happens).
+     */
+    @Test
+    void getClosestPoint_whenElongatedEllipsoid_returnsTip() throws DegenerateQuadricException {
+        // ellipsoid with semi-axes (1, 1, 1e5)
+        final var ellipsoid = new Quadric(1.0, 1.0, 1e-10, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0);
+        final var point = new InhomogeneousPoint3D(0.0, 0.0, 2e5);
+
+        final var closest = ellipsoid.getClosestPoint(point);
+
+        assertPoint(closest, 0.0, 0.0, 1e5, CLOSEST_POINT_ERROR * 1e5);
+        assertEquals(1e5, ellipsoid.getShortestDistance(point), CLOSEST_POINT_ERROR * 1e5);
+    }
+
+    /**
+     * Regression test: a zero threshold (which is a valid threshold) does not
+     * make a rotated and translated cylinder be mistaken for a parabolic
+     * cylinder, so the result is the same as with the default threshold.
+     *
+     * @throws DegenerateQuadricException if the quadric is degenerate (never
+     *                                    happens).
+     */
+    @Test
+    void getClosestPoint_whenZeroThresholdAndRotatedTranslatedCylinder_returnsSameAsDefault()
+            throws DegenerateQuadricException {
+        // elliptic cylinder x'^2 + y'^2 / 4 = 1 with a generic rotation, translated to (1, 2, 3)
+        final var rotation = rotationMatrix(0.3, 0.4, 0.5);
+        final var cylinder = buildQuadric(rotation, new double[]{1.0, 2.0, 3.0}, new double[]{1.0, 0.25, 0.0},
+                0.0, -1.0, 1.0);
+        final var point = new InhomogeneousPoint3D(4.0, 1.0, -2.0);
+
+        final var expected = cylinder.getClosestPoint(point);
+        final var closest = cylinder.getClosestPoint(point, 0.0);
+
+        assertPoint(closest, expected.getInhomX(), expected.getInhomY(), expected.getInhomZ());
+        assertEquals(cylinder.getShortestDistance(point), cylinder.getShortestDistance(point, 0.0),
+                CLOSEST_POINT_ERROR);
+        assertStationary(cylinder, point, closest);
+    }
+
+    /**
+     * Regression test: a large threshold does not make an ellipsoid with
+     * slightly different semi-axes be handled as a spheroid, so the result is
+     * the same as with the default threshold.
+     *
+     * @throws DegenerateQuadricException if the quadric is degenerate (never
+     *                                    happens).
+     */
+    @Test
+    void getClosestPoint_whenLargeThresholdAndNearlySpheroid_returnsSameAsDefault()
+            throws DegenerateQuadricException {
+        // ellipsoid with semi-axes (1, 1.0005, 2)
+        final var ellipsoid = new Quadric(1.0, 1.0 / (1.0005 * 1.0005), 0.25, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0);
+        final var point = new InhomogeneousPoint3D(3.0, 3.0, 1.0);
+
+        final var expected = ellipsoid.getClosestPoint(point);
+        final var closest = ellipsoid.getClosestPoint(point, 1e-3);
+
+        assertPoint(closest, expected.getInhomX(), expected.getInhomY(), expected.getInhomZ());
+        assertStationary(ellipsoid, point, closest);
+    }
+
+    /**
      * Asserts that a point has the expected inhomogeneous coordinates within
      * {@link #CLOSEST_POINT_ERROR}.
      *

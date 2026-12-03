@@ -27,6 +27,19 @@ Java 21 geometry library built with Maven (no wrapper). Packages: `com.irurueta.
   pending work and reference it.
 - Preserve the public API (class names, constructors, public/protected members) unless a ticket explicitly
   allows breaking it.
+- **Reuse the irurueta dependencies before writing new algorithms.** This library depends on `irurueta-algebra`
+  (`Matrix`, `Utils.solve`/`inverse`/`normF`, LU/QR/SVD/Cholesky decomposers, `Complex`) and `irurueta-numerical`
+  (`Polynomial` — build, add, multiply, derivatives, evaluation —, `LaguerrePolynomialRootsEstimator`, first to third
+  degree root estimators, bracketed single-root estimators such as `BrentSingleRootEstimator`, optimizers, robust
+  polynomial estimators), among others. Before implementing linear algebra, polynomial or root-finding code, explore
+  their sources: the `-sources.jar` of the version declared in `pom.xml` is in `~/.m2/repository/com/irurueta/<artifact>/
+  <version>/` (unzip it into the scratchpad); if it is missing, ask the user for the repository. Prefer `Matrix` over
+  `double[][]` for matrices. Write your own implementation only when the dependency lacks the algorithm or its behavior
+  does not fit (e.g. an absolute tolerance unsuitable for the data, missing polishing) or is measurably slower in a hot
+  path, and justify it in a comment or Javadoc.
+- **Report missing or limited dependency features.** When an algorithm had to be written here (or a dependency had to be
+  worked around), tell the user explicitly which change belongs in which library (e.g. "a symmetric eigen-decomposition
+  in irurueta-algebra") so they can file a GitHub issue in that repository.
 - "Refinement failed, return the input" fallbacks must keep catching unchecked exceptions
   (`... | RuntimeException`) so a numerical failure never escapes `estimate()`/`refine()`, and `locked` flags must
   be reset in a `finally` block.

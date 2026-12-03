@@ -405,20 +405,25 @@ image::quadric-stationary-points.svg[A principal cross-section of an ellipsoid c
 
 Each real root stem:[\lambda] yields one candidate point, a point of the quadric whose normal passes through
 stem:[\mathbf{p}] (a stationary point of the distance, see the figure); the candidate nearest to stem:[\mathbf{p}] is
-the answer. The roots are found with `LaguerrePolynomialRootsEstimator` from `irurueta-numerical` (with polishing);
-if Laguerre's method fails to converge, real roots are isolated by bracketing and refined by bisection instead.
+the answer. The polynomial is built with `Polynomial` and its roots are found with `LaguerrePolynomialRootsEstimator`
+(with polishing), both from `irurueta-numerical`; if Laguerre's method fails to converge, real roots are isolated
+with the real roots of the derivative and found with `BrentSingleRootEstimator` instead. Roots are polished with
+Newton steps that are only kept when they reduce the value of the polynomial, so that a root close to a multiple
+root is never moved away.
 Special and degenerate cases:
 
 * *Newton refinement*: when stem:[\mathbf{p}] is close to (but not on) a principal plane the polynomial has nearly
   repeated roots, so every candidate is refined with Newton's method on the Lagrange system
   stem:[(\mathbf{I}+\lambda\mathbf{A})\mathbf{x}=\mathbf{p}-\lambda\mathbf{g}],
   stem:[\mathbf{x}^{\mathsf T}\mathbf{A}\mathbf{x}+2\mathbf{g}^{\mathsf T}\mathbf{x}+j=0]. Candidates whose refinement
-  does not converge, or that do not lie on the quadric, are rejected.
+  does not converge, or that do not lie on the quadric, are rejected. Approximate hard-case candidates (see below)
+  are only accepted once refined, so the returned point is always a stationary point of the distance.
 * *Hard cases*: principal axes along which the query point has a vanishing component (e.g. a point on a principal
   plane or axis of an ellipsoid) are excluded from the polynomial, and the case stem:[1+\lambda\mu_i=0], where the
   component along that axis is not determined by the stationarity condition, is solved separately, as discussed by
   xref:reference.adoc#bib-eberly-point-ellipse[Eberly]. Repeated eigenvalues (spheres, spheroids and other quadrics
-  of revolution) are handled by choosing, within the repeated eigenspace, an axis aligned with the query point. If
+  of revolution), detected with an internal tolerance that only absorbs rounding errors, are handled by choosing,
+  within the repeated eigenspace, an axis aligned with the query point. If
   stem:[\mathbf{p}] is the center of a sphere all its points are equally close and the one along the positive x
   axis from the center is returned (distance stem:[r]).
 * *Canonical frame*: so that results and tolerances do not depend on the size or position of the quadric, the
@@ -430,8 +435,11 @@ Special and degenerate cases:
   sheets, and elliptic, hyperbolic and parabolic cylinders are handled uniformly.
 * *Degenerate quadrics* (singular matrix, such as a cone, a single point, a line, a plane or a pair of planes,
   xref:reference.adoc#bib-wikipedia-quadric[Wikipedia, "Quadric"]) are detected with relative, scale-independent
-  tests in that frame. They, quadrics with no real points (imaginary ellipsoid) and numerical failures throw the
-  checked `DegenerateQuadricException`. Negative thresholds or a point at infinity throw `IllegalArgumentException`.
+  tests in that frame (thresholds below stem:[10^{-13}], including zero, are raised to that value, since those
+  tests are always affected by rounding errors). They, quadrics with no real points (imaginary ellipsoid) and
+  numerical failures throw the checked `DegenerateQuadricException`. Eigenvalues are only treated as zero (cylinders
+  and paraboloids) when they are below stem:[10^{-13}] times the largest one, so elongated ellipsoids and
+  hyperboloids with semi-axes ratios up to about stem:[10^{6}] are handled as such. Negative thresholds or a point at infinity throw `IllegalArgumentException`.
 
 The query point is never modified. The results were validated against an independent bisection solver built from
 Eberly's formulas (closest points agree to stem:[3\cdot 10^{-14}]) and a randomized stress check over 60000
