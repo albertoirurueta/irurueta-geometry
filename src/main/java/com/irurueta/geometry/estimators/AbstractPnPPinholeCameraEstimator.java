@@ -55,12 +55,23 @@ abstract class AbstractPnPPinholeCameraEstimator extends PointCorrespondencePinh
     static final int PLANAR_NUM_CONTROL_POINTS = 3;
 
     /**
-     * Factor applied to machine epsilon to obtain the relative rounding noise of the covariance
-     * matrix of the 3D points and of its singular values.
-     * Measured on exactly planar scenes, the smallest singular value never exceeded about 16 times
-     * {@code eps * (sqrt(s0) + scale)^2}, so this factor leaves a margin of about 60.
+     * Factor applied to the convergence tolerance of {@link SingularValueDecomposer}
+     * ({@link SingularValueDecomposer#EPS}) and to the largest singular value of the covariance
+     * matrix of the 3D points to obtain the numerical noise of its smallest singular value.
+     * The decomposer only resolves singular values up to about {@code EPS * s0}: on exactly
+     * planar scenes, at any distance from the origin, the smallest singular value was measured
+     * up to about {@code 1.25 * EPS * s0}, so this factor leaves a margin of about 8.
      */
-    private static final double NOISE_FLOOR_FACTOR = 1e3;
+    private static final double SVD_NOISE_FACTOR = 10.0;
+
+    /**
+     * Factor applied to the squared rounding error of the coordinates of the 3D points,
+     * {@code (eps * scale)^2}, where {@code scale} is their largest absolute coordinate.
+     * Each coordinate carries an absolute rounding error of at most {@code eps * scale / 2}, so
+     * the variance of exactly planar points along the normal of their plane caused by rounding
+     * is below {@code 3 / 4 * (eps * scale)^2}; this factor leaves a wide margin.
+     */
+    private static final double COORDINATE_NOISE_FACTOR = 100.0;
 
     /**
      * Number of inhomogeneous coordinates of 3D points.
@@ -140,9 +151,14 @@ abstract class AbstractPnPPinholeCameraEstimator extends PointCorrespondencePinh
      * Points are considered to be laying in a plane when the smallest singular
      * value of their covariance matrix has a value much smaller than the
      * largest one as many times as this value.
-     * This ratio criterion is combined with a rounding noise floor that scales
-     * with the magnitude of the coordinates, so that points exactly laying in a
-     * plane far from the origin are still detected as planar.
+     * Because the SVD used to compute those singular values only resolves them
+     * up to a relative accuracy of about {@link SingularValueDecomposer#EPS},
+     * points are also considered planar when the smallest singular value is
+     * within that numerical noise floor (plus the rounding noise of the
+     * coordinates). Hence, thresholds larger than about
+     * {@code 1 / (10 * SingularValueDecomposer.EPS)} cannot make planar
+     * detection stricter: use {@link #setPlanarConfigurationAllowed(boolean)}
+     * to always use the general configuration instead.
      */
     private double planarThreshold = INITIAL_PLANAR_THRESHOLD;
 
@@ -247,9 +263,14 @@ abstract class AbstractPnPPinholeCameraEstimator extends PointCorrespondencePinh
      * Points are considered to be laying in a plane when the smallest singular
      * value of their covariance matrix has a value much smaller than the
      * largest one as many times as this value.
-     * This ratio criterion is combined with a rounding noise floor that scales
-     * with the magnitude of the coordinates, so that points exactly laying in a
-     * plane far from the origin are still detected as planar.
+     * Because the SVD used to compute those singular values only resolves them
+     * up to a relative accuracy of about {@link SingularValueDecomposer#EPS},
+     * points are also considered planar when the smallest singular value is
+     * within that numerical noise floor (plus the rounding noise of the
+     * coordinates). Hence, thresholds larger than about
+     * {@code 1 / (10 * SingularValueDecomposer.EPS)} cannot make planar
+     * detection stricter: use {@link #setPlanarConfigurationAllowed(boolean)}
+     * to always use the general configuration instead.
      *
      * @return threshold to determine whether 3D matched points are in a planar
      * configuration.
@@ -264,9 +285,14 @@ abstract class AbstractPnPPinholeCameraEstimator extends PointCorrespondencePinh
      * Points are considered to be laying in a plane when the smallest singular
      * value of their covariance matrix has a value much smaller than the
      * largest one as many times as this value.
-     * This ratio criterion is combined with a rounding noise floor that scales
-     * with the magnitude of the coordinates, so that points exactly laying in a
-     * plane far from the origin are still detected as planar.
+     * Because the SVD used to compute those singular values only resolves them
+     * up to a relative accuracy of about {@link SingularValueDecomposer#EPS},
+     * points are also considered planar when the smallest singular value is
+     * within that numerical noise floor (plus the rounding noise of the
+     * coordinates). Hence, thresholds larger than about
+     * {@code 1 / (10 * SingularValueDecomposer.EPS)} cannot make planar
+     * detection stricter: use {@link #setPlanarConfigurationAllowed(boolean)}
+     * to always use the general configuration instead.
      *
      * @param planarThreshold threshold to determine whether 3D matched points
      *                        are in a planar configuration.
@@ -830,8 +856,8 @@ abstract class AbstractPnPPinholeCameraEstimator extends PointCorrespondencePinh
      * can be used to express any 3D points into.
      * If the smallest singular value is close to zero in comparison to the
      * largest one (according to the planar threshold), or it is not larger
-     * than the rounding noise floor that scales with the magnitude of the
-     * coordinates, then it is assumed that 3D points are in a planar
+     * than the numerical noise floor of the SVD and of the coordinates, then
+     * it is assumed that 3D points are in a planar
      * configuration.
      * If a planar configuration is allowed, then only 3 control points are
      * computed along the plane using the centroid and two points on the
@@ -903,16 +929,17 @@ abstract class AbstractPnPPinholeCameraEstimator extends PointCorrespondencePinh
 
         // planar check
         int numControl;
-        // Even for exactly planar points, rounding makes the smallest singular value non-zero when the
-        // coordinates are large compared with the spread of the points (centroid and deviations are
-        // computed with an absolute error of about eps * scale, and the SVD adds an error of about
-        // eps * s0). Hence the ratio criterion is combined with a noise floor that scales with the
-        // magnitude of the data: eps * (sqrt(s0) + scale)^2.
-        final var spread = Math.sqrt(Math.abs(singularValues[0]));
-        final var noiseFloor = NOISE_FLOOR_FACTOR * Math.ulp(1.0) * (spread + scale) * (spread + scale);
+        // Even for exactly planar points the smallest singular value is not zero: the SVD only converges
+        // up to a tolerance of SingularValueDecomposer.EPS (1e-12) relative to the largest singular
+        // value, which is coarser than the default planar threshold (1e13), and coordinates carry a
+        // rounding error of about eps * scale. Hence the ratio criterion is combined with a noise floor
+        // that is relative to s0 (and translation invariant) plus the negligible coordinate rounding.
+        final var s0 = Math.abs(singularValues[0]);
+        final var coordinateNoise = Math.ulp(1.0) * scale;
+        final var noiseFloor = SVD_NOISE_FACTOR * SingularValueDecomposer.EPS * s0
+                + COORDINATE_NOISE_FACTOR * coordinateNoise * coordinateNoise;
         if (!planarConfigurationAllowed
-                || Math.abs(singularValues[2]) > Math.max(Math.abs(singularValues[0]) / planarThreshold,
-                noiseFloor)) {
+                || Math.abs(singularValues[2]) > Math.max(s0 / planarThreshold, noiseFloor)) {
             // general configuration
             numControl = GENERAL_NUM_CONTROL_POINTS;
             isPlanar = false;

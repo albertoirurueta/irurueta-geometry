@@ -15,6 +15,7 @@
  */
 package com.irurueta.geometry.estimators;
 
+import com.irurueta.algebra.AlgebraException;
 import com.irurueta.geometry.*;
 import com.irurueta.statistics.GaussianRandomizer;
 import com.irurueta.statistics.UniformRandomizer;
@@ -1665,8 +1666,8 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
     @Test
     void testEstimateExactlyPlanarPointsFarFromOriginAreDetectedAsPlanar() throws GeometryException,
             LockedException, NotReadyException {
-        // coordinates between 1e3 and 1e4 with a spread of about 1, so rounding errors would
-        // make the smallest singular value larger than s[0] / planarThreshold
+        // the SVD only resolves the smallest singular value up to about 1e-12 * s[0], which is coarser
+        // than s[0] / planarThreshold, regardless of the distance of the points to the origin
         for (final var shift : new double[]{1e3, 3e3, 1e4}) {
             final var estimator = createPlanarityEstimator(shift, 1.0, 0.0, true);
             estimator.estimate();
@@ -1682,24 +1683,41 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
         small.estimate();
         assertFalse(small.isPlanar());
 
-        // large magnitude: noise floor is larger, so offset must be above it
+        // large magnitude: offset is above the noise floor
         final var large = createPlanarityEstimator(1e3, 1.0, 0.1, true);
         large.estimate();
         assertFalse(large.isPlanar());
     }
 
     @Test
+    void testComputeWorldControlPointsDetectsNonPlanarPointsFarFromOriginAsGeneral() throws GeometryException,
+            LockedException, AlgebraException {
+        // the noise floor must not grow with the distance to the origin: clearly 3D clouds with
+        // georeferenced-like coordinates, and slightly non-planar ones, are still general
+        for (final var shift : new double[]{1e5, 5e5, 1e6}) {
+            final var thick = createPlanarityEstimator(shift, 10.0, 7.0, true);
+            thick.computeWorldControlPointsAndPointConfiguration();
+            assertFalse(thick.isPlanar());
+
+            final var thin = createPlanarityEstimator(shift, 1.0, 1e-3, true);
+            thin.computeWorldControlPointsAndPointConfiguration();
+            assertFalse(thin.isPlanar());
+
+            final var flat = createPlanarityEstimator(shift, 1.0, 0.0, true);
+            flat.computeWorldControlPointsAndPointConfiguration();
+            assertTrue(flat.isPlanar());
+        }
+    }
+
+    @Test
     void testEstimatePlanarPointsAreGeneralWhenPlanarConfigurationIsNotAllowed() throws GeometryException,
-            LockedException, NotReadyException {
+            LockedException, AlgebraException {
         for (final var shift : new double[]{0.0, 1e3}) {
             final var estimator = createPlanarityEstimator(shift, 1.0, 0.0, false);
             assertFalse(estimator.isPlanarConfigurationAllowed());
-            try {
-                estimator.estimate();
-            } catch (final PinholeCameraEstimatorException ignore) {
-                // forcing the general configuration on planar points is a degenerate case that may fail,
-                // only the configuration that was selected matters here
-            }
+            // forcing the general configuration on planar points is a degenerate case for which
+            // estimation may fail, so the configuration step is checked directly
+            estimator.computeWorldControlPointsAndPointConfiguration();
             assertFalse(estimator.isPlanar());
         }
     }
