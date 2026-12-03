@@ -1,0 +1,343 @@
+/*
+ * Copyright (C) 2012 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Random;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class DelaunayTriangulator2DTest {
+
+    private static final double ABSOLUTE_ERROR = 1e-9;
+
+    @Test
+    void testConstructorAndGetMethod() {
+        final var triangulator = new DelaunayTriangulator2D();
+        assertEquals(TriangulatorMethod.DELAUNAY_TRIANGULATOR, triangulator.getMethod());
+    }
+
+    @Test
+    void testThreePoints() throws TriangulatorException {
+        final var points = List.<Point2D>of(
+                new InhomogeneousPoint2D(0.0, 0.0), new InhomogeneousPoint2D(1.0, 0.0),
+                new InhomogeneousPoint2D(0.0, 1.0));
+        final var triangles = new DelaunayTriangulator2D().triangulate(points);
+        assertEquals(1, triangles.size());
+        assertEquals(0.5, Triangle2D.signedArea(triangles.get(0)), ABSOLUTE_ERROR);
+    }
+
+    @Test
+    void testClockwiseInputGivesCounterClockwiseTriangles() throws TriangulatorException {
+        final var points = List.<Point2D>of(
+                new InhomogeneousPoint2D(0.0, 0.0), new InhomogeneousPoint2D(0.0, 1.0),
+                new InhomogeneousPoint2D(1.0, 0.0));
+        final var indices = new ArrayList<int[]>();
+        final var triangles = new DelaunayTriangulator2D().triangulate(points, indices);
+        assertEquals(1, triangles.size());
+        assertTrue(Triangle2D.signedArea(triangles.get(0)) > 0.0);
+        assertEquals(1, indices.size());
+    }
+
+    @Test
+    void testSquare() throws TriangulatorException {
+        final var points = buildRegularPolygon(4, 1.0, 0.3);
+        final var triangles = new DelaunayTriangulator2D().triangulate(points);
+        assertEquals(2, triangles.size());
+        assertEquals(2.0, totalArea(triangles), ABSOLUTE_ERROR);
+        assertDelaunay(points, triangles);
+    }
+
+    @Test
+    void testRegularPolygon() throws TriangulatorException {
+        final var points = buildRegularPolygon(12, 5.0, 0.1);
+        final var triangles = new DelaunayTriangulator2D().triangulate(points);
+        assertEquals(10, triangles.size());
+        assertEquals(hullArea(points), totalArea(triangles), 1e-6);
+        assertDelaunay(points, triangles);
+    }
+
+    @Test
+    void testRandomPointClouds() throws TriangulatorException {
+        final var random = new Random(1234L);
+        for (var iter = 0; iter < 20; iter++) {
+            final var n = 5 + random.nextInt(200);
+            final var points = new ArrayList<Point2D>();
+            for (var i = 0; i < n; i++) {
+                points.add(new InhomogeneousPoint2D(random.nextDouble() * 10.0 - 5.0,
+                        random.nextDouble() * 10.0 - 5.0));
+            }
+            final var indices = new ArrayList<int[]>();
+            final var triangles = new DelaunayTriangulator2D().triangulate(points, indices);
+
+            assertEquals(triangles.size(), indices.size());
+            assertEquals(2 * n - 2 - hullSize(points), triangles.size());
+            assertEquals(hullArea(points), totalArea(triangles), 1e-6);
+            assertDelaunay(points, triangles);
+
+            for (var t = 0; t < triangles.size(); t++) {
+                final var idx = indices.get(t);
+                assertSame(points.get(idx[0]), triangles.get(t).getVertex1());
+                assertSame(points.get(idx[1]), triangles.get(t).getVertex2());
+                assertSame(points.get(idx[2]), triangles.get(t).getVertex3());
+                assertTrue(Triangle2D.signedArea(triangles.get(t)) > 0.0);
+            }
+        }
+    }
+
+    @Test
+    void testIndicesAreClearedAndInputUnmodified() throws TriangulatorException {
+        final var points = buildRegularPolygon(6, 1.0, 0.0);
+        final var copy = new ArrayList<Point2D>();
+        for (final var p : points) {
+            copy.add(new InhomogeneousPoint2D(p.getInhomX(), p.getInhomY()));
+        }
+        final var indices = new ArrayList<int[]>();
+        indices.add(new int[]{9, 9, 9});
+        new DelaunayTriangulator2D().triangulate(points, indices);
+        assertEquals(4, indices.size());
+        for (var i = 0; i < points.size(); i++) {
+            assertEquals(copy.get(i).getInhomX(), points.get(i).getInhomX(), 0.0);
+            assertEquals(copy.get(i).getInhomY(), points.get(i).getInhomY(), 0.0);
+        }
+    }
+
+    @Test
+    void testDuplicatePointInCloud() throws TriangulatorException {
+        final var points = new ArrayList<Point2D>(buildRegularPolygon(5, 1.0, 0.0));
+        points.add(new InhomogeneousPoint2D(points.get(0).getInhomX(), points.get(0).getInhomY()));
+        points.add(new InhomogeneousPoint2D(0.0, 0.0));
+        final var triangles = new DelaunayTriangulator2D().triangulate(points);
+        assertFalse(triangles.isEmpty());
+        assertEquals(hullArea(points), totalArea(triangles), 1e-4);
+    }
+
+    @Test
+    void testPointOnEdge() throws TriangulatorException {
+        final List<Point2D> points = List.of(
+                new InhomogeneousPoint2D(0.0, 0.0), new InhomogeneousPoint2D(2.0, 0.0),
+                new InhomogeneousPoint2D(0.0, 2.0), new InhomogeneousPoint2D(2.0, 2.0),
+                new InhomogeneousPoint2D(1.0, 0.0));
+        final var triangles = new DelaunayTriangulator2D().triangulate(points);
+        assertEquals(4.0, totalArea(triangles), 1e-4);
+    }
+
+    @Test
+    void testInvalidInput() {
+        final var triangulator = new DelaunayTriangulator2D();
+
+        // less than 3 points
+        assertThrows(TriangulatorException.class, () -> triangulator.triangulate(List.of()));
+        assertThrows(TriangulatorException.class, () -> triangulator.triangulate(List.<Point2D>of(
+                new InhomogeneousPoint2D(0.0, 0.0), new InhomogeneousPoint2D(1.0, 1.0))));
+
+        // coincident points
+        assertThrows(TriangulatorException.class, () -> triangulator.triangulate(List.<Point2D>of(
+                new InhomogeneousPoint2D(1.0, 1.0), new InhomogeneousPoint2D(1.0, 1.0),
+                new InhomogeneousPoint2D(1.0, 1.0))));
+
+        // colinear points
+        assertThrows(TriangulatorException.class, () -> triangulator.triangulate(List.<Point2D>of(
+                new InhomogeneousPoint2D(0.0, 0.0), new InhomogeneousPoint2D(1.0, 1.0),
+                new InhomogeneousPoint2D(2.0, 2.0), new InhomogeneousPoint2D(-3.0, -3.0))));
+
+        // non finite
+        assertThrows(TriangulatorException.class, () -> triangulator.triangulate(List.<Point2D>of(
+                new InhomogeneousPoint2D(0.0, 0.0), new InhomogeneousPoint2D(1.0, 0.0),
+                new InhomogeneousPoint2D(Double.NaN, 1.0))));
+        assertThrows(TriangulatorException.class, () -> triangulator.triangulate(List.<Point2D>of(
+                new InhomogeneousPoint2D(0.0, 0.0), new InhomogeneousPoint2D(1.0, 0.0),
+                new InhomogeneousPoint2D(Double.POSITIVE_INFINITY, 1.0))));
+
+        // at infinity
+        assertThrows(TriangulatorException.class, () -> triangulator.triangulate(List.<Point2D>of(
+                new InhomogeneousPoint2D(0.0, 0.0), new InhomogeneousPoint2D(1.0, 0.0),
+                new HomogeneousPoint2D(1.0, 1.0, 0.0))));
+    }
+
+    @Test
+    void testHugeAndTinyScale() throws TriangulatorException {
+        final var random = new Random(99L);
+        for (final var scale : new double[]{1e-6, 1e6}) {
+            final var points = new ArrayList<Point2D>();
+            for (var i = 0; i < 50; i++) {
+                points.add(new InhomogeneousPoint2D(random.nextDouble() * scale, random.nextDouble() * scale));
+            }
+            final var triangles = new DelaunayTriangulator2D().triangulate(points);
+            assertEquals(2 * 50 - 2 - hullSize(points), triangles.size());
+            assertEquals(hullArea(points), totalArea(triangles), 1e-6 * scale * scale);
+        }
+    }
+
+    @Test
+    void testDeterminism() throws TriangulatorException {
+        final var random = new Random(5L);
+        final var points = new ArrayList<Point2D>();
+        for (var i = 0; i < 60; i++) {
+            points.add(new InhomogeneousPoint2D(random.nextDouble(), random.nextDouble()));
+        }
+        final var indices1 = new ArrayList<int[]>();
+        final var indices2 = new ArrayList<int[]>();
+        new DelaunayTriangulator2D().triangulate(points, indices1);
+        new DelaunayTriangulator2D().triangulate(points, indices2);
+        assertEquals(indices1.size(), indices2.size());
+        for (var i = 0; i < indices1.size(); i++) {
+            assertArrayEquals(indices1.get(i), indices2.get(i));
+        }
+    }
+
+    @Test
+    void testConvexPolygon() throws NotEnoughVerticesException, TriangulatorException {
+        final var points = buildRegularPolygon(9, 3.0, 0.2);
+        final var polygon = new Polygon2D(points);
+        final var triangles = new DelaunayTriangulator2D().triangulate(polygon);
+        assertEquals(7, triangles.size());
+        assertEquals(Math.abs(polygon.getArea()), totalArea(triangles), 1e-6);
+        assertDelaunay(points, triangles);
+    }
+
+    @Test
+    void testConcavePolygon() throws NotEnoughVerticesException, TriangulatorException {
+        // L shaped polygon (area 3)
+        final var points = List.<Point2D>of(
+                new InhomogeneousPoint2D(0.0, 0.0), new InhomogeneousPoint2D(2.0, 0.0),
+                new InhomogeneousPoint2D(2.0, 1.0), new InhomogeneousPoint2D(1.0, 1.0),
+                new InhomogeneousPoint2D(1.0, 2.0), new InhomogeneousPoint2D(0.0, 2.0));
+        final var triangles = new DelaunayTriangulator2D().triangulate(new Polygon2D(points));
+        assertEquals(4, triangles.size());
+        assertEquals(3.0, totalArea(triangles), ABSOLUTE_ERROR);
+
+        // the boundary is preserved (delegation to the constrained triangulator): same result
+        final var constrained = new ConstrainedDelaunayTriangulator2D().triangulate(points);
+        assertEquals(constrained.size(), triangles.size());
+        for (var i = 0; i < triangles.size(); i++) {
+            assertEquals(Triangle2D.signedArea(constrained.get(i)), Triangle2D.signedArea(triangles.get(i)),
+                    ABSOLUTE_ERROR);
+        }
+        // every triangle is counter-clockwise and lies inside the L shape (no triangle covers the missing corner)
+        for (final var t : triangles) {
+            assertTrue(Triangle2D.signedArea(t) > 0.0);
+            assertFalse(t.isInside(new InhomogeneousPoint2D(1.5, 1.5)));
+        }
+    }
+
+    @Test
+    void testIsConvex() {
+        assertTrue(DelaunayTriangulator2D.isConvex(buildRegularPolygon(5, 1.0, 0.0)));
+
+        final var reversed = new ArrayList<>(buildRegularPolygon(5, 1.0, 0.0));
+        java.util.Collections.reverse(reversed);
+        assertTrue(DelaunayTriangulator2D.isConvex(reversed));
+
+        // less than 3 vertices
+        assertFalse(DelaunayTriangulator2D.isConvex(List.of(new InhomogeneousPoint2D(0.0, 0.0))));
+
+        // concave
+        assertFalse(DelaunayTriangulator2D.isConvex(List.<Point2D>of(
+                new InhomogeneousPoint2D(0.0, 0.0), new InhomogeneousPoint2D(2.0, 0.0),
+                new InhomogeneousPoint2D(2.0, 2.0), new InhomogeneousPoint2D(1.0, 0.5),
+                new InhomogeneousPoint2D(0.0, 2.0))));
+
+        // colinear consecutive vertices
+        assertFalse(DelaunayTriangulator2D.isConvex(List.<Point2D>of(
+                new InhomogeneousPoint2D(0.0, 0.0), new InhomogeneousPoint2D(1.0, 0.0),
+                new InhomogeneousPoint2D(2.0, 0.0), new InhomogeneousPoint2D(1.0, 1.0))));
+
+        // star shaped (pentagram) polygon: all corners turn to the same side but winds twice
+        final var star = new ArrayList<Point2D>();
+        for (var i = 0; i < 5; i++) {
+            final var angle = 2.0 * Math.PI * 2.0 * i / 5.0;
+            star.add(new InhomogeneousPoint2D(Math.cos(angle), Math.sin(angle)));
+        }
+        assertFalse(DelaunayTriangulator2D.isConvex(star));
+    }
+
+    private static List<Point2D> buildRegularPolygon(final int sides, final double radius, final double phase) {
+        final var result = new ArrayList<Point2D>();
+        for (var i = 0; i < sides; i++) {
+            final var angle = phase + 2.0 * Math.PI * i / sides;
+            result.add(new InhomogeneousPoint2D(radius * Math.cos(angle), radius * Math.sin(angle)));
+        }
+        return result;
+    }
+
+    private static double totalArea(final List<Triangle2D> triangles) {
+        var area = 0.0;
+        for (final var triangle : triangles) {
+            area += Triangle2D.area(triangle);
+        }
+        return area;
+    }
+
+    private static void assertDelaunay(final List<Point2D> points, final List<Triangle2D> triangles) {
+        for (final var triangle : triangles) {
+            final var a = triangle.getVertex1();
+            final var b = triangle.getVertex2();
+            final var c = triangle.getVertex3();
+            for (final var p : points) {
+                if (p == a || p == b || p == c) {
+                    continue;
+                }
+                final var det = DelaunayEngine.inCircle(a.getInhomX(), a.getInhomY(), b.getInhomX(),
+                        b.getInhomY(), c.getInhomX(), c.getInhomY(), p.getInhomX(), p.getInhomY());
+                assertTrue(det <= 1e-6, "point inside circumcircle, det = " + det);
+            }
+        }
+    }
+
+    private static List<Point2D> hull(final List<Point2D> points) {
+        final var sorted = new ArrayList<>(points);
+        sorted.sort(Comparator.<Point2D>comparingDouble(Point2D::getInhomX).thenComparingDouble(Point2D::getInhomY));
+        final var result = new ArrayList<Point2D>();
+        for (var pass = 0; pass < 2; pass++) {
+            final var start = result.size();
+            for (final var p : sorted) {
+                while (result.size() >= start + 2 && cross(result.get(result.size() - 2),
+                        result.get(result.size() - 1), p) <= 0.0) {
+                    result.remove(result.size() - 1);
+                }
+                result.add(p);
+            }
+            result.remove(result.size() - 1);
+            java.util.Collections.reverse(sorted);
+        }
+        return result;
+    }
+
+    private static double cross(final Point2D o, final Point2D a, final Point2D b) {
+        return (a.getInhomX() - o.getInhomX()) * (b.getInhomY() - o.getInhomY())
+                - (a.getInhomY() - o.getInhomY()) * (b.getInhomX() - o.getInhomX());
+    }
+
+    private static int hullSize(final List<Point2D> points) {
+        return hull(points).size();
+    }
+
+    private static double hullArea(final List<Point2D> points) {
+        final var hull = hull(points);
+        var area = 0.0;
+        for (var i = 0; i < hull.size(); i++) {
+            final var p = hull.get(i);
+            final var q = hull.get((i + 1) % hull.size());
+            area += p.getInhomX() * q.getInhomY() - q.getInhomX() * p.getInhomY();
+        }
+        return Math.abs(area) / 2.0;
+    }
+}

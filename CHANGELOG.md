@@ -21,6 +21,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   the shortest distance from a 3D point to the quadric (`getShortestDistance`), for ellipsoids, spheres,
   paraboloids, hyperboloids of one and two sheets and cylinders. Added `DegenerateQuadricException`, thrown for
   degenerate quadrics or quadrics without real points (#42).
+- Added Delaunay triangulation: `TriangulatorMethod.DELAUNAY_TRIANGULATOR` and
+  `TriangulatorMethod.CONSTRAINED_DELAUNAY_TRIANGULATOR`, implemented in 2D and 3D by `DelaunayTriangulator2D`/`3D`
+  and `ConstrainedDelaunayTriangulator2D`/`3D`, and supported by `Triangulator2D`/`3D.create` and
+  `Polygon2D`/`3D.setTriangulatorMethod` (#43).
 
 ### Changed
 

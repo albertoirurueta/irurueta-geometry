@@ -96,13 +96,19 @@ public abstract class Triangulator2D {
 
     /**
      * Instantiates a triangulator for 2D polygons using provided method.
+     * Supported methods are {@link TriangulatorMethod#VAN_GOGH_TRIANGULATOR} (ear clipping),
+     * {@link TriangulatorMethod#DELAUNAY_TRIANGULATOR} (Delaunay triangulation) and
+     * {@link TriangulatorMethod#CONSTRAINED_DELAUNAY_TRIANGULATOR} (boundary preserving near-Delaunay
+     * triangulation). Any other (future) value falls back to the Van Gogh method.
      *
      * @param method A triangulator method.
      * @return A triangulator for 2D polygons.
      */
     public static Triangulator2D create(final TriangulatorMethod method) {
-        //noinspection SwitchStatementWithTooFewBranches
         return switch (method) {
+            case DELAUNAY_TRIANGULATOR -> new DelaunayTriangulator2D();
+            case CONSTRAINED_DELAUNAY_TRIANGULATOR -> new ConstrainedDelaunayTriangulator2D();
+            case VAN_GOGH_TRIANGULATOR -> new VanGoghTriangulator2D();
             default -> new VanGoghTriangulator2D();
         };
     }

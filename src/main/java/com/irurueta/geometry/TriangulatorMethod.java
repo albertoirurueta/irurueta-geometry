@@ -22,7 +22,18 @@ public enum TriangulatorMethod {
     /**
      * Trangulator using Vang Gogh (aka ear cutting) algorithm.
      */
-    VAN_GOGH_TRIANGULATOR
+    VAN_GOGH_TRIANGULATOR,
 
-    // A Delaunay triangulator is not supported yet (GitHub issue #43).
+    /**
+     * Triangulator using a pure Delaunay triangulation of a point set (Numerical Recipes algorithm). The result
+     * is the triangulation of the convex hull of the points, so polygon boundaries are only preserved for
+     * convex polygons.
+     */
+    DELAUNAY_TRIANGULATOR,
+
+    /**
+     * Triangulator that preserves the boundary of any simple polygon (concave ones included) and produces a
+     * near-Delaunay triangulation by flipping interior diagonals of an ear clipping triangulation.
+     */
+    CONSTRAINED_DELAUNAY_TRIANGULATOR
 }

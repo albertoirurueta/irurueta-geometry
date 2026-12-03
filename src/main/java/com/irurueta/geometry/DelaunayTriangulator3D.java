@@ -1,0 +1,87 @@
+/*
+ * Copyright (C) 2012 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry;
+
+import java.util.List;
+
+/**
+ * Triangulator of 3D vertices using a Delaunay triangulation. The list overloads treat the vertices as a point
+ * set (Delaunay triangulation of their convex hull, see {@link DelaunayTriangulator2D}), whereas the
+ * {@link #triangulate(Polygon3D)} overload preserves the polygon boundary: a polygon whose projection is convex
+ * uses the pure algorithm and a non-convex one uses the boundary preserving constrained algorithm.
+ * <p>
+ * Vertices (planar or not) are projected onto the plane orthogonal to their Newell normal (see Newell method as
+ * described in the OpenFlipper {@code Triangulator} documentation), the 2D triangulator is executed and the
+ * resulting triangles are mapped back to the original 3D vertices, so every output triangle uses original
+ * vertices. Strongly non-planar polygons may yield overlapping or inverted projections. The Newell normal is
+ * computed from the vertices order, hence vertices should be provided in a meaningful (boundary) order.
+ * Instances of this class are not thread-safe: they are meant to be configured and executed from a single thread
+ * for performance reasons.
+ */
+public class DelaunayTriangulator3D extends Triangulator3D {
+
+    /**
+     * Returns triangulator method.
+     *
+     * @return Triangulator method.
+     */
+    @Override
+    public TriangulatorMethod getMethod() {
+        return TriangulatorMethod.DELAUNAY_TRIANGULATOR;
+    }
+
+    /**
+     * Triangulates provided polygon by dividing it into a set of triangles.
+     *
+     * @param polygon Polygon to be triangulated.
+     * @return List of triangles forming the polygon that has been triangulated.
+     * @throws TriangulatorException Raised if triangulation cannot be done.
+     *                               Usually this indicates numerical instability or polygon degeneracy.
+     */
+    @Override
+    public List<Triangle3D> triangulate(final Polygon3D polygon) throws TriangulatorException {
+        return ProjectedTriangulation.triangulatePolygon(polygon.getVertices(), null);
+    }
+
+    /**
+     * Triangulates a set of vertices.
+     *
+     * @param vertices List of 3D points.
+     * @return List of triangles using the original vertices.
+     * @throws TriangulatorException Raised if triangulation cannot be done (less than {@link #MIN_VERTICES}
+     *                               vertices or degenerate vertices).
+     */
+    @Override
+    public List<Triangle3D> triangulate(final List<Point3D> vertices) throws TriangulatorException {
+        return triangulate(vertices, null);
+    }
+
+    /**
+     * Triangulates a set of vertices.
+     *
+     * @param vertices List of 3D points.
+     * @param indices  List where indices of original vertices of each triangle will be stored (cleared first).
+     *                 If null, indices won't be stored.
+     * @return List of triangles using the original vertices.
+     * @throws TriangulatorException Raised if triangulation cannot be done (less than {@link #MIN_VERTICES}
+     *                               vertices or degenerate vertices).
+     */
+    @Override
+    public List<Triangle3D> triangulate(final List<Point3D> vertices, final List<int[]> indices)
+            throws TriangulatorException {
+        return ProjectedTriangulation.triangulate(new DelaunayTriangulator2D(), vertices, indices);
+    }
+}

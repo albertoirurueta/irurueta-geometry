@@ -105,6 +105,37 @@ class Polygon2DTest {
     }
 
     @Test
+    void testTriangulatorMethodsConsistentWithVanGogh() throws NotEnoughVerticesException, TriangulatorException {
+        final var randomizer = new UniformRandomizer();
+        final var sides = randomizer.nextInt(MIN_SIDES, MAX_SIDES);
+        final var radius = randomizer.nextDouble(MIN_RADIUS, MAX_RADIUS);
+
+        final var vertices = buildPolygonVertices(sides, radius);
+        final var reference = new Polygon2D(vertices);
+        reference.setTriangulatorMethod(TriangulatorMethod.VAN_GOGH_TRIANGULATOR);
+        final var referenceTriangles = reference.getTriangles();
+        final var referenceArea = reference.getArea();
+        final var inside = reference.getTriangles().get(0).getCenter();
+
+        for (final var method : new TriangulatorMethod[]{TriangulatorMethod.DELAUNAY_TRIANGULATOR,
+                TriangulatorMethod.CONSTRAINED_DELAUNAY_TRIANGULATOR}) {
+            final var polygon = new Polygon2D(vertices);
+            polygon.setTriangulatorMethod(method);
+            assertEquals(method, polygon.getTriangulatorMethod());
+
+            final var triangles = polygon.getTriangles();
+            assertEquals(referenceTriangles.size(), triangles.size());
+
+            var area = 0.0;
+            for (final var triangle : triangles) {
+                area += triangle.getArea();
+            }
+            assertEquals(referenceArea, area, ABSOLUTE_ERROR * Math.max(1.0, referenceArea));
+            assertEquals(reference.isInside(inside), polygon.isInside(inside));
+        }
+    }
+
+    @Test
     void testGetSetVertices1() throws NotEnoughVerticesException {
         final var randomizer = new UniformRandomizer();
         var sides = randomizer.nextInt(MIN_SIDES, MAX_SIDES);
