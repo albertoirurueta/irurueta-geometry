@@ -21,6 +21,7 @@ import com.irurueta.statistics.UniformRandomizer;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -53,6 +54,9 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
     private static final double ERROR_STD = 1e-5;
 
     private static final double PLANE_SLANT_DEGREES = 45.0;
+
+    private static final long PLANARITY_SEED = 7L;
+    private static final int PLANARITY_POINTS = 30;
 
     private int estimateStart;
     private int estimateEnd;
@@ -1658,6 +1662,48 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
         checkIsLocked((UPnPPointCorrespondencePinholeCameraEstimator) estimator);
     }
 
+    @Test
+    void testEstimateExactlyPlanarPointsFarFromOriginAreDetectedAsPlanar() throws GeometryException,
+            LockedException, NotReadyException {
+        // coordinates between 1e3 and 1e4 with a spread of about 1, so rounding errors would
+        // make the smallest singular value larger than s[0] / planarThreshold
+        for (final var shift : new double[]{1e3, 3e3, 1e4}) {
+            final var estimator = createPlanarityEstimator(shift, 1.0, 0.0, true);
+            estimator.estimate();
+            assertTrue(estimator.isPlanar());
+        }
+    }
+
+    @Test
+    void testEstimateNonPlanarPointsAreDetectedAsGeneral() throws GeometryException, LockedException,
+            NotReadyException {
+        // small magnitude: out of plane offset (1e-3 relative to the spread) is above the noise floor
+        final var small = createPlanarityEstimator(0.0, 1.0, 1e-3, true);
+        small.estimate();
+        assertFalse(small.isPlanar());
+
+        // large magnitude: noise floor is larger, so offset must be above it
+        final var large = createPlanarityEstimator(1e3, 1.0, 0.1, true);
+        large.estimate();
+        assertFalse(large.isPlanar());
+    }
+
+    @Test
+    void testEstimatePlanarPointsAreGeneralWhenPlanarConfigurationIsNotAllowed() throws GeometryException,
+            LockedException, NotReadyException {
+        for (final var shift : new double[]{0.0, 1e3}) {
+            final var estimator = createPlanarityEstimator(shift, 1.0, 0.0, false);
+            assertFalse(estimator.isPlanarConfigurationAllowed());
+            try {
+                estimator.estimate();
+            } catch (final PinholeCameraEstimatorException ignore) {
+                // forcing the general configuration on planar points is a degenerate case that may fail,
+                // only the configuration that was selected matters here
+            }
+            assertFalse(estimator.isPlanar());
+        }
+    }
+
     private void reset() {
         estimateStart = estimateEnd = estimationProgressChange = 0;
     }
@@ -1691,5 +1737,28 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
         assertThrows(LockedException.class, () -> estimator.setMinMaxSuggestionWeight(1.0, 1.0));
         assertThrows(LockedException.class, () -> estimator.setSuggestionWeightStep(0.2));
         assertTrue(estimator.isLocked());
+    }
+
+    private static UPnPPointCorrespondencePinholeCameraEstimator createPlanarityEstimator(
+            final double shift, final double spread, final double outOfPlane, final boolean planarAllowed)
+            throws LockedException, GeometryException {
+        final var randomizer = new UniformRandomizer(new Random(PLANARITY_SEED));
+        final var intrinsic = new PinholeCameraIntrinsicParameters(120.0, 120.0, 95.0, 95.0, 0.0);
+        final var camera = new PinholeCamera(intrinsic, new Quaternion(), new InhomogeneousPoint3D(0.0, 0.0, 0.0));
+
+        final var points3D = new ArrayList<Point3D>();
+        for (var i = 0; i < PLANARITY_POINTS; i++) {
+            final var x = shift + randomizer.nextDouble(-spread, spread);
+            final var y = 0.7 * shift + randomizer.nextDouble(-spread, spread);
+            // tilted plane in front of the camera, plus an optional out of plane offset
+            final var z = 10.0 + shift + 0.3 * x + 0.2 * y
+                    + (outOfPlane != 0.0 ? randomizer.nextDouble(-outOfPlane, outOfPlane) : 0.0);
+            points3D.add(new InhomogeneousPoint3D(x, y, z));
+        }
+        final var points2D = camera.project(points3D);
+
+        final var estimator = new UPnPPointCorrespondencePinholeCameraEstimator(points3D, points2D);
+        estimator.setPlanarConfigurationAllowed(planarAllowed);
+        return estimator;
     }
 }

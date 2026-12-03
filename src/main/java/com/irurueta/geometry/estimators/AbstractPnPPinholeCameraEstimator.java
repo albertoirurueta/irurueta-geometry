@@ -55,6 +55,14 @@ abstract class AbstractPnPPinholeCameraEstimator extends PointCorrespondencePinh
     static final int PLANAR_NUM_CONTROL_POINTS = 3;
 
     /**
+     * Factor applied to machine epsilon to obtain the relative rounding noise of the covariance
+     * matrix of the 3D points and of its singular values.
+     * Measured on exactly planar scenes, the smallest singular value never exceeded about 16 times
+     * {@code eps * (sqrt(s0) + scale)^2}, so this factor leaves a margin of about 60.
+     */
+    private static final double NOISE_FLOOR_FACTOR = 1e3;
+
+    /**
      * Number of inhomogeneous coordinates of 3D points.
      */
     private static final int INHOM_COORDS = 3;
@@ -132,6 +140,9 @@ abstract class AbstractPnPPinholeCameraEstimator extends PointCorrespondencePinh
      * Points are considered to be laying in a plane when the smallest singular
      * value of their covariance matrix has a value much smaller than the
      * largest one as many times as this value.
+     * This ratio criterion is combined with a rounding noise floor that scales
+     * with the magnitude of the coordinates, so that points exactly laying in a
+     * plane far from the origin are still detected as planar.
      */
     private double planarThreshold = INITIAL_PLANAR_THRESHOLD;
 
@@ -236,6 +247,9 @@ abstract class AbstractPnPPinholeCameraEstimator extends PointCorrespondencePinh
      * Points are considered to be laying in a plane when the smallest singular
      * value of their covariance matrix has a value much smaller than the
      * largest one as many times as this value.
+     * This ratio criterion is combined with a rounding noise floor that scales
+     * with the magnitude of the coordinates, so that points exactly laying in a
+     * plane far from the origin are still detected as planar.
      *
      * @return threshold to determine whether 3D matched points are in a planar
      * configuration.
@@ -250,6 +264,9 @@ abstract class AbstractPnPPinholeCameraEstimator extends PointCorrespondencePinh
      * Points are considered to be laying in a plane when the smallest singular
      * value of their covariance matrix has a value much smaller than the
      * largest one as many times as this value.
+     * This ratio criterion is combined with a rounding noise floor that scales
+     * with the magnitude of the coordinates, so that points exactly laying in a
+     * plane far from the origin are still detected as planar.
      *
      * @param planarThreshold threshold to determine whether 3D matched points
      *                        are in a planar configuration.
@@ -812,7 +829,9 @@ abstract class AbstractPnPPinholeCameraEstimator extends PointCorrespondencePinh
      * and points along the principal axes so that they form a basis that
      * can be used to express any 3D points into.
      * If the smallest singular value is close to zero in comparison to the
-     * largest one, then it is assumed that 3D points are in a planar
+     * largest one (according to the planar threshold), or it is not larger
+     * than the rounding noise floor that scales with the magnitude of the
+     * coordinates, then it is assumed that 3D points are in a planar
      * configuration.
      * If a planar configuration is allowed, then only 3 control points are
      * computed along the plane using the centroid and two points on the
@@ -838,7 +857,11 @@ abstract class AbstractPnPPinholeCameraEstimator extends PointCorrespondencePinh
         double dy;
         double dz;
         final var n = points3D.size();
+        var scale = Math.max(Math.abs(centroid.getInhomX()),
+                Math.max(Math.abs(centroid.getInhomY()), Math.abs(centroid.getInhomZ())));
         for (final var point : points3D) {
+            scale = Math.max(scale, Math.max(Math.abs(point.getInhomX()),
+                    Math.max(Math.abs(point.getInhomY()), Math.abs(point.getInhomZ()))));
             dx = point.getInhomX() - centroid.getInhomX();
             dy = point.getInhomY() - centroid.getInhomY();
             dz = point.getInhomZ() - centroid.getInhomZ();
@@ -880,8 +903,16 @@ abstract class AbstractPnPPinholeCameraEstimator extends PointCorrespondencePinh
 
         // planar check
         int numControl;
+        // Even for exactly planar points, rounding makes the smallest singular value non-zero when the
+        // coordinates are large compared with the spread of the points (centroid and deviations are
+        // computed with an absolute error of about eps * scale, and the SVD adds an error of about
+        // eps * s0). Hence the ratio criterion is combined with a noise floor that scales with the
+        // magnitude of the data: eps * (sqrt(s0) + scale)^2.
+        final var spread = Math.sqrt(Math.abs(singularValues[0]));
+        final var noiseFloor = NOISE_FLOOR_FACTOR * Math.ulp(1.0) * (spread + scale) * (spread + scale);
         if (!planarConfigurationAllowed
-                || Math.abs(singularValues[0]) < Math.abs(singularValues[2]) * planarThreshold) {
+                || Math.abs(singularValues[2]) > Math.max(Math.abs(singularValues[0]) / planarThreshold,
+                noiseFloor)) {
             // general configuration
             numControl = GENERAL_NUM_CONTROL_POINTS;
             isPlanar = false;

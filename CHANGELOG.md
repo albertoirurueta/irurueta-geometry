@@ -45,6 +45,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Fixed `UPnPPointCorrespondencePinholeCameraEstimator` reusing a stale vector for its last candidate solution.
 - Made `PinholeCameraTest` no longer project a back-projected (degenerate) quadric, which failed intermittently with
   `SingularMatrixException` (#34).
+- EPnP and UPnP pinhole camera estimators now detect points lying exactly on a plane as planar even when their
+  coordinates are large compared with their spread: the planar-threshold ratio test is combined with a rounding
+  noise floor that scales with the magnitude of the data, instead of misclassifying the scene as general and
+  failing or returning a wrong camera (#53).
 
 ## [1.6.2] - 2026-11-24
 

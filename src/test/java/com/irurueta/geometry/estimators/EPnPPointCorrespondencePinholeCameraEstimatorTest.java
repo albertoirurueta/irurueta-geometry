@@ -55,6 +55,9 @@ class EPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
     private static final int PLANAR_REGRESSION_POINTS = 20;
     private static final double PLANAR_REGRESSION_CENTER_ERROR = 1e-3;
 
+    private static final long PLANARITY_SEED = 7L;
+    private static final int PLANARITY_POINTS = 30;
+
     private int estimateStart;
     private int estimateEnd;
     private int estimationProgressChange;
@@ -1297,16 +1300,8 @@ class EPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
             final var points2D = camera.project(points3D);
 
             final var estimator = new EPnPPointCorrespondencePinholeCameraEstimator(intrinsic, points3D, points2D);
-            final PinholeCamera estimatedCamera;
-            try {
-                estimatedCamera = estimator.estimate();
-            } catch (final PinholeCameraEstimatorException e) {
-                continue;
-            }
-            if (!estimator.isPlanar()) {
-                // planar detection is affected by rounding errors for some scenes
-                continue;
-            }
+            final var estimatedCamera = estimator.estimate();
+            assertTrue(estimator.isPlanar());
             numPlanar++;
 
             // the mirrored pose would be 2 * depth away from the true center
@@ -1316,18 +1311,45 @@ class EPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
                 assertTrue(estimatedCamera.isPointInFrontOfCamera(point));
             }
         }
-        // most scenes are detected as planar, so the check above is meaningful
-        assertTrue(numPlanar >= PLANAR_REGRESSION_TIMES / 2);
+        // all scenes are exactly planar and must be detected as such
+        assertEquals(PLANAR_REGRESSION_TIMES, numPlanar);
     }
 
-    private static void cross(final double[] a, final double[] b, final double[] result) {
-        result[0] = a[1] * b[2] - a[2] * b[1];
-        result[1] = a[2] * b[0] - a[0] * b[2];
-        result[2] = a[0] * b[1] - a[1] * b[0];
-        final var norm = Math.sqrt(result[0] * result[0] + result[1] * result[1] + result[2] * result[2]);
-        result[0] /= norm;
-        result[1] /= norm;
-        result[2] /= norm;
+    @Test
+    void testEstimateExactlyPlanarPointsFarFromOriginAreDetectedAsPlanar() throws GeometryException,
+            LockedException, NotReadyException {
+        // coordinates between 1e3 and 1e4 with a spread of about 1, so rounding errors would
+        // make the smallest singular value larger than s[0] / planarThreshold
+        for (final var shift : new double[]{1e3, 3e3, 1e4}) {
+            final var estimator = createPlanarityEstimator(shift, 1.0, 0.0, true);
+            estimator.estimate();
+            assertTrue(estimator.isPlanar());
+        }
+    }
+
+    @Test
+    void testEstimateNonPlanarPointsAreDetectedAsGeneral() throws GeometryException, LockedException,
+            NotReadyException {
+        // small magnitude: out of plane offset (1e-3 relative to the spread) is above the noise floor
+        final var small = createPlanarityEstimator(0.0, 1.0, 1e-3, true);
+        small.estimate();
+        assertFalse(small.isPlanar());
+
+        // large magnitude: noise floor is larger, so offset must be above it
+        final var large = createPlanarityEstimator(1e3, 1.0, 0.1, true);
+        large.estimate();
+        assertFalse(large.isPlanar());
+    }
+
+    @Test
+    void testEstimatePlanarPointsAreGeneralWhenPlanarConfigurationIsNotAllowed() throws GeometryException,
+            LockedException, NotReadyException {
+        for (final var shift : new double[]{0.0, 1e3}) {
+            final var estimator = createPlanarityEstimator(shift, 1.0, 0.0, false);
+            assertFalse(estimator.isPlanarConfigurationAllowed());
+            estimator.estimate();
+            assertFalse(estimator.isPlanar());
+        }
     }
 
     @Test
@@ -1907,5 +1929,38 @@ class EPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
         assertThrows(LockedException.class, () -> estimator.setMinMaxSuggestionWeight(1.0, 1.0));
         assertThrows(LockedException.class, () -> estimator.setSuggestionWeightStep(0.2));
         assertTrue(estimator.isLocked());
+    }
+
+    private static EPnPPointCorrespondencePinholeCameraEstimator createPlanarityEstimator(
+            final double shift, final double spread, final double outOfPlane, final boolean planarAllowed)
+            throws LockedException, GeometryException {
+        final var randomizer = new UniformRandomizer(new Random(PLANARITY_SEED));
+        final var intrinsic = new PinholeCameraIntrinsicParameters(120.0, 120.0, 95.0, 95.0, 0.0);
+        final var camera = new PinholeCamera(intrinsic, new Quaternion(), new InhomogeneousPoint3D(0.0, 0.0, 0.0));
+
+        final var points3D = new ArrayList<Point3D>();
+        for (var i = 0; i < PLANARITY_POINTS; i++) {
+            final var x = shift + randomizer.nextDouble(-spread, spread);
+            final var y = 0.7 * shift + randomizer.nextDouble(-spread, spread);
+            // tilted plane in front of the camera, plus an optional out of plane offset
+            final var z = 10.0 + shift + 0.3 * x + 0.2 * y
+                    + (outOfPlane != 0.0 ? randomizer.nextDouble(-outOfPlane, outOfPlane) : 0.0);
+            points3D.add(new InhomogeneousPoint3D(x, y, z));
+        }
+        final var points2D = camera.project(points3D);
+
+        final var estimator = new EPnPPointCorrespondencePinholeCameraEstimator(intrinsic, points3D, points2D);
+        estimator.setPlanarConfigurationAllowed(planarAllowed);
+        return estimator;
+    }
+
+    private static void cross(final double[] a, final double[] b, final double[] result) {
+        result[0] = a[1] * b[2] - a[2] * b[1];
+        result[1] = a[2] * b[0] - a[0] * b[2];
+        result[2] = a[0] * b[1] - a[1] * b[0];
+        final var norm = Math.sqrt(result[0] * result[0] + result[1] * result[1] + result[2] * result[2]);
+        result[0] /= norm;
+        result[1] /= norm;
+        result[2] /= norm;
     }
 }
