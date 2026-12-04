@@ -1,0 +1,726 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PointCorrespondenceAffineTransformation2DRobustEstimator.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.estimators</a> &gt; <span class="el_source">PointCorrespondenceAffineTransformation2DRobustEstimator.java</span></div><h1>PointCorrespondenceAffineTransformation2DRobustEstimator.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2015 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.estimators;
+
+import com.irurueta.geometry.AffineTransformation2D;
+import com.irurueta.geometry.CoincidentPointsException;
+import com.irurueta.geometry.CoordinatesType;
+import com.irurueta.geometry.Point2D;
+import com.irurueta.geometry.refiners.PointCorrespondenceAffineTransformation2DRefiner;
+import com.irurueta.geometry.refiners.RefinerException;
+import com.irurueta.numerical.robust.MSACRobustEstimatorListener;
+import com.irurueta.numerical.robust.PROMedSRobustEstimatorListener;
+import com.irurueta.numerical.robust.RobustEstimator;
+import com.irurueta.numerical.robust.RobustEstimatorMethod;
+
+import java.util.List;
+
+/**
+ * This is an abstract class for algorithms to robustly find the best affine
+ * 2D transformation for collections of matching 2D points.
+ * Implementations of this class should be able to detect and discard outliers
+ * in order to find the best solution.
+ */
+public abstract class PointCorrespondenceAffineTransformation2DRobustEstimator
+        extends AffineTransformation2DRobustEstimator {
+
+    /**
+     * Default robust estimator method when none is provided.
+     */
+<span class="fc" id="L43">    public static final RobustEstimatorMethod DEFAULT_ROBUST_METHOD = RobustEstimatorMethod.PROMEDS;</span>
+
+    /**
+     * List of points to be used to estimate an affine 2D transformation.
+     * Each point in the list of input points must be matched with the
+     * corresponding point in the list of output points located at the same
+     * position. Hence, both input points and output points must have the same
+     * size, and their size must be greater or equal than MINIMUM_SIZE.
+     */
+    protected List&lt;Point2D&gt; inputPoints;
+
+    /**
+     * List of points to be used to estimate an affine 2D transformation.
+     * Each point in the list of output points must be matched with the
+     * corresponding point in the list of input points located at the same
+     * position. Hence, both input points and output points must have the same
+     * size, and their size must be greater or equal than MINIMUM_SIZE.
+     */
+    protected List&lt;Point2D&gt; outputPoints;
+
+    /**
+     * Constructor.
+     */
+    protected PointCorrespondenceAffineTransformation2DRobustEstimator() {
+<span class="fc" id="L67">        super();</span>
+<span class="fc" id="L68">    }</span>
+
+    /**
+     * Constructor with lists of points to be used to estimate an affine 2D
+     * transformation.
+     * Points in the list located at the same position are considered to be
+     * matched. Hence, both lists must have the same size, and their size must
+     * be greater or equal than MINIMUM_SIZE.
+     *
+     * @param inputPoints  list of input points to be used to estimate an
+     *                     affine 2D transformation.
+     * @param outputPoints list of output points to be used to estimate an
+     *                     affine 2D transformation.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    protected PointCorrespondenceAffineTransformation2DRobustEstimator(
+            final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints) {
+<span class="fc" id="L86">        super();</span>
+<span class="fc" id="L87">        internalSetPoints(inputPoints, outputPoints);</span>
+<span class="fc" id="L88">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     */
+    protected PointCorrespondenceAffineTransformation2DRobustEstimator(
+            final AffineTransformation2DRobustEstimatorListener listener) {
+<span class="fc" id="L98">        super(listener);</span>
+<span class="fc" id="L99">    }</span>
+
+    /**
+     * Constructor with listener and lists of points to be used to estimate an
+     * affine 2D transformation.
+     * Points in the list located at the same position are considered to be
+     * matched. Hence, both lists must have the same size, and their size must
+     * be greater or equal than MINIMUM_SIZE.
+     *
+     * @param listener     listener to be notified of events such as when estimation
+     *                     starts, ends or its progress significantly changes.
+     * @param inputPoints  list of input points to be used to estimate an
+     *                     affine 2D transformation.
+     * @param outputPoints list of output points to be used to estimate an
+     *                     affine 2D transformation.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    protected PointCorrespondenceAffineTransformation2DRobustEstimator(
+            final AffineTransformation2DRobustEstimatorListener listener,
+            final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints) {
+<span class="fc" id="L120">        super(listener);</span>
+<span class="fc" id="L121">        internalSetPoints(inputPoints, outputPoints);</span>
+<span class="fc" id="L122">    }</span>
+
+    /**
+     * Returns list of input points to be used to estimate an affine 2D
+     * transformation.
+     * Each point in the list of input points must be matched with the
+     * corresponding point in the list of output points located at the same
+     * position. Hence, both input points and output points must have the same
+     * size, and their size must be greater or equal than MINIMUM_SIZE.
+     *
+     * @return list of input points to be used to estimate an affine 2D
+     * transformation.
+     */
+    public List&lt;Point2D&gt; getInputPoints() {
+<span class="fc" id="L136">        return inputPoints;</span>
+    }
+
+    /**
+     * Returns list of output points to be used to estimate an affine 2D
+     * transformation.
+     * Each point in the list of output points must be matched with the
+     * corresponding point in the list of input points located at the same
+     * position. Hence, both input points and output points must have the same
+     * size, and their size must be greater or equal than MINIMUM_SIZE.
+     *
+     * @return list of output points to be used to estimate an affine 2D
+     * transformation.
+     */
+    public List&lt;Point2D&gt; getOutputPoints() {
+<span class="fc" id="L151">        return outputPoints;</span>
+    }
+
+    /**
+     * Sets lists of points to be used to estimate an affine 2D transformation.
+     * Points in the list located at the same position are considered to be
+     * matched. Hence, both lists must have the same size, and their size must
+     * be greater or equal than MINIMUM_SIZE.
+     *
+     * @param inputPoints  list of input points to be used to estimate an
+     *                     affine 2D transformation.
+     * @param outputPoints list of output points to be used to estimate an
+     *                     affine 2D transformation.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     * @throws LockedException          if estimator is locked because a computation is
+     *                                  already in progress.
+     */
+    public final void setPoints(final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints)
+            throws LockedException {
+<span class="fc bfc" id="L171" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L172">            throw new LockedException();</span>
+        }
+<span class="fc" id="L174">        internalSetPoints(inputPoints, outputPoints);</span>
+<span class="fc" id="L175">    }</span>
+
+    /**
+     * Indicates if estimator is ready to start the affine 2D transformation
+     * estimation.
+     * This is true when input data (i.e. lists of matched points) are provided
+     * and a minimum of MINIMUM_SIZE points are available.
+     *
+     * @return true if estimator is ready, false otherwise.
+     */
+    public boolean isReady() {
+<span class="pc bpc" id="L186" title="2 of 6 branches missed.">        return inputPoints != null &amp;&amp; outputPoints != null &amp;&amp; inputPoints.size() == outputPoints.size()</span>
+<span class="pc bpc" id="L187" title="1 of 2 branches missed.">                &amp;&amp; inputPoints.size() &gt;= MINIMUM_SIZE;</span>
+    }
+
+    /**
+     * Returns quality scores corresponding to each pair of matched points.
+     * The larger the score value the better the quality of the matching.
+     * This implementation always returns null.
+     * Subclasses using quality scores must implement proper behaviour.
+     *
+     * @return quality scores corresponding to each pair of matched points.
+     */
+    public double[] getQualityScores() {
+<span class="fc" id="L199">        return null;</span>
+    }
+
+    /**
+     * Sets quality scores corresponding to each pair of matched points.
+     * The larger the score value the better the quality of the matching.
+     * This implementation makes no action.
+     * Subclasses using quality scores must implement proper behaviour.
+     *
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @throws LockedException          if robust estimator is locked because an
+     *                                  estimation is already in progress.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than MINIMUM_SIZE (i.e. 3 samples).
+     */
+    public void setQualityScores(final double[] qualityScores) throws LockedException {
+<span class="fc" id="L216">    }</span>
+
+    /**
+     * Creates an affine 2D transformation estimator based on 2D point
+     * correspondences and using provided robust estimator method.
+     *
+     * @param method method of a robust estimator algorithm to estimate
+     *               the best affine 2D transformation.
+     * @return an instance of affine 2D transformation estimator.
+     */
+    public static PointCorrespondenceAffineTransformation2DRobustEstimator create(final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L227" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L228">            case LMEDS -&gt; new LMedSPointCorrespondenceAffineTransformation2DRobustEstimator();</span>
+<span class="fc" id="L229">            case MSAC -&gt; new MSACPointCorrespondenceAffineTransformation2DRobustEstimator();</span>
+<span class="fc" id="L230">            case PROSAC -&gt; new PROSACPointCorrespondenceAffineTransformation2DRobustEstimator();</span>
+<span class="fc" id="L231">            case PROMEDS -&gt; new PROMedSPointCorrespondenceAffineTransformation2DRobustEstimator();</span>
+<span class="fc" id="L232">            default -&gt; new RANSACPointCorrespondenceAffineTransformation2DRobustEstimator();</span>
+        };
+    }
+
+    /**
+     * Creates an affine 2D transformation estimator based on 2D point
+     * correspondences and using provided robust estimator method.
+     *
+     * @param inputPoints  list of input points to be used to estimate an
+     *                     affine 2D transformation.
+     * @param outputPoints list of output points to be used to estimate an
+     *                     affine 2D transformation.
+     * @param method       method of a robust estimator algorithm to estimate
+     *                     the best affine 2D transformation.
+     * @return an instance of affine 2D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static PointCorrespondenceAffineTransformation2DRobustEstimator create(
+            final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L252" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L253">            case LMEDS -&gt; new LMedSPointCorrespondenceAffineTransformation2DRobustEstimator(inputPoints, outputPoints);</span>
+<span class="fc" id="L254">            case MSAC -&gt; new MSACPointCorrespondenceAffineTransformation2DRobustEstimator(inputPoints, outputPoints);</span>
+<span class="fc" id="L255">            case PROSAC -&gt; new PROSACPointCorrespondenceAffineTransformation2DRobustEstimator(</span>
+                    inputPoints, outputPoints);
+<span class="fc" id="L257">            case PROMEDS -&gt; new PROMedSPointCorrespondenceAffineTransformation2DRobustEstimator(</span>
+                    inputPoints, outputPoints);
+<span class="fc" id="L259">            default -&gt; new RANSACPointCorrespondenceAffineTransformation2DRobustEstimator(inputPoints, outputPoints);</span>
+        };
+    }
+
+    /**
+     * Creates an affine 2D transformation estimator based on 2D point
+     * correspondences and using provided robust estimator method.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     * @param method   method of a robust estimator algorithm to estimate
+     *                 the best affine 2D transformation.
+     * @return an instance of affine 2D transformation estimator.
+     */
+    public static PointCorrespondenceAffineTransformation2DRobustEstimator create(
+            final AffineTransformation2DRobustEstimatorListener listener, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L275" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L276">            case LMEDS -&gt; new LMedSPointCorrespondenceAffineTransformation2DRobustEstimator(listener);</span>
+<span class="fc" id="L277">            case MSAC -&gt; new MSACPointCorrespondenceAffineTransformation2DRobustEstimator(listener);</span>
+<span class="fc" id="L278">            case PROSAC -&gt; new PROSACPointCorrespondenceAffineTransformation2DRobustEstimator(listener);</span>
+<span class="fc" id="L279">            case PROMEDS -&gt; new PROMedSPointCorrespondenceAffineTransformation2DRobustEstimator(listener);</span>
+<span class="fc" id="L280">            default -&gt; new RANSACPointCorrespondenceAffineTransformation2DRobustEstimator(listener);</span>
+        };
+    }
+
+    /**
+     * Creates an affine 2D transformation estimator based on 2D point
+     * correspondences and using provided robust estimator method.
+     *
+     * @param listener     listener to be notified of events such as when estimation
+     *                     starts, ends or its progress significantly changes.
+     * @param inputPoints  list of input points to be used to estimate an
+     *                     affine 2D transformation.
+     * @param outputPoints list of output points to be used to estimate an
+     *                     affine 2D transformation.
+     * @param method       method of a robust estimator algorithm to estimate
+     *                     the best affine 2D transformation.
+     * @return an instance of affine 2D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static PointCorrespondenceAffineTransformation2DRobustEstimator create(
+            final AffineTransformation2DRobustEstimatorListener listener, final List&lt;Point2D&gt; inputPoints,
+            final List&lt;Point2D&gt; outputPoints, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L303" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L304">            case LMEDS -&gt; new LMedSPointCorrespondenceAffineTransformation2DRobustEstimator(</span>
+                    listener, inputPoints, outputPoints);
+<span class="fc" id="L306">            case MSAC -&gt; new MSACPointCorrespondenceAffineTransformation2DRobustEstimator(</span>
+                    listener, inputPoints, outputPoints);
+<span class="fc" id="L308">            case PROSAC -&gt; new PROSACPointCorrespondenceAffineTransformation2DRobustEstimator(</span>
+                    listener, inputPoints, outputPoints);
+<span class="fc" id="L310">            case PROMEDS -&gt; new PROMedSPointCorrespondenceAffineTransformation2DRobustEstimator(</span>
+                    listener, inputPoints, outputPoints);
+<span class="fc" id="L312">            default -&gt; new RANSACPointCorrespondenceAffineTransformation2DRobustEstimator(</span>
+                    listener, inputPoints, outputPoints);
+        };
+    }
+
+    /**
+     * Creates an affine 2D transformation estimator based on 2D point
+     * correspondences and using provided robust estimator method.
+     *
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @param method        method of a robust estimator algorithm to estimate
+     *                      the best affine 2D transformation.
+     * @return an instance of affine 2D transformation estimator.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than MINIMUM_SIZE (i.e. 3 matched points).
+     */
+    public static PointCorrespondenceAffineTransformation2DRobustEstimator create(
+            final double[] qualityScores, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L331" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L332">            case LMEDS -&gt; new LMedSPointCorrespondenceAffineTransformation2DRobustEstimator();</span>
+<span class="fc" id="L333">            case MSAC -&gt; new MSACPointCorrespondenceAffineTransformation2DRobustEstimator();</span>
+<span class="fc" id="L334">            case PROSAC -&gt; new PROSACPointCorrespondenceAffineTransformation2DRobustEstimator(qualityScores);</span>
+<span class="fc" id="L335">            case PROMEDS -&gt; new PROMedSPointCorrespondenceAffineTransformation2DRobustEstimator(qualityScores);</span>
+<span class="fc" id="L336">            default -&gt; new RANSACPointCorrespondenceAffineTransformation2DRobustEstimator();</span>
+        };
+    }
+
+    /**
+     * Creates an affine 2D transformation estimator based on 2D point
+     * correspondences and using provided robust estimator method.
+     *
+     * @param inputPoints   list of input points to be used to estimate an
+     *                      affine 2D transformation.
+     * @param outputPoints  list of output points to be used to estimate an
+     *                      affine 2D transformation.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @param method        method of a robust estimator algorithm to estimate
+     *                      the best affine 2D transformation.
+     * @return an instance of affine 2D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of points or quality
+     *                                  scores don't have the same size or their size is smaller than
+     *                                  MINIMUM_SIZE.
+     */
+    public static PointCorrespondenceAffineTransformation2DRobustEstimator create(
+            final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints, final double[] qualityScores,
+            final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L360" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L361">            case LMEDS -&gt; new LMedSPointCorrespondenceAffineTransformation2DRobustEstimator(inputPoints, outputPoints);</span>
+<span class="fc" id="L362">            case MSAC -&gt; new MSACPointCorrespondenceAffineTransformation2DRobustEstimator(inputPoints, outputPoints);</span>
+<span class="fc" id="L363">            case PROSAC -&gt; new PROSACPointCorrespondenceAffineTransformation2DRobustEstimator(</span>
+                    inputPoints, outputPoints, qualityScores);
+<span class="fc" id="L365">            case PROMEDS -&gt; new PROMedSPointCorrespondenceAffineTransformation2DRobustEstimator(</span>
+                    inputPoints, outputPoints, qualityScores);
+<span class="fc" id="L367">            default -&gt; new RANSACPointCorrespondenceAffineTransformation2DRobustEstimator(inputPoints, outputPoints);</span>
+        };
+    }
+
+    /**
+     * Creates an affine 2D transformation estimator based on 2D point
+     * correspondences and using provided robust estimator method.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @param method        method of a robust estimator algorithm to estimate
+     *                      the best affine 2D transformation.
+     * @return an instance of affine 2D transformation estimator.
+     * @throws IllegalArgumentException if provided quality scores don't have
+     *                                  the required minimum size.
+     */
+    public static PointCorrespondenceAffineTransformation2DRobustEstimator create(
+            final AffineTransformation2DRobustEstimatorListener listener, final double[] qualityScores,
+            final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L388" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L389">            case LMEDS -&gt; new LMedSPointCorrespondenceAffineTransformation2DRobustEstimator(listener);</span>
+<span class="fc" id="L390">            case MSAC -&gt; new MSACPointCorrespondenceAffineTransformation2DRobustEstimator(listener);</span>
+<span class="fc" id="L391">            case PROSAC -&gt; new PROSACPointCorrespondenceAffineTransformation2DRobustEstimator(listener, qualityScores);</span>
+<span class="fc" id="L392">            case PROMEDS -&gt; new PROMedSPointCorrespondenceAffineTransformation2DRobustEstimator(</span>
+                    listener, qualityScores);
+<span class="fc" id="L394">            default -&gt; new RANSACPointCorrespondenceAffineTransformation2DRobustEstimator(listener);</span>
+        };
+    }
+
+    /**
+     * Creates an affine 2D transformation estimator based on 2D point
+     * correspondences and using provided robust estimator method.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param inputPoints   list of input points to be used to estimate an
+     *                      affine 2D transformation.
+     * @param outputPoints  list of output points to be used to estimate an
+     *                      affine 2D transformation.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @param method        method of a robust estimator algorithm to estimate
+     *                      the best affine 2D transformation.
+     * @return an instance of affine 2D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static PointCorrespondenceAffineTransformation2DRobustEstimator create(
+            final AffineTransformation2DRobustEstimatorListener listener, final List&lt;Point2D&gt; inputPoints,
+            final List&lt;Point2D&gt; outputPoints, final double[] qualityScores, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L419" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L420">            case LMEDS -&gt; new LMedSPointCorrespondenceAffineTransformation2DRobustEstimator(</span>
+                    listener, inputPoints, outputPoints);
+<span class="fc" id="L422">            case MSAC -&gt; new MSACPointCorrespondenceAffineTransformation2DRobustEstimator(</span>
+                    listener, inputPoints, outputPoints);
+<span class="fc" id="L424">            case PROSAC -&gt; new PROSACPointCorrespondenceAffineTransformation2DRobustEstimator(</span>
+                    listener, inputPoints, outputPoints, qualityScores);
+<span class="fc" id="L426">            case PROMEDS -&gt; new PROMedSPointCorrespondenceAffineTransformation2DRobustEstimator(</span>
+                    listener, inputPoints, outputPoints, qualityScores);
+<span class="fc" id="L428">            default -&gt; new RANSACPointCorrespondenceAffineTransformation2DRobustEstimator(</span>
+                    listener, inputPoints, outputPoints);
+        };
+    }
+
+    /**
+     * Creates an affine 2D transformation estimator based on 2D point
+     * correspondences and using default robust estimator method.
+     *
+     * @return an instance of affine 2D transformation estimator.
+     */
+    public static PointCorrespondenceAffineTransformation2DRobustEstimator create() {
+<span class="fc" id="L440">        return create(DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates an affine 2D transformation estimator based on 2D point
+     * correspondences and using default robust estimator method.
+     *
+     * @param inputPoints  list of input points to be used to estimate an
+     *                     affine 2D transformation.
+     * @param outputPoints list of output points to be used to estimate an
+     *                     affine 2D transformation.
+     * @return an instance of affine 2D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static PointCorrespondenceAffineTransformation2DRobustEstimator create(
+            final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints) {
+<span class="fc" id="L457">        return create(inputPoints, outputPoints, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates an affine 2D transformation estimator based on 2D point
+     * correspondences and using default robust estimator method.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     * @return an instance of affine 2D transformation estimator.
+     */
+    public static PointCorrespondenceAffineTransformation2DRobustEstimator create(
+            final AffineTransformation2DRobustEstimatorListener listener) {
+<span class="fc" id="L470">        return create(listener, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates an affine 2D transformation estimator based on 2D point
+     * correspondences and using default robust estimator method.
+     *
+     * @param listener     listener to be notified of events such as when estimation
+     *                     starts, ends or its progress significantly changes.
+     * @param inputPoints  list of input points to be used to estimate an
+     *                     affine 2D transformation.
+     * @param outputPoints list of output points to be used to estimate an
+     *                     affine 2D transformation.
+     * @return an instance of affine 2D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static PointCorrespondenceAffineTransformation2DRobustEstimator create(
+            final AffineTransformation2DRobustEstimatorListener listener,
+            final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints) {
+<span class="fc" id="L490">        return create(listener, inputPoints, outputPoints, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates an affine 2D transformation estimator based on 2D point
+     * correspondences and using default robust estimator method.
+     *
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @return an instance of affine 2D transformation estimator.
+     */
+    public static PointCorrespondenceAffineTransformation2DRobustEstimator create(final double[] qualityScores) {
+<span class="fc" id="L502">        return create(qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates an affine 2D transformation estimator based on 2D point
+     * correspondences and using default robust estimator method.
+     *
+     * @param inputPoints   list of input points to be used to estimate an
+     *                      affine 2D transformation.
+     * @param outputPoints  list of output points to be used to estimate an
+     *                      affine 2D transformation.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @return an instance of affine 2D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static PointCorrespondenceAffineTransformation2DRobustEstimator create(
+            final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints, final double[] qualityScores) {
+<span class="fc" id="L521">        return create(inputPoints, outputPoints, qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates an affine 2D transformation estimator based on 2D point
+     * correspondences and using default robust estimator method.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @return an instance of affine 2D transformation estimator.
+     */
+    public static PointCorrespondenceAffineTransformation2DRobustEstimator create(
+            final AffineTransformation2DRobustEstimatorListener listener, final double[] qualityScores) {
+<span class="fc" id="L536">        return create(listener, qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates an affine 2D transformation estimator based on 2D point
+     * correspondences and using default robust estimator method.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param inputPoints   list of input points to be used to estimate an
+     *                      affine 2D transformation.
+     * @param outputPoints  list of output points to be used to estimate an
+     *                      affine 2D transformation.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @return an instance of affine 2D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static PointCorrespondenceAffineTransformation2DRobustEstimator create(
+            final AffineTransformation2DRobustEstimatorListener listener,
+            final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints, final double[] qualityScores) {
+<span class="fc" id="L558">        return create(listener, inputPoints, outputPoints, qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Attempts to refine provided solution if refinement is requested.
+     * This method returns a refined solution of the same provided solution
+     * if refinement is not requested or has failed.
+     * If refinement is enabled, and it is requested to keep covariance, this
+     * method will also keep covariance of refined transformation.
+     *
+     * @param transformation transformation estimated by a robust estimator
+     *                       without refinement.
+     * @return solution after refinement (if requested) or the provided
+     * non-refined solution if not requested or refinement failed.
+     */
+    @SuppressWarnings(&quot;DuplicatedCode&quot;)
+    protected AffineTransformation2D attemptRefine(final AffineTransformation2D transformation) {
+<span class="fc bfc" id="L575" title="All 2 branches covered.">        if (refineResult) {</span>
+<span class="fc" id="L576">            final var refiner = new PointCorrespondenceAffineTransformation2DRefiner(transformation, keepCovariance,</span>
+<span class="fc" id="L577">                    getInliersData(), inputPoints, outputPoints, getRefinementStandardDeviation());</span>
+
+            try {
+<span class="fc" id="L580">                final var result = new AffineTransformation2D();</span>
+<span class="fc" id="L581">                final var improved = refiner.refine(result);</span>
+
+<span class="pc bpc" id="L583" title="1 of 2 branches missed.">                if (keepCovariance) {</span>
+                    // keep covariance
+<span class="fc" id="L585">                    covariance = refiner.getCovariance();</span>
+                }
+
+<span class="fc bfc" id="L588" title="All 2 branches covered.">                return improved ? result : transformation;</span>
+<span class="nc" id="L589">            } catch (final LockedException | NotReadyException | RefinerException | RuntimeException ignore) {</span>
+                // refinement failed, so we return input value
+<span class="nc" id="L591">                return transformation;</span>
+            }
+        } else {
+<span class="fc" id="L594">            return transformation;</span>
+        }
+    }
+
+    /**
+     * Internal method to set lists of points to be used to estimate an affine
+     * 2D transformation.
+     * This method does not check whether estimator is locked or not.
+     *
+     * @param inputPoints  list of input points to be used to estimate an
+     *                     affine 2D transformation.
+     * @param outputPoints list of output points to be used to estimate an
+     *                     affine 2D transformation.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    private void internalSetPoints(final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints) {
+<span class="fc bfc" id="L611" title="All 2 branches covered.">        if (inputPoints.size() &lt; MINIMUM_SIZE) {</span>
+<span class="fc" id="L612">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc bfc" id="L614" title="All 2 branches covered.">        if (inputPoints.size() != outputPoints.size()) {</span>
+<span class="fc" id="L615">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L617">        this.inputPoints = inputPoints;</span>
+<span class="fc" id="L618">        this.outputPoints = outputPoints;</span>
+<span class="fc" id="L619">    }</span>
+
+    /**
+     * Listener shared by all the robust estimator implementations (RANSAC, LMedS, MSAC, PROSAC and PROMedS).
+     * Implementations only need to override the thresholds and quality scores they require.
+     */
+<span class="fc" id="L625">    class RobustListener implements PROMedSRobustEstimatorListener&lt;AffineTransformation2D&gt;,</span>
+            MSACRobustEstimatorListener&lt;AffineTransformation2D&gt; {
+
+        /**
+         * Point to be reused when computing residuals.
+         */
+<span class="fc" id="L631">        private final Point2D testPoint = Point2D.create(CoordinatesType.HOMOGENEOUS_COORDINATES);</span>
+
+        @Override
+        public int getTotalSamples() {
+<span class="fc" id="L635">            return inputPoints.size();</span>
+        }
+
+        @Override
+        public int getSubsetSize() {
+<span class="fc" id="L640">            return MINIMUM_SIZE;</span>
+        }
+
+        @Override
+        public void estimatePreliminarSolutions(
+                final int[] samplesIndices, final List&lt;AffineTransformation2D&gt; solutions) {
+<span class="fc" id="L646">            final var inputPoint1 = inputPoints.get(samplesIndices[0]);</span>
+<span class="fc" id="L647">            final var inputPoint2 = inputPoints.get(samplesIndices[1]);</span>
+<span class="fc" id="L648">            final var inputPoint3 = inputPoints.get(samplesIndices[2]);</span>
+
+<span class="fc" id="L650">            final var outputPoint1 = outputPoints.get(samplesIndices[0]);</span>
+<span class="fc" id="L651">            final var outputPoint2 = outputPoints.get(samplesIndices[1]);</span>
+<span class="fc" id="L652">            final var outputPoint3 = outputPoints.get(samplesIndices[2]);</span>
+
+            try {
+<span class="fc" id="L655">                final var transformation = new AffineTransformation2D(inputPoint1, inputPoint2, inputPoint3,</span>
+                        outputPoint1, outputPoint2, outputPoint3);
+<span class="fc" id="L657">                solutions.add(transformation);</span>
+<span class="nc" id="L658">            } catch (final CoincidentPointsException e) {</span>
+                // if points are coincident, no solution is added
+<span class="fc" id="L660">            }</span>
+<span class="fc" id="L661">        }</span>
+
+        @Override
+        public double computeResidual(final AffineTransformation2D currentEstimation, final int i) {
+<span class="fc" id="L665">            final var inputPoint = inputPoints.get(i);</span>
+<span class="fc" id="L666">            final var outputPoint = outputPoints.get(i);</span>
+
+            // transform input point and store result in testPoint
+<span class="fc" id="L669">            currentEstimation.transform(inputPoint, testPoint);</span>
+
+<span class="fc" id="L671">            return outputPoint.distanceTo(testPoint);</span>
+        }
+
+        @Override
+        public boolean isReady() {
+<span class="fc" id="L676">            return PointCorrespondenceAffineTransformation2DRobustEstimator.this.isReady();</span>
+        }
+
+        @Override
+        public void onEstimateStart(final RobustEstimator&lt;AffineTransformation2D&gt; estimator) {
+<span class="fc bfc" id="L681" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L682">                listener.onEstimateStart(</span>
+                        PointCorrespondenceAffineTransformation2DRobustEstimator.this);
+            }
+<span class="fc" id="L685">        }</span>
+
+        @Override
+        public void onEstimateEnd(final RobustEstimator&lt;AffineTransformation2D&gt; estimator) {
+<span class="fc bfc" id="L689" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L690">                listener.onEstimateEnd(</span>
+                        PointCorrespondenceAffineTransformation2DRobustEstimator.this);
+            }
+<span class="fc" id="L693">        }</span>
+
+        @Override
+        public void onEstimateNextIteration(
+                final RobustEstimator&lt;AffineTransformation2D&gt; estimator, final int iteration) {
+<span class="fc bfc" id="L698" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L699">                listener.onEstimateNextIteration(</span>
+                        PointCorrespondenceAffineTransformation2DRobustEstimator.this,
+                        iteration);
+            }
+<span class="fc" id="L703">        }</span>
+
+        @Override
+        public void onEstimateProgressChange(
+                final RobustEstimator&lt;AffineTransformation2D&gt; estimator, final float progress) {
+<span class="fc bfc" id="L708" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L709">                listener.onEstimateProgressChange(</span>
+                        PointCorrespondenceAffineTransformation2DRobustEstimator.this,
+                        progress);
+            }
+<span class="fc" id="L713">        }</span>
+
+        @Override
+        public double getThreshold() {
+<span class="nc" id="L717">            return 0.0;</span>
+        }
+
+        @Override
+        public double[] getQualityScores() {
+<span class="nc" id="L722">            return null;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

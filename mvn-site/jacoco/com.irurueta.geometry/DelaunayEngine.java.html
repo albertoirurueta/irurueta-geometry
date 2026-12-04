@@ -1,0 +1,433 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DelaunayEngine.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry</a> &gt; <span class="el_source">DelaunayEngine.java</span></div><h1>DelaunayEngine.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2012 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry;
+
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.SplittableRandom;
+
+/**
+ * Package-private engine implementing the incremental Delaunay triangulation of a 2D point set.
+ * It is a port of the {@code Delaunay} structure of delaunay.h, Numerical Recipes 3rd edition
+ * (Press et al., 2007): a super-triangle encloses all the points, points are inserted in pseudo-random order
+ * into a triangle tree (each replaced triangle keeps its daughters, so containing triangles are located by
+ * descending the tree), and edges are flipped using an in-circle test. Points lying on an edge of an existing
+ * triangle (degenerate) are slightly displaced (&quot;fuzzed&quot;) up to {@link #FUZZ_ATTEMPTS} times.
+ * &lt;p&gt;
+ * Differences with the original: the triangle tree grows dynamically instead of using a fixed size, the edge
+ * hash is a {@link HashMap} keyed by directed edges, the pseudo-random generator is a fixed-seed
+ * {@link SplittableRandom} (results are deterministic), and the in-circle test uses the 4x4 determinant form
+ * translated to the queried point instead of the circumcircle radius form, because it does not fail for
+ * colinear triangles and is cheaper in the inner loop.
+ * &lt;p&gt;
+ * As in the original, the super-triangle is finite, so thin triangles along the convex hull (whose circumcircle
+ * encloses a super-triangle vertex) may be missing from the result. {@link DelaunayTriangulator2D} restores them.
+ * &lt;p&gt;
+ * Instances are not thread-safe: they are meant to be used from a single thread for performance reasons.
+ */
+final class DelaunayEngine {
+
+    /**
+     * Relative displacement used to fuzz degenerate points.
+     */
+    static final double FUZZ = 1.0e-6;
+
+    /**
+     * Scale of the super-triangle relative to the bounding box of the points.
+     */
+    static final double BIG_SCALE = 1000.0;
+
+    /**
+     * Number of attempts to insert a degenerate point before failing.
+     */
+    static final int FUZZ_ATTEMPTS = 3;
+
+    /**
+     * Fixed seed so that results are deterministic.
+     */
+    private static final long SEED = 14921620L;
+
+    /**
+     * Initial capacity of triangle arrays.
+     */
+    private static final int INITIAL_CAPACITY = 64;
+
+    /**
+     * Number of points (excluding the 3 super-triangle vertices).
+     */
+    private final int npts;
+
+    /**
+     * X coordinates of points followed by the 3 super-triangle vertices.
+     */
+    private final double[] xs;
+
+    /**
+     * Y coordinates of points followed by the 3 super-triangle vertices.
+     */
+    private final double[] ys;
+
+    /**
+     * Width of the bounding box.
+     */
+    private final double delx;
+
+    /**
+     * Height of the bounding box.
+     */
+    private final double dely;
+
+    /**
+     * Vertex ids of each triangle (3 per triangle, counter-clockwise).
+     */
+<span class="fc" id="L97">    private int[] vertices = new int[3 * INITIAL_CAPACITY];</span>
+
+    /**
+     * Daughter triangle ids of each triangle (3 per triangle, -1 when none).
+     */
+<span class="fc" id="L102">    private int[] daughters = new int[3 * INITIAL_CAPACITY];</span>
+
+    /**
+     * Status of each triangle: 1 alive, 0 replaced, -1 discarded.
+     */
+<span class="fc" id="L107">    private int[] status = new int[INITIAL_CAPACITY];</span>
+
+    /**
+     * Number of stored triangles (tree size).
+     */
+    private int ntree;
+
+    /**
+     * Maps directed edges to the alive triangle that contains them.
+     */
+<span class="fc" id="L117">    private final Map&lt;Long, Integer&gt; edges = new HashMap&lt;&gt;();</span>
+
+    /**
+     * Pseudo-random generator.
+     */
+<span class="fc" id="L122">    private final SplittableRandom random = new SplittableRandom(SEED);</span>
+
+    /**
+     * Task stack used to flip edges.
+     */
+<span class="fc" id="L127">    private int[] tasks = new int[3 * 64];</span>
+
+    /**
+     * Constructor. Computes the triangulation.
+     *
+     * @param x X coordinates of points.
+     * @param y Y coordinates of points.
+     * @throws TriangulatorException if points are degenerate even after fuzzing.
+     */
+<span class="fc" id="L136">    DelaunayEngine(final double[] x, final double[] y) throws TriangulatorException {</span>
+<span class="fc" id="L137">        npts = x.length;</span>
+<span class="fc" id="L138">        xs = Arrays.copyOf(x, npts + 3);</span>
+<span class="fc" id="L139">        ys = Arrays.copyOf(y, npts + 3);</span>
+<span class="fc" id="L140">        var xl = x[0];</span>
+<span class="fc" id="L141">        var xh = x[0];</span>
+<span class="fc" id="L142">        var yl = y[0];</span>
+<span class="fc" id="L143">        var yh = y[0];</span>
+<span class="fc bfc" id="L144" title="All 2 branches covered.">        for (var j = 1; j &lt; npts; j++) {</span>
+<span class="fc" id="L145">            xl = Math.min(xl, x[j]);</span>
+<span class="fc" id="L146">            xh = Math.max(xh, x[j]);</span>
+<span class="fc" id="L147">            yl = Math.min(yl, y[j]);</span>
+<span class="fc" id="L148">            yh = Math.max(yh, y[j]);</span>
+        }
+<span class="fc" id="L150">        delx = xh - xl;</span>
+<span class="fc" id="L151">        dely = yh - yl;</span>
+<span class="fc" id="L152">        xs[npts] = 0.5 * (xl + xh);</span>
+<span class="fc" id="L153">        ys[npts] = yh + BIG_SCALE * dely;</span>
+<span class="fc" id="L154">        xs[npts + 1] = xl - 0.5 * BIG_SCALE * delx;</span>
+<span class="fc" id="L155">        ys[npts + 1] = yl - 0.5 * BIG_SCALE * dely;</span>
+<span class="fc" id="L156">        xs[npts + 2] = xh + 0.5 * BIG_SCALE * delx;</span>
+<span class="fc" id="L157">        ys[npts + 2] = yl - 0.5 * BIG_SCALE * dely;</span>
+<span class="fc" id="L158">        storeTriangle(npts, npts + 1, npts + 2);</span>
+
+<span class="fc" id="L160">        final var perm = new int[npts];</span>
+<span class="fc bfc" id="L161" title="All 2 branches covered.">        for (var j = 0; j &lt; npts; j++) {</span>
+<span class="fc" id="L162">            perm[j] = j;</span>
+        }
+<span class="fc bfc" id="L164" title="All 2 branches covered.">        for (var j = npts; j &gt; 0; j--) {</span>
+<span class="fc" id="L165">            final var k = random.nextInt(j);</span>
+<span class="fc" id="L166">            final var tmp = perm[j - 1];</span>
+<span class="fc" id="L167">            perm[j - 1] = perm[k];</span>
+<span class="fc" id="L168">            perm[k] = tmp;</span>
+        }
+<span class="fc bfc" id="L170" title="All 2 branches covered.">        for (var j = 0; j &lt; npts; j++) {</span>
+<span class="fc" id="L171">            insertPoint(perm[j]);</span>
+        }
+<span class="fc" id="L173">    }</span>
+
+    /**
+     * Gets number of triangles stored in the tree (alive or not).
+     *
+     * @return number of stored triangles.
+     */
+    int getTreeSize() {
+<span class="fc" id="L181">        return ntree;</span>
+    }
+
+    /**
+     * Indicates whether a stored triangle is alive and only uses input points (not super-triangle vertices).
+     *
+     * @param t triangle id.
+     * @return true if it belongs to the final triangulation.
+     */
+    boolean isResultTriangle(final int t) {
+<span class="pc bpc" id="L191" title="1 of 8 branches missed.">        return status[t] &gt; 0 &amp;&amp; vertices[3 * t] &lt; npts &amp;&amp; vertices[3 * t + 1] &lt; npts &amp;&amp; vertices[3 * t + 2] &lt; npts;</span>
+    }
+
+    /**
+     * Gets a vertex id of a triangle.
+     *
+     * @param t triangle id.
+     * @param i vertex position (0 to 2).
+     * @return point index.
+     */
+    int getVertex(final int t, final int i) {
+<span class="fc" id="L202">        return vertices[3 * t + i];</span>
+    }
+
+    /**
+     * Determinant based in-circle predicate. Returns a positive value when point d lies strictly inside the
+     * circumcircle of the counter-clockwise triangle (a, b, c), negative when outside and zero when on it.
+     * Coordinates are translated to d to reduce cancellation.
+     *
+     * @param ax X coordinate of a.
+     * @param ay Y coordinate of a.
+     * @param bx X coordinate of b.
+     * @param by Y coordinate of b.
+     * @param cx X coordinate of c.
+     * @param cy Y coordinate of c.
+     * @param dx X coordinate of d.
+     * @param dy Y coordinate of d.
+     * @return in-circle determinant.
+     */
+    static double inCircle(final double ax, final double ay, final double bx, final double by,
+                           final double cx, final double cy, final double dx, final double dy) {
+<span class="fc" id="L222">        final var adx = ax - dx;</span>
+<span class="fc" id="L223">        final var ady = ay - dy;</span>
+<span class="fc" id="L224">        final var bdx = bx - dx;</span>
+<span class="fc" id="L225">        final var bdy = by - dy;</span>
+<span class="fc" id="L226">        final var cdx = cx - dx;</span>
+<span class="fc" id="L227">        final var cdy = cy - dy;</span>
+<span class="fc" id="L228">        final var ad = adx * adx + ady * ady;</span>
+<span class="fc" id="L229">        final var bd = bdx * bdx + bdy * bdy;</span>
+<span class="fc" id="L230">        final var cd = cdx * cdx + cdy * cdy;</span>
+<span class="fc" id="L231">        return adx * (bdy * cd - bd * cdy) - ady * (bdx * cd - bd * cdx) + ad * (bdx * cdy - bdy * cdx);</span>
+    }
+
+    /**
+     * Builds the key of a directed edge.
+     *
+     * @param i start vertex.
+     * @param j end vertex.
+     * @return key.
+     */
+    private static long key(final int i, final int j) {
+<span class="fc" id="L242">        return ((long) i &lt;&lt; 32) | (j &amp; 0xffffffffL);</span>
+    }
+
+    /**
+     * Finds the alive triangle containing the point. Returns -1 if none.
+     *
+     * @param px X coordinate.
+     * @param py Y coordinate.
+     * @return triangle id or -1.
+     */
+    private int whichContainsPoint(final double px, final double py) {
+<span class="fc" id="L253">        var k = 0;</span>
+<span class="fc bfc" id="L254" title="All 2 branches covered.">        while (status[k] &lt;= 0) {</span>
+<span class="fc" id="L255">            var found = -1;</span>
+<span class="fc bfc" id="L256" title="All 2 branches covered.">            for (var i = 0; i &lt; 3; i++) {</span>
+<span class="fc" id="L257">                final var j = daughters[3 * k + i];</span>
+<span class="fc bfc" id="L258" title="All 4 branches covered.">                if (j &gt;= 0 &amp;&amp; contains(j, px, py) &gt; 0) {</span>
+<span class="fc" id="L259">                    found = j;</span>
+<span class="fc" id="L260">                    break;</span>
+                }
+            }
+<span class="fc bfc" id="L263" title="All 2 branches covered.">            if (found &lt; 0) {</span>
+<span class="fc" id="L264">                return -1;</span>
+            }
+<span class="fc" id="L266">            k = found;</span>
+<span class="fc" id="L267">        }</span>
+<span class="fc" id="L268">        return k;</span>
+    }
+
+    /**
+     * Strict containment test.
+     *
+     * @param t  triangle id.
+     * @param px X coordinate.
+     * @param py Y coordinate.
+     * @return 1 if strictly inside, 0 if on boundary, -1 if outside.
+     */
+    private int contains(final int t, final double px, final double py) {
+<span class="fc" id="L280">        var zero = false;</span>
+<span class="fc bfc" id="L281" title="All 2 branches covered.">        for (var i = 0; i &lt; 3; i++) {</span>
+<span class="fc" id="L282">            final var a = vertices[3 * t + i];</span>
+<span class="fc" id="L283">            final var b = vertices[3 * t + (i + 1) % 3];</span>
+<span class="fc" id="L284">            final var d = (xs[b] - xs[a]) * (py - ys[a]) - (ys[b] - ys[a]) * (px - xs[a]);</span>
+<span class="fc bfc" id="L285" title="All 2 branches covered.">            if (d &lt; 0.0) {</span>
+<span class="fc" id="L286">                return -1;</span>
+            }
+<span class="fc bfc" id="L288" title="All 2 branches covered.">            if (d == 0.0) {</span>
+<span class="fc" id="L289">                zero = true;</span>
+            }
+        }
+<span class="fc bfc" id="L292" title="All 2 branches covered.">        return zero ? 0 : 1;</span>
+    }
+
+    /**
+     * Inserts a point into the triangulation.
+     *
+     * @param r point index.
+     * @throws TriangulatorException if the point is degenerate even after fuzzing.
+     */
+    private void insertPoint(final int r) throws TriangulatorException {
+<span class="fc" id="L302">        var tno = -1;</span>
+<span class="pc bpc" id="L303" title="1 of 2 branches missed.">        for (var attempt = 0; attempt &lt; FUZZ_ATTEMPTS; attempt++) {</span>
+<span class="fc" id="L304">            tno = whichContainsPoint(xs[r], ys[r]);</span>
+<span class="fc bfc" id="L305" title="All 2 branches covered.">            if (tno &gt;= 0) {</span>
+<span class="fc" id="L306">                break;</span>
+            }
+<span class="fc" id="L308">            xs[r] += FUZZ * delx * (random.nextDouble() - 0.5);</span>
+<span class="fc" id="L309">            ys[r] += FUZZ * dely * (random.nextDouble() - 0.5);</span>
+        }
+<span class="pc bpc" id="L311" title="1 of 2 branches missed.">        if (tno &lt; 0) {</span>
+<span class="nc" id="L312">            throw new TriangulatorException(&quot;points degenerate even after fuzzing&quot;);</span>
+        }
+
+<span class="fc" id="L315">        final var i = vertices[3 * tno];</span>
+<span class="fc" id="L316">        final var j = vertices[3 * tno + 1];</span>
+<span class="fc" id="L317">        final var k = vertices[3 * tno + 2];</span>
+<span class="fc" id="L318">        storeTriangle(r, i, j);</span>
+<span class="fc" id="L319">        var ntask = push(0, r, i, j);</span>
+<span class="fc" id="L320">        storeTriangle(r, j, k);</span>
+<span class="fc" id="L321">        ntask = push(ntask, r, j, k);</span>
+<span class="fc" id="L322">        storeTriangle(r, k, i);</span>
+<span class="fc" id="L323">        ntask = push(ntask, r, k, i);</span>
+<span class="fc" id="L324">        eraseTriangle(tno, ntree - 3, ntree - 2, ntree - 1);</span>
+
+<span class="fc bfc" id="L326" title="All 2 branches covered.">        while (ntask &gt; 0) {</span>
+<span class="fc" id="L327">            ntask -= 3;</span>
+<span class="fc" id="L328">            final var s = tasks[ntask];</span>
+<span class="fc" id="L329">            final var ti = tasks[ntask + 1];</span>
+<span class="fc" id="L330">            final var tj = tasks[ntask + 2];</span>
+<span class="fc" id="L331">            final var neighbor = edges.get(key(tj, ti));</span>
+<span class="fc" id="L332">            final var current = edges.get(key(ti, tj));</span>
+<span class="pc bpc" id="L333" title="3 of 8 branches missed.">            if (neighbor == null || current == null || status[neighbor] &lt;= 0 || status[current] &lt;= 0</span>
+<span class="pc bpc" id="L334" title="1 of 2 branches missed.">                    || oppositeVertex(current, ti, tj) != s) {</span>
+<span class="nc" id="L335">                continue;</span>
+            }
+<span class="fc" id="L337">            final var l = oppositeVertex(neighbor, tj, ti);</span>
+<span class="fc bfc" id="L338" title="All 2 branches covered.">            if (inCircle(xs[tj], ys[tj], xs[s], ys[s], xs[ti], ys[ti], xs[l], ys[l]) &gt; 0.0) {</span>
+<span class="fc" id="L339">                storeTriangle(s, l, tj);</span>
+<span class="fc" id="L340">                final var d0 = ntree - 1;</span>
+<span class="fc" id="L341">                storeTriangle(s, ti, l);</span>
+<span class="fc" id="L342">                final var d1 = ntree - 1;</span>
+<span class="fc" id="L343">                eraseTriangle(current, d0, d1, -1);</span>
+<span class="fc" id="L344">                eraseTriangle(neighbor, d0, d1, -1);</span>
+<span class="fc" id="L345">                edges.remove(key(ti, tj));</span>
+<span class="fc" id="L346">                edges.remove(key(tj, ti));</span>
+<span class="fc" id="L347">                ntask = push(ntask, s, l, tj);</span>
+<span class="fc" id="L348">                ntask = push(ntask, s, ti, l);</span>
+            }
+<span class="fc" id="L350">        }</span>
+<span class="fc" id="L351">    }</span>
+
+    /**
+     * Pushes a task into the stack.
+     *
+     * @param ntask current stack top.
+     * @param s     apex vertex.
+     * @param i     edge start.
+     * @param j     edge end.
+     * @return new stack top.
+     */
+    private int push(final int ntask, final int s, final int i, final int j) {
+<span class="pc bpc" id="L363" title="1 of 2 branches missed.">        if (ntask + 3 &gt; tasks.length) {</span>
+<span class="nc" id="L364">            tasks = Arrays.copyOf(tasks, tasks.length * 2);</span>
+        }
+<span class="fc" id="L366">        tasks[ntask] = s;</span>
+<span class="fc" id="L367">        tasks[ntask + 1] = i;</span>
+<span class="fc" id="L368">        tasks[ntask + 2] = j;</span>
+<span class="fc" id="L369">        return ntask + 3;</span>
+    }
+
+    /**
+     * Gets the vertex of a triangle that is not part of the directed edge (a, b).
+     *
+     * @param t triangle id.
+     * @param a edge start.
+     * @param b edge end.
+     * @return opposite vertex.
+     */
+    private int oppositeVertex(final int t, final int a, final int b) {
+<span class="pc bpc" id="L381" title="1 of 2 branches missed.">        for (var i = 0; i &lt; 3; i++) {</span>
+<span class="fc" id="L382">            final var v = vertices[3 * t + i];</span>
+<span class="fc bfc" id="L383" title="All 4 branches covered.">            if (v != a &amp;&amp; v != b) {</span>
+<span class="fc" id="L384">                return v;</span>
+            }
+        }
+<span class="nc" id="L387">        return -1;</span>
+    }
+
+    /**
+     * Marks a triangle as replaced by its daughters.
+     *
+     * @param t  triangle id.
+     * @param d0 first daughter.
+     * @param d1 second daughter.
+     * @param d2 third daughter.
+     */
+    private void eraseTriangle(final int t, final int d0, final int d1, final int d2) {
+<span class="fc" id="L399">        daughters[3 * t] = d0;</span>
+<span class="fc" id="L400">        daughters[3 * t + 1] = d1;</span>
+<span class="fc" id="L401">        daughters[3 * t + 2] = d2;</span>
+<span class="fc" id="L402">        status[t] = 0;</span>
+<span class="fc" id="L403">    }</span>
+
+    /**
+     * Stores a new alive triangle and registers its directed edges.
+     *
+     * @param a first vertex.
+     * @param b second vertex.
+     * @param c third vertex.
+     */
+    private void storeTriangle(final int a, final int b, final int c) {
+<span class="fc bfc" id="L413" title="All 2 branches covered.">        if (ntree == status.length) {</span>
+<span class="fc" id="L414">            final var capacity = status.length * 2;</span>
+<span class="fc" id="L415">            status = Arrays.copyOf(status, capacity);</span>
+<span class="fc" id="L416">            vertices = Arrays.copyOf(vertices, 3 * capacity);</span>
+<span class="fc" id="L417">            daughters = Arrays.copyOf(daughters, 3 * capacity);</span>
+        }
+<span class="fc" id="L419">        final var t = ntree;</span>
+<span class="fc" id="L420">        vertices[3 * t] = a;</span>
+<span class="fc" id="L421">        vertices[3 * t + 1] = b;</span>
+<span class="fc" id="L422">        vertices[3 * t + 2] = c;</span>
+<span class="fc" id="L423">        daughters[3 * t] = -1;</span>
+<span class="fc" id="L424">        daughters[3 * t + 1] = -1;</span>
+<span class="fc" id="L425">        daughters[3 * t + 2] = -1;</span>
+<span class="fc" id="L426">        status[t] = 1;</span>
+<span class="fc" id="L427">        edges.put(key(a, b), t);</span>
+<span class="fc" id="L428">        edges.put(key(b, c), t);</span>
+<span class="fc" id="L429">        edges.put(key(c, a), t);</span>
+<span class="fc" id="L430">        ntree++;</span>
+<span class="fc" id="L431">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

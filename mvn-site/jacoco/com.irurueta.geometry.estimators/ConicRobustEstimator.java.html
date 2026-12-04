@@ -1,0 +1,853 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ConicRobustEstimator.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.estimators</a> &gt; <span class="el_source">ConicRobustEstimator.java</span></div><h1>ConicRobustEstimator.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2015 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.estimators;
+
+import com.irurueta.algebra.AlgebraException;
+import com.irurueta.algebra.Matrix;
+import com.irurueta.geometry.CoincidentPointsException;
+import com.irurueta.geometry.Conic;
+import com.irurueta.geometry.Point2D;
+import com.irurueta.numerical.robust.MSACRobustEstimatorListener;
+import com.irurueta.numerical.robust.PROMedSRobustEstimatorListener;
+import com.irurueta.numerical.robust.RobustEstimator;
+import com.irurueta.numerical.robust.RobustEstimatorException;
+import com.irurueta.numerical.robust.RobustEstimatorMethod;
+
+import java.util.List;
+
+/**
+ * This is an abstract class for algorithms to robustly find the best conic
+ * that fits in a collection of 2D points.
+ * Implementations of this class should be able to detect and discard outliers
+ * in order to find the best solution.
+ * &lt;p&gt;
+ * Instances of this class are not thread-safe: they are meant to be configured and
+ * executed from a single thread for performance reasons. The {@code locked} flag only
+ * prevents changing settings while an estimation started from that same thread is in
+ * progress; it does not provide any cross-thread visibility or synchronization.
+ */
+@SuppressWarnings(&quot;DuplicatedCode&quot;)
+public abstract class ConicRobustEstimator {
+
+    /**
+     * Minimum number of 2D points required to estimate a Conic.
+     */
+    public static final int MINIMUM_SIZE = 5;
+
+    /**
+     * Default amount of progress variation before notifying a change in
+     * estimation progress. By default, this is set to 5%.
+     */
+    public static final float DEFAULT_PROGRESS_DELTA = 0.05f;
+
+    /**
+     * Minimum allowed value for progress delta.
+     */
+    public static final float MIN_PROGRESS_DELTA = 0.0f;
+
+    /**
+     * Maximum allowed value for progress delta.
+     */
+    public static final float MAX_PROGRESS_DELTA = 1.0f;
+
+    /**
+     * Constant defining default confidence of the estimated result, which is
+     * 99%. This means that with a probability of 99% estimation will be
+     * accurate because chosen sub-samples will be inliers.
+     */
+    public static final double DEFAULT_CONFIDENCE = 0.99;
+
+    /**
+     * Default maximum allowed number of iterations.
+     */
+    public static final int DEFAULT_MAX_ITERATIONS = 5000;
+
+    /**
+     * Minimum allowed confidence value.
+     */
+    public static final double MIN_CONFIDENCE = 0.0;
+
+    /**
+     * Maximum allowed confidence value.
+     */
+    public static final double MAX_CONFIDENCE = 1.0;
+
+    /**
+     * Minimum allowed number of iterations.
+     */
+    public static final int MIN_ITERATIONS = 1;
+
+    /**
+     * Default robust estimator method when none is provided.
+     */
+<span class="fc" id="L96">    public static final RobustEstimatorMethod DEFAULT_ROBUST_METHOD = RobustEstimatorMethod.PROMEDS;</span>
+
+    /**
+     * Listener to be notified of events such as when estimation starts, ends
+     * or its progress significantly changes.
+     */
+    protected ConicRobustEstimatorListener listener;
+
+    /**
+     * Indicates if this estimator is locked because an estimation is being
+     * computed.
+     */
+    protected boolean locked;
+
+    /**
+     * Amount of progress variation before notifying a progress change during
+     * estimation.
+     */
+    protected float progressDelta;
+
+    /**
+     * Amount of confidence expressed as a value between 0.0 and 1.0 (which is
+     * equivalent to 100%). The amount of confidence indicates the probability
+     * that the estimated result is correct. Usually this value will be close
+     * to 1.0, but not exactly 1.0.
+     */
+    protected double confidence;
+
+    /**
+     * Maximum allowed number of iterations. When the maximum number of
+     * iterations is exceeded, result will not be available, however an
+     * approximate result will be available for retrieval.
+     */
+    protected int maxIterations;
+
+    /**
+     * List of points to be used to estimate a conic. Provided list must have
+     * a size greater or equal than MINIMUM_SIZE.
+     */
+    protected List&lt;Point2D&gt; points;
+
+    /**
+     * Matrix representation of a 2D point to be reused when computing
+     * residuals.
+     */
+    private Matrix testPoint;
+
+    /**
+     * Matrix representation of a conic to be reused when computing
+     * residuals.
+     */
+    private Matrix testC;
+
+    /**
+     * Constructor.
+     */
+<span class="fc" id="L152">    protected ConicRobustEstimator() {</span>
+<span class="fc" id="L153">        progressDelta = DEFAULT_PROGRESS_DELTA;</span>
+<span class="fc" id="L154">        confidence = DEFAULT_CONFIDENCE;</span>
+<span class="fc" id="L155">        maxIterations = DEFAULT_MAX_ITERATIONS;</span>
+<span class="fc" id="L156">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     */
+<span class="fc" id="L164">    protected ConicRobustEstimator(final ConicRobustEstimatorListener listener) {</span>
+<span class="fc" id="L165">        this.listener = listener;</span>
+<span class="fc" id="L166">        progressDelta = DEFAULT_PROGRESS_DELTA;</span>
+<span class="fc" id="L167">        confidence = DEFAULT_CONFIDENCE;</span>
+<span class="fc" id="L168">        maxIterations = DEFAULT_MAX_ITERATIONS;</span>
+<span class="fc" id="L169">    }</span>
+
+    /**
+     * Constructor with points.
+     *
+     * @param points 2D points to estimate a conic.
+     * @throws IllegalArgumentException if provided list of points don't have
+     *                                  a size greater or equal than MINIMUM_SIZE.
+     */
+<span class="fc" id="L178">    protected ConicRobustEstimator(final List&lt;Point2D&gt; points) {</span>
+<span class="fc" id="L179">        progressDelta = DEFAULT_PROGRESS_DELTA;</span>
+<span class="fc" id="L180">        confidence = DEFAULT_CONFIDENCE;</span>
+<span class="fc" id="L181">        maxIterations = DEFAULT_MAX_ITERATIONS;</span>
+<span class="fc" id="L182">        internalSetPoints(points);</span>
+<span class="fc" id="L183">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param points   2D points to estimate a conic.
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     * @throws IllegalArgumentException if provided list of points don't have
+     *                                  a size greater or equal than MINIMUM_SIZE.
+     */
+    protected ConicRobustEstimator(final ConicRobustEstimatorListener listener,
+<span class="fc" id="L195">                                   final List&lt;Point2D&gt; points) {</span>
+<span class="fc" id="L196">        this.listener = listener;</span>
+<span class="fc" id="L197">        progressDelta = DEFAULT_PROGRESS_DELTA;</span>
+<span class="fc" id="L198">        confidence = DEFAULT_CONFIDENCE;</span>
+<span class="fc" id="L199">        maxIterations = DEFAULT_MAX_ITERATIONS;</span>
+<span class="fc" id="L200">        internalSetPoints(points);</span>
+<span class="fc" id="L201">    }</span>
+
+    /**
+     * Returns reference to listener to be notified of events such as when
+     * estimation starts, ends or its progress significantly changes.
+     *
+     * @return listener to be notified of events.
+     */
+    public ConicRobustEstimatorListener getListener() {
+<span class="fc" id="L210">        return listener;</span>
+    }
+
+    /**
+     * Sets listener to be notified of events such as when estimation starts,
+     * ends or its progress significantly changes.
+     *
+     * @param listener listener to be notified of events.
+     * @throws LockedException if robust estimator is locked.
+     */
+    public void setListener(final ConicRobustEstimatorListener listener) throws LockedException {
+<span class="fc bfc" id="L221" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L222">            throw new LockedException();</span>
+        }
+<span class="fc" id="L224">        this.listener = listener;</span>
+<span class="fc" id="L225">    }</span>
+
+    /**
+     * Indicates whether listener has been provided and is available for
+     * retrieval.
+     *
+     * @return true if available, false otherwise.
+     */
+    public boolean isListenerAvailable() {
+<span class="fc bfc" id="L234" title="All 2 branches covered.">        return listener != null;</span>
+    }
+
+    /**
+     * Indicates if this instance is locked because estimation is being computed.
+     *
+     * @return true if locked, false otherwise.
+     */
+    public boolean isLocked() {
+<span class="fc" id="L243">        return locked;</span>
+    }
+
+    /**
+     * Returns amount of progress variation before notifying a progress change
+     * during estimation.
+     *
+     * @return amount of progress variation before notifying a progress change
+     * during estimation.
+     */
+    public float getProgressDelta() {
+<span class="fc" id="L254">        return progressDelta;</span>
+    }
+
+    /**
+     * Sets amount of progress variation before notifying a progress change
+     * during estimation.
+     *
+     * @param progressDelta amount of progress variation before notifying a
+     *                      progress change during estimation.
+     * @throws IllegalArgumentException if progress delta is less than zero or
+     *                                  greater than 1.
+     * @throws LockedException          if this estimator is locked because an estimation
+     *                                  is being computed.
+     */
+    public void setProgressDelta(final float progressDelta) throws LockedException {
+<span class="fc bfc" id="L269" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L270">            throw new LockedException();</span>
+        }
+<span class="fc bfc" id="L272" title="All 4 branches covered.">        if (progressDelta &lt; MIN_PROGRESS_DELTA || progressDelta &gt; MAX_PROGRESS_DELTA) {</span>
+<span class="fc" id="L273">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L275">        this.progressDelta = progressDelta;</span>
+<span class="fc" id="L276">    }</span>
+
+    /**
+     * Returns amount of confidence expressed as a value between 0.0 and 1.0
+     * (which is equivalent to 100%). The amount of confidence indicates the
+     * probability that the estimated result is correct. Usually this value will
+     * be close to 1.0, but not exactly 1.0.
+     *
+     * @return amount of confidence as a value between 0.0 and 1.0.
+     */
+    public double getConfidence() {
+<span class="fc" id="L287">        return confidence;</span>
+    }
+
+    /**
+     * Sets amount of confidence expressed as a value between 0.0 and 1.0 (which
+     * is equivalent to 100%). The amount of confidence indicates the
+     * probability that the estimated result is correct. Usually this value will
+     * be close to 1.0, but not exactly 1.0.
+     *
+     * @param confidence confidence to be set as a value between 0.0 and 1.0.
+     * @throws IllegalArgumentException if provided value is not between 0.0 and
+     *                                  1.0.
+     * @throws LockedException          if this estimator is locked because an estimator
+     *                                  is being computed.
+     */
+    public void setConfidence(final double confidence) throws LockedException {
+<span class="fc bfc" id="L303" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L304">            throw new LockedException();</span>
+        }
+<span class="fc bfc" id="L306" title="All 4 branches covered.">        if (confidence &lt; MIN_CONFIDENCE || confidence &gt; MAX_CONFIDENCE) {</span>
+<span class="fc" id="L307">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L309">        this.confidence = confidence;</span>
+<span class="fc" id="L310">    }</span>
+
+    /**
+     * Returns maximum allowed number of iterations. If maximum allowed number
+     * of iterations is achieved without converging to a result when calling
+     * estimate(), a RobustEstimatorException will be raised.
+     *
+     * @return maximum allowed number of iterations.
+     */
+    public int getMaxIterations() {
+<span class="fc" id="L320">        return maxIterations;</span>
+    }
+
+    /**
+     * Sets maximum allowed number of iterations. When the maximum number of
+     * iterations is exceeded, result will not be available, however an
+     * approximate result will be available for retrieval.
+     *
+     * @param maxIterations maximum allowed number of iterations to be set.
+     * @throws IllegalArgumentException if provided value is less than 1.
+     * @throws LockedException          if this estimator is locked because an estimation
+     *                                  is being computed.
+     */
+    public void setMaxIterations(final int maxIterations) throws LockedException {
+<span class="fc bfc" id="L334" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L335">            throw new LockedException();</span>
+        }
+<span class="fc bfc" id="L337" title="All 2 branches covered.">        if (maxIterations &lt; MIN_ITERATIONS) {</span>
+<span class="fc" id="L338">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L340">        this.maxIterations = maxIterations;</span>
+<span class="fc" id="L341">    }</span>
+
+    /**
+     * Returns list of points to be used to estimate a conic.
+     * Provided list must have a size greater or equal than MINIMUM_SIZE.
+     *
+     * @return list of points to be used to estimate a conic.
+     */
+    public List&lt;Point2D&gt; getPoints() {
+<span class="fc" id="L350">        return points;</span>
+    }
+
+    /**
+     * Sets list of points to be used to estimate a conic.
+     * Provided list must have a size greater or equal than MINIMUM_SIZE.
+     *
+     * @param points list of points to be used to estimate a conic.
+     * @throws IllegalArgumentException if provided list of points don't have
+     *                                  a size greater or equal than MINIMUM_SIZE.
+     * @throws LockedException          if estimator is locked because a computation is
+     *                                  already in progress.
+     */
+    public void setPoints(final List&lt;Point2D&gt; points) throws LockedException {
+<span class="fc bfc" id="L364" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L365">            throw new LockedException();</span>
+        }
+<span class="fc" id="L367">        internalSetPoints(points);</span>
+<span class="fc" id="L368">    }</span>
+
+    /**
+     * Indicates if estimator is ready to start the conic estimation.
+     * This is true when a minimum if MINIMUM_SIZE points are available.
+     *
+     * @return true if estimator is ready, false otherwise.
+     */
+    public boolean isReady() {
+<span class="fc bfc" id="L377" title="All 4 branches covered.">        return points != null &amp;&amp; points.size() &gt;= MINIMUM_SIZE;</span>
+    }
+
+    /**
+     * Returns quality scores corresponding to each point.
+     * The larger the score value the better the quality of the point measure.
+     * This implementation always returns null.
+     * Subclasses using quality scores must implement proper behaviour.
+     *
+     * @return quality scores corresponding to each point.
+     */
+    public double[] getQualityScores() {
+<span class="fc" id="L389">        return null;</span>
+    }
+
+    /**
+     * Sets quality scores corresponding to each point.
+     * The larger the score value the better the quality of the matching.
+     * This implementation makes no action.
+     * Subclasses using quality scores must implement proper behaviour.
+     *
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @throws LockedException          if robust estimator is locked because an
+     *                                  estimation is already in progress.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than MINIMUM_SIZE (i.e. 5 samples).
+     */
+    public void setQualityScores(final double[] qualityScores) throws LockedException {
+<span class="fc" id="L406">    }</span>
+
+    /**
+     * Creates a conic robust estimator based on 2D point samples and using
+     * provided robust estimator method.
+     *
+     * @param method method of a robust estimator algorithm to estimate the best
+     *               conic.
+     * @return an instance of a conic robust estimator.
+     */
+    public static ConicRobustEstimator create(final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L417" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L418">            case LMEDS -&gt; new LMedSConicRobustEstimator();</span>
+<span class="fc" id="L419">            case MSAC -&gt; new MSACConicRobustEstimator();</span>
+<span class="fc" id="L420">            case PROSAC -&gt; new PROSACConicRobustEstimator();</span>
+<span class="fc" id="L421">            case PROMEDS -&gt; new PROMedSConicRobustEstimator();</span>
+<span class="fc" id="L422">            default -&gt; new RANSACConicRobustEstimator();</span>
+        };
+    }
+
+    /**
+     * Creates a conic robust estimator based on 2D point samples and using
+     * provided points and robust estimator method.
+     *
+     * @param points 2D points to estimate a conic.
+     * @param method method of a robust estimator algorithm to estimate the best
+     *               conic.
+     * @return an instance of a conic robust estimator.
+     * @throws IllegalArgumentException if provided list of points don't have a
+     *                                  size greater or equal than MINIMUM_SIZE.
+     */
+    public static ConicRobustEstimator create(final List&lt;Point2D&gt; points, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L438" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L439">            case LMEDS -&gt; new LMedSConicRobustEstimator(points);</span>
+<span class="fc" id="L440">            case MSAC -&gt; new MSACConicRobustEstimator(points);</span>
+<span class="fc" id="L441">            case PROSAC -&gt; new PROSACConicRobustEstimator(points);</span>
+<span class="fc" id="L442">            case PROMEDS -&gt; new PROMedSConicRobustEstimator(points);</span>
+<span class="fc" id="L443">            default -&gt; new RANSACConicRobustEstimator(points);</span>
+        };
+    }
+
+    /**
+     * Creates a conic robust estimator based on 2D point samples and using
+     * provided listener.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     * @param method   method of a robust estimator algorithm to estimate the best
+     *                 conic.
+     * @return an instance of a conic robust estimator.
+     */
+    public static ConicRobustEstimator create(
+            final ConicRobustEstimatorListener listener, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L459" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L460">            case LMEDS -&gt; new LMedSConicRobustEstimator(listener);</span>
+<span class="fc" id="L461">            case MSAC -&gt; new MSACConicRobustEstimator(listener);</span>
+<span class="fc" id="L462">            case PROSAC -&gt; new PROSACConicRobustEstimator(listener);</span>
+<span class="fc" id="L463">            case PROMEDS -&gt; new PROMedSConicRobustEstimator(listener);</span>
+<span class="fc" id="L464">            default -&gt; new RANSACConicRobustEstimator(listener);</span>
+        };
+    }
+
+    /**
+     * Creates a conic robust estimator based on 2D point samples and using
+     * provided listener and points.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     * @param points   2D points to estimate a conic.
+     * @param method   method of a robust estimator algorithm to estimate the best
+     *                 conic.
+     * @return an instance of a conic robust estimator.
+     * @throws IllegalArgumentException if provided list of points don't have a
+     *                                  size greater or equal than MINIMUM_SIZE.
+     */
+    public static ConicRobustEstimator create(
+            final ConicRobustEstimatorListener listener, final List&lt;Point2D&gt; points,
+            final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L484" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L485">            case LMEDS -&gt; new LMedSConicRobustEstimator(listener, points);</span>
+<span class="fc" id="L486">            case MSAC -&gt; new MSACConicRobustEstimator(listener, points);</span>
+<span class="fc" id="L487">            case PROSAC -&gt; new PROSACConicRobustEstimator(listener, points);</span>
+<span class="fc" id="L488">            case PROMEDS -&gt; new PROMedSConicRobustEstimator(listener, points);</span>
+<span class="fc" id="L489">            default -&gt; new RANSACConicRobustEstimator(listener, points);</span>
+        };
+    }
+
+    /**
+     * Creates a conic robust estimator based on 2D point samples and using
+     * provided robust estimator method.
+     *
+     * @param qualityScores quality scores corresponding to each provided point.
+     * @param method        method of a robust estimator algorithm to estimate the best
+     *                      conic.
+     * @return an instance of a conic robust estimator.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than MINIMUM_SIZE (i.e. 5 points).
+     */
+    public static ConicRobustEstimator create(final double[] qualityScores, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L505" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L506">            case LMEDS -&gt; new LMedSConicRobustEstimator();</span>
+<span class="fc" id="L507">            case MSAC -&gt; new MSACConicRobustEstimator();</span>
+<span class="fc" id="L508">            case PROSAC -&gt; new PROSACConicRobustEstimator(qualityScores);</span>
+<span class="fc" id="L509">            case PROMEDS -&gt; new PROMedSConicRobustEstimator(qualityScores);</span>
+<span class="fc" id="L510">            default -&gt; new RANSACConicRobustEstimator();</span>
+        };
+    }
+
+    /**
+     * Creates a conic robust estimator based on 2D point samples and using
+     * provided points and robust estimator method.
+     *
+     * @param points        2D points to estimate a conic.
+     * @param qualityScores quality scores corresponding to each provided point.
+     * @param method        method of a robust estimator algorithm to estimate the best
+     *                      conic.
+     * @return an instance of a conic robust estimator.
+     * @throws IllegalArgumentException if provided list of points don't have
+     *                                  the same size as the list of provided quality scores, or it their size
+     *                                  is not greater or equal than MINIMUM_SIZE.
+     */
+    public static ConicRobustEstimator create(
+            final List&lt;Point2D&gt; points, final double[] qualityScores, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L529" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L530">            case LMEDS -&gt; new LMedSConicRobustEstimator(points);</span>
+<span class="fc" id="L531">            case MSAC -&gt; new MSACConicRobustEstimator(points);</span>
+<span class="fc" id="L532">            case PROSAC -&gt; new PROSACConicRobustEstimator(points, qualityScores);</span>
+<span class="fc" id="L533">            case PROMEDS -&gt; new PROMedSConicRobustEstimator(points, qualityScores);</span>
+<span class="fc" id="L534">            default -&gt; new RANSACConicRobustEstimator(points);</span>
+        };
+    }
+
+    /**
+     * Creates a conic robust estimator based on 2D point samples and using
+     * provided listener.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param qualityScores quality scores corresponding to each provided point.
+     * @param method        method of a robust estimator algorithm to estimate the best
+     *                      conic.
+     * @return an instance of a conic robust estimator.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than MINIMUM_SIZE (i.e. 5 points).
+     */
+    public static ConicRobustEstimator create(
+            final ConicRobustEstimatorListener listener, final double[] qualityScores,
+            final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L554" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L555">            case LMEDS -&gt; new LMedSConicRobustEstimator(listener);</span>
+<span class="fc" id="L556">            case MSAC -&gt; new MSACConicRobustEstimator(listener);</span>
+<span class="fc" id="L557">            case PROSAC -&gt; new PROSACConicRobustEstimator(listener, qualityScores);</span>
+<span class="fc" id="L558">            case PROMEDS -&gt; new PROMedSConicRobustEstimator(listener, qualityScores);</span>
+<span class="fc" id="L559">            default -&gt; new RANSACConicRobustEstimator(listener);</span>
+        };
+    }
+
+    /**
+     * Creates a conic robust estimator based on 2D point samples and using
+     * provided listener and points.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param points        2D points to estimate a conic.
+     * @param qualityScores quality scores corresponding to each provided point.
+     * @param method        method of a robust estimator algorithm to estimate the best
+     *                      conic.
+     * @return an instance of a conic robust estimator.
+     * @throws IllegalArgumentException if provided list of points don't have
+     *                                  the same size as the list of provided quality scores, or it their size
+     *                                  is not greater or equal than MINIMUM_SIZE.
+     */
+    public static ConicRobustEstimator create(
+            final ConicRobustEstimatorListener listener, final List&lt;Point2D&gt; points, final double[] qualityScores,
+            final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L581" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L582">            case LMEDS -&gt; new LMedSConicRobustEstimator(listener, points);</span>
+<span class="fc" id="L583">            case MSAC -&gt; new MSACConicRobustEstimator(listener, points);</span>
+<span class="fc" id="L584">            case PROSAC -&gt; new PROSACConicRobustEstimator(listener, points, qualityScores);</span>
+<span class="fc" id="L585">            case PROMEDS -&gt; new PROMedSConicRobustEstimator(listener, points, qualityScores);</span>
+<span class="fc" id="L586">            default -&gt; new RANSACConicRobustEstimator(listener, points);</span>
+        };
+    }
+
+    /**
+     * Creates a conic robust estimator based on 2D point samples and using
+     * default robust estimator method.
+     *
+     * @return an instance of a conic robust estimator.
+     */
+    public static ConicRobustEstimator create() {
+<span class="fc" id="L597">        return create(DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a conic robust estimator based on 2D point samples and using
+     * provided points and default robust estimator method.
+     *
+     * @param points 2D points to estimate a conic.
+     * @return an instance of a conic robust estimator.
+     * @throws IllegalArgumentException if provided list of points don't have a
+     *                                  size greater or equal than MINIMUM_SIZE.
+     */
+    public static ConicRobustEstimator create(final List&lt;Point2D&gt; points) {
+<span class="fc" id="L610">        return create(points, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a conic robust estimator based on 2D point samples and using
+     * provided listener and default robust estimator method.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     * @return an instance of a conic robust estimator.
+     */
+    public static ConicRobustEstimator create(final ConicRobustEstimatorListener listener) {
+<span class="fc" id="L622">        return create(listener, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a conic robust estimator based on 2D point samples and using
+     * provided listener and points and default robust estimator method.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     * @param points   2D points to estimate a conic.
+     * @return an instance of a conic robust estimator.
+     * @throws IllegalArgumentException if provided list of points don't have a
+     *                                  size greater or equal than MINIMUM_SIZE.
+     */
+    public static ConicRobustEstimator create(final ConicRobustEstimatorListener listener, final List&lt;Point2D&gt; points) {
+<span class="fc" id="L637">        return create(listener, points, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a conic robust estimator based on 2D point samples and using
+     * default robust estimator method.
+     *
+     * @param qualityScores quality scores corresponding to each provided point
+     * @return an instance of a conic robust estimator.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than MINIMUM_SIZE (i.e. 5 points).
+     */
+    public static ConicRobustEstimator create(final double[] qualityScores) {
+<span class="fc" id="L650">        return create(qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a conic robust estimator based on 2D point samples and using
+     * provided points and default estimator method.
+     *
+     * @param points        2D points to estimate a conic.
+     * @param qualityScores quality scores corresponding to each provided point
+     * @return an instance of a conic robust estimator.
+     * @throws IllegalArgumentException if provided list of points don't have
+     *                                  the same size as the list of provided quality scores, or if their size
+     *                                  is not greater or equal than MINIMUM_SIZE.
+     */
+    public static ConicRobustEstimator create(final List&lt;Point2D&gt; points, final double[] qualityScores) {
+<span class="fc" id="L665">        return create(points, qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a conic robust estimator based on 2D point samples and using
+     * provided listener and default estimator method.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param qualityScores quality scores corresponding to each provided point
+     * @return an instance of a conic robust estimator.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than MINIMUM_SIZE (i.e. 5 points).
+     */
+    public static ConicRobustEstimator create(
+            final ConicRobustEstimatorListener listener, final double[] qualityScores) {
+<span class="fc" id="L681">        return create(listener, qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a conic robust estimator based on 2D point samples and using
+     * provided listener and points and default estimator method.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param points        2D points to estimate a conic.
+     * @param qualityScores quality scores corresponding to each provided point
+     * @return an instance of a conic robust estimator.
+     * @throws IllegalArgumentException if provided list of points don't have
+     *                                  the same size as the list of provided quality scores, or if their size
+     *                                  is not greater or equal than MINIMUM_SIZE.
+     */
+    public static ConicRobustEstimator create(
+            final ConicRobustEstimatorListener listener, final List&lt;Point2D&gt; points, final double[] qualityScores) {
+<span class="fc" id="L699">        return create(listener, points, qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Estimates a conic using a robust estimator and the best set of 2D points
+     * that fit into the locus of the estimated conic found using the robust
+     * estimator.
+     *
+     * @return a conic.
+     * @throws LockedException          if robust estimator is locked because an
+     *                                  estimation is already in progress.
+     * @throws NotReadyException        if provided input data is not enough to start
+     *                                  the estimation.
+     * @throws RobustEstimatorException if estimation fails for any reason
+     *                                  (i.e. numerical instability, no solution available, etc).
+     */
+    public abstract Conic estimate() throws LockedException, NotReadyException, RobustEstimatorException;
+
+    /**
+     * Returns method being used for robust estimation.
+     *
+     * @return method being used for robust estimation.
+     */
+    public abstract RobustEstimatorMethod getMethod();
+
+    /**
+     * Computes the residual between a conic and a point.
+     *
+     * @param c     a conic.
+     * @param point a 2D point.
+     * @return residual.
+     */
+    protected double residual(final Conic c, final Point2D point) {
+<span class="fc" id="L732">        c.normalize();</span>
+        try {
+<span class="fc bfc" id="L734" title="All 2 branches covered.">            if (testC == null) {</span>
+<span class="fc" id="L735">                testC = c.asMatrix();</span>
+            } else {
+<span class="fc" id="L737">                c.asMatrix(testC);</span>
+            }
+
+<span class="fc bfc" id="L740" title="All 2 branches covered.">            if (testPoint == null) {</span>
+<span class="fc" id="L741">                testPoint = new Matrix(Point2D.POINT2D_HOMOGENEOUS_COORDINATES_LENGTH, 1);</span>
+            }
+<span class="fc" id="L743">            point.normalize();</span>
+<span class="fc" id="L744">            testPoint.setElementAt(0, 0, point.getHomX());</span>
+<span class="fc" id="L745">            testPoint.setElementAt(1, 0, point.getHomY());</span>
+<span class="fc" id="L746">            testPoint.setElementAt(2, 0, point.getHomW());</span>
+<span class="fc" id="L747">            final var locusMatrix = testPoint.transposeAndReturnNew();</span>
+<span class="fc" id="L748">            locusMatrix.multiply(testC);</span>
+<span class="fc" id="L749">            locusMatrix.multiply(testPoint);</span>
+<span class="fc" id="L750">            return Math.abs(locusMatrix.getElementAt(0, 0));</span>
+<span class="nc" id="L751">        } catch (final AlgebraException e) {</span>
+<span class="nc" id="L752">            return Double.MAX_VALUE;</span>
+        }
+    }
+
+    /**
+     * Internal method to set lists of points to be used to estimate a conic.
+     * This method does not check whether estimator is locked or not.
+     *
+     * @param points list of points to be used to estimate a conic.
+     * @throws IllegalArgumentException if provided list of points doesn't have
+     *                                  a size greater or equal than MINIMUM_SIZE.
+     */
+    private void internalSetPoints(final List&lt;Point2D&gt; points) {
+<span class="fc bfc" id="L765" title="All 2 branches covered.">        if (points.size() &lt; MINIMUM_SIZE) {</span>
+<span class="fc" id="L766">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L768">        this.points = points;</span>
+<span class="fc" id="L769">    }</span>
+
+    /**
+     * Listener shared by all the robust estimator implementations (RANSAC, LMedS, MSAC, PROSAC and PROMedS).
+     * Implementations only need to override the thresholds and quality scores they require.
+     */
+<span class="fc" id="L775">    class RobustListener implements PROMedSRobustEstimatorListener&lt;Conic&gt;,</span>
+            MSACRobustEstimatorListener&lt;Conic&gt; {
+
+        @Override
+        public int getTotalSamples() {
+<span class="fc" id="L780">            return points.size();</span>
+        }
+
+        @Override
+        public int getSubsetSize() {
+<span class="fc" id="L785">            return MINIMUM_SIZE;</span>
+        }
+
+        @Override
+        public void estimatePreliminarSolutions(final int[] samplesIndices, final List&lt;Conic&gt; solutions) {
+<span class="fc" id="L790">            final var point1 = points.get(samplesIndices[0]);</span>
+<span class="fc" id="L791">            final var point2 = points.get(samplesIndices[1]);</span>
+<span class="fc" id="L792">            final var point3 = points.get(samplesIndices[2]);</span>
+<span class="fc" id="L793">            final var point4 = points.get(samplesIndices[3]);</span>
+<span class="fc" id="L794">            final var point5 = points.get(samplesIndices[4]);</span>
+
+            try {
+<span class="fc" id="L797">                final var conic = new Conic(point1, point2, point3, point4, point5);</span>
+<span class="fc" id="L798">                solutions.add(conic);</span>
+<span class="fc" id="L799">            } catch (final CoincidentPointsException e) {</span>
+                // if points are coincident, no solution is added
+<span class="fc" id="L801">            }</span>
+<span class="fc" id="L802">        }</span>
+
+        @Override
+        public double computeResidual(final Conic currentEstimation, final int i) {
+<span class="fc" id="L806">            return residual(currentEstimation, points.get(i));</span>
+        }
+
+        @Override
+        public boolean isReady() {
+<span class="fc" id="L811">            return ConicRobustEstimator.this.isReady();</span>
+        }
+
+        @Override
+        public void onEstimateStart(final RobustEstimator&lt;Conic&gt; estimator) {
+<span class="pc bpc" id="L816" title="1 of 2 branches missed.">            if (listener != null) {</span>
+<span class="fc" id="L817">                listener.onEstimateStart(ConicRobustEstimator.this);</span>
+            }
+<span class="fc" id="L819">        }</span>
+
+        @Override
+        public void onEstimateEnd(final RobustEstimator&lt;Conic&gt; estimator) {
+<span class="pc bpc" id="L823" title="1 of 2 branches missed.">            if (listener != null) {</span>
+<span class="fc" id="L824">                listener.onEstimateEnd(ConicRobustEstimator.this);</span>
+            }
+<span class="fc" id="L826">        }</span>
+
+        @Override
+        public void onEstimateNextIteration(final RobustEstimator&lt;Conic&gt; estimator, final int iteration) {
+<span class="pc bpc" id="L830" title="1 of 2 branches missed.">            if (listener != null) {</span>
+<span class="fc" id="L831">                listener.onEstimateNextIteration(ConicRobustEstimator.this, iteration);</span>
+            }
+<span class="fc" id="L833">        }</span>
+
+        @Override
+        public void onEstimateProgressChange(final RobustEstimator&lt;Conic&gt; estimator, final float progress) {
+<span class="pc bpc" id="L837" title="1 of 2 branches missed.">            if (listener != null) {</span>
+<span class="fc" id="L838">                listener.onEstimateProgressChange(ConicRobustEstimator.this, progress);</span>
+            }
+<span class="fc" id="L840">        }</span>
+
+        @Override
+        public double getThreshold() {
+<span class="nc" id="L844">            return 0.0;</span>
+        }
+
+        @Override
+        public double[] getQualityScores() {
+<span class="nc" id="L849">            return null;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

@@ -1,0 +1,763 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PlaneCorrespondenceProjectiveTransformation3DRobustEstimator.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.estimators</a> &gt; <span class="el_source">PlaneCorrespondenceProjectiveTransformation3DRobustEstimator.java</span></div><h1>PlaneCorrespondenceProjectiveTransformation3DRobustEstimator.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2015 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.estimators;
+
+import com.irurueta.algebra.AlgebraException;
+import com.irurueta.geometry.CoincidentPlanesException;
+import com.irurueta.geometry.Plane;
+import com.irurueta.geometry.ProjectiveTransformation3D;
+import com.irurueta.geometry.refiners.PlaneCorrespondenceProjectiveTransformation3DRefiner;
+import com.irurueta.geometry.refiners.RefinerException;
+import com.irurueta.numerical.robust.MSACRobustEstimatorListener;
+import com.irurueta.numerical.robust.PROMedSRobustEstimatorListener;
+import com.irurueta.numerical.robust.RobustEstimator;
+import com.irurueta.numerical.robust.RobustEstimatorMethod;
+
+import java.util.List;
+
+/**
+ * This is an abstract class for algorithms to robustly find the best projective
+ * 3D transformation for collections of matching planes.
+ * Implementations of this class should be able to detect and discard outliers
+ * in order to find the best solution.
+ */
+public abstract class PlaneCorrespondenceProjectiveTransformation3DRobustEstimator
+        extends ProjectiveTransformation3DRobustEstimator {
+
+    /**
+     * Default robust estimator method when none is provided.
+     */
+<span class="fc" id="L43">    public static final RobustEstimatorMethod DEFAULT_ROBUST_METHOD = RobustEstimatorMethod.PROMEDS;</span>
+
+    /**
+     * List of planes to be used to estimate a projective 3D transformation.
+     * Each line in the list of input lines must be matched with the
+     * corresponding line in the list of output lines located at the same
+     * position. Hence, both input lines and output lines must have the
+     * same size, and their size must be greater or equal than MINIMUM_SIZE.
+     */
+    protected List&lt;Plane&gt; inputPlanes;
+
+    /**
+     * List of planes to be used to estimate a projective 3D transformation.
+     * Each point in the list of output lines must be matched with the
+     * corresponding line in the list of input lines located at the same
+     * position. Hence, both input lines and output lines must have the
+     * same size, and their size must be greater or equal than MINIMUM_SIZE.
+     */
+    protected List&lt;Plane&gt; outputPlanes;
+
+    /**
+     * Constructor.
+     */
+    protected PlaneCorrespondenceProjectiveTransformation3DRobustEstimator() {
+<span class="fc" id="L67">        super();</span>
+<span class="fc" id="L68">    }</span>
+
+    /**
+     * Constructor with lists of planes to be used to estimate a projective 3D
+     * transformation.
+     * Planes in the list located at the same position are considered to be
+     * matched. Hence, both lists must have the same size, and their size must
+     * be greater or equal than MINIMUM_SIZE.
+     *
+     * @param inputPlanes  list of input planes to be used to estimate a
+     *                     projective 3D transformation.
+     * @param outputPlanes list of output planes ot be used to estimate a
+     *                     projective 3D transformation.
+     * @throws IllegalArgumentException if provided lists of planes don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    protected PlaneCorrespondenceProjectiveTransformation3DRobustEstimator(
+            final List&lt;Plane&gt; inputPlanes, final List&lt;Plane&gt; outputPlanes) {
+<span class="fc" id="L86">        super();</span>
+<span class="fc" id="L87">        internalSetPlanes(inputPlanes, outputPlanes);</span>
+<span class="fc" id="L88">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     */
+    protected PlaneCorrespondenceProjectiveTransformation3DRobustEstimator(
+            final ProjectiveTransformation3DRobustEstimatorListener listener) {
+<span class="fc" id="L98">        super(listener);</span>
+<span class="fc" id="L99">    }</span>
+
+    /**
+     * Constructor with listener and lists of planes to be used to estimate
+     * projective 3D transformation.
+     * Planes in the list located at the same position are considered to be
+     * matched. Hence, both lists must have the same size, and their size must
+     * be greater or equal than MINIMUM_SIZE.
+     *
+     * @param listener     listener to be notified of events such as when estimation
+     *                     starts, ends or its progress significantly changes.
+     * @param inputPlanes  list of input planes to be used to estimate a
+     *                     projective 3D transformation.
+     * @param outputPlanes list of output planes to be used to estimate a
+     *                     projective 3D transformation.
+     * @throws IllegalArgumentException if provided lists of planes don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    protected PlaneCorrespondenceProjectiveTransformation3DRobustEstimator(
+            final ProjectiveTransformation3DRobustEstimatorListener listener,
+            final List&lt;Plane&gt; inputPlanes, final List&lt;Plane&gt; outputPlanes) {
+<span class="fc" id="L120">        super(listener);</span>
+<span class="fc" id="L121">        internalSetPlanes(inputPlanes, outputPlanes);</span>
+<span class="fc" id="L122">    }</span>
+
+    /**
+     * Returns list of input planes to be used to estimate a projective 3D
+     * transformation.
+     * Each plane in the list of input planes must be matched with the
+     * corresponding planes in the list of output planes located at the same
+     * position. Hence, both input planes and output planes must have the same
+     * size, and their size must be greater or equal than MINIMUM_SIZE
+     *
+     * @return list of input planes to be used to estimate an affine 3D
+     * transformation.
+     */
+    public List&lt;Plane&gt; getInputPlanes() {
+<span class="fc" id="L136">        return inputPlanes;</span>
+    }
+
+    /**
+     * Returns list of output planes to be used to estimate a projective 3D
+     * transformation.
+     * Each plane in the list of output planes must be matched with the
+     * corresponding plane in the list of input planes located at the same
+     * position. Hence, both input planes and output planes must have the same
+     * size, and their size must be greater or equal than MINIMUM_SIZE.
+     *
+     * @return list of output planes to be used to estimate a projective 3D
+     * transformation.
+     */
+    public List&lt;Plane&gt; getOutputPlanes() {
+<span class="fc" id="L151">        return outputPlanes;</span>
+    }
+
+    /**
+     * Indicates if estimator is ready to start the projective 3D transformation
+     * estimation.
+     * This is true when input data (i.e. lists of matched planes) are provided
+     * and a minimum of MINIMUM_SIZE lines are available.
+     *
+     * @return true if estimator is ready, false otherwise.
+     */
+    public boolean isReady() {
+<span class="pc bpc" id="L163" title="2 of 6 branches missed.">        return inputPlanes != null &amp;&amp; outputPlanes != null &amp;&amp; inputPlanes.size() == outputPlanes.size()</span>
+<span class="pc bpc" id="L164" title="1 of 2 branches missed.">                &amp;&amp; inputPlanes.size() &gt;= MINIMUM_SIZE;</span>
+    }
+
+    /**
+     * Returns quality scores corresponding to each pair of matched planes.
+     * The larger the score value the better the quality of the matching.
+     * This implementation always returns null.
+     * Subclasses using quality scores must implement proper behaviour.
+     *
+     * @return quality scores corresponding to each pair of matched points.
+     */
+    public double[] getQualityScores() {
+<span class="nc" id="L176">        return null;</span>
+    }
+
+    /**
+     * Sets quality scores corresponding to each pair of matched planes.
+     * The larger the score value the better the quality of the matching.
+     * This implementation makes no action.
+     * Subclasses using quality scores must implement proper behaviour.
+     *
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @throws LockedException          if robust estimator is locked because an
+     *                                  estimation is already in progress.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than MINIMUM_SIZE (i.e. 3 samples).
+     */
+    public void setQualityScores(final double[] qualityScores) throws LockedException {
+<span class="nc" id="L193">    }</span>
+
+    /**
+     * Creates a projective 3D transformation estimator based on 3D plane
+     * correspondences and using provided robust estimator method.
+     *
+     * @param method method of a robust estimator algorithm to estimate
+     *               best projective 3D transformation.
+     * @return an instance of projective 3D transformation estimator.
+     */
+    public static PlaneCorrespondenceProjectiveTransformation3DRobustEstimator create(
+            final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L205" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L206">            case LMEDS -&gt; new LMedSPlaneCorrespondenceProjectiveTransformation3DRobustEstimator();</span>
+<span class="fc" id="L207">            case MSAC -&gt; new MSACPlaneCorrespondenceProjectiveTransformation3DRobustEstimator();</span>
+<span class="fc" id="L208">            case PROSAC -&gt; new PROSACPlaneCorrespondenceProjectiveTransformation3DRobustEstimator();</span>
+<span class="fc" id="L209">            case PROMEDS -&gt; new PROMedSPlaneCorrespondenceProjectiveTransformation3DRobustEstimator();</span>
+<span class="fc" id="L210">            default -&gt; new RANSACPlaneCorrespondenceProjectiveTransformation3DRobustEstimator();</span>
+        };
+    }
+
+    /**
+     * Creates a projective 3D transformation estimator based on 3D plane
+     * correspondences and using provided robust estimator method.
+     *
+     * @param inputPlanes  list of input planes to be used to estimate a
+     *                     projective 3D transformation.
+     * @param outputPlanes list of output planes to be used to estimate a
+     *                     projective 3D transformation.
+     * @param method       method of a robust estimator algorithm to estimate
+     *                     best projective 3D transformation.
+     * @return an instance of projective 3D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of lines don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static PlaneCorrespondenceProjectiveTransformation3DRobustEstimator create(
+            final List&lt;Plane&gt; inputPlanes, final List&lt;Plane&gt; outputPlanes, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L230" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L231">            case LMEDS -&gt; new LMedSPlaneCorrespondenceProjectiveTransformation3DRobustEstimator(</span>
+                    inputPlanes, outputPlanes);
+<span class="fc" id="L233">            case MSAC -&gt; new MSACPlaneCorrespondenceProjectiveTransformation3DRobustEstimator(</span>
+                    inputPlanes, outputPlanes);
+<span class="fc" id="L235">            case PROSAC -&gt; new PROSACPlaneCorrespondenceProjectiveTransformation3DRobustEstimator(</span>
+                    inputPlanes, outputPlanes);
+<span class="fc" id="L237">            case PROMEDS -&gt; new PROMedSPlaneCorrespondenceProjectiveTransformation3DRobustEstimator(</span>
+                    inputPlanes, outputPlanes);
+<span class="fc" id="L239">            default -&gt; new RANSACPlaneCorrespondenceProjectiveTransformation3DRobustEstimator(</span>
+                    inputPlanes, outputPlanes);
+        };
+    }
+
+    /**
+     * Creates a projective 3D transformation estimator based on 3D plane
+     * correspondences and using provided robust estimator method.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     * @param method   method of a robust estimator algorithm to estimate best
+     *                 projective 3D transformation.
+     * @return an instance of projective 3D transformation estimator.
+     */
+    public static PlaneCorrespondenceProjectiveTransformation3DRobustEstimator create(
+            final ProjectiveTransformation3DRobustEstimatorListener listener, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L256" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L257">            case LMEDS -&gt; new LMedSPlaneCorrespondenceProjectiveTransformation3DRobustEstimator(listener);</span>
+<span class="fc" id="L258">            case MSAC -&gt; new MSACPlaneCorrespondenceProjectiveTransformation3DRobustEstimator(listener);</span>
+<span class="fc" id="L259">            case PROSAC -&gt; new PROSACPlaneCorrespondenceProjectiveTransformation3DRobustEstimator(listener);</span>
+<span class="fc" id="L260">            case PROMEDS -&gt; new PROMedSPlaneCorrespondenceProjectiveTransformation3DRobustEstimator(listener);</span>
+<span class="fc" id="L261">            default -&gt; new RANSACPlaneCorrespondenceProjectiveTransformation3DRobustEstimator(listener);</span>
+        };
+    }
+
+    /**
+     * Creates a projective 3D transformation estimator based on 3D line
+     * correspondences and using provided robust estimator method.
+     *
+     * @param listener     listener to be notified of events such as when estimation
+     *                     starts, ends or its progress significantly changes.
+     * @param inputPlanes  list of input lines to be used to estimate a
+     *                     projective 3D transformation.
+     * @param outputPlanes list of output lines to be used to estimate a
+     *                     projective 3D transformation.
+     * @param method       method of a robust estimator algorithm to estimate best
+     *                     projective 3D transformation.
+     * @return an instance of projective 3D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of lines don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static PlaneCorrespondenceProjectiveTransformation3DRobustEstimator create(
+            final ProjectiveTransformation3DRobustEstimatorListener listener,
+            final List&lt;Plane&gt; inputPlanes, List&lt;Plane&gt; outputPlanes, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L284" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L285">            case LMEDS -&gt; new LMedSPlaneCorrespondenceProjectiveTransformation3DRobustEstimator(</span>
+                    listener, inputPlanes, outputPlanes);
+<span class="fc" id="L287">            case MSAC -&gt; new MSACPlaneCorrespondenceProjectiveTransformation3DRobustEstimator(</span>
+                    listener, inputPlanes, outputPlanes);
+<span class="fc" id="L289">            case PROSAC -&gt; new PROSACPlaneCorrespondenceProjectiveTransformation3DRobustEstimator(</span>
+                    listener, inputPlanes, outputPlanes);
+<span class="fc" id="L291">            case PROMEDS -&gt; new PROMedSPlaneCorrespondenceProjectiveTransformation3DRobustEstimator(</span>
+                    listener, inputPlanes, outputPlanes);
+<span class="fc" id="L293">            default -&gt; new RANSACPlaneCorrespondenceProjectiveTransformation3DRobustEstimator(</span>
+                    listener, inputPlanes, outputPlanes);
+        };
+    }
+
+    /**
+     * Creates a projective 3D transformation estimator based on 3D plane
+     * correspondences and using provided robust estimator method.
+     *
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      planes.
+     * @param method        method of a robust estimator algorithm to estimate best
+     *                      projective 3D transformation.
+     * @return an instance of projective 3D transformation estimator.
+     */
+    public static PlaneCorrespondenceProjectiveTransformation3DRobustEstimator create(
+            final double[] qualityScores, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L310" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L311">            case LMEDS -&gt; new LMedSPlaneCorrespondenceProjectiveTransformation3DRobustEstimator();</span>
+<span class="fc" id="L312">            case MSAC -&gt; new MSACPlaneCorrespondenceProjectiveTransformation3DRobustEstimator();</span>
+<span class="fc" id="L313">            case PROSAC -&gt; new PROSACPlaneCorrespondenceProjectiveTransformation3DRobustEstimator(qualityScores);</span>
+<span class="fc" id="L314">            case PROMEDS -&gt; new PROMedSPlaneCorrespondenceProjectiveTransformation3DRobustEstimator(qualityScores);</span>
+<span class="fc" id="L315">            default -&gt; new RANSACPlaneCorrespondenceProjectiveTransformation3DRobustEstimator();</span>
+        };
+    }
+
+    /**
+     * Creates a projective 3D transformation estimator based on plane
+     * correspondences and using provided robust estimator method.
+     *
+     * @param inputPlanes   list of input planes to be used to estimate a
+     *                      projective 3D transformation.
+     * @param outputPlanes  list of output planes to be used to estimate a
+     *                      projective 3D transformation.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      planes.
+     * @param method        method of a robust estimator algorithm to estimate best
+     *                      projective 3D transformation.
+     * @return an instance of projective 3D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of lines don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static PlaneCorrespondenceProjectiveTransformation3DRobustEstimator create(
+            final List&lt;Plane&gt; inputPlanes, final List&lt;Plane&gt; outputPlanes, final double[] qualityScores,
+            final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L338" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L339">            case LMEDS -&gt; new LMedSPlaneCorrespondenceProjectiveTransformation3DRobustEstimator(</span>
+                    inputPlanes, outputPlanes);
+<span class="fc" id="L341">            case MSAC -&gt; new MSACPlaneCorrespondenceProjectiveTransformation3DRobustEstimator(</span>
+                    inputPlanes, outputPlanes);
+<span class="fc" id="L343">            case PROSAC -&gt; new PROSACPlaneCorrespondenceProjectiveTransformation3DRobustEstimator(</span>
+                    inputPlanes, outputPlanes, qualityScores);
+<span class="fc" id="L345">            case PROMEDS -&gt; new PROMedSPlaneCorrespondenceProjectiveTransformation3DRobustEstimator(</span>
+                    inputPlanes, outputPlanes, qualityScores);
+<span class="fc" id="L347">            default -&gt; new RANSACPlaneCorrespondenceProjectiveTransformation3DRobustEstimator(</span>
+                    inputPlanes, outputPlanes);
+        };
+    }
+
+    /**
+     * Creates a projective 3D transformation estimator based on plane
+     * correspondences and using provided robust estimator method.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      lines.
+     * @param method        method of a robust estimator algorithm to estimate best
+     *                      projective 3D transformation.
+     * @return an instance of projective 3D transformation estimator.
+     */
+    public static PlaneCorrespondenceProjectiveTransformation3DRobustEstimator create(
+            final ProjectiveTransformation3DRobustEstimatorListener listener, final double[] qualityScores,
+            final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L367" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L368">            case LMEDS -&gt; new LMedSPlaneCorrespondenceProjectiveTransformation3DRobustEstimator(listener);</span>
+<span class="fc" id="L369">            case MSAC -&gt; new MSACPlaneCorrespondenceProjectiveTransformation3DRobustEstimator(listener);</span>
+<span class="fc" id="L370">            case PROSAC -&gt; new PROSACPlaneCorrespondenceProjectiveTransformation3DRobustEstimator(</span>
+                    listener, qualityScores);
+<span class="fc" id="L372">            case PROMEDS -&gt; new PROMedSPlaneCorrespondenceProjectiveTransformation3DRobustEstimator(</span>
+                    listener, qualityScores);
+<span class="fc" id="L374">            default -&gt; new RANSACPlaneCorrespondenceProjectiveTransformation3DRobustEstimator(listener);</span>
+        };
+    }
+
+    /**
+     * Creates a projective 3D transformation estimator based on plane
+     * correspondences and using provided robust estimator method.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param inputPlanes   list of input planes to be used to estimate a
+     *                      projective 3D transformation.
+     * @param outputPlanes  list of output planes to be used to estimate a
+     *                      projective 3D transformation.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      planes.
+     * @param method        method of a robust estimator algorithm to estimate best
+     *                      projective 3D transformation.
+     * @return an instance of projective 3D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of lines don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static PlaneCorrespondenceProjectiveTransformation3DRobustEstimator create(
+            final ProjectiveTransformation3DRobustEstimatorListener listener,
+            final List&lt;Plane&gt; inputPlanes, final List&lt;Plane&gt; outputPlanes, final double[] qualityScores,
+            final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L400" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L401">            case LMEDS -&gt; new LMedSPlaneCorrespondenceProjectiveTransformation3DRobustEstimator(</span>
+                    listener, inputPlanes, outputPlanes);
+<span class="fc" id="L403">            case MSAC -&gt; new MSACPlaneCorrespondenceProjectiveTransformation3DRobustEstimator(</span>
+                    listener, inputPlanes, outputPlanes);
+<span class="fc" id="L405">            case PROSAC -&gt; new PROSACPlaneCorrespondenceProjectiveTransformation3DRobustEstimator(</span>
+                    listener, inputPlanes, outputPlanes, qualityScores);
+<span class="fc" id="L407">            case PROMEDS -&gt; new PROMedSPlaneCorrespondenceProjectiveTransformation3DRobustEstimator(</span>
+                    listener, inputPlanes, outputPlanes, qualityScores);
+<span class="fc" id="L409">            default -&gt; new RANSACPlaneCorrespondenceProjectiveTransformation3DRobustEstimator(</span>
+                    listener, inputPlanes, outputPlanes);
+        };
+    }
+
+    /**
+     * Creates a projective 3D transformation estimator based on plane
+     * correspondences and using default robust estimator method.
+     *
+     * @return an instance of projective 3D transformation estimator.
+     */
+    public static PlaneCorrespondenceProjectiveTransformation3DRobustEstimator create() {
+<span class="fc" id="L421">        return create(DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a projective 3D transformation estimator based on plane
+     * correspondences and using default robust estimator method.
+     *
+     * @param inputPlanes  list of input planes to be used to estimate a
+     *                     projective 3D transformation.
+     * @param outputPlanes list of output planes to be used to estimate a
+     *                     projective 3D transformation.
+     * @return an instance of projective 3D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of planes don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static PlaneCorrespondenceProjectiveTransformation3DRobustEstimator create(
+            final List&lt;Plane&gt; inputPlanes, final List&lt;Plane&gt; outputPlanes) {
+<span class="fc" id="L438">        return create(inputPlanes, outputPlanes, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a projective 3D transformation estimator based on plane
+     * correspondences and using default robust estimator method.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     * @return an instance of projective 3D transformation estimator.
+     */
+    public static PlaneCorrespondenceProjectiveTransformation3DRobustEstimator create(
+            final ProjectiveTransformation3DRobustEstimatorListener listener) {
+<span class="fc" id="L451">        return create(listener, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a projective 3D transformation estimator based on plane
+     * correspondences and using default robust estimator method.
+     *
+     * @param listener     listener to be notified of events such as when estimation
+     *                     starts, ends or its progress significantly changes.
+     * @param inputPlanes  list of input planes to be used to estimate a
+     *                     projective 3D transformation.
+     * @param outputPlanes list of output planes to be used to estimate a
+     *                     projective 3D transformation.
+     * @return an instance of projective 3D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of lines don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static PlaneCorrespondenceProjectiveTransformation3DRobustEstimator create(
+            final ProjectiveTransformation3DRobustEstimatorListener listener,
+            final List&lt;Plane&gt; inputPlanes, final List&lt;Plane&gt; outputPlanes) {
+<span class="fc" id="L471">        return create(listener, inputPlanes, outputPlanes, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a projective 3D transformation estimator based on plane
+     * correspondences and using default robust estimator method.
+     *
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      planes.
+     * @return an instance of projective 3D transformation estimator.
+     */
+    public static PlaneCorrespondenceProjectiveTransformation3DRobustEstimator create(final double[] qualityScores) {
+<span class="fc" id="L483">        return create(qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a projective 3D transformation estimator based on 3D line
+     * correspondences and using default robust estimator method.
+     *
+     * @param inputPlanes   list of input planes to be used to estimate a
+     *                      projective 3D transformation.
+     * @param outputPlanes  list of output planes to be used to estimate a
+     *                      projective 3D transformation.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      planes.
+     * @return an instance of projective 3D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of lines don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static PlaneCorrespondenceProjectiveTransformation3DRobustEstimator create(
+            final List&lt;Plane&gt; inputPlanes, final List&lt;Plane&gt; outputPlanes, final double[] qualityScores) {
+<span class="fc" id="L502">        return create(inputPlanes, outputPlanes, qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a projective 3D transformation estimator based on 3D line
+     * correspondences and using default robust estimator method.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @return an instance of projective 3D transformation estimator.
+     */
+    public static PlaneCorrespondenceProjectiveTransformation3DRobustEstimator create(
+            final ProjectiveTransformation3DRobustEstimatorListener listener, final double[] qualityScores) {
+<span class="fc" id="L517">        return create(listener, qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a projective 3D transformation estimator based on plane
+     * correspondences and using default robust estimator method.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param inputPlanes   list of input planes to be used to estimate a
+     *                      projective 3D transformation.
+     * @param outputPlanes  list of output planes to be used to estimate a
+     *                      projective 3D transformation.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      lines.
+     * @return an instance of projective 3D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of lines don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static PlaneCorrespondenceProjectiveTransformation3DRobustEstimator create(
+            final ProjectiveTransformation3DRobustEstimatorListener listener,
+            final List&lt;Plane&gt; inputPlanes, final List&lt;Plane&gt; outputPlanes, final double[] qualityScores) {
+<span class="fc" id="L539">        return create(listener, inputPlanes, outputPlanes, qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Sets lists of planes to be used to estimate a projective 3D
+     * transformation.
+     * Planes in the list located at the same position are considered to be
+     * matched. Hence, both lists must have the same size, and their size must
+     * be greater or equal than MINIMUM_SIZE.
+     *
+     * @param inputPlanes  list of input planes to be used to estimate a
+     *                     projective 3D transformation.
+     * @param outputPlanes list of output planes to be used to estimate a
+     *                     projective 3D transformation.
+     * @throws IllegalArgumentException if provided lists of planes don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     * @throws LockedException          if estimator is locked because a computation is
+     *                                  already in progress.
+     */
+    protected final void setPlanes(final List&lt;Plane&gt; inputPlanes, final List&lt;Plane&gt; outputPlanes)
+            throws LockedException {
+<span class="fc bfc" id="L560" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L561">            throw new LockedException();</span>
+        }
+<span class="fc" id="L563">        internalSetPlanes(inputPlanes, outputPlanes);</span>
+<span class="fc" id="L564">    }</span>
+
+    /**
+     * Computes residual by comparing two lines algebraically by doing the
+     * dot product of their parameters.
+     * A residual of 0 indicates that dot product was 1 or -1 and lines were
+     * equal.
+     * A residual of 1 indicates that dot product was 0 and lines were
+     * orthogonal.
+     * If dot product was -1, then although their director vectors are opposed,
+     * lines are considered equal, since sign changes are not taken into account.
+     *
+     * @param plane            originally sampled output plane.
+     * @param transformedPlane estimated output plane obtained after using
+     *                         estimated transformation.
+     * @return computed residual.
+     */
+    @SuppressWarnings(&quot;DuplicatedCode&quot;)
+    protected static double getResidual(final Plane plane, final Plane transformedPlane) {
+<span class="fc" id="L583">        return PlaneCorrespondenceAffineTransformation3DRobustEstimator.getResidual(plane, transformedPlane);</span>
+    }
+
+    /**
+     * Attempts to refine provided solution if refinement is requested.
+     * This method returns a refined solution of the same provided solution
+     * if refinement is not requested or has failed.
+     * If refinement is enabled, and it is requested to keep covariance, this
+     * method will also keep covariance of refined transformation.
+     *
+     * @param transformation transformation estimated by a robust estimator
+     *                       without refinement.
+     * @return solution after refinement (if requested) or the provided
+     * non-refined solution if not requested or refinement failed.
+     */
+    @SuppressWarnings(&quot;DuplicatedCode&quot;)
+    protected ProjectiveTransformation3D attemptRefine(final ProjectiveTransformation3D transformation) {
+<span class="fc bfc" id="L600" title="All 2 branches covered.">        if (refineResult) {</span>
+<span class="fc" id="L601">            final var refiner = new PlaneCorrespondenceProjectiveTransformation3DRefiner(transformation,</span>
+<span class="fc" id="L602">                    keepCovariance, getInliersData(), inputPlanes, outputPlanes, getRefinementStandardDeviation());</span>
+
+            try {
+<span class="fc" id="L605">                final var result = new ProjectiveTransformation3D();</span>
+<span class="nc" id="L606">                final var improved = refiner.refine(result);</span>
+
+<span class="nc bnc" id="L608" title="All 2 branches missed.">                if (keepCovariance) {</span>
+                    // keep covariance
+<span class="nc" id="L610">                    covariance = refiner.getCovariance();</span>
+                }
+
+<span class="nc bnc" id="L613" title="All 2 branches missed.">                return improved ? result : transformation;</span>
+<span class="fc" id="L614">            } catch (final LockedException | NotReadyException | RefinerException | RuntimeException ignore) {</span>
+                // refinement failed, so we return input value
+<span class="fc" id="L616">                return transformation;</span>
+            }
+        } else {
+<span class="fc" id="L619">            return transformation;</span>
+        }
+    }
+
+    /**
+     * Internal method to set lists of planes to be used to estimate a
+     * projective 3D transformation.
+     * This method does not check whether estimator is locked or not
+     *
+     * @param inputPlanes  list of input planes to be used to estimate a
+     *                     projective 3D transformation.
+     * @param outputPlanes list of output planes to be used to estimate a
+     *                     projective 3D transformation.
+     * @throws IllegalArgumentException if provided lists of lines don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    private void internalSetPlanes(final List&lt;Plane&gt; inputPlanes, final List&lt;Plane&gt; outputPlanes) {
+<span class="fc bfc" id="L636" title="All 2 branches covered.">        if (inputPlanes.size() &lt; MINIMUM_SIZE) {</span>
+<span class="fc" id="L637">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc bfc" id="L639" title="All 2 branches covered.">        if (inputPlanes.size() != outputPlanes.size()) {</span>
+<span class="fc" id="L640">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L642">        this.inputPlanes = inputPlanes;</span>
+<span class="fc" id="L643">        this.outputPlanes = outputPlanes;</span>
+<span class="fc" id="L644">    }</span>
+
+    /**
+     * Listener shared by all the robust estimator implementations (RANSAC, LMedS, MSAC, PROSAC and PROMedS).
+     * Implementations only need to override the thresholds and quality scores they require.
+     */
+<span class="fc" id="L650">    class RobustListener implements PROMedSRobustEstimatorListener&lt;ProjectiveTransformation3D&gt;,</span>
+            MSACRobustEstimatorListener&lt;ProjectiveTransformation3D&gt; {
+
+        /**
+         * Plane to be reused when computing residuals.
+         */
+<span class="fc" id="L656">        private final Plane testPlane = new Plane();</span>
+
+        @Override
+        public int getTotalSamples() {
+<span class="fc" id="L660">            return inputPlanes.size();</span>
+        }
+
+        @Override
+        public int getSubsetSize() {
+<span class="fc" id="L665">            return MINIMUM_SIZE;</span>
+        }
+
+        @Override
+        public void estimatePreliminarSolutions(
+                final int[] samplesIndices, final List&lt;ProjectiveTransformation3D&gt; solutions) {
+<span class="fc" id="L671">            final var inputPlane1 = inputPlanes.get(samplesIndices[0]);</span>
+<span class="fc" id="L672">            final var inputPlane2 = inputPlanes.get(samplesIndices[1]);</span>
+<span class="fc" id="L673">            final var inputPlane3 = inputPlanes.get(samplesIndices[2]);</span>
+<span class="fc" id="L674">            final var inputPlane4 = inputPlanes.get(samplesIndices[3]);</span>
+<span class="fc" id="L675">            final var inputPlane5 = inputPlanes.get(samplesIndices[4]);</span>
+
+<span class="fc" id="L677">            final var outputPlane1 = outputPlanes.get(samplesIndices[0]);</span>
+<span class="fc" id="L678">            final var outputPlane2 = outputPlanes.get(samplesIndices[1]);</span>
+<span class="fc" id="L679">            final var outputPlane3 = outputPlanes.get(samplesIndices[2]);</span>
+<span class="fc" id="L680">            final var outputPlane4 = outputPlanes.get(samplesIndices[3]);</span>
+<span class="fc" id="L681">            final var outputPlane5 = outputPlanes.get(samplesIndices[4]);</span>
+
+            try {
+<span class="fc" id="L684">                final var transformation = new ProjectiveTransformation3D(inputPlane1,</span>
+                        inputPlane2, inputPlane3, inputPlane4, inputPlane5, outputPlane1, outputPlane2,
+                        outputPlane3, outputPlane4, outputPlane5);
+<span class="fc" id="L687">                solutions.add(transformation);</span>
+<span class="nc" id="L688">            } catch (final CoincidentPlanesException e) {</span>
+                // if lines are coincident, no solution is added
+<span class="fc" id="L690">            }</span>
+<span class="fc" id="L691">        }</span>
+
+        @Override
+        public double computeResidual(final ProjectiveTransformation3D currentEstimation, final int i) {
+<span class="fc" id="L695">            final var inputPlane = inputPlanes.get(i);</span>
+<span class="fc" id="L696">            final var outputPlane = outputPlanes.get(i);</span>
+
+            // transform input plane and store result in testPlane
+            try {
+<span class="fc" id="L700">                currentEstimation.transform(inputPlane, testPlane);</span>
+
+<span class="fc" id="L702">                return getResidual(outputPlane, testPlane);</span>
+<span class="nc" id="L703">            } catch (final AlgebraException e) {</span>
+                // this happens when internal matrix of affine transformation
+                // cannot be reverse (i.e. transformation is not well-defined,
+                // numerical instabilities, etc.)
+<span class="nc" id="L707">                return Double.MAX_VALUE;</span>
+            }
+        }
+
+        @Override
+        public boolean isReady() {
+<span class="fc" id="L713">            return PlaneCorrespondenceProjectiveTransformation3DRobustEstimator.this.isReady();</span>
+        }
+
+        @Override
+        public void onEstimateStart(final RobustEstimator&lt;ProjectiveTransformation3D&gt; estimator) {
+<span class="fc bfc" id="L718" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L719">                listener.onEstimateStart(</span>
+                        PlaneCorrespondenceProjectiveTransformation3DRobustEstimator.this);
+            }
+<span class="fc" id="L722">        }</span>
+
+        @Override
+        public void onEstimateEnd(final RobustEstimator&lt;ProjectiveTransformation3D&gt; estimator) {
+<span class="fc bfc" id="L726" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L727">                listener.onEstimateEnd(</span>
+                        PlaneCorrespondenceProjectiveTransformation3DRobustEstimator.this);
+            }
+<span class="fc" id="L730">        }</span>
+
+        @Override
+        public void onEstimateNextIteration(
+                final RobustEstimator&lt;ProjectiveTransformation3D&gt; estimator, final int iteration) {
+<span class="fc bfc" id="L735" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L736">                listener.onEstimateNextIteration(</span>
+                        PlaneCorrespondenceProjectiveTransformation3DRobustEstimator.this,
+                        iteration);
+            }
+<span class="fc" id="L740">        }</span>
+
+        @Override
+        public void onEstimateProgressChange(
+                final RobustEstimator&lt;ProjectiveTransformation3D&gt; estimator, final float progress) {
+<span class="fc bfc" id="L745" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L746">                listener.onEstimateProgressChange(</span>
+                        PlaneCorrespondenceProjectiveTransformation3DRobustEstimator.this,
+                        progress);
+            }
+<span class="fc" id="L750">        }</span>
+
+        @Override
+        public double getThreshold() {
+<span class="nc" id="L754">            return 0.0;</span>
+        }
+
+        @Override
+        public double[] getQualityScores() {
+<span class="nc" id="L759">            return null;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

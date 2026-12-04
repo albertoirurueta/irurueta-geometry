@@ -1,0 +1,752 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>LineCorrespondenceProjectiveTransformation2DRobustEstimator.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.estimators</a> &gt; <span class="el_source">LineCorrespondenceProjectiveTransformation2DRobustEstimator.java</span></div><h1>LineCorrespondenceProjectiveTransformation2DRobustEstimator.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2015 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.estimators;
+
+import com.irurueta.algebra.AlgebraException;
+import com.irurueta.geometry.CoincidentLinesException;
+import com.irurueta.geometry.Line2D;
+import com.irurueta.geometry.ProjectiveTransformation2D;
+import com.irurueta.geometry.refiners.LineCorrespondenceProjectiveTransformation2DRefiner;
+import com.irurueta.geometry.refiners.RefinerException;
+import com.irurueta.numerical.robust.MSACRobustEstimatorListener;
+import com.irurueta.numerical.robust.PROMedSRobustEstimatorListener;
+import com.irurueta.numerical.robust.RobustEstimator;
+import com.irurueta.numerical.robust.RobustEstimatorMethod;
+
+import java.util.List;
+
+/**
+ * This is an abstract class for algorithms to robustly find the best projective
+ * 2D transformation for collections of matching 2D lines.
+ * Implementations of this class should be able to detect and discard outliers
+ * in order to find the best solution.
+ */
+public abstract class LineCorrespondenceProjectiveTransformation2DRobustEstimator extends
+        ProjectiveTransformation2DRobustEstimator {
+
+    /**
+     * Default robust estimator method when none is provided.
+     */
+<span class="fc" id="L43">    public static final RobustEstimatorMethod DEFAULT_ROBUST_METHOD = RobustEstimatorMethod.PROMEDS;</span>
+
+    /**
+     * List of lines to be used to estimate a projective 2D transformation.
+     * Each line in the list of input lines must be matched with the
+     * corresponding line in the list of output lines located at the same
+     * position. Hence, both input lines and output lines must have the
+     * same size, and their size must be greater or equal than MINIMUM_SIZE.
+     */
+    protected List&lt;Line2D&gt; inputLines;
+
+    /**
+     * List of lines to be used to estimate a projective 2D transformation.
+     * Each point in the list of output lines must be matched with the
+     * corresponding line in the list of input lines located at the same
+     * position. Hence, both input lines and output lines must have the
+     * same size, and their size must be greater or equal than MINIMUM_SIZE.
+     */
+    protected List&lt;Line2D&gt; outputLines;
+
+    /**
+     * Constructor.
+     */
+    protected LineCorrespondenceProjectiveTransformation2DRobustEstimator() {
+<span class="fc" id="L67">        super();</span>
+<span class="fc" id="L68">    }</span>
+
+    /**
+     * Constructor with lists of lines to be used to estimate a projective 2D
+     * transformation.
+     * Lines in the list located at the same position are considered to be
+     * matched. Hence, both lists must have the same size, and their size must
+     * be greater or equal than MINIMUM_SIZE.
+     *
+     * @param inputLines  list of input lines to be used to estimate a projective
+     *                    2D transformation.
+     * @param outputLines list of output lines ot be used to estimate a
+     *                    projective 2D transformation.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    protected LineCorrespondenceProjectiveTransformation2DRobustEstimator(
+            final List&lt;Line2D&gt; inputLines, final List&lt;Line2D&gt; outputLines) {
+<span class="fc" id="L86">        super();</span>
+<span class="fc" id="L87">        internalSetLines(inputLines, outputLines);</span>
+<span class="fc" id="L88">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     */
+    protected LineCorrespondenceProjectiveTransformation2DRobustEstimator(
+            final ProjectiveTransformation2DRobustEstimatorListener listener) {
+<span class="fc" id="L98">        super(listener);</span>
+<span class="fc" id="L99">    }</span>
+
+    /**
+     * Constructor with listener and lists of lines to be used to estimate
+     * projective 2D transformation.
+     * Lines in the list located at the same position are considered to be
+     * matched. Hence, both lists must have the same size, and their size must
+     * be greater or equal than MINIMUM_SIZE.
+     *
+     * @param listener    listener to be notified of events such as when estimation
+     *                    starts, ends or its progress significantly changes.
+     * @param inputLines  list of input lines to be used to estimate a projective
+     *                    2D transformation.
+     * @param outputLines list of output lines to be used to estimate a
+     *                    projective 2D transformation.
+     * @throws IllegalArgumentException if provided lists of lines don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    protected LineCorrespondenceProjectiveTransformation2DRobustEstimator(
+            final ProjectiveTransformation2DRobustEstimatorListener listener,
+            final List&lt;Line2D&gt; inputLines, final List&lt;Line2D&gt; outputLines) {
+<span class="fc" id="L120">        super(listener);</span>
+<span class="fc" id="L121">        internalSetLines(inputLines, outputLines);</span>
+<span class="fc" id="L122">    }</span>
+
+    /**
+     * Returns list of input lines to be used to estimate a projective 2D
+     * transformation.
+     * Each line in the list of input lines must be matched with the
+     * corresponding line in the list of output lines located at the same
+     * position. Hence, both input lines and output lines must have the same
+     * size, and their size must be greater or equal than MINIMUM_SIZE.
+     *
+     * @return list of input lines to be used to estimate a projective 2D
+     * transformation.
+     */
+    public List&lt;Line2D&gt; getInputLines() {
+<span class="fc" id="L136">        return inputLines;</span>
+    }
+
+    /**
+     * Returns list of output lines to be used to estimate a projective 2D
+     * transformation.
+     * Each line in the list of output lines must be matched with the
+     * corresponding line in the list of input lines located at the same
+     * position. Hence, both input lines and output lines must have the same
+     * size, and their size must be greater or equal than MINIMUM_SIZE.
+     *
+     * @return list of output lines to be used to estimate a projective 2D
+     * transformation.
+     */
+    public List&lt;Line2D&gt; getOutputLines() {
+<span class="fc" id="L151">        return outputLines;</span>
+    }
+
+    /**
+     * Sets lists of lines to be used to estimate a projective 2D
+     * transformation.
+     * Lines in the list located at the same position are considered to be
+     * matched. Hence, both lists must have the same size, and their size must
+     * be greater or equal than MINIMUM_SIZE.
+     *
+     * @param inputLines  list of input lines to be used to estimate a projective
+     *                    2D transformation.
+     * @param outputLines list of output lines to be used to estimate a
+     *                    projective 2D transformation.
+     * @throws IllegalArgumentException if provided lists of lines don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     * @throws LockedException          if estimator is locked because a computation is
+     *                                  already in progress.
+     */
+    public final void setLines(final List&lt;Line2D&gt; inputLines, final List&lt;Line2D&gt; outputLines) throws LockedException {
+<span class="fc bfc" id="L171" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L172">            throw new LockedException();</span>
+        }
+<span class="fc" id="L174">        internalSetLines(inputLines, outputLines);</span>
+<span class="fc" id="L175">    }</span>
+
+    /**
+     * Indicates if estimator is ready to start the affine 2D transformation
+     * estimation.
+     * This is true when input data (i.e. lists of matched lines) are provided
+     * and a minimum of MINIMUM_SIZE lines are available.
+     *
+     * @return true if estimator is ready, false otherwise.
+     */
+    public boolean isReady() {
+<span class="pc bpc" id="L186" title="2 of 6 branches missed.">        return inputLines != null &amp;&amp; outputLines != null &amp;&amp; inputLines.size() == outputLines.size()</span>
+<span class="pc bpc" id="L187" title="1 of 2 branches missed.">                &amp;&amp; inputLines.size() &gt;= MINIMUM_SIZE;</span>
+    }
+
+    /**
+     * Returns quality scores corresponding to each pair of matched lines.
+     * The larger the score value the better the quality of the matching.
+     * This implementation always returns null.
+     * Subclasses using quality scores must implement proper behaviour.
+     *
+     * @return quality scores corresponding to each pair of matched points.
+     */
+    public double[] getQualityScores() {
+<span class="nc" id="L199">        return null;</span>
+    }
+
+    /**
+     * Sets quality scores corresponding to each pair of matched lines.
+     * The larger the score value the better the quality of the matching.
+     * This implementation makes no action.
+     * Subclasses using quality scores must implement proper behaviour.
+     *
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @throws LockedException          if robust estimator is locked because an
+     *                                  estimation is already in progress.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than MINIMUM_SIZE (i.e. 3 samples).
+     */
+    public void setQualityScores(final double[] qualityScores) throws LockedException {
+<span class="nc" id="L216">    }</span>
+
+    /**
+     * Creates a projective 2D transformation estimator based on 2D line
+     * correspondences and using provided robust estimator method.
+     *
+     * @param method method of a robust estimator algorithm to estimate
+     *               best projective 2D transformation.
+     * @return an instance of projective 2D transformation estimator.
+     */
+    public static LineCorrespondenceProjectiveTransformation2DRobustEstimator create(
+            final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L228" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L229">            case LMEDS -&gt; new LMedSLineCorrespondenceProjectiveTransformation2DRobustEstimator();</span>
+<span class="fc" id="L230">            case MSAC -&gt; new MSACLineCorrespondenceProjectiveTransformation2DRobustEstimator();</span>
+<span class="fc" id="L231">            case PROSAC -&gt; new PROSACLineCorrespondenceProjectiveTransformation2DRobustEstimator();</span>
+<span class="fc" id="L232">            case PROMEDS -&gt; new PROMedSLineCorrespondenceProjectiveTransformation2DRobustEstimator();</span>
+<span class="fc" id="L233">            default -&gt; new RANSACLineCorrespondenceProjectiveTransformation2DRobustEstimator();</span>
+        };
+    }
+
+    /**
+     * Creates a projective 2D transformation estimator based on 2D line
+     * correspondences and using provided robust estimator method.
+     *
+     * @param inputLines  list of input lines to be used to estimate a
+     *                    projective 2D transformation.
+     * @param outputLines list of output lines to be used to estimate a
+     *                    projective 2D transformation.
+     * @param method      method of a robust estimator algorithm to estimate
+     *                    best projective 2D transformation.
+     * @return an instance of projective 2D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of lines don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static LineCorrespondenceProjectiveTransformation2DRobustEstimator create(
+            final List&lt;Line2D&gt; inputLines, final List&lt;Line2D&gt; outputLines, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L253" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L254">            case LMEDS -&gt; new LMedSLineCorrespondenceProjectiveTransformation2DRobustEstimator(inputLines, outputLines);</span>
+<span class="fc" id="L255">            case MSAC -&gt; new MSACLineCorrespondenceProjectiveTransformation2DRobustEstimator(inputLines, outputLines);</span>
+<span class="fc" id="L256">            case PROSAC -&gt; new PROSACLineCorrespondenceProjectiveTransformation2DRobustEstimator(</span>
+                    inputLines, outputLines);
+<span class="fc" id="L258">            case PROMEDS -&gt; new PROMedSLineCorrespondenceProjectiveTransformation2DRobustEstimator(</span>
+                    inputLines, outputLines);
+<span class="fc" id="L260">            default -&gt; new RANSACLineCorrespondenceProjectiveTransformation2DRobustEstimator(inputLines, outputLines);</span>
+        };
+    }
+
+    /**
+     * Creates a projective 2D transformation estimator based on 2D line
+     * correspondences and using provided robust estimator method.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     * @param method   method of a robust estimator algorithm to estimate best
+     *                 projective 2D transformation.
+     * @return an instance of projective 2D transformation estimator.
+     */
+    public static LineCorrespondenceProjectiveTransformation2DRobustEstimator create(
+            final ProjectiveTransformation2DRobustEstimatorListener listener, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L276" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L277">            case LMEDS -&gt; new LMedSLineCorrespondenceProjectiveTransformation2DRobustEstimator(listener);</span>
+<span class="fc" id="L278">            case MSAC -&gt; new MSACLineCorrespondenceProjectiveTransformation2DRobustEstimator(listener);</span>
+<span class="fc" id="L279">            case PROSAC -&gt; new PROSACLineCorrespondenceProjectiveTransformation2DRobustEstimator(listener);</span>
+<span class="fc" id="L280">            case PROMEDS -&gt; new PROMedSLineCorrespondenceProjectiveTransformation2DRobustEstimator(listener);</span>
+<span class="fc" id="L281">            default -&gt; new RANSACLineCorrespondenceProjectiveTransformation2DRobustEstimator(listener);</span>
+        };
+    }
+
+    /**
+     * Creates a projective 2D transformation estimator based on 2D line
+     * correspondences and using provided robust estimator method.
+     *
+     * @param listener    listener to be notified of events such as when estimation
+     *                    starts, ends or its progress significantly changes.
+     * @param inputLines  list of input lines to be used to estimate a projective
+     *                    2D transformation.
+     * @param outputLines list of output lines to be used to estimate a
+     *                    projective 2D transformation.
+     * @param method      method of a robust estimator algorithm to estimate best
+     *                    projective 2D transformation.
+     * @return an instance of projective 2D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of lines don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static LineCorrespondenceProjectiveTransformation2DRobustEstimator create(
+            final ProjectiveTransformation2DRobustEstimatorListener listener,
+            final List&lt;Line2D&gt; inputLines, final List&lt;Line2D&gt; outputLines, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L304" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L305">            case LMEDS -&gt; new LMedSLineCorrespondenceProjectiveTransformation2DRobustEstimator(</span>
+                    listener, inputLines, outputLines);
+<span class="fc" id="L307">            case MSAC -&gt; new MSACLineCorrespondenceProjectiveTransformation2DRobustEstimator(</span>
+                    listener, inputLines, outputLines);
+<span class="fc" id="L309">            case PROSAC -&gt; new PROSACLineCorrespondenceProjectiveTransformation2DRobustEstimator(</span>
+                    listener, inputLines, outputLines);
+<span class="fc" id="L311">            case PROMEDS -&gt; new PROMedSLineCorrespondenceProjectiveTransformation2DRobustEstimator(</span>
+                    listener, inputLines, outputLines);
+<span class="fc" id="L313">            default -&gt; new RANSACLineCorrespondenceProjectiveTransformation2DRobustEstimator(</span>
+                    listener, inputLines, outputLines);
+        };
+    }
+
+    /**
+     * Creates a projective 2D transformation estimator based on 2D line
+     * correspondences and using provided robust estimator method.
+     *
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @param method        method of a robust estimator algorithm to estimate best
+     *                      projective 2D transformation.
+     * @return an instance of projective 2D transformation estimator.
+     */
+    public static LineCorrespondenceProjectiveTransformation2DRobustEstimator create(
+            final double[] qualityScores, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L330" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L331">            case LMEDS -&gt; new LMedSLineCorrespondenceProjectiveTransformation2DRobustEstimator();</span>
+<span class="fc" id="L332">            case MSAC -&gt; new MSACLineCorrespondenceProjectiveTransformation2DRobustEstimator();</span>
+<span class="fc" id="L333">            case PROSAC -&gt; new PROSACLineCorrespondenceProjectiveTransformation2DRobustEstimator(qualityScores);</span>
+<span class="fc" id="L334">            case PROMEDS -&gt; new PROMedSLineCorrespondenceProjectiveTransformation2DRobustEstimator(qualityScores);</span>
+<span class="fc" id="L335">            default -&gt; new RANSACLineCorrespondenceProjectiveTransformation2DRobustEstimator();</span>
+        };
+    }
+
+    /**
+     * Creates a projective 2D transformation estimator based on 2D line
+     * correspondences and using provided robust estimator method.
+     *
+     * @param inputLines    list of input lines to be used to estimate a
+     *                      projective 2D transformation.
+     * @param outputLines   list of output lines to be used to estimate a
+     *                      projective 2D transformation.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      lines.
+     * @param method        method of a robust estimator algorithm to estimate best
+     *                      projective 2D transformation.
+     * @return an instance of projective 2D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of lines don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static LineCorrespondenceProjectiveTransformation2DRobustEstimator create(
+            final List&lt;Line2D&gt; inputLines, final List&lt;Line2D&gt; outputLines, final double[] qualityScores,
+            final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L358" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L359">            case LMEDS -&gt; new LMedSLineCorrespondenceProjectiveTransformation2DRobustEstimator(inputLines, outputLines);</span>
+<span class="fc" id="L360">            case MSAC -&gt; new MSACLineCorrespondenceProjectiveTransformation2DRobustEstimator(inputLines, outputLines);</span>
+<span class="fc" id="L361">            case PROSAC -&gt; new PROSACLineCorrespondenceProjectiveTransformation2DRobustEstimator(</span>
+                    inputLines, outputLines, qualityScores);
+<span class="fc" id="L363">            case PROMEDS -&gt; new PROMedSLineCorrespondenceProjectiveTransformation2DRobustEstimator(</span>
+                    inputLines, outputLines, qualityScores);
+<span class="fc" id="L365">            default -&gt; new RANSACLineCorrespondenceProjectiveTransformation2DRobustEstimator(inputLines, outputLines);</span>
+        };
+    }
+
+    /**
+     * Creates a projective 2D transformation estimator based on 2D line
+     * correspondences and using provided robust estimator method.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      lines.
+     * @param method        method of a robust estimator algorithm to estimate best
+     *                      projective 2D transformation.
+     * @return an instance of projective 2D transformation estimator.
+     */
+    public static LineCorrespondenceProjectiveTransformation2DRobustEstimator create(
+            final ProjectiveTransformation2DRobustEstimatorListener listener, final double[] qualityScores,
+            final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L384" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L385">            case LMEDS -&gt; new LMedSLineCorrespondenceProjectiveTransformation2DRobustEstimator(listener);</span>
+<span class="fc" id="L386">            case MSAC -&gt; new MSACLineCorrespondenceProjectiveTransformation2DRobustEstimator(listener);</span>
+<span class="fc" id="L387">            case PROSAC -&gt; new PROSACLineCorrespondenceProjectiveTransformation2DRobustEstimator(</span>
+                    listener, qualityScores);
+<span class="fc" id="L389">            case PROMEDS -&gt; new PROMedSLineCorrespondenceProjectiveTransformation2DRobustEstimator(</span>
+                    listener, qualityScores);
+<span class="fc" id="L391">            default -&gt; new RANSACLineCorrespondenceProjectiveTransformation2DRobustEstimator(listener);</span>
+        };
+    }
+
+    /**
+     * Creates a projective 2D transformation estimator based on 2D line
+     * correspondences and using provided robust estimator method.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param inputLines    list of input lines to be used to estimate a projective
+     *                      2D transformation.
+     * @param outputLines   list of output lines to be used to estimate a
+     *                      projective 2D transformation.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      lines.
+     * @param method        method of a robust estimator algorithm to estimate best
+     *                      projective 2D transformation.
+     * @return an instance of projective 2D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of lines don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static LineCorrespondenceProjectiveTransformation2DRobustEstimator create(
+            final ProjectiveTransformation2DRobustEstimatorListener listener,
+            final List&lt;Line2D&gt; inputLines, final List&lt;Line2D&gt; outputLines, final double[] qualityScores,
+            final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L417" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L418">            case LMEDS -&gt; new LMedSLineCorrespondenceProjectiveTransformation2DRobustEstimator(</span>
+                    listener, inputLines, outputLines);
+<span class="fc" id="L420">            case MSAC -&gt; new MSACLineCorrespondenceProjectiveTransformation2DRobustEstimator(</span>
+                    listener, inputLines, outputLines);
+<span class="fc" id="L422">            case PROSAC -&gt; new PROSACLineCorrespondenceProjectiveTransformation2DRobustEstimator(</span>
+                    listener, inputLines, outputLines, qualityScores);
+<span class="fc" id="L424">            case PROMEDS -&gt; new PROMedSLineCorrespondenceProjectiveTransformation2DRobustEstimator(</span>
+                    listener, inputLines, outputLines, qualityScores);
+<span class="fc" id="L426">            default -&gt; new RANSACLineCorrespondenceProjectiveTransformation2DRobustEstimator(</span>
+                    listener, inputLines, outputLines);
+        };
+    }
+
+    /**
+     * Creates a projective 2D transformation estimator based on 2D line
+     * correspondences and using default robust estimator method.
+     *
+     * @return an instance of projective 2D transformation estimator.
+     */
+    public static LineCorrespondenceProjectiveTransformation2DRobustEstimator create() {
+<span class="fc" id="L438">        return create(DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a projective 2D transformation estimator based on 2D line
+     * correspondences and using default robust estimator method.
+     *
+     * @param inputLines  list of input lines to be used to estimate a
+     *                    projective 2D transformation.
+     * @param outputLines list of output lines to be used to estimate a
+     *                    projective 2D transformation.
+     * @return an instance of projective 2D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of lines don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static LineCorrespondenceProjectiveTransformation2DRobustEstimator create(
+            final List&lt;Line2D&gt; inputLines, final List&lt;Line2D&gt; outputLines) {
+<span class="fc" id="L455">        return create(inputLines, outputLines, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a projective 2D transformation estimator based on 2D line
+     * correspondences and using default robust estimator method.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     * @return an instance of projective 2D transformation estimator.
+     */
+    public static LineCorrespondenceProjectiveTransformation2DRobustEstimator create(
+            final ProjectiveTransformation2DRobustEstimatorListener listener) {
+<span class="fc" id="L468">        return create(listener, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a projective 2D transformation estimator based on 2D line
+     * correspondences and using default robust estimator method.
+     *
+     * @param listener    listener to be notified of events such as when estimation
+     *                    starts, ends or its progress significantly changes.
+     * @param inputLines  list of input lines to be used to estimate a
+     *                    projective 2D transformation.
+     * @param outputLines list of output lines to be used to estimate a
+     *                    projective 2D transformation.
+     * @return an instance of projective 2D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of lines don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static LineCorrespondenceProjectiveTransformation2DRobustEstimator create(
+            final ProjectiveTransformation2DRobustEstimatorListener listener,
+            final List&lt;Line2D&gt; inputLines, final List&lt;Line2D&gt; outputLines) {
+<span class="fc" id="L488">        return create(listener, inputLines, outputLines, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a projective 2D transformation estimator based on 2D line
+     * correspondences and using default robust estimator method.
+     *
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @return an instance of affine 2D transformation estimator.
+     */
+    public static LineCorrespondenceProjectiveTransformation2DRobustEstimator create(final double[] qualityScores) {
+<span class="fc" id="L500">        return create(qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a projective 2D transformation estimator based on 2D line
+     * correspondences and using default robust estimator method.
+     *
+     * @param inputLines    list of input lines to be used to estimate a projective
+     *                      2D transformation.
+     * @param outputLines   list of output lines to be used to estimate a
+     *                      projective 2D transformation.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @return an instance of projective 2D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of lines don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static LineCorrespondenceProjectiveTransformation2DRobustEstimator create(
+            final List&lt;Line2D&gt; inputLines, final List&lt;Line2D&gt; outputLines, final double[] qualityScores) {
+<span class="fc" id="L519">        return create(inputLines, outputLines, qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a projective 2D transformation estimator based on 2D line
+     * correspondences and using default robust estimator method.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @return an instance of projective 2D transformation estimator.
+     */
+    public static LineCorrespondenceProjectiveTransformation2DRobustEstimator create(
+            final ProjectiveTransformation2DRobustEstimatorListener listener, final double[] qualityScores) {
+<span class="fc" id="L534">        return create(listener, qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a projective 2D transformation estimator based on 2D line
+     * correspondences and using default robust estimator method.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param inputLines    list of input lines to be used to estimate a projective
+     *                      2D transformation.
+     * @param outputLines   list of output lines to be used to estimate a
+     *                      projective 2D transformation.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      lines.
+     * @return an instance of projective 2D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of lines don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static LineCorrespondenceProjectiveTransformation2DRobustEstimator create(
+            final ProjectiveTransformation2DRobustEstimatorListener listener,
+            final List&lt;Line2D&gt; inputLines, final List&lt;Line2D&gt; outputLines, final double[] qualityScores) {
+<span class="fc" id="L556">        return create(listener, inputLines, outputLines, qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Computes residual by comparing two lines algebraically by doing the
+     * dot product of their parameters.
+     * A residual of 0 indicates that dot product was 1 or -1 and lines were
+     * equal.
+     * A residual of 1 indicates that dot product was 0 and lines were
+     * orthogonal.
+     * If dot product was -1, then although their director vectors are opposed,
+     * lines are considered equal, since sign changes are not taken into account.
+     *
+     * @param line            originally sampled output line.
+     * @param transformedLine estimated output line obtained after using
+     *                        estimated transformation.
+     * @return computed residual.
+     */
+    protected static double getResidual(final Line2D line, final Line2D transformedLine) {
+<span class="fc" id="L575">        return LineCorrespondenceAffineTransformation2DRobustEstimator.getResidual(line, transformedLine);</span>
+    }
+
+    /**
+     * Attempts to refine provided solution if refinement is requested.
+     * This method returns a refined solution of the same provided solution
+     * if refinement is not requested or has failed.
+     * If refinement is enabled, and it is requested to keep covariance, this
+     * method will also keep covariance of refined transformation.
+     *
+     * @param transformation transformation estimated by a robust estimator
+     *                       without refinement.
+     * @return solution after refinement (if requested) or the provided
+     * non-refined solution if not requested or refinement failed.
+     */
+    @SuppressWarnings(&quot;DuplicatedCode&quot;)
+    protected ProjectiveTransformation2D attemptRefine(final ProjectiveTransformation2D transformation) {
+<span class="fc bfc" id="L592" title="All 2 branches covered.">        if (refineResult) {</span>
+<span class="fc" id="L593">            final var refiner = new LineCorrespondenceProjectiveTransformation2DRefiner(transformation, keepCovariance,</span>
+<span class="fc" id="L594">                    getInliersData(), inputLines, outputLines, getRefinementStandardDeviation());</span>
+
+            try {
+<span class="fc" id="L597">                final var result = new ProjectiveTransformation2D();</span>
+<span class="fc" id="L598">                final var improved = refiner.refine(result);</span>
+
+<span class="pc bpc" id="L600" title="1 of 2 branches missed.">                if (keepCovariance) {</span>
+                    // keep covariance
+<span class="fc" id="L602">                    covariance = refiner.getCovariance();</span>
+                }
+
+<span class="pc bpc" id="L605" title="1 of 2 branches missed.">                return improved ? result : transformation;</span>
+<span class="fc" id="L606">            } catch (final LockedException | NotReadyException | RefinerException | RuntimeException ignore) {</span>
+                // refinement failed, so we return input value
+<span class="fc" id="L608">                return transformation;</span>
+            }
+        } else {
+<span class="fc" id="L611">            return transformation;</span>
+        }
+    }
+
+    /**
+     * Internal method to set lists of lines to be used to estimate a projective
+     * 2D transformation.
+     * This method does not check whether estimator is locked or not.
+     *
+     * @param inputLines  list of input lines to be used to estimate a projective
+     *                    2D transformation.
+     * @param outputLines list of output lines to be used to estimate a
+     *                    projective 2D transformation.
+     * @throws IllegalArgumentException if provided lists of lines don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    private void internalSetLines(final List&lt;Line2D&gt; inputLines, final List&lt;Line2D&gt; outputLines) {
+<span class="fc bfc" id="L628" title="All 2 branches covered.">        if (inputLines.size() &lt; MINIMUM_SIZE) {</span>
+<span class="fc" id="L629">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc bfc" id="L631" title="All 2 branches covered.">        if (inputLines.size() != outputLines.size()) {</span>
+<span class="fc" id="L632">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L634">        this.inputLines = inputLines;</span>
+<span class="fc" id="L635">        this.outputLines = outputLines;</span>
+<span class="fc" id="L636">    }</span>
+
+    /**
+     * Listener shared by all the robust estimator implementations (RANSAC, LMedS, MSAC, PROSAC and PROMedS).
+     * Implementations only need to override the thresholds and quality scores they require.
+     */
+<span class="fc" id="L642">    class RobustListener implements PROMedSRobustEstimatorListener&lt;ProjectiveTransformation2D&gt;,</span>
+            MSACRobustEstimatorListener&lt;ProjectiveTransformation2D&gt; {
+
+        /**
+         * Line to be reused when computing residuals.
+         */
+<span class="fc" id="L648">        private final Line2D testLine = new Line2D();</span>
+
+        @Override
+        public int getTotalSamples() {
+<span class="fc" id="L652">            return inputLines.size();</span>
+        }
+
+        @Override
+        public int getSubsetSize() {
+<span class="fc" id="L657">            return MINIMUM_SIZE;</span>
+        }
+
+        @Override
+        public void estimatePreliminarSolutions(
+                final int[] samplesIndices, final List&lt;ProjectiveTransformation2D&gt; solutions) {
+<span class="fc" id="L663">            final var inputLine1 = inputLines.get(samplesIndices[0]);</span>
+<span class="fc" id="L664">            final var inputLine2 = inputLines.get(samplesIndices[1]);</span>
+<span class="fc" id="L665">            final var inputLine3 = inputLines.get(samplesIndices[2]);</span>
+<span class="fc" id="L666">            final var inputLine4 = inputLines.get(samplesIndices[3]);</span>
+
+<span class="fc" id="L668">            final var outputLine1 = outputLines.get(samplesIndices[0]);</span>
+<span class="fc" id="L669">            final var outputLine2 = outputLines.get(samplesIndices[1]);</span>
+<span class="fc" id="L670">            final var outputLine3 = outputLines.get(samplesIndices[2]);</span>
+<span class="fc" id="L671">            final var outputLine4 = outputLines.get(samplesIndices[3]);</span>
+
+            try {
+<span class="fc" id="L674">                final var transformation = new ProjectiveTransformation2D(inputLine1, inputLine2,</span>
+                        inputLine3, inputLine4, outputLine1, outputLine2, outputLine3, outputLine4);
+<span class="fc" id="L676">                solutions.add(transformation);</span>
+<span class="nc" id="L677">            } catch (final CoincidentLinesException e) {</span>
+                // if lines are coincident, no solution is added
+<span class="fc" id="L679">            }</span>
+<span class="fc" id="L680">        }</span>
+
+        @Override
+        public double computeResidual(final ProjectiveTransformation2D currentEstimation, final int i) {
+<span class="fc" id="L684">            final var inputLine = inputLines.get(i);</span>
+<span class="fc" id="L685">            final var outputLine = outputLines.get(i);</span>
+
+            // transform input line and store result in testLine
+            try {
+<span class="fc" id="L689">                currentEstimation.transform(inputLine, testLine);</span>
+
+<span class="fc" id="L691">                return getResidual(outputLine, testLine);</span>
+<span class="nc" id="L692">            } catch (final AlgebraException e) {</span>
+                // this happens when internal matrix of affine transformation
+                // cannot be reverse (i.e. transformation is not well-defined,
+                // numerical instabilities, etc.)
+<span class="nc" id="L696">                return Double.MAX_VALUE;</span>
+            }
+        }
+
+        @Override
+        public boolean isReady() {
+<span class="fc" id="L702">            return LineCorrespondenceProjectiveTransformation2DRobustEstimator.this.isReady();</span>
+        }
+
+        @Override
+        public void onEstimateStart(final RobustEstimator&lt;ProjectiveTransformation2D&gt; estimator) {
+<span class="fc bfc" id="L707" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L708">                listener.onEstimateStart(</span>
+                        LineCorrespondenceProjectiveTransformation2DRobustEstimator.this);
+            }
+<span class="fc" id="L711">        }</span>
+
+        @Override
+        public void onEstimateEnd(final RobustEstimator&lt;ProjectiveTransformation2D&gt; estimator) {
+<span class="fc bfc" id="L715" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L716">                listener.onEstimateEnd(</span>
+                        LineCorrespondenceProjectiveTransformation2DRobustEstimator.this);
+            }
+<span class="fc" id="L719">        }</span>
+
+        @Override
+        public void onEstimateNextIteration(
+                final RobustEstimator&lt;ProjectiveTransformation2D&gt; estimator, final int iteration) {
+<span class="fc bfc" id="L724" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L725">                listener.onEstimateNextIteration(</span>
+                        LineCorrespondenceProjectiveTransformation2DRobustEstimator.this,
+                        iteration);
+            }
+<span class="fc" id="L729">        }</span>
+
+        @Override
+        public void onEstimateProgressChange(
+                final RobustEstimator&lt;ProjectiveTransformation2D&gt; estimator, final float progress) {
+<span class="fc bfc" id="L734" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L735">                listener.onEstimateProgressChange(</span>
+                        LineCorrespondenceProjectiveTransformation2DRobustEstimator.this,
+                        progress);
+            }
+<span class="fc" id="L739">        }</span>
+
+        @Override
+        public double getThreshold() {
+<span class="nc" id="L743">            return 0.0;</span>
+        }
+
+        @Override
+        public double[] getQualityScores() {
+<span class="nc" id="L748">            return null;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

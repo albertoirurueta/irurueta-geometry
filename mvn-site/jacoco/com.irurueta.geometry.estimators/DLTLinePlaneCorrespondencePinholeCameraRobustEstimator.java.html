@@ -1,0 +1,562 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DLTLinePlaneCorrespondencePinholeCameraRobustEstimator.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.estimators</a> &gt; <span class="el_source">DLTLinePlaneCorrespondencePinholeCameraRobustEstimator.java</span></div><h1>DLTLinePlaneCorrespondencePinholeCameraRobustEstimator.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2017 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.estimators;
+
+import com.irurueta.geometry.Line2D;
+import com.irurueta.geometry.PinholeCamera;
+import com.irurueta.geometry.Plane;
+import com.irurueta.numerical.robust.MSACRobustEstimatorListener;
+import com.irurueta.numerical.robust.PROMedSRobustEstimatorListener;
+import com.irurueta.numerical.robust.RobustEstimator;
+import com.irurueta.numerical.robust.RobustEstimatorMethod;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Base abstract class for algorithms to robustly find the best pinhole camera
+ * for collections of matched planes and lines using DLT algorithm.
+ * Implementations of this class should be able to detect and discard outliers
+ * in order to find the best solution.
+ */
+public abstract class DLTLinePlaneCorrespondencePinholeCameraRobustEstimator
+        extends LinePlaneCorrespondencePinholeCameraRobustEstimator {
+
+    /**
+     * Constructor.
+     */
+    protected DLTLinePlaneCorrespondencePinholeCameraRobustEstimator() {
+<span class="fc" id="L42">        super();</span>
+<span class="fc" id="L43">    }</span>
+
+    /**
+     * Constructor with lists of matched planes and 2D lines to estimate a
+     * pinhole camera.
+     * Points and lines in the lists located at the same position are considered
+     * to be matched. Hence, both lists must have the same size, and their size
+     * must be greater or equal than MIN_NUMBER_OF_LINE_PLANE_CORRESPONDENCES
+     * (4 matches).
+     *
+     * @param planes list of planes used to estimate a pinhole camera.
+     * @param lines  list of corresponding projected 2D lines used to estimate
+     *               a pinhole camera.
+     * @throws IllegalArgumentException if provided lists don't have the same
+     *                                  size or their size is smaller than required minimum size (4 matches).
+     */
+    protected DLTLinePlaneCorrespondencePinholeCameraRobustEstimator(
+            final List&lt;Plane&gt; planes, final List&lt;Line2D&gt; lines) {
+<span class="fc" id="L61">        super(planes, lines);</span>
+<span class="fc" id="L62">    }</span>
+
+    /**
+     * Constructor with listener.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     */
+    protected DLTLinePlaneCorrespondencePinholeCameraRobustEstimator(
+            final PinholeCameraRobustEstimatorListener listener) {
+<span class="fc" id="L72">        super(listener);</span>
+<span class="fc" id="L73">    }</span>
+
+    /**
+     * Constructor with listener and lists of matched planes and 2D lines to
+     * estimate a pinhole camera.
+     * Points and lines in the lists located at the same position are considered
+     * to be matched. Hence, both lists must have the same size, and their size
+     * must be greater or equal than MIN_NUMBER_OF_LINE_PLANE_CORRESPONDENCES
+     * (4 matches).
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     * @param planes   list of planes used to estimate a pinhole camera.
+     * @param lines    list of corresponding projected 2D lines used to estimate
+     *                 a pinhole camera.
+     * @throws IllegalArgumentException if provided lists don't have the same
+     *                                  size or their size is smaller than required minimum size (4 matches).
+     */
+    protected DLTLinePlaneCorrespondencePinholeCameraRobustEstimator(
+            final PinholeCameraRobustEstimatorListener listener, final List&lt;Plane&gt; planes, final List&lt;Line2D&gt; lines) {
+<span class="fc" id="L93">        super(listener, planes, lines);</span>
+<span class="fc" id="L94">    }</span>
+
+    /**
+     * Creates a pinhole camera robust estimator based on plane/line
+     * correspondences and using provided robust estimator method.
+     *
+     * @param method method of a robust estimator algorithm to estimate the best
+     *               pinhole camera.
+     * @return an instance of a pinhole camera robust estimator.
+     */
+    public static DLTLinePlaneCorrespondencePinholeCameraRobustEstimator create(final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L105" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L106">            case LMEDS -&gt; new LMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();</span>
+<span class="fc" id="L107">            case MSAC -&gt; new MSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();</span>
+<span class="fc" id="L108">            case PROSAC -&gt; new PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();</span>
+<span class="fc" id="L109">            case PROMEDS -&gt; new PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();</span>
+<span class="fc" id="L110">            default -&gt; new RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();</span>
+        };
+    }
+
+    /**
+     * Creates a pinhole camera robust estimator based on plane/line
+     * correspondences and using provided planes and lines and provided robust
+     * estimator method.
+     *
+     * @param planes list of 3D planes to estimate a pinhole camera.
+     * @param lines  list of corresponding projected 2D lines used to estimate a
+     *               pinhole camera.
+     * @param method method of a robust estimator algorithm to estimate the best
+     *               pinhole camera.
+     * @return an instance of a pinhole camera robust estimator.
+     * @throws IllegalArgumentException if provided lists of planes and lines
+     *                                  don't have the same size or their size is smaller than required minimum
+     *                                  size (4 correspondences).
+     */
+    public static DLTLinePlaneCorrespondencePinholeCameraRobustEstimator create(
+            final List&lt;Plane&gt; planes, final List&lt;Line2D&gt; lines, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L131" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L132">            case LMEDS -&gt; new LMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator(planes, lines);</span>
+<span class="fc" id="L133">            case MSAC -&gt; new MSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator(planes, lines);</span>
+<span class="fc" id="L134">            case PROSAC -&gt; new PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator(planes, lines);</span>
+<span class="fc" id="L135">            case PROMEDS -&gt; new PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator(planes, lines);</span>
+<span class="fc" id="L136">            default -&gt; new RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator(planes, lines);</span>
+        };
+    }
+
+    /**
+     * Creates a pinhole camera robust estimator based on plane/line
+     * correspondences and using provided listener and robust estimator method.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     * @param method   method of a robust estimator algorithm to estimate the best
+     *                 pinhole camera.
+     * @return an instance of a pinhole camera robust estimator.
+     */
+    public static DLTLinePlaneCorrespondencePinholeCameraRobustEstimator create(
+            final PinholeCameraRobustEstimatorListener listener, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L152" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L153">            case LMEDS -&gt; new LMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator(listener);</span>
+<span class="fc" id="L154">            case MSAC -&gt; new MSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator(listener);</span>
+<span class="fc" id="L155">            case PROSAC -&gt; new PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator(listener);</span>
+<span class="fc" id="L156">            case PROMEDS -&gt; new PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator(listener);</span>
+<span class="fc" id="L157">            default -&gt; new RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator(listener);</span>
+        };
+    }
+
+    /**
+     * Creates a pinhole camera robust estimator based on plane/line
+     * correspondences and using provided listener, planes and lines, and robust
+     * estimator method.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     * @param planes   list of 3D planes to estimate a pinhole camera.
+     * @param lines    list of corresponding projected 2D lines used to estimate a
+     *                 pinhole camera.
+     * @param method   method of a robust estimator algorithm to estimate the best
+     *                 pinhole camera.
+     * @return an instance of a pinhole camera robust estimator.
+     * @throws IllegalArgumentException if provided lists of planes and lines
+     *                                  don't have the same size or their size is smaller than required minimum
+     *                                  size (4 correspondences).
+     */
+    public static DLTLinePlaneCorrespondencePinholeCameraRobustEstimator create(
+            final PinholeCameraRobustEstimatorListener listener, final List&lt;Plane&gt; planes, final List&lt;Line2D&gt; lines,
+            final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L181" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L182">            case LMEDS -&gt; new LMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator(listener, planes, lines);</span>
+<span class="fc" id="L183">            case MSAC -&gt; new MSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator(listener, planes, lines);</span>
+<span class="fc" id="L184">            case PROSAC -&gt; new PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator(listener, planes, lines);</span>
+<span class="fc" id="L185">            case PROMEDS -&gt; new PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator(listener, planes, lines);</span>
+<span class="fc" id="L186">            default -&gt; new RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator(listener, planes, lines);</span>
+        };
+    }
+
+    /**
+     * Creates a pinhole camera robust estimator based on plane/line
+     * correspondences and using provided quality scores and robust estimator
+     * method.
+     *
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      planes/lines.
+     * @param method        method of a robust estimator algorithm to estimate the best
+     *                      pinhole camera.
+     * @return an instance of a pinhole camera robust estimator.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than required minimum size (4 samples).
+     */
+    public static DLTLinePlaneCorrespondencePinholeCameraRobustEstimator create(
+            final double[] qualityScores, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L205" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L206">            case LMEDS -&gt; new LMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();</span>
+<span class="fc" id="L207">            case MSAC -&gt; new MSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();</span>
+<span class="fc" id="L208">            case PROSAC -&gt; new PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator(qualityScores);</span>
+<span class="fc" id="L209">            case PROMEDS -&gt; new PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator(qualityScores);</span>
+<span class="fc" id="L210">            default -&gt; new RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();</span>
+        };
+    }
+
+    /**
+     * Creates a pinhole camera robust estimator based on plane/line
+     * correspondences and using provided planes and lines, quality scores and
+     * provided robust estimator method.
+     *
+     * @param planes        list of 3D planes to estimate a pinhole camera.
+     * @param lines         list of corresponding projected 2D lines used to estimate a
+     *                      pinhole camera.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      planes/lines.
+     * @param method        method of a robust estimator algorithm to estimate the best
+     *                      pinhole camera.
+     * @return an instance of a pinhole camera robust estimator.
+     * @throws IllegalArgumentException if provided lists of planes and lines or
+     *                                  quality scores don't have the same size of their size is smaller than
+     *                                  required minimum size ($ correspondences).
+     */
+    public static DLTLinePlaneCorrespondencePinholeCameraRobustEstimator create(
+            final List&lt;Plane&gt; planes, final List&lt;Line2D&gt; lines, final double[] qualityScores,
+            final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L234" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L235">            case LMEDS -&gt; new LMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator(planes, lines);</span>
+<span class="fc" id="L236">            case MSAC -&gt; new MSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator(planes, lines);</span>
+<span class="fc" id="L237">            case PROSAC -&gt; new PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator(</span>
+                    planes, lines, qualityScores);
+<span class="fc" id="L239">            case PROMEDS -&gt; new PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator(</span>
+                    planes, lines, qualityScores);
+<span class="fc" id="L241">            default -&gt; new RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator(planes, lines);</span>
+        };
+    }
+
+    /**
+     * Creates a pinhole camera robust estimator based on plane/list
+     * correspondences and using provided listener, quality scores and robust
+     * estimator method.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      planes/lines.
+     * @param method        method of a robust estimator algorithm to estimate the best
+     *                      pinhole camera.
+     * @return an instance of a pinhole camera robust estimator.
+     * @throws IllegalArgumentException if provided quality scores don't have
+     *                                  the required minimum size (4 samples).
+     */
+    public static DLTLinePlaneCorrespondencePinholeCameraRobustEstimator create(
+            final PinholeCameraRobustEstimatorListener listener, final double[] qualityScores,
+            final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L263" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L264">            case LMEDS -&gt; new LMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator(listener);</span>
+<span class="fc" id="L265">            case MSAC -&gt; new MSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator(listener);</span>
+<span class="fc" id="L266">            case PROSAC -&gt; new PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator(listener, qualityScores);</span>
+<span class="fc" id="L267">            case PROMEDS -&gt; new PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator(listener, qualityScores);</span>
+<span class="fc" id="L268">            default -&gt; new RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator(listener);</span>
+        };
+    }
+
+    /**
+     * Creates a pinhole camera robust estimator based on plane/line
+     * correspondences and using provided listener, planes and lines, and robust
+     * estimator method.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param planes        list of 3D planes to estimate a pinhole camera.
+     * @param lines         list of corresponding projected 2D lines used to estimate
+     *                      a pinhole camera.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      planes/lines.
+     * @param method        method of a robust estimator algorithm to estimate the best
+     *                      pinhole camera.
+     * @return an instance of a pinhole camera robust estimator.
+     * @throws IllegalArgumentException if provided lists of planes and lines or
+     *                                  quality scores don't have the same size or their size is smaller than
+     *                                  required minimum size (4 correspondences).
+     */
+    public static DLTLinePlaneCorrespondencePinholeCameraRobustEstimator create(
+            final PinholeCameraRobustEstimatorListener listener, final List&lt;Plane&gt; planes, final List&lt;Line2D&gt; lines,
+            final double[] qualityScores, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L294" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L295">            case LMEDS -&gt; new LMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator(listener, planes, lines);</span>
+<span class="fc" id="L296">            case MSAC -&gt; new MSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator(listener, planes, lines);</span>
+<span class="fc" id="L297">            case PROSAC -&gt; new PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator(listener, planes, lines,</span>
+                    qualityScores);
+<span class="fc" id="L299">            case PROMEDS -&gt; new PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator(listener, planes, lines,</span>
+                    qualityScores);
+<span class="fc" id="L301">            default -&gt; new RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator(listener, planes, lines);</span>
+        };
+    }
+
+    /**
+     * Creates a pinhole camera robust estimator based on plane/line
+     * correspondences and using default robust estimator method.
+     *
+     * @return an instance of a pinhole camera robust estimator.
+     */
+    public static DLTLinePlaneCorrespondencePinholeCameraRobustEstimator create() {
+<span class="fc" id="L312">        return create(DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a pinhole camera robust estimator based on plane/line
+     * correspondences and using provided planes and lines and default robust
+     * estimator method.
+     *
+     * @param planes list of 3D planes to estimate a pinhole camera.
+     * @param lines  list of corresponding projected 2D lines used to estimate
+     *               a pinhole camera.
+     * @return an instance of a pinhole camera robust estimator.
+     * @throws IllegalArgumentException if provided lists of planes and lines
+     *                                  don't have the same size or their size is smaller than required minimum
+     *                                  size (4 correspondences).
+     */
+    public static DLTLinePlaneCorrespondencePinholeCameraRobustEstimator create(
+            final List&lt;Plane&gt; planes, final List&lt;Line2D&gt; lines) {
+<span class="fc" id="L330">        return create(planes, lines, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a pinhole camera robust estimator based on plane/line
+     * correspondences and using provided listener and default estimator method.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     * @return an instance of a pinhole camera robust estimator.
+     */
+    public static DLTLinePlaneCorrespondencePinholeCameraRobustEstimator create(
+            final PinholeCameraRobustEstimatorListener listener) {
+<span class="fc" id="L343">        return create(listener, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a pinhole camera robust estimator based on plane/line
+     * correspondences and using provided listener, planes and lines, and
+     * default robust estimator method.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     * @param planes   list of 3D planes to estimate a pinhole camera.
+     * @param lines    list of corresponding projected 2D lines used to estimate a
+     *                 pinhole camera.
+     * @return an instance of a pinhole camera robust estimator.
+     * @throws IllegalArgumentException if provided lists of planes and lines
+     *                                  don't have the same size or their size is smaller than required minimum
+     *                                  size (4 correspondences).
+     */
+    public static DLTLinePlaneCorrespondencePinholeCameraRobustEstimator create(
+            final PinholeCameraRobustEstimatorListener listener, final List&lt;Plane&gt; planes, final List&lt;Line2D&gt; lines) {
+<span class="fc" id="L363">        return create(listener, planes, lines, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a pinhole camera robust estimator based on plane/line
+     * correspondences and using provided quality scores and default robust
+     * estimator method.
+     *
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      planes/lines.
+     * @return an instance of a pinhole camera robust estimator.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than required minimum size (4 samples).
+     */
+    public static DLTLinePlaneCorrespondencePinholeCameraRobustEstimator create(final double[] qualityScores) {
+<span class="fc" id="L378">        return create(qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a pinhole camera robust estimator based on plane/line
+     * correspondences and using provided planes and lines, quality scores and
+     * default robust estimator method.
+     *
+     * @param planes        list of 3D planes to estimate a pinhole camera.
+     * @param lines         list of corresponding projected 2D lines used to estimate
+     *                      a pinhole camera.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      planes/lines.
+     * @return an instance of a pinhole camera robust estimator.
+     * @throws IllegalArgumentException if provided lists of planes and lines or
+     *                                  quality scores don't have the same size or their size is smaller than
+     *                                  required minimum size (4 correspondences).
+     */
+    public static DLTLinePlaneCorrespondencePinholeCameraRobustEstimator create(
+            final List&lt;Plane&gt; planes, final List&lt;Line2D&gt; lines, final double[] qualityScores) {
+<span class="fc" id="L398">        return create(planes, lines, qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a pinhole camera robust estimator based on plane/line
+     * correspondences and using provided listener, quality scores and default
+     * robust estimator method.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      planes/lines.
+     * @return an instance of a pinhole camera robust estimator.
+     * @throws IllegalArgumentException if provided quality scores don't have
+     *                                  the required minimum size (4 samples).
+     */
+    public static DLTLinePlaneCorrespondencePinholeCameraRobustEstimator create(
+            final PinholeCameraRobustEstimatorListener listener, final double[] qualityScores) {
+<span class="fc" id="L416">        return create(listener, qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a pinhole camera robust estimator based on plane/line
+     * correspondences and using provided listener, planes and lines, and
+     * default robust estimator method.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param planes        list of 3D planes to estimate a pinhole camera.
+     * @param lines         list of corresponding projected 2D lines used to estimate
+     *                      a pinhole camera.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      planes/lines.
+     * @return an instance of a pinhole camera robust estimator.
+     * @throws IllegalArgumentException if provided lists of planes and lines or
+     *                                  quality scores don't have the same size or their size is smaller than
+     *                                  required minimum size (4 correspondences).
+     */
+    public static DLTLinePlaneCorrespondencePinholeCameraRobustEstimator create(
+            final PinholeCameraRobustEstimatorListener listener, final List&lt;Plane&gt; planes, final List&lt;Line2D&gt; lines,
+            final double[] qualityScores) {
+<span class="fc" id="L439">        return create(listener, planes, lines, qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Listener shared by all the robust estimator implementations (RANSAC, LMedS, MSAC, PROSAC and PROMedS).
+     * Implementations only need to override the thresholds and quality scores they require.
+     */
+    class RobustListener implements PROMedSRobustEstimatorListener&lt;PinholeCamera&gt;,
+            MSACRobustEstimatorListener&lt;PinholeCamera&gt; {
+
+        /**
+         * 3D planes for a subset of samples.
+         */
+<span class="fc" id="L452">        private final List&lt;Plane&gt; subsetPlanes = new ArrayList&lt;&gt;();</span>
+
+        /**
+         * 2D lines for a subset of samples.
+         */
+<span class="fc" id="L457">        private final List&lt;Line2D&gt; subsetLines = new ArrayList&lt;&gt;();</span>
+
+        /**
+         * Non robust estimator used to estimate solutions for subsets of samples.
+         */
+        private final DLTLinePlaneCorrespondencePinholeCameraEstimator nonRobustEstimator;
+
+        /**
+         * Constructor.
+         *
+         * @param nonRobustEstimator non robust estimator used to estimate solutions for subsets of samples.
+         */
+<span class="fc" id="L469">        RobustListener(final DLTLinePlaneCorrespondencePinholeCameraEstimator nonRobustEstimator) {</span>
+<span class="fc" id="L470">            this.nonRobustEstimator = nonRobustEstimator;</span>
+<span class="fc" id="L471">        }</span>
+
+        @Override
+        public int getTotalSamples() {
+<span class="fc" id="L475">            return planes.size();</span>
+        }
+
+        @Override
+        public int getSubsetSize() {
+<span class="fc" id="L480">            return LinePlaneCorrespondencePinholeCameraEstimator.MIN_NUMBER_OF_LINE_PLANE_CORRESPONDENCES;</span>
+        }
+
+        @Override
+        public void estimatePreliminarSolutions(final int[] samplesIndices, final List&lt;PinholeCamera&gt; solutions) {
+<span class="fc" id="L485">            subsetPlanes.clear();</span>
+<span class="fc" id="L486">            subsetPlanes.add(planes.get(samplesIndices[0]));</span>
+<span class="fc" id="L487">            subsetPlanes.add(planes.get(samplesIndices[1]));</span>
+<span class="fc" id="L488">            subsetPlanes.add(planes.get(samplesIndices[2]));</span>
+<span class="fc" id="L489">            subsetPlanes.add(planes.get(samplesIndices[3]));</span>
+
+<span class="fc" id="L491">            subsetLines.clear();</span>
+<span class="fc" id="L492">            subsetLines.add(lines.get(samplesIndices[0]));</span>
+<span class="fc" id="L493">            subsetLines.add(lines.get(samplesIndices[1]));</span>
+<span class="fc" id="L494">            subsetLines.add(lines.get(samplesIndices[2]));</span>
+<span class="fc" id="L495">            subsetLines.add(lines.get(samplesIndices[3]));</span>
+
+            try {
+<span class="fc" id="L498">                nonRobustEstimator.setLists(subsetPlanes, subsetLines);</span>
+
+<span class="fc" id="L500">                final var cam = nonRobustEstimator.estimate();</span>
+<span class="fc" id="L501">                solutions.add(cam);</span>
+<span class="nc" id="L502">            } catch (final GeometryEstimatorException | RuntimeException ignore) {</span>
+                // if lines/planes configuration is degenerate, no solution is added
+<span class="fc" id="L504">            }</span>
+<span class="fc" id="L505">        }</span>
+
+        @Override
+        public double computeResidual(final PinholeCamera currentEstimation, final int i) {
+<span class="fc" id="L509">            final var inputLine = lines.get(i);</span>
+<span class="fc" id="L510">            final var inputPlane = planes.get(i);</span>
+
+<span class="fc" id="L512">            return singleBackprojectionResidual(currentEstimation, inputLine, inputPlane);</span>
+        }
+
+        @Override
+        public boolean isReady() {
+<span class="fc" id="L517">            return DLTLinePlaneCorrespondencePinholeCameraRobustEstimator.this.isReady();</span>
+        }
+
+        @Override
+        public void onEstimateStart(final RobustEstimator&lt;PinholeCamera&gt; estimator) {
+<span class="fc bfc" id="L522" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L523">                listener.onEstimateStart(</span>
+                        DLTLinePlaneCorrespondencePinholeCameraRobustEstimator.this);
+            }
+<span class="fc" id="L526">        }</span>
+
+        @Override
+        public void onEstimateEnd(final RobustEstimator&lt;PinholeCamera&gt; estimator) {
+<span class="fc bfc" id="L530" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L531">                listener.onEstimateEnd(DLTLinePlaneCorrespondencePinholeCameraRobustEstimator.this);</span>
+            }
+<span class="fc" id="L533">        }</span>
+
+        @Override
+        public void onEstimateNextIteration(final RobustEstimator&lt;PinholeCamera&gt; estimator, final int iteration) {
+<span class="fc bfc" id="L537" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L538">                listener.onEstimateNextIteration(</span>
+                        DLTLinePlaneCorrespondencePinholeCameraRobustEstimator.this, iteration);
+            }
+<span class="fc" id="L541">        }</span>
+
+        @Override
+        public void onEstimateProgressChange(final RobustEstimator&lt;PinholeCamera&gt; estimator, final float progress) {
+<span class="fc bfc" id="L545" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L546">                listener.onEstimateProgressChange(</span>
+                        DLTLinePlaneCorrespondencePinholeCameraRobustEstimator.this, progress);
+            }
+<span class="fc" id="L549">        }</span>
+
+        @Override
+        public double getThreshold() {
+<span class="nc" id="L553">            return 0.0;</span>
+        }
+
+        @Override
+        public double[] getQualityScores() {
+<span class="nc" id="L558">            return null;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

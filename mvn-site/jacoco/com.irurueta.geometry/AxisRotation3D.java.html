@@ -1,0 +1,694 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AxisRotation3D.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry</a> &gt; <span class="el_source">AxisRotation3D.java</span></div><h1>AxisRotation3D.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2012 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry;
+
+import com.irurueta.algebra.Matrix;
+import com.irurueta.algebra.WrongSizeException;
+
+import java.io.Serializable;
+
+/**
+ * This class defines the amount of rotation for 3D points or planes.
+ * Rotation is defined internally as axis coordinates and rotation angle,
+ * following Rodrigues formulas.
+ * This class is based in:
+ * &lt;a href=&quot;http://www.euclideanspace.com/maths/algebra/realNormedAlgebra/quaternions/code/sfrotation_java.htm&quot;&gt;
+ *     http://www.euclideanspace.com/maths/algebra/realNormedAlgebra/quaternions/code/sfrotation_java.htm
+ * &lt;/a&gt;
+ */
+public class AxisRotation3D extends Rotation3D implements Serializable {
+
+    /**
+     * Number of parameters defining a rotation axis.
+     */
+    public static final int AXIS_PARAMS = 3;
+
+    /**
+     * Constant defining machine precision.
+     */
+    public static final double EPS = 1e-12;
+
+    /**
+     * x element of axis angle.
+     */
+    private double axisX;
+
+    /**
+     * y element of axis angle.
+     */
+    private double axisY;
+
+    /**
+     * z element of axis angle.
+     */
+<span class="fc" id="L57">    private double axisZ = 1.0;</span>
+
+    /**
+     * angle element of axis angle.
+     */
+    private double theta;
+
+    /**
+     * Constructor which allows initial value to be supplied as axis and angle.
+     * For better accuracy, axis values should be normalized.
+     *
+     * @param axisX x dimension of normalized axis.
+     * @param axisY y dimension of normalized axis.
+     * @param axisZ z dimension of normalized axis.
+     * @param theta angle in radians.
+     */
+<span class="fc" id="L73">    public AxisRotation3D(final double axisX, final double axisY, final double axisZ, final double theta) {</span>
+<span class="fc" id="L74">        setAxisAndRotation(axisX, axisY, axisZ, theta);</span>
+<span class="fc" id="L75">    }</span>
+
+    /**
+     * Constructor where array of axis values and rotation angle are provided
+     * For better accuracy, axis values should be normalized.
+     *
+     * @param axis  Array containing x,y and z values of axis.
+     * @param theta rotation angle in radians.
+     * @throws IllegalArgumentException if provided axis length is not 3.
+     */
+<span class="fc" id="L85">    public AxisRotation3D(final double[] axis, final double theta) {</span>
+<span class="fc" id="L86">        setAxisAndRotation(axis, theta);</span>
+<span class="fc" id="L87">    }</span>
+
+    /**
+     * Copy constructor.
+     *
+     * @param rotation instance to copy.
+     */
+<span class="fc" id="L94">    public AxisRotation3D(final AxisRotation3D rotation) {</span>
+<span class="fc" id="L95">        fromRotation(rotation);</span>
+<span class="fc" id="L96">    }</span>
+
+    /**
+     * Copy constructor.
+     *
+     * @param rot Converts and copies provided rotation instance.
+     */
+<span class="fc" id="L103">    public AxisRotation3D(final Rotation3D rot) {</span>
+        try {
+<span class="fc" id="L105">            fromMatrix(rot.asInhomogeneousMatrix());</span>
+<span class="nc" id="L106">        } catch (final InvalidRotationMatrixException ignore) {</span>
+            // never happens
+<span class="fc" id="L108">        }</span>
+<span class="fc" id="L109">    }</span>
+
+    /**
+     * Empty constructor.
+     */
+<span class="fc" id="L114">    public AxisRotation3D() {</span>
+<span class="fc" id="L115">    }</span>
+
+    /**
+     * Returns type of this rotation.
+     *
+     * @return Type of this rotation.
+     */
+    @Override
+    public Rotation3DType getType() {
+<span class="fc" id="L124">        return Rotation3DType.AXIS_ROTATION3D;</span>
+    }
+
+    /**
+     * Sets rotation of this instance by copying provided rotation.
+     *
+     * @param rot Rotation to be copied.
+     */
+    @Override
+    public final void fromRotation(final AxisRotation3D rot) {
+<span class="pc bpc" id="L134" title="1 of 2 branches missed.">        if (rot != null) {</span>
+<span class="fc" id="L135">            axisX = rot.axisX;</span>
+<span class="fc" id="L136">            axisY = rot.axisY;</span>
+<span class="fc" id="L137">            axisZ = rot.axisZ;</span>
+<span class="fc" id="L138">            theta = rot.theta;</span>
+        } else {
+<span class="nc" id="L140">            axisX = 0.0;</span>
+<span class="nc" id="L141">            axisY = 0.0;</span>
+<span class="nc" id="L142">            axisZ = 1.0;</span>
+<span class="nc" id="L143">            theta = 0.0;</span>
+        }
+<span class="fc" id="L145">    }</span>
+
+    /**
+     * Sets values of this rotation from a quaternion.
+     *
+     * @param q a quaternion to set values from.
+     */
+    @Override
+    public void fromRotation(final Quaternion q) {
+<span class="fc" id="L154">        q.toAxisRotation(this);</span>
+<span class="fc" id="L155">    }</span>
+
+    /**
+     * Sets rotation axis of this instance while preserving the rotation angle.
+     * Once set, points will rotate around provided axis.
+     *
+     * @param axisX X coordinate of rotation axis.
+     * @param axisY Y coordinate of rotation axis.
+     * @param axisZ Z coordinate of rotation axis.
+     */
+    public void setAxis(final double axisX, final double axisY, final double axisZ) {
+<span class="fc" id="L166">        theta = Math.sqrt(axisX * axisX + axisY * axisY + axisZ * axisZ);</span>
+<span class="pc bpc" id="L167" title="1 of 2 branches missed.">        if (theta == 0.0) {</span>
+<span class="nc" id="L168">            this.axisX = 1;</span>
+<span class="nc" id="L169">            this.axisY = this.axisZ = 0.0;</span>
+<span class="nc" id="L170">            return;</span>
+        }
+<span class="fc" id="L172">        this.axisX = axisX / theta;</span>
+<span class="fc" id="L173">        this.axisY = axisY / theta;</span>
+<span class="fc" id="L174">        this.axisZ = axisZ / theta;</span>
+<span class="fc" id="L175">    }</span>
+
+    /**
+     * Sets the axis and rotation of this instance.
+     * Once set, points will rotate around provided axis an amount equal to
+     * provided rotation angle in radians.
+     * Note: to avoid numerical instabilities and improve accuracy, axis
+     * coordinates should be normalized (e.g. norm equal to 1).
+     *
+     * @param axisX X coordinate of rotation axis.
+     * @param axisY Y coordinate of rotation axis.
+     * @param axisZ Z coordinate of rotation axis.
+     * @param theta Amount of rotation in radians.
+     */
+    @Override
+    public final void setAxisAndRotation(
+            final double axisX, final double axisY, final double axisZ, final double theta) {
+<span class="fc" id="L192">        this.axisX = axisX;</span>
+<span class="fc" id="L193">        this.axisY = axisY;</span>
+<span class="fc" id="L194">        this.axisZ = axisZ;</span>
+<span class="fc" id="L195">        this.theta = theta;</span>
+<span class="fc" id="L196">    }</span>
+
+    /**
+     * Returns X coordinate of rotation axis.
+     *
+     * @return X coordinate of rotation axis.
+     */
+    public double getAxisX() {
+<span class="fc" id="L204">        return axisX;</span>
+    }
+
+    /**
+     * Returns Y coordinate of rotation axis.
+     *
+     * @return Y coordinate of rotation axis.
+     */
+    public double getAxisY() {
+<span class="fc" id="L213">        return axisY;</span>
+    }
+
+    /**
+     * Returns Z coordinate of rotation axis.
+     *
+     * @return Z coordinate of rotation axis.
+     */
+    public double getAxisZ() {
+<span class="fc" id="L222">        return axisZ;</span>
+    }
+
+    /**
+     * Returns rotation axis corresponding to this instance.
+     * Result is stored in provided axis array, which must have length 3
+     *
+     * @param axis Array where axis coordinates will be stored.
+     * @throws IllegalArgumentException Raised if provided array does not have
+     *                                  length 3.
+     */
+    @Override
+    public void rotationAxis(final double[] axis) {
+<span class="pc bpc" id="L235" title="1 of 2 branches missed.">        if (axis.length != INHOM_COORDS) {</span>
+<span class="nc" id="L236">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L239">        axis[0] = axisX;</span>
+<span class="fc" id="L240">        axis[1] = axisY;</span>
+<span class="fc" id="L241">        axis[2] = axisZ;</span>
+<span class="fc" id="L242">    }</span>
+
+    /**
+     * Returns rotation amount or angle in radians around the rotation axis
+     * associated to this instance.
+     *
+     * @return Rotation angle in radians.
+     */
+    @Override
+    public double getRotationAngle() {
+<span class="fc" id="L252">        return theta;</span>
+    }
+
+    /**
+     * Returns a 3D rotation which is inverse to this instance.
+     * In other words, the combination of this rotation with its inverse
+     * produces no change.
+     *
+     * @return Inverse 3D rotation.
+     */
+    @Override
+    public AxisRotation3D inverseRotationAndReturnNew() {
+<span class="fc" id="L264">        final var rot = new AxisRotation3D();</span>
+<span class="fc" id="L265">        inverseRotation(rot);</span>
+<span class="fc" id="L266">        return rot;</span>
+    }
+
+    /**
+     * Sets into provided MatrixRotation3D instance a rotation inverse to this
+     * instance.
+     * The combination of this rotation with its inverse produces no change.
+     *
+     * @param result Instance where inverse rotation will be set.
+     */
+    public void inverseRotation(final AxisRotation3D result) {
+        // copy this rotation into result
+<span class="fc" id="L278">        result.fromRotation(this);</span>
+        // reverse angle
+<span class="fc" id="L280">        result.theta = -theta;</span>
+<span class="fc" id="L281">    }</span>
+
+    /**
+     * Sets into provided MatrixRotation3D instance a rotation inverse to this
+     * instance.
+     * The combination of this rotation with its inverse produces no change.
+     *
+     * @param result Instance where inverse rotation will be set.
+     */
+    @Override
+    public void inverseRotation(final Rotation3D result) {
+<span class="nc bnc" id="L292" title="All 2 branches missed.">        if (result instanceof AxisRotation3D axixResult) {</span>
+<span class="nc" id="L293">            inverseRotation(axixResult);</span>
+
+<span class="nc bnc" id="L295" title="All 2 branches missed.">        } else if (result instanceof MatrixRotation3D) {</span>
+<span class="nc" id="L296">            final var rot = new AxisRotation3D();</span>
+<span class="nc" id="L297">            inverseRotation(rot);</span>
+            try {
+<span class="nc" id="L299">                result.fromMatrix(rot.asInhomogeneousMatrix());</span>
+<span class="nc" id="L300">            } catch (final InvalidRotationMatrixException ignore) {</span>
+                // never happens
+<span class="nc" id="L302">            }</span>
+        }
+<span class="nc" id="L304">    }</span>
+
+    /**
+     * Reverses the rotation of this instance.
+     */
+    @Override
+    public void inverseRotation() {
+<span class="fc" id="L311">        inverseRotation(this);</span>
+<span class="fc" id="L312">    }</span>
+
+    /**
+     * Returns this 3D rotation instance expressed as a 3x3 inhomogeneous
+     * matrix.
+     * This is equivalent to call getInternalMatrix().
+     *
+     * @return Rotation matrix expressed in inhomogeneous coordinates.
+     */
+    @Override
+    public Matrix asInhomogeneousMatrix() {
+<span class="fc" id="L323">        Matrix result = null;</span>
+        try {
+<span class="fc" id="L325">            result = new Matrix(INHOM_COORDS, INHOM_COORDS);</span>
+<span class="fc" id="L326">            asInhomogeneousMatrix(result);</span>
+<span class="nc" id="L327">        } catch (final WrongSizeException ignore) {</span>
+            // never happens
+<span class="fc" id="L329">        }</span>
+
+<span class="fc" id="L331">        return result;</span>
+    }
+
+    /**
+     * Sets into provided Matrix instance this 3D rotation expressed as a
+     * 3x3 inhomogeneous matrix.
+     *
+     * @param result Matrix where rotation will be set.
+     * @throws IllegalArgumentException Raised if provided instance does not
+     *                                  have size 3x3.
+     */
+    @Override
+    public void asInhomogeneousMatrix(final Matrix result) {
+<span class="pc bpc" id="L344" title="1 of 4 branches missed.">        if (result.getRows() != INHOM_COORDS || result.getColumns() != INHOM_COORDS) {</span>
+<span class="fc" id="L345">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L348">        final var c = Math.cos(theta);</span>
+<span class="fc" id="L349">        final var s = Math.sin(theta);</span>
+<span class="fc" id="L350">        final var t = 1.0 - c;</span>
+        // normalize axis
+<span class="fc" id="L352">        final var magnitude = Math.sqrt(axisX * axisX + axisY * axisY + axisZ * axisZ);</span>
+<span class="pc bpc" id="L353" title="1 of 2 branches missed.">        if (magnitude &gt; EPS) {</span>
+            // normalize only if axis norm is large enough to avoid numerical
+            // instability
+<span class="fc" id="L356">            axisX /= magnitude;</span>
+<span class="fc" id="L357">            axisY /= magnitude;</span>
+<span class="fc" id="L358">            axisZ /= magnitude;</span>
+        }
+
+<span class="fc" id="L361">        result.setElementAt(0, 0, c + axisX * axisX * t);</span>
+<span class="fc" id="L362">        result.setElementAt(1, 1, c + axisY * axisY * t);</span>
+<span class="fc" id="L363">        result.setElementAt(2, 2, c + axisZ * axisZ * t);</span>
+
+
+<span class="fc" id="L366">        var tmp1 = axisX * axisY * t;</span>
+<span class="fc" id="L367">        var tmp2 = axisZ * s;</span>
+<span class="fc" id="L368">        result.setElementAt(1, 0, tmp1 + tmp2);</span>
+<span class="fc" id="L369">        result.setElementAt(0, 1, tmp1 - tmp2);</span>
+<span class="fc" id="L370">        tmp1 = axisX * axisZ * t;</span>
+<span class="fc" id="L371">        tmp2 = axisY * s;</span>
+<span class="fc" id="L372">        result.setElementAt(2, 0, tmp1 - tmp2);</span>
+<span class="fc" id="L373">        result.setElementAt(0, 2, tmp1 + tmp2);</span>
+<span class="fc" id="L374">        tmp1 = axisY * axisZ * t;</span>
+<span class="fc" id="L375">        tmp2 = axisX * s;</span>
+<span class="fc" id="L376">        result.setElementAt(2, 1, tmp1 + tmp2);</span>
+<span class="fc" id="L377">        result.setElementAt(1, 2, tmp1 - tmp2);</span>
+<span class="fc" id="L378">    }</span>
+
+    /**
+     * Returns this 3D rotation instance expressed as a 4x4 homogeneous matrix.
+     *
+     * @return Rotation matrix expressed in homogeneous coordinates.
+     */
+    @Override
+    public Matrix asHomogeneousMatrix() {
+<span class="fc" id="L387">        Matrix result = null;</span>
+        try {
+<span class="fc" id="L389">            result = Matrix.identity(HOM_COORDS, HOM_COORDS);</span>
+            // sets into 3x3 top-left sub-matrix the internal matrix of this
+            // instance, the remaining part will continue to be the identity
+<span class="fc" id="L392">            result.setSubmatrix(0, 0, INHOM_COORDS - 1,</span>
+<span class="fc" id="L393">                    INHOM_COORDS - 1, asInhomogeneousMatrix());</span>
+<span class="nc" id="L394">        } catch (final WrongSizeException ignore) {</span>
+            // never happens
+<span class="fc" id="L396">        }</span>
+<span class="fc" id="L397">        return result;</span>
+    }
+
+    /**
+     * Sets into provided Matrix instance this 3D rotation expressed as a
+     * 4x4 homogeneous matrix.
+     *
+     * @param result Matrix where rotation will be set.
+     * @throws IllegalArgumentException Raised if provided instance does not
+     *                                  have size 4x4.
+     */
+    @Override
+    public void asHomogeneousMatrix(final Matrix result) {
+<span class="pc bpc" id="L410" title="1 of 4 branches missed.">        if (result.getRows() != HOM_COORDS || result.getColumns() != HOM_COORDS) {</span>
+<span class="fc" id="L411">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L414">        result.initialize(0.0);</span>
+        // sets into 3x3 top-left sub-matrix the internal matrix of this instance
+<span class="fc" id="L416">        result.setSubmatrix(0, 0, INHOM_COORDS - 1,</span>
+<span class="fc" id="L417">                INHOM_COORDS - 1, asInhomogeneousMatrix());</span>
+        // set las element to 1.0 (to be like the identity
+<span class="fc" id="L419">        result.setElementAt(HOM_COORDS - 1, HOM_COORDS - 1, 1.0);</span>
+<span class="fc" id="L420">    }</span>
+
+    /**
+     * Sets amount of rotation from provided inhomogeneous rotation matrix.
+     * Provided matrix must be orthogonal (i.e. squared, non-singular, it's
+     * transpose must be its inverse) and must have determinant equal to 1.
+     * Provided matrix must also have size 3x3.
+     *
+     * @param m         Provided rotation matrix.
+     * @param threshold Threshold to determine whether matrix is orthonormal.
+     * @throws InvalidRotationMatrixException Raised if provided matrix is not
+     *                                        valid (has wrong size, or it is not orthonormal).
+     * @throws IllegalArgumentException       Raised if provided threshold is negative
+     *                                        {@link #isValidRotationMatrix(Matrix)}
+     */
+    @Override
+    public void fromInhomogeneousMatrix(final Matrix m, final double threshold) throws InvalidRotationMatrixException {
+
+<span class="pc bpc" id="L438" title="2 of 4 branches missed.">        if (m.getRows() != INHOM_COORDS || m.getColumns() != INHOM_COORDS) {</span>
+<span class="nc" id="L439">            throw new InvalidRotationMatrixException();</span>
+        }
+<span class="fc bfc" id="L441" title="All 2 branches covered.">        if (!isValidRotationMatrix(m, threshold)) {</span>
+<span class="fc" id="L442">            throw new InvalidRotationMatrixException();</span>
+        }
+
+        // A rotation matrix is R = cos(theta) I + (1 - cos(theta)) a a' + sin(theta) [a]x, where a is the unit
+        // rotation axis and [a]x its skew-symmetric matrix. Hence:
+        // - trace(R) = 1 + 2 cos(theta)
+        // - R - R' = 2 sin(theta) [a]x
+        // - R + R' = 2 cos(theta) I + 2 (1 - cos(theta)) a a'
+<span class="fc" id="L450">        final var cosTheta = 0.5 * (m.getElementAt(0, 0) + m.getElementAt(1, 1) + m.getElementAt(2, 2) - 1.0);</span>
+<span class="fc" id="L451">        final var skewX = m.getElementAt(2, 1) - m.getElementAt(1, 2);</span>
+<span class="fc" id="L452">        final var skewY = m.getElementAt(0, 2) - m.getElementAt(2, 0);</span>
+<span class="fc" id="L453">        final var skewZ = m.getElementAt(1, 0) - m.getElementAt(0, 1);</span>
+        // 2 sin(theta), which is non-negative since theta is in [0, pi]
+<span class="fc" id="L455">        final var twoSinTheta = Math.sqrt(skewX * skewX + skewY * skewY + skewZ * skewZ);</span>
+
+<span class="pc bpc" id="L457" title="3 of 4 branches missed.">        if (twoSinTheta == 0.0 &amp;&amp; cosTheta &gt;= 0.0) {</span>
+            // identity: zero angle and arbitrary axis
+<span class="nc" id="L459">            setAxisAndRotation(0.0, 0.0, 1.0, 0.0);</span>
+<span class="nc" id="L460">            return;</span>
+        }
+
+        // atan2 is accurate for every angle, unlike acos near 0 and pi or asin near pi / 2
+<span class="fc" id="L464">        final var angle = Math.atan2(0.5 * twoSinTheta, cosTheta);</span>
+
+        double x;
+        double y;
+        double z;
+<span class="fc bfc" id="L469" title="All 2 branches covered.">        if (cosTheta &gt;= 0.0) {</span>
+            // angle up to 90 degrees: the axis is accurately obtained from the skew-symmetric part, even for very
+            // small angles
+<span class="fc" id="L472">            x = skewX / twoSinTheta;</span>
+<span class="fc" id="L473">            y = skewY / twoSinTheta;</span>
+<span class="fc" id="L474">            z = skewZ / twoSinTheta;</span>
+        } else {
+            // angle above 90 degrees: the skew-symmetric part vanishes near 180 degrees, so the axis is obtained
+            // from the symmetric part instead, using the largest diagonal term to avoid cancellation
+<span class="fc" id="L478">            final var oneMinusCos = 1.0 - cosTheta;</span>
+<span class="fc" id="L479">            final var xx = (m.getElementAt(0, 0) - cosTheta) / oneMinusCos;</span>
+<span class="fc" id="L480">            final var yy = (m.getElementAt(1, 1) - cosTheta) / oneMinusCos;</span>
+<span class="fc" id="L481">            final var zz = (m.getElementAt(2, 2) - cosTheta) / oneMinusCos;</span>
+<span class="fc" id="L482">            final var xy = (m.getElementAt(0, 1) + m.getElementAt(1, 0)) / (2.0 * oneMinusCos);</span>
+<span class="fc" id="L483">            final var xz = (m.getElementAt(0, 2) + m.getElementAt(2, 0)) / (2.0 * oneMinusCos);</span>
+<span class="fc" id="L484">            final var yz = (m.getElementAt(1, 2) + m.getElementAt(2, 1)) / (2.0 * oneMinusCos);</span>
+<span class="pc bpc" id="L485" title="1 of 4 branches missed.">            if (xx &gt;= yy &amp;&amp; xx &gt;= zz) {</span>
+<span class="fc" id="L486">                x = Math.sqrt(Math.max(xx, 0.0));</span>
+<span class="fc" id="L487">                y = xy / x;</span>
+<span class="fc" id="L488">                z = xz / x;</span>
+<span class="pc bpc" id="L489" title="1 of 2 branches missed.">            } else if (yy &gt;= zz) {</span>
+<span class="nc" id="L490">                y = Math.sqrt(Math.max(yy, 0.0));</span>
+<span class="nc" id="L491">                x = xy / y;</span>
+<span class="nc" id="L492">                z = yz / y;</span>
+            } else {
+<span class="fc" id="L494">                z = Math.sqrt(Math.max(zz, 0.0));</span>
+<span class="fc" id="L495">                x = xz / z;</span>
+<span class="fc" id="L496">                y = yz / z;</span>
+            }
+            // the symmetric part does not determine the sign of the axis: choose the one consistent with the
+            // skew-symmetric part, so that the rotation is counterclockwise around the axis
+<span class="pc bpc" id="L500" title="1 of 2 branches missed.">            if (x * skewX + y * skewY + z * skewZ &lt; 0.0) {</span>
+<span class="nc" id="L501">                x = -x;</span>
+<span class="nc" id="L502">                y = -y;</span>
+<span class="nc" id="L503">                z = -z;</span>
+            }
+        }
+
+<span class="fc" id="L507">        final var norm = Math.sqrt(x * x + y * y + z * z);</span>
+<span class="fc" id="L508">        setAxisAndRotation(x / norm, y / norm, z / norm, angle);</span>
+<span class="fc" id="L509">    }</span>
+
+    /**
+     * Sets amount of rotation from provided homogeneous rotation matrix.
+     * Provided matrix must be orthogonal (i.e. squared, non-singular, it's
+     * transpose must be its inverse) and must have determinant equal to 1.
+     * Provided matrix must also have size 4x4, and its last row and column must
+     * be zero, except for element in last row and column which must be 1.
+     *
+     * @param m         Provided rotation matrix.
+     * @param threshold Threshold to determine whether matrix is orthonormal.
+     * @throws InvalidRotationMatrixException Raised if provided matrix is not
+     *                                        valid (has wrong size, or it is not orthonormal).
+     * @throws IllegalArgumentException       Raised if provided threshold is
+     *                                        negative.
+     *                                        {@link #isValidRotationMatrix(Matrix)}.
+     */
+    @SuppressWarnings(&quot;DuplicatedCode&quot;)
+    @Override
+    public void fromHomogeneousMatrix(final Matrix m, final double threshold) throws InvalidRotationMatrixException {
+<span class="pc bpc" id="L529" title="1 of 4 branches missed.">        if (m.getRows() != HOM_COORDS || m.getColumns() != HOM_COORDS) {</span>
+<span class="fc" id="L530">            throw new InvalidRotationMatrixException();</span>
+        }
+<span class="fc bfc" id="L532" title="All 2 branches covered.">        if (!isValidRotationMatrix(m, threshold)) {</span>
+<span class="fc" id="L533">            throw new InvalidRotationMatrixException();</span>
+        }
+<span class="pc bpc" id="L535" title="1 of 2 branches missed.">        if (Math.abs(m.getElementAt(3, 0)) &gt; threshold</span>
+<span class="pc bpc" id="L536" title="1 of 2 branches missed.">                || Math.abs(m.getElementAt(3, 1)) &gt; threshold</span>
+<span class="pc bpc" id="L537" title="1 of 2 branches missed.">                || Math.abs(m.getElementAt(3, 2)) &gt; threshold</span>
+<span class="pc bpc" id="L538" title="1 of 2 branches missed.">                || Math.abs(m.getElementAt(0, 3)) &gt; threshold</span>
+<span class="pc bpc" id="L539" title="1 of 2 branches missed.">                || Math.abs(m.getElementAt(1, 3)) &gt; threshold</span>
+<span class="pc bpc" id="L540" title="1 of 2 branches missed.">                || Math.abs(m.getElementAt(2, 3)) &gt; threshold</span>
+<span class="pc bpc" id="L541" title="1 of 2 branches missed.">                || Math.abs(m.getElementAt(3, 3) - 1.0) &gt; threshold) {</span>
+<span class="nc" id="L542">            throw new InvalidRotationMatrixException();</span>
+        }
+
+<span class="fc" id="L545">        fromInhomogeneousMatrix(m.getSubmatrix(0, 0, INHOM_COORDS - 1,</span>
+                INHOM_COORDS - 1), threshold);
+<span class="fc" id="L547">    }</span>
+
+    /**
+     * Rotates a 3D point using the origin of coordinates as the axis of
+     * rotation.
+     * Point will be rotated by the amount of rotation contained in this
+     * instance.
+     *
+     * @param inputPoint  Input point to be rotated.
+     * @param resultPoint Rotated point.
+     */
+    @Override
+    public void rotate(final Point3D inputPoint, final Point3D resultPoint) {
+<span class="fc" id="L560">        final var s = Math.sin(theta / 2.0);</span>
+<span class="fc" id="L561">        final var xh = axisX * s;</span>
+<span class="fc" id="L562">        final var yh = axisY * s;</span>
+<span class="fc" id="L563">        final var zh = axisZ * s;</span>
+<span class="fc" id="L564">        final var wh = Math.cos(theta / 2.0);</span>
+
+<span class="fc" id="L566">        final var inhomX = inputPoint.getInhomX();</span>
+<span class="fc" id="L567">        final var inhomY = inputPoint.getInhomY();</span>
+<span class="fc" id="L568">        final var inhomZ = inputPoint.getInhomZ();</span>
+
+<span class="fc" id="L570">        final var resultX = wh * wh * inhomX + 2.0 * yh * wh * inhomZ - 2.0 * zh * wh * inhomY + xh * xh * inhomX</span>
+                + 2.0 * yh * xh * inhomY + 2 * zh * xh * inhomZ - zh * zh * inhomX - yh * yh * inhomX;
+<span class="fc" id="L572">        final var resultY = 2.0 * xh * yh * inhomX + yh * yh * inhomY + 2.0 * zh * yh * inhomZ</span>
+                + 2.0 * wh * zh * inhomX - zh * zh * inhomY + wh * wh * inhomY - 2 * xh * wh * inhomZ
+                - xh * xh * inhomY;
+<span class="fc" id="L575">        final var resultZ = 2.0 * xh * zh * inhomX + 2.0 * yh * zh * inhomY + zh * zh * inhomZ</span>
+                - 2.0 * wh * yh * inhomX - yh * yh * inhomZ + 2.0 * wh * xh * inhomY - xh * xh * inhomZ
+                + wh * wh * inhomZ;
+<span class="fc" id="L578">        resultPoint.setInhomogeneousCoordinates(resultX, resultY, resultZ);</span>
+<span class="fc" id="L579">    }</span>
+
+    /**
+     * Combines provided rotation with this rotation and returns the result as
+     * a new MatrixRotation3D instance.
+     *
+     * @param rotation Input rotation to be combined.
+     * @return Combined rotation, which is equal to the multiplication of the
+     * internal matrix of provided rotation with the internal matrix of this
+     * instance.
+     */
+    public AxisRotation3D combineAndReturnNew(final AxisRotation3D rotation) {
+<span class="fc" id="L591">        final var result = new AxisRotation3D();</span>
+<span class="fc" id="L592">        combine(this, rotation, result);</span>
+<span class="fc" id="L593">        return result;</span>
+    }
+
+    /**
+     * Combines provided rotation with this rotation and returns the result as
+     * a new MatrixRotation3D instance.
+     *
+     * @param rotation Input rotation to be combined.
+     * @return Combined rotation, which is equal to the multiplication of the
+     * internal matrix of provided rotation with the internal matrix of this
+     * instance.
+     */
+    @Override
+    public Rotation3D combineAndReturnNew(final Rotation3D rotation) {
+<span class="nc bnc" id="L607" title="All 2 branches missed.">        if (rotation instanceof AxisRotation3D axisRotation) {</span>
+<span class="nc" id="L608">            return combineAndReturnNew(axisRotation);</span>
+        } else {
+<span class="nc" id="L610">            return combineAndReturnNew(new AxisRotation3D(rotation));</span>
+        }
+    }
+
+    /**
+     * Combines provided rotation into this rotation resulting in the
+     * multiplication of the internal matrices of both rotations.
+     *
+     * @param rotation Input rotation to be combined.
+     */
+    public void combine(final AxisRotation3D rotation) {
+<span class="fc" id="L621">        combine(this, rotation, this);</span>
+<span class="fc" id="L622">    }</span>
+
+    /**
+     * Combines provided rotation into this rotation resulting in the
+     * multiplication of the internal matrices of both rotations.
+     *
+     * @param rotation Input rotation to be combined.
+     */
+    @Override
+    public void combine(final Rotation3D rotation) {
+<span class="nc bnc" id="L632" title="All 2 branches missed.">        if (rotation instanceof AxisRotation3D axisRotation) {</span>
+<span class="nc" id="L633">            combine(axisRotation);</span>
+        } else {
+<span class="nc" id="L635">            combine(new AxisRotation3D(rotation));</span>
+        }
+<span class="nc" id="L637">    }</span>
+
+    /**
+     * Combines the rotation of instances rot1 and rot1 into provided result
+     * instance.
+     *
+     * @param rot1   1st input rotation.
+     * @param rot2   2nd input rotation.
+     * @param result Combined rotation, which is equal to the multiplication of
+     *               the internal matrix of provided rotation with the internal matrix of this
+     *               instance.
+     */
+    public static void combine(final AxisRotation3D rot1, final AxisRotation3D rot2, final AxisRotation3D result) {
+
+<span class="fc" id="L651">        final var m1 = rot1.asInhomogeneousMatrix();</span>
+<span class="fc" id="L652">        final var m2 = rot2.asInhomogeneousMatrix();</span>
+        try {
+<span class="fc" id="L654">            m1.multiply(m2);</span>
+<span class="fc" id="L655">            result.fromMatrix(m1);</span>
+<span class="nc" id="L656">        } catch (final InvalidRotationMatrixException | WrongSizeException ignore) {</span>
+            // never happens
+<span class="fc" id="L658">        }</span>
+<span class="fc" id="L659">    }</span>
+
+    /**
+     * Converts this 3D rotation into a matrix rotation storing the result
+     * into provided instance.
+     *
+     * @param result instance where result wil be stored.
+     */
+    @Override
+    public void toMatrixRotation(final MatrixRotation3D result) {
+<span class="fc" id="L669">        result.setAxisAndRotation(new double[]{axisX, axisY, axisZ}, theta);</span>
+<span class="fc" id="L670">    }</span>
+
+    /**
+     * Converts this 3D rotation into an axis rotation storing the result into
+     * provided instance.
+     *
+     * @param result instance where result will be stored.
+     */
+    @Override
+    public void toAxisRotation(final AxisRotation3D result) {
+<span class="fc" id="L680">        result.fromRotation(this);</span>
+<span class="fc" id="L681">    }</span>
+
+    /**
+     * Converts this 3D rotation into a quaternion storing the result into
+     * provided instance.
+     *
+     * @param result instance where result will be stored.
+     */
+    @Override
+    public void toQuaternion(final Quaternion result) {
+<span class="fc" id="L691">        result.setFromAxisAndRotation(axisX, axisY, axisZ, theta);</span>
+<span class="fc" id="L692">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>
