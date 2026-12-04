@@ -50,6 +50,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   resolves singular values up to about 1e-12 of the largest one, coarser than the default threshold) plus the
   rounding of the coordinates, instead of misclassifying some scenes as general and failing or returning a wrong
   camera (#53).
+- `UPnPPointCorrespondencePinholeCameraEstimator` no longer returns the mirrored camera for planar point
+  configurations: since reprojection error cannot tell a camera from its reflection across the plane, planar
+  scenes now pick the solution with most points in front of the camera (as EPnP already did) (#54).
+- `MetricTransformation3DEstimator` and `MetricTransformation2DEstimator` now correct a reflection (negative
+  determinant) by flipping the sign of the last column of `V` and recomputing the rotation as `V*U^T`, instead of
+  negating a column of the rotation matrix, which is only equivalent when `U` is the identity. This affected
+  planar and degenerate point configurations (also EPnP planar cases) (#54).
 
 ## [1.6.2] - 2026-11-24
 

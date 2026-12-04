@@ -36,6 +36,11 @@ import java.util.List;
  * This class besides determining camera pose is also capable to find its focal
  * length assuming unitary aspect ratio (equal horizontal and vertical focal
  * lengths) and that the resulting focal length is positive.
+ * For planar configurations the reprojection error cannot distinguish a camera
+ * from its mirror image across the plane, hence the solution having most points
+ * in front of the camera is preferred (the reflected counterpart of each
+ * candidate is also considered). General configurations keep the solution with
+ * the smallest reprojection error.
  * This class is an implementation following the one proposed by Adrian
  * Penate-Senchez et al. on "Exhaustive Linearization for Robust Camera Pose and
  * Focal Length Estimation".
@@ -301,7 +306,7 @@ public class UPnPPointCorrespondencePinholeCameraEstimator extends AbstractPnPPi
         }
 
         // pick best solution
-        final var bestSolution = pickBestSolution();
+        final var bestSolution = isPlanar ? pickBestPlanarSolution() : pickBestSolution();
 
         if (listener != null) {
             listener.onEstimateEnd(this);

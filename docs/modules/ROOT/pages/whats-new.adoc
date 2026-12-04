@@ -22,6 +22,11 @@ NOTE: This documentation was generated with the assistance of AI. Please report 
   triangulation of any simple polygon), in 2D and 3D (`DelaunayTriangulator2D`/`3D`,
   `ConstrainedDelaunayTriangulator2D`/`3D`), available through `Triangulator2D`/`3D.create` and
   `Polygon2D`/`3D.setTriangulatorMethod`. The default method is still `VAN_GOGH_TRIANGULATOR`.
+* 🐛 `UPnPPointCorrespondencePinholeCameraEstimator` no longer returns the mirrored camera for planar point
+  configurations: the solution with most points in front of the camera is now preferred, as in EPnP.
+* 🐛 `MetricTransformation3DEstimator` and `MetricTransformation2DEstimator` now correct rotation reflections by
+  flipping the sign of the last column of `V` and recomputing `R = V*U^T`, fixing planar and degenerate
+  configurations (also affecting planar EPnP).
 
 == 1.6.2 (2026-11-24)
 

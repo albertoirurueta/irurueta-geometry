@@ -15,19 +15,30 @@
  */
 package com.irurueta.geometry.estimators;
 
+import com.irurueta.algebra.AlgebraException;
+import com.irurueta.algebra.ArrayUtils;
+import com.irurueta.algebra.Utils;
 import com.irurueta.geometry.*;
 import com.irurueta.numerical.robust.RobustEstimatorException;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
 import com.irurueta.statistics.GaussianRandomizer;
 import com.irurueta.statistics.UniformRandomizer;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 import java.util.ArrayList;
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class RANSACUPnPPointCorrespondencePinholeCameraRobustEstimatorTest
         implements PinholeCameraRobustEstimatorListener {
+
+    /**
+     * Maximum time, in seconds, a randomized test is allowed to run before failing, so that a test that never ends
+     * (e.g. a sampling loop that cannot be satisfied) fails instead of blocking the build.
+     */
+    private static final long TEST_TIMEOUT_SECONDS = 60;
 
     private static final double ABSOLUTE_ERROR = 1e-6;
     private static final double LARGE_ABSOLUTE_ERROR = 1e-3;
@@ -58,6 +69,12 @@ class RANSACUPnPPointCorrespondencePinholeCameraRobustEstimatorTest
     private static final double THRESHOLD = 1e-4;
 
     private static final double OUTLIER_STD_ERROR = 100.0;
+
+    private static final long PLANAR_REGRESSION_SEED = 42L;
+    private static final int PLANAR_REGRESSION_TIMES = 20;
+    private static final int PLANAR_REGRESSION_POINTS = 100;
+    private static final double PLANAR_REGRESSION_CENTER_ERROR = 1e-3;
+    private static final double PLANE_SLANT_DEGREES = 45.0;
 
     private int estimateStart;
     private int estimateEnd;
@@ -2400,6 +2417,129 @@ class RANSACUPnPPointCorrespondencePinholeCameraRobustEstimatorTest
 
         assertTrue(numCovariances > 0);
         assertTrue(numValid > 0);
+    }
+
+    /**
+     * Regression test: the robust UPnP estimator runs the UPnP estimator on minimal subsets, so for planar scenes it
+     * must never return the camera mirrored across the plane (which has exactly the same projections and hence the
+     * same inliers as the true one), and the estimated camera must have the points in front of it.
+     *
+     * @throws GeometryException if a camera operation fails (never happens).
+     * @throws LockedException   never happens.
+     * @throws NotReadyException never happens.
+     * @throws AlgebraException  never happens.
+     */
+    @Test
+    @Timeout(TEST_TIMEOUT_SECONDS)
+    void testEstimatePlanarNeverReturnsMirroredCamera() throws GeometryException, LockedException,
+            NotReadyException, AlgebraException {
+        final var randomizer = new UniformRandomizer(new Random(PLANAR_REGRESSION_SEED));
+        final var errorRandomizer = new GaussianRandomizer(new Random(PLANAR_REGRESSION_SEED), 0.0,
+                OUTLIER_STD_ERROR);
+        var numMirrored = 0;
+        var numValid = 0;
+        for (var t = 0; t < PLANAR_REGRESSION_TIMES; t++) {
+            // UPnP estimates a single focal length, with zero skewness and principal point at the origin
+            final var focalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
+            final var intrinsic = new PinholeCameraIntrinsicParameters(focalLength, focalLength, 0.0, 0.0, 0.0);
+            final var rotation = new Quaternion(
+                    Math.toRadians(randomizer.nextDouble(-180.0, 180.0)),
+                    Math.toRadians(randomizer.nextDouble(-90.0, 90.0)),
+                    Math.toRadians(randomizer.nextDouble(-180.0, 180.0)));
+            rotation.normalize();
+            final var cameraCenterArray = new double[3];
+            randomizer.fill(cameraCenterArray, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+            final var cameraCenter = new InhomogeneousPoint3D(cameraCenterArray);
+            final var camera = new PinholeCamera(intrinsic, rotation, cameraCenter);
+            camera.normalize();
+
+            // points on a plane in front of the camera, slanted with respect to its principal plane (a fronto-parallel
+            // plane does not allow estimating the focal length)
+            final var principalAxis = camera.getPrincipalAxisArray();
+            final var depth = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+            final var helper = Math.abs(principalAxis[0]) < 0.9 ? new double[]{1.0, 0.0, 0.0}
+                    : new double[]{0.0, 1.0, 0.0};
+            final var perpendicular = new double[3];
+            Utils.crossProduct(principalAxis, helper, perpendicular);
+            ArrayUtils.normalize(perpendicular);
+            final var slant = Math.toRadians(PLANE_SLANT_DEGREES);
+            final var normal = new double[3];
+            for (var i = 0; i < 3; i++) {
+                normal[i] = Math.cos(slant) * principalAxis[i] + Math.sin(slant) * perpendicular[i];
+            }
+            final var centroid = new double[]{
+                    cameraCenter.getInhomX() + depth * principalAxis[0],
+                    cameraCenter.getInhomY() + depth * principalAxis[1],
+                    cameraCenter.getInhomZ() + depth * principalAxis[2]};
+            final var u = new double[3];
+            final var v = new double[3];
+            Utils.crossProduct(normal, helper, u);
+            ArrayUtils.normalize(u);
+            Utils.crossProduct(normal, u, v);
+            final var points3D = new ArrayList<Point3D>();
+            for (var i = 0; i < PLANAR_REGRESSION_POINTS; i++) {
+                final var su = randomizer.nextDouble(-depth / 2.0, depth / 2.0);
+                final var sv = randomizer.nextDouble(-depth / 2.0, depth / 2.0);
+                final var point = new InhomogeneousPoint3D(
+                        centroid[0] + su * u[0] + sv * v[0],
+                        centroid[1] + su * u[1] + sv * v[1],
+                        centroid[2] + su * u[2] + sv * v[2]);
+                assertTrue(camera.isPointInFrontOfCamera(point));
+                points3D.add(point);
+            }
+            final var points2D = camera.project(points3D);
+
+            // add outliers
+            final var points2DWithError = new ArrayList<Point2D>();
+            for (final var point2D : points2D) {
+                if (randomizer.nextInt(0, 100) < PERCENTAGE_OUTLIER) {
+                    points2DWithError.add(new HomogeneousPoint2D(
+                            point2D.getHomX() + errorRandomizer.nextDouble(),
+                            point2D.getHomY() + errorRandomizer.nextDouble(),
+                            point2D.getHomW() + errorRandomizer.nextDouble()));
+                } else {
+                    points2DWithError.add(point2D);
+                }
+            }
+
+            final var estimator = new RANSACUPnPPointCorrespondencePinholeCameraRobustEstimator(points3D,
+                    points2DWithError);
+            estimator.setThreshold(THRESHOLD);
+            estimator.setResultRefined(false);
+            estimator.setCovarianceKept(false);
+
+            final PinholeCamera estimatedCamera;
+            try {
+                estimatedCamera = estimator.estimate();
+            } catch (final RobustEstimatorException e) {
+                continue;
+            }
+
+            // the mirror image of the center across the plane is 2 * distance away along the plane normal
+            final var estimatedCameraCenter = new InhomogeneousPoint3D(estimatedCamera.getCameraCenter());
+            final var distance = (centroid[0] - cameraCenter.getInhomX()) * normal[0]
+                    + (centroid[1] - cameraCenter.getInhomY()) * normal[1]
+                    + (centroid[2] - cameraCenter.getInhomZ()) * normal[2];
+            final var mirroredCameraCenter = new InhomogeneousPoint3D(
+                    cameraCenter.getInhomX() + 2.0 * distance * normal[0],
+                    cameraCenter.getInhomY() + 2.0 * distance * normal[1],
+                    cameraCenter.getInhomZ() + 2.0 * distance * normal[2]);
+            if (mirroredCameraCenter.distanceTo(estimatedCameraCenter) <= PLANAR_REGRESSION_CENTER_ERROR) {
+                numMirrored++;
+            }
+
+            var inFront = true;
+            for (final var point : points3D) {
+                inFront &= estimatedCamera.isPointInFrontOfCamera(point);
+            }
+            if (cameraCenter.distanceTo(estimatedCameraCenter) <= PLANAR_REGRESSION_CENTER_ERROR && inFront) {
+                numValid++;
+            }
+        }
+
+        assertEquals(0, numMirrored, "mirrored cameras: " + numMirrored + " of " + PLANAR_REGRESSION_TIMES);
+        assertTrue(numValid >= PLANAR_REGRESSION_TIMES / 2,
+                "valid cameras: " + numValid + " of " + PLANAR_REGRESSION_TIMES);
     }
 
     @Override

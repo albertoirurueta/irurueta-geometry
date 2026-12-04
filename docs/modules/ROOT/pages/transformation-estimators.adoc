@@ -74,8 +74,8 @@ which is exactly why the *rotation* problem below never mentions stem:[\mathbf{t
 in 3D) -- the only place the actual coordinates enter the computation.
 . **Take the SVD** stem:[\mathbf{H}=\mathbf{U}\boldsymbol{\Sigma} \mathbf{V}^{\mathsf T}].
 . **Recover the optimal rotation** stem:[\mathbf{R}=\mathbf{V}\,\mathbf{U}^{\mathsf T}], *unless* stem:[\det(\mathbf{V}\mathbf{U}^{\mathsf T})<0], in
-which case one singular value's sign is flipped first (`MetricTransformation2DEstimator.java:409-429`: `if
-(Utils.det(r) < 0.0) { ... }`, negating the last column of stem:[\mathbf{U}] before recombining). This check is not
+which case one singular value's sign is flipped first (`MetricTransformation2DEstimator.java`: `if
+(Utils.det(r) < 0.0) { ... }`, negating the last column of stem:[\mathbf{V}] and recomputing stem:[\mathbf{R}=\mathbf{V}\mathbf{U}^{\mathsf T}], rather than negating a column of stem:[\mathbf{R}], which is only equivalent when stem:[\mathbf{U}] is the identity). This check is not
 optional bookkeeping: without it, a reflection (stem:[\det \mathbf{R}=-1]) minimizes the same sum of squared
 distances just as well as a true rotation whenever the point configuration is close to planar/collinear, and
 the sign flip is precisely what keeps the result inside stem:[SO(n)] rather than the larger group
