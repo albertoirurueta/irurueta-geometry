@@ -23,6 +23,7 @@ import com.irurueta.algebra.Utils;
 import com.irurueta.algebra.WrongSizeException;
 import com.irurueta.numerical.NumericalException;
 import com.irurueta.numerical.roots.LaguerrePolynomialRootsEstimator;
+import com.irurueta.numerical.roots.RootEstimationException;
 
 import java.io.Serializable;
 import java.util.Arrays;
@@ -40,6 +41,11 @@ public class Conic extends BaseConic implements Serializable {
      * points.
      */
     private static final double POLE_THRESHOLD = 1e-10;
+
+    /**
+     * Maximum number of Newton steps used to polish the roots of the polynomial in lambda.
+     */
+    private static final int MAX_NEWTON_STEPS = 100;
 
     /**
      * Relative threshold to consider that a component of the right hand side of
@@ -1180,27 +1186,27 @@ public class Conic extends BaseConic implements Serializable {
             return;
         }
 
-        final var complexPoly = new Complex[length];
-        for (var i = 0; i < length; i++) {
-            complexPoly[i] = new Complex(poly[i]);
-        }
-        final var estimator = new LaguerrePolynomialRootsEstimator(complexPoly);
-        estimator.estimate();
-
         final var trimmed = Arrays.copyOf(poly, length);
-        for (final var root : estimator.getRoots()) {
+        for (final var root : estimateRoots(trimmed, maxCoeff)) {
             var lambda = root.getReal();
             if (Math.abs(root.getImaginary()) > 1e-6 * Math.max(1.0, Math.abs(lambda))) {
                 continue;
             }
 
-            // polish root with a few Newton steps
-            for (var i = 0; i < 3; i++) {
+            // polish root with Newton steps (near double roots, which appear when the
+            // query point is almost on an axis of the conic, Laguerre's roots are
+            // only accurate to about the square root of the machine precision and
+            // Newton converges slowly, so a few steps are not enough)
+            for (var i = 0; i < MAX_NEWTON_STEPS; i++) {
                 final var ev = evaluatePolynomial(trimmed, lambda);
                 if (ev[1] == 0.0) {
                     break;
                 }
-                lambda -= ev[0] / ev[1];
+                final var step = ev[0] / ev[1];
+                lambda -= step;
+                if (Math.abs(step) <= 1e-15 * Math.abs(lambda)) {
+                    break;
+                }
             }
 
             final var den1 = 1.0 + lambda * m1;
@@ -1214,6 +1220,69 @@ public class Conic extends BaseConic implements Serializable {
             final var u2 = (q2 - lambda * h2) / den2;
             addCandidate(u1, u2, cs, sn, px, py, params, true, best);
         }
+    }
+
+    /**
+     * Estimates the roots of a polynomial (ascending order of powers) with
+     * {@link LaguerrePolynomialRootsEstimator}.
+     * Laguerre's method occasionally fails to converge for well-conditioned
+     * polynomials (the same polynomial with reversed coefficients converges),
+     * so when it fails the roots are computed again from the reversed
+     * polynomial, whose roots are the inverses of the original ones. Roots equal
+     * to zero (vanishing low order coefficients) are not found by the reversed
+     * polynomial and are added explicitly.
+     *
+     * @param poly     polynomial coefficients (ascending powers, at least 2).
+     * @param maxCoeff largest absolute value of the polynomial coefficients.
+     * @return roots of the polynomial.
+     * @throws NumericalException if roots cannot be estimated.
+     */
+    private static Complex[] estimateRoots(final double[] poly, final double maxCoeff) throws NumericalException {
+        try {
+            return estimateRootsDirectly(poly);
+        } catch (final RootEstimationException ex) {
+            // number of zero roots
+            var zeros = 0;
+            while (zeros < poly.length - 1 && Math.abs(poly[zeros]) <= 1e-14 * maxCoeff) {
+                zeros++;
+            }
+
+            final var reducedLength = poly.length - zeros;
+            final var result = new Complex[poly.length - 1];
+            Arrays.fill(result, new Complex());
+            if (reducedLength >= 2) {
+                final var reversed = new double[reducedLength];
+                for (var i = 0; i < reducedLength; i++) {
+                    reversed[i] = poly[poly.length - 1 - i];
+                }
+                final var inverses = estimateRootsDirectly(reversed);
+                for (var i = 0; i < inverses.length; i++) {
+                    final var re = inverses[i].getReal();
+                    final var im = inverses[i].getImaginary();
+                    final var mod2 = re * re + im * im;
+                    result[i] = new Complex(re / mod2, -im / mod2);
+                }
+            }
+            return result;
+        }
+    }
+
+    /**
+     * Estimates the roots of a polynomial (ascending order of powers) using
+     * Laguerre's method.
+     *
+     * @param poly polynomial coefficients (ascending powers, at least 2).
+     * @return roots of the polynomial.
+     * @throws NumericalException if roots cannot be estimated.
+     */
+    private static Complex[] estimateRootsDirectly(final double[] poly) throws NumericalException {
+        final var complexPoly = new Complex[poly.length];
+        for (var i = 0; i < poly.length; i++) {
+            complexPoly[i] = new Complex(poly[i]);
+        }
+        final var estimator = new LaguerrePolynomialRootsEstimator(complexPoly);
+        estimator.estimate();
+        return estimator.getRoots();
     }
 
     /**

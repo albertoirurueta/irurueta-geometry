@@ -2400,7 +2400,7 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
                     + Math.pow(rotation.getC() - estimatedRotation.getC(), 2.0)
                     + Math.pow(rotation.getD() - estimatedRotation.getD(), 2.0);
 
-            if (diffEstimatedNoSuggestion >= diffEstimated) {
+            if (diffEstimatedNoSuggestion + ABSOLUTE_ERROR >= diffEstimated) {
                 numValid++;
             }
 
@@ -2562,7 +2562,7 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
                     + Math.pow(rotation.getC() - estimatedRotation.getC(), 2.0)
                     + Math.pow(rotation.getD() - estimatedRotation.getD(), 2.0);
 
-            if (diffEstimatedNoSuggestion >= diffEstimated) {
+            if (diffEstimatedNoSuggestion + ABSOLUTE_ERROR >= diffEstimated) {
                 numValid++;
             }
 
@@ -2726,7 +2726,7 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
                     + Math.pow(rotation.getC() - estimatedRotation.getC(), 2.0)
                     + Math.pow(rotation.getD() - estimatedRotation.getD(), 2.0);
 
-            if (diffEstimatedNoSuggestion >= diffEstimated) {
+            if (diffEstimatedNoSuggestion + ABSOLUTE_ERROR >= diffEstimated) {
                 numValid++;
             }
 
@@ -2868,8 +2868,10 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
 
             final var estimatedCenterNoSuggestion = estimatedCameraNoSuggestion.getCameraCenter();
 
-            // check that camera center has become closer to suggested value
-            if (cameraCenter.distanceTo(estimatedCenterNoSuggestion) >= cameraCenter.distanceTo(estimatedCenter)) {
+            // check that suggesting the camera center does not make the estimate worse. Both estimates can be exact
+            // up to numerical noise, so the comparison needs a tolerance (otherwise it is a coin flip)
+            if (cameraCenter.distanceTo(estimatedCenterNoSuggestion) + ABSOLUTE_ERROR
+                    >= cameraCenter.distanceTo(estimatedCenter)) {
                 numValid++;
             }
 
@@ -3020,8 +3022,10 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
 
             final var estimatedCenterNoSuggestion = estimatedCameraNoSuggestion.getCameraCenter();
 
-            // check that camera center has become closer to suggested value
-            if (cameraCenter.distanceTo(estimatedCenterNoSuggestion) >= cameraCenter.distanceTo(estimatedCenter)) {
+            // check that suggesting the camera center does not make the estimate worse. Both estimates can be exact
+            // up to numerical noise, so the comparison needs a tolerance (otherwise it is a coin flip)
+            if (cameraCenter.distanceTo(estimatedCenterNoSuggestion) + ABSOLUTE_ERROR
+                    >= cameraCenter.distanceTo(estimatedCenter)) {
                 numValid++;
             }
 
@@ -3175,8 +3179,10 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
 
             final var estimatedCenterNoSuggestion = estimatedCameraNoSuggestion.getCameraCenter();
 
-            // check that camera center has become closer to suggested value
-            if (cameraCenter.distanceTo(estimatedCenterNoSuggestion) >= cameraCenter.distanceTo(estimatedCenter)) {
+            // check that suggesting the camera center does not make the estimate worse. Both estimates can be exact
+            // up to numerical noise, so the comparison needs a tolerance (otherwise it is a coin flip)
+            if (cameraCenter.distanceTo(estimatedCenterNoSuggestion) + ABSOLUTE_ERROR
+                    >= cameraCenter.distanceTo(estimatedCenter)) {
                 numValid++;
             }
 
@@ -4028,7 +4034,7 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
                     + Math.pow(rotation.getC() - estimatedRotation.getC(), 2.0)
                     + Math.pow(rotation.getD() - estimatedRotation.getD(), 2.0);
 
-            if (diffEstimatedNoSuggestion >= diffEstimated) {
+            if (diffEstimatedNoSuggestion + ABSOLUTE_ERROR >= diffEstimated) {
                 numValid++;
             }
 
@@ -4226,7 +4232,7 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
                     + Math.pow(rotation.getC() - estimatedRotation.getC(), 2.0)
                     + Math.pow(rotation.getD() - estimatedRotation.getD(), 2.0);
 
-            if (diffEstimatedNoSuggestion >= diffEstimated) {
+            if (diffEstimatedNoSuggestion + ABSOLUTE_ERROR >= diffEstimated) {
                 numValid++;
             }
 
@@ -4427,7 +4433,7 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
                     + Math.pow(rotation.getC() - estimatedRotation.getC(), 2.0)
                     + Math.pow(rotation.getD() - estimatedRotation.getD(), 2.0);
 
-            if (diffEstimatedNoSuggestion >= diffEstimated) {
+            if (diffEstimatedNoSuggestion + ABSOLUTE_ERROR >= diffEstimated) {
                 numValid++;
             }
 
@@ -4606,8 +4612,10 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
 
             final var estimatedCenterNoSuggestion = estimatedCameraNoSuggestion.getCameraCenter();
 
-            // check that camera center has become closer to suggested value
-            if (cameraCenter.distanceTo(estimatedCenterNoSuggestion) >= cameraCenter.distanceTo(estimatedCenter)) {
+            // check that suggesting the camera center does not make the estimate worse. Both estimates can be exact
+            // up to numerical noise, so the comparison needs a tolerance (otherwise it is a coin flip)
+            if (cameraCenter.distanceTo(estimatedCenterNoSuggestion) + ABSOLUTE_ERROR
+                    >= cameraCenter.distanceTo(estimatedCenter)) {
                 numValid++;
             }
 
@@ -4795,8 +4803,10 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
 
             final var estimatedCenterNoSuggestion = estimatedCameraNoSuggestion.getCameraCenter();
 
-            // check that camera center has become closer to suggested value
-            if (cameraCenter.distanceTo(estimatedCenterNoSuggestion) >= cameraCenter.distanceTo(estimatedCenter)) {
+            // check that suggesting the camera center does not make the estimate worse. Both estimates can be exact
+            // up to numerical noise, so the comparison needs a tolerance (otherwise it is a coin flip)
+            if (cameraCenter.distanceTo(estimatedCenterNoSuggestion) + ABSOLUTE_ERROR
+                    >= cameraCenter.distanceTo(estimatedCenter)) {
                 numValid++;
             }
 
@@ -4985,8 +4995,10 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
 
             final var estimatedCenterNoSuggestion = estimatedCameraNoSuggestion.getCameraCenter();
 
-            // check that camera center has become closer to suggested value
-            if (cameraCenter.distanceTo(estimatedCenterNoSuggestion) >= cameraCenter.distanceTo(estimatedCenter)) {
+            // check that suggesting the camera center does not make the estimate worse. Both estimates can be exact
+            // up to numerical noise, so the comparison needs a tolerance (otherwise it is a coin flip)
+            if (cameraCenter.distanceTo(estimatedCenterNoSuggestion) + ABSOLUTE_ERROR
+                    >= cameraCenter.distanceTo(estimatedCenter)) {
                 numValid++;
             }
 
