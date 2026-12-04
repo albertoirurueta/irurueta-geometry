@@ -282,7 +282,7 @@ class DualConicTest {
     }
 
     @Test
-    void setters_whenValid_gettersReturnSameValues() throws WrongSizeException, IllegalArgumentException, NonSymmetricMatrixException {
+    void setParameters_whenValidCoefficients_coefficientGettersReturnSameValues() throws WrongSizeException, IllegalArgumentException, NonSymmetricMatrixException {
 
         final var randomizer = new UniformRandomizer();
 

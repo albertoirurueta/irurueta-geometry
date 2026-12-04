@@ -233,7 +233,7 @@ class PlaneTest {
     }
 
     @Test
-    void setters_whenValid_gettersReturnSameValues() {
+    void setParameters_whenValidCoefficients_coefficientGettersReturnSameValues() {
         final var array = new double[HOM_COORDS];
         final var randomizer = new UniformRandomizer();
         randomizer.fill(array, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -970,7 +970,7 @@ class PlaneTest {
     }
 
     @Test
-    void equals_whenComparingInstances_followsEqualsAndHashCodeContract() {
+    void equals_whenComparedWithThreshold_returnsExpectedResultAndConsistentHashCode() {
         final var array = new double[HOM_COORDS];
         final var randomizer = new UniformRandomizer();
         randomizer.fill(array, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);

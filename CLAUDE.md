@@ -26,14 +26,18 @@ Java 21 geometry library built with Maven (no wrapper). Packages: `com.irurueta.
   `MethodVisibilityOrder`, `ConstructorVisibilityOrder` and `NestedTypeVisibilityOrder` in `checkstyle.xml` and
   `checkstyle-test.xml`), and `DeclarationOrder` for fields.
 - **Use `final var` for local variables whenever the type is inferable** (including loop variables and
-  try-with-resources). Keep an explicit type only for the documented exceptions: numeric primitives where the width
-  matters (`double`, `int`, `long`, `float`), a required supertype/interface, a right-hand side without a name that
-  conveys the type, and declarations initialised with `null` or left uninitialised.
+  try-with-resources), numeric locals included: `var i = 0` (`int`) and `var sum = 0.0` (`double`) are fine. Keep an
+  explicit type only for the documented exceptions: a numeric width different from the literal's default (e.g.
+  `long count = 0`, `float scale = 1`), a required supertype/interface, a right-hand side without a name that conveys
+  the type, and declarations initialised with `null` or left uninitialised.
 - **Name test methods `methodBeingTested_whenCondition_expectedResult`** (lowerCamelCase parts), e.g.
   `setConfidence_whenValueIsOutOfRange_throwsIllegalArgumentException`. Use `constructor` as the method name for
   constructor tests and `constants` for constant checks. Names must be unique within a class (add a distinguishing
-  condition, never a numeric suffix). `checkstyle-test.xml` enforces this for package-private (`@Test`) methods of
-  `src/test/java` at `verify`; private helpers and public listener overrides keep plain camelCase.
+  condition, never a numeric suffix). Test methods (`@Test`, `@ParameterizedTest`, `@RepeatedTest`, `@TestFactory`,
+  `@TestTemplate`) are package-private. `checkstyle-test.xml` enforces both at `verify`: `TestMethodVisibility` rejects
+  any other visibility, and `MethodName` checks the pattern on package-private methods of `src/test/java`. Other
+  package-private methods there must follow it too, so make helpers `private` (they keep plain camelCase, like public
+  listener overrides).
 - **Never use `volatile` (nor other synchronization primitives) in this library.** Classes are meant to be used
   from a single thread for performance reasons; `volatile` only adds overhead. Instead, document the restriction
   in the class Javadoc (e.g. "Instances of this class are not thread-safe: they are meant to be configured and

@@ -67,7 +67,7 @@ class InhomogeneousPoint3DTest {
     }
 
     @Test
-    void setters_whenValid_gettersReturnSameValues() {
+    void setHomogeneousCoordinates_whenValidCoordinates_coordinateGettersReturnSameValues() {
         final var randomizer = new UniformRandomizer();
         final var x = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var y = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -211,7 +211,7 @@ class InhomogeneousPoint3DTest {
     }
 
     @Test
-    void equals_whenComparingInstances_followsEqualsAndHashCodeContract() {
+    void equals_whenComparedWithThreshold_returnsExpectedResultAndConsistentHashCode() {
         var array = new double[INHOM_COORDS];
         final var randomizer = new UniformRandomizer();
         randomizer.fill(array, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);

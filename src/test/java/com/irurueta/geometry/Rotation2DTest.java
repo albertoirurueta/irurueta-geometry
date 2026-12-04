@@ -598,7 +598,7 @@ class Rotation2DTest {
     }
 
     @Test
-    void equals_whenComparingInstances_followsEqualsAndHashCodeContract() {
+    void equals_whenComparedWithThreshold_returnsExpectedResultAndConsistentHashCode() {
         final var randomizer = new UniformRandomizer();
         final var theta = randomizer.nextDouble(MIN_THETA, MAX_THETA);
         final var threshold = randomizer.nextDouble(Rotation2D.DEFAULT_COMPARISON_THRESHOLD,

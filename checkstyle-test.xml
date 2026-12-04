@@ -7,6 +7,15 @@
 	<module name="TreeWalker">
 		<!-- test methods (package-private in JUnit 5): methodBeingTested_whenCondition_expectedResult
 		     (constructor / constants for those cases). Private helpers and public listener overrides are not checked -->
+		<!-- test methods must be package-private, so that the MethodName pattern below covers every one of them -->
+		<module name="MatchXpath">
+			<property name="id" value="TestMethodVisibility"/>
+			<property name="query" value="//METHOD_DEF[MODIFIERS/ANNOTATION/IDENT[@text = 'Test' or @text = 'ParameterizedTest'
+				or @text = 'RepeatedTest' or @text = 'TestFactory' or @text = 'TestTemplate']
+				and (MODIFIERS/LITERAL_PUBLIC or MODIFIERS/LITERAL_PROTECTED or MODIFIERS/LITERAL_PRIVATE)]"/>
+			<message key="matchxpath.match"
+				value="Test methods must be package-private (and named methodBeingTested_whenCondition_expectedResult)."/>
+		</module>
 		<module name="MethodName">
 			<property name="format" value="^[a-z][a-zA-Z0-9]*(_[a-z][a-zA-Z0-9]*){2}$"/>
 			<property name="applyToPublic" value="false"/>

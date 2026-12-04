@@ -78,7 +78,7 @@ class HomogeneousPoint3DTest {
     }
 
     @Test
-    void setters_whenValid_gettersReturnSameValues() {
+    void setHomogeneousCoordinates_whenValidCoordinates_coordinateGettersReturnSameValues() {
         final var randomizer = new UniformRandomizer();
 
         final var x = randomizer.nextDouble();
@@ -218,7 +218,7 @@ class HomogeneousPoint3DTest {
     }
 
     @Test
-    void equals_whenComparingInstances_followsEqualsAndHashCodeContract() {
+    void equals_whenComparedWithThreshold_returnsExpectedResultAndConsistentHashCode() {
         final var array = new double[HOM_COORDS];
         final var randomizer = new UniformRandomizer();
         randomizer.fill(array, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
