@@ -819,6 +819,44 @@ public class Conic extends BaseConic implements Serializable {
     }
 
     /**
+     * Polishes a real root of a polynomial with Newton steps.
+     * Near double roots (which appear when a query point is almost on an axis of
+     * a conic) Laguerre's roots are only accurate to about the square root of
+     * the machine precision and Newton converges slowly, so many steps may be
+     * needed. A step is only accepted while it is finite and does not increase
+     * the absolute value of the polynomial, so that a step overshooting where
+     * the derivative is tiny cannot move the root to a neighbouring root or make
+     * it diverge: the best value found is returned instead.
+     * Package-private so that its safeguards can be tested.
+     *
+     * @param poly   polynomial coefficients (ascending powers).
+     * @param lambda initial estimate of the root.
+     * @return polished root.
+     */
+    static double polishRoot(final double[] poly, final double lambda) {
+        var current = lambda;
+        var ev = evaluatePolynomial(poly, current);
+        for (var i = 0; i < MAX_NEWTON_STEPS && ev[0] != 0.0 && ev[1] != 0.0; i++) {
+            final var step = ev[0] / ev[1];
+            final var next = current - step;
+            if (!Double.isFinite(next)) {
+                break;
+            }
+            final var nextEv = evaluatePolynomial(poly, next);
+            if (Double.isNaN(nextEv[0]) || Math.abs(nextEv[0]) > Math.abs(ev[0])) {
+                // step overshoots (or yields NaN): keep the best value so far
+                break;
+            }
+            current = next;
+            ev = nextEv;
+            if (Math.abs(step) <= 1e-15 * Math.max(1.0, Math.abs(current))) {
+                break;
+            }
+        }
+        return current;
+    }
+
+    /**
      * Computes inhomogeneous coordinates of the point of this conic closest to
      * provided inhomogeneous coordinates.
      * <p>
@@ -1188,26 +1226,12 @@ public class Conic extends BaseConic implements Serializable {
 
         final var trimmed = Arrays.copyOf(poly, length);
         for (final var root : estimateRoots(trimmed, maxCoeff)) {
-            var lambda = root.getReal();
-            if (Math.abs(root.getImaginary()) > 1e-6 * Math.max(1.0, Math.abs(lambda))) {
+            final var estimated = root.getReal();
+            if (Math.abs(root.getImaginary()) > 1e-6 * Math.max(1.0, Math.abs(estimated))) {
                 continue;
             }
 
-            // polish root with Newton steps (near double roots, which appear when the
-            // query point is almost on an axis of the conic, Laguerre's roots are
-            // only accurate to about the square root of the machine precision and
-            // Newton converges slowly, so a few steps are not enough)
-            for (var i = 0; i < MAX_NEWTON_STEPS; i++) {
-                final var ev = evaluatePolynomial(trimmed, lambda);
-                if (ev[1] == 0.0) {
-                    break;
-                }
-                final var step = ev[0] / ev[1];
-                lambda -= step;
-                if (Math.abs(step) <= 1e-15 * Math.abs(lambda)) {
-                    break;
-                }
-            }
+            final var lambda = polishRoot(trimmed, estimated);
 
             final var den1 = 1.0 + lambda * m1;
             final var den2 = 1.0 + lambda * m2;

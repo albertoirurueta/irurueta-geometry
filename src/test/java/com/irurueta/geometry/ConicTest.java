@@ -1495,6 +1495,49 @@ class ConicTest {
     }
 
     @Test
+    void polishRoot_whenRootIsSimple_convergesToRoot() {
+        // (x - 2)(x + 3) = x^2 + x - 6
+        final var poly = new double[]{-6.0, 1.0, 1.0};
+
+        assertEquals(2.0, Conic.polishRoot(poly, 2.1), 1e-15);
+        assertEquals(-3.0, Conic.polishRoot(poly, -2.9), 1e-15);
+    }
+
+    @Test
+    void polishRoot_whenRootIsZero_returnsZero() {
+        // x (x - 1) = x^2 - x
+        final var poly = new double[]{0.0, -1.0, 1.0};
+
+        assertEquals(0.0, Conic.polishRoot(poly, 0.0), 0.0);
+        assertEquals(0.0, Conic.polishRoot(poly, 1e-9), 1e-15);
+    }
+
+    @Test
+    void polishRoot_whenNewtonStepOvershoots_keepsBestEstimate() {
+        // x^3 - 2 x + 2: Newton cycles between 0 and 1 (p(0) = 2, p(1) = 1), so the step from 1 back to 0
+        // increases the residual and must be rejected
+        final var poly = new double[]{2.0, -2.0, 0.0, 1.0};
+
+        assertEquals(1.0, Conic.polishRoot(poly, 0.0), 0.0);
+    }
+
+    @Test
+    void polishRoot_whenDerivativeVanishes_returnsInitialEstimate() {
+        // x^2 + 1 has a zero derivative at 0
+        final var poly = new double[]{1.0, 0.0, 1.0};
+
+        assertEquals(0.0, Conic.polishRoot(poly, 0.0), 0.0);
+    }
+
+    @Test
+    void polishRoot_whenStepIsNotFinite_returnsInitialEstimate() {
+        // derivative underflows to a subnormal value, so the Newton step overflows
+        final var poly = new double[]{1e300, Double.MIN_VALUE};
+
+        assertEquals(0.0, Conic.polishRoot(poly, 0.0), 0.0);
+    }
+
+    @Test
     void getClosestPoint_whenConicIsResizedAndTranslated_returnsEquivalentPoint() throws DegenerateConicException {
         final var randomizer = new UniformRandomizer();
         final var sizes = new double[]{1e-6, 1e-4, 1e-2, 1.0, 1e2, 1e3, 1e4, 1e6};
