@@ -343,6 +343,16 @@ public class HomogeneousPoint2D extends Point2D implements Serializable {
     }
 
     /**
+     * Returns hash code value.
+     *
+     * @return Hash code value.
+     */
+    @Override
+    public int hashCode() {
+        return Objects.hash(x, y, w);
+    }
+
+    /**
      * Checks if the homogeneous 2d point described by this instance equals the
      * input {@link Point2D} (using a comparison threshold).
      *
@@ -444,16 +454,6 @@ public class HomogeneousPoint2D extends Point2D implements Serializable {
      */
     public boolean equals(final InhomogeneousPoint2D point) {
         return equals(point, DEFAULT_COMPARISON_THRESHOLD);
-    }
-
-    /**
-     * Returns hash code value.
-     *
-     * @return Hash code value.
-     */
-    @Override
-    public int hashCode() {
-        return Objects.hash(x, y, w);
     }
 
     /**
