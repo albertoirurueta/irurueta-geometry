@@ -26,13 +26,13 @@ import static org.junit.jupiter.api.Assertions.*;
 class LineCorrespondenceProjectiveTransformation2DRobustEstimatorTest {
 
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(RobustEstimatorMethod.PROMEDS,
                 LineCorrespondenceProjectiveTransformation2DRobustEstimator.DEFAULT_ROBUST_METHOD);
     }
 
     @Test
-    void testCreate() {
+    void create_whenAnyOverload_returnsExpectedEstimatorOrThrows() {
         // create with robust estimator method
         var estimator = LineCorrespondenceProjectiveTransformation2DRobustEstimator.create(
                 RobustEstimatorMethod.RANSAC);

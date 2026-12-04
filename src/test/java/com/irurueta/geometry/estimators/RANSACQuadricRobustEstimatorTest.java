@@ -47,8 +47,32 @@ class RANSACQuadricRobustEstimatorTest implements QuadricRobustEstimatorListener
     private int estimateNextIteration;
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final QuadricRobustEstimator estimator) {
+        estimateStart++;
+        checkLocked((RANSACQuadricRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final QuadricRobustEstimator estimator) {
+        estimateEnd++;
+        checkLocked((RANSACQuadricRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(final QuadricRobustEstimator estimator, final int iteration) {
+        estimateNextIteration++;
+        checkLocked((RANSACQuadricRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(final QuadricRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        checkLocked((RANSACQuadricRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(9, QuadricRobustEstimator.MINIMUM_SIZE);
         assertEquals(0.05f, QuadricRobustEstimator.DEFAULT_PROGRESS_DELTA, 0.0f);
         assertEquals(0.0f, QuadricRobustEstimator.MIN_PROGRESS_DELTA, 0.0f);
@@ -64,7 +88,7 @@ class RANSACQuadricRobustEstimatorTest implements QuadricRobustEstimatorListener
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenValidAndInvalidArguments_initializesStateOrThrowsIllegalArgumentException() {
         // test constructor without arguments
         var estimator = new RANSACQuadricRobustEstimator();
 
@@ -166,7 +190,7 @@ class RANSACQuadricRobustEstimatorTest implements QuadricRobustEstimatorListener
     }
 
     @Test
-    void testGetSetThreshold() throws LockedException {
+    void setThreshold_whenValid_getThresholdReturnsSameValue() throws LockedException {
         final var estimator = new RANSACQuadricRobustEstimator();
 
         // check default value
@@ -183,7 +207,7 @@ class RANSACQuadricRobustEstimatorTest implements QuadricRobustEstimatorListener
     }
 
     @Test
-    void testGetSetListener() throws LockedException {
+    void setListener_whenValid_getListenerReturnsSameListenerAndIsListenerAvailableReturnsTrue() throws LockedException {
         final var estimator = new RANSACQuadricRobustEstimator();
 
         // check default value
@@ -199,7 +223,7 @@ class RANSACQuadricRobustEstimatorTest implements QuadricRobustEstimatorListener
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValid_getProgressDeltaReturnsSameValue() throws LockedException {
         final var estimator = new RANSACQuadricRobustEstimator();
 
         // check default value
@@ -217,7 +241,7 @@ class RANSACQuadricRobustEstimatorTest implements QuadricRobustEstimatorListener
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValid_getConfidenceReturnsSameValue() throws LockedException {
         final var estimator = new RANSACQuadricRobustEstimator();
 
         // check default value
@@ -235,7 +259,7 @@ class RANSACQuadricRobustEstimatorTest implements QuadricRobustEstimatorListener
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValid_getMaxIterationsReturnsSameValue() throws LockedException {
         final var estimator = new RANSACQuadricRobustEstimator();
 
         // check default value
@@ -252,7 +276,7 @@ class RANSACQuadricRobustEstimatorTest implements QuadricRobustEstimatorListener
     }
 
     @Test
-    void testGetSetPoints() throws LockedException {
+    void setPoints_whenValid_getPointsReturnsSameValue() throws LockedException {
         final var estimator = new RANSACQuadricRobustEstimator();
 
         // check default value
@@ -281,7 +305,7 @@ class RANSACQuadricRobustEstimatorTest implements QuadricRobustEstimatorListener
     }
 
     @Test
-    void testGetSetQualityScores() throws LockedException {
+    void setQualityScores_whenEstimatorIgnoresQualityScores_getQualityScoresReturnsNull() throws LockedException {
         final var estimator = new RANSACQuadricRobustEstimator();
 
         assertNull(estimator.getQualityScores());
@@ -294,7 +318,7 @@ class RANSACQuadricRobustEstimatorTest implements QuadricRobustEstimatorListener
     }
 
     @Test
-    void testEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenInputHasOutliers_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
 
         final var randomizer = new UniformRandomizer();
 
@@ -376,30 +400,6 @@ class RANSACQuadricRobustEstimatorTest implements QuadricRobustEstimatorListener
         for (final var p : points) {
             assertTrue(quadric2.isLocus(p, ABSOLUTE_ERROR));
         }
-    }
-
-    @Override
-    public void onEstimateStart(final QuadricRobustEstimator estimator) {
-        estimateStart++;
-        checkLocked((RANSACQuadricRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final QuadricRobustEstimator estimator) {
-        estimateEnd++;
-        checkLocked((RANSACQuadricRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(final QuadricRobustEstimator estimator, final int iteration) {
-        estimateNextIteration++;
-        checkLocked((RANSACQuadricRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(final QuadricRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        checkLocked((RANSACQuadricRobustEstimator) estimator);
     }
 
     private void reset() {

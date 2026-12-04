@@ -904,7 +904,7 @@ public abstract class Point3DRobustEstimator {
                         } else {
                             homP = new HomogeneousPoint3D(point);
                         }
-                        final HomogeneousPoint3DRefiner homRefiner = new HomogeneousPoint3DRefiner(homP, keepCovariance,
+                        final var homRefiner = new HomogeneousPoint3DRefiner(homP, keepCovariance,
                                 getInliersData(), planes, getRefinementStandardDeviation());
                         refiner = homRefiner;
                         final var homResult = new HomogeneousPoint3D();
@@ -920,7 +920,7 @@ public abstract class Point3DRobustEstimator {
                         } else {
                             inhomP = new InhomogeneousPoint3D(point);
                         }
-                        final InhomogeneousPoint3DRefiner inhomRefiner = new InhomogeneousPoint3DRefiner(inhomP,
+                        final var inhomRefiner = new InhomogeneousPoint3DRefiner(inhomP,
                                 keepCovariance, getInliersData(), planes, getRefinementStandardDeviation());
                         refiner = inhomRefiner;
                         final var inhomResult = new InhomogeneousPoint3D();

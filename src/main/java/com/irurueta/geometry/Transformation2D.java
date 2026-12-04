@@ -39,6 +39,85 @@ public abstract class Transformation2D {
     }
 
     /**
+     * Transforms a conic using this transformation and returns a new one.
+     *
+     * @param inputConic conic to be transformed.
+     * @return transformed conic.
+     * @throws NonSymmetricMatrixException raised if due to numerical precision
+     *                                     the resulting output conic matrix is not considered to be symmetric.
+     * @throws AlgebraException            raised if transform cannot be computed because of
+     *                                     numerical instabilities.
+     */
+    public Conic transformAndReturnNew(final Conic inputConic) throws NonSymmetricMatrixException, AlgebraException {
+        final var outputConic = new Conic();
+        transform(inputConic, outputConic);
+        return outputConic;
+    }
+
+    /**
+     * Transforms a dual conic using this transformation and returns a new one.
+     *
+     * @param inputDualConic dual conic to be transformed.
+     * @return transformed dual conic.
+     * @throws NonSymmetricMatrixException raised if due to numerical precision
+     *                                     the resulting output conic matrix is not considered to be symmetric.
+     * @throws AlgebraException            raised if transform cannot be computed because
+     *                                     of numerical instabilities.
+     */
+    public DualConic transformAndReturnNew(final DualConic inputDualConic) throws NonSymmetricMatrixException,
+            AlgebraException {
+        final var outputDualConic = new DualConic();
+        transform(inputDualConic, outputDualConic);
+        return outputDualConic;
+    }
+
+    /**
+     * Transforms provided line using this transformation and returns a new one.
+     *
+     * @param inputLine line to be transformed.
+     * @return transformed line.
+     * @throws AlgebraException raised if transform cannot be computed because
+     *                          of numerical instabilities.
+     */
+    public Line2D transformAndReturnNew(final Line2D inputLine) throws AlgebraException {
+        final var outputLine = new Line2D();
+        transform(inputLine, outputLine);
+        return outputLine;
+    }
+
+    /**
+     * Transforms provided polygon using this transformation and returns a new
+     * one.
+     *
+     * @param inputPolygon polygon to be transformed.
+     * @return Transformed polygon.
+     */
+    public Polygon2D transformAndReturnNew(final Polygon2D inputPolygon) {
+        final var outVertices = transformPointsAndReturnNew(inputPolygon.getVertices());
+        try {
+            return new Polygon2D(outVertices);
+        } catch (final NotEnoughVerticesException ignore) {
+            // this will never happen because all existing polygons have enough
+            // vertices
+            return null;
+        }
+    }
+
+    /**
+     * Transforms provided triangle using this transformation and returns a new
+     * one.
+     *
+     * @param inputTriangle triangle to be transformed.
+     * @return transformed triangle.
+     */
+    public Triangle2D transformAndReturnNew(final Triangle2D inputTriangle) {
+        final var vertex1 = transformAndReturnNew(inputTriangle.getVertex1());
+        final var vertex2 = transformAndReturnNew(inputTriangle.getVertex2());
+        final var vertex3 = transformAndReturnNew(inputTriangle.getVertex3());
+        return new Triangle2D(vertex1, vertex2, vertex3);
+    }
+
+    /**
      * Transforms and updates provided point.
      *
      * @param point point to be transformed and updated.
@@ -55,6 +134,133 @@ public abstract class Transformation2D {
      * @param outputPoint instance where transformed point data will be stored.
      */
     public abstract void transform(Point2D inputPoint, Point2D outputPoint);
+
+    /**
+     * Transforms and updates provided conic.
+     *
+     * @param conic conic to be transformed.
+     * @throws NonSymmetricMatrixException raised if due to numerical precision
+     *                                     the resulting conic matrix is not considered to be symmetric.
+     * @throws AlgebraException            raised if transform cannot be computed because of
+     *                                     numerical instabilities.
+     */
+    public void transform(final Conic conic) throws NonSymmetricMatrixException, AlgebraException {
+        transform(conic, conic);
+    }
+
+    /**
+     * Transforms a conic using this transformation and stores the result into
+     * provided output conic.
+     *
+     * @param inputConic  conic to be transformed.
+     * @param outputConic instance where data of transformed conic will be
+     *                    stored.
+     * @throws NonSymmetricMatrixException raised if due to numerical precision
+     *                                     the resulting output conic matrix is not considered to be symmetric.
+     * @throws AlgebraException            raised if transform cannot be computed because of
+     *                                     numerical instabilities.
+     */
+    public abstract void transform(Conic inputConic, Conic outputConic) throws NonSymmetricMatrixException,
+            AlgebraException;
+
+    /**
+     * Transforms and updates a dual conic using this transformation.
+     *
+     * @param dualConic dual conic to be transformed.
+     * @throws NonSymmetricMatrixException raised if due to numerical precision
+     *                                     the resulting conic matrix is not considered to be symmetric.
+     * @throws AlgebraException            raised if transform cannot be computed because
+     *                                     of numerical instabilities.
+     */
+    public void transform(final DualConic dualConic) throws NonSymmetricMatrixException, AlgebraException {
+        transform(dualConic, dualConic);
+    }
+
+    /**
+     * Transforms a dual conic using this transformation and stores the result
+     * into provided output dual conic.
+     *
+     * @param inputDualConic  dual conic to be transformed.
+     * @param outputDualConic instance where data of transformed dual conic will
+     *                        be stored.
+     * @throws NonSymmetricMatrixException raised if due to numerical precision
+     *                                     the resulting output dual conic matrix is not considered to be symmetric.
+     * @throws AlgebraException            Raised if transform cannot be computed because
+     *                                     of numerical instabilities.
+     */
+    public abstract void transform(DualConic inputDualConic, DualConic outputDualConic)
+            throws NonSymmetricMatrixException, AlgebraException;
+
+    /**
+     * Transforms and updates provided line using this transformation.
+     *
+     * @param line line to be transformed and updated.
+     * @throws AlgebraException if transform cannot be computed because of
+     *                          numerical instabilities.
+     */
+    public void transform(final Line2D line) throws AlgebraException {
+        transform(line, line);
+    }
+
+    /**
+     * Transforms provided input line using this transformation and stores the
+     * result into provided output line instance.
+     *
+     * @param inputLine  line to be transformed.
+     * @param outputLine instance where data of transformed line will be stored.
+     * @throws AlgebraException Raised if transform cannot be computed because
+     *                          of numerical instabilities.
+     */
+    public abstract void transform(Line2D inputLine, Line2D outputLine) throws AlgebraException;
+
+    /**
+     * Transforms and updates provided polygon using this transformation.
+     *
+     * @param polygon polygon to be transformed.
+     */
+    public void transform(final Polygon2D polygon) {
+        transformAndOverwritePoints(polygon.getVertices());
+    }
+
+    /**
+     * Transforms provided input polygon using this transformation and stores
+     * the result into provided output polygon instance.
+     *
+     * @param inputPolygon  polygon to be transformed.
+     * @param outputPolygon instance where transformed polygon data will be
+     *                      stored.
+     */
+    public void transform(final Polygon2D inputPolygon, final Polygon2D outputPolygon) {
+        try {
+            outputPolygon.setVertices(transformPointsAndReturnNew(inputPolygon.getVertices()));
+        } catch (final NotEnoughVerticesException ignore) {
+            // this will never happen because all existing polygons have enough
+            // vertices
+        }
+    }
+
+    /**
+     * Transforms and updates provided input triangle using this transformation.
+     *
+     * @param triangle triangle to be transformed.
+     */
+    public void transform(final Triangle2D triangle) {
+        transform(triangle, triangle);
+    }
+
+    /**
+     * Transforms provided input triangle using this transformation and stores
+     * the result into provided output triangle instance.
+     *
+     * @param inputTriangle  triangle to be transformed.
+     * @param outputTriangle instance where transformed triangle data will be
+     *                       stored
+     */
+    public void transform(final Triangle2D inputTriangle, final Triangle2D outputTriangle) {
+        outputTriangle.setVertex1(transformAndReturnNew(inputTriangle.getVertex1()));
+        outputTriangle.setVertex2(transformAndReturnNew(inputTriangle.getVertex2()));
+        outputTriangle.setVertex3(transformAndReturnNew(inputTriangle.getVertex3()));
+    }
 
     /**
      * Transforms provided list of points using this transformation and returns
@@ -97,131 +303,6 @@ public abstract class Transformation2D {
             transform(point, point);
         }
     }
-
-    /**
-     * Transforms a conic using this transformation and returns a new one.
-     *
-     * @param inputConic conic to be transformed.
-     * @return transformed conic.
-     * @throws NonSymmetricMatrixException raised if due to numerical precision
-     *                                     the resulting output conic matrix is not considered to be symmetric.
-     * @throws AlgebraException            raised if transform cannot be computed because of
-     *                                     numerical instabilities.
-     */
-    public Conic transformAndReturnNew(final Conic inputConic) throws NonSymmetricMatrixException, AlgebraException {
-        final var outputConic = new Conic();
-        transform(inputConic, outputConic);
-        return outputConic;
-    }
-
-    /**
-     * Transforms and updates provided conic.
-     *
-     * @param conic conic to be transformed.
-     * @throws NonSymmetricMatrixException raised if due to numerical precision
-     *                                     the resulting conic matrix is not considered to be symmetric.
-     * @throws AlgebraException            raised if transform cannot be computed because of
-     *                                     numerical instabilities.
-     */
-    public void transform(final Conic conic) throws NonSymmetricMatrixException, AlgebraException {
-        transform(conic, conic);
-    }
-
-    /**
-     * Transforms a conic using this transformation and stores the result into
-     * provided output conic.
-     *
-     * @param inputConic  conic to be transformed.
-     * @param outputConic instance where data of transformed conic will be
-     *                    stored.
-     * @throws NonSymmetricMatrixException raised if due to numerical precision
-     *                                     the resulting output conic matrix is not considered to be symmetric.
-     * @throws AlgebraException            raised if transform cannot be computed because of
-     *                                     numerical instabilities.
-     */
-    public abstract void transform(Conic inputConic, Conic outputConic) throws NonSymmetricMatrixException,
-            AlgebraException;
-
-    /**
-     * Transforms a dual conic using this transformation and returns a new one.
-     *
-     * @param inputDualConic dual conic to be transformed.
-     * @return transformed dual conic.
-     * @throws NonSymmetricMatrixException raised if due to numerical precision
-     *                                     the resulting output conic matrix is not considered to be symmetric.
-     * @throws AlgebraException            raised if transform cannot be computed because
-     *                                     of numerical instabilities.
-     */
-    public DualConic transformAndReturnNew(final DualConic inputDualConic) throws NonSymmetricMatrixException,
-            AlgebraException {
-        final var outputDualConic = new DualConic();
-        transform(inputDualConic, outputDualConic);
-        return outputDualConic;
-    }
-
-    /**
-     * Transforms and updates a dual conic using this transformation.
-     *
-     * @param dualConic dual conic to be transformed.
-     * @throws NonSymmetricMatrixException raised if due to numerical precision
-     *                                     the resulting conic matrix is not considered to be symmetric.
-     * @throws AlgebraException            raised if transform cannot be computed because
-     *                                     of numerical instabilities.
-     */
-    public void transform(final DualConic dualConic) throws NonSymmetricMatrixException, AlgebraException {
-        transform(dualConic, dualConic);
-    }
-
-    /**
-     * Transforms a dual conic using this transformation and stores the result
-     * into provided output dual conic.
-     *
-     * @param inputDualConic  dual conic to be transformed.
-     * @param outputDualConic instance where data of transformed dual conic will
-     *                        be stored.
-     * @throws NonSymmetricMatrixException raised if due to numerical precision
-     *                                     the resulting output dual conic matrix is not considered to be symmetric.
-     * @throws AlgebraException            Raised if transform cannot be computed because
-     *                                     of numerical instabilities.
-     */
-    public abstract void transform(DualConic inputDualConic, DualConic outputDualConic)
-            throws NonSymmetricMatrixException, AlgebraException;
-
-    /**
-     * Transforms provided line using this transformation and returns a new one.
-     *
-     * @param inputLine line to be transformed.
-     * @return transformed line.
-     * @throws AlgebraException raised if transform cannot be computed because
-     *                          of numerical instabilities.
-     */
-    public Line2D transformAndReturnNew(final Line2D inputLine) throws AlgebraException {
-        final var outputLine = new Line2D();
-        transform(inputLine, outputLine);
-        return outputLine;
-    }
-
-    /**
-     * Transforms and updates provided line using this transformation.
-     *
-     * @param line line to be transformed and updated.
-     * @throws AlgebraException if transform cannot be computed because of
-     *                          numerical instabilities.
-     */
-    public void transform(final Line2D line) throws AlgebraException {
-        transform(line, line);
-    }
-
-    /**
-     * Transforms provided input line using this transformation and stores the
-     * result into provided output line instance.
-     *
-     * @param inputLine  line to be transformed.
-     * @param outputLine instance where data of transformed line will be stored.
-     * @throws AlgebraException Raised if transform cannot be computed because
-     *                          of numerical instabilities.
-     */
-    public abstract void transform(Line2D inputLine, Line2D outputLine) throws AlgebraException;
 
     /**
      * Transforms provided list of lines using this transformation and returns
@@ -268,87 +349,6 @@ public abstract class Transformation2D {
         for (final var line : lines) {
             transform(line, line);
         }
-    }
-
-    /**
-     * Transforms provided polygon using this transformation and returns a new
-     * one.
-     *
-     * @param inputPolygon polygon to be transformed.
-     * @return Transformed polygon.
-     */
-    public Polygon2D transformAndReturnNew(final Polygon2D inputPolygon) {
-        final var outVertices = transformPointsAndReturnNew(inputPolygon.getVertices());
-        try {
-            return new Polygon2D(outVertices);
-        } catch (final NotEnoughVerticesException ignore) {
-            // this will never happen because all existing polygons have enough
-            // vertices
-            return null;
-        }
-    }
-
-    /**
-     * Transforms and updates provided polygon using this transformation.
-     *
-     * @param polygon polygon to be transformed.
-     */
-    public void transform(final Polygon2D polygon) {
-        transformAndOverwritePoints(polygon.getVertices());
-    }
-
-    /**
-     * Transforms provided input polygon using this transformation and stores
-     * the result into provided output polygon instance.
-     *
-     * @param inputPolygon  polygon to be transformed.
-     * @param outputPolygon instance where transformed polygon data will be
-     *                      stored.
-     */
-    public void transform(final Polygon2D inputPolygon, final Polygon2D outputPolygon) {
-        try {
-            outputPolygon.setVertices(transformPointsAndReturnNew(inputPolygon.getVertices()));
-        } catch (final NotEnoughVerticesException ignore) {
-            // this will never happen because all existing polygons have enough
-            // vertices
-        }
-    }
-
-    /**
-     * Transforms provided triangle using this transformation and returns a new
-     * one.
-     *
-     * @param inputTriangle triangle to be transformed.
-     * @return transformed triangle.
-     */
-    public Triangle2D transformAndReturnNew(final Triangle2D inputTriangle) {
-        final var vertex1 = transformAndReturnNew(inputTriangle.getVertex1());
-        final var vertex2 = transformAndReturnNew(inputTriangle.getVertex2());
-        final var vertex3 = transformAndReturnNew(inputTriangle.getVertex3());
-        return new Triangle2D(vertex1, vertex2, vertex3);
-    }
-
-    /**
-     * Transforms and updates provided input triangle using this transformation.
-     *
-     * @param triangle triangle to be transformed.
-     */
-    public void transform(final Triangle2D triangle) {
-        transform(triangle, triangle);
-    }
-
-    /**
-     * Transforms provided input triangle using this transformation and stores
-     * the result into provided output triangle instance.
-     *
-     * @param inputTriangle  triangle to be transformed.
-     * @param outputTriangle instance where transformed triangle data will be
-     *                       stored
-     */
-    public void transform(final Triangle2D inputTriangle, final Triangle2D outputTriangle) {
-        outputTriangle.setVertex1(transformAndReturnNew(inputTriangle.getVertex1()));
-        outputTriangle.setVertex2(transformAndReturnNew(inputTriangle.getVertex2()));
-        outputTriangle.setVertex3(transformAndReturnNew(inputTriangle.getVertex3()));
     }
 
     /**

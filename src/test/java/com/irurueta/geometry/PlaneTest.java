@@ -37,7 +37,7 @@ class PlaneTest {
     private static final double ABSOLUTE_ERROR = 1e-8;
 
     @Test
-    void testConstants() {
+    void constants_whenChecked_haveExpectedValues() {
         assertEquals(4, Plane.PLANE_NUMBER_PARAMS);
         assertEquals(1e-12, Plane.DEFAULT_LOCUS_THRESHOLD, 0.0);
         assertEquals(0.0, Plane.MIN_THRESHOLD, 0.0);
@@ -45,7 +45,7 @@ class PlaneTest {
     }
 
     @Test
-    void testConstructor() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
+    void constructor_whenAllOverloads_setsExpectedValues() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
             com.irurueta.algebra.NotAvailableException, ColinearPointsException, IllegalArgumentException,
             ParallelVectorsException {
 
@@ -233,7 +233,7 @@ class PlaneTest {
     }
 
     @Test
-    void testGettersAndSetters() {
+    void setParameters_whenValidCoefficients_coefficientGettersReturnSameValues() {
         final var array = new double[HOM_COORDS];
         final var randomizer = new UniformRandomizer();
         randomizer.fill(array, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -275,7 +275,7 @@ class PlaneTest {
     }
 
     @Test
-    void testSetParametersFromThreePoints() throws WrongSizeException, NotReadyException, LockedException,
+    void setParametersFromThreePoints_whenValidPoints_setsExpectedParameters() throws WrongSizeException, NotReadyException, LockedException,
             DecomposerException, com.irurueta.algebra.NotAvailableException, ColinearPointsException {
 
         var m = Matrix.createWithUniformRandomValues(3, HOM_COORDS, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -374,7 +374,7 @@ class PlaneTest {
     }
 
     @Test
-    void testSetParametersFrom1PointAnd2Vectors() throws WrongSizeException, IllegalArgumentException,
+    void setParametersFromPointAndTwoVectors_whenValid_setsExpectedParameters() throws WrongSizeException, IllegalArgumentException,
             ParallelVectorsException {
         // create plane passing through a point and laying on provided direction
         // vectors
@@ -434,7 +434,7 @@ class PlaneTest {
     }
 
     @Test
-    void testSetParametersFrom1PointAndDirectorVector() throws WrongSizeException {
+    void setParametersFromPointAndDirectorVector_whenValid_setsExpectedParameters() throws WrongSizeException {
         // create plane passing through a point and laying on provided direction
         // vectors
         final var array = new double[HOM_COORDS];
@@ -487,7 +487,7 @@ class PlaneTest {
     }
 
     @Test
-    void testIsLocus() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
+    void isLocus_whenPointsOnAndOffShape_returnsExpectedResult() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
             com.irurueta.algebra.NotAvailableException {
 
         // randomly choose 3 points to find their corresponding plane
@@ -549,7 +549,7 @@ class PlaneTest {
     }
 
     @Test
-    void testSignedDistance() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
+    void getSignedDistance_whenPointsAroundShape_returnsExpectedDistance() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
             com.irurueta.algebra.NotAvailableException {
 
         // randomly choose 3 points to find their corresponding plane
@@ -611,7 +611,7 @@ class PlaneTest {
     }
 
     @Test
-    void testAsArray() {
+    void asArray_whenValid_returnsExpectedArray() {
         final var randomizer = new UniformRandomizer();
 
         var a = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -645,7 +645,7 @@ class PlaneTest {
     }
 
     @Test
-    void testNormalize() {
+    void normalize_whenNotNormalized_normalizesValues() {
         final var array = new double[HOM_COORDS];
         final var randomizer = new UniformRandomizer();
         randomizer.fill(array, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -683,7 +683,7 @@ class PlaneTest {
     }
 
     @Test
-    void testDirectorVector() {
+    void getDirectorVector_whenValid_returnsExpectedVector() {
         final var array = new double[HOM_COORDS];
         final var randomizer = new UniformRandomizer();
         randomizer.fill(array, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -710,7 +710,7 @@ class PlaneTest {
     }
 
     @Test
-    void testIntersection() throws WrongSizeException, NotReadyException, com.irurueta.algebra.NotAvailableException,
+    void getIntersection_whenValid_returnsExpectedResult() throws WrongSizeException, NotReadyException, com.irurueta.algebra.NotAvailableException,
             LockedException, DecomposerException, NoIntersectionException, ColinearPointsException {
 
         // Create random homogeneous coordinates for a point
@@ -834,7 +834,7 @@ class PlaneTest {
     }
 
     @Test
-    void testClosestPoint() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
+    void getClosestPoint_whenValid_returnsClosestPoint() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
             com.irurueta.algebra.NotAvailableException, ColinearPointsException {
 
         // randomly choose 3 points to find their corresponding plane.
@@ -940,7 +940,7 @@ class PlaneTest {
     }
 
     @Test
-    void testDotProduct() {
+    void dotProduct_whenValid_returnsExpectedValue() {
         final var array = new double[HOM_COORDS];
         final var randomizer = new UniformRandomizer();
         randomizer.fill(array, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -970,7 +970,7 @@ class PlaneTest {
     }
 
     @Test
-    void testEqualsAndHashCode() {
+    void equals_whenComparedWithThreshold_returnsExpectedResultAndConsistentHashCode() {
         final var array = new double[HOM_COORDS];
         final var randomizer = new UniformRandomizer();
         randomizer.fill(array, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -1007,7 +1007,7 @@ class PlaneTest {
     }
 
     @Test
-    void testCreateCanonicalPlaneAtInfinity() {
+    void createCanonicalPlaneAtInfinity_whenCalled_returnsPlaneAtInfinity() {
         final var plane = Plane.createCanonicalPlaneAtInfinity();
 
         assertEquals(0.0, plane.getA(), 0.0);
@@ -1027,7 +1027,7 @@ class PlaneTest {
     }
 
     @Test
-    void testSetAsCanonicalPlaneAtInfinity() {
+    void setAsCanonicalPlaneAtInfinity_whenCalled_setsPlaneAtInfinity() {
         // create a point at infinity
         final var randomizer = new UniformRandomizer();
         final var point = new HomogeneousPoint3D(
@@ -1054,7 +1054,7 @@ class PlaneTest {
     }
 
     @Test
-    void testSerializeDeserialize() throws IOException, ClassNotFoundException {
+    void serialize_whenDeserialized_returnsEqualInstance() throws IOException, ClassNotFoundException {
         final var randomizer = new UniformRandomizer();
 
         final var a = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);

@@ -478,6 +478,17 @@ public class Quaternion extends Rotation3D implements Serializable, Cloneable {
     }
 
     /**
+     * Multiplies this quaternion with provided one and stores the result into
+     * provided instance.
+     *
+     * @param q      quaternion to multiply with.
+     * @param result instance where result is stored.
+     */
+    public void multiply(final Quaternion q, final Quaternion result) {
+        product(this, q, result);
+    }
+
+    /**
      * Multiplies this quaternion with provided one and returns the result as a
      * new quaternion instance.
      *
@@ -488,17 +499,6 @@ public class Quaternion extends Rotation3D implements Serializable, Cloneable {
         final var result = new Quaternion(0.0, 0.0, 0.0, 0.0);
         multiply(q, result);
         return result;
-    }
-
-    /**
-     * Multiplies this quaternion with provided one and stores the result into
-     * provided instance.
-     *
-     * @param q      quaternion to multiply with.
-     * @param result instance where result is stored.
-     */
-    public void multiply(final Quaternion q, final Quaternion result) {
-        product(this, q, result);
     }
 
     /**
@@ -2016,6 +2016,22 @@ public class Quaternion extends Rotation3D implements Serializable, Cloneable {
     }
 
     /**
+     * Inverts this quaternion instance so that q * q^-1 = 1.
+     *
+     * @param result instance where quaternion inverse is stored.
+     */
+    public void inverse(final Quaternion result) {
+        inverse(this, result);
+    }
+
+    /**
+     * Inverts this quaternion.
+     */
+    public void inverse() {
+        inverse(this);
+    }
+
+    /**
      * Inverts a quaternion so that q * q^-1 = 1.
      *
      * @param q quaternion to be inverted.
@@ -2030,28 +2046,12 @@ public class Quaternion extends Rotation3D implements Serializable, Cloneable {
     /**
      * Inverts this quaternion instance so that q * q^-1 = 1.
      *
-     * @param result instance where quaternion inverse is stored.
-     */
-    public void inverse(final Quaternion result) {
-        inverse(this, result);
-    }
-
-    /**
-     * Inverts this quaternion instance so that q * q^-1 = 1.
-     *
      * @return a new quaternion containing the inverse of this quaternion.
      */
     public Quaternion inverseAndReturnNew() {
         final var result = new Quaternion();
         inverse(result);
         return result;
-    }
-
-    /**
-     * Inverts this quaternion.
-     */
-    public void inverse() {
-        inverse(this);
     }
 
     /**
@@ -2111,6 +2111,27 @@ public class Quaternion extends Rotation3D implements Serializable, Cloneable {
     }
 
     /**
+     * Combines provided quaternion into this quaternion, resulting in the
+     * multiplication of both quaternion representations.
+     *
+     * @param q input quaternion to be combined.
+     */
+    public void combine(final Quaternion q) {
+        combine(this, q, this);
+    }
+
+    /**
+     * Combines provided rotation into this quaternion, resulting in the
+     * multiplication of both quaternion representations.
+     *
+     * @param rotation input rotation to be combined.
+     */
+    @Override
+    public void combine(final Rotation3D rotation) {
+        combine(rotation.toQuaternion());
+    }
+
+    /**
      * Combines provided quaternion with this quaternion and returns the result
      * as a new quaternion instance.
      *
@@ -2125,16 +2146,6 @@ public class Quaternion extends Rotation3D implements Serializable, Cloneable {
     }
 
     /**
-     * Combines provided quaternion into this quaternion, resulting in the
-     * multiplication of both quaternion representations.
-     *
-     * @param q input quaternion to be combined.
-     */
-    public void combine(final Quaternion q) {
-        combine(this, q, this);
-    }
-
-    /**
      * Combines provided rotation with this quaternion and returns the result as
      * a new quaternion instance.
      *
@@ -2145,17 +2156,6 @@ public class Quaternion extends Rotation3D implements Serializable, Cloneable {
     @Override
     public Rotation3D combineAndReturnNew(final Rotation3D rotation) {
         return combineAndReturnNew(rotation.toQuaternion());
-    }
-
-    /**
-     * Combines provided rotation into this quaternion, resulting in the
-     * multiplication of both quaternion representations.
-     *
-     * @param rotation input rotation to be combined.
-     */
-    @Override
-    public void combine(final Rotation3D rotation) {
-        combine(rotation.toQuaternion());
     }
 
     /**
@@ -2292,24 +2292,6 @@ public class Quaternion extends Rotation3D implements Serializable, Cloneable {
     }
 
     /**
-     * Computes a linear interpolation between this quaternion and provided quaternion using
-     * provided value as the interpolation ratio and stores the result into provided result
-     * quaternion.
-     *
-     * @param q      quaternion to interpolate.
-     * @param t      interpolation ratio. Must be a value between 0.0 and 1.0, both
-     *               included. The closer the value is to 0.0, the more similar result will
-     *               be to this instance. Conversely, the closer the value is to 1.0, the
-     *               more similar result will be to q.
-     * @param result instance where interpolated quaternion will be stored.
-     * @throws IllegalArgumentException if provided interpolation ratio is not between 0.0
-     *                                  and 1.0, both included.
-     */
-    public void slerp(final Quaternion q, final double t, final Quaternion result) {
-        slerp(this, q, t, result);
-    }
-
-    /**
      * Computes a linear interpolation between provided quaternions using provided value
      * as the interpolation ratio.
      *
@@ -2327,6 +2309,24 @@ public class Quaternion extends Rotation3D implements Serializable, Cloneable {
         final var result = new Quaternion();
         slerp(q1, q2, t, result);
         return result;
+    }
+
+    /**
+     * Computes a linear interpolation between this quaternion and provided quaternion using
+     * provided value as the interpolation ratio and stores the result into provided result
+     * quaternion.
+     *
+     * @param q      quaternion to interpolate.
+     * @param t      interpolation ratio. Must be a value between 0.0 and 1.0, both
+     *               included. The closer the value is to 0.0, the more similar result will
+     *               be to this instance. Conversely, the closer the value is to 1.0, the
+     *               more similar result will be to q.
+     * @param result instance where interpolated quaternion will be stored.
+     * @throws IllegalArgumentException if provided interpolation ratio is not between 0.0
+     *                                  and 1.0, both included.
+     */
+    public void slerp(final Quaternion q, final double t, final Quaternion result) {
+        slerp(this, q, t, result);
     }
 
     /**

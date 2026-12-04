@@ -140,6 +140,16 @@ public class DLTPointCorrespondencePinholeCameraEstimator extends PointCorrespon
     }
 
     /**
+     * Returns type of pinhole camera estimator.
+     *
+     * @return type of pinhole camera estimator.
+     */
+    @Override
+    public PinholeCameraEstimatorType getType() {
+        return PinholeCameraEstimatorType.DLT_POINT_PINHOLE_CAMERA_ESTIMATOR;
+    }
+
+    /**
      * Internal method that actually computes the normalized pinhole camera
      * internal matrix.
      * Returned matrix must have norm equal to one and might be estimated using
@@ -321,15 +331,5 @@ public class DLTPointCorrespondencePinholeCameraEstimator extends PointCorrespon
         } catch (final Exception e) {
             throw new PinholeCameraEstimatorException(e);
         }
-    }
-
-    /**
-     * Returns type of pinhole camera estimator.
-     *
-     * @return type of pinhole camera estimator.
-     */
-    @Override
-    public PinholeCameraEstimatorType getType() {
-        return PinholeCameraEstimatorType.DLT_POINT_PINHOLE_CAMERA_ESTIMATOR;
     }
 }

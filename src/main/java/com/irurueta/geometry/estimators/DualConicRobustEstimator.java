@@ -722,21 +722,6 @@ public abstract class DualConicRobustEstimator {
     public abstract RobustEstimatorMethod getMethod();
 
     /**
-     * Internal method to set list of lines to be used to estimate a dual conic.
-     * This method does not check whether estimator is locked or not.
-     *
-     * @param lines list of lines to be used to estimate a dual conic.
-     * @throws IllegalArgumentException if provided list of lines doesn't have
-     *                                  a size greater or equal than MINIMUM_SIZE.
-     */
-    private void internalSetLines(final List<Line2D> lines) {
-        if (lines.size() < MINIMUM_SIZE) {
-            throw new IllegalArgumentException();
-        }
-        this.lines = lines;
-    }
-
-    /**
      * Computes the residual between a dual conic and a 2D line.
      *
      * @param dc   a dual conic.
@@ -766,6 +751,21 @@ public abstract class DualConicRobustEstimator {
         } catch (final AlgebraException e) {
             return Double.MAX_VALUE;
         }
+    }
+
+    /**
+     * Internal method to set list of lines to be used to estimate a dual conic.
+     * This method does not check whether estimator is locked or not.
+     *
+     * @param lines list of lines to be used to estimate a dual conic.
+     * @throws IllegalArgumentException if provided list of lines doesn't have
+     *                                  a size greater or equal than MINIMUM_SIZE.
+     */
+    private void internalSetLines(final List<Line2D> lines) {
+        if (lines.size() < MINIMUM_SIZE) {
+            throw new IllegalArgumentException();
+        }
+        this.lines = lines;
     }
 
     /**

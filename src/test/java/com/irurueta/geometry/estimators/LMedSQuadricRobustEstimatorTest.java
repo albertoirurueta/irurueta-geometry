@@ -49,14 +49,38 @@ class LMedSQuadricRobustEstimatorTest implements QuadricRobustEstimatorListener 
     private int estimateNextIteration;
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final QuadricRobustEstimator estimator) {
+        estimateStart++;
+        checkLocked((LMedSQuadricRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final QuadricRobustEstimator estimator) {
+        estimateEnd++;
+        checkLocked((LMedSQuadricRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(final QuadricRobustEstimator estimator, final int iteration) {
+        estimateNextIteration++;
+        checkLocked((LMedSQuadricRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(final QuadricRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        checkLocked((LMedSQuadricRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(1e-9, LMedSQuadricRobustEstimator.DEFAULT_STOP_THRESHOLD, 0.0);
         assertEquals(0.0, LMedSQuadricRobustEstimator.MIN_STOP_THRESHOLD, 0.0);
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenValidAndInvalidArguments_initializesEstimatorOrThrows() {
         // test constructor without arguments
         var estimator = new LMedSQuadricRobustEstimator();
 
@@ -158,7 +182,7 @@ class LMedSQuadricRobustEstimatorTest implements QuadricRobustEstimatorListener 
     }
 
     @Test
-    void testGetSetThreshold() throws LockedException {
+    void setStopThreshold_whenValidAndInvalid_getStopThresholdReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSQuadricRobustEstimator();
 
         // check default value
@@ -175,7 +199,7 @@ class LMedSQuadricRobustEstimatorTest implements QuadricRobustEstimatorListener 
     }
 
     @Test
-    void testGetSetListener() throws LockedException {
+    void setListener_whenSet_getListenerReturnsSameValue() throws LockedException {
         final var estimator = new LMedSQuadricRobustEstimator();
 
         // check default value
@@ -191,7 +215,7 @@ class LMedSQuadricRobustEstimatorTest implements QuadricRobustEstimatorListener 
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValidAndInvalid_getProgressDeltaReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSQuadricRobustEstimator();
 
         // check default value
@@ -209,7 +233,7 @@ class LMedSQuadricRobustEstimatorTest implements QuadricRobustEstimatorListener 
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValidAndInvalid_getConfidenceReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSQuadricRobustEstimator();
 
         // check default value
@@ -227,7 +251,7 @@ class LMedSQuadricRobustEstimatorTest implements QuadricRobustEstimatorListener 
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValidAndInvalid_getMaxIterationsReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSQuadricRobustEstimator();
 
         // check default value
@@ -244,7 +268,7 @@ class LMedSQuadricRobustEstimatorTest implements QuadricRobustEstimatorListener 
     }
 
     @Test
-    void testGetSetPoints() throws LockedException {
+    void setPoints_whenValidAndInvalid_getPointsReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSQuadricRobustEstimator();
 
         // check default value
@@ -273,7 +297,7 @@ class LMedSQuadricRobustEstimatorTest implements QuadricRobustEstimatorListener 
     }
 
     @Test
-    void testGetSetQualityScores() throws LockedException {
+    void setQualityScores_whenValid_getQualityScoresReturnsSameValue() throws LockedException {
         final var estimator = new LMedSQuadricRobustEstimator();
 
         assertNull(estimator.getQualityScores());
@@ -286,7 +310,7 @@ class LMedSQuadricRobustEstimatorTest implements QuadricRobustEstimatorListener 
     }
 
     @Test
-    void testEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenValidPoints_returnsEstimatedQuadric() throws LockedException, NotReadyException, RobustEstimatorException {
         final var randomizer = new UniformRandomizer();
 
         for (var t = 0; t < TIMES; t++) {
@@ -369,30 +393,6 @@ class LMedSQuadricRobustEstimatorTest implements QuadricRobustEstimatorListener 
                 assertTrue(quadric2.isLocus(p, 10.0 * ABSOLUTE_ERROR));
             }
         }
-    }
-
-    @Override
-    public void onEstimateStart(final QuadricRobustEstimator estimator) {
-        estimateStart++;
-        checkLocked((LMedSQuadricRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final QuadricRobustEstimator estimator) {
-        estimateEnd++;
-        checkLocked((LMedSQuadricRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(final QuadricRobustEstimator estimator, final int iteration) {
-        estimateNextIteration++;
-        checkLocked((LMedSQuadricRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(final QuadricRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        checkLocked((LMedSQuadricRobustEstimator) estimator);
     }
 
     private void reset() {

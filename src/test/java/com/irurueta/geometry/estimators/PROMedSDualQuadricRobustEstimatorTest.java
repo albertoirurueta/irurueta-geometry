@@ -29,30 +29,61 @@ import static org.junit.jupiter.api.Assertions.*;
 class PROMedSDualQuadricRobustEstimatorTest implements DualQuadricRobustEstimatorListener {
 
     private static final int MIN_PLANES = 500;
+
     private static final int MAX_PLANES = 1000;
 
     private static final double MIN_RANDOM_POINT_VALUE = -1.0;
+
     private static final double MAX_RANDOM_POINT_VALUE = 1.0;
 
     private static final double STD_ERROR = 1.0;
 
     private static final double MIN_SCORE_ERROR = -0.3;
+
     private static final double MAX_SCORE_ERROR = 0.3;
 
     private static final int PERCENTAGE_OUTLIER = 20;
 
     private static final double THRESHOLD = 1e-9;
+
     private static final double ABSOLUTE_ERROR = 1e-6;
 
     private static final int TIMES = 100;
 
     private int estimateStart;
+
     private int estimateEnd;
+
     private int estimateNextIteration;
+
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final DualQuadricRobustEstimator estimator) {
+        estimateStart++;
+        checkLocked((PROMedSDualQuadricRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final DualQuadricRobustEstimator estimator) {
+        estimateEnd++;
+        checkLocked((PROMedSDualQuadricRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(final DualQuadricRobustEstimator estimator, final int iteration) {
+        estimateNextIteration++;
+        checkLocked((PROMedSDualQuadricRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(final DualQuadricRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        checkLocked((PROMedSDualQuadricRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(9, DualQuadricRobustEstimator.MINIMUM_SIZE);
         assertEquals(0.05f, DualQuadricRobustEstimator.DEFAULT_PROGRESS_DELTA, 0.0f);
         assertEquals(0.0f, DualQuadricRobustEstimator.MIN_PROGRESS_DELTA, 0.0f);
@@ -68,7 +99,7 @@ class PROMedSDualQuadricRobustEstimatorTest implements DualQuadricRobustEstimato
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenVariousArguments_createsEstimatorWithExpectedState() {
         // test constructor without arguments
         var estimator = new PROMedSDualQuadricRobustEstimator();
 
@@ -254,7 +285,7 @@ class PROMedSDualQuadricRobustEstimatorTest implements DualQuadricRobustEstimato
     }
 
     @Test
-    void testGetSetStopThreshold() throws LockedException {
+    void setStopThreshold_whenValid_getStopThresholdReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSDualQuadricRobustEstimator();
 
         // check default value
@@ -271,7 +302,7 @@ class PROMedSDualQuadricRobustEstimatorTest implements DualQuadricRobustEstimato
     }
 
     @Test
-    void testGetSetListener() throws LockedException {
+    void setListener_whenValid_getListenerReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSDualQuadricRobustEstimator();
 
         // check default value
@@ -287,7 +318,7 @@ class PROMedSDualQuadricRobustEstimatorTest implements DualQuadricRobustEstimato
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValid_getProgressDeltaReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSDualQuadricRobustEstimator();
 
         // check default value
@@ -305,7 +336,7 @@ class PROMedSDualQuadricRobustEstimatorTest implements DualQuadricRobustEstimato
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValid_getConfidenceReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSDualQuadricRobustEstimator();
 
         // check default value
@@ -323,7 +354,7 @@ class PROMedSDualQuadricRobustEstimatorTest implements DualQuadricRobustEstimato
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValid_getMaxIterationsReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSDualQuadricRobustEstimator();
 
         // check default value
@@ -340,7 +371,7 @@ class PROMedSDualQuadricRobustEstimatorTest implements DualQuadricRobustEstimato
     }
 
     @Test
-    void testGetSetPlanes() throws LockedException {
+    void setPlanes_whenValid_getPlanesReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSDualQuadricRobustEstimator();
 
         // check default value
@@ -375,7 +406,7 @@ class PROMedSDualQuadricRobustEstimatorTest implements DualQuadricRobustEstimato
     }
 
     @Test
-    void testGetSetQualityScores() throws LockedException {
+    void setQualityScores_whenValid_getQualityScoresReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSDualQuadricRobustEstimator();
 
         assertNull(estimator.getQualityScores());
@@ -392,7 +423,8 @@ class PROMedSDualQuadricRobustEstimatorTest implements DualQuadricRobustEstimato
     }
 
     @Test
-    void testEstimate() throws LockedException, NotReadyException, RobustEstimatorException,
+    void estimate_whenValidData_returnsExpectedEstimate()
+            throws LockedException, NotReadyException, RobustEstimatorException,
             DualQuadricNotAvailableException {
 
         final var randomizer = new UniformRandomizer();
@@ -488,30 +520,6 @@ class PROMedSDualQuadricRobustEstimatorTest implements DualQuadricRobustEstimato
                 assertTrue(dualQuadric2.isLocus(p, ABSOLUTE_ERROR));
             }
         }
-    }
-
-    @Override
-    public void onEstimateStart(final DualQuadricRobustEstimator estimator) {
-        estimateStart++;
-        checkLocked((PROMedSDualQuadricRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final DualQuadricRobustEstimator estimator) {
-        estimateEnd++;
-        checkLocked((PROMedSDualQuadricRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(final DualQuadricRobustEstimator estimator, final int iteration) {
-        estimateNextIteration++;
-        checkLocked((PROMedSDualQuadricRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(final DualQuadricRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        checkLocked((PROMedSDualQuadricRobustEstimator) estimator);
     }
 
     private void reset() {

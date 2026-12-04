@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 class ColinearPointsExceptionTest {
 
     @Test
-    void testConstructor() {
+    void constructor_whenAllOverloads_createsException() {
         var ex = new ColinearPointsException();
         assertNotNull(ex);
 

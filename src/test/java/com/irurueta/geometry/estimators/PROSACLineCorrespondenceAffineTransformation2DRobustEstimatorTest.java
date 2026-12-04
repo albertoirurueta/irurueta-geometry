@@ -55,8 +55,32 @@ class PROSACLineCorrespondenceAffineTransformation2DRobustEstimatorTest
     private int estimateNextIteration;
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final AffineTransformation2DRobustEstimator estimator) {
+        estimateStart++;
+        checkLocked((PROSACLineCorrespondenceAffineTransformation2DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final AffineTransformation2DRobustEstimator estimator) {
+        estimateEnd++;
+        checkLocked((PROSACLineCorrespondenceAffineTransformation2DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(final AffineTransformation2DRobustEstimator estimator, final int iteration) {
+        estimateNextIteration++;
+        checkLocked((PROSACLineCorrespondenceAffineTransformation2DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(final AffineTransformation2DRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        checkLocked((PROSACLineCorrespondenceAffineTransformation2DRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(3, AffineTransformation2DRobustEstimator.MINIMUM_SIZE);
         assertEquals(0.05f, AffineTransformation2DRobustEstimator.DEFAULT_PROGRESS_DELTA, 0.0f);
         assertEquals(0.0f, AffineTransformation2DRobustEstimator.MIN_PROGRESS_DELTA, 0.0f);
@@ -79,7 +103,7 @@ class PROSACLineCorrespondenceAffineTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenValidAndInvalidArguments_initializesStateOrThrowsIllegalArgumentException() {
         // test constructor without arguments
         var estimator = new PROSACLineCorrespondenceAffineTransformation2DRobustEstimator();
 
@@ -359,7 +383,7 @@ class PROSACLineCorrespondenceAffineTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetThreshold() throws LockedException {
+    void setThreshold_whenValid_getThresholdReturnsSameValue() throws LockedException {
         final var estimator = new PROSACLineCorrespondenceAffineTransformation2DRobustEstimator();
 
         // check default value
@@ -377,7 +401,7 @@ class PROSACLineCorrespondenceAffineTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetQualityScores() throws LockedException {
+    void setQualityScores_whenValid_getQualityScoresReturnsSameValue() throws LockedException {
         final var estimator = new PROSACLineCorrespondenceAffineTransformation2DRobustEstimator();
 
         // check default value
@@ -396,7 +420,7 @@ class PROSACLineCorrespondenceAffineTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValid_getConfidenceReturnsSameValue() throws LockedException {
         final var estimator = new PROSACLineCorrespondenceAffineTransformation2DRobustEstimator();
 
         // check default value
@@ -415,7 +439,7 @@ class PROSACLineCorrespondenceAffineTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValid_getMaxIterationsReturnsSameValue() throws LockedException {
         final var estimator = new PROSACLineCorrespondenceAffineTransformation2DRobustEstimator();
 
         // check default value
@@ -433,7 +457,7 @@ class PROSACLineCorrespondenceAffineTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetLinesAndIsReady() throws LockedException {
+    void setLines_whenValid_getLinesReturnsSameValueAndIsReadyReflectsState() throws LockedException {
         final var estimator = new PROSACLineCorrespondenceAffineTransformation2DRobustEstimator();
 
         // check default values
@@ -471,7 +495,7 @@ class PROSACLineCorrespondenceAffineTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetListenerAndIsListenerAvailable() throws LockedException {
+    void setListener_whenValid_getListenerReturnsSameListenerAndIsListenerAvailableReturnsTrue() throws LockedException {
         final var estimator = new PROSACLineCorrespondenceAffineTransformation2DRobustEstimator();
 
         // check default value
@@ -487,7 +511,7 @@ class PROSACLineCorrespondenceAffineTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValid_getProgressDeltaReturnsSameValue() throws LockedException {
         final var estimator = new PROSACLineCorrespondenceAffineTransformation2DRobustEstimator();
 
         // check default value
@@ -506,7 +530,7 @@ class PROSACLineCorrespondenceAffineTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testIsSetResultRefined() throws LockedException {
+    void setResultRefined_whenValid_isResultRefinedReturnsSameValue() throws LockedException {
         final var estimator = new PROSACLineCorrespondenceAffineTransformation2DRobustEstimator();
 
         assertTrue(estimator.isResultRefined());
@@ -519,7 +543,7 @@ class PROSACLineCorrespondenceAffineTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testIsSetCovarianceKept() throws LockedException {
+    void setCovarianceKept_whenValid_isCovarianceKeptReturnsSameValue() throws LockedException {
         final var estimator = new PROSACLineCorrespondenceAffineTransformation2DRobustEstimator();
 
         assertFalse(estimator.isCovarianceKept());
@@ -532,7 +556,7 @@ class PROSACLineCorrespondenceAffineTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testIsSetComputeAndKeepInliersEnabled() throws LockedException {
+    void setComputeAndKeepInliersEnabled_whenValid_isComputeAndKeepInliersEnabledReturnsSameValue() throws LockedException {
         final var estimator = new PROSACLineCorrespondenceAffineTransformation2DRobustEstimator();
 
         assertFalse(estimator.isComputeAndKeepInliersEnabled());
@@ -545,7 +569,7 @@ class PROSACLineCorrespondenceAffineTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testIsSetComputeAndKeepResidualsEnabled() throws LockedException {
+    void setComputeAndKeepResidualsEnabled_whenValid_isComputeAndKeepResidualsEnabledReturnsSameValue() throws LockedException {
         final var estimator = new PROSACLineCorrespondenceAffineTransformation2DRobustEstimator();
 
         assertFalse(estimator.isComputeAndKeepResidualsEnabled());
@@ -558,7 +582,7 @@ class PROSACLineCorrespondenceAffineTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testEstimateWithoutRefinement() throws LockedException, NotReadyException, RobustEstimatorException,
+    void estimate_whenRefinementIsDisabled_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException,
             AlgebraException {
         // create an affine transformation
         Matrix a;
@@ -652,7 +676,7 @@ class PROSACLineCorrespondenceAffineTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testEstimateWithRefinement() throws LockedException, NotReadyException, RobustEstimatorException,
+    void estimate_whenRefinementIsEnabled_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException,
             AlgebraException {
         for (var t = 0; t < TIMES; t++) {
             // create an affine transformation
@@ -759,30 +783,6 @@ class PROSACLineCorrespondenceAffineTransformation2DRobustEstimatorTest
                 assertTrue(l1.equals(l2, ABSOLUTE_ERROR));
             }
         }
-    }
-
-    @Override
-    public void onEstimateStart(final AffineTransformation2DRobustEstimator estimator) {
-        estimateStart++;
-        checkLocked((PROSACLineCorrespondenceAffineTransformation2DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final AffineTransformation2DRobustEstimator estimator) {
-        estimateEnd++;
-        checkLocked((PROSACLineCorrespondenceAffineTransformation2DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(final AffineTransformation2DRobustEstimator estimator, final int iteration) {
-        estimateNextIteration++;
-        checkLocked((PROSACLineCorrespondenceAffineTransformation2DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(final AffineTransformation2DRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        checkLocked((PROSACLineCorrespondenceAffineTransformation2DRobustEstimator) estimator);
     }
 
     private void reset() {

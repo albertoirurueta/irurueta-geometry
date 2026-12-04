@@ -49,9 +49,25 @@ class InhomogeneousPoint3DRefinerTest implements RefinerListener<InhomogeneousPo
     private int refineStart;
     private int refineEnd;
 
+    @Override
+    public void onRefineStart(final Refiner<InhomogeneousPoint3D> refiner,
+                              final InhomogeneousPoint3D initialEstimation) {
+        refineStart++;
+        checkLocked((InhomogeneousPoint3DRefiner) refiner);
+    }
+
+    @Override
+    public void onRefineEnd(final Refiner<InhomogeneousPoint3D> refiner,
+                            final InhomogeneousPoint3D initialEstimation,
+                            final InhomogeneousPoint3D result,
+                            final boolean errorDecreased) {
+        refineEnd++;
+        checkLocked((InhomogeneousPoint3DRefiner) refiner);
+    }
+
     @Test
-    void testConstructor() throws LockedException, NotReadyException, ColinearPointsException,
-            RobustEstimatorException {
+    void constructor_whenEachOverloadIsUsed_setsExpectedValues()
+            throws LockedException, NotReadyException, ColinearPointsException, RobustEstimatorException {
         final var estimator = createRobustEstimator();
         final var point = new InhomogeneousPoint3D(estimator.estimate());
         final var inliersData = estimator.getInliersData();
@@ -119,7 +135,7 @@ class InhomogeneousPoint3DRefinerTest implements RefinerListener<InhomogeneousPo
     }
 
     @Test
-    void testGetSetListener() {
+    void setListener_whenValid_getListenerReturnsSameValue() {
         final var refiner = new InhomogeneousPoint3DRefiner();
 
         // check default value
@@ -133,7 +149,8 @@ class InhomogeneousPoint3DRefinerTest implements RefinerListener<InhomogeneousPo
     }
 
     @Test
-    void testGetSetRefinementStandardDeviation() throws LockedException {
+    void setRefinementStandardDeviation_whenValid_getRefinementStandardDeviationReturnsSameValue()
+            throws LockedException {
         final var refiner = new InhomogeneousPoint3DRefiner();
 
         // check default value
@@ -149,7 +166,7 @@ class InhomogeneousPoint3DRefinerTest implements RefinerListener<InhomogeneousPo
     }
 
     @Test
-    void testGetSetSamples() throws LockedException, ColinearPointsException {
+    void setSamples_whenValid_getSamplesReturnsSameValue() throws LockedException, ColinearPointsException {
         final var estimator = createRobustEstimator();
         final var samples = estimator.getPlanes();
 
@@ -166,8 +183,8 @@ class InhomogeneousPoint3DRefinerTest implements RefinerListener<InhomogeneousPo
     }
 
     @Test
-    void testGetSetInliers() throws LockedException, NotReadyException, RobustEstimatorException,
-            ColinearPointsException {
+    void setInliers_whenValid_getInliersReturnsSameValue()
+            throws LockedException, NotReadyException, RobustEstimatorException, ColinearPointsException {
         final var estimator = createRobustEstimator();
 
         assertNotNull(estimator.estimate());
@@ -187,8 +204,8 @@ class InhomogeneousPoint3DRefinerTest implements RefinerListener<InhomogeneousPo
     }
 
     @Test
-    void testGetSetResiduals() throws LockedException, NotReadyException, RobustEstimatorException,
-            ColinearPointsException {
+    void setResiduals_whenValid_getResidualsReturnsSameValue()
+            throws LockedException, NotReadyException, RobustEstimatorException, ColinearPointsException {
         final var estimator = createRobustEstimator();
 
         assertNotNull(estimator.estimate());
@@ -208,8 +225,8 @@ class InhomogeneousPoint3DRefinerTest implements RefinerListener<InhomogeneousPo
     }
 
     @Test
-    void testGetSetNumInliers() throws LockedException, NotReadyException, RobustEstimatorException,
-            ColinearPointsException {
+    void setNumInliers_whenValidAndZero_getNumInliersReturnsSameValueAndZeroThrows()
+            throws LockedException, NotReadyException, RobustEstimatorException, ColinearPointsException {
         final var estimator = createRobustEstimator();
 
         assertNotNull(estimator.estimate());
@@ -232,8 +249,8 @@ class InhomogeneousPoint3DRefinerTest implements RefinerListener<InhomogeneousPo
     }
 
     @Test
-    void testSetInliersData() throws LockedException, NotReadyException, RobustEstimatorException,
-            ColinearPointsException {
+    void setInliersData_whenValid_getInliersResidualsAndNumInliersReturnSameValues()
+            throws LockedException, NotReadyException, RobustEstimatorException, ColinearPointsException {
         final var estimator = createRobustEstimator();
 
         assertNotNull(estimator.estimate());
@@ -256,7 +273,7 @@ class InhomogeneousPoint3DRefinerTest implements RefinerListener<InhomogeneousPo
     }
 
     @Test
-    void testGetSetInitialEstimation() throws LockedException {
+    void setInitialEstimation_whenValid_getInitialEstimationReturnsSameValue() throws LockedException {
         final var refiner = new InhomogeneousPoint3DRefiner();
 
         // check default value
@@ -271,7 +288,7 @@ class InhomogeneousPoint3DRefinerTest implements RefinerListener<InhomogeneousPo
     }
 
     @Test
-    void testIsSetCovarianceKept() throws LockedException {
+    void setCovarianceKept_whenTrue_isCovarianceKeptReturnsTrue() throws LockedException {
         final var refiner = new InhomogeneousPoint3DRefiner();
 
         // check default value
@@ -285,7 +302,8 @@ class InhomogeneousPoint3DRefinerTest implements RefinerListener<InhomogeneousPo
     }
 
     @Test
-    void testRefine() throws ColinearPointsException, LockedException, NotReadyException, RobustEstimatorException,
+    void refine_whenValidInput_bothOverloadsReturnSameResult()
+            throws ColinearPointsException, LockedException, NotReadyException, RobustEstimatorException,
             RefinerException {
         var numValid = 0;
         for (var t = 0; t < 2 * TIMES; t++) {
@@ -390,22 +408,6 @@ class InhomogeneousPoint3DRefinerTest implements RefinerListener<InhomogeneousPo
 
     private void reset() {
         refineStart = refineEnd = 0;
-    }
-
-    @Override
-    public void onRefineStart(final Refiner<InhomogeneousPoint3D> refiner,
-                              final InhomogeneousPoint3D initialEstimation) {
-        refineStart++;
-        checkLocked((InhomogeneousPoint3DRefiner) refiner);
-    }
-
-    @Override
-    public void onRefineEnd(final Refiner<InhomogeneousPoint3D> refiner,
-                            final InhomogeneousPoint3D initialEstimation,
-                            final InhomogeneousPoint3D result,
-                            final boolean errorDecreased) {
-        refineEnd++;
-        checkLocked((InhomogeneousPoint3DRefiner) refiner);
     }
 
     private static void checkLocked(final InhomogeneousPoint3DRefiner refiner) {

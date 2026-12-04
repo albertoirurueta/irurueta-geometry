@@ -38,12 +38,12 @@ class Point3DNormalizerTest {
     private static final int TIMES = 100;
 
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(2, Point3DNormalizer.MIN_POINTS);
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenValidAndInvalidArguments_initializesStateOrThrowsIllegalArgumentException() {
         final var randomizer = new UniformRandomizer();
 
         final var nPoints = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
@@ -84,7 +84,7 @@ class Point3DNormalizerTest {
     }
 
     @Test
-    void testGetSetPoints() throws LockedException {
+    void setPoints_whenValid_getPointsReturnsSameValue() throws LockedException {
         final var randomizer = new UniformRandomizer();
 
         final var nPoints1 = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
@@ -120,7 +120,7 @@ class Point3DNormalizerTest {
     }
 
     @Test
-    void testCompute() throws NotReadyException, LockedException, WrongSizeException, NormalizerException {
+    void compute_whenPointsProvided_computesTransformationAndStatistics() throws NotReadyException, LockedException, WrongSizeException, NormalizerException {
         final var randomizer = new UniformRandomizer();
 
         for (var times = 0; times < TIMES; times++) {

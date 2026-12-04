@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class CameraTest {
 
     @Test
-    void testCreate() {
+    void create_whenNoArguments_returnsDefaultCameraType() {
         final var c = Camera.create();
         assertEquals(Camera.DEFAULT_CAMERA_TYPE, c.getType());
     }

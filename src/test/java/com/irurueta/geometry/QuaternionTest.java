@@ -38,7 +38,7 @@ class QuaternionTest {
     private static final double JACOBIAN_ERROR = 1e-6;
 
     @Test
-    void testConstants() {
+    void constants_whenChecked_haveExpectedValues() {
         assertEquals(4, Quaternion.N_PARAMS);
         assertEquals(3, Quaternion.N_ANGLES);
         assertEquals(1e-7, Quaternion.AXIS_NORM_THRESHOLD, 0.0);
@@ -47,7 +47,7 @@ class QuaternionTest {
     }
 
     @Test
-    void testConstructors() throws AlgebraException, RotationException {
+    void constructor_whenAllOverloads_setsExpectedValues() throws AlgebraException, RotationException {
         // empty constructor
         var q = new Quaternion();
 
@@ -169,7 +169,7 @@ class QuaternionTest {
     }
 
     @Test
-    void testGetSetA() {
+    void setA_whenValid_getAReturnsSameValue() {
         final var randomizer = new UniformRandomizer();
         final var a = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
 
@@ -186,7 +186,7 @@ class QuaternionTest {
     }
 
     @Test
-    void testGetSetB() {
+    void setB_whenValid_getBReturnsSameValue() {
         final var randomizer = new UniformRandomizer();
         final var b = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
 
@@ -203,7 +203,7 @@ class QuaternionTest {
     }
 
     @Test
-    void testGetSetC() {
+    void setC_whenValid_getCReturnsSameValue() {
         final var randomizer = new UniformRandomizer();
         final var c = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
 
@@ -220,7 +220,7 @@ class QuaternionTest {
     }
 
     @Test
-    void testGetSetD() {
+    void setD_whenValid_getDReturnsSameValue() {
         final var randomizer = new UniformRandomizer();
         final var d = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
 
@@ -237,7 +237,7 @@ class QuaternionTest {
     }
 
     @Test
-    void testGetSetValues() {
+    void setValues_whenValid_getValuesReturnSameValues() {
         final var randomizer = new UniformRandomizer();
         final var values = new double[Quaternion.N_PARAMS];
         randomizer.fill(values, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -261,7 +261,7 @@ class QuaternionTest {
     }
 
     @Test
-    void testFromQuaternion() {
+    void fromQuaternion_whenValid_copiesValues() {
         final var randomizer = new UniformRandomizer();
         final var values = new double[Quaternion.N_PARAMS];
         randomizer.fill(values, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -279,7 +279,7 @@ class QuaternionTest {
     }
 
     @Test
-    void testClone() throws CloneNotSupportedException {
+    void clone_whenCalled_returnsIndependentCopy() throws CloneNotSupportedException {
         final var randomizer = new UniformRandomizer();
         final var values = new double[Quaternion.N_PARAMS];
         randomizer.fill(values, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -296,7 +296,7 @@ class QuaternionTest {
     }
 
     @Test
-    void testCopyTo() {
+    void copyTo_whenValid_copiesValuesToDestination() {
         final var randomizer = new UniformRandomizer();
         final var values = new double[Quaternion.N_PARAMS];
         randomizer.fill(values, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -314,7 +314,7 @@ class QuaternionTest {
     }
 
     @Test
-    void testGetSetFromAxisAndRotation() throws AlgebraException, RotationException {
+    void setFromAxisAndRotation_whenValid_getAxisAndRotationReturnSameValues() throws AlgebraException, RotationException {
         final var randomizer = new UniformRandomizer();
         final var theta = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
 
@@ -477,7 +477,7 @@ class QuaternionTest {
     }
 
     @Test
-    void testMultiplyAndProduct() throws AlgebraException {
+    void multiply_whenValid_productMatchesExpected() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
         final var a1 = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var a2 = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -629,7 +629,7 @@ class QuaternionTest {
     }
 
     @Test
-    void testSetFromEulerAngles() throws AlgebraException {
+    void setFromEulerAngles_whenValid_setsExpectedQuaternion() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
         final var roll = Math.toRadians(randomizer.nextDouble(2.0 * MIN_ANGLE_DEGREES, 2.0 * MAX_ANGLE_DEGREES));
         final var pitch = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
@@ -739,7 +739,7 @@ class QuaternionTest {
     }
 
     @Test
-    void testEulerToMatrixRotation() throws AlgebraException {
+    void toMatrixRotation_whenFromEulerAngles_returnsExpectedRotation() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
         final var roll = Math.toRadians(randomizer.nextDouble(2.0 * MIN_ANGLE_DEGREES, 2.0 * MAX_ANGLE_DEGREES));
         final var pitch = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
@@ -892,7 +892,7 @@ class QuaternionTest {
     }
 
     @Test
-    void testToAxisAndRotationAngle() throws AlgebraException, RotationException {
+    void toAxisAndRotationAngle_whenValid_returnsExpectedValues() throws AlgebraException, RotationException {
         final var randomizer = new UniformRandomizer();
         final var theta = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
 
@@ -966,7 +966,7 @@ class QuaternionTest {
     }
 
     @Test
-    void testToRotationVector() throws AlgebraException {
+    void toRotationVector_whenValid_returnsExpectedVector() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
         final var theta = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
 
@@ -1022,7 +1022,7 @@ class QuaternionTest {
     }
 
     @Test
-    void testToEulerAngles() throws AlgebraException {
+    void toEulerAngles_whenValid_returnsExpectedAngles() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
         final var roll = Math.toRadians(randomizer.nextDouble(2.0 * MIN_ANGLE_DEGREES, 2.0 * MAX_ANGLE_DEGREES));
         final var pitch = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
@@ -1107,7 +1107,7 @@ class QuaternionTest {
     }
 
     @Test
-    void testQuaternionMatrix() throws AlgebraException {
+    void quaternionMatrix_whenValid_returnsExpectedMatrix() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
         final var roll1 = Math.toRadians(randomizer.nextDouble(2.0 * MIN_ANGLE_DEGREES, 2.0 * MAX_ANGLE_DEGREES));
         final var pitch1 = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
@@ -1138,7 +1138,7 @@ class QuaternionTest {
     }
 
     @Test
-    void testConjugate() throws AlgebraException {
+    void conjugate_whenValid_returnsConjugateQuaternion() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
         final var a = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var b = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -1205,7 +1205,7 @@ class QuaternionTest {
     }
 
     @Test
-    void testQuaternionMatrixN() throws AlgebraException {
+    void quaternionMatrixN_whenValid_returnsExpectedMatrix() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
         final var roll1 = randomizer.nextDouble(2.0 * MIN_ANGLE_DEGREES, 2.0 * MAX_ANGLE_DEGREES) * Math.PI / 180.0;
         final var pitch1 = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
@@ -1236,7 +1236,7 @@ class QuaternionTest {
     }
 
     @Test
-    void testToMatrixRotation() throws AlgebraException {
+    void toMatrixRotation_whenValid_returnsEquivalentMatrixRotation() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
         final var roll = Math.toRadians(randomizer.nextDouble(2.0 * MIN_ANGLE_DEGREES, 2.0 * MAX_ANGLE_DEGREES));
         final var pitch = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
@@ -1325,7 +1325,7 @@ class QuaternionTest {
     }
 
     @Test
-    void testRotate() throws ColinearPointsException, AlgebraException {
+    void rotate_whenValid_returnsRotatedPoint() throws ColinearPointsException, AlgebraException {
         final var randomizer = new UniformRandomizer();
         final var roll = Math.toRadians(randomizer.nextDouble(2.0 * MIN_ANGLE_DEGREES, 2.0 * MAX_ANGLE_DEGREES));
         final var pitch = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
@@ -1533,7 +1533,7 @@ class QuaternionTest {
     }
 
     @Test
-    void testMatrixRotationToQuaternionAndSetFromMatrixRotation() throws WrongSizeException {
+    void setFromMatrixRotation_whenValid_matrixRotationToQuaternionMatches() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var roll = Math.toRadians(randomizer.nextDouble(2.0 * MIN_ANGLE_DEGREES, 2.0 * MAX_ANGLE_DEGREES));
         final var pitch = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
@@ -1585,7 +1585,7 @@ class QuaternionTest {
     }
 
     @Test
-    void testRotationVectorToRotationAxisAndAngle() throws AlgebraException {
+    void rotationVectorToRotationAxisAndAngle_whenValid_returnsExpectedValues() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
         final var theta = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
 
@@ -1662,7 +1662,7 @@ class QuaternionTest {
     }
 
     @Test
-    void testRotationVectorToQuaternion() throws AlgebraException {
+    void rotationVectorToQuaternion_whenValid_returnsExpectedQuaternion() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
         final var theta = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
 
@@ -1767,7 +1767,7 @@ class QuaternionTest {
     }
 
     @Test
-    void testSetFromRotationVector() throws AlgebraException {
+    void setFromRotationVector_whenValid_setsExpectedQuaternion() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
         final var theta = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
 
@@ -1801,7 +1801,7 @@ class QuaternionTest {
     }
 
     @Test
-    void testRotationVectorToMatrixRotation() throws AlgebraException, RotationException {
+    void rotationVectorToMatrixRotation_whenValid_returnsExpectedRotation() throws AlgebraException, RotationException {
         final var randomizer = new UniformRandomizer();
         final var theta = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
 
@@ -1844,13 +1844,13 @@ class QuaternionTest {
     }
 
     @Test
-    void testGetType() {
+    void getType_whenCreated_returnsExpectedType() {
         final var q = new Quaternion();
         assertEquals(Rotation3DType.QUATERNION, q.getType());
     }
 
     @Test
-    void testSetAxisAndRotationRotationAxisAndGetRotationAngle() throws AlgebraException {
+    void setAxisAndRotation_whenValid_getRotationAxisAndAngleReturnSameValues() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
         final var theta = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
 
@@ -1882,7 +1882,7 @@ class QuaternionTest {
     }
 
     @Test
-    void testAsInhomogeneousMatrix() throws AlgebraException {
+    void asInhomogeneousMatrix_whenValid_returnsExpectedMatrix() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
         final var theta = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
 
@@ -1919,7 +1919,7 @@ class QuaternionTest {
     }
 
     @Test
-    void testAsHomogeneousMatrix() throws AlgebraException {
+    void asHomogeneousMatrix_whenValid_returnsExpectedMatrix() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
         final var theta = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
 
@@ -1956,7 +1956,7 @@ class QuaternionTest {
     }
 
     @Test
-    void testFromInhomogeneousMatrix() throws AlgebraException, InvalidRotationMatrixException {
+    void fromInhomogeneousMatrix_whenValid_setsExpectedRotation() throws AlgebraException, InvalidRotationMatrixException {
         final var randomizer = new UniformRandomizer();
         final var theta = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
 
@@ -1989,7 +1989,7 @@ class QuaternionTest {
     }
 
     @Test
-    void testFromHomogeneousMatrix() throws AlgebraException, InvalidRotationMatrixException {
+    void fromHomogeneousMatrix_whenValid_setsExpectedRotation() throws AlgebraException, InvalidRotationMatrixException {
         final var randomizer = new UniformRandomizer();
         final var theta = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
 
@@ -2021,7 +2021,7 @@ class QuaternionTest {
     }
 
     @Test
-    void testInverse() throws AlgebraException {
+    void inverse_whenValid_returnsInverseQuaternion() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
         final var theta = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
 
@@ -2091,7 +2091,7 @@ class QuaternionTest {
     }
 
     @Test
-    void testInverseRotation() throws AlgebraException {
+    void inverseRotation_whenValid_returnsInverseRotation() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
         final var theta = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
 
@@ -2158,7 +2158,7 @@ class QuaternionTest {
     }
 
     @Test
-    void testCombine() throws AlgebraException {
+    void combine_whenValid_returnsComposedRotation() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
         final var roll1 = Math.toRadians(randomizer.nextDouble(2.0 * MIN_ANGLE_DEGREES, 2.0 * MAX_ANGLE_DEGREES));
         final var pitch1 = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
@@ -2194,7 +2194,7 @@ class QuaternionTest {
     }
 
     @Test
-    void testFromRotation() throws AlgebraException, RotationException {
+    void fromRotation_whenValid_setsEquivalentRotation() throws AlgebraException, RotationException {
         final var randomizer = new UniformRandomizer();
         final var theta = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
 
@@ -2249,7 +2249,7 @@ class QuaternionTest {
     }
 
     @Test
-    void testToQuaternion() throws AlgebraException {
+    void toQuaternion_whenValid_returnsEquivalentQuaternion() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
         final var theta = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
 
@@ -2277,7 +2277,7 @@ class QuaternionTest {
     }
 
     @Test
-    void testNormalize() throws AlgebraException, RotationException {
+    void normalize_whenNotNormalized_normalizesValues() throws AlgebraException, RotationException {
         final var randomizer = new UniformRandomizer();
         final var theta = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
 
@@ -2372,7 +2372,7 @@ class QuaternionTest {
     }
 
     @Test
-    void testSlerp() throws RotationException {
+    void slerp_whenValid_returnsInterpolatedQuaternion() throws RotationException {
         final var randomizer = new UniformRandomizer();
         final var roll1 = Math.toRadians(randomizer.nextDouble(2.0 * MIN_ANGLE_DEGREES, 2.0 * MAX_ANGLE_DEGREES));
         final var pitch1 = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, 2.0 * MAX_ANGLE_DEGREES));
@@ -2450,7 +2450,7 @@ class QuaternionTest {
     }
 
     @Test
-    void testSerializeDeserialize() throws IOException, ClassNotFoundException {
+    void serialize_whenDeserialized_returnsEqualInstance() throws IOException, ClassNotFoundException {
         final var randomizer = new UniformRandomizer();
         final var a = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var b = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);

@@ -29,25 +29,33 @@ import static org.junit.jupiter.api.Assertions.*;
 class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements PinholeCameraRobustEstimatorListener {
 
     private static final double ABSOLUTE_ERROR = 1e-6;
+
     private static final double LARGE_ABSOLUTE_ERROR = 1e-5;
+
     private static final double VERY_LARGE_ABSOLUTE_ERROR = 1e-3;
 
     private static final double MIN_RANDOM_VALUE = 50.0;
+
     private static final double MAX_RANDOM_VALUE = 100.0;
 
     private static final double MIN_FOCAL_LENGTH = 110.0;
+
     private static final double MAX_FOCAL_LENGTH = 130.0;
 
     private static final double MIN_SKEWNESS = -0.001;
+
     private static final double MAX_SKEWNESS = 0.001;
 
     private static final double MIN_PRINCIPAL_POINT = 90.0;
+
     private static final double MAX_PRINCIPAL_POINT = 100.0;
 
     private static final double MIN_ANGLE_DEGREES = 10.0;
+
     private static final double MAX_ANGLE_DEGREES = 15.0;
 
     private static final int MIN_POINTS = 500;
+
     private static final int MAX_POINTS = 1000;
 
     private static final int PERCENTAGE_OUTLIER = 20;
@@ -59,15 +67,43 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
     private static final double OUTLIER_STD_ERROR = 100.0;
 
     private static final double MIN_SCORE_ERROR = -0.3;
+
     private static final double MAX_SCORE_ERROR = 0.3;
 
     private int estimateStart;
+
     private int estimateEnd;
+
     private int estimateNextIteration;
+
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final PinholeCameraRobustEstimator estimator) {
+        estimateStart++;
+        checkLocked((PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final PinholeCameraRobustEstimator estimator) {
+        estimateEnd++;
+        checkLocked((PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(final PinholeCameraRobustEstimator estimator, final int iteration) {
+        estimateNextIteration++;
+        checkLocked((PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(final PinholeCameraRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        checkLocked((PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(6, PointCorrespondencePinholeCameraRobustEstimator.MIN_NUMBER_OF_POINT_CORRESPONDENCES);
         assertTrue(PointCorrespondencePinholeCameraRobustEstimator.DEFAULT_NORMALIZE_SUBSET_POINT_CORRESPONDENCES);
         assertEquals(RobustEstimatorMethod.PROMEDS,
@@ -79,7 +115,7 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenVariousArguments_createsEstimatorWithExpectedState() {
         // test constructor without arguments
         var estimator = new PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
@@ -1122,7 +1158,7 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
     }
 
     @Test
-    void testGetSetStopThreshold() throws LockedException {
+    void setStopThreshold_whenValid_getStopThresholdReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -1140,7 +1176,7 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
     }
 
     @Test
-    void testGetSetQualityScores() throws LockedException {
+    void setQualityScores_whenValid_getQualityScoresReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -1160,7 +1196,7 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValid_getConfidenceReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -1179,7 +1215,7 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValid_getMaxIterationsReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -1197,7 +1233,7 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
     }
 
     @Test
-    void testIsSetResultRefined() throws LockedException {
+    void setResultRefined_whenValid_isResultRefinedReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -1211,7 +1247,7 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
     }
 
     @Test
-    void testIsSetCovarianceKept() throws LockedException {
+    void setCovarianceKept_whenValid_isCovarianceKeptReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -1225,7 +1261,7 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
     }
 
     @Test
-    void testIsSetFastRefinementUsed() throws LockedException {
+    void setFastRefinementUsed_whenValid_isFastRefinementUsedReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -1239,7 +1275,7 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
     }
 
     @Test
-    void testGetSetPoints() throws LockedException {
+    void setPoints_whenValid_getPointsReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default values
@@ -1272,7 +1308,7 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
     }
 
     @Test
-    void testGetSetListenerAndIsListenerAvailable() throws LockedException {
+    void setListener_whenValid_getListenerReturnsSameValueAndListenerIsAvailable() throws LockedException {
         final var estimator = new PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -1288,7 +1324,8 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
     }
 
     @Test
-    void testIsSetSuggestSkewnessValueEnabled() throws LockedException {
+    void setSuggestSkewnessValueEnabled_whenValid_isSuggestSkewnessValueEnabledReturnsSameValue()
+            throws LockedException {
         final var estimator = new PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -1304,7 +1341,7 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
     }
 
     @Test
-    void testGetSetSuggestedSkewnessValue() throws LockedException {
+    void setSuggestedSkewnessValue_whenValid_getSuggestedSkewnessValueReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -1319,7 +1356,8 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
     }
 
     @Test
-    void testIsSetSuggestedHorizontalFocalLengthEnabled() throws LockedException {
+    void setSuggestHorizontalFocalLengthEnabled_whenValid_isSuggestHorizontalFocalLengthEnabledReturnsSameValue()
+            throws LockedException {
         final var estimator = new PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -1336,7 +1374,8 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
     }
 
     @Test
-    void testGetSetSuggestedHorizontalFocalLengthValue() throws LockedException {
+    void setSuggestedHorizontalFocalLengthValue_whenValid_getSuggestedHorizontalFocalLengthValueReturnsSameValue()
+            throws LockedException {
         final var estimator = new PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -1350,7 +1389,8 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
     }
 
     @Test
-    void testIsSetSuggestVerticalFocalLengthEnabled() throws LockedException {
+    void setSuggestVerticalFocalLengthEnabled_whenValid_isSuggestVerticalFocalLengthEnabledReturnsSameValue()
+            throws LockedException {
         final var estimator = new PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -1367,7 +1407,8 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
     }
 
     @Test
-    void testGetSetSuggestedVerticalFocalLengthValue() throws LockedException {
+    void setSuggestedVerticalFocalLengthValue_whenValid_getSuggestedVerticalFocalLengthValueReturnsSameValue()
+            throws LockedException {
         final var estimator = new PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -1380,7 +1421,7 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
     }
 
     @Test
-    void testIsSetSuggestAspectRatioEnabled() throws LockedException {
+    void setSuggestAspectRatioEnabled_whenValid_isSuggestAspectRatioEnabledReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -1396,7 +1437,7 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
     }
 
     @Test
-    void testGetSetSuggestedAspectRatioValue() throws LockedException {
+    void setSuggestedAspectRatioValue_whenValid_getSuggestedAspectRatioValueReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -1411,7 +1452,8 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
     }
 
     @Test
-    void testIsSetSuggestPrincipalPointEnabled() throws LockedException {
+    void setSuggestPrincipalPointEnabled_whenValid_isSuggestPrincipalPointEnabledReturnsSameValue()
+            throws LockedException {
         final var estimator = new PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -1428,7 +1470,8 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
     }
 
     @Test
-    void testGetSetSuggestedPrincipalPointValue() throws LockedException {
+    void setSuggestedPrincipalPointValue_whenValid_getSuggestedPrincipalPointValueReturnsSameValue()
+            throws LockedException {
         final var estimator = new PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -1443,7 +1486,7 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
     }
 
     @Test
-    void testIsSetSuggestRotationEnabled() throws LockedException {
+    void setSuggestRotationEnabled_whenValid_isSuggestRotationEnabledReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -1459,7 +1502,7 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
     }
 
     @Test
-    void testGetSetSuggestedRotationValue() throws LockedException {
+    void setSuggestedRotationValue_whenValid_getSuggestedRotationValueReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -1474,7 +1517,7 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
     }
 
     @Test
-    void testIsSetSuggestCenterEnabled() throws LockedException {
+    void setSuggestCenterEnabled_whenValid_isSuggestCenterEnabledReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -1491,7 +1534,7 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
     }
 
     @Test
-    void testGetSetSuggestedCenterValue() throws LockedException {
+    void setSuggestedCenterValue_whenValid_getSuggestedCenterValueReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -1506,7 +1549,7 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValid_getProgressDeltaReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -1524,7 +1567,8 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
     }
 
     @Test
-    void testIsNormalizeSubsetPointCorrespondences() throws LockedException {
+    void setNormalizeSubsetPointCorrespondences_whenNotSupported_isNormalizeSubsetPointCorrespondencesReturnsFalse()
+            throws LockedException {
         final var estimator = new PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -1538,7 +1582,7 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
     }
 
     @Test
-    void testGetSetIntrinsic() throws LockedException {
+    void setIntrinsic_whenValid_getIntrinsicReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -1555,7 +1599,7 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
     }
 
     @Test
-    void testIsReady() throws LockedException {
+    void isReady_whenPointsAndIntrinsicSet_returnsTrue() throws LockedException {
         final var estimator = new PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default values
@@ -1604,7 +1648,7 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
     }
 
     @Test
-    void testIsSetPlanarConfigurationAllowed() throws LockedException {
+    void setPlanarConfigurationAllowed_whenValid_isPlanarConfigurationAllowedReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default values
@@ -1621,7 +1665,7 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
     }
 
     @Test
-    void testIsSetNullspaceDimension2Allowed() throws LockedException {
+    void setNullspaceDimension2Allowed_whenValid_isNullspaceDimension2AllowedReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default values
@@ -1638,7 +1682,7 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
     }
 
     @Test
-    void testIsSetNullspaceDimension3Allowed() throws LockedException {
+    void setNullspaceDimension3Allowed_whenValid_isNullspaceDimension3AllowedReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default values
@@ -1655,7 +1699,7 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
     }
 
     @Test
-    void testGetSetPlanarThreshold() throws LockedException {
+    void setPlanarThreshold_whenValid_getPlanarThresholdReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -1670,7 +1714,8 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
     }
 
     @Test
-    void testEstimateGeneralNoSuggestion() throws LockedException, NotReadyException, CameraException,
+    void estimate_whenGeneralNoSuggestion_returnsExpectedEstimate()
+            throws LockedException, NotReadyException, CameraException,
             NotAvailableException {
         var numValidCameras = 0;
         var numValidProjections = 0;
@@ -1849,7 +1894,8 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
     }
 
     @Test
-    void testEstimateGeneralNoSuggestionWithRefinement() throws LockedException, NotReadyException, CameraException,
+    void estimate_whenGeneralNoSuggestionWithRefinement_returnsExpectedEstimate()
+            throws LockedException, NotReadyException, CameraException,
             NotAvailableException {
         var numValidCameras = 0;
         var numValidProjections = 0;
@@ -2035,7 +2081,8 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
     }
 
     @Test
-    void testEstimateGeneralNoSuggestionWithFastRefinement() throws LockedException, NotReadyException, CameraException,
+    void estimate_whenGeneralNoSuggestionWithFastRefinement_returnsExpectedEstimate()
+            throws LockedException, NotReadyException, CameraException,
             NotAvailableException {
         var numValidCameras = 0;
         var numValidProjections = 0;
@@ -2214,7 +2261,8 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
     }
 
     @Test
-    void testEstimateGeneralSuggestedRotationEnabled() throws LockedException, NotReadyException, CameraException,
+    void estimate_whenGeneralSuggestedRotationEnabled_returnsExpectedEstimate()
+            throws LockedException, NotReadyException, CameraException,
             NotAvailableException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -2365,7 +2413,8 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
     }
 
     @Test
-    void testEstimateGeneralSuggestedRotationWithRefinement() throws LockedException, NotReadyException,
+    void estimate_whenGeneralSuggestedRotationWithRefinement_returnsExpectedEstimate()
+            throws LockedException, NotReadyException,
             CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -2527,7 +2576,8 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
     }
 
     @Test
-    void testEstimateGeneralSuggestedRotationWithFastRefinement() throws LockedException, NotReadyException,
+    void estimate_whenGeneralSuggestedRotationWithFastRefinement_returnsExpectedEstimate()
+            throws LockedException, NotReadyException,
             CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -2690,7 +2740,8 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
     }
 
     @Test
-    void testEstimateGeneralSuggestedCenterEnabled() throws LockedException, NotReadyException, CameraException,
+    void estimate_whenGeneralSuggestedCenterEnabled_returnsExpectedEstimate()
+            throws LockedException, NotReadyException, CameraException,
             NotAvailableException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -2831,7 +2882,8 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
     }
 
     @Test
-    void testEstimateGeneralSuggestedCenterWithRefinement() throws LockedException, NotReadyException, CameraException,
+    void estimate_whenGeneralSuggestedCenterWithRefinement_returnsExpectedEstimate()
+            throws LockedException, NotReadyException, CameraException,
             NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -2983,7 +3035,8 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
     }
 
     @Test
-    void testEstimateGeneralSuggestedCenterWithFastRefinement() throws LockedException, NotReadyException,
+    void estimate_whenGeneralSuggestedCenterWithFastRefinement_returnsExpectedEstimate()
+            throws LockedException, NotReadyException,
             CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -3137,7 +3190,8 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
     }
 
     @Test
-    void testEstimatePlanarNoSuggestion() throws LockedException, NotReadyException, CameraException,
+    void estimate_whenPlanarNoSuggestion_returnsExpectedEstimate()
+            throws LockedException, NotReadyException, CameraException,
             NotAvailableException {
         var numValidCameras = 0;
         var numValidProjections = 0;
@@ -3352,7 +3406,8 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
     }
 
     @Test
-    void testEstimatePlanarNoSuggestionWithRefinement() throws LockedException, NotReadyException, CameraException,
+    void estimate_whenPlanarNoSuggestionWithRefinement_returnsExpectedEstimate()
+            throws LockedException, NotReadyException, CameraException,
             NotAvailableException {
         var numValidCameras = 0;
         var numValidProjections = 0;
@@ -3572,7 +3627,8 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
     }
 
     @Test
-    void testEstimatePlanarNoSuggestionWithFastRefinement() throws LockedException, NotReadyException, CameraException,
+    void estimate_whenPlanarNoSuggestionWithFastRefinement_returnsExpectedEstimate()
+            throws LockedException, NotReadyException, CameraException,
             NotAvailableException {
         var numValidCameras = 0;
         var numValidProjections = 0;
@@ -3796,7 +3852,8 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
     }
 
     @Test
-    void testEstimatePlanarSuggestedRotationEnabled() throws LockedException, NotReadyException, CameraException,
+    void estimate_whenPlanarSuggestedRotationEnabled_returnsExpectedEstimate()
+            throws LockedException, NotReadyException, CameraException,
             NotAvailableException {
         var numValid = 0;
         for (var t = 0; t < 5 * TIMES; t++) {
@@ -3984,7 +4041,8 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
     }
 
     @Test
-    void testEstimatePlanarSuggestedRotationWithRefinement() throws LockedException, NotReadyException, CameraException,
+    void estimate_whenPlanarSuggestedRotationWithRefinement_returnsExpectedEstimate()
+            throws LockedException, NotReadyException, CameraException,
             NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -4182,7 +4240,8 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
     }
 
     @Test
-    void testEstimatePlanarSuggestedRotationWithFastRefinement() throws LockedException, NotReadyException,
+    void estimate_whenPlanarSuggestedRotationWithFastRefinement_returnsExpectedEstimate()
+            throws LockedException, NotReadyException,
             CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -4382,7 +4441,8 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
     }
 
     @Test
-    void testEstimatePlanarSuggestedCenterEnabled() throws LockedException, NotReadyException, CameraException,
+    void estimate_whenPlanarSuggestedCenterEnabled_returnsExpectedEstimate()
+            throws LockedException, NotReadyException, CameraException,
             NotAvailableException {
         var numValid = 0;
         for (var t = 0; t < 5 * TIMES; t++) {
@@ -4560,7 +4620,8 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
     }
 
     @Test
-    void testEstimatePlanarSuggestedCenterWithRefinement() throws LockedException, NotReadyException, CameraException,
+    void estimate_whenPlanarSuggestedCenterWithRefinement_returnsExpectedEstimate()
+            throws LockedException, NotReadyException, CameraException,
             NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -4749,7 +4810,8 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
     }
 
     @Test
-    void testEstimatePlanarSuggestedCenterWithFastRefinement() throws LockedException, NotReadyException,
+    void estimate_whenPlanarSuggestedCenterWithFastRefinement_returnsExpectedEstimate()
+            throws LockedException, NotReadyException,
             CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -4935,30 +4997,6 @@ class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements 
 
         assertTrue(numCovariances > 0);
         assertTrue(numValid > 0);
-    }
-
-    @Override
-    public void onEstimateStart(final PinholeCameraRobustEstimator estimator) {
-        estimateStart++;
-        checkLocked((PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final PinholeCameraRobustEstimator estimator) {
-        estimateEnd++;
-        checkLocked((PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(final PinholeCameraRobustEstimator estimator, final int iteration) {
-        estimateNextIteration++;
-        checkLocked((PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(final PinholeCameraRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        checkLocked((PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator) estimator);
     }
 
     private void reset() {

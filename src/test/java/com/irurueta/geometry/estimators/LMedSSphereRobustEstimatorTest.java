@@ -52,14 +52,38 @@ class LMedSSphereRobustEstimatorTest implements SphereRobustEstimatorListener {
     private int estimateNextIteration;
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final SphereRobustEstimator estimator) {
+        estimateStart++;
+        checkLocked((LMedSSphereRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final SphereRobustEstimator estimator) {
+        estimateEnd++;
+        checkLocked((LMedSSphereRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(final SphereRobustEstimator estimator, final int iteration) {
+        estimateNextIteration++;
+        checkLocked((LMedSSphereRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(final SphereRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        checkLocked((LMedSSphereRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(1e-3, LMedSSphereRobustEstimator.DEFAULT_STOP_THRESHOLD, 0.0);
         assertEquals(0.0, LMedSSphereRobustEstimator.MIN_STOP_THRESHOLD, 0.0);
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenValidAndInvalidArguments_initializesEstimatorOrThrows() {
         //test constructor without arguments
         var estimator = new LMedSSphereRobustEstimator();
 
@@ -161,7 +185,7 @@ class LMedSSphereRobustEstimatorTest implements SphereRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetThreshold() throws LockedException {
+    void setStopThreshold_whenValidAndInvalid_getStopThresholdReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSSphereRobustEstimator();
 
         // check default value
@@ -178,7 +202,7 @@ class LMedSSphereRobustEstimatorTest implements SphereRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetListener() throws LockedException {
+    void setListener_whenSet_getListenerReturnsSameValue() throws LockedException {
         final var estimator = new LMedSSphereRobustEstimator();
 
         // check default value
@@ -194,7 +218,7 @@ class LMedSSphereRobustEstimatorTest implements SphereRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValidAndInvalid_getProgressDeltaReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSSphereRobustEstimator();
 
         // check default value
@@ -212,7 +236,7 @@ class LMedSSphereRobustEstimatorTest implements SphereRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValidAndInvalid_getConfidenceReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSSphereRobustEstimator();
 
         // check default value
@@ -230,7 +254,7 @@ class LMedSSphereRobustEstimatorTest implements SphereRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValidAndInvalid_getMaxIterationsReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSSphereRobustEstimator();
 
         // check default value
@@ -247,7 +271,7 @@ class LMedSSphereRobustEstimatorTest implements SphereRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetPoints() throws LockedException {
+    void setPoints_whenValidAndInvalid_getPointsReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSSphereRobustEstimator();
 
         // check default value
@@ -276,7 +300,7 @@ class LMedSSphereRobustEstimatorTest implements SphereRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetQualityScores() throws LockedException {
+    void setQualityScores_whenValid_getQualityScoresReturnsSameValue() throws LockedException {
         final var estimator = new LMedSSphereRobustEstimator();
 
         assertNull(estimator.getQualityScores());
@@ -289,7 +313,7 @@ class LMedSSphereRobustEstimatorTest implements SphereRobustEstimatorListener {
     }
 
     @Test
-    void testEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenValidPoints_returnsEstimatedSphere() throws LockedException, NotReadyException, RobustEstimatorException {
 
         final var randomizer = new UniformRandomizer();
         for (var t = 0; t < TIMES; t++) {
@@ -375,30 +399,6 @@ class LMedSSphereRobustEstimatorTest implements SphereRobustEstimatorListener {
             assertEquals(0.0, sphere.getCenter().distanceTo(sphere2.getCenter()), ABSOLUTE_ERROR);
             assertEquals(sphere.getRadius(), sphere2.getRadius(), ABSOLUTE_ERROR);
         }
-    }
-
-    @Override
-    public void onEstimateStart(final SphereRobustEstimator estimator) {
-        estimateStart++;
-        checkLocked((LMedSSphereRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final SphereRobustEstimator estimator) {
-        estimateEnd++;
-        checkLocked((LMedSSphereRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(final SphereRobustEstimator estimator, final int iteration) {
-        estimateNextIteration++;
-        checkLocked((LMedSSphereRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(final SphereRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        checkLocked((LMedSSphereRobustEstimator) estimator);
     }
 
     private void reset() {

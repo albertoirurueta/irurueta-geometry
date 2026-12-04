@@ -53,8 +53,25 @@ class PointCorrespondenceAffineTransformation2DRefinerTest implements RefinerLis
     private int refineStart;
     private int refineEnd;
 
+    @Override
+    public void onRefineStart(final Refiner<AffineTransformation2D> refiner,
+                              final AffineTransformation2D initialEstimation) {
+        refineStart++;
+        checkLocked((PointCorrespondenceAffineTransformation2DRefiner) refiner);
+    }
+
+    @Override
+    public void onRefineEnd(final Refiner<AffineTransformation2D> refiner,
+                            final AffineTransformation2D initialEstimation,
+                            final AffineTransformation2D result,
+                            final boolean errorDecreased) {
+        refineEnd++;
+        checkLocked((PointCorrespondenceAffineTransformation2DRefiner) refiner);
+    }
+
     @Test
-    void testConstructor() throws AlgebraException, LockedException, NotReadyException, RobustEstimatorException {
+    void constructor_whenEachOverloadIsUsed_setsExpectedValues()
+            throws AlgebraException, LockedException, NotReadyException, RobustEstimatorException {
         final var estimator = createRobustEstimator();
         final var transformation = estimator.estimate();
         final var inliersData = estimator.getInliersData();
@@ -106,7 +123,7 @@ class PointCorrespondenceAffineTransformation2DRefinerTest implements RefinerLis
     }
 
     @Test
-    void testGetSetListener() {
+    void setListener_whenValid_getListenerReturnsSameValue() {
         final var refiner = new PointCorrespondenceAffineTransformation2DRefiner();
 
         // check default value
@@ -120,7 +137,8 @@ class PointCorrespondenceAffineTransformation2DRefinerTest implements RefinerLis
     }
 
     @Test
-    void testGetSetRefinementStandardDeviation() throws LockedException {
+    void setRefinementStandardDeviation_whenValid_getRefinementStandardDeviationReturnsSameValue()
+            throws LockedException {
         final var refiner = new PointCorrespondenceAffineTransformation2DRefiner();
 
         // check default value
@@ -136,7 +154,7 @@ class PointCorrespondenceAffineTransformation2DRefinerTest implements RefinerLis
     }
 
     @Test
-    void testGetSetSamples1() throws LockedException {
+    void setSamples1_whenValid_getSamples1ReturnsSameValue() throws LockedException {
         final var refiner = new PointCorrespondenceAffineTransformation2DRefiner();
 
         // check default value
@@ -151,7 +169,7 @@ class PointCorrespondenceAffineTransformation2DRefinerTest implements RefinerLis
     }
 
     @Test
-    void testGetSetSamples2() throws LockedException {
+    void setSamples2_whenValid_getSamples2ReturnsSameValue() throws LockedException {
         final var refiner = new PointCorrespondenceAffineTransformation2DRefiner();
 
         // check default value
@@ -166,7 +184,8 @@ class PointCorrespondenceAffineTransformation2DRefinerTest implements RefinerLis
     }
 
     @Test
-    void testGetSetInliers() throws LockedException, AlgebraException, NotReadyException, RobustEstimatorException {
+    void setInliers_whenValid_getInliersReturnsSameValue()
+            throws LockedException, AlgebraException, NotReadyException, RobustEstimatorException {
         final var estimator = createRobustEstimator();
 
         assertNotNull(estimator.estimate());
@@ -186,7 +205,8 @@ class PointCorrespondenceAffineTransformation2DRefinerTest implements RefinerLis
     }
 
     @Test
-    void testGetSetResiduals() throws LockedException, AlgebraException, NotReadyException, RobustEstimatorException {
+    void setResiduals_whenValid_getResidualsReturnsSameValue()
+            throws LockedException, AlgebraException, NotReadyException, RobustEstimatorException {
         final var estimator = createRobustEstimator();
 
         assertNotNull(estimator.estimate());
@@ -206,7 +226,8 @@ class PointCorrespondenceAffineTransformation2DRefinerTest implements RefinerLis
     }
 
     @Test
-    void testGetSetNumInliers() throws LockedException, AlgebraException, NotReadyException, RobustEstimatorException {
+    void setNumInliers_whenValidAndZero_getNumInliersReturnsSameValueAndZeroThrows()
+            throws LockedException, AlgebraException, NotReadyException, RobustEstimatorException {
         final var estimator = createRobustEstimator();
 
         assertNotNull(estimator.estimate());
@@ -229,7 +250,8 @@ class PointCorrespondenceAffineTransformation2DRefinerTest implements RefinerLis
     }
 
     @Test
-    void testSetInliersData() throws LockedException, AlgebraException, NotReadyException, RobustEstimatorException {
+    void setInliersData_whenValid_getInliersResidualsAndNumInliersReturnSameValues()
+            throws LockedException, AlgebraException, NotReadyException, RobustEstimatorException {
         final var estimator = createRobustEstimator();
 
         assertNotNull(estimator.estimate());
@@ -252,7 +274,7 @@ class PointCorrespondenceAffineTransformation2DRefinerTest implements RefinerLis
     }
 
     @Test
-    void testGetSetInitialEstimation() throws LockedException {
+    void setInitialEstimation_whenValid_getInitialEstimationReturnsSameValue() throws LockedException {
         final var refiner = new PointCorrespondenceAffineTransformation2DRefiner();
 
         // check default value
@@ -267,7 +289,7 @@ class PointCorrespondenceAffineTransformation2DRefinerTest implements RefinerLis
     }
 
     @Test
-    void testIsSetCovarianceKept() throws LockedException {
+    void setCovarianceKept_whenTrue_isCovarianceKeptReturnsTrue() throws LockedException {
         final var refiner = new PointCorrespondenceAffineTransformation2DRefiner();
 
         // check default value
@@ -281,8 +303,8 @@ class PointCorrespondenceAffineTransformation2DRefinerTest implements RefinerLis
     }
 
     @Test
-    void testRefine() throws AlgebraException, LockedException, NotReadyException, RobustEstimatorException,
-            RefinerException {
+    void refine_whenValidInput_bothOverloadsReturnSameResult()
+            throws AlgebraException, LockedException, NotReadyException, RobustEstimatorException, RefinerException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
             final var estimator = createRobustEstimator();
@@ -383,22 +405,6 @@ class PointCorrespondenceAffineTransformation2DRefinerTest implements RefinerLis
         randomizer.fill(translation, -1.0, 1.0);
 
         return new AffineTransformation2D(a, translation);
-    }
-
-    @Override
-    public void onRefineStart(final Refiner<AffineTransformation2D> refiner,
-                              final AffineTransformation2D initialEstimation) {
-        refineStart++;
-        checkLocked((PointCorrespondenceAffineTransformation2DRefiner) refiner);
-    }
-
-    @Override
-    public void onRefineEnd(final Refiner<AffineTransformation2D> refiner,
-                            final AffineTransformation2D initialEstimation,
-                            final AffineTransformation2D result,
-                            final boolean errorDecreased) {
-        refineEnd++;
-        checkLocked((PointCorrespondenceAffineTransformation2DRefiner) refiner);
     }
 
     private void reset() {

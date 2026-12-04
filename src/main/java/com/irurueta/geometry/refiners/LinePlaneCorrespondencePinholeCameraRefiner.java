@@ -106,35 +106,6 @@ public abstract class LinePlaneCorrespondencePinholeCameraRefiner extends Pinhol
     }
 
     /**
-     * Computes total line back-projection residual for provided camera.
-     * This method computes the sum of the squared residuals for all inlier
-     * back-projected lines.
-     *
-     * @param pinholeCamera camera to compute residual for.
-     * @return total back-projection residual.
-     */
-    private double backprojectionResidual(final PinholeCamera pinholeCamera) {
-        pinholeCamera.normalize();
-
-        // back-projection inlier lines into test plane
-        final var nSamples = inliers.length();
-        var residual = 0.0;
-        for (int i = 0; i < nSamples; i++) {
-            if (inliers.get(i)) {
-                final var line = samples2.get(i);
-                final var plane = samples1.get(i);
-
-                line.normalize();
-                plane.normalize();
-
-                residual += Math.pow(singleBackprojectionResidual(pinholeCamera, line, plane), 2.0);
-            }
-        }
-
-        return residual;
-    }
-
-    /**
      * Computes total residual to be used during Levenberg/Marquard covariance
      * estimation.
      *
@@ -155,6 +126,35 @@ public abstract class LinePlaneCorrespondencePinholeCameraRefiner extends Pinhol
         if (hasSuggestions()) {
             residual += suggestionResidual(params, weight);
         }
+        return residual;
+    }
+
+    /**
+     * Computes total line back-projection residual for provided camera.
+     * This method computes the sum of the squared residuals for all inlier
+     * back-projected lines.
+     *
+     * @param pinholeCamera camera to compute residual for.
+     * @return total back-projection residual.
+     */
+    private double backprojectionResidual(final PinholeCamera pinholeCamera) {
+        pinholeCamera.normalize();
+
+        // back-projection inlier lines into test plane
+        final var nSamples = inliers.length();
+        var residual = 0.0;
+        for (var i = 0; i < nSamples; i++) {
+            if (inliers.get(i)) {
+                final var line = samples2.get(i);
+                final var plane = samples1.get(i);
+
+                line.normalize();
+                plane.normalize();
+
+                residual += Math.pow(singleBackprojectionResidual(pinholeCamera, line, plane), 2.0);
+            }
+        }
+
         return residual;
     }
 

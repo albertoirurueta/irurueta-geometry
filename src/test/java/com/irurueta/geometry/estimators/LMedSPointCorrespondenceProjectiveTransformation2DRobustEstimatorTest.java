@@ -34,21 +34,21 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class LMedSPointCorrespondenceProjectiveTransformation2DRobustEstimatorTest
         implements ProjectiveTransformation2DRobustEstimatorListener {
-    
+
     private static final double MIN_RANDOM_VALUE = -100.0;
     private static final double MAX_RANDOM_VALUE = 100.0;
-    
+
     private static final double ABSOLUTE_ERROR = 1e-5;
-    
+
     private static final int MIN_POINTS = 500;
     private static final int MAX_POINTS = 1000;
-    
+
     private static final double STOP_THRESHOLD = 1e-6;
-    
+
     private static final double STD_ERROR = 100.0;
 
     private static final int PERCENTAGE_OUTLIER = 20;
-    
+
     private static final int TIMES = 10;
 
     private int estimateStart;
@@ -56,8 +56,34 @@ class LMedSPointCorrespondenceProjectiveTransformation2DRobustEstimatorTest
     private int estimateNextIteration;
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final ProjectiveTransformation2DRobustEstimator estimator) {
+        estimateStart++;
+        checkLocked((LMedSPointCorrespondenceProjectiveTransformation2DRobustEstimator)estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final ProjectiveTransformation2DRobustEstimator estimator) {
+        estimateEnd++;
+        checkLocked((LMedSPointCorrespondenceProjectiveTransformation2DRobustEstimator)estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(
+            final ProjectiveTransformation2DRobustEstimator estimator, final int iteration) {
+        estimateNextIteration++;
+        checkLocked((LMedSPointCorrespondenceProjectiveTransformation2DRobustEstimator)estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(
+            final ProjectiveTransformation2DRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        checkLocked((LMedSPointCorrespondenceProjectiveTransformation2DRobustEstimator)estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(1.0,
                 LMedSPointCorrespondenceProjectiveTransformation2DRobustEstimator.DEFAULT_STOP_THRESHOLD, 0.0);
         assertEquals(0.0,
@@ -65,7 +91,7 @@ class LMedSPointCorrespondenceProjectiveTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenValidAndInvalidArguments_initializesEstimatorOrThrows() {
         // test constructor without arguments
         var estimator = new LMedSPointCorrespondenceProjectiveTransformation2DRobustEstimator();
         
@@ -191,7 +217,7 @@ class LMedSPointCorrespondenceProjectiveTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetStopThreshold() throws LockedException {
+    void setStopThreshold_whenValidAndInvalid_getStopThresholdReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSPointCorrespondenceProjectiveTransformation2DRobustEstimator();
         
         // check default value
@@ -207,9 +233,9 @@ class LMedSPointCorrespondenceProjectiveTransformation2DRobustEstimatorTest
         // Force IllegalArgumentException
         assertThrows(IllegalArgumentException.class, () -> estimator.setStopThreshold(0.0));
     }
-    
+
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValidAndInvalid_getConfidenceReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSPointCorrespondenceProjectiveTransformation2DRobustEstimator();
 
         // check default value
@@ -226,9 +252,9 @@ class LMedSPointCorrespondenceProjectiveTransformation2DRobustEstimatorTest
         assertThrows(IllegalArgumentException.class, () -> estimator.setConfidence(-1.0));
         assertThrows(IllegalArgumentException.class, () -> estimator.setConfidence(2.0));
     }
-    
+
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValidAndInvalid_getMaxIterationsReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSPointCorrespondenceProjectiveTransformation2DRobustEstimator();
 
         // check default value
@@ -244,9 +270,9 @@ class LMedSPointCorrespondenceProjectiveTransformation2DRobustEstimatorTest
         // Force IllegalArgumentException
         assertThrows(IllegalArgumentException.class, () -> estimator.setMaxIterations(0));
     }
-    
+
     @Test
-    void testGetSetPointsAndIsReady() throws LockedException {
+    void setPoints_whenValidAndInvalid_updatesPointsAndReadinessOrThrows() throws LockedException {
         final var estimator = new LMedSPointCorrespondenceProjectiveTransformation2DRobustEstimator();
         
         // check default values
@@ -276,9 +302,9 @@ class LMedSPointCorrespondenceProjectiveTransformation2DRobustEstimatorTest
         // different sizes
         assertThrows(IllegalArgumentException.class, () -> estimator.setPoints(pointsEmpty, pointsEmpty));
     }
-    
+
     @Test
-    void testGetSetListenerAndIsListenerAvailable() throws LockedException {
+    void setListener_whenSet_getListenerReturnsSameValueAndListenerAvailable() throws LockedException {
         final var estimator = new LMedSPointCorrespondenceProjectiveTransformation2DRobustEstimator();
 
         // check default value
@@ -292,9 +318,9 @@ class LMedSPointCorrespondenceProjectiveTransformation2DRobustEstimatorTest
         assertSame(this, estimator.getListener());
         assertTrue(estimator.isListenerAvailable());
     } 
-    
+
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValidAndInvalid_getProgressDeltaReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSPointCorrespondenceProjectiveTransformation2DRobustEstimator();
 
         // check default value
@@ -311,9 +337,9 @@ class LMedSPointCorrespondenceProjectiveTransformation2DRobustEstimatorTest
         assertThrows(IllegalArgumentException.class, () -> estimator.setProgressDelta(-1.0f));
         assertThrows(IllegalArgumentException.class, () -> estimator.setProgressDelta(2.0f));
     }
-    
+
     @Test
-    void testGetSetQualityScores() throws LockedException {
+    void setQualityScores_whenValid_getQualityScoresReturnsSameValue() throws LockedException {
         final var estimator = new LMedSPointCorrespondenceProjectiveTransformation2DRobustEstimator();
 
         assertNull(estimator.getQualityScores());
@@ -324,9 +350,9 @@ class LMedSPointCorrespondenceProjectiveTransformation2DRobustEstimatorTest
         // check correctness
         assertNull(estimator.getQualityScores());
     }
-    
+
     @Test
-    void testIsSetResultRefined() throws LockedException {
+    void setResultRefined_whenToggled_isResultRefinedReturnsSameValue() throws LockedException {
         final var estimator = new LMedSPointCorrespondenceProjectiveTransformation2DRobustEstimator();
 
         assertTrue(estimator.isResultRefined());
@@ -337,9 +363,9 @@ class LMedSPointCorrespondenceProjectiveTransformation2DRobustEstimatorTest
         // check correctness
         assertFalse(estimator.isResultRefined());
     }    
-    
+
     @Test
-    void testIsSetCovarianceKept() throws LockedException {
+    void setCovarianceKept_whenToggled_isCovarianceKeptReturnsSameValue() throws LockedException {
         final var estimator = new LMedSPointCorrespondenceProjectiveTransformation2DRobustEstimator();
         
         assertFalse(estimator.isCovarianceKept());
@@ -352,7 +378,7 @@ class LMedSPointCorrespondenceProjectiveTransformation2DRobustEstimatorTest
     }        
 
     @Test
-    void testEstimateWithoutRefinement() throws WrongSizeException, DecomposerException, LockedException,
+    void estimate_whenResultNotRefined_returnsEstimatedTransformation() throws WrongSizeException, DecomposerException, LockedException,
             NotReadyException, RobustEstimatorException {
         for (var t = 0; t < TIMES; t++) {
             // create an affine transformation
@@ -435,7 +461,7 @@ class LMedSPointCorrespondenceProjectiveTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testEstimateWithRefinement() throws WrongSizeException, DecomposerException, LockedException,
+    void estimate_whenResultRefined_returnsEstimatedTransformation() throws WrongSizeException, DecomposerException, LockedException,
             NotReadyException, RobustEstimatorException {
         for (var t = 0; t < TIMES; t++) {
             // create an affine transformation
@@ -526,32 +552,6 @@ class LMedSPointCorrespondenceProjectiveTransformation2DRobustEstimatorTest
                 assertEquals(0.0, p1.distanceTo(p2), ABSOLUTE_ERROR);
             }
         }
-    }
-
-    @Override
-    public void onEstimateStart(final ProjectiveTransformation2DRobustEstimator estimator) {
-        estimateStart++;
-        checkLocked((LMedSPointCorrespondenceProjectiveTransformation2DRobustEstimator)estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final ProjectiveTransformation2DRobustEstimator estimator) {
-        estimateEnd++;
-        checkLocked((LMedSPointCorrespondenceProjectiveTransformation2DRobustEstimator)estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(
-            final ProjectiveTransformation2DRobustEstimator estimator, final int iteration) {
-        estimateNextIteration++;
-        checkLocked((LMedSPointCorrespondenceProjectiveTransformation2DRobustEstimator)estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(
-            final ProjectiveTransformation2DRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        checkLocked((LMedSPointCorrespondenceProjectiveTransformation2DRobustEstimator)estimator);
     }
 
     private void reset() {

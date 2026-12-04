@@ -61,14 +61,40 @@ class LMedSEuclideanTransformation2DRobustEstimatorTest implements EuclideanTran
     private int estimateNextIteration;
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final EuclideanTransformation2DRobustEstimator estimator) {
+        estimateStart++;
+        checkLocked((LMedSEuclideanTransformation2DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final EuclideanTransformation2DRobustEstimator estimator) {
+        estimateEnd++;
+        checkLocked((LMedSEuclideanTransformation2DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(
+            final EuclideanTransformation2DRobustEstimator estimator, final int iteration) {
+        estimateNextIteration++;
+        checkLocked((LMedSEuclideanTransformation2DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(
+            final EuclideanTransformation2DRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        checkLocked((LMedSEuclideanTransformation2DRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(1.0, LMedSEuclideanTransformation2DRobustEstimator.DEFAULT_STOP_THRESHOLD, 0.0);
         assertEquals(0.0, LMedSEuclideanTransformation2DRobustEstimator.MIN_STOP_THRESHOLD, 0.0);
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenValidAndInvalidArguments_initializesEstimatorOrThrows() {
         // test constructor without arguments
         var estimator = new LMedSEuclideanTransformation2DRobustEstimator();
 
@@ -328,7 +354,7 @@ class LMedSEuclideanTransformation2DRobustEstimatorTest implements EuclideanTran
     }
 
     @Test
-    void testGetSetStopThreshold() throws LockedException {
+    void setStopThreshold_whenValidAndInvalid_getStopThresholdReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSEuclideanTransformation2DRobustEstimator();
 
         // check default value
@@ -346,7 +372,7 @@ class LMedSEuclideanTransformation2DRobustEstimatorTest implements EuclideanTran
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValidAndInvalid_getConfidenceReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSEuclideanTransformation2DRobustEstimator();
 
         // check default value
@@ -365,7 +391,7 @@ class LMedSEuclideanTransformation2DRobustEstimatorTest implements EuclideanTran
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValidAndInvalid_getMaxIterationsReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSEuclideanTransformation2DRobustEstimator();
 
         // check default value
@@ -383,7 +409,7 @@ class LMedSEuclideanTransformation2DRobustEstimatorTest implements EuclideanTran
     }
 
     @Test
-    void testGetSetPointsAndIsReady() throws LockedException {
+    void setPoints_whenValidAndInvalid_updatesPointsAndReadinessOrThrows() throws LockedException {
         final var estimator = new LMedSEuclideanTransformation2DRobustEstimator();
 
         // check default values
@@ -415,7 +441,7 @@ class LMedSEuclideanTransformation2DRobustEstimatorTest implements EuclideanTran
     }
 
     @Test
-    void testGetSetListenerAndIsListenerAvailable() throws LockedException {
+    void setListener_whenSet_getListenerReturnsSameValueAndListenerAvailable() throws LockedException {
         final var estimator = new LMedSEuclideanTransformation2DRobustEstimator();
 
         // check default value
@@ -431,7 +457,7 @@ class LMedSEuclideanTransformation2DRobustEstimatorTest implements EuclideanTran
     }
 
     @Test
-    void testIsSetWeakMinimumPointsAllowed() throws LockedException {
+    void setWeakMinimumSizeAllowed_whenToggled_isWeakMinimumSizeAllowedReturnsSameValue() throws LockedException {
         final var estimator = new LMedSEuclideanTransformation2DRobustEstimator();
 
         // check default value
@@ -447,7 +473,7 @@ class LMedSEuclideanTransformation2DRobustEstimatorTest implements EuclideanTran
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValidAndInvalid_getProgressDeltaReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSEuclideanTransformation2DRobustEstimator();
 
         // check default value
@@ -466,7 +492,7 @@ class LMedSEuclideanTransformation2DRobustEstimatorTest implements EuclideanTran
     }
 
     @Test
-    void testGetSetQualityScores() throws LockedException {
+    void setQualityScores_whenValid_getQualityScoresReturnsSameValue() throws LockedException {
         final var estimator = new LMedSEuclideanTransformation2DRobustEstimator();
 
         assertNull(estimator.getQualityScores());
@@ -479,7 +505,7 @@ class LMedSEuclideanTransformation2DRobustEstimatorTest implements EuclideanTran
     }
 
     @Test
-    void testIsSetResultRefined() throws LockedException {
+    void setResultRefined_whenToggled_isResultRefinedReturnsSameValue() throws LockedException {
         final var estimator = new LMedSEuclideanTransformation2DRobustEstimator();
 
         assertTrue(estimator.isResultRefined());
@@ -492,7 +518,7 @@ class LMedSEuclideanTransformation2DRobustEstimatorTest implements EuclideanTran
     }
 
     @Test
-    void testIsSetCovarianceKept() throws LockedException {
+    void setCovarianceKept_whenToggled_isCovarianceKeptReturnsSameValue() throws LockedException {
         final var estimator = new LMedSEuclideanTransformation2DRobustEstimator();
 
         assertFalse(estimator.isCovarianceKept());
@@ -505,7 +531,7 @@ class LMedSEuclideanTransformation2DRobustEstimatorTest implements EuclideanTran
     }
 
     @Test
-    void testEstimateWithoutRefinement() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenResultNotRefined_returnsEstimatedTransformation() throws LockedException, NotReadyException, RobustEstimatorException {
         for (var t = 0; t < TIMES; t++) {
             // create an euclidean transformation
             final var randomizer = new UniformRandomizer();
@@ -590,7 +616,7 @@ class LMedSEuclideanTransformation2DRobustEstimatorTest implements EuclideanTran
     }
 
     @Test
-    void testEstimateColinearWithoutRefinement() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenColinearPointsAndResultNotRefined_returnsEstimatedTransformation() throws LockedException, NotReadyException, RobustEstimatorException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
             // create an euclidean transformation
@@ -621,7 +647,7 @@ class LMedSEuclideanTransformation2DRobustEstimatorTest implements EuclideanTran
             for (var i = 0; i < nPoints; i++) {
                 final double homX;
                 final double homY;
-                final double homW = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+                final var homW = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
                 if (Math.abs(b) > ABSOLUTE_ERROR) {
                     homX = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
                     homY = -(a * homX + c * homW) / b;
@@ -708,7 +734,7 @@ class LMedSEuclideanTransformation2DRobustEstimatorTest implements EuclideanTran
     }
 
     @Test
-    void testEstimateWithRefinement() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenResultRefined_returnsEstimatedTransformation() throws LockedException, NotReadyException, RobustEstimatorException {
         for (var t = 0; t < TIMES; t++) {
             // create an euclidean transformation
             final var randomizer = new UniformRandomizer();
@@ -804,7 +830,7 @@ class LMedSEuclideanTransformation2DRobustEstimatorTest implements EuclideanTran
     }
 
     @Test
-    void testEstimateColinearWithRefinement() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenColinearPointsAndResultRefined_returnsEstimatedTransformation() throws LockedException, NotReadyException, RobustEstimatorException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
             // create an euclidean transformation
@@ -931,32 +957,6 @@ class LMedSEuclideanTransformation2DRobustEstimatorTest implements EuclideanTran
         }
 
         assertTrue(numValid > 0);
-    }
-
-    @Override
-    public void onEstimateStart(final EuclideanTransformation2DRobustEstimator estimator) {
-        estimateStart++;
-        checkLocked((LMedSEuclideanTransformation2DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final EuclideanTransformation2DRobustEstimator estimator) {
-        estimateEnd++;
-        checkLocked((LMedSEuclideanTransformation2DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(
-            final EuclideanTransformation2DRobustEstimator estimator, final int iteration) {
-        estimateNextIteration++;
-        checkLocked((LMedSEuclideanTransformation2DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(
-            final EuclideanTransformation2DRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        checkLocked((LMedSEuclideanTransformation2DRobustEstimator) estimator);
     }
 
     private void reset() {

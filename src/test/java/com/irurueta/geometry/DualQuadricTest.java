@@ -38,7 +38,7 @@ class DualQuadricTest {
     private static final int TIMES = 10;
 
     @Test
-    void testConstants() {
+    void constants_whenChecked_haveExpectedValues() {
         assertEquals(4, BaseQuadric.BASEQUADRIC_MATRIX_ROW_SIZE);
         assertEquals(4, BaseQuadric.BASEQUADRIC_MATRIX_COLUMN_SIZE);
         assertEquals(10, BaseQuadric.N_PARAMS);
@@ -48,7 +48,7 @@ class DualQuadricTest {
     }
 
     @Test
-    void testConstructor() throws WrongSizeException, IllegalArgumentException, NonSymmetricMatrixException,
+    void constructor_whenAllOverloads_setsExpectedValues() throws WrongSizeException, IllegalArgumentException, NonSymmetricMatrixException,
             DecomposerException, CoincidentPlanesException {
 
         final var randomizer = new UniformRandomizer();
@@ -92,7 +92,7 @@ class DualQuadricTest {
         assertFalse(dualQuadric.isNormalized());
 
         // Constructor using matrix
-        Matrix m = new Matrix(DUAL_QUADRIC_ROWS, DUAL_QUADRIC_COLS);
+        var m = new Matrix(DUAL_QUADRIC_ROWS, DUAL_QUADRIC_COLS);
         a = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         b = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         c = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -507,7 +507,7 @@ class DualQuadricTest {
     }
 
     @Test
-    void testGettersAndSetters() throws WrongSizeException, IllegalArgumentException, NonSymmetricMatrixException {
+    void setParameters_whenValidCoefficients_coefficientGettersReturnSameValues() throws WrongSizeException, IllegalArgumentException, NonSymmetricMatrixException {
 
         final var randomizer = new UniformRandomizer();
 
@@ -606,7 +606,7 @@ class DualQuadricTest {
     }
 
     @Test
-    void testAsMatrix() throws WrongSizeException, IllegalArgumentException, NonSymmetricMatrixException {
+    void asMatrix_whenValid_returnsExpectedMatrix() throws WrongSizeException, IllegalArgumentException, NonSymmetricMatrixException {
 
         final var randomizer = new UniformRandomizer();
 
@@ -645,7 +645,7 @@ class DualQuadricTest {
     }
 
     @Test
-    void testIsLocus() throws WrongSizeException, DecomposerException, NotReadyException, LockedException,
+    void isLocus_whenPointsOnAndOffShape_returnsExpectedResult() throws WrongSizeException, DecomposerException, NotReadyException, LockedException,
             com.irurueta.algebra.NotAvailableException, RankDeficientMatrixException, IllegalArgumentException,
             NonSymmetricMatrixException {
 
@@ -1072,7 +1072,7 @@ class DualQuadricTest {
     }
 
     @Test
-    void testAngleBetweenPlanes() throws WrongSizeException, IllegalArgumentException, NonSymmetricMatrixException {
+    void angleBetweenPlanes_whenValid_returnsExpectedAngle() throws WrongSizeException, IllegalArgumentException, NonSymmetricMatrixException {
 
         // initial planes
         final var planeMatrix1 = Matrix.createWithUniformRandomValues(HOM_COORDS,
@@ -1122,7 +1122,7 @@ class DualQuadricTest {
     }
 
     @Test
-    void testArePerpendicularPlanes() throws WrongSizeException, DecomposerException, RankDeficientMatrixException,
+    void arePerpendicularPlanes_whenPerpendicularAndNot_returnsExpectedResult() throws WrongSizeException, DecomposerException, RankDeficientMatrixException,
             IllegalArgumentException, NonSymmetricMatrixException {
 
         var numValid = 0;
@@ -1223,7 +1223,7 @@ class DualQuadricTest {
     }
 
     @Test
-    void testGetQuadric() throws WrongSizeException, DecomposerException, RankDeficientMatrixException,
+    void getQuadric_whenValid_returnsEquivalentQuadric() throws WrongSizeException, DecomposerException, RankDeficientMatrixException,
             IllegalArgumentException, NonSymmetricMatrixException, QuadricNotAvailableException {
 
         var transformMatrix = Matrix.createWithUniformRandomValues(HOM_COORDS, HOM_COORDS, MIN_RANDOM_VALUE,
@@ -1265,7 +1265,7 @@ class DualQuadricTest {
     }
 
     @Test
-    void testSetParametersFromPlanes() throws WrongSizeException, DecomposerException, CoincidentPlanesException {
+    void setParametersFromPlanes_whenValidPlanes_setsExpectedParameters() throws WrongSizeException, DecomposerException, CoincidentPlanesException {
         var m = Matrix.createWithUniformRandomValues(9, HOM_COORDS, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
 
         var plane1 = new Plane(m.getElementAt(0, 0), m.getElementAt(0, 1),
@@ -1616,7 +1616,7 @@ class DualQuadricTest {
     }
 
     @Test
-    void testNormalize() throws WrongSizeException, IllegalArgumentException, NonSymmetricMatrixException {
+    void normalize_whenNotNormalized_normalizesValues() throws WrongSizeException, IllegalArgumentException, NonSymmetricMatrixException {
 
         final var t = Matrix.createWithUniformRandomValues(HOM_COORDS, HOM_COORDS, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var transT = t.transposeAndReturnNew();
@@ -1719,7 +1719,7 @@ class DualQuadricTest {
     }
 
     @Test
-    void testCreateCanonicalDualAbsoluteQuadric() throws WrongSizeException {
+    void createCanonicalDualAbsoluteQuadric_whenCalled_returnsCanonicalDualQuadric() throws WrongSizeException {
         final var daq = DualQuadric.createCanonicalDualAbsoluteQuadric();
 
         assertEquals(1.0, daq.getA(), 0.0);
@@ -1739,7 +1739,7 @@ class DualQuadricTest {
     }
 
     @Test
-    void testSerializeDeserialize() throws IOException, ClassNotFoundException {
+    void serialize_whenDeserialized_returnsEqualInstance() throws IOException, ClassNotFoundException {
         final var randomizer = new UniformRandomizer();
 
         var a = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);

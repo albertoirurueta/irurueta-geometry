@@ -26,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class CircleRobustEstimatorTest {
 
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(3, CircleRobustEstimator.MINIMUM_SIZE);
         assertEquals(0.05f, CircleRobustEstimator.DEFAULT_PROGRESS_DELTA, 0.0f);
         assertEquals(0.0f, CircleRobustEstimator.MIN_PROGRESS_DELTA, 0.0f);
@@ -40,7 +40,7 @@ class CircleRobustEstimatorTest {
     }
 
     @Test
-    void testCreate() {
+    void create_whenAnyOverload_returnsExpectedEstimatorOrThrows() {
         // test with robust method
         var estimator = CircleRobustEstimator.create(RobustEstimatorMethod.RANSAC);
         assertInstanceOf(RANSACCircleRobustEstimator.class, estimator);

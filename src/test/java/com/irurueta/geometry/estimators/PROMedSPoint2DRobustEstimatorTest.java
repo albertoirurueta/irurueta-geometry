@@ -32,16 +32,19 @@ import static org.junit.jupiter.api.Assertions.*;
 class PROMedSPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener {
 
     private static final double MIN_RANDOM_VALUE = -100.0;
+
     private static final double MAX_RANDOM_VALUE = 100.0;
 
     private static final double ABSOLUTE_ERROR = 2e-6;
 
     private static final int MIN_LINES = 500;
+
     private static final int MAX_LINES = 1000;
 
     private static final double STOP_THRESHOLD = 1e-6;
 
     private static final double MIN_SCORE_ERROR = -0.3;
+
     private static final double MAX_SCORE_ERROR = 0.3;
 
     private static final double STD_ERROR = 100.0;
@@ -51,12 +54,39 @@ class PROMedSPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListene
     private static final int TIMES = 10;
 
     private int estimateStart;
+
     private int estimateEnd;
+
     private int estimateNextIteration;
+
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final Point2DRobustEstimator estimator) {
+        estimateStart++;
+        checkLocked((PROMedSPoint2DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final Point2DRobustEstimator estimator) {
+        estimateEnd++;
+        checkLocked((PROMedSPoint2DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(final Point2DRobustEstimator estimator, final int iteration) {
+        estimateNextIteration++;
+        checkLocked((PROMedSPoint2DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(final Point2DRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        checkLocked((PROMedSPoint2DRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(2, Point2DRobustEstimator.MINIMUM_SIZE);
         assertEquals(0.05f, Point2DRobustEstimator.DEFAULT_PROGRESS_DELTA, 0.0f);
         assertEquals(0.0f, Point2DRobustEstimator.MIN_PROGRESS_DELTA, 0.0f);
@@ -74,7 +104,7 @@ class PROMedSPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListene
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenVariousArguments_createsEstimatorWithExpectedState() {
         // test constructor without arguments
         var estimator = new PROMedSPoint2DRobustEstimator();
 
@@ -299,7 +329,7 @@ class PROMedSPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListene
     }
 
     @Test
-    void testGetSetThreshold() throws LockedException {
+    void setStopThreshold_whenValid_getStopThresholdReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSPoint2DRobustEstimator();
 
         // check default value
@@ -315,7 +345,7 @@ class PROMedSPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListene
     }
 
     @Test
-    void testGetSetListener() throws LockedException {
+    void setListener_whenValid_getListenerReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSPoint2DRobustEstimator();
 
         // check default value
@@ -331,7 +361,7 @@ class PROMedSPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListene
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValid_getProgressDeltaReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSPoint2DRobustEstimator();
 
         // check default value
@@ -349,7 +379,7 @@ class PROMedSPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListene
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValid_getConfidenceReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSPoint2DRobustEstimator();
 
         // check default value
@@ -367,7 +397,7 @@ class PROMedSPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListene
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValid_getMaxIterationsReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSPoint2DRobustEstimator();
 
         // check default value
@@ -384,8 +414,8 @@ class PROMedSPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListene
     }
 
     @Test
-    void testGetSetLines() throws LockedException {
-        final PROMedSPoint2DRobustEstimator estimator = new PROMedSPoint2DRobustEstimator();
+    void setLines_whenValid_getLinesReturnsSameValue() throws LockedException {
+        final var estimator = new PROMedSPoint2DRobustEstimator();
 
         // check default value
         assertNull(estimator.getListener());
@@ -419,7 +449,7 @@ class PROMedSPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListene
     }
 
     @Test
-    void testGetSetQualityScores() throws LockedException {
+    void setQualityScores_whenValid_getQualityScoresReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSPoint2DRobustEstimator();
 
         assertNull(estimator.getQualityScores());
@@ -436,7 +466,7 @@ class PROMedSPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListene
     }
 
     @Test
-    void testIsSetResultRefined() throws LockedException {
+    void setResultRefined_whenValid_isResultRefinedReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSPoint2DRobustEstimator();
 
         assertTrue(estimator.isResultRefined());
@@ -449,7 +479,7 @@ class PROMedSPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListene
     }
 
     @Test
-    void testGetSetRefinementCoordinatesType() throws LockedException {
+    void setRefinementCoordinatesType_whenValid_getRefinementCoordinatesTypeReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSPoint2DRobustEstimator();
 
         assertEquals(CoordinatesType.INHOMOGENEOUS_COORDINATES, estimator.getRefinementCoordinatesType());
@@ -462,7 +492,7 @@ class PROMedSPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListene
     }
 
     @Test
-    void testIsSetCovarianceKept() throws LockedException {
+    void setCovarianceKept_whenValid_isCovarianceKeptReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSPoint2DRobustEstimator();
 
         assertFalse(estimator.isCovarianceKept());
@@ -475,7 +505,8 @@ class PROMedSPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListene
     }
 
     @Test
-    void testEstimateWithoutRefinement() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenValidDataWithoutRefinement_returnsExpectedEstimate()
+            throws LockedException, NotReadyException, RobustEstimatorException {
 
         final var randomizer = new UniformRandomizer();
 
@@ -561,7 +592,8 @@ class PROMedSPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListene
     }
 
     @Test
-    void testEstimateWithInhomogeneousRefinement() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenValidDataWithInhomogeneousRefinement_returnsExpectedEstimate()
+            throws LockedException, NotReadyException, RobustEstimatorException {
 
         final var randomizer = new UniformRandomizer();
 
@@ -656,7 +688,8 @@ class PROMedSPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListene
     }
 
     @Test
-    void testEstimateWithHomogeneousRefinement() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenValidDataWithHomogeneousRefinement_returnsExpectedEstimate()
+            throws LockedException, NotReadyException, RobustEstimatorException {
 
         final var randomizer = new UniformRandomizer();
 
@@ -689,9 +722,9 @@ class PROMedSPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListene
 
                 if (randomizer.nextInt(0, 100) < PERCENTAGE_OUTLIER) {
                     // line is outlier
-                    final double errorA = errorRandomizer.nextDouble();
-                    final double errorB = errorRandomizer.nextDouble();
-                    final double errorC = errorRandomizer.nextDouble();
+                    final var errorA = errorRandomizer.nextDouble();
+                    final var errorB = errorRandomizer.nextDouble();
+                    final var errorC = errorRandomizer.nextDouble();
                     lineWithError = new Line2D(line.getA() + errorA, line.getB() + errorB,
                             line.getC() + errorC);
 
@@ -748,30 +781,6 @@ class PROMedSPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListene
             // check that both points are equal
             assertEquals(0.0, point.distanceTo(point2), ABSOLUTE_ERROR);
         }
-    }
-
-    @Override
-    public void onEstimateStart(final Point2DRobustEstimator estimator) {
-        estimateStart++;
-        checkLocked((PROMedSPoint2DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final Point2DRobustEstimator estimator) {
-        estimateEnd++;
-        checkLocked((PROMedSPoint2DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(final Point2DRobustEstimator estimator, final int iteration) {
-        estimateNextIteration++;
-        checkLocked((PROMedSPoint2DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(final Point2DRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        checkLocked((PROMedSPoint2DRobustEstimator) estimator);
     }
 
     private void reset() {

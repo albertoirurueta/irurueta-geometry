@@ -34,7 +34,7 @@ class CircleTest {
     private static final double MAX_RANDOM_DEGREES = 180.0;
 
     @Test
-    void testConstants() {
+    void constants_whenChecked_haveExpectedValues() {
         assertEquals(0.0, Circle.MIN_RADIUS, 0.0);
         assertEquals(1e-9, Circle.DEFAULT_THRESHOLD, 0.0);
         assertEquals(0.0, Circle.MIN_THRESHOLD, 0.0);
@@ -42,7 +42,7 @@ class CircleTest {
     }
 
     @Test
-    void testConstructor() throws ColinearPointsException {
+    void constructor_whenAllOverloads_setsExpectedValues() throws ColinearPointsException {
         // Test empty constructor
         var circle = new Circle();
 
@@ -118,7 +118,7 @@ class CircleTest {
     }
 
     @Test
-    void testGetSetCenter() {
+    void setCenter_whenValid_getCenterReturnsSameValue() {
         final var randomizer = new UniformRandomizer();
         final var center = new InhomogeneousPoint2D(randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
                 randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
@@ -137,7 +137,7 @@ class CircleTest {
     }
 
     @Test
-    void testGetSetRadius() {
+    void setRadius_whenValid_getRadiusReturnsSameValue() {
         final var randomizer = new UniformRandomizer();
         final var radius = Math.abs(randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
 
@@ -155,7 +155,7 @@ class CircleTest {
     }
 
     @Test
-    void testSetCenterAndRadius() {
+    void setCenterAndRadius_whenValid_gettersReturnSameValues() {
         // Test constructor with center and radius
         final var randomizer = new UniformRandomizer();
         final var center = new InhomogeneousPoint2D(randomizer.nextDouble(
@@ -183,7 +183,7 @@ class CircleTest {
     }
 
     @Test
-    void testSetParametersFromPoints() throws ColinearPointsException {
+    void setParametersFromPoints_whenValidPoints_setsExpectedParameters() throws ColinearPointsException {
         final var randomizer = new UniformRandomizer();
         final var center = new InhomogeneousPoint2D(randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
                 randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
@@ -231,7 +231,7 @@ class CircleTest {
     }
 
     @Test
-    void testArea() {
+    void getArea_whenValid_returnsExpectedArea() {
         final var randomizer = new UniformRandomizer();
         final var center = new InhomogeneousPoint2D(randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
                 randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
@@ -247,7 +247,7 @@ class CircleTest {
     }
 
     @Test
-    void testPerimeter() {
+    void getPerimeter_whenValid_returnsExpectedPerimeter() {
         final var randomizer = new UniformRandomizer();
         final var center = new InhomogeneousPoint2D(randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
                 randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
@@ -263,7 +263,7 @@ class CircleTest {
     }
 
     @Test
-    void testCurvature() {
+    void getCurvature_whenValid_returnsExpectedCurvature() {
         final var randomizer = new UniformRandomizer();
         final var center = new InhomogeneousPoint2D(randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
                 randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
@@ -276,7 +276,7 @@ class CircleTest {
     }
 
     @Test
-    void testIsInside() {
+    void isInside_whenPointsInsideAndOutside_returnsExpectedResult() {
         final var randomizer = new UniformRandomizer();
         final var center = new InhomogeneousPoint2D(randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
                 randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
@@ -310,7 +310,7 @@ class CircleTest {
     }
 
     @Test
-    void testSignedDistanceDistanceAndIsLocus() {
+    void getSignedDistance_whenPointsAroundShape_distanceAndLocusAreConsistent() {
         final var randomizer = new UniformRandomizer();
         final var center = new InhomogeneousPoint2D(randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
                 randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
@@ -379,7 +379,7 @@ class CircleTest {
     }
 
     @Test
-    void testClosestPointAndIsLocus() throws UndefinedPointException {
+    void getClosestPoint_whenPointsAroundShape_returnsPointOnShape() throws UndefinedPointException {
         final var randomizer = new UniformRandomizer();
         final var center = new InhomogeneousPoint2D(randomizer.nextDouble(
                 MIN_RANDOM_VALUE, MAX_RANDOM_VALUE), randomizer.nextDouble(
@@ -449,7 +449,7 @@ class CircleTest {
     }
 
     @Test
-    void testGetTangentLineAt() throws NotLocusException {
+    void getTangentLineAt_whenPointOnShape_returnsTangentLine() throws NotLocusException {
         final var randomizer = new UniformRandomizer();
         final var center = new HomogeneousPoint2D(randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
                 randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE), 1.0);
@@ -497,7 +497,7 @@ class CircleTest {
     }
 
     @Test
-    void testToConic() throws WrongSizeException {
+    void toConic_whenValid_returnsEquivalentConic() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var center = new HomogeneousPoint2D(randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
                 randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE), 1.0);
@@ -548,7 +548,7 @@ class CircleTest {
     }
 
     @Test
-    void testSetFromConic() {
+    void setFromConic_whenValidConic_setsEquivalentShape() {
         final var randomizer = new UniformRandomizer();
         final var center = new InhomogeneousPoint2D(randomizer.nextDouble(
                 MIN_RANDOM_VALUE, MAX_RANDOM_VALUE), randomizer.nextDouble(
@@ -573,7 +573,7 @@ class CircleTest {
     }
 
     @Test
-    void testSerializeDeserialize() throws IOException, ClassNotFoundException {
+    void serialize_whenDeserialized_returnsEqualInstance() throws IOException, ClassNotFoundException {
         final var randomizer = new UniformRandomizer();
         final var center = new InhomogeneousPoint2D(randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
                 randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));

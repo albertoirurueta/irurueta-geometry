@@ -68,7 +68,7 @@ class EuclideanTransformation3DTest {
     private static final int TIMES = 50;
 
     @Test
-    void testConstructor() throws RotationException, CoincidentPointsException {
+    void constructor_whenAllOverloads_setsExpectedValues() throws RotationException, CoincidentPointsException {
 
         // Test empty constructor
         var transformation = new EuclideanTransformation3D();
@@ -220,7 +220,7 @@ class EuclideanTransformation3DTest {
     }
 
     @Test
-    void testGetSetRotation() throws RotationException {
+    void setRotation_whenValid_getRotationReturnsSameValue() throws RotationException {
         final var transformation = new EuclideanTransformation3D();
 
         final var randomizer = new UniformRandomizer();
@@ -255,7 +255,7 @@ class EuclideanTransformation3DTest {
     }
 
     @Test
-    void testAddRotation() throws RotationException {
+    void addRotation_whenValid_composesRotation() throws RotationException {
         final var transformation = new EuclideanTransformation3D();
 
         final var randomizer = new UniformRandomizer();
@@ -302,7 +302,7 @@ class EuclideanTransformation3DTest {
     }
 
     @Test
-    void testGetSetTranslation() {
+    void setTranslation_whenValid_getTranslationReturnsSameValue() {
         final var transformation = new EuclideanTransformation3D();
 
         final var randomizer = new UniformRandomizer();
@@ -336,7 +336,7 @@ class EuclideanTransformation3DTest {
     }
 
     @Test
-    void testAddTranslation() {
+    void addTranslation_whenArray_addsToCurrentTranslation() {
         final var transformation = new EuclideanTransformation3D();
 
         final var randomizer = new UniformRandomizer();
@@ -384,7 +384,7 @@ class EuclideanTransformation3DTest {
     }
 
     @Test
-    void testGetSetTranslationX() {
+    void setTranslationX_whenValid_getTranslationXReturnsSameValue() {
         final var transformation = new EuclideanTransformation3D();
 
         final var randomizer = new UniformRandomizer();
@@ -401,7 +401,7 @@ class EuclideanTransformation3DTest {
     }
 
     @Test
-    void testGetSetTranslationY() {
+    void setTranslationY_whenValid_getTranslationYReturnsSameValue() {
         final var transformation = new EuclideanTransformation3D();
 
         final var randomizer = new UniformRandomizer();
@@ -418,7 +418,7 @@ class EuclideanTransformation3DTest {
     }
 
     @Test
-    void testGetSetTranslationZ() {
+    void setTranslationZ_whenValid_getTranslationZReturnsSameValue() {
         final var transformation = new EuclideanTransformation3D();
 
         final var randomizer = new UniformRandomizer();
@@ -435,7 +435,7 @@ class EuclideanTransformation3DTest {
     }
 
     @Test
-    void testSetTranslationCoordinates() {
+    void setTranslation_whenCoordinates_getTranslationReturnsSameValues() {
         final var transformation = new EuclideanTransformation3D();
 
         final var randomizer = new UniformRandomizer();
@@ -466,7 +466,7 @@ class EuclideanTransformation3DTest {
     }
 
     @Test
-    void testGetSetTranslationPoint() {
+    void setTranslation_whenPoint_getTranslationPointReturnsSameValue() {
         final var transformation = new EuclideanTransformation3D();
 
         final var randomizer = new UniformRandomizer();
@@ -506,7 +506,7 @@ class EuclideanTransformation3DTest {
     }
 
     @Test
-    void testAddTranslationX() {
+    void addTranslationX_whenValid_addsToCurrentTranslationX() {
         final var transformation = new EuclideanTransformation3D();
 
         final var randomizer = new UniformRandomizer();
@@ -530,7 +530,7 @@ class EuclideanTransformation3DTest {
     }
 
     @Test
-    void testAddTranslationY() {
+    void addTranslationY_whenValid_addsToCurrentTranslationY() {
         final var transformation = new EuclideanTransformation3D();
 
         final var randomizer = new UniformRandomizer();
@@ -554,7 +554,7 @@ class EuclideanTransformation3DTest {
     }
 
     @Test
-    void testAddTranslationZ() {
+    void addTranslationZ_whenValid_addsToCurrentTranslationZ() {
         final var transformation = new EuclideanTransformation3D();
 
         final var randomizer = new UniformRandomizer();
@@ -578,7 +578,7 @@ class EuclideanTransformation3DTest {
     }
 
     @Test
-    void testAddTranslationCoordinates() {
+    void addTranslation_whenCoordinates_addsToCurrentTranslation() {
         final var transformation = new EuclideanTransformation3D();
 
         final var randomizer = new UniformRandomizer();
@@ -607,7 +607,7 @@ class EuclideanTransformation3DTest {
     }
 
     @Test
-    void testAddTranslationPoint() {
+    void addTranslation_whenPoint_addsToCurrentTranslation() {
         final var transformation = new EuclideanTransformation3D();
 
         final var randomizer = new UniformRandomizer();
@@ -637,7 +637,7 @@ class EuclideanTransformation3DTest {
     }
 
     @Test
-    void testAsMatrix() throws WrongSizeException {
+    void asMatrix_whenValid_returnsExpectedMatrix() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var theta = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
         final var rotAxis = new double[Rotation3D.INHOM_COORDS];
@@ -671,7 +671,7 @@ class EuclideanTransformation3DTest {
     }
 
     @Test
-    void testTransformPoint() {
+    void transformPoint_whenValid_returnsTransformedPoint() {
         final var randomizer = new UniformRandomizer();
         final var coords = new double[Point3D.POINT3D_INHOMOGENEOUS_COORDINATES_LENGTH];
         randomizer.fill(coords, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -711,7 +711,7 @@ class EuclideanTransformation3DTest {
     }
 
     @Test
-    void testTransformPoints() {
+    void transformPoints_whenValid_returnsExpectedResult() {
         final var randomizer = new UniformRandomizer();
         final var size = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
 
@@ -763,7 +763,7 @@ class EuclideanTransformation3DTest {
     }
 
     @Test
-    void testTransformAndOverwritePoints() {
+    void transformAndOverwritePoints_whenValid_returnsExpectedResult() {
         final var randomizer = new UniformRandomizer();
         final var size = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
 
@@ -810,7 +810,7 @@ class EuclideanTransformation3DTest {
     }
 
     @Test
-    void testTransformQuadric() throws NonSymmetricMatrixException, AlgebraException {
+    void transform_whenQuadric_returnsExpectedResult() throws NonSymmetricMatrixException, AlgebraException {
 
         final var randomizer = new UniformRandomizer();
 
@@ -897,7 +897,7 @@ class EuclideanTransformation3DTest {
     }
 
     @Test
-    void testTransformQuadricAndPoints() throws AlgebraException, GeometryException {
+    void transform_whenQuadricAndPoints_returnsExpectedResult() throws AlgebraException, GeometryException {
 
         // create Quadric from 9 points
         Quadric quadric = null;
@@ -1012,7 +1012,7 @@ class EuclideanTransformation3DTest {
     }
 
     @Test
-    void testTransformDualQuadric() throws NonSymmetricMatrixException, AlgebraException {
+    void transform_whenDualQuadric_returnsExpectedResult() throws NonSymmetricMatrixException, AlgebraException {
 
         final var randomizer = new UniformRandomizer();
 
@@ -1099,7 +1099,7 @@ class EuclideanTransformation3DTest {
     }
 
     @Test
-    void testTransformDualQuadricAndPlanes() throws AlgebraException, GeometryException {
+    void transform_whenDualQuadricAndPlanes_returnsExpectedResult() throws AlgebraException, GeometryException {
 
         // create dual quadric from 9 planes
         DualQuadric dualQuadric = null;
@@ -1224,7 +1224,7 @@ class EuclideanTransformation3DTest {
     }
 
     @Test
-    void testTransformPlane() throws AlgebraException {
+    void transformPlane_whenValid_returnsTransformedPlane() throws AlgebraException {
 
         final var randomizer = new UniformRandomizer();
         final var params = new double[Plane.PLANE_NUMBER_PARAMS];
@@ -1280,7 +1280,7 @@ class EuclideanTransformation3DTest {
     }
 
     @Test
-    void testTransformPlaneAndPoints() throws AlgebraException, GeometryException {
+    void transform_whenPlaneAndPoints_returnsExpectedResult() throws AlgebraException, GeometryException {
 
         // create plane from 3 points
         var m = Matrix.createWithUniformRandomValues(3, HOM_COORDS, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -1354,7 +1354,7 @@ class EuclideanTransformation3DTest {
     }
 
     @Test
-    void testTransformPlanes() throws AlgebraException {
+    void transformPlanes_whenValid_returnsExpectedResult() throws AlgebraException {
 
         final var randomizer = new UniformRandomizer();
         final var size = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
@@ -1420,7 +1420,7 @@ class EuclideanTransformation3DTest {
     }
 
     @Test
-    void testTransformAndOverwritePlanes() throws AlgebraException {
+    void transformAndOverwritePlanes_whenValid_returnsExpectedResult() throws AlgebraException {
 
         final var randomizer = new UniformRandomizer();
         final var size = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
@@ -1475,7 +1475,7 @@ class EuclideanTransformation3DTest {
     }
 
     @Test
-    void testTransformLine() throws CoincidentPointsException, CoincidentPlanesException, AlgebraException {
+    void transform_whenLine_returnsExpectedResult() throws CoincidentPointsException, CoincidentPlanesException, AlgebraException {
 
         final var randomizer = new UniformRandomizer();
         final var coords = new double[Point3D.POINT3D_INHOMOGENEOUS_COORDINATES_LENGTH];
@@ -1550,7 +1550,7 @@ class EuclideanTransformation3DTest {
     }
 
     @Test
-    void testTransformLines() throws CoincidentPlanesException, CoincidentPointsException, AlgebraException {
+    void transformLines_whenValid_returnsExpectedResult() throws CoincidentPlanesException, CoincidentPointsException, AlgebraException {
 
         final var randomizer = new UniformRandomizer();
         final var size = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
@@ -1629,7 +1629,7 @@ class EuclideanTransformation3DTest {
     }
 
     @Test
-    void testTransformAndOverwriteLines() throws CoincidentPointsException, CoincidentPlanesException,
+    void transformAndOverwriteLines_whenValid_returnsExpectedResult() throws CoincidentPointsException, CoincidentPlanesException,
             AlgebraException {
 
         final var randomizer = new UniformRandomizer();
@@ -1694,7 +1694,7 @@ class EuclideanTransformation3DTest {
     }
 
     @Test
-    void testTransformPolygon() throws NotEnoughVerticesException {
+    void transform_whenPolygon_returnsExpectedResult() throws NotEnoughVerticesException {
 
         final var randomizer = new UniformRandomizer();
         final var size = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
@@ -1763,7 +1763,7 @@ class EuclideanTransformation3DTest {
 
 
     @Test
-    void testTransformTriangle() {
+    void transform_whenTriangle_returnsExpectedResult() {
 
         final var randomizer = new UniformRandomizer();
         final var size = Triangle2D.NUM_VERTICES;
@@ -1832,7 +1832,7 @@ class EuclideanTransformation3DTest {
     }
 
     @Test
-    void testTransformCamera() throws AlgebraException {
+    void transform_whenCamera_returnsExpectedResult() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
 
         // generate random metric 3D point
@@ -1884,7 +1884,7 @@ class EuclideanTransformation3DTest {
     }
 
     @Test
-    void testTransformCameraAndPoints() throws AlgebraException, GeometryException {
+    void transform_whenCameraAndPoints_returnsExpectedResult() throws AlgebraException, GeometryException {
         int numValid = 0;
         for (var t = 0; t < TIMES; t++) {
             final var randomizer = new UniformRandomizer();
@@ -2012,7 +2012,7 @@ class EuclideanTransformation3DTest {
     }
 
     @Test
-    void testToMetric() {
+    void toMetric_whenValid_returnsEquivalentMetricTransformation() {
         final var randomizer = new UniformRandomizer();
         final var theta = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
         final var rotAxis = new double[Rotation3D.INHOM_COORDS];
@@ -2037,7 +2037,7 @@ class EuclideanTransformation3DTest {
     }
 
     @Test
-    void testInverse() throws WrongSizeException {
+    void inverse_whenValid_returnsInverseTransformation() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var theta = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
         final var rotAxis = new double[Rotation3D.INHOM_COORDS];
@@ -2091,7 +2091,7 @@ class EuclideanTransformation3DTest {
     }
 
     @Test
-    void testCombine() throws WrongSizeException, RotationException {
+    void combine_whenValid_returnsComposedTransformation() throws WrongSizeException, RotationException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
             final var randomizer = new UniformRandomizer();
@@ -2240,7 +2240,7 @@ class EuclideanTransformation3DTest {
     }
 
     @Test
-    void testSetTransformationFromPoints() throws CoincidentPointsException {
+    void setTransformationFromPoints_whenValidPoints_setsExpectedTransformation() throws CoincidentPointsException {
         final var randomizer = new UniformRandomizer();
         final var roll = com.irurueta.geometry.Utils.convertToRadians(
                 randomizer.nextDouble(MIN_ANGLE_DEGREES2, MAX_ANGLE_DEGREES2));
@@ -2296,7 +2296,7 @@ class EuclideanTransformation3DTest {
     }
 
     @Test
-    void testSerializeDeserialize() throws IOException, ClassNotFoundException {
+    void serialize_whenDeserialized_returnsEqualInstance() throws IOException, ClassNotFoundException {
         final var randomizer = new UniformRandomizer();
         final var theta = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
         final var rotAxis = new double[Rotation3D.INHOM_COORDS];

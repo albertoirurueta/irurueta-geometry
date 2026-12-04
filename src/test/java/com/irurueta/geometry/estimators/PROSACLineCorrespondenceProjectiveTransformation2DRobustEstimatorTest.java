@@ -55,8 +55,34 @@ class PROSACLineCorrespondenceProjectiveTransformation2DRobustEstimatorTest
     private int estimateNextIteration;
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final ProjectiveTransformation2DRobustEstimator estimator) {
+        estimateStart++;
+        checkLocked((PROSACLineCorrespondenceProjectiveTransformation2DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final ProjectiveTransformation2DRobustEstimator estimator) {
+        estimateEnd++;
+        checkLocked((PROSACLineCorrespondenceProjectiveTransformation2DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(
+            final ProjectiveTransformation2DRobustEstimator estimator, final int iteration) {
+        estimateNextIteration++;
+        checkLocked((PROSACLineCorrespondenceProjectiveTransformation2DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(
+            final ProjectiveTransformation2DRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        checkLocked((PROSACLineCorrespondenceProjectiveTransformation2DRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(4, ProjectiveTransformation2DRobustEstimator.MINIMUM_SIZE);
         assertEquals(0.05f, ProjectiveTransformation2DRobustEstimator.DEFAULT_PROGRESS_DELTA, 0.0f);
         assertEquals(0.0f, ProjectiveTransformation2DRobustEstimator.MIN_PROGRESS_DELTA, 0.0f);
@@ -80,7 +106,7 @@ class PROSACLineCorrespondenceProjectiveTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenValidAndInvalidArguments_initializesStateOrThrowsIllegalArgumentException() {
         // test constructor without arguments
         var estimator = new PROSACLineCorrespondenceProjectiveTransformation2DRobustEstimator();
 
@@ -360,7 +386,7 @@ class PROSACLineCorrespondenceProjectiveTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetThreshold() throws LockedException {
+    void setThreshold_whenValid_getThresholdReturnsSameValue() throws LockedException {
         final var estimator = new PROSACLineCorrespondenceProjectiveTransformation2DRobustEstimator();
 
         // check default value
@@ -378,7 +404,7 @@ class PROSACLineCorrespondenceProjectiveTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetQualityScores() throws LockedException {
+    void setQualityScores_whenValid_getQualityScoresReturnsSameValue() throws LockedException {
         final var estimator = new PROSACLineCorrespondenceProjectiveTransformation2DRobustEstimator();
 
         // check default value
@@ -397,7 +423,7 @@ class PROSACLineCorrespondenceProjectiveTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValid_getConfidenceReturnsSameValue() throws LockedException {
         final var estimator = new PROSACLineCorrespondenceProjectiveTransformation2DRobustEstimator();
 
         // check default value
@@ -416,7 +442,7 @@ class PROSACLineCorrespondenceProjectiveTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValid_getMaxIterationsReturnsSameValue() throws LockedException {
         final var estimator = new PROSACLineCorrespondenceProjectiveTransformation2DRobustEstimator();
 
         // check default value
@@ -434,7 +460,7 @@ class PROSACLineCorrespondenceProjectiveTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetLinesAndIsReady() throws LockedException {
+    void setLines_whenValid_getLinesReturnsSameValueAndIsReadyReflectsState() throws LockedException {
         final var estimator = new PROSACLineCorrespondenceProjectiveTransformation2DRobustEstimator();
 
         // check default values
@@ -472,7 +498,7 @@ class PROSACLineCorrespondenceProjectiveTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetListenerAndIsListenerAvailable() throws LockedException {
+    void setListener_whenValid_getListenerReturnsSameListenerAndIsListenerAvailableReturnsTrue() throws LockedException {
         final var estimator = new PROSACLineCorrespondenceProjectiveTransformation2DRobustEstimator();
 
         // check default value
@@ -488,7 +514,7 @@ class PROSACLineCorrespondenceProjectiveTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValid_getProgressDeltaReturnsSameValue() throws LockedException {
         final var estimator = new PROSACLineCorrespondenceProjectiveTransformation2DRobustEstimator();
 
         // check default value
@@ -507,7 +533,7 @@ class PROSACLineCorrespondenceProjectiveTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testIsSetResultRefined() throws LockedException {
+    void setResultRefined_whenValid_isResultRefinedReturnsSameValue() throws LockedException {
         final var estimator = new PROSACLineCorrespondenceProjectiveTransformation2DRobustEstimator();
 
         assertTrue(estimator.isResultRefined());
@@ -520,7 +546,7 @@ class PROSACLineCorrespondenceProjectiveTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testIsSetCovarianceKept() throws LockedException {
+    void setCovarianceKept_whenValid_isCovarianceKeptReturnsSameValue() throws LockedException {
         final var estimator = new PROSACLineCorrespondenceProjectiveTransformation2DRobustEstimator();
 
         assertFalse(estimator.isCovarianceKept());
@@ -533,7 +559,7 @@ class PROSACLineCorrespondenceProjectiveTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testIsSetComputeAndKeepInliersEnabled() throws LockedException {
+    void setComputeAndKeepInliersEnabled_whenValid_isComputeAndKeepInliersEnabledReturnsSameValue() throws LockedException {
         final var estimator = new PROSACLineCorrespondenceProjectiveTransformation2DRobustEstimator();
 
         assertFalse(estimator.isComputeAndKeepInliersEnabled());
@@ -546,7 +572,7 @@ class PROSACLineCorrespondenceProjectiveTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testIsSetComputeAndKeepResidualsEnabled() throws LockedException {
+    void setComputeAndKeepResidualsEnabled_whenValid_isComputeAndKeepResidualsEnabledReturnsSameValue() throws LockedException {
         final var estimator = new PROSACLineCorrespondenceProjectiveTransformation2DRobustEstimator();
 
         assertFalse(estimator.isComputeAndKeepResidualsEnabled());
@@ -559,7 +585,7 @@ class PROSACLineCorrespondenceProjectiveTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testEstimateWithoutRefinement() throws LockedException, NotReadyException, RobustEstimatorException,
+    void estimate_whenRefinementIsDisabled_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException,
             AlgebraException {
         // create an affine transformation
         Matrix a;
@@ -651,7 +677,7 @@ class PROSACLineCorrespondenceProjectiveTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testEstimateWithRefinement() throws LockedException, NotReadyException, RobustEstimatorException,
+    void estimate_whenRefinementIsEnabled_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException,
             AlgebraException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -772,32 +798,6 @@ class PROSACLineCorrespondenceProjectiveTransformation2DRobustEstimatorTest
         }
 
         assertTrue(numValid > 0);
-    }
-
-    @Override
-    public void onEstimateStart(final ProjectiveTransformation2DRobustEstimator estimator) {
-        estimateStart++;
-        checkLocked((PROSACLineCorrespondenceProjectiveTransformation2DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final ProjectiveTransformation2DRobustEstimator estimator) {
-        estimateEnd++;
-        checkLocked((PROSACLineCorrespondenceProjectiveTransformation2DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(
-            final ProjectiveTransformation2DRobustEstimator estimator, final int iteration) {
-        estimateNextIteration++;
-        checkLocked((PROSACLineCorrespondenceProjectiveTransformation2DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(
-            final ProjectiveTransformation2DRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        checkLocked((PROSACLineCorrespondenceProjectiveTransformation2DRobustEstimator) estimator);
     }
 
     private void reset() {

@@ -184,7 +184,6 @@ public abstract class Line2DRobustEstimator {
         internalSetPoints(points);
     }
 
-
     /**
      * Returns reference to listener to be notified of events such as when
      * estimation starts, ends or its progress significantly changes.
@@ -706,6 +705,20 @@ public abstract class Line2DRobustEstimator {
     public abstract RobustEstimatorMethod getMethod();
 
     /**
+     * Computes the residual between a 2D point and a line.
+     *
+     * @param l     a 2D line.
+     * @param point a 2D point.
+     * @return residual.
+     */
+    protected double residual(final Line2D l, final Point2D point) {
+        l.normalize();
+        point.normalize();
+
+        return Math.abs(l.signedDistance(point));
+    }
+
+    /**
      * Internal method to set list of 2D points to be used to estimate a 2D
      * line.
      * This method does not check whether estimator is locked or not.
@@ -719,20 +732,6 @@ public abstract class Line2DRobustEstimator {
             throw new IllegalArgumentException();
         }
         this.points = points;
-    }
-
-    /**
-     * Computes the residual between a 2D point and a line.
-     *
-     * @param l     a 2D line.
-     * @param point a 2D point.
-     * @return residual.
-     */
-    protected double residual(final Line2D l, final Point2D point) {
-        l.normalize();
-        point.normalize();
-
-        return Math.abs(l.signedDistance(point));
     }
 
     /**

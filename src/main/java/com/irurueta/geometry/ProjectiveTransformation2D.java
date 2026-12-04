@@ -840,6 +840,26 @@ public class ProjectiveTransformation2D extends Transformation2D implements Seri
     }
 
     /**
+     * Sets x, y coordinates of translation to be made by this transformation.
+     *
+     * @param translationX translation x coordinate to be set.
+     * @param translationY translation y coordinate to be set.
+     */
+    public void setTranslation(final double translationX, final double translationY) {
+        setTranslationX(translationX);
+        setTranslationY(translationY);
+    }
+
+    /**
+     * Sets x, y coordinates of translation to be made by this transformation.
+     *
+     * @param translation translation to be set.
+     */
+    public void setTranslation(final Point2D translation) {
+        setTranslation(translation.getInhomX(), translation.getInhomY());
+    }
+
+    /**
      * Adds provided translation to current translation on this transformation.
      * Provided translation must be expressed as an array of inhomogeneous
      * coordinates.
@@ -852,6 +872,28 @@ public class ProjectiveTransformation2D extends Transformation2D implements Seri
         final var currentTranslation = getTranslation();
         ArrayUtils.sum(currentTranslation, translation, currentTranslation);
         setTranslation(currentTranslation);
+    }
+
+    /**
+     * Adds provided coordinates to current translation assigned ot this
+     * transformation.
+     *
+     * @param translationX x coordinate to be added to current translation.
+     * @param translationY y coordinate to be added to current translation.
+     */
+    public void addTranslation(final double translationX, final double translationY) {
+        addTranslationX(translationX);
+        addTranslationY(translationY);
+    }
+
+    /**
+     * Adds provided coordinates to current translation assigned to this
+     * transformation.
+     *
+     * @param translation x, y coordinates to be added to current translation.
+     */
+    public void addTranslation(final Point2D translation) {
+        addTranslation(translation.getInhomX(), translation.getInhomY());
     }
 
     /**
@@ -899,26 +941,6 @@ public class ProjectiveTransformation2D extends Transformation2D implements Seri
     }
 
     /**
-     * Sets x, y coordinates of translation to be made by this transformation.
-     *
-     * @param translationX translation x coordinate to be set.
-     * @param translationY translation y coordinate to be set.
-     */
-    public void setTranslation(final double translationX, final double translationY) {
-        setTranslationX(translationX);
-        setTranslationY(translationY);
-    }
-
-    /**
-     * Sets x, y coordinates of translation to be made by this transformation.
-     *
-     * @param translation translation to be set.
-     */
-    public void setTranslation(final Point2D translation) {
-        setTranslation(translation.getInhomX(), translation.getInhomY());
-    }
-
-    /**
      * Gets x, y coordinates of translation to be made by this transformation
      * as a new point.
      *
@@ -958,28 +980,6 @@ public class ProjectiveTransformation2D extends Transformation2D implements Seri
      */
     public void addTranslationY(final double translationY) {
         setTranslationY(getTranslationY() + translationY);
-    }
-
-    /**
-     * Adds provided coordinates to current translation assigned ot this
-     * transformation.
-     *
-     * @param translationX x coordinate to be added to current translation.
-     * @param translationY y coordinate to be added to current translation.
-     */
-    public void addTranslation(final double translationX, final double translationY) {
-        addTranslationX(translationX);
-        addTranslationY(translationY);
-    }
-
-    /**
-     * Adds provided coordinates to current translation assigned to this
-     * transformation.
-     *
-     * @param translation x, y coordinates to be added to current translation.
-     */
-    public void addTranslation(final Point2D translation) {
-        addTranslation(translation.getInhomX(), translation.getInhomY());
     }
 
     /**
@@ -1150,19 +1150,6 @@ public class ProjectiveTransformation2D extends Transformation2D implements Seri
     }
 
     /**
-     * Computes the inverse of this transformation and stores the result in
-     * provided instance.
-     *
-     * @param result Instance where inverse transformation will be stored.
-     * @throws AlgebraException if inverse transform cannot be computed because
-     *                          of numerical instabilities.
-     */
-    protected void inverse(final ProjectiveTransformation2D result) throws AlgebraException {
-        result.t = Utils.inverse(t);
-        result.normalized = false;
-    }
-
-    /**
      * Combines this transformation with provided transformation.
      * The combination is equivalent to multiplying the matrix of this
      * transformation with the matrix of provided transformation.
@@ -1187,30 +1174,6 @@ public class ProjectiveTransformation2D extends Transformation2D implements Seri
         final var result = new ProjectiveTransformation2D();
         combine(transformation, result);
         return result;
-    }
-
-    /**
-     * Combines this transformation with provided input transformation and
-     * stores the result into provided output transformation.
-     * The combination is equivalent to multiplying the matrix of this
-     * transformation with the matrix of provided input transformation.
-     *
-     * @param inputTransformation  transformation to be combined with.
-     * @param outputTransformation transformation where result will be stored.
-     */
-    private void combine(final ProjectiveTransformation2D inputTransformation,
-                         final ProjectiveTransformation2D outputTransformation) {
-        // combination in matrix representation is: T1 * T2
-        normalize();
-        inputTransformation.normalize();
-
-        try {
-            outputTransformation.t = this.t.multiplyAndReturnNew(inputTransformation.t);
-            outputTransformation.normalized = false;
-
-        } catch (final WrongSizeException ignore) {
-            // never happens
-        }
     }
 
     /**
@@ -1679,6 +1642,43 @@ public class ProjectiveTransformation2D extends Transformation2D implements Seri
 
         } catch (final AlgebraException e) {
             throw new CoincidentLinesException(e);
+        }
+    }
+
+    /**
+     * Computes the inverse of this transformation and stores the result in
+     * provided instance.
+     *
+     * @param result Instance where inverse transformation will be stored.
+     * @throws AlgebraException if inverse transform cannot be computed because
+     *                          of numerical instabilities.
+     */
+    protected void inverse(final ProjectiveTransformation2D result) throws AlgebraException {
+        result.t = Utils.inverse(t);
+        result.normalized = false;
+    }
+
+    /**
+     * Combines this transformation with provided input transformation and
+     * stores the result into provided output transformation.
+     * The combination is equivalent to multiplying the matrix of this
+     * transformation with the matrix of provided input transformation.
+     *
+     * @param inputTransformation  transformation to be combined with.
+     * @param outputTransformation transformation where result will be stored.
+     */
+    private void combine(final ProjectiveTransformation2D inputTransformation,
+                         final ProjectiveTransformation2D outputTransformation) {
+        // combination in matrix representation is: T1 * T2
+        normalize();
+        inputTransformation.normalize();
+
+        try {
+            outputTransformation.t = this.t.multiplyAndReturnNew(inputTransformation.t);
+            outputTransformation.normalized = false;
+
+        } catch (final WrongSizeException ignore) {
+            // never happens
         }
     }
 }

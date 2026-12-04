@@ -184,7 +184,6 @@ public abstract class PlaneRobustEstimator {
         internalSetPoints(points);
     }
 
-
     /**
      * Returns reference to listener to be notified of events such as when
      * estimation starts, ends or its progress significantly changes.
@@ -706,6 +705,20 @@ public abstract class PlaneRobustEstimator {
     public abstract RobustEstimatorMethod getMethod();
 
     /**
+     * Computes the residual between a 3D point and a plane.
+     *
+     * @param plane a 3D plane.
+     * @param point a 3D point.
+     * @return residual.
+     */
+    protected double residual(final Plane plane, final Point3D point) {
+        plane.normalize();
+        point.normalize();
+
+        return Math.abs(plane.signedDistance(point));
+    }
+
+    /**
      * Internal method to set list of 3D points to be used to estimate a 3D
      * plane.
      * This method does not check whether estimator is locked or not.
@@ -719,20 +732,6 @@ public abstract class PlaneRobustEstimator {
             throw new IllegalArgumentException();
         }
         this.points = points;
-    }
-
-    /**
-     * Computes the residual between a 3D point and a plane.
-     *
-     * @param plane a 3D plane.
-     * @param point a 3D point.
-     * @return residual.
-     */
-    protected double residual(final Plane plane, final Point3D point) {
-        plane.normalize();
-        point.normalize();
-
-        return Math.abs(plane.signedDistance(point));
     }
 
     /**

@@ -29,15 +29,19 @@ import static org.junit.jupiter.api.Assertions.*;
 class PROMedSMetricTransformation3DRobustEstimatorTest implements MetricTransformation3DRobustEstimatorListener {
 
     private static final double MIN_RANDOM_VALUE = -100.0;
+
     private static final double MAX_RANDOM_VALUE = 100.0;
 
     private static final double MIN_ANGLE_DEGREES = -90.0;
+
     private static final double MAX_ANGLE_DEGREES = 90.0;
 
     private static final double MIN_TRANSLATION = -100.0;
+
     private static final double MAX_TRANSLATION = 100.0;
 
     private static final double MIN_SCALE = 0.5;
+
     private static final double MAX_SCALE = 2.0;
 
     private static final double THRESHOLD = 1.0;
@@ -47,22 +51,51 @@ class PROMedSMetricTransformation3DRobustEstimatorTest implements MetricTransfor
     private static final double STD_ERROR = 100.0;
 
     private static final double MIN_SCORE_ERROR = -0.3;
+
     private static final double MAX_SCORE_ERROR = 0.3;
 
     private static final int TIMES = 10;
 
     private static final int MIN_POINTS = 500;
+
     private static final int MAX_POINTS = 1000;
 
     private static final int PERCENTAGE_OUTLIER = 20;
 
     private int estimateStart;
+
     private int estimateEnd;
+
     private int estimateNextIteration;
+
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final MetricTransformation3DRobustEstimator estimator) {
+        estimateStart++;
+        checkLocked((PROMedSMetricTransformation3DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final MetricTransformation3DRobustEstimator estimator) {
+        estimateEnd++;
+        checkLocked((PROMedSMetricTransformation3DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(final MetricTransformation3DRobustEstimator estimator, final int iteration) {
+        estimateNextIteration++;
+        checkLocked((PROMedSMetricTransformation3DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(final MetricTransformation3DRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        checkLocked((PROMedSMetricTransformation3DRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(4, MetricTransformation3DRobustEstimator.MINIMUM_SIZE);
         assertEquals(3, MetricTransformation3DRobustEstimator.WEAK_MINIMUM_SIZE);
         assertEquals(0.05f, MetricTransformation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, 0.0f);
@@ -81,7 +114,7 @@ class PROMedSMetricTransformation3DRobustEstimatorTest implements MetricTransfor
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenVariousArguments_createsEstimatorWithExpectedState() {
         // test constructor without arguments
         var estimator = new PROMedSMetricTransformation3DRobustEstimator();
 
@@ -602,7 +635,7 @@ class PROMedSMetricTransformation3DRobustEstimatorTest implements MetricTransfor
     }
 
     @Test
-    void testGetSetStopThreshold() throws LockedException {
+    void setStopThreshold_whenValid_getStopThresholdReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSMetricTransformation3DRobustEstimator();
 
         // check default value
@@ -620,7 +653,7 @@ class PROMedSMetricTransformation3DRobustEstimatorTest implements MetricTransfor
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValid_getConfidenceReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSMetricTransformation3DRobustEstimator();
 
         // check default value
@@ -639,7 +672,7 @@ class PROMedSMetricTransformation3DRobustEstimatorTest implements MetricTransfor
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValid_getMaxIterationsReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSMetricTransformation3DRobustEstimator();
 
         // check default value
@@ -656,7 +689,8 @@ class PROMedSMetricTransformation3DRobustEstimatorTest implements MetricTransfor
     }
 
     @Test
-    void testGetSetPointsAndIsReady() throws LockedException {
+    void setPoints_whenValid_getPointsReturnsSameValueAndEstimatorIsReadyOnlyWithQualityScores()
+            throws LockedException {
         final var estimator = new PROMedSMetricTransformation3DRobustEstimator();
 
         // check default values
@@ -694,7 +728,7 @@ class PROMedSMetricTransformation3DRobustEstimatorTest implements MetricTransfor
     }
 
     @Test
-    void testGetSetListenerAndIsListenerAvailable() throws LockedException {
+    void setListener_whenValid_getListenerReturnsSameValueAndListenerIsAvailable() throws LockedException {
         final var estimator = new PROMedSMetricTransformation3DRobustEstimator();
 
         // check default value
@@ -710,7 +744,7 @@ class PROMedSMetricTransformation3DRobustEstimatorTest implements MetricTransfor
     }
 
     @Test
-    void testIsSetWeakMinimumPointsAllowed() throws LockedException {
+    void setWeakMinimumSizeAllowed_whenValid_isWeakMinimumSizeAllowedReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSMetricTransformation3DRobustEstimator();
 
         // check default value
@@ -726,7 +760,7 @@ class PROMedSMetricTransformation3DRobustEstimatorTest implements MetricTransfor
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValid_getProgressDeltaReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSMetricTransformation3DRobustEstimator();
 
         // check default value
@@ -745,7 +779,7 @@ class PROMedSMetricTransformation3DRobustEstimatorTest implements MetricTransfor
     }
 
     @Test
-    void testIsSetResultRefined() throws LockedException {
+    void setResultRefined_whenValid_isResultRefinedReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSMetricTransformation3DRobustEstimator();
 
         assertTrue(estimator.isResultRefined());
@@ -758,7 +792,7 @@ class PROMedSMetricTransformation3DRobustEstimatorTest implements MetricTransfor
     }
 
     @Test
-    void testIsSetCovarianceKept() throws LockedException {
+    void setCovarianceKept_whenValid_isCovarianceKeptReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSMetricTransformation3DRobustEstimator();
 
         assertFalse(estimator.isCovarianceKept());
@@ -771,7 +805,8 @@ class PROMedSMetricTransformation3DRobustEstimatorTest implements MetricTransfor
     }
 
     @Test
-    void testEstimateWithoutRefinement() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenValidDataWithoutRefinement_returnsExpectedEstimate()
+            throws LockedException, NotReadyException, RobustEstimatorException {
         for (var t = 0; t < TIMES; t++) {
             // create an euclidean transformation
             final var randomizer = new UniformRandomizer();
@@ -875,7 +910,8 @@ class PROMedSMetricTransformation3DRobustEstimatorTest implements MetricTransfor
     }
 
     @Test
-    void testEstimateCoplanarWithoutRefinement() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenCoplanarWithoutRefinement_returnsExpectedEstimate()
+            throws LockedException, NotReadyException, RobustEstimatorException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
             // create an euclidean transformation
@@ -1011,7 +1047,8 @@ class PROMedSMetricTransformation3DRobustEstimatorTest implements MetricTransfor
     }
 
     @Test
-    void testEstimateWithRefinement() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenValidDataWithRefinement_returnsExpectedEstimate()
+            throws LockedException, NotReadyException, RobustEstimatorException {
         for (var t = 0; t < TIMES; t++) {
             // create an euclidean transformation
             final var randomizer = new UniformRandomizer();
@@ -1126,7 +1163,8 @@ class PROMedSMetricTransformation3DRobustEstimatorTest implements MetricTransfor
     }
 
     @Test
-    void testEstimateCoplanarWithRefinement() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenCoplanarWithRefinement_returnsExpectedEstimate()
+            throws LockedException, NotReadyException, RobustEstimatorException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
             // create an euclidean transformation
@@ -1271,30 +1309,6 @@ class PROMedSMetricTransformation3DRobustEstimatorTest implements MetricTransfor
         }
 
         assertTrue(numValid > 0);
-    }
-
-    @Override
-    public void onEstimateStart(final MetricTransformation3DRobustEstimator estimator) {
-        estimateStart++;
-        checkLocked((PROMedSMetricTransformation3DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final MetricTransformation3DRobustEstimator estimator) {
-        estimateEnd++;
-        checkLocked((PROMedSMetricTransformation3DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(final MetricTransformation3DRobustEstimator estimator, final int iteration) {
-        estimateNextIteration++;
-        checkLocked((PROMedSMetricTransformation3DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(final MetricTransformation3DRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        checkLocked((PROMedSMetricTransformation3DRobustEstimator) estimator);
     }
 
     private void reset() {

@@ -51,8 +51,32 @@ class RANSACPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
     private int estimateNextIteration;
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final PlaneRobustEstimator estimator) {
+        estimateStart++;
+        checkLocked((RANSACPlaneRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final PlaneRobustEstimator estimator) {
+        estimateEnd++;
+        checkLocked((RANSACPlaneRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(final PlaneRobustEstimator estimator, final int iteration) {
+        estimateNextIteration++;
+        checkLocked((RANSACPlaneRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(final PlaneRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        checkLocked((RANSACPlaneRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(3, PlaneRobustEstimator.MINIMUM_SIZE);
         assertEquals(0.05f, PlaneRobustEstimator.DEFAULT_PROGRESS_DELTA, 0.0f);
         assertEquals(0.0f, PlaneRobustEstimator.MIN_PROGRESS_DELTA, 0.0f);
@@ -68,7 +92,7 @@ class RANSACPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenValidAndInvalidArguments_initializesStateOrThrowsIllegalArgumentException() {
         // test constructor without arguments
         var estimator = new RANSACPlaneRobustEstimator();
 
@@ -170,7 +194,7 @@ class RANSACPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetThreshold() throws LockedException {
+    void setThreshold_whenValid_getThresholdReturnsSameValue() throws LockedException {
         final var estimator = new RANSACPlaneRobustEstimator();
 
         // check default value
@@ -186,7 +210,7 @@ class RANSACPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetListener() throws LockedException {
+    void setListener_whenValid_getListenerReturnsSameListenerAndIsListenerAvailableReturnsTrue() throws LockedException {
         final var estimator = new RANSACPlaneRobustEstimator();
 
         // check default value
@@ -202,7 +226,7 @@ class RANSACPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValid_getProgressDeltaReturnsSameValue() throws LockedException {
         final var estimator = new RANSACPlaneRobustEstimator();
 
         // check default value
@@ -220,7 +244,7 @@ class RANSACPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValid_getConfidenceReturnsSameValue() throws LockedException {
         final var estimator = new RANSACPlaneRobustEstimator();
 
         // check default value
@@ -238,7 +262,7 @@ class RANSACPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValid_getMaxIterationsReturnsSameValue() throws LockedException {
         final var estimator = new RANSACPlaneRobustEstimator();
 
         // check default value
@@ -255,7 +279,7 @@ class RANSACPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetPoints() throws LockedException {
+    void setPoints_whenValid_getPointsReturnsSameValue() throws LockedException {
         final var estimator = new RANSACPlaneRobustEstimator();
 
         // check default value
@@ -284,7 +308,7 @@ class RANSACPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetQualityScores() throws LockedException {
+    void setQualityScores_whenEstimatorIgnoresQualityScores_getQualityScoresReturnsNull() throws LockedException {
         final var estimator = new RANSACPlaneRobustEstimator();
 
         assertNull(estimator.getQualityScores());
@@ -297,7 +321,7 @@ class RANSACPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
     }
 
     @Test
-    void testEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenInputHasOutliers_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
 
         final var randomizer = new UniformRandomizer();
 
@@ -398,30 +422,6 @@ class RANSACPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
         }
 
         assertTrue(numValid > 0);
-    }
-
-    @Override
-    public void onEstimateStart(final PlaneRobustEstimator estimator) {
-        estimateStart++;
-        checkLocked((RANSACPlaneRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final PlaneRobustEstimator estimator) {
-        estimateEnd++;
-        checkLocked((RANSACPlaneRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(final PlaneRobustEstimator estimator, final int iteration) {
-        estimateNextIteration++;
-        checkLocked((RANSACPlaneRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(final PlaneRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        checkLocked((RANSACPlaneRobustEstimator) estimator);
     }
 
     private void reset() {

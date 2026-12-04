@@ -38,7 +38,7 @@ class Point3DTest {
     private static final int MAX_POINTS = 500;
 
     @Test
-    void testConstants() {
+    void constants_whenChecked_haveExpectedValues() {
         assertEquals(1e-10, Point3D.DEFAULT_COMPARISON_THRESHOLD, 0.0);
         assertEquals(0.0, Point3D.MIN_THRESHOLD, 0.0);
         assertEquals(4, Point3D.POINT3D_HOMOGENEOUS_COORDINATES_LENGTH);
@@ -47,7 +47,7 @@ class Point3DTest {
     }
 
     @Test
-    void testCreate() {
+    void create_whenAllOverloads_returnsExpectedPoint() {
         var point = Point3D.create(CoordinatesType.HOMOGENEOUS_COORDINATES);
         assertEquals(CoordinatesType.HOMOGENEOUS_COORDINATES, point.getType());
         assertEquals(3, point.getDimensions());
@@ -96,7 +96,7 @@ class Point3DTest {
     }
 
     @Test
-    void testGetSetInhomX() {
+    void setInhomX_whenValid_getInhomXReturnsSameValue() {
         // check default values for homogeneous coordinates
         var point = Point3D.create(CoordinatesType.HOMOGENEOUS_COORDINATES);
         assertEquals(CoordinatesType.HOMOGENEOUS_COORDINATES, point.getType());
@@ -133,7 +133,7 @@ class Point3DTest {
     }
 
     @Test
-    void testGetSetInhomY() {
+    void setInhomY_whenValid_getInhomYReturnsSameValue() {
         // check default values for homogeneous coordinates
         var point = Point3D.create(CoordinatesType.HOMOGENEOUS_COORDINATES);
         assertEquals(CoordinatesType.HOMOGENEOUS_COORDINATES, point.getType());
@@ -170,7 +170,7 @@ class Point3DTest {
     }
 
     @Test
-    void testGetSetInhomZ() {
+    void setInhomZ_whenValid_getInhomZReturnsSameValue() {
         // check default values for homogeneous coordinates
         var point = Point3D.create(CoordinatesType.HOMOGENEOUS_COORDINATES);
         assertEquals(CoordinatesType.HOMOGENEOUS_COORDINATES, point.getType());
@@ -207,7 +207,7 @@ class Point3DTest {
     }
 
     @Test
-    void testGetSetInhomogeneousCoordinate() {
+    void setInhomogeneousCoordinate_whenValid_getInhomogeneousCoordinateReturnsSameValue() {
         // check default values
         final var point = Point3D.create();
         assertEquals(0.0, point.getInhomX(), 0.0);
@@ -249,7 +249,7 @@ class Point3DTest {
     }
 
     @Test
-    void testDistanceTo() {
+    void distanceTo_whenValid_returnsExpectedDistance() {
         final var randomizer = new UniformRandomizer();
         final var point1 = Point3D.create();
         final var point2 = Point3D.create();
@@ -278,7 +278,7 @@ class Point3DTest {
     }
 
     @Test
-    void testSqrDistanceTo() {
+    void sqrDistanceTo_whenValid_returnsExpectedDistance() {
         final var randomizer = new UniformRandomizer();
         final var point1 = Point3D.create();
         final var point2 = Point3D.create();
@@ -307,7 +307,7 @@ class Point3DTest {
     }
 
     @Test
-    void testDotProduct() {
+    void dotProduct_whenValid_returnsExpectedResult() {
         final var randomizer = new UniformRandomizer();
         final var point1 = Point3D.create();
         final var point2 = Point3D.create();
@@ -339,7 +339,7 @@ class Point3DTest {
     }
 
     @Test
-    void testIsBetween() {
+    void isBetween_whenPointsBetweenAndNot_returnsExpectedResult() {
         final var randomizer = new UniformRandomizer();
         final var valueBetween = randomizer.nextDouble(0.2, 0.8);
         final var valueOutside = 1.0 + valueBetween;
@@ -390,7 +390,7 @@ class Point3DTest {
     }
 
     @Test
-    void testCentroid() {
+    void centroid_whenValidPoints_returnsExpectedCentroid() {
         final var randomizer = new UniformRandomizer();
         final var numPoints = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
 
@@ -428,7 +428,7 @@ class Point3DTest {
     }
 
     @Test
-    void testSerializeDeserialize() throws IOException, ClassNotFoundException {
+    void serialize_whenDeserialized_returnsEqualInstance() throws IOException, ClassNotFoundException {
         final var randomizer = new UniformRandomizer();
         final var inhomX = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var inhomY = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);

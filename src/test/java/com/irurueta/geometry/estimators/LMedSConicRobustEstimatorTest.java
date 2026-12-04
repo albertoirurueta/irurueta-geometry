@@ -49,13 +49,37 @@ class LMedSConicRobustEstimatorTest implements ConicRobustEstimatorListener {
     private int estimateNextIteration;
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final ConicRobustEstimator estimator) {
+        estimateStart++;
+        checkLocked((LMedSConicRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final ConicRobustEstimator estimator) {
+        estimateEnd++;
+        checkLocked((LMedSConicRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(final ConicRobustEstimator estimator, final int iteration) {
+        estimateNextIteration++;
+        checkLocked((LMedSConicRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(final ConicRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        checkLocked((LMedSConicRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(0.0, LMedSConicRobustEstimator.MIN_STOP_THRESHOLD, 0.0);
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenValidAndInvalidArguments_initializesEstimatorOrThrows() {
         // test constructor without arguments
         var estimator = new LMedSConicRobustEstimator();
 
@@ -157,7 +181,7 @@ class LMedSConicRobustEstimatorTest implements ConicRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetStopThreshold() throws LockedException {
+    void setStopThreshold_whenValidAndInvalid_getStopThresholdReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSConicRobustEstimator();
 
         // check default value
@@ -174,7 +198,7 @@ class LMedSConicRobustEstimatorTest implements ConicRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetListener() throws LockedException {
+    void setListener_whenSet_getListenerReturnsSameValue() throws LockedException {
         final var estimator = new LMedSConicRobustEstimator();
 
         // check default value
@@ -190,7 +214,7 @@ class LMedSConicRobustEstimatorTest implements ConicRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValidAndInvalid_getProgressDeltaReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSConicRobustEstimator();
 
         // check default value
@@ -208,7 +232,7 @@ class LMedSConicRobustEstimatorTest implements ConicRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValidAndInvalid_getConfidenceReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSConicRobustEstimator();
 
         // check default value
@@ -226,7 +250,7 @@ class LMedSConicRobustEstimatorTest implements ConicRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValidAndInvalid_getMaxIterationsReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSConicRobustEstimator();
 
         // check default value
@@ -243,7 +267,7 @@ class LMedSConicRobustEstimatorTest implements ConicRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetPoints() throws LockedException {
+    void setPoints_whenValidAndInvalid_getPointsReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSConicRobustEstimator();
 
         // check default value
@@ -272,7 +296,7 @@ class LMedSConicRobustEstimatorTest implements ConicRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetQualityScores() throws LockedException {
+    void setQualityScores_whenValid_getQualityScoresReturnsSameValue() throws LockedException {
         final var estimator = new LMedSConicRobustEstimator();
 
         assertNull(estimator.getQualityScores());
@@ -285,7 +309,7 @@ class LMedSConicRobustEstimatorTest implements ConicRobustEstimatorListener {
     }
 
     @Test
-    void testEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenValidPoints_returnsEstimatedConic() throws LockedException, NotReadyException, RobustEstimatorException {
 
         final var randomizer = new UniformRandomizer();
 
@@ -357,30 +381,6 @@ class LMedSConicRobustEstimatorTest implements ConicRobustEstimatorListener {
                 assertTrue(conic2.isLocus(p, ABSOLUTE_ERROR));
             }
         }
-    }
-
-    @Override
-    public void onEstimateStart(final ConicRobustEstimator estimator) {
-        estimateStart++;
-        checkLocked((LMedSConicRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final ConicRobustEstimator estimator) {
-        estimateEnd++;
-        checkLocked((LMedSConicRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(final ConicRobustEstimator estimator, final int iteration) {
-        estimateNextIteration++;
-        checkLocked((LMedSConicRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(final ConicRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        checkLocked((LMedSConicRobustEstimator) estimator);
     }
 
     private void reset() {

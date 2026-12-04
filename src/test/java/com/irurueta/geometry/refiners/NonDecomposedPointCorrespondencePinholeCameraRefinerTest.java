@@ -61,8 +61,23 @@ class NonDecomposedPointCorrespondencePinholeCameraRefinerTest implements Refine
     private int refineStart;
     private int refineEnd;
 
+    @Override
+    public void onRefineStart(final Refiner<PinholeCamera> refiner, final PinholeCamera initialEstimation) {
+        refineStart++;
+        checkLocked((NonDecomposedPointCorrespondencePinholeCameraRefiner) refiner);
+    }
+
+    @Override
+    public void onRefineEnd(final Refiner<PinholeCamera> refiner,
+                            final PinholeCamera initialEstimation,
+                            final PinholeCamera result,
+                            final boolean errorDecreased) {
+        refineEnd++;
+        checkLocked((NonDecomposedPointCorrespondencePinholeCameraRefiner) refiner);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenAccessed_haveExpectedValues() {
         assertFalse(PinholeCameraRefiner.DEFAULT_SUGGEST_SKEWNESS_VALUE_ENABLED);
         assertEquals(0.0, PinholeCameraRefiner.DEFAULT_SUGGESTED_SKEWNESS_VALUE, 0.0);
         assertFalse(PinholeCameraRefiner.DEFAULT_SUGGEST_HORIZONTAL_FOCAL_LENGTH_ENABLED);
@@ -77,7 +92,8 @@ class NonDecomposedPointCorrespondencePinholeCameraRefinerTest implements Refine
     }
 
     @Test
-    void testConstructor() throws LockedException, NotReadyException, RobustEstimatorException {
+    void constructor_whenEachOverloadIsUsed_setsExpectedValues()
+            throws LockedException, NotReadyException, RobustEstimatorException {
         final var estimator = createRobustEstimator();
         final var camera = estimator.estimate();
         final var inliersData = estimator.getInliersData();
@@ -203,7 +219,7 @@ class NonDecomposedPointCorrespondencePinholeCameraRefinerTest implements Refine
     }
 
     @Test
-    void testGetSetSuggestionErrorWeight() throws LockedException {
+    void setSuggestionErrorWeight_whenValid_getSuggestionErrorWeightReturnsSameValue() throws LockedException {
         final var refiner = new NonDecomposedPointCorrespondencePinholeCameraRefiner();
 
         // initial value
@@ -221,7 +237,8 @@ class NonDecomposedPointCorrespondencePinholeCameraRefinerTest implements Refine
     }
 
     @Test
-    void testGetSetRefinementStandardDeviation() throws LockedException {
+    void setRefinementStandardDeviation_whenValid_getRefinementStandardDeviationReturnsSameValue()
+            throws LockedException {
         final var refiner = new NonDecomposedPointCorrespondencePinholeCameraRefiner();
 
         // initial value
@@ -238,7 +255,7 @@ class NonDecomposedPointCorrespondencePinholeCameraRefinerTest implements Refine
     }
 
     @Test
-    void testIsSetSuggestSkewnessValueEnabled() throws LockedException {
+    void setSuggestSkewnessValueEnabled_whenTrue_isSuggestSkewnessValueEnabledReturnsTrue() throws LockedException {
         final var refiner = new NonDecomposedPointCorrespondencePinholeCameraRefiner();
 
         // initial value
@@ -252,7 +269,7 @@ class NonDecomposedPointCorrespondencePinholeCameraRefinerTest implements Refine
     }
 
     @Test
-    void testGetSetSuggestedSkewnessValue() throws LockedException {
+    void setSuggestedSkewnessValue_whenValid_getSuggestedSkewnessValueReturnsSameValue() throws LockedException {
         final var refiner = new NonDecomposedPointCorrespondencePinholeCameraRefiner();
 
         // initial value
@@ -269,7 +286,8 @@ class NonDecomposedPointCorrespondencePinholeCameraRefinerTest implements Refine
     }
 
     @Test
-    void testIsSetSuggestHorizontalFocalLengthEnabled() throws LockedException {
+    void setSuggestHorizontalFocalLengthEnabled_whenTrue_isSuggestHorizontalFocalLengthEnabledReturnsTrue()
+            throws LockedException {
         final var refiner = new NonDecomposedPointCorrespondencePinholeCameraRefiner();
 
         // initial value
@@ -283,7 +301,8 @@ class NonDecomposedPointCorrespondencePinholeCameraRefinerTest implements Refine
     }
 
     @Test
-    void testGetSetSuggestedHorizontalFocalLengthValue() throws LockedException {
+    void setSuggestedHorizontalFocalLengthValue_whenValid_getSuggestedHorizontalFocalLengthValueReturnsSameValue()
+            throws LockedException {
         final var refiner = new NonDecomposedPointCorrespondencePinholeCameraRefiner();
 
         // initial value
@@ -299,7 +318,8 @@ class NonDecomposedPointCorrespondencePinholeCameraRefinerTest implements Refine
     }
 
     @Test
-    void testIsSetSuggestVerticalFocalLengthEnabled() throws LockedException {
+    void setSuggestVerticalFocalLengthEnabled_whenTrue_isSuggestVerticalFocalLengthEnabledReturnsTrue()
+            throws LockedException {
         final var refiner = new NonDecomposedPointCorrespondencePinholeCameraRefiner();
 
         // initial value
@@ -313,7 +333,8 @@ class NonDecomposedPointCorrespondencePinholeCameraRefinerTest implements Refine
     }
 
     @Test
-    void testGetSetSuggestedVerticalFocalLengthValue() throws LockedException {
+    void setSuggestedVerticalFocalLengthValue_whenValid_getSuggestedVerticalFocalLengthValueReturnsSameValue()
+            throws LockedException {
         final var refiner = new NonDecomposedPointCorrespondencePinholeCameraRefiner();
 
         // initial value
@@ -329,7 +350,7 @@ class NonDecomposedPointCorrespondencePinholeCameraRefinerTest implements Refine
     }
 
     @Test
-    void testIsSetSuggestAspectRatioEnabled() throws LockedException {
+    void setSuggestAspectRatioEnabled_whenTrue_isSuggestAspectRatioEnabledReturnsTrue() throws LockedException {
         final var refiner = new NonDecomposedPointCorrespondencePinholeCameraRefiner();
 
         // initial value
@@ -343,7 +364,7 @@ class NonDecomposedPointCorrespondencePinholeCameraRefinerTest implements Refine
     }
 
     @Test
-    void testGetSetSuggestedAspectRatioValue() throws LockedException {
+    void setSuggestedAspectRatioValue_whenValid_getSuggestedAspectRatioValueReturnsSameValue() throws LockedException {
         final var refiner = new NonDecomposedPointCorrespondencePinholeCameraRefiner();
 
         // initial value
@@ -359,7 +380,7 @@ class NonDecomposedPointCorrespondencePinholeCameraRefinerTest implements Refine
     }
 
     @Test
-    void testIsSetSuggestPrincipalPointEnabled() throws LockedException {
+    void setSuggestPrincipalPointEnabled_whenTrue_isSuggestPrincipalPointEnabledReturnsTrue() throws LockedException {
         final var refiner = new NonDecomposedPointCorrespondencePinholeCameraRefiner();
 
         // initial value
@@ -373,7 +394,8 @@ class NonDecomposedPointCorrespondencePinholeCameraRefinerTest implements Refine
     }
 
     @Test
-    void testGetSetSuggestedPrincipalPointValue() throws LockedException {
+    void setSuggestedPrincipalPointValue_whenValid_getSuggestedPrincipalPointValueReturnsSameValue()
+            throws LockedException {
         final var refiner = new NonDecomposedPointCorrespondencePinholeCameraRefiner();
 
         // initial value
@@ -388,7 +410,7 @@ class NonDecomposedPointCorrespondencePinholeCameraRefinerTest implements Refine
     }
 
     @Test
-    void testIsSetSuggestRotationEnabled() throws LockedException {
+    void setSuggestRotationEnabled_whenTrue_isSuggestRotationEnabledReturnsTrue() throws LockedException {
         final var refiner = new NonDecomposedPointCorrespondencePinholeCameraRefiner();
 
         // initial value
@@ -402,7 +424,7 @@ class NonDecomposedPointCorrespondencePinholeCameraRefinerTest implements Refine
     }
 
     @Test
-    void testGetSetSuggestedRotationValue() throws LockedException {
+    void setSuggestedRotationValue_whenValid_getSuggestedRotationValueReturnsSameValue() throws LockedException {
         final var refiner = new NonDecomposedPointCorrespondencePinholeCameraRefiner();
 
         // initial value
@@ -417,7 +439,7 @@ class NonDecomposedPointCorrespondencePinholeCameraRefinerTest implements Refine
     }
 
     @Test
-    void testIsSetSuggestCenterEnabled() throws LockedException {
+    void setSuggestCenterEnabled_whenTrue_isSuggestCenterEnabledReturnsTrue() throws LockedException {
         final var refiner = new NonDecomposedPointCorrespondencePinholeCameraRefiner();
 
         // initial value
@@ -431,7 +453,7 @@ class NonDecomposedPointCorrespondencePinholeCameraRefinerTest implements Refine
     }
 
     @Test
-    void testGetSetSuggestedCenterValue() throws LockedException {
+    void setSuggestedCenterValue_whenValid_getSuggestedCenterValueReturnsSameValue() throws LockedException {
         final var refiner = new NonDecomposedPointCorrespondencePinholeCameraRefiner();
 
         // initial value
@@ -446,7 +468,7 @@ class NonDecomposedPointCorrespondencePinholeCameraRefinerTest implements Refine
     }
 
     @Test
-    void testGetSetSamples1() throws LockedException {
+    void setSamples1_whenValid_getSamples1ReturnsSameValue() throws LockedException {
         final var refiner = new NonDecomposedPointCorrespondencePinholeCameraRefiner();
 
         // initial value
@@ -461,7 +483,7 @@ class NonDecomposedPointCorrespondencePinholeCameraRefinerTest implements Refine
     }
 
     @Test
-    void testGetSetSamples2() throws LockedException {
+    void setSamples2_whenValid_getSamples2ReturnsSameValue() throws LockedException {
         final var refiner = new NonDecomposedPointCorrespondencePinholeCameraRefiner();
 
         // initial value
@@ -476,7 +498,8 @@ class NonDecomposedPointCorrespondencePinholeCameraRefinerTest implements Refine
     }
 
     @Test
-    void testGetSetInliers() throws LockedException, NotReadyException, RobustEstimatorException {
+    void setInliers_whenValid_getInliersReturnsSameValue()
+            throws LockedException, NotReadyException, RobustEstimatorException {
         final var estimator = createRobustEstimator();
 
         assertNotNull(estimator.estimate());
@@ -496,7 +519,8 @@ class NonDecomposedPointCorrespondencePinholeCameraRefinerTest implements Refine
     }
 
     @Test
-    void testGetSetResiduals() throws LockedException, NotReadyException, RobustEstimatorException {
+    void setResiduals_whenValid_getResidualsReturnsSameValue()
+            throws LockedException, NotReadyException, RobustEstimatorException {
         final var estimator = createRobustEstimator();
 
         assertNotNull(estimator.estimate());
@@ -516,7 +540,8 @@ class NonDecomposedPointCorrespondencePinholeCameraRefinerTest implements Refine
     }
 
     @Test
-    void testGetSetNumInliers() throws LockedException, NotReadyException, RobustEstimatorException {
+    void setNumInliers_whenValidAndZero_getNumInliersReturnsSameValueAndZeroThrows()
+            throws LockedException, NotReadyException, RobustEstimatorException {
         final var estimator = createRobustEstimator();
 
         assertNotNull(estimator.estimate());
@@ -539,7 +564,8 @@ class NonDecomposedPointCorrespondencePinholeCameraRefinerTest implements Refine
     }
 
     @Test
-    void testSetInliersData() throws LockedException, NotReadyException, RobustEstimatorException {
+    void setInliersData_whenValid_getInliersResidualsAndNumInliersReturnSameValues()
+            throws LockedException, NotReadyException, RobustEstimatorException {
         final var estimator = createRobustEstimator();
 
         assertNotNull(estimator.estimate());
@@ -562,7 +588,7 @@ class NonDecomposedPointCorrespondencePinholeCameraRefinerTest implements Refine
     }
 
     @Test
-    void testGetSetListener() {
+    void setListener_whenValid_getListenerReturnsSameValue() {
         final var refiner = new NonDecomposedPointCorrespondencePinholeCameraRefiner();
 
         // check default value
@@ -576,7 +602,7 @@ class NonDecomposedPointCorrespondencePinholeCameraRefinerTest implements Refine
     }
 
     @Test
-    void testGetSetInitialEstimation() throws LockedException {
+    void setInitialEstimation_whenValid_getInitialEstimationReturnsSameValue() throws LockedException {
         final var refiner = new NonDecomposedPointCorrespondencePinholeCameraRefiner();
 
         // check default value
@@ -591,7 +617,7 @@ class NonDecomposedPointCorrespondencePinholeCameraRefinerTest implements Refine
     }
 
     @Test
-    void testIsSetCovarianceKept() throws LockedException {
+    void setCovarianceKept_whenTrue_isCovarianceKeptReturnsTrue() throws LockedException {
         final var refiner = new NonDecomposedPointCorrespondencePinholeCameraRefiner();
 
         // check default value
@@ -605,7 +631,8 @@ class NonDecomposedPointCorrespondencePinholeCameraRefinerTest implements Refine
     }
 
     @Test
-    void testRefine() throws LockedException, NotReadyException, RobustEstimatorException, RefinerException {
+    void refine_whenValidInput_bothOverloadsReturnSameResult()
+            throws LockedException, NotReadyException, RobustEstimatorException, RefinerException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
             final var estimator = createRobustEstimator();
@@ -727,21 +754,6 @@ class NonDecomposedPointCorrespondencePinholeCameraRefinerTest implements Refine
         estimator.setCovarianceKept(false);
 
         return estimator;
-    }
-
-    @Override
-    public void onRefineStart(final Refiner<PinholeCamera> refiner, final PinholeCamera initialEstimation) {
-        refineStart++;
-        checkLocked((NonDecomposedPointCorrespondencePinholeCameraRefiner) refiner);
-    }
-
-    @Override
-    public void onRefineEnd(final Refiner<PinholeCamera> refiner,
-                            final PinholeCamera initialEstimation,
-                            final PinholeCamera result,
-                            final boolean errorDecreased) {
-        refineEnd++;
-        checkLocked((NonDecomposedPointCorrespondencePinholeCameraRefiner) refiner);
     }
 
     private void reset() {

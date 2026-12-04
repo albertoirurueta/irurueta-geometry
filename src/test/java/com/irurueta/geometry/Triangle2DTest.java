@@ -37,14 +37,14 @@ class Triangle2DTest {
     private static final int TIMES = 100;
 
     @Test
-    void testConstants() {
+    void constants_whenChecked_haveExpectedValues() {
         assertEquals(1e-9, Triangle2D.DEFAULT_THRESHOLD, 0.0);
         assertEquals(0.0, Triangle2D.MIN_THRESHOLD, 0.0);
         assertEquals(3, Triangle2D.NUM_VERTICES);
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenAllOverloads_setsExpectedValues() {
         final var randomizer = new UniformRandomizer();
 
         final var point1 = new InhomogeneousPoint2D(
@@ -70,7 +70,7 @@ class Triangle2DTest {
     }
 
     @Test
-    void testGetSetVertex1() {
+    void setVertex1_whenValid_getVertex1ReturnsSameValue() {
         final var randomizer = new UniformRandomizer();
 
         final var point1 = new InhomogeneousPoint2D(
@@ -104,7 +104,7 @@ class Triangle2DTest {
     }
 
     @Test
-    void testGetSetVertex2() {
+    void setVertex2_whenValid_getVertex2ReturnsSameValue() {
         final var randomizer = new UniformRandomizer();
 
         final var point1 = new InhomogeneousPoint2D(
@@ -139,7 +139,7 @@ class Triangle2DTest {
     }
 
     @Test
-    void testGetSetVertex3() {
+    void setVertex3_whenValid_getVertex3ReturnsSameValue() {
         final var randomizer = new UniformRandomizer();
 
         final var point1 = new InhomogeneousPoint2D(
@@ -174,7 +174,7 @@ class Triangle2DTest {
     }
 
     @Test
-    void testGetSetVertices() {
+    void setVertices_whenValid_getVerticesReturnSameValues() {
         final var randomizer = new UniformRandomizer();
 
         final var point1 = new InhomogeneousPoint2D(
@@ -234,7 +234,7 @@ class Triangle2DTest {
     }
 
     @Test
-    void testAreaSignedAreaAndAreColinearPoints() throws WrongSizeException, DecomposerException {
+    void getArea_whenValidTriangle_signedAreaAndColinearityAreConsistent() throws WrongSizeException, DecomposerException {
 
         final var randomizer = new UniformRandomizer();
         final var base = Math.abs(randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
@@ -330,7 +330,7 @@ class Triangle2DTest {
     }
 
     @Test
-    void testIsInsideShortestDistanceAndIsLocus() {
+    void isInside_whenPointsAroundTriangle_shortestDistanceAndLocusAreConsistent() {
         for (var t = 0; t < TIMES; t++) {
             // Test for known values
             final var randomizer = new UniformRandomizer();
@@ -538,7 +538,7 @@ class Triangle2DTest {
     }
 
     @Test
-    void testCenter() {
+    void getCenter_whenValid_returnsExpectedCenter() {
         final var randomizer = new UniformRandomizer();
 
         final var point1 = new InhomogeneousPoint2D(randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
@@ -571,7 +571,7 @@ class Triangle2DTest {
     }
 
     @Test
-    void testPerimeter() {
+    void getPerimeter_whenValid_returnsExpectedPerimeter() {
         final var randomizer = new UniformRandomizer();
 
         final var point1 = new InhomogeneousPoint2D(
@@ -594,7 +594,7 @@ class Triangle2DTest {
     }
 
     @Test
-    void testClosestPoint() {
+    void getClosestPoint_whenPointsAroundTriangle_returnsClosestPoint() {
         // Test for known values
         final var randomizer = new UniformRandomizer();
         final var base = Math.abs(randomizer.nextDouble(MAX_RANDOM_VALUE / 2.0, MAX_RANDOM_VALUE));
@@ -724,7 +724,7 @@ class Triangle2DTest {
     }
 
     @Test
-    void testAreVerticesClockwise() {
+    void areVerticesClockwise_whenClockwiseAndNot_returnsExpectedResult() {
 
         final var randomizer = new UniformRandomizer();
         final var base = Math.abs(randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
@@ -771,7 +771,7 @@ class Triangle2DTest {
     }
 
     @Test
-    void testSerializeDeserialize() throws IOException, ClassNotFoundException {
+    void serialize_whenDeserialized_returnsEqualInstance() throws IOException, ClassNotFoundException {
         final var randomizer = new UniformRandomizer();
 
         final var point1 = new InhomogeneousPoint2D(
@@ -802,7 +802,7 @@ class Triangle2DTest {
     }
 
     @Test
-    void testCircumscribedCircleRightTriangle() throws ColinearPointsException {
+    void getCircumscribedCircle_whenRightTriangle_returnsCircleCenteredAtHypotenuse() throws ColinearPointsException {
         final var triangle = new Triangle2D(
                 new InhomogeneousPoint2D(0.0, 0.0), new InhomogeneousPoint2D(4.0, 0.0),
                 new InhomogeneousPoint2D(0.0, 3.0));
@@ -815,7 +815,7 @@ class Triangle2DTest {
     }
 
     @Test
-    void testCircumscribedCircleEquilateral() throws ColinearPointsException {
+    void getCircumscribedCircle_whenEquilateralTriangle_returnsExpectedCircle() throws ColinearPointsException {
         final var h = Math.sqrt(3.0) / 2.0;
         final var triangle = new Triangle2D(
                 new InhomogeneousPoint2D(0.0, 0.0), new InhomogeneousPoint2D(1.0, 0.0),
@@ -829,7 +829,7 @@ class Triangle2DTest {
     }
 
     @Test
-    void testCircumscribedCircleRandom() throws ColinearPointsException {
+    void getCircumscribedCircle_whenRandomTriangles_returnsCircleThroughVertices() throws ColinearPointsException {
         final var randomizer = new UniformRandomizer();
         for (var i = 0; i < TIMES; i++) {
             final var triangle = randomTriangle(randomizer);
@@ -883,7 +883,7 @@ class Triangle2DTest {
     }
 
     @Test
-    void testInscribedCircleRightTriangle() throws ColinearPointsException {
+    void getInscribedCircle_whenRightTriangle_returnsExpectedCircle() throws ColinearPointsException {
         final var triangle = new Triangle2D(
                 new InhomogeneousPoint2D(0.0, 0.0), new InhomogeneousPoint2D(4.0, 0.0),
                 new InhomogeneousPoint2D(0.0, 3.0));
@@ -896,7 +896,7 @@ class Triangle2DTest {
     }
 
     @Test
-    void testInscribedCircleRandom() throws ColinearPointsException {
+    void getInscribedCircle_whenRandomTriangles_returnsCircleTangentToSides() throws ColinearPointsException {
         final var randomizer = new UniformRandomizer();
         for (var i = 0; i < TIMES; i++) {
             final var triangle = randomTriangle(randomizer);
@@ -944,7 +944,7 @@ class Triangle2DTest {
     }
 
     @Test
-    void testCircleErrors() {
+    void getCircumscribedCircle_whenColinearOrInvalidArguments_throwsException() {
         final var colinear = new Triangle2D(
                 new InhomogeneousPoint2D(0.0, 0.0), new InhomogeneousPoint2D(1.0, 1.0),
                 new InhomogeneousPoint2D(2.0, 2.0));
@@ -980,7 +980,7 @@ class Triangle2DTest {
     }
 
     @Test
-    void testCircleNonFiniteVertices() {
+    void getCircumscribedCircle_whenNonFiniteVertices_throwsException() {
         final var atInfinity = new Triangle2D(
                 new HomogeneousPoint2D(1.0, 0.0, 0.0), new InhomogeneousPoint2D(4.0, 0.0),
                 new InhomogeneousPoint2D(0.0, 3.0));
@@ -1000,7 +1000,7 @@ class Triangle2DTest {
     }
 
     @Test
-    void testCircleSmallTriangleThreshold() throws ColinearPointsException {
+    void getCircumscribedCircle_whenSmallTriangleAndThreshold_returnsExpectedResult() throws ColinearPointsException {
         // area is 5e-11, below the default threshold, which is an absolute area
         final var small = new Triangle2D(
                 new InhomogeneousPoint2D(0.0, 0.0), new InhomogeneousPoint2D(1e-5, 0.0),

@@ -199,7 +199,6 @@ public abstract class QuadricRobustEstimator {
         internalSetPoints(points);
     }
 
-
     /**
      * Returns reference to listener to be notified of events such as when
      * estimation starts, ends or its progress significantly changes.
@@ -723,21 +722,6 @@ public abstract class QuadricRobustEstimator {
     public abstract RobustEstimatorMethod getMethod();
 
     /**
-     * Internal method to set lists of points to be used to estimate a quadric.
-     * This method does not check whether estimator is locked or not.
-     *
-     * @param points list of points to be used to estimate a quadric.
-     * @throws IllegalArgumentException if provided list of points doesn't have
-     *                                  a size greater or equal than MINIMUM_SIZE.
-     */
-    private void internalSetPoints(final List<Point3D> points) {
-        if (points.size() < MINIMUM_SIZE) {
-            throw new IllegalArgumentException();
-        }
-        this.points = points;
-    }
-
-    /**
      * Computes the residual between a quadric and a point.
      *
      * @param q     a quadric.
@@ -768,6 +752,21 @@ public abstract class QuadricRobustEstimator {
         } catch (final AlgebraException e) {
             return Double.MAX_VALUE;
         }
+    }
+
+    /**
+     * Internal method to set lists of points to be used to estimate a quadric.
+     * This method does not check whether estimator is locked or not.
+     *
+     * @param points list of points to be used to estimate a quadric.
+     * @throws IllegalArgumentException if provided list of points doesn't have
+     *                                  a size greater or equal than MINIMUM_SIZE.
+     */
+    private void internalSetPoints(final List<Point3D> points) {
+        if (points.size() < MINIMUM_SIZE) {
+            throw new IllegalArgumentException();
+        }
+        this.points = points;
     }
 
     /**

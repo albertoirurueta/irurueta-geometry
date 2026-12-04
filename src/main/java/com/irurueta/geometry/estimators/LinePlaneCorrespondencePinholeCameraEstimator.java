@@ -98,30 +98,6 @@ public abstract class LinePlaneCorrespondencePinholeCameraEstimator extends Pinh
     }
 
     /**
-     * Internal method to set list of corresponding lines/planes (it does not
-     * check if estimator is locked).
-     *
-     * @param planes  list of corresponding 3D planes.
-     * @param lines2D list of corresponding 2D lines.
-     * @throws IllegalArgumentException if any of the lists are null.
-     * @throws WrongListSizesException  if provided lists of points don't have
-     *                                  the same size and enough correspondences.
-     */
-    private void internalSetLists(final List<Plane> planes, final List<Line2D> lines2D) throws WrongListSizesException {
-
-        if (planes == null || lines2D == null) {
-            throw new IllegalArgumentException();
-        }
-
-        if (!areValidLists(planes, lines2D)) {
-            throw new WrongListSizesException();
-        }
-
-        this.planes = planes;
-        this.lines2D = lines2D;
-    }
-
-    /**
      * Set list of corresponding lines/planes.
      *
      * @param planes  list of corresponding 3D planes.
@@ -251,5 +227,29 @@ public abstract class LinePlaneCorrespondencePinholeCameraEstimator extends Pinh
         } else {
             return pinholeCamera;
         }
+    }
+
+    /**
+     * Internal method to set list of corresponding lines/planes (it does not
+     * check if estimator is locked).
+     *
+     * @param planes  list of corresponding 3D planes.
+     * @param lines2D list of corresponding 2D lines.
+     * @throws IllegalArgumentException if any of the lists are null.
+     * @throws WrongListSizesException  if provided lists of points don't have
+     *                                  the same size and enough correspondences.
+     */
+    private void internalSetLists(final List<Plane> planes, final List<Line2D> lines2D) throws WrongListSizesException {
+
+        if (planes == null || lines2D == null) {
+            throw new IllegalArgumentException();
+        }
+
+        if (!areValidLists(planes, lines2D)) {
+            throw new WrongListSizesException();
+        }
+
+        this.planes = planes;
+        this.lines2D = lines2D;
     }
 }

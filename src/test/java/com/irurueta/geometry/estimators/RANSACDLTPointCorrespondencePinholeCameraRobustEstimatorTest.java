@@ -64,8 +64,32 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     private int estimateNextIteration;
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final PinholeCameraRobustEstimator estimator) {
+        estimateStart++;
+        checkLocked((RANSACDLTPointCorrespondencePinholeCameraRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final PinholeCameraRobustEstimator estimator) {
+        estimateEnd++;
+        checkLocked((RANSACDLTPointCorrespondencePinholeCameraRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(final PinholeCameraRobustEstimator estimator, final int iteration) {
+        estimateNextIteration++;
+        checkLocked((RANSACDLTPointCorrespondencePinholeCameraRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(final PinholeCameraRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        checkLocked((RANSACDLTPointCorrespondencePinholeCameraRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertTrue(PinholeCameraRobustEstimator.DEFAULT_REFINE_RESULT);
         assertFalse(PinholeCameraRobustEstimator.DEFAULT_KEEP_COVARIANCE);
         assertFalse(PinholeCameraRobustEstimator.DEFAULT_USE_FAST_REFINEMENT);
@@ -98,7 +122,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenValidAndInvalidArguments_initializesStateOrThrowsIllegalArgumentException() {
         // test constructor without arguments
         var estimator = new RANSACDLTPointCorrespondencePinholeCameraRobustEstimator();
 
@@ -334,7 +358,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testIsSetComputeAndKeepInliersEnabled() throws LockedException {
+    void setComputeAndKeepInliersEnabled_whenValid_isComputeAndKeepInliersEnabledReturnsSameValue() throws LockedException {
         final var estimator = new RANSACDLTPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -351,7 +375,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testIsSetComputeAndKeepResidualsEnabled() throws LockedException {
+    void setComputeAndKeepResidualsEnabled_whenValid_isComputeAndKeepResidualsEnabledReturnsSameValue() throws LockedException {
         final var estimator = new RANSACDLTPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -368,7 +392,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testGetSetThreshold() throws LockedException {
+    void setThreshold_whenValid_getThresholdReturnsSameValue() throws LockedException {
         final var estimator = new RANSACDLTPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -386,7 +410,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValid_getConfidenceReturnsSameValue() throws LockedException {
         final var estimator = new RANSACDLTPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -405,7 +429,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValid_getMaxIterationsReturnsSameValue() throws LockedException {
         final var estimator = new RANSACDLTPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -423,7 +447,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testIsSetResultRefined() throws LockedException {
+    void setResultRefined_whenValid_isResultRefinedReturnsSameValue() throws LockedException {
         final var estimator = new RANSACDLTPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -437,7 +461,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testIsSetCovarianceKept() throws LockedException {
+    void setCovarianceKept_whenValid_isCovarianceKeptReturnsSameValue() throws LockedException {
         final var estimator = new RANSACDLTPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -451,7 +475,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testIsSetFastRefinementUsed() throws LockedException {
+    void setFastRefinementUsed_whenValid_isFastRefinementUsedReturnsSameValue() throws LockedException {
         final var estimator = new RANSACDLTPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -465,7 +489,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testGetSetPointsAndIsReady() throws LockedException {
+    void setPoints_whenValid_getPointsReturnsSameValueAndIsReadyReflectsState() throws LockedException {
         final var estimator = new RANSACDLTPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default values
@@ -498,7 +522,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testGetSetListenerAndIsListenerAvailable() throws LockedException {
+    void setListener_whenValid_getListenerReturnsSameListenerAndIsListenerAvailableReturnsTrue() throws LockedException {
         final var estimator = new RANSACDLTPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -514,7 +538,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testIsSetSuggestSkewnessValueEnabled() throws LockedException {
+    void setSuggestSkewnessValueEnabled_whenValid_isSuggestSkewnessValueEnabledReturnsSameValue() throws LockedException {
         final var estimator = new RANSACDLTPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -530,7 +554,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testGetSetSuggestedSkewnessValue() throws LockedException {
+    void setSuggestedSkewnessValue_whenValid_getSuggestedSkewnessValueReturnsSameValue() throws LockedException {
         final var estimator = new RANSACDLTPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -545,7 +569,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testIsSetSuggestHorizontalFocalLengthEnabled() throws LockedException {
+    void setSuggestHorizontalFocalLengthEnabled_whenValid_isSuggestHorizontalFocalLengthEnabledReturnsSameValue() throws LockedException {
         final var estimator = new RANSACDLTPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -562,7 +586,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testGetSetSuggestedHorizontalFocalLengthValue() throws LockedException {
+    void setSuggestedHorizontalFocalLengthValue_whenValid_getSuggestedHorizontalFocalLengthValueReturnsSameValue() throws LockedException {
         final var estimator = new RANSACDLTPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -576,7 +600,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testIsSetSuggestVerticalFocalLengthEnabled() throws LockedException {
+    void setSuggestVerticalFocalLengthEnabled_whenValid_isSuggestVerticalFocalLengthEnabledReturnsSameValue() throws LockedException {
         final var estimator = new RANSACDLTPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -593,7 +617,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testGetSetSuggestedVerticalFocalLengthValue() throws LockedException {
+    void setSuggestedVerticalFocalLengthValue_whenValid_getSuggestedVerticalFocalLengthValueReturnsSameValue() throws LockedException {
         final var estimator = new RANSACDLTPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -606,7 +630,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testIsSetSuggestAspectRatioEnabled() throws LockedException {
+    void setSuggestAspectRatioEnabled_whenValid_isSuggestAspectRatioEnabledReturnsSameValue() throws LockedException {
         final var estimator = new RANSACDLTPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -622,7 +646,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testGetSetSuggestedAspectRatioValue() throws LockedException {
+    void setSuggestedAspectRatioValue_whenValid_getSuggestedAspectRatioValueReturnsSameValue() throws LockedException {
         final var estimator = new RANSACDLTPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -637,7 +661,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testIsSetSuggestPrincipalPointEnabled() throws LockedException {
+    void setSuggestPrincipalPointEnabled_whenValid_isSuggestPrincipalPointEnabledReturnsSameValue() throws LockedException {
         final var estimator = new RANSACDLTPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -654,7 +678,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testGetSetSuggestedPrincipalPointValue() throws LockedException {
+    void setSuggestedPrincipalPointValue_whenValid_getSuggestedPrincipalPointValueReturnsSameValue() throws LockedException {
         final var estimator = new RANSACDLTPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -669,7 +693,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testIsSetSuggestRotationEnabled() throws LockedException {
+    void setSuggestRotationEnabled_whenValid_isSuggestRotationEnabledReturnsSameValue() throws LockedException {
         final var estimator = new RANSACDLTPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -685,7 +709,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testGetSetSuggestedRotationValue() throws LockedException {
+    void setSuggestedRotationValue_whenValid_getSuggestedRotationValueReturnsSameValue() throws LockedException {
         final var estimator = new RANSACDLTPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -700,7 +724,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testIsSetSuggestCenterEnabled() throws LockedException {
+    void setSuggestCenterEnabled_whenValid_isSuggestCenterEnabledReturnsSameValue() throws LockedException {
         final var estimator = new RANSACDLTPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -714,7 +738,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testGetSetSuggestedCenterValue() throws LockedException {
+    void setSuggestedCenterValue_whenValid_getSuggestedCenterValueReturnsSameValue() throws LockedException {
         final var estimator = new RANSACDLTPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -729,7 +753,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValid_getProgressDeltaReturnsSameValue() throws LockedException {
         final var estimator = new RANSACDLTPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -747,7 +771,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testIsNormalizeSubsetPointCorrespondences() throws LockedException {
+    void setNormalizeSubsetPointCorrespondences_whenValid_isNormalizeSubsetPointCorrespondencesReturnsSameValue() throws LockedException {
         final var estimator = new RANSACDLTPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -768,7 +792,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testEstimateWithoutRefinement() throws IllegalArgumentException, LockedException, NotReadyException,
+    void estimate_whenRefinementIsDisabled_returnsAccurateEstimate() throws IllegalArgumentException, LockedException, NotReadyException,
             RobustEstimatorException, CameraException, NotAvailableException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -945,7 +969,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testEstimateWithRefinement() throws IllegalArgumentException, LockedException, NotReadyException,
+    void estimate_whenRefinementIsEnabled_returnsAccurateEstimate() throws IllegalArgumentException, LockedException, NotReadyException,
             RobustEstimatorException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -1133,7 +1157,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testEstimateWithFastRefinement() throws IllegalArgumentException, LockedException, NotReadyException,
+    void estimate_whenFastRefinementIsEnabled_returnsAccurateEstimate() throws IllegalArgumentException, LockedException, NotReadyException,
             RobustEstimatorException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -1322,9 +1346,9 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testEstimateSuggestedSkewness() throws IllegalArgumentException, LockedException, NotReadyException,
+    void estimate_whenSkewnessIsSuggested_returnsAccurateEstimate() throws IllegalArgumentException, LockedException, NotReadyException,
             CameraException, NotAvailableException {
-        int numValid = 0;
+        var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
             final var randomizer = new UniformRandomizer();
             final var horizontalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
@@ -1462,7 +1486,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testEstimateSuggestedSkewnessWithRefinement() throws IllegalArgumentException, LockedException,
+    void estimate_whenSkewnessIsSuggestedAndRefinementIsEnabled_returnsAccurateEstimate() throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -1607,7 +1631,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testEstimateSuggestedSkewnessWithFastRefinement() throws IllegalArgumentException, LockedException,
+    void estimate_whenSkewnessIsSuggestedAndFastRefinementIsEnabled_returnsAccurateEstimate() throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -1753,7 +1777,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testEstimateSuggestedHorizontalFocalLengthEnabled() throws IllegalArgumentException, LockedException,
+    void estimate_whenHorizontalFocalLengthIsSuggested_returnsAccurateEstimate() throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -1896,7 +1920,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testEstimateSuggestedHorizontalFocalLengthWithRefinement() throws IllegalArgumentException, LockedException,
+    void estimate_whenHorizontalFocalLengthIsSuggestedAndRefinementIsEnabled_returnsAccurateEstimate() throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -2044,7 +2068,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testEstimateSuggestedHorizontalFocalLengthWithFastRefinement() throws IllegalArgumentException,
+    void estimate_whenHorizontalFocalLengthIsSuggestedAndFastRefinementIsEnabled_returnsAccurateEstimate() throws IllegalArgumentException,
             LockedException, NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -2193,7 +2217,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testEstimateSuggestedVerticalFocalLengthEnabled() throws IllegalArgumentException, LockedException,
+    void estimate_whenVerticalFocalLengthIsSuggested_returnsAccurateEstimate() throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -2336,7 +2360,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testEstimateSuggestedVerticalFocalLengthWithRefinement() throws IllegalArgumentException, LockedException,
+    void estimate_whenVerticalFocalLengthIsSuggestedAndRefinementIsEnabled_returnsAccurateEstimate() throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -2484,7 +2508,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testEstimateSuggestedVerticalFocalLengthWithFastRefinement() throws IllegalArgumentException, LockedException,
+    void estimate_whenVerticalFocalLengthIsSuggestedAndFastRefinementIsEnabled_returnsAccurateEstimate() throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -2633,7 +2657,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testEstimateSuggestedAspectRatioEnabled() throws IllegalArgumentException, LockedException, NotReadyException,
+    void estimate_whenAspectRatioIsSuggested_returnsAccurateEstimate() throws IllegalArgumentException, LockedException, NotReadyException,
             CameraException, NotAvailableException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -2777,7 +2801,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testEstimateSuggestedAspectRatioWithRefinement() throws IllegalArgumentException, LockedException,
+    void estimate_whenAspectRatioIsSuggestedAndRefinementIsEnabled_returnsAccurateEstimate() throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -2926,7 +2950,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testEstimateSuggestedAspectRatioWithFastRefinement() throws IllegalArgumentException, LockedException,
+    void estimate_whenAspectRatioIsSuggestedAndFastRefinementIsEnabled_returnsAccurateEstimate() throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -3076,7 +3100,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testEstimateSuggestedPrincipalPointEnabled() throws IllegalArgumentException, LockedException,
+    void estimate_whenPrincipalPointIsSuggested_returnsAccurateEstimate() throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -3222,7 +3246,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testEstimateSuggestedPrincipalPointWithRefinement() throws IllegalArgumentException, LockedException,
+    void estimate_whenPrincipalPointIsSuggestedAndRefinementIsEnabled_returnsAccurateEstimate() throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -3373,7 +3397,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testEstimateSuggestedPrincipalPointWithFastRefinement() throws IllegalArgumentException, LockedException,
+    void estimate_whenPrincipalPointIsSuggestedAndFastRefinementIsEnabled_returnsAccurateEstimate() throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -3423,7 +3447,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
             // create outliers
             final var points2DWithError = new ArrayList<Point2D>();
             final var errorRandomizer = new GaussianRandomizer(0.0, STD_ERROR);
-            for (final Point2D point2D : points2D) {
+            for (final var point2D : points2D) {
                 Point2D point2DWithError;
                 if (randomizer.nextInt(0, 100) < PERCENTAGE_OUTLIER) {
                     // point is outlier
@@ -3525,7 +3549,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testEstimateSuggestedRotationEnabled() throws IllegalArgumentException, LockedException, NotReadyException,
+    void estimate_whenRotationIsSuggested_returnsAccurateEstimate() throws IllegalArgumentException, LockedException, NotReadyException,
             CameraException, NotAvailableException {
         var numValid = 0;
         for (var t = 0; t < 5 * TIMES; t++) {
@@ -3675,7 +3699,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testEstimateSuggestedRotationWithRefinement() throws IllegalArgumentException, LockedException,
+    void estimate_whenRotationIsSuggestedAndRefinementIsEnabled_returnsAccurateEstimate() throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -3830,7 +3854,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testEstimateSuggestedRotationWithFastRefinement() throws IllegalArgumentException, LockedException,
+    void estimate_whenRotationIsSuggestedAndFastRefinementIsEnabled_returnsAccurateEstimate() throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -3986,7 +4010,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testEstimateSuggestedCenterEnabled() throws IllegalArgumentException, LockedException, NotReadyException,
+    void estimate_whenCenterIsSuggested_returnsAccurateEstimate() throws IllegalArgumentException, LockedException, NotReadyException,
             CameraException, NotAvailableException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -4124,7 +4148,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testEstimateSuggestedCenterWithRefinement() throws IllegalArgumentException, LockedException,
+    void estimate_whenCenterIsSuggestedAndRefinementIsEnabled_returnsAccurateEstimate() throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -4267,7 +4291,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testEstimateSuggestedCenterWithFastRefinement() throws IllegalArgumentException, LockedException,
+    void estimate_whenCenterIsSuggestedAndFastRefinementIsEnabled_returnsAccurateEstimate() throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -4411,7 +4435,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testEstimateZeroSkewnessZeroPrincipalPointAndEqualFocalLength() throws IllegalArgumentException,
+    void estimate_whenSkewnessAndPrincipalPointAreZeroAndFocalLengthsAreEqual_returnsAccurateEstimate() throws IllegalArgumentException,
             LockedException, NotReadyException, CameraException, NotAvailableException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -4568,7 +4592,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testEstimateZeroSkewnessZeroPrincipalPointAndEqualFocalLengthWithRefinement() throws IllegalArgumentException,
+    void estimate_whenSkewnessAndPrincipalPointAreZeroAndFocalLengthsAreEqualAndRefinementIsEnabled_returnsAccurateEstimate() throws IllegalArgumentException,
             LockedException, NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -4731,7 +4755,7 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testEstimateZeroSkewnessZeroPrincipalPointAndEqualFocalLengthWithFastRefinement()
+    void estimate_whenSkewnessAndPrincipalPointAreZeroAndFocalLengthsAreEqualAndFastRefinementIsEnabled_returnsAccurateEstimate()
             throws IllegalArgumentException, LockedException, NotReadyException, CameraException,
             NotAvailableException {
         var numCovariances = 0;
@@ -4892,30 +4916,6 @@ class RANSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
 
         assertTrue(numCovariances > 0);
         assertTrue(numValid > 0);
-    }
-
-    @Override
-    public void onEstimateStart(final PinholeCameraRobustEstimator estimator) {
-        estimateStart++;
-        checkLocked((RANSACDLTPointCorrespondencePinholeCameraRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final PinholeCameraRobustEstimator estimator) {
-        estimateEnd++;
-        checkLocked((RANSACDLTPointCorrespondencePinholeCameraRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(final PinholeCameraRobustEstimator estimator, final int iteration) {
-        estimateNextIteration++;
-        checkLocked((RANSACDLTPointCorrespondencePinholeCameraRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(final PinholeCameraRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        checkLocked((RANSACDLTPointCorrespondencePinholeCameraRobustEstimator) estimator);
     }
 
     private void reset() {

@@ -206,6 +206,31 @@ public class EuclideanTransformation3D extends Transformation3D implements Seria
     }
 
     /**
+     * Sets x, y, z coordinates of translation to be made by this
+     * transformation.
+     *
+     * @param translationX translation x coordinate to be set.
+     * @param translationY translation y coordinate to be set.
+     * @param translationZ translation z coordinate to be set.
+     */
+    public void setTranslation(
+            final double translationX, final double translationY, final double translationZ) {
+        translation[0] = translationX;
+        translation[1] = translationY;
+        translation[2] = translationZ;
+    }
+
+    /**
+     * Sets x, y, z coordinates of translation to be made by this
+     * transformation.
+     *
+     * @param translation translation to be set.
+     */
+    public void setTranslation(final Point3D translation) {
+        setTranslation(translation.getInhomX(), translation.getInhomY(), translation.getInhomZ());
+    }
+
+    /**
      * Adds provided translation to current translation on this transformation.
      * Provided translation must be expressed as an array of inhomogeneous
      * coordinates.
@@ -216,6 +241,32 @@ public class EuclideanTransformation3D extends Transformation3D implements Seria
      */
     public void addTranslation(final double[] translation) {
         ArrayUtils.sum(this.translation, translation, this.translation);
+    }
+
+    /**
+     * Adds provided coordinates to current translation assigned to this
+     * transformation.
+     *
+     * @param translationX x coordinate to be added to current translation.
+     * @param translationY y coordinate to be added to current translation.
+     * @param translationZ z coordinate to be added to current translation.
+     */
+    public void addTranslation(
+            final double translationX, final double translationY, final double translationZ) {
+        translation[0] += translationX;
+        translation[1] += translationY;
+        translation[2] += translationZ;
+    }
+
+    /**
+     * Adds provided coordinates to current translation assigned to this
+     * transformation.
+     *
+     * @param translation x, y, z coordinates to be added to current
+     *                    translation.
+     */
+    public void addTranslation(final Point3D translation) {
+        addTranslation(translation.getInhomX(), translation.getInhomY(), translation.getInhomZ());
     }
 
     /**
@@ -273,31 +324,6 @@ public class EuclideanTransformation3D extends Transformation3D implements Seria
     }
 
     /**
-     * Sets x, y, z coordinates of translation to be made by this
-     * transformation.
-     *
-     * @param translationX translation x coordinate to be set.
-     * @param translationY translation y coordinate to be set.
-     * @param translationZ translation z coordinate to be set.
-     */
-    public void setTranslation(
-            final double translationX, final double translationY, final double translationZ) {
-        translation[0] = translationX;
-        translation[1] = translationY;
-        translation[2] = translationZ;
-    }
-
-    /**
-     * Sets x, y, z coordinates of translation to be made by this
-     * transformation.
-     *
-     * @param translation translation to be set.
-     */
-    public void setTranslation(final Point3D translation) {
-        setTranslation(translation.getInhomX(), translation.getInhomY(), translation.getInhomZ());
-    }
-
-    /**
      * Gets x, y, z coordinates of translation to be made by this transformation
      * as a new point.
      *
@@ -347,32 +373,6 @@ public class EuclideanTransformation3D extends Transformation3D implements Seria
      */
     public void addTranslationZ(final double translationZ) {
         translation[2] += translationZ;
-    }
-
-    /**
-     * Adds provided coordinates to current translation assigned to this
-     * transformation.
-     *
-     * @param translationX x coordinate to be added to current translation.
-     * @param translationY y coordinate to be added to current translation.
-     * @param translationZ z coordinate to be added to current translation.
-     */
-    public void addTranslation(
-            final double translationX, final double translationY, final double translationZ) {
-        translation[0] += translationX;
-        translation[1] += translationY;
-        translation[2] += translationZ;
-    }
-
-    /**
-     * Adds provided coordinates to current translation assigned to this
-     * transformation.
-     *
-     * @param translation x, y, z coordinates to be added to current
-     *                    translation.
-     */
-    public void addTranslation(final Point3D translation) {
-        addTranslation(translation.getInhomX(), translation.getInhomY(), translation.getInhomZ());
     }
 
     /**

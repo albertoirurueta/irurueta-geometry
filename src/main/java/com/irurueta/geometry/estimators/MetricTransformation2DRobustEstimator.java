@@ -692,7 +692,6 @@ public abstract class MetricTransformation2DRobustEstimator {
      */
     public abstract RobustEstimatorMethod getMethod();
 
-
     /**
      * Creates a metric 2D transformation estimator based on 2D point
      * correspondences and using provided robust estimator method.
@@ -1397,29 +1396,6 @@ public abstract class MetricTransformation2DRobustEstimator {
     }
 
     /**
-     * Internal method to set lists of points to be used to estimate a
-     * metric 2D transformation.
-     * This method does not check whether estimator is locked or not.
-     *
-     * @param inputPoints  list of input points to be used to estimate a
-     *                     metric 2D transformation.
-     * @param outputPoints list of output points to be used to estimate a
-     *                     metric 2D transformation.
-     * @throws IllegalArgumentException if provided lists of points don't have
-     *                                  the same size or their size is smaller than MINIMUM_SIZE.
-     */
-    private void internalSetPoints(final List<Point2D> inputPoints, final List<Point2D> outputPoints) {
-        if (inputPoints.size() < getMinimumPoints()) {
-            throw new IllegalArgumentException();
-        }
-        if (inputPoints.size() != outputPoints.size()) {
-            throw new IllegalArgumentException();
-        }
-        this.inputPoints = inputPoints;
-        this.outputPoints = outputPoints;
-    }
-
-    /**
      * Attempts to refine provided solution if refinement is requested.
      * This method returns a refined solution of the same provided solution
      * if refinement is not requested or has failed.
@@ -1467,6 +1443,29 @@ public abstract class MetricTransformation2DRobustEstimator {
      * @return standard deviation used for refinement.
      */
     protected abstract double getRefinementStandardDeviation();
+
+    /**
+     * Internal method to set lists of points to be used to estimate a
+     * metric 2D transformation.
+     * This method does not check whether estimator is locked or not.
+     *
+     * @param inputPoints  list of input points to be used to estimate a
+     *                     metric 2D transformation.
+     * @param outputPoints list of output points to be used to estimate a
+     *                     metric 2D transformation.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    private void internalSetPoints(final List<Point2D> inputPoints, final List<Point2D> outputPoints) {
+        if (inputPoints.size() < getMinimumPoints()) {
+            throw new IllegalArgumentException();
+        }
+        if (inputPoints.size() != outputPoints.size()) {
+            throw new IllegalArgumentException();
+        }
+        this.inputPoints = inputPoints;
+        this.outputPoints = outputPoints;
+    }
 
     /**
      * Listener shared by all the robust estimator implementations (RANSAC, LMedS, MSAC, PROSAC and PROMedS).

@@ -53,14 +53,38 @@ class LMedSPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener 
     private int estimateNextIteration;
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final Point3DRobustEstimator estimator) {
+        estimateStart++;
+        checkLocked((LMedSPoint3DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final Point3DRobustEstimator estimator) {
+        estimateEnd++;
+        checkLocked((LMedSPoint3DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(final Point3DRobustEstimator estimator, final int iteration) {
+        estimateNextIteration++;
+        checkLocked((LMedSPoint3DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(final Point3DRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        checkLocked((LMedSPoint3DRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(1e-3, LMedSPoint3DRobustEstimator.DEFAULT_STOP_THRESHOLD, 0.0);
         assertEquals(0.0, LMedSPoint3DRobustEstimator.MIN_STOP_THRESHOLD, 0.0);
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenValidAndInvalidArguments_initializesEstimatorOrThrows() {
         // test constructor without arguments
         var estimator = new LMedSPoint3DRobustEstimator();
 
@@ -182,7 +206,7 @@ class LMedSPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener 
     }
 
     @Test
-    void testGetSetStopThreshold() throws LockedException {
+    void setStopThreshold_whenValidAndInvalid_getStopThresholdReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSPoint3DRobustEstimator();
 
         // check default value
@@ -198,7 +222,7 @@ class LMedSPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener 
     }
 
     @Test
-    void testGetSetListener() throws LockedException {
+    void setListener_whenSet_getListenerReturnsSameValue() throws LockedException {
         final var estimator = new LMedSPoint3DRobustEstimator();
 
         // check default value
@@ -214,7 +238,7 @@ class LMedSPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener 
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValidAndInvalid_getProgressDeltaReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSPoint3DRobustEstimator();
 
         // check default value
@@ -232,7 +256,7 @@ class LMedSPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener 
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValidAndInvalid_getConfidenceReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSPoint3DRobustEstimator();
 
         // check default value
@@ -250,7 +274,7 @@ class LMedSPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener 
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValidAndInvalid_getMaxIterationsReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSPoint3DRobustEstimator();
 
         // check default value
@@ -267,7 +291,7 @@ class LMedSPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener 
     }
 
     @Test
-    void testGetSetPlanes() throws LockedException {
+    void setPlanes_whenValidAndInvalid_getPlanesReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSPoint3DRobustEstimator();
 
         // check default value
@@ -296,7 +320,7 @@ class LMedSPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener 
     }
 
     @Test
-    void testGetSetQualityScores() throws LockedException {
+    void setQualityScores_whenValid_getQualityScoresReturnsSameValue() throws LockedException {
         final var estimator = new LMedSPoint3DRobustEstimator();
 
         assertNull(estimator.getQualityScores());
@@ -309,7 +333,7 @@ class LMedSPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener 
     }
 
     @Test
-    void testIsSetResultRefined() throws LockedException {
+    void setResultRefined_whenToggled_isResultRefinedReturnsSameValue() throws LockedException {
         final var estimator = new LMedSPoint3DRobustEstimator();
 
         assertTrue(estimator.isResultRefined());
@@ -322,7 +346,7 @@ class LMedSPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener 
     }
 
     @Test
-    void testGetSetRefinementCoordinatesType() throws LockedException {
+    void setRefinementCoordinatesType_whenValid_getRefinementCoordinatesTypeReturnsSameValue() throws LockedException {
         final var estimator = new LMedSPoint3DRobustEstimator();
 
         assertEquals(CoordinatesType.INHOMOGENEOUS_COORDINATES, estimator.getRefinementCoordinatesType());
@@ -335,7 +359,7 @@ class LMedSPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener 
     }
 
     @Test
-    void testIsSetCovarianceKept() throws LockedException {
+    void setCovarianceKept_whenToggled_isCovarianceKeptReturnsSameValue() throws LockedException {
         final var estimator = new LMedSPoint3DRobustEstimator();
 
         assertFalse(estimator.isCovarianceKept());
@@ -348,7 +372,7 @@ class LMedSPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener 
     }
 
     @Test
-    void testEstimateWithoutRefinement() throws LockedException, NotReadyException, RobustEstimatorException,
+    void estimate_whenResultNotRefined_returnsEstimatedPoint() throws LockedException, NotReadyException, RobustEstimatorException,
             ColinearPointsException {
 
         final var randomizer = new UniformRandomizer();
@@ -447,7 +471,7 @@ class LMedSPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener 
     }
 
     @Test
-    void testEstimateWithInhomogeneousRefinement() throws LockedException, NotReadyException, RobustEstimatorException,
+    void estimate_whenInhomogeneousRefinement_returnsEstimatedPoint() throws LockedException, NotReadyException, RobustEstimatorException,
             ColinearPointsException {
 
         final var randomizer = new UniformRandomizer();
@@ -546,7 +570,7 @@ class LMedSPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener 
     }
 
     @Test
-    void testEstimateWithHomogeneousRefinement() throws LockedException, NotReadyException, RobustEstimatorException,
+    void estimate_whenHomogeneousRefinement_returnsEstimatedPoint() throws LockedException, NotReadyException, RobustEstimatorException,
             ColinearPointsException {
 
         final var randomizer = new UniformRandomizer();
@@ -641,30 +665,6 @@ class LMedSPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener 
             // check that both points are equal
             assertEquals(0.0, point.distanceTo(point2), 2.0 * ABSOLUTE_ERROR);
         }
-    }
-
-    @Override
-    public void onEstimateStart(final Point3DRobustEstimator estimator) {
-        estimateStart++;
-        checkLocked((LMedSPoint3DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final Point3DRobustEstimator estimator) {
-        estimateEnd++;
-        checkLocked((LMedSPoint3DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(final Point3DRobustEstimator estimator, final int iteration) {
-        estimateNextIteration++;
-        checkLocked((LMedSPoint3DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(final Point3DRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        checkLocked((LMedSPoint3DRobustEstimator) estimator);
     }
 
     private void reset() {

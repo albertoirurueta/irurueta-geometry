@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class TriangulatorMethodTest {
 
     @Test
-    void testValuesOrder() {
+    void values_whenChecked_returnsExpectedOrder() {
         assertArrayEquals(new TriangulatorMethod[]{
                 TriangulatorMethod.VAN_GOGH_TRIANGULATOR,
                 TriangulatorMethod.DELAUNAY_TRIANGULATOR,
@@ -32,7 +32,7 @@ class TriangulatorMethodTest {
     }
 
     @Test
-    void testValueOf() {
+    void valueOf_whenValidName_returnsExpectedValue() {
         assertEquals(TriangulatorMethod.VAN_GOGH_TRIANGULATOR, TriangulatorMethod.valueOf("VAN_GOGH_TRIANGULATOR"));
         assertEquals(TriangulatorMethod.DELAUNAY_TRIANGULATOR, TriangulatorMethod.valueOf("DELAUNAY_TRIANGULATOR"));
         assertEquals(TriangulatorMethod.CONSTRAINED_DELAUNAY_TRIANGULATOR,

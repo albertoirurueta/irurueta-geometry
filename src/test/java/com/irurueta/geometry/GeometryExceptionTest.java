@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 class GeometryExceptionTest {
 
     @Test
-    void testConstructor() {
+    void constructor_whenAllOverloads_createsException() {
         var ex = new GeometryException();
         assertNotNull(ex);
 

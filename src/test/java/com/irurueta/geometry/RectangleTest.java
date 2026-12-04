@@ -29,12 +29,12 @@ class RectangleTest {
     private static final double MAX_RANDOM_VALUE = 100.0;
 
     @Test
-    void testConstants() {
+    void constants_whenChecked_haveExpectedValues() {
         assertEquals(1e-9, Rectangle.DEFAULT_THRESHOLD, 0.0);
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenAllOverloads_setsExpectedValues() {
         // test empty constructor
         var r = new Rectangle();
 
@@ -112,7 +112,7 @@ class RectangleTest {
     }
 
     @Test
-    void testGetSetTopLeft() {
+    void setTopLeft_whenValid_getTopLeftReturnsSameValue() {
         final var r = new Rectangle();
 
         // check default value
@@ -131,7 +131,7 @@ class RectangleTest {
     }
 
     @Test
-    void testGetSetBottomRight() {
+    void setBottomRight_whenValid_getBottomRightReturnsSameValue() {
         final var r = new Rectangle();
 
         // check default value
@@ -150,7 +150,7 @@ class RectangleTest {
     }
 
     @Test
-    void testSetBounds() {
+    void setBounds_whenValid_gettersReturnSameValues() {
         var r = new Rectangle();
 
         // initial values
@@ -187,7 +187,7 @@ class RectangleTest {
     }
 
     @Test
-    void testGetSetCenter() {
+    void setCenter_whenValid_getCenterReturnsSameValue() {
         final var randomizer = new UniformRandomizer();
         final var left = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var top = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -249,7 +249,7 @@ class RectangleTest {
     }
 
     @Test
-    void testFromToBox() {
+    void fromBox_whenValid_toBoxReturnsEquivalentBox() {
         final var randomizer = new UniformRandomizer();
         final var left = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var top = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -285,7 +285,7 @@ class RectangleTest {
     }
 
     @Test
-    void testGetSignedWidth() {
+    void getSignedWidth_whenValid_returnsExpectedWidth() {
         final var randomizer = new UniformRandomizer();
         final var left = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var top = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -306,7 +306,7 @@ class RectangleTest {
     }
 
     @Test
-    void testGetWidth() {
+    void getWidth_whenValid_returnsExpectedWidth() {
         final var randomizer = new UniformRandomizer();
         final var left = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var top = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -327,7 +327,7 @@ class RectangleTest {
     }
 
     @Test
-    void testGetSignedHeight() {
+    void getSignedHeight_whenValid_returnsExpectedHeight() {
         final var randomizer = new UniformRandomizer();
         final var left = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var top = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -348,7 +348,7 @@ class RectangleTest {
     }
 
     @Test
-    void testGetHeight() {
+    void getHeight_whenValid_returnsExpectedHeight() {
         final var randomizer = new UniformRandomizer();
         final var left = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var top = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -369,7 +369,7 @@ class RectangleTest {
     }
 
     @Test
-    void testGetArea() {
+    void getArea_whenValid_returnsExpectedArea() {
         final var randomizer = new UniformRandomizer();
         final var left = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var top = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -395,7 +395,7 @@ class RectangleTest {
     }
 
     @Test
-    void testSetCenterAndSize() {
+    void setCenterAndSize_whenValid_gettersReturnSameValues() {
         final var randomizer = new UniformRandomizer();
         final var left = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var top = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -436,7 +436,7 @@ class RectangleTest {
     }
 
     @Test
-    void testGetPerimeter() {
+    void getPerimeter_whenValid_returnsExpectedPerimeter() {
         final var randomizer = new UniformRandomizer();
         final var left = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var top = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -460,7 +460,7 @@ class RectangleTest {
     }
 
     @Test
-    void testIsInside() {
+    void isInside_whenPointsInsideAndOutside_returnsExpectedResult() {
         final var randomizer = new UniformRandomizer();
         final var centerX = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var centerY = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -591,7 +591,7 @@ class RectangleTest {
     }
 
     @Test
-    void testIsAtLeftSide() {
+    void isAtLeftSide_whenPointsAroundRectangle_returnsExpectedResult() {
         final var randomizer = new UniformRandomizer();
         final var centerX = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var centerY = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -870,7 +870,7 @@ class RectangleTest {
     }
 
     @Test
-    void testIsAtTopLeftCorner() {
+    void isAtTopLeftCorner_whenPointsAroundRectangle_returnsExpectedResult() {
         final var randomizer = new UniformRandomizer();
         final var centerX = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var centerY = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -1151,7 +1151,7 @@ class RectangleTest {
     }
 
     @Test
-    void testIsAtTopSide() {
+    void isAtTopSide_whenPointsAroundRectangle_returnsExpectedResult() {
         final var randomizer = new UniformRandomizer();
         final var centerX = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var centerY = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -1423,7 +1423,7 @@ class RectangleTest {
     }
 
     @Test
-    void testIsAtTopRightCorner() {
+    void isAtTopRightCorner_whenPointsAroundRectangle_returnsExpectedResult() {
         final var randomizer = new UniformRandomizer();
         final var centerX = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var centerY = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -1701,7 +1701,7 @@ class RectangleTest {
     }
 
     @Test
-    void testIsAtRightSide() {
+    void isAtRightSide_whenPointsAroundRectangle_returnsExpectedResult() {
         final var randomizer = new UniformRandomizer();
         final var centerX = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var centerY = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -1977,7 +1977,7 @@ class RectangleTest {
     }
 
     @Test
-    void testIsAtBottomRightCorner() {
+    void isAtBottomRightCorner_whenPointsAroundRectangle_returnsExpectedResult() {
         final var randomizer = new UniformRandomizer();
         final var centerX = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var centerY = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -2257,7 +2257,7 @@ class RectangleTest {
     }
 
     @Test
-    void testIsAtBottomSide() {
+    void isAtBottomSide_whenPointsAroundRectangle_returnsExpectedResult() {
         final var randomizer = new UniformRandomizer();
         final var centerX = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var centerY = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -2533,7 +2533,7 @@ class RectangleTest {
     }
 
     @Test
-    void testIsAtBottomLeftCorner() {
+    void isAtBottomLeftCorner_whenPointsAroundRectangle_returnsExpectedResult() {
         final var randomizer = new UniformRandomizer();
         final var centerX = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var centerY = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -2812,7 +2812,7 @@ class RectangleTest {
     }
 
     @Test
-    void testGetSignedDistanceToLeftSide() {
+    void getSignedDistanceToLeftSide_whenPointsAroundRectangle_returnsExpectedDistance() {
         final var randomizer = new UniformRandomizer();
         final var centerX = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var centerY = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -3029,7 +3029,7 @@ class RectangleTest {
     }
 
     @Test
-    void testGetSignedDistanceToTopSide() {
+    void getSignedDistanceToTopSide_whenPointsAroundRectangle_returnsExpectedDistance() {
         final var randomizer = new UniformRandomizer();
         final var centerX = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var centerY = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -3247,7 +3247,7 @@ class RectangleTest {
     }
 
     @Test
-    void testGetSignedDistanceToRightSide() {
+    void getSignedDistanceToRightSide_whenPointsAroundRectangle_returnsExpectedDistance() {
         final var randomizer = new UniformRandomizer();
         final var centerX = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var centerY = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -3470,7 +3470,7 @@ class RectangleTest {
     }
 
     @Test
-    void testGetSignedDistanceToBottomSide() {
+    void getSignedDistanceToBottomSide_whenPointsAroundRectangle_returnsExpectedDistance() {
         final var randomizer = new UniformRandomizer();
         final var centerX = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var centerY = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -3713,7 +3713,7 @@ class RectangleTest {
     }
 
     @Test
-    void testGetSignedDistance() {
+    void getSignedDistance_whenPointsAroundRectangle_returnsExpectedDistance() {
         final var randomizer = new UniformRandomizer();
         final var centerX = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var centerY = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -3945,7 +3945,7 @@ class RectangleTest {
     }
 
     @Test
-    void testGetDistanceToLeftSide() {
+    void getDistanceToLeftSide_whenPointsAroundRectangle_returnsExpectedDistance() {
         final var randomizer = new UniformRandomizer();
         final var centerX = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var centerY = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -4182,7 +4182,7 @@ class RectangleTest {
     }
 
     @Test
-    void testGetDistanceToTopSide() {
+    void getDistanceToTopSide_whenPointsAroundRectangle_returnsExpectedDistance() {
         final var randomizer = new UniformRandomizer();
         final var centerX = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var centerY = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -4419,7 +4419,7 @@ class RectangleTest {
     }
 
     @Test
-    void testGetDistanceToRightSide() {
+    void getDistanceToRightSide_whenPointsAroundRectangle_returnsExpectedDistance() {
         final var randomizer = new UniformRandomizer();
         final var centerX = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var centerY = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -4656,7 +4656,7 @@ class RectangleTest {
     }
 
     @Test
-    void testGetDistanceToBottomSide() {
+    void getDistanceToBottomSide_whenPointsAroundRectangle_returnsExpectedDistance() {
         final var randomizer = new UniformRandomizer();
         final var centerX = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var centerY = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -4894,7 +4894,7 @@ class RectangleTest {
     }
 
     @Test
-    void testGetDistance() {
+    void getDistance_whenPointsAroundRectangle_returnsExpectedDistance() {
         final var randomizer = new UniformRandomizer();
         final var centerX = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var centerY = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -5129,7 +5129,7 @@ class RectangleTest {
     }
 
     @Test
-    void testClosestPoint() {
+    void closestPoint_whenPointsAroundRectangle_updatesResult() {
         final var randomizer = new UniformRandomizer();
         final var centerX = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var centerY = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -5449,7 +5449,7 @@ class RectangleTest {
     }
 
     @Test
-    void testGetClosestPoint() {
+    void getClosestPoint_whenPointsAroundRectangle_returnsClosestPoint() {
         final var randomizer = new UniformRandomizer();
         final var centerX = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var centerY = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -5701,7 +5701,7 @@ class RectangleTest {
     }
 
     @Test
-    void testIsLocusToLeftSide() {
+    void isLocusToLeftSide_whenPointsAroundRectangle_returnsExpectedResult() {
         final var randomizer = new UniformRandomizer();
         final var centerX = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var centerY = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -6082,7 +6082,7 @@ class RectangleTest {
     }
 
     @Test
-    void testIsLocusToTopSide() {
+    void isLocusToTopSide_whenPointsAroundRectangle_returnsExpectedResult() {
         final var randomizer = new UniformRandomizer();
         final var centerX = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var centerY = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -6462,7 +6462,7 @@ class RectangleTest {
     }
 
     @Test
-    void testIsLocusToRightSide() {
+    void isLocusToRightSide_whenPointsAroundRectangle_returnsExpectedResult() {
         final var randomizer = new UniformRandomizer();
         final var centerX = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var centerY = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -6843,7 +6843,7 @@ class RectangleTest {
     }
 
     @Test
-    void testIsLocusToBottomSide() {
+    void isLocusToBottomSide_whenPointsAroundRectangle_returnsExpectedResult() {
         final var randomizer = new UniformRandomizer();
         final var centerX = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var centerY = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -7226,7 +7226,7 @@ class RectangleTest {
     }
 
     @Test
-    void testIsLocus() {
+    void isLocus_whenPointsAroundRectangle_returnsExpectedResult() {
         final var randomizer = new UniformRandomizer();
         final var centerX = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var centerY = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -7594,7 +7594,7 @@ class RectangleTest {
     }
 
     @Test
-    void testSerializeDeserialize() throws IOException, ClassNotFoundException {
+    void serialize_whenDeserialized_returnsEqualInstance() throws IOException, ClassNotFoundException {
         final var randomizer = new UniformRandomizer();
         final var left = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var top = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);

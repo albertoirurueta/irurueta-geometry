@@ -54,14 +54,14 @@ class PinholeCameraIntrinsicParametersTest {
     private static final int MAX_IMAGE_HEIGHT = 768;
 
     @Test
-    void testConstants() {
+    void constants_whenChecked_haveExpectedValues() {
         assertEquals(3, PinholeCameraIntrinsicParameters.INTRINSIC_MATRIX_ROWS);
         assertEquals(3, PinholeCameraIntrinsicParameters.INTRINSIC_MATRIX_COLS);
         assertEquals(1e-12, PinholeCameraIntrinsicParameters.DEFAULT_VALID_THRESHOLD, 0.0);
     }
 
     @Test
-    void testConstructor() throws WrongSizeException, InvalidPinholeCameraIntrinsicParametersException {
+    void constructor_whenAllOverloads_setsExpectedValues() throws WrongSizeException, InvalidPinholeCameraIntrinsicParametersException {
 
         var k = new PinholeCameraIntrinsicParameters();
 
@@ -149,7 +149,7 @@ class PinholeCameraIntrinsicParametersTest {
     }
 
     @Test
-    void testGetSetInternalMatrix() throws WrongSizeException, InvalidPinholeCameraIntrinsicParametersException {
+    void setInternalMatrix_whenValid_getInternalMatrixReturnsSameValue() throws WrongSizeException, InvalidPinholeCameraIntrinsicParametersException {
 
         // Build a random upper triangular matrix
         final var triangularMatrix = Matrix.createWithUniformRandomValues(INTRINSIC_ROWS, INTRINSIC_COLS,
@@ -197,7 +197,7 @@ class PinholeCameraIntrinsicParametersTest {
     }
 
     @Test
-    void testGetInverseInternalMatrix() throws AlgebraException {
+    void getInverseInternalMatrix_whenValid_returnsInverseMatrix() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
         final var horizontalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
         final var verticalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
@@ -223,7 +223,7 @@ class PinholeCameraIntrinsicParametersTest {
     }
 
     @Test
-    void testGetSetParameters() throws WrongSizeException {
+    void setParameters_whenValid_getParametersReturnSameValues() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var horizontalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
         final var verticalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
@@ -305,14 +305,14 @@ class PinholeCameraIntrinsicParametersTest {
     }
 
     @Test
-    void testCreateCanonicalIntrinsicParameters() throws WrongSizeException {
+    void createCanonicalIntrinsicParameters_whenCalled_returnsCanonicalParameters() throws WrongSizeException {
         final var k = PinholeCameraIntrinsicParameters.createCanonicalIntrinsicParameters();
 
         assertTrue(k.getInternalMatrix().equals(Matrix.identity(INTRINSIC_ROWS, INTRINSIC_COLS), ABSOLUTE_ERROR));
     }
 
     @Test
-    void testCreateTypicalIntrinsicParameters() throws WrongSizeException {
+    void createTypicalIntrinsicParameters_whenCalled_returnsTypicalParameters() throws WrongSizeException {
 
         final var randomizer = new UniformRandomizer();
         final var imageWidth = randomizer.nextInt(MIN_IMAGE_WIDTH, MAX_IMAGE_WIDTH);
@@ -339,7 +339,7 @@ class PinholeCameraIntrinsicParametersTest {
     }
 
     @Test
-    void testClone() {
+    void constructor_whenCopyingParameters_createsIndependentCopy() {
         final var randomizer = new UniformRandomizer();
         final var horizontalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
         final var verticalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
@@ -378,7 +378,7 @@ class PinholeCameraIntrinsicParametersTest {
     }
 
     @Test
-    void testCloneMethod() throws CloneNotSupportedException {
+    void clone_whenCalled_returnsIndependentCopy() throws CloneNotSupportedException {
         final var k = new PinholeCameraIntrinsicParameters(100.0, 200.0, 10.0, 20.0, 0.5);
 
         final var k2 = k.clone();
@@ -392,7 +392,7 @@ class PinholeCameraIntrinsicParametersTest {
     }
 
     @Test
-    void testIsValidMatrix() throws WrongSizeException {
+    void isValidMatrix_whenValidAndInvalidMatrices_returnsExpectedResult() throws WrongSizeException {
 
         // Build a random upper triangular matrix
         final var triangularMatrix = Matrix.createWithUniformRandomValues(INTRINSIC_ROWS, INTRINSIC_COLS,
@@ -429,7 +429,7 @@ class PinholeCameraIntrinsicParametersTest {
     }
 
     @Test
-    void testCreate() {
+    void create_whenValid_returnsExpectedIntrinsicParameters() {
         // For nexus 5
         var focalLength = 3.97; // mm
         var sensorWidth = 4.6032; // mm
@@ -451,7 +451,7 @@ class PinholeCameraIntrinsicParametersTest {
     }
 
     @Test
-    void testSerializeDeserialize() throws IOException, ClassNotFoundException {
+    void serialize_whenDeserialized_returnsEqualInstance() throws IOException, ClassNotFoundException {
         // Test constructor with parameters
         final var randomizer = new UniformRandomizer();
         final var horizontalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);

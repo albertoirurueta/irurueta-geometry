@@ -30,27 +30,35 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
         implements PinholeCameraRobustEstimatorListener {
 
     private static final double ABSOLUTE_ERROR = 1e-5;
+
     private static final double LARGE_ABSOLUTE_ERROR = 1e-3;
+
     private static final double VERY_LARGE_ABSOLUTE_ERROR = 1.0;
 
     private static final double MIN_RANDOM_VALUE = 0.0;
+
     private static final double MAX_RANDOM_VALUE = 1.0;
 
     private static final double MIN_FOCAL_LENGTH = 110.0;
+
     private static final double MAX_FOCAL_LENGTH = 130.0;
 
     private static final double MIN_SKEWNESS = -0.001;
+
     private static final double MAX_SKEWNESS = 0.001;
 
     private static final double MIN_PRINCIPAL_POINT = 90.0;
+
     private static final double MAX_PRINCIPAL_POINT = 100.0;
 
     private static final double MIN_ANGLE_DEGREES = 10.0;
+
     private static final double MAX_ANGLE_DEGREES = 15.0;
 
     private static final int INHOM_3D_COORDS = 3;
 
     private static final int MIN_SAMPLES = 500;
+
     private static final int MAX_SAMPLES = 1000;
 
     private static final double THRESHOLD = 1e-5;
@@ -58,6 +66,7 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     private static final double STD_ERROR = 100.0;
 
     private static final double MIN_SCORE_ERROR = -0.3;
+
     private static final double MAX_SCORE_ERROR = 0.3;
 
     private static final int PERCENTAGE_OUTLIER = 20;
@@ -65,12 +74,39 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     private static final int TIMES = 10;
 
     private int estimateStart;
+
     private int estimateEnd;
+
     private int estimateNextIteration;
+
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final PinholeCameraRobustEstimator estimator) {
+        estimateStart++;
+        checkLocked((PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final PinholeCameraRobustEstimator estimator) {
+        estimateEnd++;
+        checkLocked((PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(final PinholeCameraRobustEstimator estimator, final int iteration) {
+        estimateNextIteration++;
+        checkLocked((PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(final PinholeCameraRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        checkLocked((PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertTrue(PinholeCameraRobustEstimator.DEFAULT_REFINE_RESULT);
         assertFalse(PinholeCameraRobustEstimator.DEFAULT_KEEP_COVARIANCE);
         assertFalse(PinholeCameraRobustEstimator.DEFAULT_USE_FAST_REFINEMENT);
@@ -102,7 +138,7 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenVariousArguments_createsEstimatorWithExpectedState() {
         // test constructor without arguments
         var estimator = new PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
 
@@ -552,7 +588,7 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     }
 
     @Test
-    void testGetSetThreshold() throws LockedException {
+    void setStopThreshold_whenValid_getStopThresholdReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -570,7 +606,7 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     }
 
     @Test
-    void testGetSetQualityScores() throws LockedException {
+    void setQualityScores_whenValid_getQualityScoresReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -590,7 +626,7 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValid_getConfidenceReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -609,7 +645,7 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValid_getMaxIterationsReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -627,7 +663,7 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     }
 
     @Test
-    void testIsSetResultRefined() throws LockedException {
+    void setResultRefined_whenValid_isResultRefinedReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -641,7 +677,7 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     }
 
     @Test
-    void testIsSetCovarianceKept() throws LockedException {
+    void setCovarianceKept_whenValid_isCovarianceKeptReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -655,7 +691,7 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     }
 
     @Test
-    void testIsSetFastRefinementUsed() throws LockedException {
+    void setFastRefinementUsed_whenValid_isFastRefinementUsedReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -669,7 +705,8 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     }
 
     @Test
-    void testGetSetLinesAndPlanesAndIsReady() throws LockedException {
+    void setLinesAndPlanes_whenValid_getLinesAndGetPlanesReturnSameValuesAndEstimatorIsReadyOnlyWithQualityScores()
+            throws LockedException {
         final var estimator = new PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
 
         // check default values
@@ -710,7 +747,7 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     }
 
     @Test
-    void testGetSetListenerAndIsListenerAvailable() throws LockedException {
+    void setListener_whenValid_getListenerReturnsSameValueAndListenerIsAvailable() throws LockedException {
         final var estimator = new PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -726,7 +763,8 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     }
 
     @Test
-    void testIsSetSuggestSkewnessValueEnabled() throws LockedException {
+    void setSuggestSkewnessValueEnabled_whenValid_isSuggestSkewnessValueEnabledReturnsSameValue()
+            throws LockedException {
         final var estimator = new PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -742,7 +780,7 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     }
 
     @Test
-    void testGetSetSuggestedSkewnessValue() throws LockedException {
+    void setSuggestedSkewnessValue_whenValid_getSuggestedSkewnessValueReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -757,7 +795,8 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     }
 
     @Test
-    void testIsSetSuggestHorizontalFocalLengthEnabled() throws LockedException {
+    void setSuggestHorizontalFocalLengthEnabled_whenValid_isSuggestHorizontalFocalLengthEnabledReturnsSameValue()
+            throws LockedException {
         final var estimator = new PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -774,7 +813,8 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     }
 
     @Test
-    void testGetSetSuggestedHorizontalFocalLengthValue() throws LockedException {
+    void setSuggestedHorizontalFocalLengthValue_whenValid_getSuggestedHorizontalFocalLengthValueReturnsSameValue()
+            throws LockedException {
         final var estimator = new PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -788,7 +828,8 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     }
 
     @Test
-    void testIsSetSuggestVerticalFocalLengthEnabled() throws LockedException {
+    void setSuggestVerticalFocalLengthEnabled_whenValid_isSuggestVerticalFocalLengthEnabledReturnsSameValue()
+            throws LockedException {
         final var estimator = new PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -805,7 +846,8 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     }
 
     @Test
-    void testGetSetSuggestedVerticalFocalLengthValue() throws LockedException {
+    void setSuggestedVerticalFocalLengthValue_whenValid_getSuggestedVerticalFocalLengthValueReturnsSameValue()
+            throws LockedException {
         final var estimator = new PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -818,7 +860,7 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     }
 
     @Test
-    void testIsSetSuggestAspectRatioEnabled() throws LockedException {
+    void setSuggestAspectRatioEnabled_whenValid_isSuggestAspectRatioEnabledReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -834,7 +876,7 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     }
 
     @Test
-    void testGetSetSuggestedAspectRatioValue() throws LockedException {
+    void setSuggestedAspectRatioValue_whenValid_getSuggestedAspectRatioValueReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -849,7 +891,8 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     }
 
     @Test
-    void testIsSetSuggestPrincipalPointEnabled() throws LockedException {
+    void setSuggestPrincipalPointEnabled_whenValid_isSuggestPrincipalPointEnabledReturnsSameValue()
+            throws LockedException {
         final var estimator = new PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -866,7 +909,8 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     }
 
     @Test
-    void testGetSetSuggestedPrincipalPointValue() throws LockedException {
+    void setSuggestedPrincipalPointValue_whenValid_getSuggestedPrincipalPointValueReturnsSameValue()
+            throws LockedException {
         final var estimator = new PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -881,7 +925,7 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     }
 
     @Test
-    void testIsSetSuggestRotationEnabled() throws LockedException {
+    void setSuggestRotationEnabled_whenValid_isSuggestRotationEnabledReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -897,7 +941,7 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     }
 
     @Test
-    void testGetSetSuggestedRotationValue() throws LockedException {
+    void setSuggestedRotationValue_whenValid_getSuggestedRotationValueReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -912,7 +956,7 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     }
 
     @Test
-    void testIsSetSuggestCenterEnabled() throws LockedException {
+    void setSuggestCenterEnabled_whenValid_isSuggestCenterEnabledReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -929,7 +973,7 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     }
 
     @Test
-    void testGetSetSuggestedCenterValue() throws LockedException {
+    void setSuggestedCenterValue_whenValid_getSuggestedCenterValueReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -944,7 +988,7 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValid_getProgressDeltaReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -962,7 +1006,8 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     }
 
     @Test
-    void testEstimateWithoutRefinement() throws IllegalArgumentException, LockedException, NotReadyException,
+    void estimate_whenValidDataWithoutRefinement_returnsExpectedEstimate()
+            throws IllegalArgumentException, LockedException, NotReadyException,
             RobustEstimatorException, CameraException, NotAvailableException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -971,7 +1016,7 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
             final var verticalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
             final var skewness = randomizer.nextDouble(MIN_SKEWNESS, MAX_SKEWNESS);
             final var horizontalPrincipalPoint = randomizer.nextDouble(MIN_PRINCIPAL_POINT, MAX_PRINCIPAL_POINT);
-            final double verticalPrincipalPoint = randomizer.nextDouble(MIN_PRINCIPAL_POINT, MAX_PRINCIPAL_POINT);
+            final var verticalPrincipalPoint = randomizer.nextDouble(MIN_PRINCIPAL_POINT, MAX_PRINCIPAL_POINT);
 
             final var intrinsic = new PinholeCameraIntrinsicParameters(horizontalFocalLength, verticalFocalLength,
                     horizontalPrincipalPoint, verticalPrincipalPoint, skewness);
@@ -1145,7 +1190,8 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     }
 
     @Test
-    void testEstimateWithRefinement() throws IllegalArgumentException, LockedException, NotReadyException,
+    void estimate_whenValidDataWithRefinement_returnsExpectedEstimate()
+            throws IllegalArgumentException, LockedException, NotReadyException,
             RobustEstimatorException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -1345,7 +1391,8 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     }
 
     @Test
-    void testEstimateWithFastRefinement() throws IllegalArgumentException, LockedException, NotReadyException,
+    void estimate_whenValidDataWithFastRefinement_returnsExpectedEstimate()
+            throws IllegalArgumentException, LockedException, NotReadyException,
             RobustEstimatorException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -1543,7 +1590,8 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     }
 
     @Test
-    void testEstimateSuggestedSkewness() throws IllegalArgumentException, LockedException, NotReadyException,
+    void estimate_whenSuggestedSkewness_returnsExpectedEstimate()
+            throws IllegalArgumentException, LockedException, NotReadyException,
             CameraException, NotAvailableException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -1688,7 +1736,8 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     }
 
     @Test
-    void testEstimateSuggestedSkewnessWithRefinement() throws IllegalArgumentException, LockedException,
+    void estimate_whenSuggestedSkewnessWithRefinement_returnsExpectedEstimate()
+            throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -1837,7 +1886,8 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     }
 
     @Test
-    void testEstimateSuggestedSkewnessWithFastRefinement() throws IllegalArgumentException, LockedException,
+    void estimate_whenSuggestedSkewnessWithFastRefinement_returnsExpectedEstimate()
+            throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -1987,7 +2037,8 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     }
 
     @Test
-    void testEstimateSuggestedHorizontalFocalLengthEnabled() throws IllegalArgumentException, LockedException,
+    void estimate_whenSuggestedHorizontalFocalLengthEnabled_returnsExpectedEstimate()
+            throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -2135,7 +2186,8 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     }
 
     @Test
-    void testEstimateSuggestedHorizontalFocalLengthWithRefinement() throws IllegalArgumentException, LockedException,
+    void estimate_whenSuggestedHorizontalFocalLengthWithRefinement_returnsExpectedEstimate()
+            throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -2287,7 +2339,8 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     }
 
     @Test
-    void testEstimateSuggestedHorizontalFocalLengthWithFastRefinement() throws IllegalArgumentException,
+    void estimate_whenSuggestedHorizontalFocalLengthWithFastRefinement_returnsExpectedEstimate()
+            throws IllegalArgumentException,
             LockedException, NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -2441,7 +2494,8 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     }
 
     @Test
-    void testEstimateSuggestedVerticalFocalLengthEnabled() throws IllegalArgumentException, LockedException,
+    void estimate_whenSuggestedVerticalFocalLengthEnabled_returnsExpectedEstimate()
+            throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -2589,7 +2643,8 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     }
 
     @Test
-    void testEstimateSuggestedVerticalFocalLengthWithRefinement() throws IllegalArgumentException, LockedException,
+    void estimate_whenSuggestedVerticalFocalLengthWithRefinement_returnsExpectedEstimate()
+            throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -2741,7 +2796,8 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     }
 
     @Test
-    void testEstimateSuggestedVerticalFocalLengthWithFastRefinement() throws IllegalArgumentException, LockedException,
+    void estimate_whenSuggestedVerticalFocalLengthWithFastRefinement_returnsExpectedEstimate()
+            throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -2895,7 +2951,8 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     }
 
     @Test
-    void testEstimateSuggestedAspectRatioEnabled() throws IllegalArgumentException, LockedException, NotReadyException,
+    void estimate_whenSuggestedAspectRatioEnabled_returnsExpectedEstimate()
+            throws IllegalArgumentException, LockedException, NotReadyException,
             CameraException, NotAvailableException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -3044,7 +3101,8 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     }
 
     @Test
-    void testEstimateSuggestedAspectRatioWithRefinement() throws IllegalArgumentException, LockedException,
+    void estimate_whenSuggestedAspectRatioWithRefinement_returnsExpectedEstimate()
+            throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -3197,7 +3255,8 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     }
 
     @Test
-    void testEstimateSuggestedAspectRatioWithFastRefinement() throws IllegalArgumentException, LockedException,
+    void estimate_whenSuggestedAspectRatioWithFastRefinement_returnsExpectedEstimate()
+            throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -3351,7 +3410,8 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     }
 
     @Test
-    void testEstimateSuggestedPrincipalPointEnabled() throws IllegalArgumentException, LockedException,
+    void estimate_whenSuggestedPrincipalPointEnabled_returnsExpectedEstimate()
+            throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -3384,7 +3444,7 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
             // normalize the camera to improve accuracy
             camera.normalize();
 
-            final int nSamples = randomizer.nextInt(MIN_SAMPLES, MAX_SAMPLES);
+            final var nSamples = randomizer.nextInt(MIN_SAMPLES, MAX_SAMPLES);
             final var lines = new ArrayList<Line2D>(nSamples);
             for (var i = 0; i < nSamples; i++) {
                 final var line = new Line2D(
@@ -3502,7 +3562,8 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     }
 
     @Test
-    void testEstimateSuggestedPrincipalPointWithRefinement() throws IllegalArgumentException, LockedException,
+    void estimate_whenSuggestedPrincipalPointWithRefinement_returnsExpectedEstimate()
+            throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -3657,7 +3718,8 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     }
 
     @Test
-    void testEstimateSuggestedPrincipalPointWithFastRefinement() throws IllegalArgumentException, LockedException,
+    void estimate_whenSuggestedPrincipalPointWithFastRefinement_returnsExpectedEstimate()
+            throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -3813,7 +3875,8 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     }
 
     @Test
-    void testEstimateSuggestedRotationEnabled() throws IllegalArgumentException, LockedException, NotReadyException,
+    void estimate_whenSuggestedRotationEnabled_returnsExpectedEstimate()
+            throws IllegalArgumentException, LockedException, NotReadyException,
             CameraException, NotAvailableException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -3968,7 +4031,8 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     }
 
     @Test
-    void testEstimateSuggestedRotationWithRefinement() throws IllegalArgumentException, LockedException,
+    void estimate_whenSuggestedRotationWithRefinement_returnsExpectedEstimate()
+            throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -4127,7 +4191,8 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     }
 
     @Test
-    void testEstimateSuggestedRotationWithFastRefinement() throws IllegalArgumentException, LockedException,
+    void estimate_whenSuggestedRotationWithFastRefinement_returnsExpectedEstimate()
+            throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -4287,7 +4352,8 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     }
 
     @Test
-    void testEstimateSuggestedCenterEnabled() throws IllegalArgumentException, LockedException, NotReadyException,
+    void estimate_whenSuggestedCenterEnabled_returnsExpectedEstimate()
+            throws IllegalArgumentException, LockedException, NotReadyException,
             CameraException, NotAvailableException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -4430,7 +4496,8 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     }
 
     @Test
-    void testEstimateSuggestedCenterWithRefinement() throws IllegalArgumentException, LockedException,
+    void estimate_whenSuggestedCenterWithRefinement_returnsExpectedEstimate()
+            throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -4577,7 +4644,8 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     }
 
     @Test
-    void testEstimateSuggestedCenterWithFastRefinement() throws IllegalArgumentException, LockedException,
+    void estimate_whenSuggestedCenterWithFastRefinement_returnsExpectedEstimate()
+            throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -4725,7 +4793,8 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     }
 
     @Test
-    void testEstimateZeroSkewnessZeroPrincipalPointAndEqualFocalLength() throws IllegalArgumentException,
+    void estimate_whenZeroSkewnessZeroPrincipalPointAndEqualFocalLength_returnsExpectedEstimate()
+            throws IllegalArgumentException,
             LockedException, NotReadyException, CameraException, NotAvailableException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -4887,7 +4956,8 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     }
 
     @Test
-    void testEstimateZeroSkewnessZeroPrincipalPointAndEqualFocalLengthWithRefinement() throws IllegalArgumentException,
+    void estimate_whenZeroSkewnessZeroPrincipalPointAndEqualFocalLengthWithRefinement_returnsExpectedEstimate()
+            throws IllegalArgumentException,
             LockedException, NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -5053,7 +5123,7 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
     }
 
     @Test
-    void testEstimateZeroSkewnessZeroPrincipalPointAndEqualFocalLengthWithFastRefinement()
+    void estimate_whenZeroSkewnessZeroPrincipalPointAndEqualFocalLengthWithFastRefinement_returnsExpectedEstimate()
             throws IllegalArgumentException, LockedException, NotReadyException, CameraException,
             NotAvailableException {
         var numCovariances = 0;
@@ -5218,30 +5288,6 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
 
         assertTrue(numCovariances > 0);
         assertTrue(numValid > 0);
-    }
-
-    @Override
-    public void onEstimateStart(final PinholeCameraRobustEstimator estimator) {
-        estimateStart++;
-        checkLocked((PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final PinholeCameraRobustEstimator estimator) {
-        estimateEnd++;
-        checkLocked((PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(final PinholeCameraRobustEstimator estimator, final int iteration) {
-        estimateNextIteration++;
-        checkLocked((PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(final PinholeCameraRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        checkLocked((PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator) estimator);
     }
 
     private void reset() {

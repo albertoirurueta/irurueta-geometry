@@ -33,7 +33,7 @@ class InhomogeneousPoint3DTest {
     private static final double MAX_RANDOM_VALUE = 100.0;
 
     @Test
-    void testConstructor() {
+    void constructor_whenAllOverloads_setsExpectedValues() {
         var iPoint = new InhomogeneousPoint3D();
         assertEquals(0.0, iPoint.getInhomX(), 0.0);
         assertEquals(0.0, iPoint.getInhomY(), 0.0);
@@ -67,7 +67,7 @@ class InhomogeneousPoint3DTest {
     }
 
     @Test
-    void testGettersAndSetters() {
+    void setHomogeneousCoordinates_whenValidCoordinates_coordinateGettersReturnSameValues() {
         final var randomizer = new UniformRandomizer();
         final var x = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var y = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -108,7 +108,7 @@ class InhomogeneousPoint3DTest {
     }
 
     @Test
-    void testToHomogeneous() {
+    void toHomogeneous_whenValid_returnsEquivalentHomogeneousPoint() {
         final var array = new double[INHOM_COORDS];
         final var randomizer = new UniformRandomizer();
         randomizer.fill(array, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -134,7 +134,7 @@ class InhomogeneousPoint3DTest {
     }
 
     @Test
-    void testSetCoordinates() {
+    void setCoordinates_whenValid_gettersReturnSameValues() {
         var array = new double[INHOM_COORDS];
         final var randomizer = new UniformRandomizer();
         randomizer.fill(array, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -197,7 +197,7 @@ class InhomogeneousPoint3DTest {
     }
 
     @Test
-    void testAsArray() {
+    void asArray_whenValid_returnsExpectedArray() {
         final var array = new double[INHOM_COORDS];
         final var randomizer = new UniformRandomizer();
         randomizer.fill(array, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -211,7 +211,7 @@ class InhomogeneousPoint3DTest {
     }
 
     @Test
-    void testEqualsAndHashCode() {
+    void equals_whenComparedWithThreshold_returnsExpectedResultAndConsistentHashCode() {
         var array = new double[INHOM_COORDS];
         final var randomizer = new UniformRandomizer();
         randomizer.fill(array, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -295,7 +295,7 @@ class InhomogeneousPoint3DTest {
     }
 
     @Test
-    void testIsAtInfinity() {
+    void isAtInfinity_whenFiniteAndInfinite_returnsExpectedResult() {
         final var array = new double[INHOM_COORDS];
         final var randomizer = new UniformRandomizer();
         randomizer.fill(array, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -341,7 +341,7 @@ class InhomogeneousPoint3DTest {
     }
 
     @Test
-    void testSerializeDeserialize() throws IOException, ClassNotFoundException {
+    void serialize_whenDeserialized_returnsEqualInstance() throws IOException, ClassNotFoundException {
         var array = new double[INHOM_COORDS];
         final var randomizer = new UniformRandomizer();
         randomizer.fill(array, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);

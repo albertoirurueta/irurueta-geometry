@@ -156,7 +156,7 @@ public class EuclideanTransformation2DRefiner extends
      */
     @Override
     public EuclideanTransformation2D refine() throws NotReadyException, LockedException, RefinerException {
-        final EuclideanTransformation2D result = new EuclideanTransformation2D();
+        final var result = new EuclideanTransformation2D();
         refine(result);
         return result;
     }

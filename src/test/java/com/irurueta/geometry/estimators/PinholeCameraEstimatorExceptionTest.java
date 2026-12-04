@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 class PinholeCameraEstimatorExceptionTest {
 
     @Test
-    void testConstructor() {
+    void constructor_whenVariousArguments_keepsMessageAndCause() {
         var ex = new PinholeCameraEstimatorException();
         assertNotNull(ex);
 

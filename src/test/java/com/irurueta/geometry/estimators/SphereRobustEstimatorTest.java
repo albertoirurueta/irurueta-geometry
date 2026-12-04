@@ -26,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class SphereRobustEstimatorTest {
 
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(4, SphereRobustEstimator.MINIMUM_SIZE);
         assertEquals(0.05f, SphereRobustEstimator.DEFAULT_PROGRESS_DELTA, 0.0f);
         assertEquals(0.0f, SphereRobustEstimator.MIN_PROGRESS_DELTA, 0.0f);
@@ -40,7 +40,7 @@ class SphereRobustEstimatorTest {
     }
 
     @Test
-    void testCreate() {
+    void create_whenAnyOverload_returnsExpectedEstimatorOrThrows() {
         // test with robust method
         var estimator = SphereRobustEstimator.create(RobustEstimatorMethod.RANSAC);
         assertInstanceOf(RANSACSphereRobustEstimator.class, estimator);

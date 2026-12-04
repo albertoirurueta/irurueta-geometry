@@ -33,7 +33,7 @@ class KDTree3DTest {
     private static final int MAX_POINTS = 500;
 
     @Test
-    void testConstructor() {
+    void constructor_whenAllOverloads_setsExpectedValues() {
         // test empty list
         final var points = new ArrayList<Point3D>();
 
@@ -78,7 +78,7 @@ class KDTree3DTest {
     }
 
     @Test
-    void testDistance() {
+    void distance_whenTwoIndices_returnsDistanceOrBigWhenEqual() {
         final var randomizer = new UniformRandomizer();
         final var n = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
 
@@ -107,7 +107,7 @@ class KDTree3DTest {
     }
 
     @Test
-    void testLocateBoxIndex() {
+    void locateBoxIndex_whenPointGiven_returnsIndexOfContainingBox() {
         final var randomizer = new UniformRandomizer();
         final var n = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
 
@@ -133,7 +133,7 @@ class KDTree3DTest {
     }
 
     @Test
-    void testLocateBox() {
+    void locateBox_whenPointGiven_returnsContainingBox() {
         final var randomizer = new UniformRandomizer();
         final var n = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
 
@@ -157,7 +157,7 @@ class KDTree3DTest {
     }
 
     @Test
-    void testNearestIndex() {
+    void nearestIndex_whenPointInCollection_returnsPointIndex() {
         // test with a point inside the collection
         final var randomizer = new UniformRandomizer();
         final var n = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
@@ -197,7 +197,7 @@ class KDTree3DTest {
     }
 
     @Test
-    void testNearestIndex2() {
+    void nearestIndex_whenPointNotInCollection_returnsNearestIndex() {
         // test with a point not contained in the collection
         final var randomizer = new UniformRandomizer();
         final var n = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
@@ -238,7 +238,7 @@ class KDTree3DTest {
     }
 
     @Test
-    void testNearestPoint() {
+    void nearestPoint_whenPointInCollection_returnsSamePoint() {
         final var randomizer = new UniformRandomizer();
         final var n = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
 
@@ -274,7 +274,7 @@ class KDTree3DTest {
     }
 
     @Test
-    void testNearestPoint2() {
+    void nearestPoint_whenPointNotInCollection_returnsNearestPoint() {
         final var randomizer = new UniformRandomizer();
         final var n = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
 
@@ -310,7 +310,7 @@ class KDTree3DTest {
     }
 
     @Test
-    void testNNearest() {
+    void nNearest_whenIndexAndNeighborIndicesWithOneNearest_returnsNearestIndex() {
         final var randomizer = new UniformRandomizer();
         final var n = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
 
@@ -360,7 +360,7 @@ class KDTree3DTest {
     }
 
     @Test
-    void testNNearest2() {
+    void nNearest_whenIndexAndNeighborIndicesWithSeveralNearest_returnsNearestIndices() {
         final var randomizer = new UniformRandomizer();
         final var numberPoints = randomizer.nextInt(MIN_POINTS + 1, MAX_POINTS);
 
@@ -418,7 +418,7 @@ class KDTree3DTest {
     }
 
     @Test
-    void testNNearest3() {
+    void nNearest_whenPointAndNeighborIndicesWithOneNearest_returnsNearestIndex() {
         final var randomizer = new UniformRandomizer();
         final var n = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
 
@@ -469,7 +469,7 @@ class KDTree3DTest {
     }
 
     @Test
-    void testNNearest4() {
+    void nNearest_whenPointAndNeighborIndicesWithSeveralNearest_returnsNearestIndices() {
         final var randomizer = new UniformRandomizer();
         final var numberPoints = randomizer.nextInt(MIN_POINTS + 1, MAX_POINTS);
 
@@ -527,7 +527,7 @@ class KDTree3DTest {
     }
 
     @Test
-    void testNNearest5() {
+    void nNearest_whenIndexAndNeighborPointsWithOneNearest_returnsNearestPoint() {
         final var randomizer = new UniformRandomizer();
         final var n = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
 
@@ -574,7 +574,7 @@ class KDTree3DTest {
     }
 
     @Test
-    void testNNearest6() {
+    void nNearest_whenIndexAndNeighborPointsWithSeveralNearest_returnsNearestPoints() {
         final var randomizer = new UniformRandomizer();
         final var numberPoints = randomizer.nextInt(MIN_POINTS + 1, MAX_POINTS);
 
@@ -632,7 +632,7 @@ class KDTree3DTest {
     }
 
     @Test
-    void testNNearest7() {
+    void nNearest_whenPointAndNeighborPointsWithOneNearest_returnsNearestPoint() {
         final var randomizer = new UniformRandomizer();
         final var n = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
 
@@ -680,7 +680,7 @@ class KDTree3DTest {
     }
 
     @Test
-    void testNNearest8() {
+    void nNearest_whenPointAndNeighborPointsWithSeveralNearest_returnsNearestPoints() {
         final var randomizer = new UniformRandomizer();
         final var numberPoints = randomizer.nextInt(MIN_POINTS + 1, MAX_POINTS);
 
@@ -738,7 +738,7 @@ class KDTree3DTest {
     }
 
     @Test
-    void testLocateNear() {
+    void locateNear_whenNeighborIndicesRequested_returnsIndicesWithinRadius() {
         final var randomizer = new UniformRandomizer();
         final var numberPoints = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
 
@@ -823,7 +823,7 @@ class KDTree3DTest {
     }
 
     @Test
-    void testLocateNear2() {
+    void locateNear_whenNeighborPointsRequested_returnsPointsWithinRadius() {
         final var randomizer = new UniformRandomizer();
         final var numberPoints = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
 
@@ -908,7 +908,7 @@ class KDTree3DTest {
     }
 
     @Test
-    void testBoxNode() {
+    void boxNode_whenCreated_exposesBoundsAndValidatesArguments() {
 
         final var lo = Point3D.create();
         final var hi = Point3D.create();

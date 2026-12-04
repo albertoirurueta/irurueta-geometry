@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 class RefinerExceptionTest {
 
     @Test
-    void testConstructor() {
+    void constructor_whenEachOverloadIsUsed_setsExpectedValues() {
         var ex = new RefinerException();
         assertNotNull(ex);
 

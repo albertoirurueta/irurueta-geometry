@@ -54,8 +54,32 @@ class RANSACPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     private int estimateNextIteration;
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final AffineTransformation3DRobustEstimator estimator) {
+        estimateStart++;
+        checkLocked((RANSACPlaneCorrespondenceAffineTransformation3DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final AffineTransformation3DRobustEstimator estimator) {
+        estimateEnd++;
+        checkLocked((RANSACPlaneCorrespondenceAffineTransformation3DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(final AffineTransformation3DRobustEstimator estimator, final int iteration) {
+        estimateNextIteration++;
+        checkLocked((RANSACPlaneCorrespondenceAffineTransformation3DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(final AffineTransformation3DRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        checkLocked((RANSACPlaneCorrespondenceAffineTransformation3DRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(4, AffineTransformation3DRobustEstimator.MINIMUM_SIZE);
         assertEquals(0.05f, AffineTransformation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, 0.0f);
         assertEquals(0.0f, AffineTransformation3DRobustEstimator.MIN_PROGRESS_DELTA, 0.0f);
@@ -78,7 +102,7 @@ class RANSACPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenValidAndInvalidArguments_initializesStateOrThrowsIllegalArgumentException() {
         // test constructor without arguments
         var estimator = new RANSACPlaneCorrespondenceAffineTransformation3DRobustEstimator();
 
@@ -208,7 +232,7 @@ class RANSACPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetThreshold() throws LockedException {
+    void setThreshold_whenValid_getThresholdReturnsSameValue() throws LockedException {
         final var estimator = new RANSACPlaneCorrespondenceAffineTransformation3DRobustEstimator();
 
         // check default value
@@ -226,7 +250,7 @@ class RANSACPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValid_getConfidenceReturnsSameValue() throws LockedException {
         final var estimator = new RANSACPlaneCorrespondenceAffineTransformation3DRobustEstimator();
 
         // check default value
@@ -245,7 +269,7 @@ class RANSACPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValid_getMaxIterationsReturnsSameValue() throws LockedException {
         final var estimator = new RANSACPlaneCorrespondenceAffineTransformation3DRobustEstimator();
 
         // check default value
@@ -263,7 +287,7 @@ class RANSACPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetPlanesAndIsReady() throws LockedException {
+    void setPlanes_whenValid_getPlanesReturnsSameValueAndIsReadyReflectsState() throws LockedException {
         final var estimator = new RANSACPlaneCorrespondenceAffineTransformation3DRobustEstimator();
 
         // check default values
@@ -295,7 +319,7 @@ class RANSACPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetListenerAndIsListenerAvailable() throws LockedException {
+    void setListener_whenValid_getListenerReturnsSameListenerAndIsListenerAvailableReturnsTrue() throws LockedException {
         final var estimator = new RANSACPlaneCorrespondenceAffineTransformation3DRobustEstimator();
 
         // check default value
@@ -311,7 +335,7 @@ class RANSACPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValid_getProgressDeltaReturnsSameValue() throws LockedException {
         final var estimator = new RANSACPlaneCorrespondenceAffineTransformation3DRobustEstimator();
 
         // check default value
@@ -330,7 +354,7 @@ class RANSACPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testIsSetResultRefined() throws LockedException {
+    void setResultRefined_whenValid_isResultRefinedReturnsSameValue() throws LockedException {
         final var estimator = new RANSACPlaneCorrespondenceAffineTransformation3DRobustEstimator();
 
         assertTrue(estimator.isResultRefined());
@@ -343,7 +367,7 @@ class RANSACPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testIsSetCovarianceKept() throws LockedException {
+    void setCovarianceKept_whenValid_isCovarianceKeptReturnsSameValue() throws LockedException {
         final var estimator = new RANSACPlaneCorrespondenceAffineTransformation3DRobustEstimator();
 
         assertFalse(estimator.isCovarianceKept());
@@ -356,7 +380,7 @@ class RANSACPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testIsSetComputeAndKeepInliersEnabled() throws LockedException {
+    void setComputeAndKeepInliersEnabled_whenValid_isComputeAndKeepInliersEnabledReturnsSameValue() throws LockedException {
         final var estimator = new RANSACPlaneCorrespondenceAffineTransformation3DRobustEstimator();
 
         assertFalse(estimator.isComputeAndKeepInliersEnabled());
@@ -369,7 +393,7 @@ class RANSACPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testIsSetComputeAndKeepResidualsEnabled() throws LockedException {
+    void setComputeAndKeepResidualsEnabled_whenValid_isComputeAndKeepResidualsEnabledReturnsSameValue() throws LockedException {
         final var estimator = new RANSACPlaneCorrespondenceAffineTransformation3DRobustEstimator();
 
         assertFalse(estimator.isComputeAndKeepResidualsEnabled());
@@ -382,7 +406,7 @@ class RANSACPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testEstimateWithoutRefinement() throws LockedException, NotReadyException, RobustEstimatorException,
+    void estimate_whenRefinementIsDisabled_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException,
             AlgebraException {
         // create an affine transformation
         Matrix a;
@@ -462,7 +486,7 @@ class RANSACPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
         // using estimated transformation (transformation2) and checking
         // that output planes are equal to the original output planes without
         // error
-        for (int i = 0; i < nPlanes; i++) {
+        for (var i = 0; i < nPlanes; i++) {
             final var p1 = outputPlanes.get(i);
             final var p2 = transformation2.transformAndReturnNew(inputPlanes.get(i));
             p1.normalize();
@@ -474,7 +498,7 @@ class RANSACPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testEstimateWithRefinement() throws LockedException, NotReadyException, RobustEstimatorException,
+    void estimate_whenRefinementIsEnabled_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException,
             AlgebraException {
         for (var t = 0; t < TIMES; t++) {
             // create an affine transformation
@@ -577,30 +601,6 @@ class RANSACPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
                 assertTrue(p1.equals(p2, ABSOLUTE_ERROR));
             }
         }
-    }
-
-    @Override
-    public void onEstimateStart(final AffineTransformation3DRobustEstimator estimator) {
-        estimateStart++;
-        checkLocked((RANSACPlaneCorrespondenceAffineTransformation3DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final AffineTransformation3DRobustEstimator estimator) {
-        estimateEnd++;
-        checkLocked((RANSACPlaneCorrespondenceAffineTransformation3DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(final AffineTransformation3DRobustEstimator estimator, final int iteration) {
-        estimateNextIteration++;
-        checkLocked((RANSACPlaneCorrespondenceAffineTransformation3DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(final AffineTransformation3DRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        checkLocked((RANSACPlaneCorrespondenceAffineTransformation3DRobustEstimator) estimator);
     }
 
     private void reset() {

@@ -75,8 +75,32 @@ class RANSACMetricTransformation3DRobustEstimatorTest implements
 
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final MetricTransformation3DRobustEstimator estimator) {
+        estimateStart++;
+        checkLocked((RANSACMetricTransformation3DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final MetricTransformation3DRobustEstimator estimator) {
+        estimateEnd++;
+        checkLocked((RANSACMetricTransformation3DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(final MetricTransformation3DRobustEstimator estimator, final int iteration) {
+        estimateNextIteration++;
+        checkLocked((RANSACMetricTransformation3DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(final MetricTransformation3DRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        checkLocked((RANSACMetricTransformation3DRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(4, MetricTransformation3DRobustEstimator.MINIMUM_SIZE);
         assertEquals(3, MetricTransformation3DRobustEstimator.WEAK_MINIMUM_SIZE);
         assertEquals(0.05f, MetricTransformation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, 0.0f);
@@ -97,7 +121,7 @@ class RANSACMetricTransformation3DRobustEstimatorTest implements
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenValidAndInvalidArguments_initializesStateOrThrowsIllegalArgumentException() {
         // test constructor without arguments
         var estimator = new RANSACMetricTransformation3DRobustEstimator();
 
@@ -357,7 +381,7 @@ class RANSACMetricTransformation3DRobustEstimatorTest implements
     }
 
     @Test
-    void testGetSetStopThreshold() throws LockedException {
+    void setThreshold_whenValid_getThresholdReturnsSameValue() throws LockedException {
         final var estimator = new RANSACMetricTransformation3DRobustEstimator();
 
         // check default value
@@ -375,7 +399,7 @@ class RANSACMetricTransformation3DRobustEstimatorTest implements
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValid_getConfidenceReturnsSameValue() throws LockedException {
         final var estimator = new RANSACMetricTransformation3DRobustEstimator();
 
         // check default value
@@ -394,7 +418,7 @@ class RANSACMetricTransformation3DRobustEstimatorTest implements
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValid_getMaxIterationsReturnsSameValue() throws LockedException {
         final var estimator = new RANSACMetricTransformation3DRobustEstimator();
 
         // check default value
@@ -411,7 +435,7 @@ class RANSACMetricTransformation3DRobustEstimatorTest implements
     }
 
     @Test
-    void testGetSetPointsAndIsReady() throws LockedException {
+    void setPoints_whenValid_getPointsReturnsSameValueAndIsReadyReflectsState() throws LockedException {
         final var estimator = new RANSACMetricTransformation3DRobustEstimator();
 
         // check default values
@@ -443,7 +467,7 @@ class RANSACMetricTransformation3DRobustEstimatorTest implements
     }
 
     @Test
-    void testGetSetListenerAndIsListenerAvailable() throws LockedException {
+    void setListener_whenValid_getListenerReturnsSameListenerAndIsListenerAvailableReturnsTrue() throws LockedException {
         final var estimator = new RANSACMetricTransformation3DRobustEstimator();
 
         // check default value
@@ -459,7 +483,7 @@ class RANSACMetricTransformation3DRobustEstimatorTest implements
     }
 
     @Test
-    void testIsSetWeakMinimumPointsAllowed() throws LockedException {
+    void setWeakMinimumSizeAllowed_whenValid_isWeakMinimumSizeAllowedReturnsSameValue() throws LockedException {
         final var estimator = new RANSACMetricTransformation3DRobustEstimator();
 
         // check default value
@@ -475,7 +499,7 @@ class RANSACMetricTransformation3DRobustEstimatorTest implements
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValid_getProgressDeltaReturnsSameValue() throws LockedException {
         final var estimator = new RANSACMetricTransformation3DRobustEstimator();
 
         // check default value
@@ -494,7 +518,7 @@ class RANSACMetricTransformation3DRobustEstimatorTest implements
     }
 
     @Test
-    void testIsSetResultRefined() throws LockedException {
+    void setResultRefined_whenValid_isResultRefinedReturnsSameValue() throws LockedException {
         final var estimator = new RANSACMetricTransformation3DRobustEstimator();
 
         assertTrue(estimator.isResultRefined());
@@ -507,7 +531,7 @@ class RANSACMetricTransformation3DRobustEstimatorTest implements
     }
 
     @Test
-    void testIsSetCovarianceKept() throws LockedException {
+    void setCovarianceKept_whenValid_isCovarianceKeptReturnsSameValue() throws LockedException {
         final var estimator = new RANSACMetricTransformation3DRobustEstimator();
 
         assertFalse(estimator.isCovarianceKept());
@@ -520,7 +544,7 @@ class RANSACMetricTransformation3DRobustEstimatorTest implements
     }
 
     @Test
-    void testIsSetComputeAndKeepInliersEnabled() throws LockedException {
+    void setComputeAndKeepInliersEnabled_whenValid_isComputeAndKeepInliersEnabledReturnsSameValue() throws LockedException {
         final var estimator = new RANSACMetricTransformation3DRobustEstimator();
 
         assertFalse(estimator.isComputeAndKeepInliersEnabled());
@@ -533,7 +557,7 @@ class RANSACMetricTransformation3DRobustEstimatorTest implements
     }
 
     @Test
-    void testIsSetComputeAndKeepResidualsEnabled() throws LockedException {
+    void setComputeAndKeepResidualsEnabled_whenValid_isComputeAndKeepResidualsEnabledReturnsSameValue() throws LockedException {
         final var estimator = new RANSACMetricTransformation3DRobustEstimator();
 
         assertFalse(estimator.isComputeAndKeepResidualsEnabled());
@@ -546,7 +570,7 @@ class RANSACMetricTransformation3DRobustEstimatorTest implements
     }
 
     @Test
-    void testEstimateWithoutRefinement() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenRefinementIsDisabled_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
         // create an euclidean transformation
         final var randomizer = new UniformRandomizer();
 
@@ -643,7 +667,7 @@ class RANSACMetricTransformation3DRobustEstimatorTest implements
     }
 
     @Test
-    void testEstimateCoplanarWithoutRefinement() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenPointsAreCoplanarAndRefinementIsDisabled_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
             // create an euclidean transformation
@@ -774,7 +798,7 @@ class RANSACMetricTransformation3DRobustEstimatorTest implements
     }
 
     @Test
-    void testEstimateWithRefinement() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenRefinementIsEnabled_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
         // create an euclidean transformation
         final var randomizer = new UniformRandomizer();
 
@@ -882,7 +906,7 @@ class RANSACMetricTransformation3DRobustEstimatorTest implements
     }
 
     @Test
-    void testEstimateCoplanarWithRefinement() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenPointsAreCoplanarAndRefinementIsEnabled_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
             // create an euclidean transformation
@@ -1021,30 +1045,6 @@ class RANSACMetricTransformation3DRobustEstimatorTest implements
         }
 
         assertTrue(numValid > 0);
-    }
-
-    @Override
-    public void onEstimateStart(final MetricTransformation3DRobustEstimator estimator) {
-        estimateStart++;
-        checkLocked((RANSACMetricTransformation3DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final MetricTransformation3DRobustEstimator estimator) {
-        estimateEnd++;
-        checkLocked((RANSACMetricTransformation3DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(final MetricTransformation3DRobustEstimator estimator, final int iteration) {
-        estimateNextIteration++;
-        checkLocked((RANSACMetricTransformation3DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(final MetricTransformation3DRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        checkLocked((RANSACMetricTransformation3DRobustEstimator) estimator);
     }
 
     private void reset() {

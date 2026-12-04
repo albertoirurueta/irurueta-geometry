@@ -49,8 +49,32 @@ class RANSACPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener
     private int estimateNextIteration;
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final Point3DRobustEstimator estimator) {
+        estimateStart++;
+        checkLocked((RANSACPoint3DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final Point3DRobustEstimator estimator) {
+        estimateEnd++;
+        checkLocked((RANSACPoint3DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(final Point3DRobustEstimator estimator, final int iteration) {
+        estimateNextIteration++;
+        checkLocked((RANSACPoint3DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(final Point3DRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        checkLocked((RANSACPoint3DRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(3, Point3DRobustEstimator.MINIMUM_SIZE);
         assertEquals(0.05f, Point3DRobustEstimator.DEFAULT_PROGRESS_DELTA, 0.0f);
         assertEquals(0.0f, Point3DRobustEstimator.MIN_PROGRESS_DELTA, 0.0f);
@@ -70,7 +94,7 @@ class RANSACPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenValidAndInvalidArguments_initializesStateOrThrowsIllegalArgumentException() {
         // test constructor without arguments
         var estimator = new RANSACPoint3DRobustEstimator();
 
@@ -200,7 +224,7 @@ class RANSACPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener
     }
 
     @Test
-    void testGetSetThreshold() throws LockedException {
+    void setThreshold_whenValid_getThresholdReturnsSameValue() throws LockedException {
         final var estimator = new RANSACPoint3DRobustEstimator();
 
         // check default value
@@ -216,7 +240,7 @@ class RANSACPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener
     }
 
     @Test
-    void testGetSetListener() throws LockedException {
+    void setListener_whenValid_getListenerReturnsSameListenerAndIsListenerAvailableReturnsTrue() throws LockedException {
         final var estimator = new RANSACPoint3DRobustEstimator();
 
         // check default value
@@ -232,7 +256,7 @@ class RANSACPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValid_getProgressDeltaReturnsSameValue() throws LockedException {
         final var estimator = new RANSACPoint3DRobustEstimator();
 
         // check default value
@@ -250,7 +274,7 @@ class RANSACPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValid_getConfidenceReturnsSameValue() throws LockedException {
         final var estimator = new RANSACPoint3DRobustEstimator();
 
         // check default value
@@ -268,7 +292,7 @@ class RANSACPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValid_getMaxIterationsReturnsSameValue() throws LockedException {
         final var estimator = new RANSACPoint3DRobustEstimator();
 
         // check default value
@@ -285,7 +309,7 @@ class RANSACPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener
     }
 
     @Test
-    void testGetSetPlanes() throws LockedException {
+    void setPlanes_whenValid_getPlanesReturnsSameValue() throws LockedException {
         final var estimator = new RANSACPoint3DRobustEstimator();
 
         // check default value
@@ -314,7 +338,7 @@ class RANSACPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener
     }
 
     @Test
-    void testGetSetQualityScores() throws LockedException {
+    void setQualityScores_whenEstimatorIgnoresQualityScores_getQualityScoresReturnsNull() throws LockedException {
         final var estimator = new RANSACPoint3DRobustEstimator();
 
         assertNull(estimator.getQualityScores());
@@ -327,7 +351,7 @@ class RANSACPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener
     }
 
     @Test
-    void testIsSetResultRefined() throws LockedException {
+    void setResultRefined_whenValid_isResultRefinedReturnsSameValue() throws LockedException {
         final var estimator = new RANSACPoint3DRobustEstimator();
 
         assertTrue(estimator.isResultRefined());
@@ -340,7 +364,7 @@ class RANSACPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener
     }
 
     @Test
-    void testGetSetRefinementCoordinatesType() throws LockedException {
+    void setRefinementCoordinatesType_whenValid_getRefinementCoordinatesTypeReturnsSameValue() throws LockedException {
         final var estimator = new RANSACPoint3DRobustEstimator();
 
         assertEquals(CoordinatesType.INHOMOGENEOUS_COORDINATES, estimator.getRefinementCoordinatesType());
@@ -353,7 +377,7 @@ class RANSACPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener
     }
 
     @Test
-    void testIsSetCovarianceKept() throws LockedException {
+    void setCovarianceKept_whenValid_isCovarianceKeptReturnsSameValue() throws LockedException {
         final var estimator = new RANSACPoint3DRobustEstimator();
 
         assertFalse(estimator.isCovarianceKept());
@@ -366,7 +390,7 @@ class RANSACPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener
     }
 
     @Test
-    void testIsSetComputeAndKeepInliersEnabled() throws LockedException {
+    void setComputeAndKeepInliersEnabled_whenValid_isComputeAndKeepInliersEnabledReturnsSameValue() throws LockedException {
         final var estimator = new RANSACPoint3DRobustEstimator();
 
         assertFalse(estimator.isComputeAndKeepInliersEnabled());
@@ -379,7 +403,7 @@ class RANSACPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener
     }
 
     @Test
-    void testIsSetComputeAndKeepResidualsEnabled() throws LockedException {
+    void setComputeAndKeepResidualsEnabled_whenValid_isComputeAndKeepResidualsEnabledReturnsSameValue() throws LockedException {
         final var estimator = new RANSACPoint3DRobustEstimator();
 
         assertFalse(estimator.isComputeAndKeepResidualsEnabled());
@@ -392,7 +416,7 @@ class RANSACPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener
     }
 
     @Test
-    void testEstimateWithoutRefinement() throws LockedException, NotReadyException, RobustEstimatorException,
+    void estimate_whenRefinementIsDisabled_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException,
             ColinearPointsException {
 
         final var randomizer = new UniformRandomizer();
@@ -482,12 +506,12 @@ class RANSACPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener
     }
 
     @Test
-    void testEstimateWithInhomogeneousRefinement() throws LockedException, NotReadyException, RobustEstimatorException,
+    void estimate_whenRefinementUsesInhomogeneousCoordinates_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException,
             ColinearPointsException {
 
         final var randomizer = new UniformRandomizer();
 
-        for (int t = 0; t < TIMES; t++) {
+        for (var t = 0; t < TIMES; t++) {
             final var point = new HomogeneousPoint3D(
                     randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
                     randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
@@ -583,7 +607,7 @@ class RANSACPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener
     }
 
     @Test
-    void testEstimateWithHomogeneousRefinement() throws LockedException, NotReadyException, RobustEstimatorException,
+    void estimate_whenRefinementUsesHomogeneousCoordinates_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException,
             ColinearPointsException {
 
         final var randomizer = new UniformRandomizer();
@@ -680,30 +704,6 @@ class RANSACPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener
 
         // check that both points are equal
         assertEquals(0.0, point.distanceTo(point2), ABSOLUTE_ERROR);
-    }
-
-    @Override
-    public void onEstimateStart(final Point3DRobustEstimator estimator) {
-        estimateStart++;
-        checkLocked((RANSACPoint3DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final Point3DRobustEstimator estimator) {
-        estimateEnd++;
-        checkLocked((RANSACPoint3DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(final Point3DRobustEstimator estimator, final int iteration) {
-        estimateNextIteration++;
-        checkLocked((RANSACPoint3DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(final Point3DRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        checkLocked((RANSACPoint3DRobustEstimator) estimator);
     }
 
     private void reset() {

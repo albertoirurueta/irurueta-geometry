@@ -756,7 +756,7 @@ public class EPnPPointCorrespondencePinholeCameraEstimator extends AbstractPnPPi
         final var numEquations = numEquations(numControl);
 
         final var c = new Matrix(numEquations, 6);
-        int row = 0;
+        var row = 0;
         for (var i = 0; i < numControl; i++) {
             final var vai = controlCameraPointsA.get(i);
             final var vbi = controlCameraPointsB.get(i);

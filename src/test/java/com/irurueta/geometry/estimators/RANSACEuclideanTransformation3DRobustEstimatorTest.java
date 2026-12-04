@@ -61,8 +61,33 @@ class RANSACEuclideanTransformation3DRobustEstimatorTest implements EuclideanTra
     private int estimateNextIteration;
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final EuclideanTransformation3DRobustEstimator estimator) {
+        estimateStart++;
+        checkLocked((RANSACEuclideanTransformation3DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final EuclideanTransformation3DRobustEstimator estimator) {
+        estimateEnd++;
+        checkLocked((RANSACEuclideanTransformation3DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(final EuclideanTransformation3DRobustEstimator estimator, final int iteration) {
+        estimateNextIteration++;
+        checkLocked((RANSACEuclideanTransformation3DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(
+            final EuclideanTransformation3DRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        checkLocked((RANSACEuclideanTransformation3DRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(4, EuclideanTransformation3DRobustEstimator.MINIMUM_SIZE);
         assertEquals(3, EuclideanTransformation3DRobustEstimator.WEAK_MINIMUM_SIZE);
         assertEquals(0.05f, EuclideanTransformation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, 0.0f);
@@ -83,7 +108,7 @@ class RANSACEuclideanTransformation3DRobustEstimatorTest implements EuclideanTra
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenValidAndInvalidArguments_initializesStateOrThrowsIllegalArgumentException() {
         // test constructor without arguments
         var estimator = new RANSACEuclideanTransformation3DRobustEstimator();
 
@@ -246,7 +271,7 @@ class RANSACEuclideanTransformation3DRobustEstimatorTest implements EuclideanTra
         // test constructor with points
         final var inputPoints2 = new ArrayList<Point3D>();
         final var outputPoints2 = new ArrayList<Point3D>();
-        for (int i = 0; i < EuclideanTransformation3DRobustEstimator.MINIMUM_SIZE; i++) {
+        for (var i = 0; i < EuclideanTransformation3DRobustEstimator.MINIMUM_SIZE; i++) {
             inputPoints2.add(Point3D.create());
             outputPoints2.add(Point3D.create());
         }
@@ -351,7 +376,7 @@ class RANSACEuclideanTransformation3DRobustEstimatorTest implements EuclideanTra
     }
 
     @Test
-    void testGetSetStopThreshold() throws LockedException {
+    void setThreshold_whenValid_getThresholdReturnsSameValue() throws LockedException {
         final var estimator = new RANSACEuclideanTransformation3DRobustEstimator();
 
         // check default value
@@ -369,7 +394,7 @@ class RANSACEuclideanTransformation3DRobustEstimatorTest implements EuclideanTra
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValid_getConfidenceReturnsSameValue() throws LockedException {
         final var estimator = new RANSACEuclideanTransformation3DRobustEstimator();
 
         // check default value
@@ -388,7 +413,7 @@ class RANSACEuclideanTransformation3DRobustEstimatorTest implements EuclideanTra
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValid_getMaxIterationsReturnsSameValue() throws LockedException {
         final var estimator = new RANSACEuclideanTransformation3DRobustEstimator();
 
         // check default value
@@ -406,7 +431,7 @@ class RANSACEuclideanTransformation3DRobustEstimatorTest implements EuclideanTra
     }
 
     @Test
-    void testGetSetPointsAndIsReady() throws LockedException {
+    void setPoints_whenValid_getPointsReturnsSameValueAndIsReadyReflectsState() throws LockedException {
         final var estimator = new RANSACEuclideanTransformation3DRobustEstimator();
 
         // check default values
@@ -438,7 +463,7 @@ class RANSACEuclideanTransformation3DRobustEstimatorTest implements EuclideanTra
     }
 
     @Test
-    void testGetSetListenerAndIsListenerAvailable() throws LockedException {
+    void setListener_whenValid_getListenerReturnsSameListenerAndIsListenerAvailableReturnsTrue() throws LockedException {
         final var estimator = new RANSACEuclideanTransformation3DRobustEstimator();
 
         // check default value
@@ -454,7 +479,7 @@ class RANSACEuclideanTransformation3DRobustEstimatorTest implements EuclideanTra
     }
 
     @Test
-    void testIsSetWeakMinimumPointsAllowed() throws LockedException {
+    void setWeakMinimumSizeAllowed_whenValid_isWeakMinimumSizeAllowedReturnsSameValue() throws LockedException {
         final var estimator = new RANSACEuclideanTransformation3DRobustEstimator();
 
         // check default value
@@ -470,7 +495,7 @@ class RANSACEuclideanTransformation3DRobustEstimatorTest implements EuclideanTra
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValid_getProgressDeltaReturnsSameValue() throws LockedException {
         final var estimator = new RANSACEuclideanTransformation3DRobustEstimator();
 
         // check default value
@@ -489,7 +514,7 @@ class RANSACEuclideanTransformation3DRobustEstimatorTest implements EuclideanTra
     }
 
     @Test
-    void testIsSetResultRefined() throws LockedException {
+    void setResultRefined_whenValid_isResultRefinedReturnsSameValue() throws LockedException {
         final var estimator = new RANSACEuclideanTransformation3DRobustEstimator();
 
         assertTrue(estimator.isResultRefined());
@@ -502,7 +527,7 @@ class RANSACEuclideanTransformation3DRobustEstimatorTest implements EuclideanTra
     }
 
     @Test
-    void testIsSetCovarianceKept() throws LockedException {
+    void setCovarianceKept_whenValid_isCovarianceKeptReturnsSameValue() throws LockedException {
         final var estimator = new RANSACEuclideanTransformation3DRobustEstimator();
 
         assertFalse(estimator.isCovarianceKept());
@@ -515,7 +540,7 @@ class RANSACEuclideanTransformation3DRobustEstimatorTest implements EuclideanTra
     }
 
     @Test
-    void testIsSetComputeAndKeepInliersEnabled() throws LockedException {
+    void setComputeAndKeepInliersEnabled_whenValid_isComputeAndKeepInliersEnabledReturnsSameValue() throws LockedException {
         final var estimator = new RANSACEuclideanTransformation3DRobustEstimator();
 
         assertFalse(estimator.isComputeAndKeepInliersEnabled());
@@ -528,7 +553,7 @@ class RANSACEuclideanTransformation3DRobustEstimatorTest implements EuclideanTra
     }
 
     @Test
-    void testIsSetComputeAndKeepResidualsEnabled() throws LockedException {
+    void setComputeAndKeepResidualsEnabled_whenValid_isComputeAndKeepResidualsEnabledReturnsSameValue() throws LockedException {
         final var estimator = new RANSACEuclideanTransformation3DRobustEstimator();
 
         assertFalse(estimator.isComputeAndKeepResidualsEnabled());
@@ -541,7 +566,7 @@ class RANSACEuclideanTransformation3DRobustEstimatorTest implements EuclideanTra
     }
 
     @Test
-    void testEstimateWithoutRefinement() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenRefinementIsDisabled_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
         for (var t = 0; t < TIMES; t++) {
             // create an euclidean transformation
             final var randomizer = new UniformRandomizer();
@@ -636,7 +661,7 @@ class RANSACEuclideanTransformation3DRobustEstimatorTest implements EuclideanTra
     }
 
     @Test
-    void testEstimateCoplanarWithoutRefinement() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenPointsAreCoplanarAndRefinementIsDisabled_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
             // create an euclidean transformation
@@ -667,7 +692,7 @@ class RANSACEuclideanTransformation3DRobustEstimatorTest implements EuclideanTra
             final var outputPoints = new ArrayList<Point3D>();
             final var outputPointsWithError = new ArrayList<Point3D>();
             final var errorRandomizer = new GaussianRandomizer(0.0, STD_ERROR);
-            for (int i = 0; i < nPoints; i++) {
+            for (var i = 0; i < nPoints; i++) {
                 final double homX;
                 final double homY;
                 final var homW = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -763,7 +788,7 @@ class RANSACEuclideanTransformation3DRobustEstimatorTest implements EuclideanTra
     }
 
     @Test
-    void testEstimateWithRefinement() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenRefinementIsEnabled_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
         for (var t = 0; t < TIMES; t++) {
             // create an euclidean transformation
             final var randomizer = new UniformRandomizer();
@@ -871,7 +896,7 @@ class RANSACEuclideanTransformation3DRobustEstimatorTest implements EuclideanTra
     }
 
     @Test
-    void testEstimateCoplanarWithRefinement() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenPointsAreCoplanarAndRefinementIsEnabled_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
             // create an euclidean transformation
@@ -1008,31 +1033,6 @@ class RANSACEuclideanTransformation3DRobustEstimatorTest implements EuclideanTra
         }
 
         assertTrue(numValid > 0);
-    }
-
-    @Override
-    public void onEstimateStart(final EuclideanTransformation3DRobustEstimator estimator) {
-        estimateStart++;
-        checkLocked((RANSACEuclideanTransformation3DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final EuclideanTransformation3DRobustEstimator estimator) {
-        estimateEnd++;
-        checkLocked((RANSACEuclideanTransformation3DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(final EuclideanTransformation3DRobustEstimator estimator, final int iteration) {
-        estimateNextIteration++;
-        checkLocked((RANSACEuclideanTransformation3DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(
-            final EuclideanTransformation3DRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        checkLocked((RANSACEuclideanTransformation3DRobustEstimator) estimator);
     }
 
     private void reset() {

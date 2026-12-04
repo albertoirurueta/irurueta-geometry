@@ -27,13 +27,13 @@ import static org.junit.jupiter.api.Assertions.*;
 class PlaneCorrespondenceProjectiveTransformation3DRobustEstimatorTest {
 
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(RobustEstimatorMethod.PROMEDS,
                 PlaneCorrespondenceProjectiveTransformation3DRobustEstimator.DEFAULT_ROBUST_METHOD);
     }
 
     @Test
-    void testCreate() {
+    void create_whenVariousArguments_returnsExpectedEstimatorOrThrowsIllegalArgumentException() {
         // create with robust estimator method
         var estimator = PlaneCorrespondenceProjectiveTransformation3DRobustEstimator.create(
                 RobustEstimatorMethod.RANSAC);

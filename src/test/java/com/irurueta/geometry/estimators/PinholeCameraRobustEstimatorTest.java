@@ -30,7 +30,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class PinholeCameraRobustEstimatorTest {
 
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertTrue(PinholeCameraRobustEstimator.DEFAULT_REFINE_RESULT);
         assertFalse(PinholeCameraRobustEstimator.DEFAULT_KEEP_COVARIANCE);
         assertFalse(PinholeCameraRobustEstimator.DEFAULT_USE_FAST_REFINEMENT);
@@ -54,7 +54,7 @@ class PinholeCameraRobustEstimatorTest {
     }
 
     @Test
-    void testCreateFromPoints() {
+    void createFromPoints_whenVariousArguments_returnsExpectedEstimator() {
         // create with points
         final var points2D = new ArrayList<Point2D>();
         final var points3D = new ArrayList<Point3D>();
@@ -352,7 +352,7 @@ class PinholeCameraRobustEstimatorTest {
     }
 
     @Test
-    void testCreateFromPointsWithIntrinsic() {
+    void createFromPoints_whenIntrinsicProvided_returnsExpectedEstimator() {
         final var intrinsic = new PinholeCameraIntrinsicParameters();
 
         // create with points
@@ -658,7 +658,7 @@ class PinholeCameraRobustEstimatorTest {
     }
 
     @Test
-    void testCreateFromPointsWithSkewnessAndPrincipalPoint() {
+    void createFromPoints_whenSkewnessAndPrincipalPointProvided_returnsExpectedEstimator() {
         final var skewness = 0.0;
         final var horizontalPrincipalPoint = 0.0;
         final var verticalPrincipalPoint = 0.0;
@@ -969,7 +969,7 @@ class PinholeCameraRobustEstimatorTest {
     }
 
     @Test
-    void testCreateFromPlanesAndLines() {
+    void createFromPlanesAndLines_whenVariousArguments_returnsExpectedEstimator() {
         // create with planes and lines
         final var lines = new ArrayList<Line2D>();
         final var planes = new ArrayList<Plane>();

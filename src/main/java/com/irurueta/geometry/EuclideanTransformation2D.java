@@ -202,6 +202,26 @@ public class EuclideanTransformation2D extends Transformation2D implements Seria
     }
 
     /**
+     * Sets x, y coordinates of translation to be made by this transformation.
+     *
+     * @param translationX translation x coordinate to be set.
+     * @param translationY translation y coordinate to be set.
+     */
+    public void setTranslation(final double translationX, final double translationY) {
+        translation[0] = translationX;
+        translation[1] = translationY;
+    }
+
+    /**
+     * Sets x, y coordinates of translation to be made by this transformation.
+     *
+     * @param translation translation to be set.
+     */
+    public void setTranslation(final Point2D translation) {
+        setTranslation(translation.getInhomX(), translation.getInhomY());
+    }
+
+    /**
      * Adds provided translation to current translation on this transformation.
      * Provided translation must be expressed as an array of inhomogeneous
      * coordinates.
@@ -212,6 +232,28 @@ public class EuclideanTransformation2D extends Transformation2D implements Seria
      */
     public void addTranslation(final double[] translation) {
         ArrayUtils.sum(this.translation, translation, this.translation);
+    }
+
+    /**
+     * Adds provided coordinates to current translation assigned to this
+     * transformation.
+     *
+     * @param translationX x coordinate to be added to current translation.
+     * @param translationY y coordinate to be added to current translation.
+     */
+    public void addTranslation(final double translationX, final double translationY) {
+        translation[0] += translationX;
+        translation[1] += translationY;
+    }
+
+    /**
+     * Adds provided coordinates to current translation assigned to this
+     * transformation.
+     *
+     * @param translation x, y coordinates to be added to current translation.
+     */
+    public void addTranslation(final Point2D translation) {
+        addTranslation(translation.getInhomX(), translation.getInhomY());
     }
 
     /**
@@ -248,26 +290,6 @@ public class EuclideanTransformation2D extends Transformation2D implements Seria
      */
     public void setTranslationY(final double translationY) {
         translation[1] = translationY;
-    }
-
-    /**
-     * Sets x, y coordinates of translation to be made by this transformation.
-     *
-     * @param translationX translation x coordinate to be set.
-     * @param translationY translation y coordinate to be set.
-     */
-    public void setTranslation(final double translationX, final double translationY) {
-        translation[0] = translationX;
-        translation[1] = translationY;
-    }
-
-    /**
-     * Sets x, y coordinates of translation to be made by this transformation.
-     *
-     * @param translation translation to be set.
-     */
-    public void setTranslation(final Point2D translation) {
-        setTranslation(translation.getInhomX(), translation.getInhomY());
     }
 
     /**
@@ -310,28 +332,6 @@ public class EuclideanTransformation2D extends Transformation2D implements Seria
      */
     public void addTranslationY(final double translationY) {
         translation[1] += translationY;
-    }
-
-    /**
-     * Adds provided coordinates to current translation assigned to this
-     * transformation.
-     *
-     * @param translationX x coordinate to be added to current translation.
-     * @param translationY y coordinate to be added to current translation.
-     */
-    public void addTranslation(final double translationX, final double translationY) {
-        translation[0] += translationX;
-        translation[1] += translationY;
-    }
-
-    /**
-     * Adds provided coordinates to current translation assigned to this
-     * transformation.
-     *
-     * @param translation x, y coordinates to be added to current translation.
-     */
-    public void addTranslation(final Point2D translation) {
-        addTranslation(translation.getInhomX(), translation.getInhomY());
     }
 
     /**

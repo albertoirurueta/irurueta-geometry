@@ -445,123 +445,6 @@ abstract class AbstractPnPPinholeCameraEstimator extends PointCorrespondencePinh
     }
 
     /**
-     * Picks the solution having the smallest re-projection error.
-     *
-     * @return solution having the smallest re-projection error.
-     */
-    private Solution pickSmallestReprojectionError() {
-        Solution bestSolution = null;
-        var bestError = Double.MAX_VALUE;
-        for (final var s : solutions) {
-            if (s.reprojectionError < bestError) {
-                bestError = s.reprojectionError;
-                bestSolution = s;
-            }
-        }
-        return bestSolution;
-    }
-
-    /**
-     * Computes the 4x4 matrix of the reflection across the plane containing the
-     * control points in world coordinates (only for planar configurations).
-     *
-     * @return reflection matrix, or null if it cannot be computed.
-     */
-    private Matrix planeReflection() {
-        if (controlWorldPoints == null || controlWorldPoints.size() < PLANAR_NUM_CONTROL_POINTS) {
-            return null;
-        }
-        // last control point is the centroid, and the others span the plane
-        final var origin = controlWorldPoints.get(controlWorldPoints.size() - 1);
-        final var c0 = controlWorldPoints.get(0);
-        final var c1 = controlWorldPoints.get(1);
-        final var u = new double[]{
-                c0.getInhomX() - origin.getInhomX(), c0.getInhomY() - origin.getInhomY(),
-                c0.getInhomZ() - origin.getInhomZ()};
-        final var v = new double[]{
-                c1.getInhomX() - origin.getInhomX(), c1.getInhomY() - origin.getInhomY(),
-                c1.getInhomZ() - origin.getInhomZ()};
-        final var normal = new double[]{
-                u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]};
-        final var norm = Math.sqrt(normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2]);
-        if (norm == 0.0 || !Double.isFinite(norm)) {
-            return null;
-        }
-        for (var i = 0; i < normal.length; i++) {
-            normal[i] /= norm;
-        }
-        final var o = new double[]{origin.getInhomX(), origin.getInhomY(), origin.getInhomZ()};
-        final var offset = 2.0 * (normal[0] * o[0] + normal[1] * o[1] + normal[2] * o[2]);
-
-        try {
-            // X' = (I - 2 n n') X + 2 (n' o) n
-            final var result = Matrix.identity(HOM_COORDS, HOM_COORDS);
-            for (var r = 0; r < INHOM_COORDS; r++) {
-                for (var c = 0; c < INHOM_COORDS; c++) {
-                    result.setElementAt(r, c, result.getElementAt(r, c) - 2.0 * normal[r] * normal[c]);
-                }
-                result.setElementAt(r, INHOM_COORDS, offset * normal[r]);
-            }
-            return result;
-        } catch (final WrongSizeException e) {
-            return null;
-        }
-    }
-
-    /**
-     * Computes the solution whose camera is the reflection across the plane of
-     * the points of the camera of provided solution, i.e. {@code -P * S}. The
-     * resulting camera is decomposed, so that its intrinsic parameters,
-     * rotation and center are available.
-     *
-     * @param solution   solution to be reflected.
-     * @param reflection 4x4 reflection across the plane.
-     * @return reflected solution, or null if it cannot be computed.
-     */
-    private Solution reflectedSolution(final Solution solution, final Matrix reflection) {
-        try {
-            final var matrix = solution.camera.getInternalMatrix().multiplyAndReturnNew(reflection);
-            matrix.multiplyByScalar(-1.0);
-            final var result = new Solution();
-            result.camera = new PinholeCamera(matrix);
-            // decompose so that intrinsic parameters, rotation and center are available, as for other solutions
-            result.camera.decompose();
-            result.reprojectionError = reprojectionError(result.camera);
-            return result;
-        } catch (final WrongSizeException | CameraException e) {
-            return null;
-        }
-    }
-
-    /**
-     * Indicates whether more than half of provided 3D points are located in
-     * front of provided camera. Provided 3D points are not modified.
-     *
-     * @param camera camera to be checked.
-     * @return true if most points are in front of the camera, false otherwise
-     * (or if cheirality cannot be determined).
-     */
-    private boolean areMostPointsInFront(final PinholeCamera camera) {
-        if (camera == null) {
-            return false;
-        }
-        try {
-            // a copy is used, since computing cheirality normalizes the point
-            final var copy = Point3D.create();
-            var inFront = 0;
-            for (final var point : points3D) {
-                copy.setHomogeneousCoordinates(point.getHomX(), point.getHomY(), point.getHomZ(), point.getHomW());
-                if (camera.isPointInFrontOfCamera(copy)) {
-                    inFront++;
-                }
-            }
-            return 2 * inFront > points3D.size();
-        } catch (final CameraException e) {
-            return false;
-        }
-    }
-
-    /**
      * Estimates world to camera transformation using estimated control points
      * in world and camera coordinates as a metric transformation.
      *
@@ -709,26 +592,6 @@ abstract class AbstractPnPPinholeCameraEstimator extends PointCorrespondencePinh
             // each picked column of v contains a possible solution
             final var vCol = v.getSubmatrixAsArray(0, column, colsMinusOne, column);
             nullspace.add(vCol);
-        }
-    }
-
-    /**
-     * Normalizes provided row of m.
-     *
-     * @param m   matrix to be normalized.
-     * @param row row to be normalized.
-     */
-    private static void normalizeRow(final Matrix m, final int row) {
-        final var cols = m.getColumns();
-
-        var norm = 0.0;
-        for (int i = 0; i < cols; i++) {
-            norm += Math.pow(m.getElementAt(row, i), 2.0);
-        }
-        norm = Math.sqrt(norm);
-
-        for (var i = 0; i < cols; i++) {
-            m.setElementAt(row, i, m.getElementAt(row, i) / norm);
         }
     }
 
@@ -971,6 +834,143 @@ abstract class AbstractPnPPinholeCameraEstimator extends PointCorrespondencePinh
         // add centroid (it will be used for the metric transformation
         // estimation)
         controlWorldPoints.add(centroid);
+    }
+
+    /**
+     * Picks the solution having the smallest re-projection error.
+     *
+     * @return solution having the smallest re-projection error.
+     */
+    private Solution pickSmallestReprojectionError() {
+        Solution bestSolution = null;
+        var bestError = Double.MAX_VALUE;
+        for (final var s : solutions) {
+            if (s.reprojectionError < bestError) {
+                bestError = s.reprojectionError;
+                bestSolution = s;
+            }
+        }
+        return bestSolution;
+    }
+
+    /**
+     * Computes the 4x4 matrix of the reflection across the plane containing the
+     * control points in world coordinates (only for planar configurations).
+     *
+     * @return reflection matrix, or null if it cannot be computed.
+     */
+    private Matrix planeReflection() {
+        if (controlWorldPoints == null || controlWorldPoints.size() < PLANAR_NUM_CONTROL_POINTS) {
+            return null;
+        }
+        // last control point is the centroid, and the others span the plane
+        final var origin = controlWorldPoints.get(controlWorldPoints.size() - 1);
+        final var c0 = controlWorldPoints.get(0);
+        final var c1 = controlWorldPoints.get(1);
+        final var u = new double[]{
+                c0.getInhomX() - origin.getInhomX(), c0.getInhomY() - origin.getInhomY(),
+                c0.getInhomZ() - origin.getInhomZ()};
+        final var v = new double[]{
+                c1.getInhomX() - origin.getInhomX(), c1.getInhomY() - origin.getInhomY(),
+                c1.getInhomZ() - origin.getInhomZ()};
+        final var normal = new double[]{
+                u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]};
+        final var norm = Math.sqrt(normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2]);
+        if (norm == 0.0 || !Double.isFinite(norm)) {
+            return null;
+        }
+        for (var i = 0; i < normal.length; i++) {
+            normal[i] /= norm;
+        }
+        final var o = new double[]{origin.getInhomX(), origin.getInhomY(), origin.getInhomZ()};
+        final var offset = 2.0 * (normal[0] * o[0] + normal[1] * o[1] + normal[2] * o[2]);
+
+        try {
+            // X' = (I - 2 n n') X + 2 (n' o) n
+            final var result = Matrix.identity(HOM_COORDS, HOM_COORDS);
+            for (var r = 0; r < INHOM_COORDS; r++) {
+                for (var c = 0; c < INHOM_COORDS; c++) {
+                    result.setElementAt(r, c, result.getElementAt(r, c) - 2.0 * normal[r] * normal[c]);
+                }
+                result.setElementAt(r, INHOM_COORDS, offset * normal[r]);
+            }
+            return result;
+        } catch (final WrongSizeException e) {
+            return null;
+        }
+    }
+
+    /**
+     * Computes the solution whose camera is the reflection across the plane of
+     * the points of the camera of provided solution, i.e. {@code -P * S}. The
+     * resulting camera is decomposed, so that its intrinsic parameters,
+     * rotation and center are available.
+     *
+     * @param solution   solution to be reflected.
+     * @param reflection 4x4 reflection across the plane.
+     * @return reflected solution, or null if it cannot be computed.
+     */
+    private Solution reflectedSolution(final Solution solution, final Matrix reflection) {
+        try {
+            final var matrix = solution.camera.getInternalMatrix().multiplyAndReturnNew(reflection);
+            matrix.multiplyByScalar(-1.0);
+            final var result = new Solution();
+            result.camera = new PinholeCamera(matrix);
+            // decompose so that intrinsic parameters, rotation and center are available, as for other solutions
+            result.camera.decompose();
+            result.reprojectionError = reprojectionError(result.camera);
+            return result;
+        } catch (final WrongSizeException | CameraException e) {
+            return null;
+        }
+    }
+
+    /**
+     * Indicates whether more than half of provided 3D points are located in
+     * front of provided camera. Provided 3D points are not modified.
+     *
+     * @param camera camera to be checked.
+     * @return true if most points are in front of the camera, false otherwise
+     * (or if cheirality cannot be determined).
+     */
+    private boolean areMostPointsInFront(final PinholeCamera camera) {
+        if (camera == null) {
+            return false;
+        }
+        try {
+            // a copy is used, since computing cheirality normalizes the point
+            final var copy = Point3D.create();
+            var inFront = 0;
+            for (final var point : points3D) {
+                copy.setHomogeneousCoordinates(point.getHomX(), point.getHomY(), point.getHomZ(), point.getHomW());
+                if (camera.isPointInFrontOfCamera(copy)) {
+                    inFront++;
+                }
+            }
+            return 2 * inFront > points3D.size();
+        } catch (final CameraException e) {
+            return false;
+        }
+    }
+
+    /**
+     * Normalizes provided row of m.
+     *
+     * @param m   matrix to be normalized.
+     * @param row row to be normalized.
+     */
+    private static void normalizeRow(final Matrix m, final int row) {
+        final var cols = m.getColumns();
+
+        var norm = 0.0;
+        for (var i = 0; i < cols; i++) {
+            norm += Math.pow(m.getElementAt(row, i), 2.0);
+        }
+        norm = Math.sqrt(norm);
+
+        for (var i = 0; i < cols; i++) {
+            m.setElementAt(row, i, m.getElementAt(row, i) / norm);
+        }
     }
 
     /**

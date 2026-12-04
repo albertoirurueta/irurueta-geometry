@@ -36,13 +36,13 @@ class EllipseTest {
     private static final int TIMES = 500;
 
     @Test
-    void testConstants() {
+    void constants_whenChecked_haveExpectedValues() {
         assertEquals(1e-9, Ellipse.DEFAULT_THRESHOLD, 0.0);
         assertEquals(0.0, Ellipse.MIN_THRESHOLD, 0.0);
     }
 
     @Test
-    void testConstructor() throws ColinearPointsException {
+    void constructor_whenAllOverloads_setsExpectedValues() throws ColinearPointsException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
             // test empty constructor
@@ -313,7 +313,7 @@ class EllipseTest {
     }
 
     @Test
-    void testGetSetCenter() {
+    void setCenter_whenValid_getCenterReturnsSameValue() {
         final var ellipse = new Ellipse();
 
         final var randomizer = new UniformRandomizer();
@@ -329,7 +329,7 @@ class EllipseTest {
     }
 
     @Test
-    void testGetSetSemiMajorAxis() {
+    void setSemiMajorAxis_whenValid_getSemiMajorAxisReturnsSameValue() {
         final var ellipse = new Ellipse();
 
         // initial value
@@ -346,7 +346,7 @@ class EllipseTest {
     }
 
     @Test
-    void testGetSetSemiMinorAxis() {
+    void setSemiMinorAxis_whenValid_getSemiMinorAxisReturnsSameValue() {
         final var ellipse = new Ellipse();
 
         // initial value
@@ -363,7 +363,7 @@ class EllipseTest {
     }
 
     @Test
-    void testGetSetRotationAngle() {
+    void setRotationAngle_whenValid_getRotationAngleReturnsSameValue() {
         final var ellipse = new Ellipse();
 
         // initial value
@@ -381,7 +381,7 @@ class EllipseTest {
     }
 
     @Test
-    void testGetSetRotation() {
+    void setRotation_whenValid_getRotationReturnsSameValue() {
         final var ellipse = new Ellipse();
 
         // initial value
@@ -401,7 +401,7 @@ class EllipseTest {
     }
 
     @Test
-    void testGetSetA() {
+    void setA_whenValid_getAReturnsSameValue() {
         final var ellipse = new Ellipse();
 
         assertEquals(1.0, ellipse.getA(), ABSOLUTE_ERROR);
@@ -417,7 +417,7 @@ class EllipseTest {
     }
 
     @Test
-    void testGetSetB() {
+    void setB_whenValid_getBReturnsSameValue() {
         final var ellipse = new Ellipse();
 
         assertEquals(0.0, ellipse.getB(), ABSOLUTE_ERROR);
@@ -433,7 +433,7 @@ class EllipseTest {
     }
 
     @Test
-    void testGetSetC() {
+    void setC_whenValid_getCReturnsSameValue() {
         final var ellipse = new Ellipse();
 
         assertEquals(1.0, ellipse.getC(), ABSOLUTE_ERROR);
@@ -449,7 +449,7 @@ class EllipseTest {
     }
 
     @Test
-    void testGetSetD() {
+    void setD_whenValid_getDReturnsSameValue() {
         final var ellipse = new Ellipse();
 
         assertEquals(0.0, ellipse.getD(), ABSOLUTE_ERROR);
@@ -465,7 +465,7 @@ class EllipseTest {
     }
 
     @Test
-    void testGetSetE() {
+    void setE_whenValid_getEReturnsSameValue() {
         final var ellipse = new Ellipse();
 
         assertEquals(0.0, ellipse.getE(), ABSOLUTE_ERROR);
@@ -481,7 +481,7 @@ class EllipseTest {
     }
 
     @Test
-    void testGetSetF() {
+    void setF_whenValid_getFReturnsSameValue() {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
             final var ellipse = new Ellipse();
@@ -502,7 +502,7 @@ class EllipseTest {
     }
 
     @Test
-    void testSetCenterAxesAndRotationAngle() {
+    void setCenterAxesAndRotationAngle_whenValid_gettersReturnSameValues() {
         final var ellipse = new Ellipse();
 
         final var randomizer = new UniformRandomizer();
@@ -524,7 +524,7 @@ class EllipseTest {
     }
 
     @Test
-    void testSetCenterAxesAndRotation() {
+    void setCenterAxesAndRotation_whenValid_gettersReturnSameValues() {
         final var ellipse = new Ellipse();
 
         final var randomizer = new UniformRandomizer();
@@ -547,7 +547,7 @@ class EllipseTest {
     }
 
     @Test
-    void testSetParametersFromPointsCenterAndRotation() throws ColinearPointsException {
+    void setParametersFromPoints_whenCenterAndRotationGiven_setsExpectedParameters() throws ColinearPointsException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
             final var ellipse = new Ellipse();
@@ -607,7 +607,7 @@ class EllipseTest {
     }
 
     @Test
-    void testSetParametersFromPoints() throws ColinearPointsException {
+    void setParametersFromPoints_whenValidPoints_setsExpectedParameters() throws ColinearPointsException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
             final var ellipse = new Ellipse();
@@ -741,7 +741,7 @@ class EllipseTest {
     }
 
     @Test
-    void testSetParameters() {
+    void setParameters_whenValid_getParametersReturnSameValues() {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
             final var randomizer = new UniformRandomizer();
@@ -798,7 +798,7 @@ class EllipseTest {
     }
 
     @Test
-    void testGetFocus() {
+    void getFocus_whenValid_returnsExpectedFoci() {
         final var randomizer = new UniformRandomizer();
         final var center = new InhomogeneousPoint2D(
                 randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
@@ -815,7 +815,7 @@ class EllipseTest {
     }
 
     @Test
-    void testGetSetSemiMajorAxisCoordinates() {
+    void setSemiMajorAxisCoordinates_whenValid_gettersReturnSameValues() {
         final var randomizer = new UniformRandomizer();
         final var center = new InhomogeneousPoint2D(
                 randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
@@ -848,7 +848,7 @@ class EllipseTest {
     }
 
     @Test
-    void testGetSetSemiMinorAxisCoordinates() {
+    void setSemiMinorAxisCoordinates_whenValid_gettersReturnSameValues() {
         final var randomizer = new UniformRandomizer();
         final var center = new InhomogeneousPoint2D(
                 randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
@@ -881,7 +881,7 @@ class EllipseTest {
     }
 
     @Test
-    void testGetSetFocusPoints() {
+    void setFocusPoints_whenValid_gettersReturnSameValues() {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
             final var randomizer = new UniformRandomizer();
@@ -952,7 +952,7 @@ class EllipseTest {
     }
 
     @Test
-    void testGetEccentricity() {
+    void getEccentricity_whenValid_returnsExpectedEccentricity() {
         final var randomizer = new UniformRandomizer();
         final var center = new InhomogeneousPoint2D(
                 randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
@@ -970,7 +970,7 @@ class EllipseTest {
     }
 
     @Test
-    void testGetArea() {
+    void getArea_whenValid_returnsExpectedArea() {
         final var randomizer = new UniformRandomizer();
         final var center = new InhomogeneousPoint2D(
                 randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
@@ -993,7 +993,7 @@ class EllipseTest {
     }
 
     @Test
-    void testGetPerimeter() {
+    void getPerimeter_whenValid_returnsExpectedPerimeter() {
         final var randomizer = new UniformRandomizer();
         final var center = new InhomogeneousPoint2D(
                 randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
@@ -1019,7 +1019,7 @@ class EllipseTest {
     }
 
     @Test
-    void testGetCurvature() {
+    void getCurvature_whenValid_returnsExpectedCurvature() {
         // build an ellipse like a circle
         final var randomizer = new UniformRandomizer();
         final var center = new InhomogeneousPoint2D(
@@ -1040,7 +1040,7 @@ class EllipseTest {
     }
 
     @Test
-    void testToConic() {
+    void toConic_whenValid_returnsEquivalentConic() {
         final var randomizer = new UniformRandomizer();
         final var center = new HomogeneousPoint2D(randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
                 randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE), 1.0);
@@ -1076,7 +1076,7 @@ class EllipseTest {
     }
 
     @Test
-    void testSetFromConic() {
+    void setFromConic_whenValidConic_setsEquivalentShape() {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
             final var randomizer = new UniformRandomizer();
@@ -1125,7 +1125,7 @@ class EllipseTest {
     }
 
     @Test
-    void testSetFromCircle() {
+    void setFromCircle_whenValidCircle_setsEquivalentEllipse() {
         final var randomizer = new UniformRandomizer();
         final var center = new InhomogeneousPoint2D(
                 randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
@@ -1145,7 +1145,7 @@ class EllipseTest {
     }
 
     @Test
-    void testIsInside() {
+    void isInside_whenPointsInsideAndOutside_returnsExpectedResult() {
         final var randomizer = new UniformRandomizer();
         final var center = new InhomogeneousPoint2D(randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
                 randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
@@ -1177,7 +1177,7 @@ class EllipseTest {
     }
 
     @Test
-    void testIsLocus() {
+    void isLocus_whenPointsOnAndOffShape_returnsExpectedResult() {
         final var randomizer = new UniformRandomizer();
         final var center = new InhomogeneousPoint2D(randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
                 randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
@@ -1220,7 +1220,7 @@ class EllipseTest {
     }
 
     @Test
-    void testGetTangentLineAt() throws NotLocusException {
+    void getTangentLineAt_whenPointOnShape_returnsTangentLine() throws NotLocusException {
         final var randomizer = new UniformRandomizer();
         final var center = new HomogeneousPoint2D(randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
                 randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE), 1.0);
@@ -1273,7 +1273,7 @@ class EllipseTest {
     }
 
     @Test
-    void testSerializeDeserialize() throws IOException, ClassNotFoundException {
+    void serialize_whenDeserialized_returnsEqualInstance() throws IOException, ClassNotFoundException {
         final var randomizer = new UniformRandomizer();
         final var center = new InhomogeneousPoint2D(
                 randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),

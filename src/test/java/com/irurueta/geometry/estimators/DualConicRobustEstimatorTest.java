@@ -26,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class DualConicRobustEstimatorTest {
 
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(5, DualConicRobustEstimator.MINIMUM_SIZE);
         assertEquals(0.05f, DualConicRobustEstimator.DEFAULT_PROGRESS_DELTA, 0.0f);
         assertEquals(0.0f, DualConicRobustEstimator.MIN_PROGRESS_DELTA, 0.0f);
@@ -40,7 +40,7 @@ class DualConicRobustEstimatorTest {
     }
 
     @Test
-    void testCreate() {
+    void create_whenAnyOverload_returnsExpectedEstimatorOrThrows() {
         // test with robust method
         var estimator = DualConicRobustEstimator.create(RobustEstimatorMethod.RANSAC);
         assertInstanceOf(RANSACDualConicRobustEstimator.class, estimator);
@@ -104,7 +104,7 @@ class DualConicRobustEstimatorTest {
 
         // test with lines and method
         final var lines = new ArrayList<Line2D>();
-        for (int i = 0; i < DualConicRobustEstimator.MINIMUM_SIZE; i++) {
+        for (var i = 0; i < DualConicRobustEstimator.MINIMUM_SIZE; i++) {
             lines.add(new Line2D());
         }
         final var emptyLines = new ArrayList<Line2D>();

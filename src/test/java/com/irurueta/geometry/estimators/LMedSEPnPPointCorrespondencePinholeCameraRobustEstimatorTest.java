@@ -62,8 +62,32 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     private int estimateNextIteration;
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final PinholeCameraRobustEstimator estimator) {
+        estimateStart++;
+        checkLocked((LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final PinholeCameraRobustEstimator estimator) {
+        estimateEnd++;
+        checkLocked((LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(final PinholeCameraRobustEstimator estimator, final int iteration) {
+        estimateNextIteration++;
+        checkLocked((LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(final PinholeCameraRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        checkLocked((LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(1.0, LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator.DEFAULT_STOP_THRESHOLD,
                 0.0);
         assertEquals(0.0, LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator.MIN_STOP_THRESHOLD,
@@ -71,7 +95,7 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenValidAndInvalidArguments_initializesEstimatorOrThrows() {
         // test constructor without arguments
         var estimator = new LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
@@ -566,7 +590,7 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testGetSetStopThreshold() throws LockedException {
+    void setStopThreshold_whenValidAndInvalid_getStopThresholdReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -584,7 +608,7 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValidAndInvalid_getConfidenceReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -603,7 +627,7 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValidAndInvalid_getMaxIterationsReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -621,7 +645,7 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testIsSetResultRefined() throws LockedException {
+    void setResultRefined_whenToggled_isResultRefinedReturnsSameValue() throws LockedException {
         final var estimator = new LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -635,7 +659,7 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testIsSetCovarianceKept() throws LockedException {
+    void setCovarianceKept_whenToggled_isCovarianceKeptReturnsSameValue() throws LockedException {
         final var estimator = new LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -649,7 +673,7 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testIsSetFastRefinementUsed() throws LockedException {
+    void setFastRefinementUsed_whenToggled_isFastRefinementUsedReturnsSameValue() throws LockedException {
         final var estimator = new LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -663,7 +687,7 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testGetSetPoints() throws LockedException {
+    void setPoints_whenValidAndInvalid_updatesPoints2DAndPoints3DOrThrows() throws LockedException {
         final var estimator = new LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default values
@@ -696,7 +720,7 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testGetSetListenerAndIsListenerAvailable() throws LockedException {
+    void setListener_whenSet_getListenerReturnsSameValueAndListenerAvailable() throws LockedException {
         final var estimator = new LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -712,7 +736,7 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testIsSetSuggestSkewnessValueEnabled() throws LockedException {
+    void setSuggestSkewnessValueEnabled_whenToggled_isSuggestSkewnessValueEnabledReturnsSameValue() throws LockedException {
         final var estimator = new LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -728,7 +752,7 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testGetSetSuggestedSkewnessValue() throws LockedException {
+    void setSuggestedSkewnessValue_whenValid_getSuggestedSkewnessValueReturnsSameValue() throws LockedException {
         final var estimator = new LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -743,7 +767,7 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testIsSetSuggestedHorizontalFocalLengthEnabled() throws LockedException {
+    void setSuggestHorizontalFocalLengthEnabled_whenToggled_isSuggestHorizontalFocalLengthEnabledReturnsSameValue() throws LockedException {
         final var estimator = new LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -760,7 +784,7 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testGetSetSuggestedHorizontalFocalLengthValue() throws LockedException {
+    void setSuggestedHorizontalFocalLengthValue_whenValid_getSuggestedHorizontalFocalLengthValueReturnsSameValue() throws LockedException {
         final var estimator = new LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -774,7 +798,7 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testIsSetSuggestVerticalFocalLengthEnabled() throws LockedException {
+    void setSuggestVerticalFocalLengthEnabled_whenToggled_isSuggestVerticalFocalLengthEnabledReturnsSameValue() throws LockedException {
         final var estimator = new LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -791,7 +815,7 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testGetSetSuggestedVerticalFocalLengthValue() throws LockedException {
+    void setSuggestedVerticalFocalLengthValue_whenValid_getSuggestedVerticalFocalLengthValueReturnsSameValue() throws LockedException {
         final var estimator = new LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -804,7 +828,7 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testIsSetSuggestAspectRatioEnabled() throws LockedException {
+    void setSuggestAspectRatioEnabled_whenToggled_isSuggestAspectRatioEnabledReturnsSameValue() throws LockedException {
         final var estimator = new LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -820,7 +844,7 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testGetSetSuggestedAspectRatioValue() throws LockedException {
+    void setSuggestedAspectRatioValue_whenValid_getSuggestedAspectRatioValueReturnsSameValue() throws LockedException {
         final var estimator = new LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -835,7 +859,7 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testIsSetSuggestPrincipalPointEnabled() throws LockedException {
+    void setSuggestPrincipalPointEnabled_whenToggled_isSuggestPrincipalPointEnabledReturnsSameValue() throws LockedException {
         final var estimator = new LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -852,7 +876,7 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testGetSetSuggestedPrincipalPointValue() throws LockedException {
+    void setSuggestedPrincipalPointValue_whenValid_getSuggestedPrincipalPointValueReturnsSameValue() throws LockedException {
         final var estimator = new LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -867,7 +891,7 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testIsSetSuggestRotationEnabled() throws LockedException {
+    void setSuggestRotationEnabled_whenToggled_isSuggestRotationEnabledReturnsSameValue() throws LockedException {
         final var estimator = new LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -883,7 +907,7 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testGetSetSuggestedRotationValue() throws LockedException {
+    void setSuggestedRotationValue_whenValid_getSuggestedRotationValueReturnsSameValue() throws LockedException {
         final var estimator = new LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -898,7 +922,7 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testIsSetSuggestCenterEnabled() throws LockedException {
+    void setSuggestCenterEnabled_whenToggled_isSuggestCenterEnabledReturnsSameValue() throws LockedException {
         final var estimator = new LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -915,7 +939,7 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testGetSetSuggestedCenterValue() throws LockedException {
+    void setSuggestedCenterValue_whenValid_getSuggestedCenterValueReturnsSameValue() throws LockedException {
         final var estimator = new LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -930,7 +954,7 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValidAndInvalid_getProgressDeltaReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -948,7 +972,7 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testIsNormalizeSubsetPointCorrespondences() throws LockedException {
+    void setNormalizeSubsetPointCorrespondences_whenToggled_isNormalizeSubsetPointCorrespondencesReturnsSameValue() throws LockedException {
         final var estimator = new LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -962,7 +986,7 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testGetSetIntrinsic() throws LockedException {
+    void setIntrinsic_whenValid_getIntrinsicReturnsSameValue() throws LockedException {
         final var estimator = new LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -979,7 +1003,7 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testIsReady() throws LockedException {
+    void setPoints_whenPointsSet_isReadyReturnsTrue() throws LockedException {
         final var estimator = new LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default values
@@ -1008,7 +1032,7 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testIsSetPlanarConfigurationAllowed() throws LockedException {
+    void setPlanarConfigurationAllowed_whenToggled_isPlanarConfigurationAllowedReturnsSameValue() throws LockedException {
         final var estimator = new LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default values
@@ -1025,7 +1049,7 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testIsSetNullspaceDimension2Allowed() throws LockedException {
+    void setNullspaceDimension2Allowed_whenToggled_isNullspaceDimension2AllowedReturnsSameValue() throws LockedException {
         final var estimator = new LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default values
@@ -1042,7 +1066,7 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testIsSetNullspaceDimension3Allowed() throws LockedException {
+    void setNullspaceDimension3Allowed_whenToggled_isNullspaceDimension3AllowedReturnsSameValue() throws LockedException {
         final var estimator = new LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default values
@@ -1059,7 +1083,7 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testGetSetPlanarThreshold() throws LockedException {
+    void setPlanarThreshold_whenValid_getPlanarThresholdReturnsSameValue() throws LockedException {
         final var estimator = new LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -1074,7 +1098,7 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testEstimateGeneralNoSuggestion() throws LockedException, NotReadyException, CameraException,
+    void estimate_whenGeneralConfigurationAndNoSuggestion_returnsEstimatedPinholeCamera() throws LockedException, NotReadyException, CameraException,
             NotAvailableException {
         var numValidCameras = 0;
         var numValidProjections = 0;
@@ -1245,7 +1269,7 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testEstimateGeneralNoSuggestionWithRefinement() throws LockedException, NotReadyException, CameraException,
+    void estimate_whenGeneralConfigurationAndNoSuggestionAndResultRefined_returnsEstimatedPinholeCamera() throws LockedException, NotReadyException, CameraException,
             NotAvailableException {
         var numValidCameras = 0;
         var numValidProjections = 0;
@@ -1421,7 +1445,7 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testEstimateGeneralNoSuggestionWithFastRefinement() throws LockedException, NotReadyException, CameraException,
+    void estimate_whenGeneralConfigurationAndNoSuggestionAndFastRefinementUsed_returnsEstimatedPinholeCamera() throws LockedException, NotReadyException, CameraException,
             NotAvailableException {
         var numValidCameras = 0;
         var numValidProjections = 0;
@@ -1599,7 +1623,7 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testEstimateGeneralSuggestedRotationEnabled() throws LockedException, NotReadyException, CameraException,
+    void estimate_whenGeneralConfigurationAndSuggestedRotationEnabled_returnsEstimatedPinholeCamera() throws LockedException, NotReadyException, CameraException,
             NotAvailableException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -1742,7 +1766,7 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testEstimateGeneralSuggestedRotationWithRefinement() throws LockedException, NotReadyException,
+    void estimate_whenGeneralConfigurationAndSuggestedRotationAndResultRefined_returnsEstimatedPinholeCamera() throws LockedException, NotReadyException,
             CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -1896,7 +1920,7 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testEstimateGeneralSuggestedRotationWithFastRefinement() throws LockedException, NotReadyException,
+    void estimate_whenGeneralConfigurationAndSuggestedRotationAndFastRefinementUsed_returnsEstimatedPinholeCamera() throws LockedException, NotReadyException,
             CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -2051,7 +2075,7 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testEstimateGeneralSuggestedCenterEnabled() throws LockedException, NotReadyException, CameraException,
+    void estimate_whenGeneralConfigurationAndSuggestedCenterEnabled_returnsEstimatedPinholeCamera() throws LockedException, NotReadyException, CameraException,
             NotAvailableException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -2184,7 +2208,7 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testEstimateGeneralSuggestedCenterWithRefinement() throws LockedException, NotReadyException, CameraException,
+    void estimate_whenGeneralConfigurationAndSuggestedCenterAndResultRefined_returnsEstimatedPinholeCamera() throws LockedException, NotReadyException, CameraException,
             NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -2328,7 +2352,7 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testEstimateGeneralSuggestedCenterWithFastRefinement() throws LockedException, NotReadyException,
+    void estimate_whenGeneralConfigurationAndSuggestedCenterAndFastRefinementUsed_returnsEstimatedPinholeCamera() throws LockedException, NotReadyException,
             CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -2473,7 +2497,7 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testEstimatePlanarNoSuggestion() throws LockedException, NotReadyException, CameraException,
+    void estimate_whenPlanarConfigurationAndNoSuggestion_returnsEstimatedPinholeCamera() throws LockedException, NotReadyException, CameraException,
             NotAvailableException {
         var numValidCameras = 0;
         var numValidProjections = 0;
@@ -2634,7 +2658,7 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
             assertTrue(cameraCenter.equals(estimatedCameraCenter, ABSOLUTE_ERROR));
 
             // comparing estimated rotation
-            final Quaternion estimatedRotation = camera2.getCameraRotation().toQuaternion();
+            final var estimatedRotation = camera2.getCameraRotation().toQuaternion();
             estimatedRotation.normalize();
 
             final var rotMatrix = rotation.asInhomogeneousMatrix();
@@ -2678,7 +2702,7 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testEstimatePlanarNoSuggestionWithRefinement() throws LockedException, NotReadyException, CameraException,
+    void estimate_whenPlanarConfigurationAndNoSuggestionAndResultRefined_returnsEstimatedPinholeCamera() throws LockedException, NotReadyException, CameraException,
             NotAvailableException {
         var numValidCameras = 0;
         var numValidProjections = 0;
@@ -2890,7 +2914,7 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testEstimatePlanarNoSuggestionWithFastRefinement() throws LockedException, NotReadyException, CameraException,
+    void estimate_whenPlanarConfigurationAndNoSuggestionAndFastRefinementUsed_returnsEstimatedPinholeCamera() throws LockedException, NotReadyException, CameraException,
             NotAvailableException {
         var numValidCameras = 0;
         var numValidProjections = 0;
@@ -3107,7 +3131,7 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testEstimatePlanarSuggestedRotationEnabled() throws LockedException, NotReadyException, CameraException,
+    void estimate_whenPlanarConfigurationAndSuggestedRotationEnabled_returnsEstimatedPinholeCamera() throws LockedException, NotReadyException, CameraException,
             NotAvailableException {
         var numValid = 0;
         for (var t = 0; t < 5 * TIMES; t++) {
@@ -3287,7 +3311,7 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testEstimatePlanarSuggestedRotationWithRefinement() throws LockedException, NotReadyException, CameraException,
+    void estimate_whenPlanarConfigurationAndSuggestedRotationAndResultRefined_returnsEstimatedPinholeCamera() throws LockedException, NotReadyException, CameraException,
             NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -3478,7 +3502,7 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testEstimatePlanarSuggestedRotationWithFastRefinement() throws LockedException, NotReadyException,
+    void estimate_whenPlanarConfigurationAndSuggestedRotationAndFastRefinementUsed_returnsEstimatedPinholeCamera() throws LockedException, NotReadyException,
             CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -3670,7 +3694,7 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testEstimatePlanarSuggestedCenterEnabled() throws LockedException, NotReadyException, CameraException,
+    void estimate_whenPlanarConfigurationAndSuggestedCenterEnabled_returnsEstimatedPinholeCamera() throws LockedException, NotReadyException, CameraException,
             NotAvailableException {
         var numValid = 0;
         for (var t = 0; t < 5 * TIMES; t++) {
@@ -3840,7 +3864,7 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testEstimatePlanarSuggestedCenterWithRefinement() throws LockedException, NotReadyException, CameraException,
+    void estimate_whenPlanarConfigurationAndSuggestedCenterAndResultRefined_returnsEstimatedPinholeCamera() throws LockedException, NotReadyException, CameraException,
             NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -4021,7 +4045,7 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void testEstimatePlanarSuggestedCenterWithFastRefinement() throws LockedException, NotReadyException,
+    void estimate_whenPlanarConfigurationAndSuggestedCenterAndFastRefinementUsed_returnsEstimatedPinholeCamera() throws LockedException, NotReadyException,
             CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -4200,30 +4224,6 @@ class LMedSEPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
 
         assertTrue(numCovariances > 0);
         assertTrue(numValid > 0);
-    }
-
-    @Override
-    public void onEstimateStart(final PinholeCameraRobustEstimator estimator) {
-        estimateStart++;
-        checkLocked((LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final PinholeCameraRobustEstimator estimator) {
-        estimateEnd++;
-        checkLocked((LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(final PinholeCameraRobustEstimator estimator, final int iteration) {
-        estimateNextIteration++;
-        checkLocked((LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(final PinholeCameraRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        checkLocked((LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator) estimator);
     }
 
     private void reset() {

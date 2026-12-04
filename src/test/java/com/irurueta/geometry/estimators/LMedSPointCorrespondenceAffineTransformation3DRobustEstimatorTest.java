@@ -56,8 +56,32 @@ class LMedSPointCorrespondenceAffineTransformation3DRobustEstimatorTest
     private int estimateNextIteration;
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final AffineTransformation3DRobustEstimator estimator) {
+        estimateStart++;
+        checkLocked((LMedSPointCorrespondenceAffineTransformation3DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final AffineTransformation3DRobustEstimator estimator) {
+        estimateEnd++;
+        checkLocked((LMedSPointCorrespondenceAffineTransformation3DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(final AffineTransformation3DRobustEstimator estimator, final int iteration) {
+        estimateNextIteration++;
+        checkLocked((LMedSPointCorrespondenceAffineTransformation3DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(final AffineTransformation3DRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        checkLocked((LMedSPointCorrespondenceAffineTransformation3DRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(1.0, LMedSPointCorrespondenceAffineTransformation3DRobustEstimator.DEFAULT_STOP_THRESHOLD,
                 0.0);
         assertEquals(0.0, LMedSPointCorrespondenceAffineTransformation3DRobustEstimator.MIN_STOP_THRESHOLD,
@@ -65,7 +89,7 @@ class LMedSPointCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenValidAndInvalidArguments_initializesEstimatorOrThrows() {
         // test constructor without arguments
         var estimator = new LMedSPointCorrespondenceAffineTransformation3DRobustEstimator();
 
@@ -191,7 +215,7 @@ class LMedSPointCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetStopThreshold() throws LockedException {
+    void setStopThreshold_whenValidAndInvalid_getStopThresholdReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSPointCorrespondenceAffineTransformation3DRobustEstimator();
 
         // check default value
@@ -209,7 +233,7 @@ class LMedSPointCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValidAndInvalid_getConfidenceReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSPointCorrespondenceAffineTransformation3DRobustEstimator();
 
         // check default value
@@ -228,7 +252,7 @@ class LMedSPointCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValidAndInvalid_getMaxIterationsReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSPointCorrespondenceAffineTransformation3DRobustEstimator();
 
         // check default value
@@ -246,7 +270,7 @@ class LMedSPointCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetPointsAndIsReady() throws LockedException {
+    void setPoints_whenValidAndInvalid_updatesPointsAndReadinessOrThrows() throws LockedException {
         final var estimator = new LMedSPointCorrespondenceAffineTransformation3DRobustEstimator();
 
         // check default values
@@ -278,7 +302,7 @@ class LMedSPointCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetListenerAndIsListenerAvailable() throws LockedException {
+    void setListener_whenSet_getListenerReturnsSameValueAndListenerAvailable() throws LockedException {
         final var estimator = new LMedSPointCorrespondenceAffineTransformation3DRobustEstimator();
 
         // check default value
@@ -294,7 +318,7 @@ class LMedSPointCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValidAndInvalid_getProgressDeltaReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSPointCorrespondenceAffineTransformation3DRobustEstimator();
 
         // check default value
@@ -313,7 +337,7 @@ class LMedSPointCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetQualityScores() throws LockedException {
+    void setQualityScores_whenValid_getQualityScoresReturnsSameValue() throws LockedException {
         final var estimator = new LMedSPointCorrespondenceAffineTransformation3DRobustEstimator();
 
         assertNull(estimator.getQualityScores());
@@ -326,7 +350,7 @@ class LMedSPointCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testIsSetResultRefined() throws LockedException {
+    void setResultRefined_whenToggled_isResultRefinedReturnsSameValue() throws LockedException {
         final var estimator = new LMedSPointCorrespondenceAffineTransformation3DRobustEstimator();
 
         assertTrue(estimator.isResultRefined());
@@ -339,7 +363,7 @@ class LMedSPointCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testIsSetCovarianceKept() throws LockedException {
+    void setCovarianceKept_whenToggled_isCovarianceKeptReturnsSameValue() throws LockedException {
         final var estimator = new LMedSPointCorrespondenceAffineTransformation3DRobustEstimator();
 
         assertFalse(estimator.isCovarianceKept());
@@ -352,7 +376,7 @@ class LMedSPointCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testEstimateWithoutRefinement() throws WrongSizeException, DecomposerException, LockedException,
+    void estimate_whenResultNotRefined_returnsEstimatedTransformation() throws WrongSizeException, DecomposerException, LockedException,
             NotReadyException, RobustEstimatorException {
         for (var t = 0; t < TIMES; t++) {
             // create an affine transformation
@@ -440,7 +464,7 @@ class LMedSPointCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testEstimateWithRefinement() throws WrongSizeException, DecomposerException, LockedException,
+    void estimate_whenResultRefined_returnsEstimatedTransformation() throws WrongSizeException, DecomposerException, LockedException,
             NotReadyException, RobustEstimatorException {
         for (var t = 0; t < TIMES; t++) {
             // create an affine transformation
@@ -536,30 +560,6 @@ class LMedSPointCorrespondenceAffineTransformation3DRobustEstimatorTest
                 assertEquals(0.0, p1.distanceTo(p2), ABSOLUTE_ERROR);
             }
         }
-    }
-
-    @Override
-    public void onEstimateStart(final AffineTransformation3DRobustEstimator estimator) {
-        estimateStart++;
-        checkLocked((LMedSPointCorrespondenceAffineTransformation3DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final AffineTransformation3DRobustEstimator estimator) {
-        estimateEnd++;
-        checkLocked((LMedSPointCorrespondenceAffineTransformation3DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(final AffineTransformation3DRobustEstimator estimator, final int iteration) {
-        estimateNextIteration++;
-        checkLocked((LMedSPointCorrespondenceAffineTransformation3DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(final AffineTransformation3DRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        checkLocked((LMedSPointCorrespondenceAffineTransformation3DRobustEstimator) estimator);
     }
 
     private void reset() {

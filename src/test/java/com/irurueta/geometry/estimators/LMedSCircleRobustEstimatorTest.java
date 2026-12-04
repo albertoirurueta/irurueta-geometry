@@ -51,8 +51,34 @@ class LMedSCircleRobustEstimatorTest implements CircleRobustEstimatorListener {
     private int estimateNextIteration;
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final CircleRobustEstimator estimator) {
+        estimateStart++;
+        checkLocked((LMedSCircleRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final CircleRobustEstimator estimator) {
+        estimateEnd++;
+        checkLocked((LMedSCircleRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(final CircleRobustEstimator estimator,
+                                        final int iteration) {
+        estimateNextIteration++;
+        checkLocked((LMedSCircleRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(final CircleRobustEstimator estimator,
+                                         final float progress) {
+        estimateProgressChange++;
+        checkLocked((LMedSCircleRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(3, CircleRobustEstimator.MINIMUM_SIZE);
         assertEquals(0.05f, CircleRobustEstimator.DEFAULT_PROGRESS_DELTA, 0.0f);
         assertEquals(0.0f, CircleRobustEstimator.MIN_PROGRESS_DELTA, 0.0f);
@@ -68,7 +94,7 @@ class LMedSCircleRobustEstimatorTest implements CircleRobustEstimatorListener {
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenValidAndInvalidArguments_initializesEstimatorOrThrows() {
         // test constructor without arguments
         var estimator = new LMedSCircleRobustEstimator();
 
@@ -170,7 +196,7 @@ class LMedSCircleRobustEstimatorTest implements CircleRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetThreshold() throws LockedException {
+    void setStopThreshold_whenValidAndInvalid_getStopThresholdReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSCircleRobustEstimator();
 
         // check default value
@@ -187,7 +213,7 @@ class LMedSCircleRobustEstimatorTest implements CircleRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetListener() throws LockedException {
+    void setListener_whenSet_getListenerReturnsSameValue() throws LockedException {
         final var estimator = new LMedSCircleRobustEstimator();
 
         // check default value
@@ -203,7 +229,7 @@ class LMedSCircleRobustEstimatorTest implements CircleRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValidAndInvalid_getProgressDeltaReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSCircleRobustEstimator();
 
         // check default value
@@ -221,7 +247,7 @@ class LMedSCircleRobustEstimatorTest implements CircleRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValidAndInvalid_getConfidenceReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSCircleRobustEstimator();
 
         // check default value
@@ -239,7 +265,7 @@ class LMedSCircleRobustEstimatorTest implements CircleRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValidAndInvalid_getMaxIterationsReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSCircleRobustEstimator();
 
         // check default value
@@ -256,7 +282,7 @@ class LMedSCircleRobustEstimatorTest implements CircleRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetPoints() throws LockedException {
+    void setPoints_whenValidAndInvalid_getPointsReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSCircleRobustEstimator();
 
         // check default value
@@ -285,7 +311,7 @@ class LMedSCircleRobustEstimatorTest implements CircleRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetQualityScores() throws LockedException {
+    void setQualityScores_whenValid_getQualityScoresReturnsSameValue() throws LockedException {
         final var estimator = new LMedSCircleRobustEstimator();
 
         assertNull(estimator.getQualityScores());
@@ -298,7 +324,7 @@ class LMedSCircleRobustEstimatorTest implements CircleRobustEstimatorListener {
     }
 
     @Test
-    void testEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenValidPoints_returnsEstimatedCircle() throws LockedException, NotReadyException, RobustEstimatorException {
         final var randomizer = new UniformRandomizer();
 
         for (var t = 0; t < TIMES; t++) {
@@ -371,32 +397,6 @@ class LMedSCircleRobustEstimatorTest implements CircleRobustEstimatorListener {
             assertEquals(0.0, circle.getCenter().distanceTo(circle2.getCenter()), ABSOLUTE_ERROR);
             assertEquals(circle.getRadius(), circle2.getRadius(), ABSOLUTE_ERROR);
         }
-    }
-
-    @Override
-    public void onEstimateStart(final CircleRobustEstimator estimator) {
-        estimateStart++;
-        checkLocked((LMedSCircleRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final CircleRobustEstimator estimator) {
-        estimateEnd++;
-        checkLocked((LMedSCircleRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(final CircleRobustEstimator estimator,
-                                        final int iteration) {
-        estimateNextIteration++;
-        checkLocked((LMedSCircleRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(final CircleRobustEstimator estimator,
-                                         final float progress) {
-        estimateProgressChange++;
-        checkLocked((LMedSCircleRobustEstimator) estimator);
     }
 
     private void reset() {

@@ -235,24 +235,6 @@ public class MetricTransformation3D extends EuclideanTransformation3D implements
     }
 
     /**
-     * Computes the inverse of this transformation and stores the result in
-     * provided instance.
-     *
-     * @param result instance where inverse transformation will be stored.
-     */
-    protected void inverse(final MetricTransformation3D result) {
-        // Transformation is as follows: x' = s*R* x + t
-        // Then inverse transformation is: (1/s)*R* x' = (1/s) * R' * s * R * x +
-        // (1/s) * R'*t = x + (1/s) * R'*t
-        // --> x = (1/s) * R'*x' - (1/s) * R'*t
-        super.inverse(result);
-        final var translation = result.getTranslation();
-        final var invScale = 1.0 / scale;
-        ArrayUtils.multiplyByScalar(translation, invScale, translation);
-        result.scale = invScale;
-    }
-
-    /**
      * Converts this transformation into a metric transformation.
      * Because this method is inherited, and this instance is already metric,
      * this method just returns a copy of this transformation.
@@ -286,6 +268,17 @@ public class MetricTransformation3D extends EuclideanTransformation3D implements
     }
 
     /**
+     * Combines this transformation with provided transformation.
+     * The combination is equivalent to multiplying the matrix of this
+     * transformation with the matrix of provided transformation.
+     *
+     * @param transformation transformation to be combined with.
+     */
+    public void combine(final MetricTransformation3D transformation) {
+        combine(transformation, this);
+    }
+
+    /**
      * Combines this transformation with provided transformation and returns
      * the result as a new transformation instance.
      * The combination is equivalent to multiplying the matrix of this
@@ -300,17 +293,6 @@ public class MetricTransformation3D extends EuclideanTransformation3D implements
         final var result = new MetricTransformation3D();
         combine(transformation.toMetric(), result);
         return result;
-    }
-
-    /**
-     * Combines this transformation with provided transformation.
-     * The combination is equivalent to multiplying the matrix of this
-     * transformation with the matrix of provided transformation.
-     *
-     * @param transformation transformation to be combined with.
-     */
-    public void combine(final MetricTransformation3D transformation) {
-        combine(transformation, this);
     }
 
     /**
@@ -357,6 +339,24 @@ public class MetricTransformation3D extends EuclideanTransformation3D implements
             final Point3D outputPoint4) throws CoincidentPointsException {
         internalSetMetricTransformationFromPoints(inputPoint1, inputPoint2, inputPoint3, inputPoint4, outputPoint1,
                 outputPoint2, outputPoint3, outputPoint4);
+    }
+
+    /**
+     * Computes the inverse of this transformation and stores the result in
+     * provided instance.
+     *
+     * @param result instance where inverse transformation will be stored.
+     */
+    protected void inverse(final MetricTransformation3D result) {
+        // Transformation is as follows: x' = s*R* x + t
+        // Then inverse transformation is: (1/s)*R* x' = (1/s) * R' * s * R * x +
+        // (1/s) * R'*t = x + (1/s) * R'*t
+        // --> x = (1/s) * R'*x' - (1/s) * R'*t
+        super.inverse(result);
+        final var translation = result.getTranslation();
+        final var invScale = 1.0 / scale;
+        ArrayUtils.multiplyByScalar(translation, invScale, translation);
+        result.scale = invScale;
     }
 
     /**

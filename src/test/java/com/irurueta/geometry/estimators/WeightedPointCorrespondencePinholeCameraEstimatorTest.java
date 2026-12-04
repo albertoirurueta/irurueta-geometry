@@ -61,8 +61,26 @@ class WeightedPointCorrespondencePinholeCameraEstimatorTest implements PinholeCa
     private int endCount = 0;
     private int progressCount = 0;
 
+    @Override
+    public void onEstimateStart(final PinholeCameraEstimator estimator) {
+        startCount++;
+        checkIsLocked((WeightedPointCorrespondencePinholeCameraEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final PinholeCameraEstimator estimator) {
+        endCount++;
+        checkIsLocked((WeightedPointCorrespondencePinholeCameraEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimationProgressChange(final PinholeCameraEstimator estimator, final float progress) {
+        progressCount++;
+        checkIsLocked((WeightedPointCorrespondencePinholeCameraEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(6, PointCorrespondencePinholeCameraEstimator.MIN_NUMBER_OF_POINT_CORRESPONDENCES);
         assertTrue(PointCorrespondencePinholeCameraEstimator.DEFAULT_NORMALIZE_POINT_CORRESPONDENCES);
         assertEquals(1e-8, PointCorrespondencePinholeCameraEstimator.EPS, 0.0);
@@ -71,7 +89,7 @@ class WeightedPointCorrespondencePinholeCameraEstimatorTest implements PinholeCa
     }
 
     @Test
-    void testConstructor() throws IllegalArgumentException, WrongListSizesException, NotAvailableException {
+    void constructor_whenValidAndInvalidArguments_initializesEstimatorOrThrows() throws IllegalArgumentException, WrongListSizesException, NotAvailableException {
 
         // testing constructor without parameters
         var estimator = new WeightedPointCorrespondencePinholeCameraEstimator();
@@ -420,7 +438,7 @@ class WeightedPointCorrespondencePinholeCameraEstimatorTest implements PinholeCa
     }
 
     @Test
-    void testAreSetPointCorrespondencesNormalized() throws LockedException {
+    void setPointCorrespondencesNormalized_whenToggled_arePointCorrespondencesNormalizedReturnsSameValue() throws LockedException {
 
         final var estimator = new WeightedPointCorrespondencePinholeCameraEstimator();
 
@@ -441,7 +459,7 @@ class WeightedPointCorrespondencePinholeCameraEstimatorTest implements PinholeCa
     }
 
     @Test
-    void testGetSetListsValidityAndAvailability() throws LockedException, IllegalArgumentException,
+    void setLists_whenValidAndInvalid_updatesListsAndReadinessOrThrows() throws LockedException, IllegalArgumentException,
             WrongListSizesException, NotAvailableException {
 
         final var estimator = new WeightedPointCorrespondencePinholeCameraEstimator();
@@ -493,7 +511,7 @@ class WeightedPointCorrespondencePinholeCameraEstimatorTest implements PinholeCa
     }
 
     @Test
-    void testGetSetListsAndWeightsValidityAndAvailability() throws LockedException, IllegalArgumentException,
+    void setListsAndWeights_whenValidAndInvalid_updatesListsAndWeightsAndReadinessOrThrows() throws LockedException, IllegalArgumentException,
             WrongListSizesException, NotAvailableException {
 
         final var estimator = new WeightedPointCorrespondencePinholeCameraEstimator();
@@ -567,7 +585,7 @@ class WeightedPointCorrespondencePinholeCameraEstimatorTest implements PinholeCa
     }
 
     @Test
-    void testGetSetListener() throws LockedException {
+    void setListener_whenSet_getListenerReturnsSameValue() throws LockedException {
         final var estimator = new WeightedPointCorrespondencePinholeCameraEstimator();
 
         assertNull(estimator.getListener());
@@ -580,7 +598,7 @@ class WeightedPointCorrespondencePinholeCameraEstimatorTest implements PinholeCa
     }
 
     @Test
-    void testIsSetSuggestSkewnessValueEnabled() throws LockedException {
+    void setSuggestSkewnessValueEnabled_whenToggled_isSuggestSkewnessValueEnabledReturnsSameValue() throws LockedException {
         final var estimator = new WeightedPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -596,7 +614,7 @@ class WeightedPointCorrespondencePinholeCameraEstimatorTest implements PinholeCa
     }
 
     @Test
-    void testGetSetSuggestedSkewnessValue() throws LockedException {
+    void setSuggestedSkewnessValue_whenValid_getSuggestedSkewnessValueReturnsSameValue() throws LockedException {
         final var estimator = new WeightedPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -611,7 +629,7 @@ class WeightedPointCorrespondencePinholeCameraEstimatorTest implements PinholeCa
     }
 
     @Test
-    void testIsSetSuggestHorizontalFocalLengthEnabled() throws LockedException {
+    void setSuggestHorizontalFocalLengthEnabled_whenToggled_isSuggestHorizontalFocalLengthEnabledReturnsSameValue() throws LockedException {
         final var estimator = new WeightedPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -628,7 +646,7 @@ class WeightedPointCorrespondencePinholeCameraEstimatorTest implements PinholeCa
     }
 
     @Test
-    void testGetSetSuggestedHorizontalFocalLengthValue() throws LockedException {
+    void setSuggestedHorizontalFocalLengthValue_whenValid_getSuggestedHorizontalFocalLengthValueReturnsSameValue() throws LockedException {
         final var estimator = new WeightedPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -642,7 +660,7 @@ class WeightedPointCorrespondencePinholeCameraEstimatorTest implements PinholeCa
     }
 
     @Test
-    void testIsSetSuggestedVerticalFocalLengthEnabled() throws LockedException {
+    void setSuggestVerticalFocalLengthEnabled_whenToggled_isSuggestVerticalFocalLengthEnabledReturnsSameValue() throws LockedException {
         final var estimator = new WeightedPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -659,7 +677,7 @@ class WeightedPointCorrespondencePinholeCameraEstimatorTest implements PinholeCa
     }
 
     @Test
-    void testGetSetSuggestedVerticalFocalLengthValue() throws LockedException {
+    void setSuggestedVerticalFocalLengthValue_whenValid_getSuggestedVerticalFocalLengthValueReturnsSameValue() throws LockedException {
         final var estimator = new WeightedPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -673,7 +691,7 @@ class WeightedPointCorrespondencePinholeCameraEstimatorTest implements PinholeCa
     }
 
     @Test
-    void testIsSetSuggestAspectRatioEnabled() throws LockedException {
+    void setSuggestAspectRatioEnabled_whenToggled_isSuggestAspectRatioEnabledReturnsSameValue() throws LockedException {
         final var estimator = new WeightedPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -689,7 +707,7 @@ class WeightedPointCorrespondencePinholeCameraEstimatorTest implements PinholeCa
     }
 
     @Test
-    void testGetSetSuggestedAspectRatioValue() throws LockedException {
+    void setSuggestedAspectRatioValue_whenValid_getSuggestedAspectRatioValueReturnsSameValue() throws LockedException {
         final var estimator = new WeightedPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -704,7 +722,7 @@ class WeightedPointCorrespondencePinholeCameraEstimatorTest implements PinholeCa
     }
 
     @Test
-    void testIsSetSuggestPrincipalPointEnabled() throws LockedException {
+    void setSuggestPrincipalPointEnabled_whenToggled_isSuggestPrincipalPointEnabledReturnsSameValue() throws LockedException {
         final var estimator = new WeightedPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -720,7 +738,7 @@ class WeightedPointCorrespondencePinholeCameraEstimatorTest implements PinholeCa
     }
 
     @Test
-    void testGetSetSuggestedPrincipalPointValue() throws LockedException {
+    void setSuggestedPrincipalPointValue_whenValid_getSuggestedPrincipalPointValueReturnsSameValue() throws LockedException {
         final var estimator = new WeightedPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -735,7 +753,7 @@ class WeightedPointCorrespondencePinholeCameraEstimatorTest implements PinholeCa
     }
 
     @Test
-    void testIsSetSuggestRotationEnabled() throws LockedException {
+    void setSuggestRotationEnabled_whenToggled_isSuggestRotationEnabledReturnsSameValue() throws LockedException {
         final var estimator = new WeightedPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -749,7 +767,7 @@ class WeightedPointCorrespondencePinholeCameraEstimatorTest implements PinholeCa
     }
 
     @Test
-    void testGetSetSuggestedRotationValue() throws LockedException {
+    void setSuggestedRotationValue_whenValid_getSuggestedRotationValueReturnsSameValue() throws LockedException {
         final var estimator = new WeightedPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -764,7 +782,7 @@ class WeightedPointCorrespondencePinholeCameraEstimatorTest implements PinholeCa
     }
 
     @Test
-    void testIsSetSuggestCenterEnabled() throws LockedException {
+    void setSuggestCenterEnabled_whenToggled_isSuggestCenterEnabledReturnsSameValue() throws LockedException {
         final var estimator = new WeightedPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -778,7 +796,7 @@ class WeightedPointCorrespondencePinholeCameraEstimatorTest implements PinholeCa
     }
 
     @Test
-    void testGetSetSuggestedCenterValue() throws LockedException {
+    void setSuggestedCenterValue_whenValid_getSuggestedCenterValueReturnsSameValue() throws LockedException {
         final var estimator = new WeightedPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -793,7 +811,7 @@ class WeightedPointCorrespondencePinholeCameraEstimatorTest implements PinholeCa
     }
 
     @Test
-    void testGetSetMinSuggestionWeight() throws LockedException {
+    void setMinSuggestionWeight_whenValid_getMinSuggestionWeightReturnsSameValue() throws LockedException {
         final var estimator = new WeightedPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -808,7 +826,7 @@ class WeightedPointCorrespondencePinholeCameraEstimatorTest implements PinholeCa
     }
 
     @Test
-    void testGetSetMaxSuggestionWeight() throws LockedException {
+    void setMaxSuggestionWeight_whenValid_getMaxSuggestionWeightReturnsSameValue() throws LockedException {
         final var estimator = new WeightedPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -823,7 +841,7 @@ class WeightedPointCorrespondencePinholeCameraEstimatorTest implements PinholeCa
     }
 
     @Test
-    void testSetMinMaxSuggestionWeight() throws LockedException {
+    void setMinMaxSuggestionWeight_whenValidAndInvalid_updatesBothWeightsOrThrows() throws LockedException {
         final var estimator = new WeightedPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -844,7 +862,7 @@ class WeightedPointCorrespondencePinholeCameraEstimatorTest implements PinholeCa
     }
 
     @Test
-    void testGetSetSuggestionWeightStep() throws LockedException {
+    void setSuggestionWeightStep_whenValidAndInvalid_getSuggestionWeightStepReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new WeightedPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -862,7 +880,7 @@ class WeightedPointCorrespondencePinholeCameraEstimatorTest implements PinholeCa
     }
 
     @Test
-    void testGetSetMaxPoints() throws LockedException {
+    void setMaxPoints_whenValid_getMaxPointsReturnsSameValue() throws LockedException {
         final var estimator = new WeightedPointCorrespondencePinholeCameraEstimator();
 
         assertEquals(WeightedPointCorrespondencePinholeCameraEstimator.DEFAULT_MAX_POINTS, estimator.getMaxPoints());
@@ -877,7 +895,7 @@ class WeightedPointCorrespondencePinholeCameraEstimatorTest implements PinholeCa
     }
 
     @Test
-    void testIsSetSortWeightsEnabled() throws LockedException {
+    void setSortWeightsEnabled_whenToggled_isSortWeightsEnabledReturnsSameValue() throws LockedException {
         final var estimator = new WeightedPointCorrespondencePinholeCameraEstimator();
 
         assertEquals(WeightedPointCorrespondencePinholeCameraEstimator.DEFAULT_SORT_WEIGHTS,
@@ -897,7 +915,7 @@ class WeightedPointCorrespondencePinholeCameraEstimatorTest implements PinholeCa
     }
 
     @Test
-    void testEstimateNoSuggestion() throws WrongListSizesException, LockedException, NotReadyException, CameraException,
+    void estimate_whenNoSuggestion_returnsEstimatedPinholeCamera() throws WrongListSizesException, LockedException, NotReadyException, CameraException,
             NotAvailableException {
 
         // to account for random degeneracies
@@ -1154,7 +1172,7 @@ class WeightedPointCorrespondencePinholeCameraEstimatorTest implements PinholeCa
     }
 
     @Test
-    void testEstimateSuggestedSkewnessEnabled() throws WrongListSizesException, LockedException, NotReadyException,
+    void estimate_whenSuggestedSkewnessEnabled_returnsEstimatedPinholeCamera() throws WrongListSizesException, LockedException, NotReadyException,
             CameraException, NotAvailableException {
 
         // to account for random degeneracies
@@ -1277,7 +1295,7 @@ class WeightedPointCorrespondencePinholeCameraEstimatorTest implements PinholeCa
     }
 
     @Test
-    void testEstimateSuggestedHorizontalFocalLengthEnabled() throws WrongListSizesException, LockedException,
+    void estimate_whenSuggestedHorizontalFocalLengthEnabled_returnsEstimatedPinholeCamera() throws WrongListSizesException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
 
         // to account for random degeneracies
@@ -1403,7 +1421,7 @@ class WeightedPointCorrespondencePinholeCameraEstimatorTest implements PinholeCa
     }
 
     @Test
-    void testEstimateSuggestedVerticalFocalLengthEnabled() throws WrongListSizesException, LockedException,
+    void estimate_whenSuggestedVerticalFocalLengthEnabled_returnsEstimatedPinholeCamera() throws WrongListSizesException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
 
         // to account for random degeneracies
@@ -1529,7 +1547,7 @@ class WeightedPointCorrespondencePinholeCameraEstimatorTest implements PinholeCa
     }
 
     @Test
-    void testEstimateSuggestedAspectRatioEnabled() throws WrongListSizesException, LockedException, NotReadyException,
+    void estimate_whenSuggestedAspectRatioEnabled_returnsEstimatedPinholeCamera() throws WrongListSizesException, LockedException, NotReadyException,
             CameraException, NotAvailableException {
 
         // to account for random degeneracies
@@ -1656,7 +1674,7 @@ class WeightedPointCorrespondencePinholeCameraEstimatorTest implements PinholeCa
     }
 
     @Test
-    void testEstimateSuggestedPrincipalPointEnabled() throws WrongListSizesException, LockedException,
+    void estimate_whenSuggestedPrincipalPointEnabled_returnsEstimatedPinholeCamera() throws WrongListSizesException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
 
         // to account for random degeneracies
@@ -1786,7 +1804,7 @@ class WeightedPointCorrespondencePinholeCameraEstimatorTest implements PinholeCa
     }
 
     @Test
-    void testEstimateSuggestedRotationEnabled() throws WrongListSizesException, LockedException, NotReadyException,
+    void estimate_whenSuggestedRotationEnabled_returnsEstimatedPinholeCamera() throws WrongListSizesException, LockedException, NotReadyException,
             CameraException, NotAvailableException {
 
         // to account for random degeneracies
@@ -1920,7 +1938,7 @@ class WeightedPointCorrespondencePinholeCameraEstimatorTest implements PinholeCa
     }
 
     @Test
-    void testEstimateSuggestedCenterEnabled() throws WrongListSizesException, LockedException, NotReadyException,
+    void estimate_whenSuggestedCenterEnabled_returnsEstimatedPinholeCamera() throws WrongListSizesException, LockedException, NotReadyException,
             CameraException, NotAvailableException {
 
         // to account for random degeneracies
@@ -2042,7 +2060,7 @@ class WeightedPointCorrespondencePinholeCameraEstimatorTest implements PinholeCa
     }
 
     @Test
-    void testEstimateZeroSkewnessZeroPrincipalPointAndEqualFocalLength() throws WrongListSizesException,
+    void estimate_whenZeroSkewnessZeroPrincipalPointAndEqualFocalLength_returnsEstimatedPinholeCamera() throws WrongListSizesException,
             LockedException, NotReadyException, CameraException, NotAvailableException {
 
         // to account for random degeneracies
@@ -2179,24 +2197,6 @@ class WeightedPointCorrespondencePinholeCameraEstimatorTest implements PinholeCa
             }
         }
         assertTrue(passedAtLeastOnce);
-    }
-
-    @Override
-    public void onEstimateStart(final PinholeCameraEstimator estimator) {
-        startCount++;
-        checkIsLocked((WeightedPointCorrespondencePinholeCameraEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final PinholeCameraEstimator estimator) {
-        endCount++;
-        checkIsLocked((WeightedPointCorrespondencePinholeCameraEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimationProgressChange(final PinholeCameraEstimator estimator, final float progress) {
-        progressCount++;
-        checkIsLocked((WeightedPointCorrespondencePinholeCameraEstimator) estimator);
     }
 
     private void reset() {

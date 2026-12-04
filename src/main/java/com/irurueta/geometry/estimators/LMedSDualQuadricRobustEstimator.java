@@ -212,7 +212,7 @@ public class LMedSDualQuadricRobustEstimator extends DualQuadricRobustEstimator 
                 final var plane9 = planes.get(samplesIndices[8]);
             
                 try {
-                    final DualQuadric dualQuadric = new DualQuadric(plane1, plane2, plane3, plane4, plane5, plane6,
+                    final var dualQuadric = new DualQuadric(plane1, plane2, plane3, plane4, plane5, plane6,
                             plane7, plane8, plane9);
                     solutions.add(dualQuadric);
                 } catch (final CoincidentPlanesException e) {

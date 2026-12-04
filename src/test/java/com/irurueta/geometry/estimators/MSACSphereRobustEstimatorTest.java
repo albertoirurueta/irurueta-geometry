@@ -32,11 +32,13 @@ import static org.junit.jupiter.api.Assertions.*;
 class MSACSphereRobustEstimatorTest implements SphereRobustEstimatorListener {
 
     private static final double MIN_RANDOM_VALUE = -1000.0;
+
     private static final double MAX_RANDOM_VALUE = 1000.0;
 
     private static final double ABSOLUTE_ERROR = 1e-6;
 
     private static final int MIN_POINTS = 500;
+
     private static final int MAX_POINTS = 1000;
 
     private static final double THRESHOLD = 1e-3;
@@ -48,18 +50,45 @@ class MSACSphereRobustEstimatorTest implements SphereRobustEstimatorListener {
     private static final int TIMES = 10;
 
     private int estimateStart;
+
     private int estimateEnd;
+
     private int estimateNextIteration;
+
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final SphereRobustEstimator estimator) {
+        estimateStart++;
+        checkLocked((MSACSphereRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final SphereRobustEstimator estimator) {
+        estimateEnd++;
+        checkLocked((MSACSphereRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(final SphereRobustEstimator estimator, final int iteration) {
+        estimateNextIteration++;
+        checkLocked((MSACSphereRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(final SphereRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        checkLocked((MSACSphereRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(1.0, MSACSphereRobustEstimator.DEFAULT_THRESHOLD, 0.0);
         assertEquals(0.0, MSACSphereRobustEstimator.MIN_THRESHOLD, 0.0);
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenVariousArguments_createsEstimatorWithExpectedState() {
         // test constructor without arguments
         var estimator = new MSACSphereRobustEstimator();
 
@@ -161,7 +190,7 @@ class MSACSphereRobustEstimatorTest implements SphereRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetThreshold() throws LockedException {
+    void setThreshold_whenValid_getThresholdReturnsSameValue() throws LockedException {
         final var estimator = new MSACSphereRobustEstimator();
 
         // check default value
@@ -178,7 +207,7 @@ class MSACSphereRobustEstimatorTest implements SphereRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetListener() throws LockedException {
+    void setListener_whenValid_getListenerReturnsSameValue() throws LockedException {
         final var estimator = new MSACSphereRobustEstimator();
 
         // check default value
@@ -194,7 +223,7 @@ class MSACSphereRobustEstimatorTest implements SphereRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValid_getProgressDeltaReturnsSameValue() throws LockedException {
         final var estimator = new MSACSphereRobustEstimator();
 
         // check default value
@@ -212,7 +241,7 @@ class MSACSphereRobustEstimatorTest implements SphereRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValid_getConfidenceReturnsSameValue() throws LockedException {
         final var estimator = new MSACSphereRobustEstimator();
 
         // check default value
@@ -230,7 +259,7 @@ class MSACSphereRobustEstimatorTest implements SphereRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValid_getMaxIterationsReturnsSameValue() throws LockedException {
         final var estimator = new MSACSphereRobustEstimator();
 
         // check default value
@@ -247,7 +276,7 @@ class MSACSphereRobustEstimatorTest implements SphereRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetPoints() throws LockedException {
+    void setPoints_whenValid_getPointsReturnsSameValue() throws LockedException {
         final var estimator = new MSACSphereRobustEstimator();
 
         // check default value
@@ -276,7 +305,7 @@ class MSACSphereRobustEstimatorTest implements SphereRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetQualityScores() throws LockedException {
+    void setQualityScores_whenNotSupported_getQualityScoresReturnsNull() throws LockedException {
         final var estimator = new MSACSphereRobustEstimator();
 
         assertNull(estimator.getQualityScores());
@@ -289,7 +318,8 @@ class MSACSphereRobustEstimatorTest implements SphereRobustEstimatorListener {
     }
 
     @Test
-    void testEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenValidData_returnsExpectedEstimate()
+            throws LockedException, NotReadyException, RobustEstimatorException {
 
         final var randomizer = new UniformRandomizer(new Random());
 
@@ -376,30 +406,6 @@ class MSACSphereRobustEstimatorTest implements SphereRobustEstimatorListener {
             assertEquals(0.0, sphere.getCenter().distanceTo(sphere2.getCenter()), ABSOLUTE_ERROR);
             assertEquals(sphere.getRadius(), sphere2.getRadius(), ABSOLUTE_ERROR);
         }
-    }
-
-    @Override
-    public void onEstimateStart(final SphereRobustEstimator estimator) {
-        estimateStart++;
-        checkLocked((MSACSphereRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final SphereRobustEstimator estimator) {
-        estimateEnd++;
-        checkLocked((MSACSphereRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(final SphereRobustEstimator estimator, final int iteration) {
-        estimateNextIteration++;
-        checkLocked((MSACSphereRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(final SphereRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        checkLocked((MSACSphereRobustEstimator) estimator);
     }
 
     private void reset() {

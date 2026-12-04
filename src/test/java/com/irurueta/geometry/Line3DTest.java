@@ -37,13 +37,13 @@ class Line3DTest {
     private static final double LARGE_ABSOLUTE_ERROR = 1e-6;
 
     @Test
-    void testConstants() {
+    void constants_whenChecked_haveExpectedValues() {
         assertEquals(1e-12, Line3D.DEFAULT_LOCUS_THRESHOLD, 0.0);
         assertEquals(0.0, Line3D.MIN_THRESHOLD, 0.0);
     }
 
     @Test
-    void testConstructor() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
+    void constructor_whenAllOverloads_setsExpectedValues() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
             NotAvailableException, CoincidentPlanesException, NoIntersectionException, CoincidentPointsException {
 
         // Create random homogeneous coordinates for a point
@@ -112,7 +112,7 @@ class Line3DTest {
     }
 
     @Test
-    void testAreParallelPlanes() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
+    void areParallelPlanes_whenParallelAndNot_returnsExpectedResult() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
             NotAvailableException, NoIntersectionException {
 
         // Create random homogeneous coordinates for a point
@@ -152,7 +152,7 @@ class Line3DTest {
     }
 
     @Test
-    void testGetSetPlanes() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
+    void setPlanes_whenValid_getPlanesReturnSameValues() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
             NotAvailableException, CoincidentPlanesException {
 
         // Create random homogeneous coordinates for a point
@@ -189,7 +189,7 @@ class Line3DTest {
     }
 
     @Test
-    void testSetPlanesFromPoints() throws WrongSizeException, DecomposerException, CoincidentPointsException {
+    void setPlanesFromPoints_whenValidPoints_setsExpectedPlanes() throws WrongSizeException, DecomposerException, CoincidentPointsException {
 
         // test constructor from 2 non-coincident points
         var m = Matrix.createWithUniformRandomValues(2, HOM_COORDS, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -242,7 +242,7 @@ class Line3DTest {
     }
 
     @Test
-    void testIsLocusDistanceAndClosestPoint() throws WrongSizeException, NotReadyException, LockedException,
+    void isLocus_whenPointsAroundLine_distanceAndClosestPointAreConsistent() throws WrongSizeException, NotReadyException, LockedException,
             DecomposerException, NotAvailableException, NoIntersectionException, CoincidentPlanesException {
 
         // Create random homogeneous coordinates for a point
@@ -329,7 +329,7 @@ class Line3DTest {
     }
 
     @Test
-    void testNormalizeAndIsNormalized() throws WrongSizeException, DecomposerException, CoincidentPointsException {
+    void normalize_whenNotNormalized_isNormalizedReturnsTrue() throws WrongSizeException, DecomposerException, CoincidentPointsException {
 
         // test constructor from 2 non-coincident points
         var m = Matrix.createWithUniformRandomValues(2, HOM_COORDS, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -358,7 +358,7 @@ class Line3DTest {
     }
 
     @Test
-    void testGetDirection() throws WrongSizeException, DecomposerException, CoincidentPointsException {
+    void getDirection_whenValid_returnsExpectedDirection() throws WrongSizeException, DecomposerException, CoincidentPointsException {
 
         // test constructor from 2 non-coincident points
         var m = Matrix.createWithUniformRandomValues(2, HOM_COORDS, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -393,7 +393,7 @@ class Line3DTest {
     }
 
     @Test
-    void testIntersection() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
+    void getIntersection_whenValid_returnsExpectedResult() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
             NotAvailableException, NoIntersectionException, CoincidentPlanesException {
         // Create random homogeneous coordinates for a point
         final var m = Matrix.createWithUniformRandomValues(1, HOM_COORDS, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -433,7 +433,7 @@ class Line3DTest {
     }
 
     @Test
-    void testSerializeDeserialize() throws WrongSizeException, LockedException, NotReadyException, DecomposerException,
+    void serialize_whenDeserialized_returnsEqualInstance() throws WrongSizeException, LockedException, NotReadyException, DecomposerException,
             NotAvailableException, CoincidentPlanesException, IOException, ClassNotFoundException {
         // Create random homogeneous coordinates for a point
         var m = Matrix.createWithUniformRandomValues(1, HOM_COORDS, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);

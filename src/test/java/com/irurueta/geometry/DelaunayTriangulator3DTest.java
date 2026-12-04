@@ -29,12 +29,12 @@ class DelaunayTriangulator3DTest {
     private static final double ABSOLUTE_ERROR = 1e-9;
 
     @Test
-    void testGetMethod() {
+    void getMethod_whenCreated_returnsExpectedMethod() {
         assertEquals(TriangulatorMethod.DELAUNAY_TRIANGULATOR, new DelaunayTriangulator3D().getMethod());
     }
 
     @Test
-    void testPlanarCloudEqualsPlanarResult() throws Exception {
+    void triangulate_whenPlanarCloud_equalsPlanarResult() throws Exception {
         final var vertices = new ArrayList<Point3D>();
         final var points2D = new ArrayList<Point2D>();
         final var random = new java.util.Random(1);
@@ -65,7 +65,7 @@ class DelaunayTriangulator3DTest {
     }
 
     @Test
-    void testMildNonPlanarPolygon() throws Exception {
+    void triangulate_whenMildNonPlanarPolygon_returnsValidTriangulation() throws Exception {
         final var vertices = List.<Point3D>of(new InhomogeneousPoint3D(0, 0, 0), new InhomogeneousPoint3D(2, 0, 0.05),
                 new InhomogeneousPoint3D(2, 2, 0), new InhomogeneousPoint3D(0, 2, 0.05));
         final var polygon = new Polygon3D(vertices);
@@ -75,7 +75,7 @@ class DelaunayTriangulator3DTest {
     }
 
     @Test
-    void testConcavePolygonPreserved() throws Exception {
+    void triangulate_whenConcavePolygon_preservesPolygon() throws Exception {
         final var vertices = lShape();
         final var polygon = new Polygon3D(vertices);
         final var triangles = new DelaunayTriangulator3D().triangulate(polygon);
@@ -87,7 +87,7 @@ class DelaunayTriangulator3DTest {
     }
 
     @Test
-    void testConvexPolygon() throws Exception {
+    void triangulate_whenConvexPolygon_coversPolygon() throws Exception {
         final var vertices = List.of(tilt(0, 0), tilt(2, 0), tilt(2, 2), tilt(0, 2));
         final var triangles = new DelaunayTriangulator3D().triangulate(new Polygon3D(vertices));
         assertEquals(2, triangles.size());
@@ -95,7 +95,7 @@ class DelaunayTriangulator3DTest {
     }
 
     @Test
-    void testInvalidInput() {
+    void triangulate_whenInvalidInput_throwsException() {
         final var triangulator = new DelaunayTriangulator3D();
         final var tooFew = List.<Point3D>of(tilt(0, 0), tilt(1, 0));
         assertThrows(TriangulatorException.class, () -> triangulator.triangulate(tooFew));
@@ -104,7 +104,7 @@ class DelaunayTriangulator3DTest {
     }
 
     @Test
-    void testPointSetDoesNotDependOnOrder() throws Exception {
+    void triangulate_whenPointOrderChanges_returnsSamePointSet() throws Exception {
         final var triangulator = new DelaunayTriangulator3D();
         // bow-tie order: Newell normal of this order is zero
         final var bowTie = List.of(tilt(0, 0), tilt(1, 1), tilt(1, 0), tilt(0, 1));

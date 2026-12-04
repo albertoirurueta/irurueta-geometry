@@ -35,13 +35,13 @@ class UtilsTest {
     private static final double LARGE_ABSOLUTE_ERROR = 1e-6;
 
     @Test
-    void testConstants() {
+    void constants_whenChecked_haveExpectedValues() {
         assertEquals(180.0, Utils.HALF_TURN_DEGREES, 0.0);
         assertEquals(Math.PI, Utils.HALF_TURN_RADIANS, 0.0);
     }
 
     @Test
-    void testConvertToDegrees() {
+    void convertToDegrees_whenValid_returnsExpectedDegrees() {
         final var randomizer = new UniformRandomizer();
         final var radians = randomizer.nextDouble(MIN_RADIANS, MAX_RADIANS);
         final var degrees = radians * 180.0 / Math.PI;
@@ -50,7 +50,7 @@ class UtilsTest {
     }
 
     @Test
-    void testConvertToRadians() {
+    void convertToRadians_whenValid_returnsExpectedRadians() {
         final var randomizer = new UniformRandomizer();
         final var degrees = randomizer.nextDouble(MIN_DEGREES, MAX_DEGREES);
         final var radians = Math.toRadians(degrees);
@@ -59,7 +59,7 @@ class UtilsTest {
     }
 
     @Test
-    void testNormalizeAngleDegrees() {
+    void normalizeAngleDegrees_whenValid_returnsAngleInRange() {
         final var randomizer = new UniformRandomizer();
         final var degrees = randomizer.nextDouble(MIN_DEGREES, MAX_DEGREES);
         final var turns = (randomizer.nextBoolean() ? 1 : -1) * randomizer.nextInt(MIN_TURNS, MAX_TURNS);
@@ -84,7 +84,7 @@ class UtilsTest {
     }
 
     @Test
-    void testNormalizeAngleRadians() {
+    void normalizeAngleRadians_whenValid_returnsAngleInRange() {
         final var randomizer = new UniformRandomizer();
         final var radians = randomizer.nextDouble(MIN_RADIANS, MAX_RADIANS);
         final var turns = (randomizer.nextBoolean() ? 1 : -1) * randomizer.nextInt(MIN_TURNS, MAX_TURNS);

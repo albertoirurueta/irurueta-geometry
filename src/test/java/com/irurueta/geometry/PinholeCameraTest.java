@@ -88,7 +88,7 @@ class PinholeCameraTest {
     private static final int TIMES = 10;
 
     @Test
-    void testConstants() {
+    void constants_whenChecked_haveExpectedValues() {
         assertEquals(3, PinholeCamera.PINHOLE_CAMERA_MATRIX_ROWS);
         assertEquals(4, PinholeCamera.PINHOLE_CAMERA_MATRIX_COLS);
         assertEquals(3, PinholeCamera.INHOM_COORDS);
@@ -96,7 +96,7 @@ class PinholeCameraTest {
     }
 
     @Test
-    void testConstructors() throws WrongSizeException, RotationException, CameraException, NotAvailableException,
+    void constructor_whenAllOverloads_setsExpectedValues() throws WrongSizeException, RotationException, CameraException, NotAvailableException,
             WrongListSizesException, com.irurueta.geometry.estimators.LockedException,
             com.irurueta.geometry.estimators.NotReadyException, PinholeCameraEstimatorException {
 
@@ -519,7 +519,7 @@ class PinholeCameraTest {
     }
 
     @Test
-    void testProjectPoints() throws WrongSizeException {
+    void project_whenValidPoints_returnsExpectedProjection() throws WrongSizeException {
         // create intrinsic parameters
         final var randomizer = new UniformRandomizer();
         final var horizontalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
@@ -641,7 +641,7 @@ class PinholeCameraTest {
     }
 
     @Test
-    void testBackProjectLines() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
+    void backProject_whenValidLines_returnsExpectedPlanes() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
             com.irurueta.algebra.NotAvailableException {
 
         // create intrinsic parameters
@@ -758,7 +758,7 @@ class PinholeCameraTest {
     }
 
     @Test
-    void testBackprojectPoints() throws CameraException {
+    void backProject_whenValidPoints_returnsExpectedLines() throws CameraException {
         // create intrinsic parameters
         final var randomizer = new UniformRandomizer();
         final var horizontalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
@@ -848,7 +848,7 @@ class PinholeCameraTest {
     }
 
     @Test
-    void testDecomposeGetCameraRotationIntrinsicsCenterAndImageOfWorldOrigin() throws RotationException,
+    void decompose_whenValidCamera_returnsRotationIntrinsicsCenterAndImageOfWorldOrigin() throws RotationException,
             WrongSizeException, CameraException, NotAvailableException {
 
         // create intrinsic parameters
@@ -1109,7 +1109,7 @@ class PinholeCameraTest {
     }
 
     @Test
-    void testNormalize() throws WrongSizeException {
+    void normalize_whenNotNormalized_normalizesValues() throws WrongSizeException {
         final var cameraMatrix = Matrix.createWithUniformRandomValues(PINHOLE_CAMERA_ROWS, PINHOLE_CAMERA_COLS,
                 MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
 
@@ -1130,7 +1130,7 @@ class PinholeCameraTest {
     }
 
     @Test
-    void testCameraSign() throws WrongSizeException, DecomposerException, CameraException {
+    void getCameraSign_whenPositiveAndNegative_returnsExpectedSign() throws WrongSizeException, DecomposerException, CameraException {
 
         final var cameraMatrix = Matrix.createWithUniformRandomValues(PINHOLE_CAMERA_ROWS, PINHOLE_CAMERA_COLS,
                 MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -1161,7 +1161,7 @@ class PinholeCameraTest {
     }
 
     @Test
-    void testGetSetInternalMatrix() throws WrongSizeException {
+    void setInternalMatrix_whenValid_getInternalMatrixReturnsSameValue() throws WrongSizeException {
         final var cameraMatrix = Matrix.createWithUniformRandomValues(PINHOLE_CAMERA_ROWS, PINHOLE_CAMERA_COLS,
                 MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
 
@@ -1177,7 +1177,7 @@ class PinholeCameraTest {
     }
 
     @Test
-    void testGetSetCameraRotation() throws CameraException, NotAvailableException {
+    void setCameraRotation_whenValid_getCameraRotationReturnsSameValue() throws CameraException, NotAvailableException {
         final var randomizer = new UniformRandomizer();
         final var alphaEuler = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
         final var betaEuler = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
@@ -1211,7 +1211,7 @@ class PinholeCameraTest {
     }
 
     @Test
-    void testGetSetIntrinsicsAndAvailability() throws CameraException, NotAvailableException {
+    void setIntrinsicParameters_whenValid_gettersAndAvailabilityAreConsistent() throws CameraException, NotAvailableException {
         final var randomizer = new UniformRandomizer();
         final var horizontalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
         final var verticalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
@@ -1254,7 +1254,7 @@ class PinholeCameraTest {
     }
 
     @Test
-    void testRotate() throws WrongSizeException, CameraException, NotAvailableException, RotationException {
+    void rotate_whenValid_returnsRotatedPoint() throws WrongSizeException, CameraException, NotAvailableException, RotationException {
 
         final var axisMatrix = Matrix.createWithUniformRandomValues(INHOM_3D_COORDS, 1, MIN_RANDOM_VALUE,
                 MAX_RANDOM_VALUE);
@@ -1306,7 +1306,7 @@ class PinholeCameraTest {
     }
 
     @Test
-    void testPointAt() throws WrongSizeException, CameraException, NotAvailableException {
+    void pointAt_whenValidPoint_orientsCameraTowardsPoint() throws WrongSizeException, CameraException, NotAvailableException {
 
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -1415,7 +1415,7 @@ class PinholeCameraTest {
     }
 
     @Test
-    void testGetSetCameraCenterAvailabilityAndComputeCameraCenterSVDDetAndFinite() throws WrongSizeException,
+    void setCameraCenter_whenValid_gettersAvailabilityAndComputationsAreConsistent() throws WrongSizeException,
             CameraException, NotAvailableException {
 
         final var cameraCenterMatrix = Matrix.createWithUniformRandomValues(INHOM_3D_COORDS, 1,
@@ -1504,7 +1504,7 @@ class PinholeCameraTest {
     }
 
     @Test
-    void testSetIntrinsicParametersAndRotation() throws CameraException, NotAvailableException {
+    void setIntrinsicParametersAndRotation_whenValid_gettersReturnSameValues() throws CameraException, NotAvailableException {
 
         final var randomizer = new UniformRandomizer();
         final var alphaEuler = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
@@ -1562,7 +1562,7 @@ class PinholeCameraTest {
     }
 
     @Test
-    void testSetIntrinsicAndExtrinsicParameters() throws WrongSizeException, CameraException, NotAvailableException {
+    void setIntrinsicAndExtrinsicParameters_whenValid_gettersReturnSameValues() throws WrongSizeException, CameraException, NotAvailableException {
 
         final var centerMatrix = Matrix.createWithUniformRandomValues(INHOM_3D_COORDS, 1, MIN_RANDOM_VALUE,
                 MAX_RANDOM_VALUE);
@@ -1673,7 +1673,7 @@ class PinholeCameraTest {
     }
 
     @Test
-    void testGetSetVanishingPointsAndImageOfWorldOrigin() throws WrongSizeException {
+    void getPrincipalPlane_whenValidCamera_returnsVanishingPointsAndImageOfWorldOrigin() throws WrongSizeException {
         var internalMatrix = Matrix.createWithUniformRandomValues(PINHOLE_CAMERA_ROWS, PINHOLE_CAMERA_COLS,
                 MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
 
@@ -1791,7 +1791,7 @@ class PinholeCameraTest {
     }
 
     @Test
-    void testGetSetHorizontalVerticalAndPrincipalPlanesAndAxis() throws WrongSizeException, CameraException {
+    void getVerticalAxisPlane_whenValidCamera_returnsPlanesAndAxis() throws WrongSizeException, CameraException {
         var internalMatrix = Matrix.createWithUniformRandomValues(PINHOLE_CAMERA_ROWS, PINHOLE_CAMERA_COLS,
                 MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
 
@@ -1919,7 +1919,7 @@ class PinholeCameraTest {
     }
 
     @Test
-    void testGetPrincipalPoint() throws WrongSizeException {
+    void getPrincipalPoint_whenValidCamera_returnsExpectedPoint() throws WrongSizeException {
         final var centerMatrix = Matrix.createWithUniformRandomValues(INHOM_3D_COORDS, 1, MIN_RANDOM_VALUE,
                 MAX_RANDOM_VALUE);
         final var cameraCenter = new InhomogeneousPoint3D(
@@ -1958,7 +1958,7 @@ class PinholeCameraTest {
     }
 
     @Test
-    void testGetAndFixCameraSign() throws WrongSizeException, DecomposerException, CameraException {
+    void fixCameraSign_whenNegativeSign_fixesSign() throws WrongSizeException, DecomposerException, CameraException {
         final var internalMatrix = Matrix.createWithUniformRandomValues(PINHOLE_CAMERA_ROWS, PINHOLE_CAMERA_COLS,
                 MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
 
@@ -1982,7 +1982,7 @@ class PinholeCameraTest {
     }
 
     @Test
-    void testGetDepthCheiralityAndFrontOfCamera() throws WrongSizeException, CameraException, NotReadyException,
+    void getDepth_whenPointGiven_cheiralityAndFrontOfCameraAreConsistent() throws WrongSizeException, CameraException, NotReadyException,
             LockedException, DecomposerException, com.irurueta.algebra.NotAvailableException {
 
         final var centerMatrix = Matrix.createWithUniformRandomValues(INHOM_3D_COORDS, 1, MIN_RANDOM_VALUE,
@@ -2109,7 +2109,7 @@ class PinholeCameraTest {
     }
 
     @Test
-    void testGetDepthsCheiralitiesAndInFrontOfCamera() throws WrongSizeException, CameraException {
+    void getDepths_whenPointsGiven_cheiralitiesAndFrontOfCameraAreConsistent() throws WrongSizeException, CameraException {
 
         final var randomizer = new UniformRandomizer();
         final var nPoints = randomizer.nextInt(MIN_N_POINTS, MAX_N_POINTS);
@@ -2205,7 +2205,7 @@ class PinholeCameraTest {
     }
 
     @Test
-    void testCreateCanonicalCamera() throws WrongSizeException {
+    void createCanonicalCamera_whenCalled_returnsCanonicalCamera() throws WrongSizeException {
         final var camera = PinholeCamera.createCanonicalCamera();
         final var internalMatrix = camera.getInternalMatrix();
 
@@ -2214,7 +2214,7 @@ class PinholeCameraTest {
     }
 
     @Test
-    void testIsNormalized() throws WrongSizeException, CameraException {
+    void isNormalized_whenNormalizedAndNot_returnsExpectedResult() throws WrongSizeException, CameraException {
         // test that whenever a parameter is modified in a camera, it becomes non
         // normalized
 
@@ -2413,7 +2413,7 @@ class PinholeCameraTest {
     }
 
     @Test
-    void testProjectBackProjectDualQuadricAndDualConic() throws DecomposerException, WrongSizeException,
+    void project_whenDualQuadric_backProjectReturnsDualConic() throws DecomposerException, WrongSizeException,
             CoincidentLinesException {
 
         var numValid = 0;
@@ -2624,7 +2624,7 @@ class PinholeCameraTest {
     }
 
     @Test
-    void testBackProjectConic() throws WrongSizeException, DecomposerException,
+    void backProject_whenValidConic_returnsExpectedQuadric() throws WrongSizeException, DecomposerException,
             CoincidentPointsException, CameraException {
         // create conic
         var m = Matrix.createWithUniformRandomValues(5, HOM_2D_COORDS, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -2798,7 +2798,7 @@ class PinholeCameraTest {
     }
 
     @Test
-    void testProjectQuadric() throws WrongSizeException, DecomposerException {
+    void project_whenValidQuadric_returnsExpectedConic() throws WrongSizeException, DecomposerException {
         final var randomizer = new UniformRandomizer();
 
         var numValid = 0;
@@ -2851,7 +2851,7 @@ class PinholeCameraTest {
     }
 
     @Test
-    void testSetFromPointCorrespondences() throws CameraException, WrongListSizesException,
+    void setFromPointCorrespondences_whenValid_setsExpectedCamera() throws CameraException, WrongListSizesException,
             com.irurueta.geometry.estimators.LockedException, com.irurueta.geometry.estimators.NotReadyException,
             PinholeCameraEstimatorException, NotAvailableException, RotationException {
         final var randomizer = new UniformRandomizer();
@@ -2977,7 +2977,7 @@ class PinholeCameraTest {
     }
 
     @Test
-    void testSetFromLineAndPlaneCorrespondences() throws CameraException, WrongListSizesException,
+    void setFromLineAndPlaneCorrespondences_whenValid_setsExpectedCamera() throws CameraException, WrongListSizesException,
             com.irurueta.geometry.estimators.LockedException, com.irurueta.geometry.estimators.NotReadyException,
             PinholeCameraEstimatorException, NotAvailableException, RotationException {
         final var randomizer = new UniformRandomizer();
@@ -3080,7 +3080,7 @@ class PinholeCameraTest {
     }
 
     @Test
-    void testSerializeDeserialize() throws CameraException, IOException, ClassNotFoundException {
+    void serialize_whenDeserialized_returnsEqualInstance() throws CameraException, IOException, ClassNotFoundException {
         // create camera
         final var randomizer = new UniformRandomizer();
         var horizontalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);

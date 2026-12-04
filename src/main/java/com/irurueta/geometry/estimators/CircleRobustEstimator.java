@@ -184,7 +184,6 @@ public abstract class CircleRobustEstimator {
         internalSetPoints(points);
     }
 
-
     /**
      * Returns reference to listener to be notified of events such as when
      * estimation starts, ends or its progress significantly changes.
@@ -713,6 +712,19 @@ public abstract class CircleRobustEstimator {
     public abstract RobustEstimatorMethod getMethod();
 
     /**
+     * Computes the residual between a circle and a point.
+     *
+     * @param c     a circle.
+     * @param point a 2D point.
+     * @return residual.
+     */
+    protected double residual(final Circle c, final Point2D point) {
+        point.normalize();
+
+        return c.getDistance(point);
+    }
+
+    /**
      * Internal method to set lists of points to be used to estimate a circle.
      * This method does not check whether estimator is locked or not.
      *
@@ -725,19 +737,6 @@ public abstract class CircleRobustEstimator {
             throw new IllegalArgumentException();
         }
         this.points = points;
-    }
-
-    /**
-     * Computes the residual between a circle and a point.
-     *
-     * @param c     a circle.
-     * @param point a 2D point.
-     * @return residual.
-     */
-    protected double residual(final Circle c, final Point2D point) {
-        point.normalize();
-
-        return c.getDistance(point);
     }
 
     /**

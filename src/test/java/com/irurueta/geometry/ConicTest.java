@@ -46,7 +46,7 @@ class ConicTest {
     private static final long SEED = 20260101L;
 
     @Test
-    void testConstants() {
+    void constants_whenChecked_haveExpectedValues() {
         assertEquals(3, BaseConic.BASECONIC_MATRIX_ROW_SIZE);
         assertEquals(3, BaseConic.BASECONIC_MATRIX_COLUMN_SIZE);
         assertEquals(6, BaseConic.N_PARAMS);
@@ -56,7 +56,7 @@ class ConicTest {
     }
 
     @Test
-    void testConstructor() throws WrongSizeException, IllegalArgumentException, NonSymmetricMatrixException,
+    void constructor_whenAllOverloads_setsExpectedValues() throws WrongSizeException, IllegalArgumentException, NonSymmetricMatrixException,
             DecomposerException, CoincidentPointsException {
 
         final var randomizer = new UniformRandomizer();
@@ -138,15 +138,15 @@ class ConicTest {
         // Constructor from 5 points
         final var m4 = Matrix.createWithUniformRandomValues(5, HOM_COORDS, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
 
-        HomogeneousPoint2D point1 = new HomogeneousPoint2D(m4.getElementAt(0, 0),
+        var point1 = new HomogeneousPoint2D(m4.getElementAt(0, 0),
                 m4.getElementAt(0, 1), m4.getElementAt(0, 2));
-        HomogeneousPoint2D point2 = new HomogeneousPoint2D(m4.getElementAt(1, 0),
+        var point2 = new HomogeneousPoint2D(m4.getElementAt(1, 0),
                 m4.getElementAt(1, 1), m4.getElementAt(1, 2));
-        HomogeneousPoint2D point3 = new HomogeneousPoint2D(m4.getElementAt(2, 0),
+        var point3 = new HomogeneousPoint2D(m4.getElementAt(2, 0),
                 m4.getElementAt(2, 1), m4.getElementAt(2, 2));
-        HomogeneousPoint2D point4 = new HomogeneousPoint2D(m4.getElementAt(3, 0),
+        var point4 = new HomogeneousPoint2D(m4.getElementAt(3, 0),
                 m4.getElementAt(3, 1), m4.getElementAt(3, 2));
-        HomogeneousPoint2D point5 = new HomogeneousPoint2D(m4.getElementAt(4, 0),
+        var point5 = new HomogeneousPoint2D(m4.getElementAt(4, 0),
                 m4.getElementAt(4, 1), m4.getElementAt(4, 2));
 
         // estimate conic that lies inside provided 5 homogeneous 2D
@@ -278,7 +278,7 @@ class ConicTest {
     }
 
     @Test
-    void testGettersAndSetters() throws WrongSizeException, IllegalArgumentException, NonSymmetricMatrixException {
+    void setParameters_whenValidCoefficients_coefficientGettersReturnSameValues() throws WrongSizeException, IllegalArgumentException, NonSymmetricMatrixException {
 
         final var randomizer = new UniformRandomizer();
 
@@ -366,7 +366,7 @@ class ConicTest {
     }
 
     @Test
-    void testAsMatrix() throws WrongSizeException, IllegalArgumentException, NonSymmetricMatrixException {
+    void asMatrix_whenValid_returnsExpectedMatrix() throws WrongSizeException, IllegalArgumentException, NonSymmetricMatrixException {
 
         final var randomizer = new UniformRandomizer();
         final var conic = new Conic();
@@ -394,7 +394,7 @@ class ConicTest {
     }
 
     @Test
-    void testIsLocus() throws WrongSizeException, DecomposerException, IllegalArgumentException,
+    void isLocus_whenPointsOnAndOffShape_returnsExpectedResult() throws WrongSizeException, DecomposerException, IllegalArgumentException,
             NonSymmetricMatrixException, CoincidentPointsException, NotReadyException, LockedException,
             com.irurueta.algebra.NotAvailableException {
 
@@ -606,7 +606,7 @@ class ConicTest {
     }
 
     @Test
-    void testAngleBetweenPoints() throws WrongSizeException, IllegalArgumentException, NonSymmetricMatrixException {
+    void angleBetweenPoints_whenValid_returnsExpectedAngle() throws WrongSizeException, IllegalArgumentException, NonSymmetricMatrixException {
 
         // initial 2D points
         final var point1Matrix = Matrix.createWithUniformRandomValues(HOM_COORDS, 1, MIN_RANDOM_VALUE,
@@ -653,7 +653,7 @@ class ConicTest {
     }
 
     @Test
-    void testArePerpendicularPoints() throws WrongSizeException, DecomposerException, RankDeficientMatrixException,
+    void arePerpendicularPoints_whenPerpendicularAndNot_returnsExpectedResult() throws WrongSizeException, DecomposerException, RankDeficientMatrixException,
             IllegalArgumentException, NonSymmetricMatrixException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -746,7 +746,7 @@ class ConicTest {
     }
 
     @Test
-    void testGetDualConic() throws WrongSizeException, DecomposerException, RankDeficientMatrixException,
+    void getDualConic_whenValid_returnsEquivalentDualConic() throws WrongSizeException, DecomposerException, RankDeficientMatrixException,
             IllegalArgumentException, NonSymmetricMatrixException, DualConicNotAvailableException {
 
         var transformMatrix = Matrix.createWithUniformRandomValues(HOM_COORDS, HOM_COORDS, MIN_RANDOM_VALUE,
@@ -786,7 +786,7 @@ class ConicTest {
     }
 
     @Test
-    void testGetConicType() {
+    void getConicType_whenEachConicKind_returnsExpectedType() {
         // passing a circle conic
         var a = 3.0;
         var b = 0.0;
@@ -840,7 +840,7 @@ class ConicTest {
     }
 
     @Test
-    void testNormalize() throws WrongSizeException, IllegalArgumentException, NonSymmetricMatrixException {
+    void normalize_whenNotNormalized_normalizesValues() throws WrongSizeException, IllegalArgumentException, NonSymmetricMatrixException {
 
         final var t = Matrix.createWithUniformRandomValues(HOM_COORDS, HOM_COORDS, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var transT = t.transposeAndReturnNew();
@@ -923,7 +923,7 @@ class ConicTest {
     }
 
     @Test
-    void testGetTangentLineAt() throws NotLocusException {
+    void getTangentLineAt_whenPointOnShape_returnsTangentLine() throws NotLocusException {
         for (var t = 0; t < TIMES; t++) {
             final var randomizer = new UniformRandomizer();
             final var center = new HomogeneousPoint2D(randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
@@ -976,7 +976,7 @@ class ConicTest {
     }
 
     @Test
-    void testCreateCanonicalAbsoluteConic() throws WrongSizeException {
+    void createCanonicalAbsoluteConic_whenCalled_returnsCanonicalConic() throws WrongSizeException {
         final var ac = Conic.createCanonicalAbsoluteConic();
 
         assertEquals(1.0, ac.getA(), 0.0);
@@ -990,18 +990,18 @@ class ConicTest {
     }
 
     @Test
-    void testSetParametersFromPoints() throws WrongSizeException, DecomposerException, CoincidentPointsException {
+    void setParametersFromPoints_whenValidPoints_setsExpectedParameters() throws WrongSizeException, DecomposerException, CoincidentPointsException {
         var m = Matrix.createWithUniformRandomValues(5, HOM_COORDS, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
 
-        HomogeneousPoint2D point1 = new HomogeneousPoint2D(m.getElementAt(0, 0),
+        var point1 = new HomogeneousPoint2D(m.getElementAt(0, 0),
                 m.getElementAt(0, 1), m.getElementAt(0, 2));
-        HomogeneousPoint2D point2 = new HomogeneousPoint2D(m.getElementAt(1, 0),
+        var point2 = new HomogeneousPoint2D(m.getElementAt(1, 0),
                 m.getElementAt(1, 1), m.getElementAt(1, 2));
-        HomogeneousPoint2D point3 = new HomogeneousPoint2D(m.getElementAt(2, 0),
+        var point3 = new HomogeneousPoint2D(m.getElementAt(2, 0),
                 m.getElementAt(2, 1), m.getElementAt(2, 2));
-        HomogeneousPoint2D point4 = new HomogeneousPoint2D(m.getElementAt(3, 0),
+        var point4 = new HomogeneousPoint2D(m.getElementAt(3, 0),
                 m.getElementAt(3, 1), m.getElementAt(3, 2));
-        HomogeneousPoint2D point5 = new HomogeneousPoint2D(m.getElementAt(4, 0),
+        var point5 = new HomogeneousPoint2D(m.getElementAt(4, 0),
                 m.getElementAt(4, 1), m.getElementAt(4, 2));
 
         // estimate conic that lies inside provided 5 homogeneous 2D
@@ -1133,7 +1133,7 @@ class ConicTest {
     }
 
     @Test
-    void testSerializeDeserialize() throws IOException, ClassNotFoundException {
+    void serialize_whenDeserialized_returnsEqualInstance() throws IOException, ClassNotFoundException {
         final var randomizer = new UniformRandomizer();
 
         var a = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -1169,7 +1169,7 @@ class ConicTest {
     }
 
     @Test
-    void testClosestPointUnitCircle() throws DegenerateConicException {
+    void getClosestPoint_whenUnitCircle_returnsRadialProjection() throws DegenerateConicException {
         final var conic = new Conic(1.0, 0.0, 1.0, 0.0, 0.0, -1.0);
 
         // outside
@@ -1211,7 +1211,7 @@ class ConicTest {
     }
 
     @Test
-    void testClosestPointDoesNotModifyInput() throws DegenerateConicException {
+    void getClosestPoint_whenCalled_doesNotModifyInput() throws DegenerateConicException {
         final var conic = new Conic(1.0, 0.0, 1.0, 0.0, 0.0, -1.0);
         final var point = Point2D.create(CoordinatesType.HOMOGENEOUS_COORDINATES, new double[]{6.0, 8.0, 2.0});
         final var result = Point2D.create();
@@ -1225,7 +1225,7 @@ class ConicTest {
     }
 
     @Test
-    void testClosestPointAxisAlignedEllipse() throws DegenerateConicException {
+    void getClosestPoint_whenAxisAlignedEllipse_returnsExpectedPoint() throws DegenerateConicException {
         // x^2/9 + y^2/4 = 1
         final var conic = new Conic(1.0 / 9.0, 0.0, 1.0 / 4.0, 0.0, 0.0, -1.0);
 
@@ -1245,7 +1245,7 @@ class ConicTest {
     }
 
     @Test
-    void testClosestPointEberlyEllipse() throws DegenerateConicException {
+    void getClosestPoint_whenEberlyEllipse_returnsPublishedSolution() throws DegenerateConicException {
         // Worked example from D. Eberly, "Distance from a Point to an Ellipse, an
         // Ellipsoid, or a Hyperellipsoid", Geometric Tools,
         // https://www.geometrictools.com/Documentation/DistancePointEllipseEllipsoid.pdf
@@ -1273,7 +1273,7 @@ class ConicTest {
     }
 
     @Test
-    void testClosestPointParabola() throws DegenerateConicException {
+    void getClosestPoint_whenParabola_returnsExpectedPoint() throws DegenerateConicException {
         // y = x^2  <=>  x^2 - y = 0
         final var conic = new Conic(1.0, 0.0, 0.0, 0.0, -0.5, 0.0);
 
@@ -1301,7 +1301,7 @@ class ConicTest {
     }
 
     @Test
-    void testClosestPointHyperbola() throws DegenerateConicException {
+    void getClosestPoint_whenHyperbola_returnsExpectedPoint() throws DegenerateConicException {
         // xy = 1  <=>  2 * 0.5 xy - 1 = 0
         final var conic = new Conic(0.0, 0.5, 0.0, 0.0, 0.0, -1.0);
 
@@ -1328,7 +1328,7 @@ class ConicTest {
     }
 
     @Test
-    void testClosestPointRotatedTranslatedEllipse() throws CoincidentPointsException, DegenerateConicException {
+    void getClosestPoint_whenRotatedTranslatedEllipse_returnsExpectedPoint() throws CoincidentPointsException, DegenerateConicException {
         final var cx = 1.5;
         final var cy = -2.0;
         final var ra = 4.0;
@@ -1360,7 +1360,7 @@ class ConicTest {
     }
 
     @Test
-    void testClosestPointRandomEllipses() throws DegenerateConicException {
+    void getClosestPoint_whenRandomEllipses_satisfiesClosestPointProperties() throws DegenerateConicException {
         final var randomizer = new UniformRandomizer();
 
         for (var n = 0; n < 50; n++) {
@@ -1404,7 +1404,7 @@ class ConicTest {
     }
 
     @Test
-    void testClosestPointRandomParabolasAndHyperbolas() throws DegenerateConicException {
+    void getClosestPoint_whenRandomParabolasAndHyperbolas_satisfiesClosestPointProperties() throws DegenerateConicException {
         final var randomizer = new UniformRandomizer();
 
         for (var n = 0; n < 50; n++) {
@@ -1445,7 +1445,7 @@ class ConicTest {
     }
 
     @Test
-    void testClosestPointIsInvariantToSizeAndPosition() throws DegenerateConicException {
+    void getClosestPoint_whenConicIsResizedAndTranslated_returnsEquivalentPoint() throws DegenerateConicException {
         final var randomizer = new UniformRandomizer();
         final var sizes = new double[]{1e-6, 1e-4, 1e-2, 1.0, 1e2, 1e3, 1e4, 1e6};
 
@@ -1517,7 +1517,7 @@ class ConicTest {
     }
 
     @Test
-    void testClosestPointErrors() {
+    void getClosestPoint_whenDegenerateConicOrInvalidArguments_throwsException() {
         final var conic = new Conic(1.0, 0.0, 1.0, 0.0, 0.0, -1.0);
         final var point = inhom(2.0, 0.0);
         final var result = Point2D.create();
@@ -1554,7 +1554,7 @@ class ConicTest {
     }
 
     @Test
-    void testIntersectionsUnitCircle() throws NoIntersectionException {
+    void getIntersections_whenUnitCircle_returnsExpectedPoints() throws NoIntersectionException {
         // x^2 + y^2 - 1 = 0
         final var conic = new Conic(1.0, 0.0, 1.0, 0.0, 0.0, -1.0);
         final var sqrt3over2 = Math.sqrt(3.0) / 2.0;
@@ -1603,7 +1603,7 @@ class ConicTest {
     }
 
     @Test
-    void testIntersectionsAxisAlignedEllipse() throws NoIntersectionException {
+    void getIntersections_whenAxisAlignedEllipse_returnsExpectedPoints() throws NoIntersectionException {
         // x^2 / 4 + y^2 = 1
         final var conic = new Conic(0.25, 0.0, 1.0, 0.0, 0.0, -1.0);
         final var sqrt3over2 = Math.sqrt(3.0) / 2.0;
@@ -1634,7 +1634,7 @@ class ConicTest {
     }
 
     @Test
-    void testIntersectionsParabola() throws NoIntersectionException {
+    void getIntersections_whenParabola_returnsExpectedPoints() throws NoIntersectionException {
         // y = x^2 <=> x^2 - y = 0
         final var conic = new Conic(1.0, 0.0, 0.0, 0.0, -0.5, 0.0);
 
@@ -1672,7 +1672,7 @@ class ConicTest {
     }
 
     @Test
-    void testIntersectionsHyperbola() throws NoIntersectionException {
+    void getIntersections_whenHyperbola_returnsExpectedPoints() throws NoIntersectionException {
         // x * y = 1 <=> 2 * 0.5 * x * y - 1 = 0
         final var conic = new Conic(0.0, 0.5, 0.0, 0.0, 0.0, -1.0);
 
@@ -1713,7 +1713,7 @@ class ConicTest {
     }
 
     @Test
-    void testIntersectionsRotatedTranslatedEllipse() throws CoincidentPointsException, NoIntersectionException {
+    void getIntersections_whenRotatedTranslatedEllipse_returnsExpectedPoints() throws CoincidentPointsException, NoIntersectionException {
         final var cx = 1.5;
         final var cy = -2.0;
         final var ra = 4.0;
@@ -1763,7 +1763,7 @@ class ConicTest {
     }
 
     @Test
-    void testIntersectionsRandomConicsAndLines() throws NoIntersectionException {
+    void getIntersections_whenRandomConicsAndLines_returnsPointsOnBoth() throws NoIntersectionException {
         final var randomizer = new UniformRandomizer(new Random(SEED));
 
         var secants = 0;
@@ -1862,7 +1862,7 @@ class ConicTest {
     }
 
     @Test
-    void testIntersectionsRandomEllipsesThroughInterior() throws NoIntersectionException {
+    void getIntersections_whenLineCrossesEllipseInterior_returnsTwoPoints() throws NoIntersectionException {
         final var randomizer = new UniformRandomizer(new Random(SEED));
 
         for (var n = 0; n < 200; n++) {
@@ -1899,7 +1899,7 @@ class ConicTest {
     }
 
     @Test
-    void testIntersectionsRandomTangentLines() throws NoIntersectionException {
+    void getIntersections_whenLineIsTangent_returnsTangentPoint() throws NoIntersectionException {
         final var randomizer = new UniformRandomizer(new Random(SEED));
 
         for (var n = 0; n < 200; n++) {
@@ -1933,7 +1933,7 @@ class ConicTest {
     }
 
     @Test
-    void testIntersectionsErrors() {
+    void getIntersections_whenInvalidThresholdOrNoIntersection_throwsException() {
         final var conic = new Conic(1.0, 0.0, 1.0, 0.0, 0.0, -1.0);
         final var line = new Line2D(0.0, 1.0, -0.5);
         final var result1 = new HomogeneousPoint2D();
@@ -1962,7 +1962,7 @@ class ConicTest {
     }
 
     @Test
-    void testIntersectionsAliasedResultsThrows() {
+    void intersections_whenResultsAreAliased_throwsException() {
         // a secant line, so without the aliasing guard the first point would be silently
         // overwritten by the second when result1 and result2 are the same instance
         final var conic = new Conic(1.0, 0.0, 1.0, 0.0, 0.0, -1.0);
@@ -1974,7 +1974,7 @@ class ConicTest {
     }
 
     @Test
-    void testIntersectionsSmallScaleRobustlySecantLine() throws NoIntersectionException {
+    void getIntersections_whenSmallScaleConicAndSecantLine_returnsTwoPoints() throws NoIntersectionException {
         // non-degenerate conic (det(C) != 0) and line for which s11, s12 and s22 (the normalized
         // coefficients of the quadratic restricted to the line) are all individually small
         // (scale on the order of 1e-4), yet the discriminant is robustly positive relative to
@@ -1992,7 +1992,7 @@ class ConicTest {
     }
 
     @Test
-    void testIntersectionsDegenerateConics() throws NoIntersectionException {
+    void getIntersections_whenDegenerateConics_returnsExpectedResult() throws NoIntersectionException {
         // pair of lines x * y = 0, singular point at the origin
         final var linePair = new Conic(0.0, 0.5, 0.0, 0.0, 0.0, 0.0);
 
@@ -2034,7 +2034,7 @@ class ConicTest {
     }
 
     @Test
-    void testIntersectionsDoNotModifyInputs() throws NoIntersectionException {
+    void getIntersections_whenCalled_doesNotModifyInputs() throws NoIntersectionException {
         final var conic = new Conic(2.0, 0.3, 3.0, -1.0, 0.5, -4.0);
         final var conicBefore = conicParameters(conic);
         final var line = new Line2D(3.0, -2.0, 1.0);
@@ -2061,7 +2061,7 @@ class ConicTest {
     }
 
     @Test
-    void testIntersectionsResultPoints() throws NoIntersectionException {
+    void intersections_whenResultPointsProvided_fillsResultPoints() throws NoIntersectionException {
         final var conic = new Conic(1.0, 0.0, 1.0, 0.0, 0.0, -1.0);
 
         // two points: both results are set and the count is returned
@@ -2101,7 +2101,7 @@ class ConicTest {
     }
 
     @Test
-    void testIntersectionsThreshold() throws NoIntersectionException {
+    void getIntersections_whenThresholdProvided_usesThreshold() throws NoIntersectionException {
         final var conic = new Conic(1.0, 0.0, 1.0, 0.0, 0.0, -1.0);
 
         // line y = 1 - 1e-6 is secant, but almost tangent
@@ -2128,7 +2128,7 @@ class ConicTest {
     }
 
     @Test
-    void testIntersectionsLineOrientations() throws NoIntersectionException {
+    void getIntersections_whenLinesWithDifferentOrientations_returnsExpectedPoints() throws NoIntersectionException {
         // lines for which each one of the homogeneous coordinates of the line has the smallest magnitude
         final var conic = new Conic(1.0, 0.0, 1.0, 0.0, 0.0, -1.0);
 
@@ -2156,7 +2156,7 @@ class ConicTest {
     }
 
     @Test
-    void testIntersectionsThesisEquation144() throws NoIntersectionException {
+    void getIntersections_whenThesisEquation144_returnsExpectedPoints() throws NoIntersectionException {
         // Source: A. Irurueta PhD thesis, section 1.2.6.1 "Line-conic intersections", Proof 1.2, equations 1.34 to
         // 1.44 (derivation only, the thesis does not print a numeric example): if m and m' are two points of line l
         // (l'm = l'm' = 0), then m + lambda * m' belongs to the line and is locus of conic C when
@@ -2211,7 +2211,7 @@ class ConicTest {
     }
 
     @Test
-    void testIntersectionsDualConic() throws NoIntersectionException {
+    void getIntersections_whenDualConicProperty_matchesRankTwoMatrix() throws NoIntersectionException {
         // Property: the matrix [l]x * C * [l]x, where [l]x is the skew-symmetric matrix of line l, is a rank-2
         // matrix proportional to p * q' + q * p', where p and q are the two intersection points of the line with
         // the conic (dual conic of the pair of points). Source: this is the property attributed to Hartley and

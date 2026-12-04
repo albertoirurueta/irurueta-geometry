@@ -38,7 +38,7 @@ class DualConicTest {
     private static final int TIMES = 10;
 
     @Test
-    void testConstants() {
+    void constants_whenChecked_haveExpectedValues() {
         assertEquals(3, BaseConic.BASECONIC_MATRIX_ROW_SIZE);
         assertEquals(3, BaseConic.BASECONIC_MATRIX_COLUMN_SIZE);
         assertEquals(6, BaseConic.N_PARAMS);
@@ -48,7 +48,7 @@ class DualConicTest {
     }
 
     @Test
-    void testConstructor() throws WrongSizeException, IllegalArgumentException, NonSymmetricMatrixException,
+    void constructor_whenAllOverloads_setsExpectedValues() throws WrongSizeException, IllegalArgumentException, NonSymmetricMatrixException,
             DecomposerException, CoincidentLinesException {
 
         final var randomizer = new UniformRandomizer();
@@ -282,7 +282,7 @@ class DualConicTest {
     }
 
     @Test
-    void testGettersAndSetters() throws WrongSizeException, IllegalArgumentException, NonSymmetricMatrixException {
+    void setParameters_whenValidCoefficients_coefficientGettersReturnSameValues() throws WrongSizeException, IllegalArgumentException, NonSymmetricMatrixException {
 
         final var randomizer = new UniformRandomizer();
 
@@ -333,7 +333,7 @@ class DualConicTest {
     }
 
     @Test
-    void testAsMatrix() throws WrongSizeException, IllegalArgumentException, NonSymmetricMatrixException {
+    void asMatrix_whenValid_returnsExpectedMatrix() throws WrongSizeException, IllegalArgumentException, NonSymmetricMatrixException {
 
         final var randomizer = new UniformRandomizer();
 
@@ -361,7 +361,7 @@ class DualConicTest {
     }
 
     @Test
-    void testIsLocus() throws WrongSizeException, DecomposerException, RankDeficientMatrixException,
+    void isLocus_whenPointsOnAndOffShape_returnsExpectedResult() throws WrongSizeException, DecomposerException, RankDeficientMatrixException,
             IllegalArgumentException, NonSymmetricMatrixException, NotReadyException, LockedException,
             com.irurueta.algebra.NotAvailableException {
 
@@ -585,7 +585,7 @@ class DualConicTest {
     }
 
     @Test
-    void testAngleBetweenLines() throws WrongSizeException, IllegalArgumentException, NonSymmetricMatrixException {
+    void angleBetweenLines_whenValid_returnsExpectedAngle() throws WrongSizeException, IllegalArgumentException, NonSymmetricMatrixException {
 
         // initial lines
         final var lineMatrix1 = Matrix.createWithUniformRandomValues(HOM_COORDS, 1, MIN_RANDOM_VALUE,
@@ -631,7 +631,7 @@ class DualConicTest {
     }
 
     @Test
-    void testArePerpendicularLines() throws WrongSizeException, DecomposerException, RankDeficientMatrixException,
+    void arePerpendicularLines_whenPerpendicularAndNot_returnsExpectedResult() throws WrongSizeException, DecomposerException, RankDeficientMatrixException,
             IllegalArgumentException, NonSymmetricMatrixException {
 
         var numValid = 0;
@@ -722,7 +722,7 @@ class DualConicTest {
     }
 
     @Test
-    void testGetConic() throws WrongSizeException, DecomposerException, RankDeficientMatrixException,
+    void getConic_whenValid_returnsEquivalentConic() throws WrongSizeException, DecomposerException, RankDeficientMatrixException,
             IllegalArgumentException, NonSymmetricMatrixException, ConicNotAvailableException {
 
         var transformMatrix = Matrix.createWithUniformRandomValues(HOM_COORDS, HOM_COORDS, MIN_RANDOM_VALUE,
@@ -759,7 +759,7 @@ class DualConicTest {
     }
 
     @Test
-    void testSetParametersFromLines() throws WrongSizeException, DecomposerException, CoincidentLinesException {
+    void setParametersFromLines_whenValidLines_setsExpectedParameters() throws WrongSizeException, DecomposerException, CoincidentLinesException {
         var m = Matrix.createWithUniformRandomValues(5, HOM_COORDS, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
 
         var line1 = new Line2D(m.getElementAt(0, 0), m.getElementAt(0, 1),
@@ -922,7 +922,7 @@ class DualConicTest {
     }
 
     @Test
-    void testNormalize() throws WrongSizeException, IllegalArgumentException, NonSymmetricMatrixException {
+    void normalize_whenNotNormalized_normalizesValues() throws WrongSizeException, IllegalArgumentException, NonSymmetricMatrixException {
 
         final var t = Matrix.createWithUniformRandomValues(HOM_COORDS, HOM_COORDS, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var transT = t.transposeAndReturnNew();
@@ -957,7 +957,7 @@ class DualConicTest {
     }
 
     @Test
-    void testCreateCanonicalDualAbsoluteConic() throws WrongSizeException {
+    void createCanonicalDualAbsoluteConic_whenCalled_returnsCanonicalDualConic() throws WrongSizeException {
         final var dac = DualConic.createCanonicalDualAbsoluteConic();
 
         assertEquals(1.0, dac.getA(), 0.0);
@@ -971,7 +971,7 @@ class DualConicTest {
     }
 
     @Test
-    void testSerializeDeserialize() throws IOException, ClassNotFoundException {
+    void serialize_whenDeserialized_returnsEqualInstance() throws IOException, ClassNotFoundException {
         final var randomizer = new UniformRandomizer();
 
         var a = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);

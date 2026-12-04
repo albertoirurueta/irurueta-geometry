@@ -41,7 +41,7 @@ class Line2DTest {
     private static final int TIMES = 100;
 
     @Test
-    void testConstants() {
+    void constants_whenChecked_haveExpectedValues() {
         assertEquals(3, Line2D.LINE_NUMBER_PARAMS);
         assertEquals(1e-12, Line2D.DEFAULT_LOCUS_THRESHOLD, 0.0);
         assertEquals(0.0, Line2D.MIN_THRESHOLD, 0.0);
@@ -49,7 +49,7 @@ class Line2DTest {
     }
 
     @Test
-    void testConstructor() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
+    void constructor_whenAllOverloads_setsExpectedValues() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
             com.irurueta.algebra.NotAvailableException {
 
         final var randomizer = new UniformRandomizer();
@@ -170,7 +170,7 @@ class Line2DTest {
     }
 
     @Test
-    void testGettersAndSetters() {
+    void setParameters_whenValidLineParameters_parameterGettersReturnSameValues() {
         for (var t = 0; t < TIMES; t++) {
             var array = new double[HOM_COORDS];
             final var randomizer = new UniformRandomizer();
@@ -237,7 +237,7 @@ class Line2DTest {
     }
 
     @Test
-    void testSetParametersFromPairOfPoints() throws WrongSizeException, NotReadyException, LockedException,
+    void setParametersFromPairOfPoints_whenValidPoints_setsExpectedParameters() throws WrongSizeException, NotReadyException, LockedException,
             DecomposerException, com.irurueta.algebra.NotAvailableException, CoincidentPointsException {
 
         var m = Matrix.createWithUniformRandomValues(2, HOM_COORDS, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -302,7 +302,7 @@ class Line2DTest {
     }
 
     @Test
-    void testSetParametersFromPointAndDirectorVector() {
+    void setParametersFromPointAndDirectorVector_whenValid_setsExpectedValues() {
         final var array = new double[HOM_COORDS];
         final var randomizer = new UniformRandomizer();
         randomizer.fill(array, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -335,7 +335,7 @@ class Line2DTest {
     }
 
     @Test
-    void testIsLocus() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
+    void isLocus_whenPointsOnAndOffShape_returnsExpectedResult() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
             com.irurueta.algebra.NotAvailableException {
 
         // randomly choose 2 points to find their corresponding line
@@ -385,7 +385,7 @@ class Line2DTest {
     }
 
     @Test
-    void testSignedDistance() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
+    void getSignedDistance_whenPointsAroundShape_returnsExpectedDistance() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
             com.irurueta.algebra.NotAvailableException {
 
         // randomly choose 2 points to find their corresponding line
@@ -438,7 +438,7 @@ class Line2DTest {
     }
 
     @Test
-    void testAsArray() {
+    void asArray_whenValid_returnsExpectedArray() {
         final var randomizer = new UniformRandomizer();
 
         var a = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -468,7 +468,7 @@ class Line2DTest {
     }
 
     @Test
-    void testNormalize() {
+    void normalize_whenNotNormalized_normalizesValues() {
         final var array = new double[HOM_COORDS];
         final var randomizer = new UniformRandomizer();
         randomizer.fill(array, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -504,7 +504,7 @@ class Line2DTest {
     }
 
     @Test
-    void testDirectorVector() {
+    void getDirectorVector_whenValid_returnsExpectedVector() {
         final var array = new double[HOM_COORDS];
         final var randomizer = new UniformRandomizer();
         randomizer.fill(array, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -529,7 +529,7 @@ class Line2DTest {
     }
 
     @Test
-    void testIntersection() throws WrongSizeException, DecomposerException, NoIntersectionException {
+    void getIntersection_whenValid_returnsExpectedResult() throws WrongSizeException, DecomposerException, NoIntersectionException {
 
         final var point1 = new HomogeneousPoint2D();
         final var point2 = new HomogeneousPoint2D();
@@ -588,7 +588,7 @@ class Line2DTest {
     }
 
     @Test
-    void testClosestPoint() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
+    void getClosestPoint_whenValid_returnsClosestPoint() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
             com.irurueta.algebra.NotAvailableException {
 
         // randomly choose 2 points to find their corresponding line
@@ -676,7 +676,7 @@ class Line2DTest {
     }
 
     @Test
-    void testDotProduct() {
+    void dotProduct_whenValid_returnsExpectedValue() {
         final var array = new double[HOM_COORDS];
         final var randomizer = new UniformRandomizer();
         randomizer.fill(array, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -705,7 +705,7 @@ class Line2DTest {
     }
 
     @Test
-    void testEqualsAndHashCode() {
+    void equals_whenComparedWithThreshold_returnsExpectedResultAndConsistentHashCode() {
         final var array = new double[HOM_COORDS];
         final var randomizer = new UniformRandomizer();
         randomizer.fill(array, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -740,7 +740,7 @@ class Line2DTest {
     }
 
     @Test
-    void testCreateCanonicalLineAtInfinity() {
+    void createCanonicalLineAtInfinity_whenCalled_returnsLineAtInfinity() {
         final var line = Line2D.createCanonicalLineAtInfinity();
 
         assertEquals(0.0, line.getA(), 0.0);
@@ -758,7 +758,7 @@ class Line2DTest {
     }
 
     @Test
-    void testSetAsCanonicalLineAtInfinity() {
+    void setAsCanonicalLineAtInfinity_whenCalled_setsLineAtInfinity() {
         // create a point at infinity
         final var randomizer = new UniformRandomizer();
         final var point = new HomogeneousPoint2D(
@@ -783,7 +783,7 @@ class Line2DTest {
     }
 
     @Test
-    void testSerializeDeserialize() throws IOException, ClassNotFoundException {
+    void serialize_whenDeserialized_returnsEqualInstance() throws IOException, ClassNotFoundException {
         final var randomizer = new UniformRandomizer();
 
         final var a = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);

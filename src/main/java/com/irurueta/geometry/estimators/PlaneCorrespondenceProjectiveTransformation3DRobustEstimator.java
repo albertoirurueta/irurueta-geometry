@@ -152,30 +152,6 @@ public abstract class PlaneCorrespondenceProjectiveTransformation3DRobustEstimat
     }
 
     /**
-     * Sets lists of planes to be used to estimate a projective 3D
-     * transformation.
-     * Planes in the list located at the same position are considered to be
-     * matched. Hence, both lists must have the same size, and their size must
-     * be greater or equal than MINIMUM_SIZE.
-     *
-     * @param inputPlanes  list of input planes to be used to estimate a
-     *                     projective 3D transformation.
-     * @param outputPlanes list of output planes to be used to estimate a
-     *                     projective 3D transformation.
-     * @throws IllegalArgumentException if provided lists of planes don't have
-     *                                  the same size or their size is smaller than MINIMUM_SIZE.
-     * @throws LockedException          if estimator is locked because a computation is
-     *                                  already in progress.
-     */
-    protected final void setPlanes(final List<Plane> inputPlanes, final List<Plane> outputPlanes)
-            throws LockedException {
-        if (isLocked()) {
-            throw new LockedException();
-        }
-        internalSetPlanes(inputPlanes, outputPlanes);
-    }
-
-    /**
      * Indicates if estimator is ready to start the projective 3D transformation
      * estimation.
      * This is true when input data (i.e. lists of matched planes) are provided
@@ -564,26 +540,27 @@ public abstract class PlaneCorrespondenceProjectiveTransformation3DRobustEstimat
     }
 
     /**
-     * Internal method to set lists of planes to be used to estimate a
-     * projective 3D transformation.
-     * This method does not check whether estimator is locked or not
+     * Sets lists of planes to be used to estimate a projective 3D
+     * transformation.
+     * Planes in the list located at the same position are considered to be
+     * matched. Hence, both lists must have the same size, and their size must
+     * be greater or equal than MINIMUM_SIZE.
      *
      * @param inputPlanes  list of input planes to be used to estimate a
      *                     projective 3D transformation.
      * @param outputPlanes list of output planes to be used to estimate a
      *                     projective 3D transformation.
-     * @throws IllegalArgumentException if provided lists of lines don't have
+     * @throws IllegalArgumentException if provided lists of planes don't have
      *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     * @throws LockedException          if estimator is locked because a computation is
+     *                                  already in progress.
      */
-    private void internalSetPlanes(final List<Plane> inputPlanes, final List<Plane> outputPlanes) {
-        if (inputPlanes.size() < MINIMUM_SIZE) {
-            throw new IllegalArgumentException();
+    protected final void setPlanes(final List<Plane> inputPlanes, final List<Plane> outputPlanes)
+            throws LockedException {
+        if (isLocked()) {
+            throw new LockedException();
         }
-        if (inputPlanes.size() != outputPlanes.size()) {
-            throw new IllegalArgumentException();
-        }
-        this.inputPlanes = inputPlanes;
-        this.outputPlanes = outputPlanes;
+        internalSetPlanes(inputPlanes, outputPlanes);
     }
 
     /**
@@ -641,6 +618,29 @@ public abstract class PlaneCorrespondenceProjectiveTransformation3DRobustEstimat
         } else {
             return transformation;
         }
+    }
+
+    /**
+     * Internal method to set lists of planes to be used to estimate a
+     * projective 3D transformation.
+     * This method does not check whether estimator is locked or not
+     *
+     * @param inputPlanes  list of input planes to be used to estimate a
+     *                     projective 3D transformation.
+     * @param outputPlanes list of output planes to be used to estimate a
+     *                     projective 3D transformation.
+     * @throws IllegalArgumentException if provided lists of lines don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    private void internalSetPlanes(final List<Plane> inputPlanes, final List<Plane> outputPlanes) {
+        if (inputPlanes.size() < MINIMUM_SIZE) {
+            throw new IllegalArgumentException();
+        }
+        if (inputPlanes.size() != outputPlanes.size()) {
+            throw new IllegalArgumentException();
+        }
+        this.inputPlanes = inputPlanes;
+        this.outputPlanes = outputPlanes;
     }
 
     /**

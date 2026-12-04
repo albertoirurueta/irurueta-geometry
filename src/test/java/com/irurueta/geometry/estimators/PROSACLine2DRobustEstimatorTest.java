@@ -54,8 +54,32 @@ class PROSACLine2DRobustEstimatorTest implements Line2DRobustEstimatorListener {
     private int estimateNextIteration;
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final Line2DRobustEstimator estimator) {
+        estimateStart++;
+        checkLocked((PROSACLine2DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final Line2DRobustEstimator estimator) {
+        estimateEnd++;
+        checkLocked((PROSACLine2DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(final Line2DRobustEstimator estimator, final int iteration) {
+        estimateNextIteration++;
+        checkLocked((PROSACLine2DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(final Line2DRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        checkLocked((PROSACLine2DRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(2, Line2DRobustEstimator.MINIMUM_SIZE);
         assertEquals(0.05f, Line2DRobustEstimator.DEFAULT_PROGRESS_DELTA, 0.0f);
         assertEquals(0.0f, Line2DRobustEstimator.MIN_PROGRESS_DELTA, 0.0f);
@@ -71,7 +95,7 @@ class PROSACLine2DRobustEstimatorTest implements Line2DRobustEstimatorListener {
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenValidAndInvalidArguments_initializesStateOrThrowsIllegalArgumentException() {
         // test constructor without arguments
         var estimator = new PROSACLine2DRobustEstimator();
 
@@ -255,7 +279,7 @@ class PROSACLine2DRobustEstimatorTest implements Line2DRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetThreshold() throws LockedException {
+    void setThreshold_whenValid_getThresholdReturnsSameValue() throws LockedException {
         final var estimator = new PROSACLine2DRobustEstimator();
 
         // check default value
@@ -271,7 +295,7 @@ class PROSACLine2DRobustEstimatorTest implements Line2DRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetListener() throws LockedException {
+    void setListener_whenValid_getListenerReturnsSameListenerAndIsListenerAvailableReturnsTrue() throws LockedException {
         final var estimator = new PROSACLine2DRobustEstimator();
 
         // check default value
@@ -287,7 +311,7 @@ class PROSACLine2DRobustEstimatorTest implements Line2DRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValid_getProgressDeltaReturnsSameValue() throws LockedException {
         final var estimator = new PROSACLine2DRobustEstimator();
 
         // check default value
@@ -305,7 +329,7 @@ class PROSACLine2DRobustEstimatorTest implements Line2DRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValid_getConfidenceReturnsSameValue() throws LockedException {
         final var estimator = new PROSACLine2DRobustEstimator();
 
         // check default value
@@ -323,7 +347,7 @@ class PROSACLine2DRobustEstimatorTest implements Line2DRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValid_getMaxIterationsReturnsSameValue() throws LockedException {
         final var estimator = new PROSACLine2DRobustEstimator();
 
         // check default value
@@ -340,7 +364,7 @@ class PROSACLine2DRobustEstimatorTest implements Line2DRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetPoints() throws LockedException {
+    void setPoints_whenValid_getPointsReturnsSameValue() throws LockedException {
         final var estimator = new PROSACLine2DRobustEstimator();
 
         // check default value
@@ -375,7 +399,7 @@ class PROSACLine2DRobustEstimatorTest implements Line2DRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetQualityScores() throws LockedException {
+    void setQualityScores_whenValid_getQualityScoresReturnsSameValue() throws LockedException {
         final var estimator = new PROSACLine2DRobustEstimator();
 
         assertNull(estimator.getQualityScores());
@@ -392,11 +416,11 @@ class PROSACLine2DRobustEstimatorTest implements Line2DRobustEstimatorListener {
     }
 
     @Test
-    void testEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenInputHasOutliers_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
 
         final var randomizer = new UniformRandomizer();
 
-        for (int t = 0; t < TIMES; t++) {
+        for (var t = 0; t < TIMES; t++) {
             final var a = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
             final var b = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
             final var c = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -480,30 +504,6 @@ class PROSACLine2DRobustEstimatorTest implements Line2DRobustEstimatorListener {
             line2.normalize();
             assertTrue(line.equals(line2, ABSOLUTE_ERROR));
         }
-    }
-
-    @Override
-    public void onEstimateStart(final Line2DRobustEstimator estimator) {
-        estimateStart++;
-        checkLocked((PROSACLine2DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final Line2DRobustEstimator estimator) {
-        estimateEnd++;
-        checkLocked((PROSACLine2DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(final Line2DRobustEstimator estimator, final int iteration) {
-        estimateNextIteration++;
-        checkLocked((PROSACLine2DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(final Line2DRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        checkLocked((PROSACLine2DRobustEstimator) estimator);
     }
 
     private void reset() {

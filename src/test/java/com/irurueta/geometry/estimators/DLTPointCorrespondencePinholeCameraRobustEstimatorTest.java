@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class DLTPointCorrespondencePinholeCameraRobustEstimatorTest {
 
     @Test
-    void testCreate() {
+    void create_whenAnyOverload_returnsExpectedEstimatorOrThrows() {
         // create with robust estimator method
         var estimator = DLTPointCorrespondencePinholeCameraRobustEstimator.create(RobustEstimatorMethod.RANSAC);
         assertInstanceOf(RANSACDLTPointCorrespondencePinholeCameraRobustEstimator.class, estimator);

@@ -39,7 +39,7 @@ class Triangle3DTest {
     private static final int INHOM_COORDS = 3;
 
     @Test
-    void testConstants() {
+    void constants_whenChecked_haveExpectedValues() {
         assertEquals(1e-9, Triangle3D.DEFAULT_THRESHOLD, 0.0);
         assertEquals(0.0, Triangle3D.MIN_THRESHOLD, 0.0);
         assertEquals(3, Triangle3D.INHOM_COORDS);
@@ -47,7 +47,7 @@ class Triangle3DTest {
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenAllOverloads_setsExpectedValues() {
         final var randomizer = new UniformRandomizer();
 
         final var point1 = new InhomogeneousPoint3D(
@@ -76,7 +76,7 @@ class Triangle3DTest {
     }
 
     @Test
-    void testGetSetVertex1() {
+    void setVertex1_whenValid_getVertex1ReturnsSameValue() {
         final var randomizer = new UniformRandomizer();
 
         final var point1 = new InhomogeneousPoint3D(randomizer.nextDouble(
@@ -115,7 +115,7 @@ class Triangle3DTest {
     }
 
     @Test
-    void testGetSetVertex2() {
+    void setVertex2_whenValid_getVertex2ReturnsSameValue() {
         final var randomizer = new UniformRandomizer();
 
         final var point1 = new InhomogeneousPoint3D(randomizer.nextDouble(
@@ -154,7 +154,7 @@ class Triangle3DTest {
     }
 
     @Test
-    void testGetSetVertex3() {
+    void setVertex3_whenValid_getVertex3ReturnsSameValue() {
         final var randomizer = new UniformRandomizer();
 
         final var point1 = new InhomogeneousPoint3D(
@@ -193,7 +193,7 @@ class Triangle3DTest {
     }
 
     @Test
-    void testGetSetVertices() {
+    void setVertices_whenValid_getVerticesReturnSameValues() {
         final var randomizer = new UniformRandomizer();
 
         final var point1 = new InhomogeneousPoint3D(randomizer.nextDouble(
@@ -259,7 +259,7 @@ class Triangle3DTest {
     }
 
     @Test
-    void testAreaAndColinearPoints() throws WrongSizeException {
+    void getArea_whenValidTriangle_areaAndColinearityAreConsistent() throws WrongSizeException {
 
         final var randomizer = new UniformRandomizer();
         final var base = Math.abs(randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
@@ -345,7 +345,7 @@ class Triangle3DTest {
     }
 
     @Test
-    void testIsInsideShortestDistanceAndIsLocus() throws CoincidentPointsException {
+    void isInside_whenPointsAroundTriangle_shortestDistanceAndLocusAreConsistent() throws CoincidentPointsException {
         // Test for known values
         final var randomizer = new UniformRandomizer();
         final var base = Math.abs(randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
@@ -546,7 +546,7 @@ class Triangle3DTest {
     }
 
     @Test
-    void testCenter() {
+    void getCenter_whenValid_returnsExpectedCenter() {
         final var randomizer = new UniformRandomizer();
 
         final var point1 = new InhomogeneousPoint3D(
@@ -586,7 +586,7 @@ class Triangle3DTest {
     }
 
     @Test
-    void testPerimeter() {
+    void getPerimeter_whenValid_returnsExpectedPerimeter() {
         final var randomizer = new UniformRandomizer();
 
         final var point1 = new InhomogeneousPoint3D(
@@ -612,7 +612,7 @@ class Triangle3DTest {
     }
 
     @Test
-    void testClosestPoint() throws CoincidentPointsException {
+    void getClosestPoint_whenPointsAroundTriangle_returnsClosestPoint() throws CoincidentPointsException {
         // Test for known values
         final var randomizer = new UniformRandomizer();
         final var base = Math.abs(randomizer.nextDouble(MAX_RANDOM_VALUE / 2.0, MAX_RANDOM_VALUE));
@@ -743,7 +743,7 @@ class Triangle3DTest {
     }
 
     @Test
-    void testOrientationAndToPlane() throws ColinearPointsException, CoincidentPointsException {
+    void getNormal_whenValidTriangle_orientationAndToPlaneAreConsistent() throws ColinearPointsException, CoincidentPointsException {
 
         final var randomizer = new UniformRandomizer();
 
@@ -864,7 +864,7 @@ class Triangle3DTest {
     }
 
     @Test
-    void testGetAngleBetweenTriangles() throws CoincidentPointsException {
+    void getAngleBetweenTriangles_whenValid_returnsExpectedAngle() throws CoincidentPointsException {
         final var randomizer = new UniformRandomizer();
 
         final var point1a = new InhomogeneousPoint3D(
@@ -914,7 +914,7 @@ class Triangle3DTest {
     }
 
     @Test
-    void testSerializeDeserialize() throws IOException, ClassNotFoundException {
+    void serialize_whenDeserialized_returnsEqualInstance() throws IOException, ClassNotFoundException {
         final var randomizer = new UniformRandomizer();
 
         final var point1 = new InhomogeneousPoint3D(randomizer.nextDouble(

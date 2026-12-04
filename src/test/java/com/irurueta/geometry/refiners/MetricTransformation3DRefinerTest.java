@@ -54,8 +54,25 @@ class MetricTransformation3DRefinerTest implements RefinerListener<MetricTransfo
     private int refineStart;
     private int refineEnd;
 
+    @Override
+    public void onRefineStart(final Refiner<MetricTransformation3D> refiner,
+                              final MetricTransformation3D initialEstimation) {
+        refineStart++;
+        checkLocked((MetricTransformation3DRefiner) refiner);
+    }
+
+    @Override
+    public void onRefineEnd(final Refiner<MetricTransformation3D> refiner,
+                            final MetricTransformation3D initialEstimation,
+                            final MetricTransformation3D result,
+                            final boolean errorDecreased) {
+        refineEnd++;
+        checkLocked((MetricTransformation3DRefiner) refiner);
+    }
+
     @Test
-    void testConstructor() throws LockedException, NotReadyException, RobustEstimatorException {
+    void constructor_whenEachOverloadIsUsed_setsExpectedValues()
+            throws LockedException, NotReadyException, RobustEstimatorException {
         final var estimator = createRobustEstimator();
         final var transformation = estimator.estimate();
         final var inliersData = estimator.getInliersData();
@@ -125,7 +142,7 @@ class MetricTransformation3DRefinerTest implements RefinerListener<MetricTransfo
     }
 
     @Test
-    void testGetSetListener() {
+    void setListener_whenValid_getListenerReturnsSameValue() {
         final var refiner = new MetricTransformation3DRefiner();
 
         // check default value
@@ -139,7 +156,8 @@ class MetricTransformation3DRefinerTest implements RefinerListener<MetricTransfo
     }
 
     @Test
-    void testGetSetRefinementStandardDeviation() throws LockedException {
+    void setRefinementStandardDeviation_whenValid_getRefinementStandardDeviationReturnsSameValue()
+            throws LockedException {
         final var refiner = new MetricTransformation3DRefiner();
 
         // check default value
@@ -155,7 +173,7 @@ class MetricTransformation3DRefinerTest implements RefinerListener<MetricTransfo
     }
 
     @Test
-    void testGetSetSamples1() throws LockedException {
+    void setSamples1_whenValid_getSamples1ReturnsSameValue() throws LockedException {
         final var refiner = new MetricTransformation3DRefiner();
 
         // check default value
@@ -170,7 +188,7 @@ class MetricTransformation3DRefinerTest implements RefinerListener<MetricTransfo
     }
 
     @Test
-    void testGetSetSamples2() throws LockedException {
+    void setSamples2_whenValid_getSamples2ReturnsSameValue() throws LockedException {
         final var refiner = new MetricTransformation3DRefiner();
 
         // check default value
@@ -185,7 +203,8 @@ class MetricTransformation3DRefinerTest implements RefinerListener<MetricTransfo
     }
 
     @Test
-    void testGetSetInliers() throws LockedException, NotReadyException, RobustEstimatorException {
+    void setInliers_whenValid_getInliersReturnsSameValue()
+            throws LockedException, NotReadyException, RobustEstimatorException {
         final var estimator = createRobustEstimator();
 
         assertNotNull(estimator.estimate());
@@ -205,7 +224,8 @@ class MetricTransformation3DRefinerTest implements RefinerListener<MetricTransfo
     }
 
     @Test
-    void testGetSetResiduals() throws LockedException, NotReadyException, RobustEstimatorException {
+    void setResiduals_whenValid_getResidualsReturnsSameValue()
+            throws LockedException, NotReadyException, RobustEstimatorException {
         final var estimator = createRobustEstimator();
 
         assertNotNull(estimator.estimate());
@@ -225,7 +245,8 @@ class MetricTransformation3DRefinerTest implements RefinerListener<MetricTransfo
     }
 
     @Test
-    void testGetSetNumInliers() throws LockedException, NotReadyException, RobustEstimatorException {
+    void setNumInliers_whenValidAndZero_getNumInliersReturnsSameValueAndZeroThrows()
+            throws LockedException, NotReadyException, RobustEstimatorException {
         final var estimator = createRobustEstimator();
 
         assertNotNull(estimator.estimate());
@@ -248,7 +269,8 @@ class MetricTransformation3DRefinerTest implements RefinerListener<MetricTransfo
     }
 
     @Test
-    void testSetInliersData() throws LockedException, NotReadyException, RobustEstimatorException {
+    void setInliersData_whenValid_getInliersResidualsAndNumInliersReturnSameValues()
+            throws LockedException, NotReadyException, RobustEstimatorException {
         final var estimator = createRobustEstimator();
 
         assertNotNull(estimator.estimate());
@@ -271,7 +293,7 @@ class MetricTransformation3DRefinerTest implements RefinerListener<MetricTransfo
     }
 
     @Test
-    void testGetSetInitialEstimation() throws LockedException {
+    void setInitialEstimation_whenValid_getInitialEstimationReturnsSameValue() throws LockedException {
         final var refiner = new MetricTransformation3DRefiner();
 
         // check default values
@@ -286,7 +308,7 @@ class MetricTransformation3DRefinerTest implements RefinerListener<MetricTransfo
     }
 
     @Test
-    void testIsSetCovarianceKept() throws LockedException {
+    void setCovarianceKept_whenTrue_isCovarianceKeptReturnsTrue() throws LockedException {
         final var refiner = new MetricTransformation3DRefiner();
 
         // check default values
@@ -300,7 +322,8 @@ class MetricTransformation3DRefinerTest implements RefinerListener<MetricTransfo
     }
 
     @Test
-    void testRefine() throws LockedException, NotReadyException, RobustEstimatorException, RefinerException {
+    void refine_whenValidInput_bothOverloadsReturnSameResult()
+            throws LockedException, NotReadyException, RobustEstimatorException, RefinerException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
             final var estimator = createRobustEstimator();
@@ -325,7 +348,7 @@ class MetricTransformation3DRefinerTest implements RefinerListener<MetricTransfo
                 continue;
             }
 
-            final MetricTransformation3D result2 = refiner.refine();
+            final var result2 = refiner.refine();
 
             assertEquals(2, refineStart);
             assertEquals(2, refineEnd);
@@ -339,26 +362,9 @@ class MetricTransformation3DRefinerTest implements RefinerListener<MetricTransfo
         assertTrue(numValid > 0);
     }
 
-    @Override
-    public void onRefineStart(final Refiner<MetricTransformation3D> refiner,
-                              final MetricTransformation3D initialEstimation) {
-        refineStart++;
-        checkLocked((MetricTransformation3DRefiner) refiner);
-    }
-
-    @Override
-    public void onRefineEnd(final Refiner<MetricTransformation3D> refiner,
-                            final MetricTransformation3D initialEstimation,
-                            final MetricTransformation3D result,
-                            final boolean errorDecreased) {
-        refineEnd++;
-        checkLocked((MetricTransformation3DRefiner) refiner);
-    }
-
     private void reset() {
         refineStart = refineEnd = 0;
     }
-
 
     private static RANSACMetricTransformation3DRobustEstimator createRobustEstimator() throws LockedException {
 

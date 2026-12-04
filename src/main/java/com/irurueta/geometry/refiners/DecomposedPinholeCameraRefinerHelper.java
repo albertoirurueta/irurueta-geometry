@@ -332,20 +332,6 @@ final class DecomposedPinholeCameraRefinerHelper {
         return finalResidual < initResidual;
     }
 
-    private final class RefinementMultiDimensionFunctionEvaluatorListener
-            implements MultiDimensionFunctionEvaluatorListener {
-        /**
-         * Weight of suggestions.
-         */
-        private double weight;
-
-        @Override
-        public double evaluate(final double[] point) {
-            refiner.parametersToCamera(point, refineCamera);
-            return powellResidual.residual(refineCamera, point, weight);
-        }
-    }
-
     /**
      * Computes residual for Powell optimization.
      */
@@ -397,5 +383,19 @@ final class DecomposedPinholeCameraRefinerHelper {
          * @param sample index of sample.
          */
         void fill(Matrix x, int row, int sample);
+    }
+
+    private final class RefinementMultiDimensionFunctionEvaluatorListener
+            implements MultiDimensionFunctionEvaluatorListener {
+        /**
+         * Weight of suggestions.
+         */
+        private double weight;
+
+        @Override
+        public double evaluate(final double[] point) {
+            refiner.parametersToCamera(point, refineCamera);
+            return powellResidual.residual(refineCamera, point, weight);
+        }
     }
 }

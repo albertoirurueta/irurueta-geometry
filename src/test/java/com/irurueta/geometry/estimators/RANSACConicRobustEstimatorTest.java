@@ -49,8 +49,32 @@ class RANSACConicRobustEstimatorTest implements ConicRobustEstimatorListener {
     private int estimateNextIteration;
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final ConicRobustEstimator estimator) {
+        estimateStart++;
+        checkLocked((RANSACConicRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final ConicRobustEstimator estimator) {
+        estimateEnd++;
+        checkLocked((RANSACConicRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(final ConicRobustEstimator estimator, final int iteration) {
+        estimateNextIteration++;
+        checkLocked((RANSACConicRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(final ConicRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        checkLocked((RANSACConicRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(5, ConicRobustEstimator.MINIMUM_SIZE);
         assertEquals(0.05f, ConicRobustEstimator.DEFAULT_PROGRESS_DELTA, 0.0f);
         assertEquals(0.0f, ConicRobustEstimator.MIN_PROGRESS_DELTA, 0.0f);
@@ -66,7 +90,7 @@ class RANSACConicRobustEstimatorTest implements ConicRobustEstimatorListener {
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenValidAndInvalidArguments_initializesStateOrThrowsIllegalArgumentException() {
         // test constructor without arguments
         var estimator = new RANSACConicRobustEstimator();
 
@@ -168,7 +192,7 @@ class RANSACConicRobustEstimatorTest implements ConicRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetThreshold() throws LockedException {
+    void setThreshold_whenValid_getThresholdReturnsSameValue() throws LockedException {
         final var estimator = new RANSACConicRobustEstimator();
 
         // check default value
@@ -185,7 +209,7 @@ class RANSACConicRobustEstimatorTest implements ConicRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetListener() throws LockedException {
+    void setListener_whenValid_getListenerReturnsSameListenerAndIsListenerAvailableReturnsTrue() throws LockedException {
         final var estimator = new RANSACConicRobustEstimator();
 
         // check default value
@@ -201,7 +225,7 @@ class RANSACConicRobustEstimatorTest implements ConicRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValid_getProgressDeltaReturnsSameValue() throws LockedException {
         final var estimator = new RANSACConicRobustEstimator();
 
         // check default value
@@ -219,7 +243,7 @@ class RANSACConicRobustEstimatorTest implements ConicRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValid_getConfidenceReturnsSameValue() throws LockedException {
         final var estimator = new RANSACConicRobustEstimator();
 
         // check default value
@@ -237,7 +261,7 @@ class RANSACConicRobustEstimatorTest implements ConicRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValid_getMaxIterationsReturnsSameValue() throws LockedException {
         final var estimator = new RANSACConicRobustEstimator();
 
         // check default value
@@ -254,7 +278,7 @@ class RANSACConicRobustEstimatorTest implements ConicRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetPoints() throws LockedException {
+    void setPoints_whenValid_getPointsReturnsSameValue() throws LockedException {
         final var estimator = new RANSACConicRobustEstimator();
 
         // check default value
@@ -283,7 +307,7 @@ class RANSACConicRobustEstimatorTest implements ConicRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetQualityScores() throws LockedException {
+    void setQualityScores_whenEstimatorIgnoresQualityScores_getQualityScoresReturnsNull() throws LockedException {
         final var estimator = new RANSACConicRobustEstimator();
 
         assertNull(estimator.getQualityScores());
@@ -296,7 +320,7 @@ class RANSACConicRobustEstimatorTest implements ConicRobustEstimatorListener {
     }
 
     @Test
-    void testEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenInputHasOutliers_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
         final var randomizer = new UniformRandomizer();
 
         for (var t = 0; t < TIMES; t++) {
@@ -363,34 +387,10 @@ class RANSACConicRobustEstimatorTest implements ConicRobustEstimatorListener {
 
             // check correctness of estimation by checking that all points
             // are within the estimated conic locus
-            for (final Point2D p : points) {
+            for (final var p : points) {
                 assertTrue(conic2.isLocus(p, ABSOLUTE_ERROR));
             }
         }
-    }
-
-    @Override
-    public void onEstimateStart(final ConicRobustEstimator estimator) {
-        estimateStart++;
-        checkLocked((RANSACConicRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final ConicRobustEstimator estimator) {
-        estimateEnd++;
-        checkLocked((RANSACConicRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(final ConicRobustEstimator estimator, final int iteration) {
-        estimateNextIteration++;
-        checkLocked((RANSACConicRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(final ConicRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        checkLocked((RANSACConicRobustEstimator) estimator);
     }
 
     private void reset() {

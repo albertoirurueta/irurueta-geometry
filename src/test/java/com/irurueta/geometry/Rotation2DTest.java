@@ -36,7 +36,7 @@ class Rotation2DTest {
     private static final int INHOM_COORDS = 2;
 
     @Test
-    void testConstants() {
+    void constants_whenChecked_haveExpectedValues() {
         assertEquals(2, Rotation2D.ROTATION2D_INHOM_MATRIX_ROWS);
         assertEquals(2, Rotation2D.ROTATION2D_INHOM_MATRIX_COLS);
         assertEquals(3, Rotation2D.ROTATION2D_HOM_MATRIX_ROWS);
@@ -48,7 +48,7 @@ class Rotation2DTest {
     }
 
     @Test
-    void testConstructor() throws WrongSizeException, InvalidRotationMatrixException {
+    void constructor_whenAllOverloads_setsExpectedValues() throws WrongSizeException, InvalidRotationMatrixException {
 
         Rotation2D rotation;
 
@@ -115,7 +115,7 @@ class Rotation2DTest {
     }
 
     @Test
-    void testGetSetTheta() {
+    void setTheta_whenValid_getThetaReturnsSameValue() {
         final var randomizer = new UniformRandomizer();
         final var theta = randomizer.nextDouble(MIN_THETA, MAX_THETA);
 
@@ -129,7 +129,7 @@ class Rotation2DTest {
     }
 
     @Test
-    void testInverseRotation() throws WrongSizeException {
+    void inverseRotation_whenValid_returnsInverseRotation() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var theta = randomizer.nextDouble(MIN_THETA, MAX_THETA);
 
@@ -167,7 +167,7 @@ class Rotation2DTest {
     }
 
     @Test
-    void testAsInhomogeneousMatrix() throws InvalidRotationMatrixException, WrongSizeException {
+    void asInhomogeneousMatrix_whenValid_returnsExpectedMatrix() throws InvalidRotationMatrixException, WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var theta = randomizer.nextDouble(MIN_THETA, MAX_THETA);
 
@@ -213,7 +213,7 @@ class Rotation2DTest {
     }
 
     @Test
-    void testAsHomogeneousMatrix() throws InvalidRotationMatrixException, WrongSizeException {
+    void asHomogeneousMatrix_whenValid_returnsExpectedMatrix() throws InvalidRotationMatrixException, WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var theta = randomizer.nextDouble(MIN_THETA, MAX_THETA);
 
@@ -269,7 +269,7 @@ class Rotation2DTest {
     }
 
     @Test
-    void testFromMatrixAndIsValidRotationMatrix() throws WrongSizeException, InvalidRotationMatrixException {
+    void fromMatrix_whenValidOrInvalidMatrix_validatesAndSetsRotation() throws WrongSizeException, InvalidRotationMatrixException {
 
         final var randomizer = new UniformRandomizer();
         final var theta = randomizer.nextDouble(MIN_THETA, MAX_THETA);
@@ -352,7 +352,7 @@ class Rotation2DTest {
     }
 
     @Test
-    void testFromInhomogeneousMatrixAndIsValidRotationMatrix() throws WrongSizeException,
+    void fromInhomogeneousMatrix_whenValidOrInvalidMatrix_validatesAndSetsRotation() throws WrongSizeException,
             InvalidRotationMatrixException {
 
         final var randomizer = new UniformRandomizer();
@@ -413,7 +413,7 @@ class Rotation2DTest {
     }
 
     @Test
-    void testFromHomogeneousMatrixAndIsValidRotationMatrix() throws WrongSizeException, InvalidRotationMatrixException {
+    void fromHomogeneousMatrix_whenValidOrInvalidMatrix_validatesAndSetsRotation() throws WrongSizeException, InvalidRotationMatrixException {
 
         final var randomizer = new UniformRandomizer();
         final var theta = randomizer.nextDouble(MIN_THETA, MAX_THETA);
@@ -475,7 +475,7 @@ class Rotation2DTest {
     }
 
     @Test
-    void testRotate() throws WrongSizeException {
+    void rotate_whenValid_returnsRotatedPoint() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var theta = randomizer.nextDouble(MIN_THETA, MAX_THETA);
 
@@ -578,7 +578,7 @@ class Rotation2DTest {
     }
 
     @Test
-    void testCombine() {
+    void combine_whenValid_returnsComposedRotation() {
         final var randomizer = new UniformRandomizer();
         final var theta1 = randomizer.nextDouble(MIN_THETA, MAX_THETA);
         final var theta2 = randomizer.nextDouble(MIN_THETA, MAX_THETA);
@@ -598,7 +598,7 @@ class Rotation2DTest {
     }
 
     @Test
-    void testEqualsAndHashCode() {
+    void equals_whenComparedWithThreshold_returnsExpectedResultAndConsistentHashCode() {
         final var randomizer = new UniformRandomizer();
         final var theta = randomizer.nextDouble(MIN_THETA, MAX_THETA);
         final var threshold = randomizer.nextDouble(Rotation2D.DEFAULT_COMPARISON_THRESHOLD,
@@ -630,7 +630,7 @@ class Rotation2DTest {
     }
 
     @Test
-    void testSerializeDeserialize() throws IOException, ClassNotFoundException {
+    void serialize_whenDeserialized_returnsEqualInstance() throws IOException, ClassNotFoundException {
         final var randomizer = new UniformRandomizer();
         final var theta = randomizer.nextDouble(MIN_THETA, MAX_THETA);
 
