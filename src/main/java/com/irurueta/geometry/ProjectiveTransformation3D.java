@@ -1233,19 +1233,6 @@ public class ProjectiveTransformation3D extends Transformation3D implements Seri
     }
 
     /**
-     * Computes the inverse of this transformation and stores the result in
-     * provided instance.
-     *
-     * @param result instance where inverse transformation will be stored.
-     * @throws AlgebraException if inverse transformAndReturnNew cannot be
-     *                          computed because of numerical instabilities.
-     */
-    protected void inverse(final ProjectiveTransformation3D result) throws AlgebraException {
-        result.t = Utils.inverse(t);
-        result.normalized = false;
-    }
-
-    /**
      * Computes the inverse of this transformation and returns the result as a
      * new transformation instance.
      *
@@ -1268,30 +1255,6 @@ public class ProjectiveTransformation3D extends Transformation3D implements Seri
      */
     public void combine(final ProjectiveTransformation3D transformation) {
         combine(transformation, this);
-    }
-
-    /**
-     * Combines this transformation with provided input transformation and
-     * stores the result into provided output transformation.
-     * The combination is equivalent to multiplying the matrix of this
-     * transformation with the matrix of provided input transformation.
-     *
-     * @param inputTransformation  transformation to be combined with.
-     * @param outputTransformation transformation where result will be stored.
-     */
-    private void combine(final ProjectiveTransformation3D inputTransformation,
-                         final ProjectiveTransformation3D outputTransformation) {
-        // combination in matrix representation is: T1 * T2
-
-        normalize();
-        inputTransformation.normalize();
-
-        try {
-            outputTransformation.t = this.t.multiplyAndReturnNew(inputTransformation.t);
-            outputTransformation.normalized = false;
-        } catch (final WrongSizeException ignore) {
-            // never happens
-        }
     }
 
     /**
@@ -2174,6 +2137,43 @@ public class ProjectiveTransformation3D extends Transformation3D implements Seri
                     outputLine2.getPlane1(), outputLine2.getPlane2(), outputLine3.getPlane1());
         } catch (final CoincidentPlanesException e) {
             throw new CoincidentLinesException(e);
+        }
+    }
+
+    /**
+     * Computes the inverse of this transformation and stores the result in
+     * provided instance.
+     *
+     * @param result instance where inverse transformation will be stored.
+     * @throws AlgebraException if inverse transformAndReturnNew cannot be
+     *                          computed because of numerical instabilities.
+     */
+    protected void inverse(final ProjectiveTransformation3D result) throws AlgebraException {
+        result.t = Utils.inverse(t);
+        result.normalized = false;
+    }
+
+    /**
+     * Combines this transformation with provided input transformation and
+     * stores the result into provided output transformation.
+     * The combination is equivalent to multiplying the matrix of this
+     * transformation with the matrix of provided input transformation.
+     *
+     * @param inputTransformation  transformation to be combined with.
+     * @param outputTransformation transformation where result will be stored.
+     */
+    private void combine(final ProjectiveTransformation3D inputTransformation,
+                         final ProjectiveTransformation3D outputTransformation) {
+        // combination in matrix representation is: T1 * T2
+
+        normalize();
+        inputTransformation.normalize();
+
+        try {
+            outputTransformation.t = this.t.multiplyAndReturnNew(inputTransformation.t);
+            outputTransformation.normalized = false;
+        } catch (final WrongSizeException ignore) {
+            // never happens
         }
     }
 }

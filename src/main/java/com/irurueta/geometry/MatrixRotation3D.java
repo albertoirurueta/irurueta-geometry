@@ -325,33 +325,6 @@ public class MatrixRotation3D extends Rotation3D implements Serializable {
     }
 
     /**
-     * Returns roll angle around x-axis expressed in radians corresponding to
-     * provided pitch value.
-     * This method is used internally.
-     *
-     * @param pitch pitch angle expressed in radians.
-     * @return roll angle around x-axis.
-     */
-    private double getRollAngle(final double pitch) {
-        if (!hasGimbalLock()) {
-            final var cosPitch = Math.cos(pitch);
-            return Math.atan2(internalMatrix.getElementAt(2, 1) / cosPitch,
-                    internalMatrix.getElementAt(2, 2) / cosPitch);
-        } else {
-            // gimbal lock (pitch is close to +-90 degrees)
-            if (internalMatrix.getElementAt(2, 0) < 0.0) {
-                // pitch is +90 degrees
-                return Math.atan2(internalMatrix.getElementAt(0, 1),
-                        internalMatrix.getElementAt(0, 2));
-            } else {
-                // pitch is -90 degrees
-                return Math.atan2(-internalMatrix.getElementAt(0, 1),
-                        -internalMatrix.getElementAt(0, 2));
-            }
-        }
-    }
-
-    /**
      * Returns roll angle around x-axis expressed in radians for the 2nd
      * possible set of solutions.
      * When obtaining roll, pitch and yaw angles from a rotation matrix, there
@@ -422,26 +395,6 @@ public class MatrixRotation3D extends Rotation3D implements Serializable {
      */
     public double getYawAngle() {
         return getYawAngle(getPitchAngle());
-    }
-
-    /**
-     * Returns yaw angle around x-axis expressed in radians corresponding to
-     * provided pitch value.
-     * This method is used internally.
-     *
-     * @param pitch pitch angle expressed in radians.
-     * @return yaw angle around x-axis.
-     */
-    private double getYawAngle(final double pitch) {
-        if (!hasGimbalLock()) {
-            final var cosPitch = Math.cos(pitch);
-            return Math.atan2(internalMatrix.getElementAt(1, 0) / cosPitch,
-                    internalMatrix.getElementAt(0, 0) / cosPitch);
-        } else {
-            // gimbal lock (pitch is close to +-90 degrees)
-            // can be anything.
-            return 0.0;
-        }
     }
 
     /**
@@ -985,5 +938,52 @@ public class MatrixRotation3D extends Rotation3D implements Serializable {
     @Override
     public void toQuaternion(final Quaternion result) {
         Quaternion.matrixRotationToQuaternion(internalMatrix, result);
+    }
+
+    /**
+     * Returns roll angle around x-axis expressed in radians corresponding to
+     * provided pitch value.
+     * This method is used internally.
+     *
+     * @param pitch pitch angle expressed in radians.
+     * @return roll angle around x-axis.
+     */
+    private double getRollAngle(final double pitch) {
+        if (!hasGimbalLock()) {
+            final var cosPitch = Math.cos(pitch);
+            return Math.atan2(internalMatrix.getElementAt(2, 1) / cosPitch,
+                    internalMatrix.getElementAt(2, 2) / cosPitch);
+        } else {
+            // gimbal lock (pitch is close to +-90 degrees)
+            if (internalMatrix.getElementAt(2, 0) < 0.0) {
+                // pitch is +90 degrees
+                return Math.atan2(internalMatrix.getElementAt(0, 1),
+                        internalMatrix.getElementAt(0, 2));
+            } else {
+                // pitch is -90 degrees
+                return Math.atan2(-internalMatrix.getElementAt(0, 1),
+                        -internalMatrix.getElementAt(0, 2));
+            }
+        }
+    }
+
+    /**
+     * Returns yaw angle around x-axis expressed in radians corresponding to
+     * provided pitch value.
+     * This method is used internally.
+     *
+     * @param pitch pitch angle expressed in radians.
+     * @return yaw angle around x-axis.
+     */
+    private double getYawAngle(final double pitch) {
+        if (!hasGimbalLock()) {
+            final var cosPitch = Math.cos(pitch);
+            return Math.atan2(internalMatrix.getElementAt(1, 0) / cosPitch,
+                    internalMatrix.getElementAt(0, 0) / cosPitch);
+        } else {
+            // gimbal lock (pitch is close to +-90 degrees)
+            // can be anything.
+            return 0.0;
+        }
     }
 }

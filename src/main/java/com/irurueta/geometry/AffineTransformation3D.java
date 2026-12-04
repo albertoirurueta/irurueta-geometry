@@ -987,37 +987,6 @@ public class AffineTransformation3D extends Transformation3D implements Serializ
     }
 
     /**
-     * Combines this transformation with provided input transformation and
-     * stores the result into provided output transformation.
-     * The combination is equivalent to multiplying the matrix of this
-     * transformation with the matrix of provided input transformation.
-     *
-     * @param inputTransformation  transformation to be combined with.
-     * @param outputTransformation transformation where result will be stored.
-     */
-    private void combine(final AffineTransformation3D inputTransformation,
-                         final AffineTransformation3D outputTransformation) {
-        // combination in matrix representation is:
-        // [A1 t1] * [A2 t2] = [A1*A2 + t1*0T  A1*t2 + t1*1] = [A1*A2 A1*t2 + t1]
-        // [0T 1 ]   [0T 1 ]   [0T*A2 + 1*0T   0T*t2 + 1*1 ]   [0T    1         ]
-
-        try {
-            // we do translation first, because this.rotation might change later
-            final var a1 = new Matrix(this.a);
-            final var t2 = Matrix.newFromArray(inputTransformation.translation, true);
-            // this is R1 * t2
-            a1.multiply(t2);
-
-            ArrayUtils.sum(a1.toArray(), this.translation, outputTransformation.translation);
-
-            outputTransformation.a = this.a.multiplyAndReturnNew(inputTransformation.a);
-
-        } catch (final WrongSizeException ignore) {
-            // never happens
-        }
-    }
-
-    /**
      * Combines this transformation with provided transformation and returns
      * the result as a new transformation instance.
      * The combination is equivalent to multiplying the matrix of this
@@ -1655,6 +1624,37 @@ public class AffineTransformation3D extends Transformation3D implements Serializ
                     outputLine2.getPlane2());
         } catch (final CoincidentPlanesException e) {
             throw new CoincidentLinesException(e);
+        }
+    }
+
+    /**
+     * Combines this transformation with provided input transformation and
+     * stores the result into provided output transformation.
+     * The combination is equivalent to multiplying the matrix of this
+     * transformation with the matrix of provided input transformation.
+     *
+     * @param inputTransformation  transformation to be combined with.
+     * @param outputTransformation transformation where result will be stored.
+     */
+    private void combine(final AffineTransformation3D inputTransformation,
+                         final AffineTransformation3D outputTransformation) {
+        // combination in matrix representation is:
+        // [A1 t1] * [A2 t2] = [A1*A2 + t1*0T  A1*t2 + t1*1] = [A1*A2 A1*t2 + t1]
+        // [0T 1 ]   [0T 1 ]   [0T*A2 + 1*0T   0T*t2 + 1*1 ]   [0T    1         ]
+
+        try {
+            // we do translation first, because this.rotation might change later
+            final var a1 = new Matrix(this.a);
+            final var t2 = Matrix.newFromArray(inputTransformation.translation, true);
+            // this is R1 * t2
+            a1.multiply(t2);
+
+            ArrayUtils.sum(a1.toArray(), this.translation, outputTransformation.translation);
+
+            outputTransformation.a = this.a.multiplyAndReturnNew(inputTransformation.a);
+
+        } catch (final WrongSizeException ignore) {
+            // never happens
         }
     }
 }

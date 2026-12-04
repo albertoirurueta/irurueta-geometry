@@ -487,33 +487,6 @@ public class EuclideanTransformation2D extends Transformation2D implements Seria
     }
 
     /**
-     * Computes the inverse of this transformation and stores the result in
-     * provided instance.
-     *
-     * @param result instance where inverse transformation will be stored.
-     */
-    protected void inverse(final EuclideanTransformation2D result) {
-        // Transformation is as follows: x' = R* x + t
-        // Then inverse transformation is: R* x' = R' * R * x + R'*t = x + R'*t
-        // --> x = R'*x' - R'*t
-
-        // reverse rotation
-        result.rotation = rotation.inverseRotation();
-
-        // reverse translation
-        final var t = Matrix.newFromArray(translation, true);
-        t.multiplyByScalar(-1.0);
-        final var invRot = result.rotation.asInhomogeneousMatrix();
-        try {
-            invRot.multiply(t);
-        } catch (final WrongSizeException ignore) {
-            // never happens
-        }
-
-        result.translation = invRot.toArray();
-    }
-
-    /**
      * Computes the inverse of this transformation and returns the result as a
      * new transformation instance.
      *
@@ -534,37 +507,6 @@ public class EuclideanTransformation2D extends Transformation2D implements Seria
      */
     public void combine(final EuclideanTransformation2D transformation) {
         combine(transformation, this);
-    }
-
-    /**
-     * Combines this transformation with provided input transformation and
-     * stores the result into provided output transformation.
-     * The combination is equivalent to multiplying the matrix of this
-     * transformation with the matrix of provided input transformation.
-     *
-     * @param inputTransformation  transformation to be combined with.
-     * @param outputTransformation transformation where result will be stored.
-     */
-    private void combine(
-            final EuclideanTransformation2D inputTransformation, final EuclideanTransformation2D outputTransformation) {
-        // combination in matrix representation is:
-        // [R1 t1] * [R2 t2] = [R1*R2 + t1*0T  R1*t2 + t1*1] = [R1*R2 R1*t2 + t1]
-        // [0T 1 ]   [0T 1 ]   [0T*R2 + 1*0T   0T*t2 + 1*1 ]   [0T    1         ]
-
-        try {
-            // we do translation first, because this.rotation might change later
-            final var r1 = this.rotation.asInhomogeneousMatrix();
-            final var t2 = Matrix.newFromArray(inputTransformation.translation, true);
-            // this is R1 * t2
-            r1.multiply(t2);
-
-            ArrayUtils.sum(r1.toArray(), this.translation, outputTransformation.translation);
-
-            outputTransformation.rotation = this.rotation.combineAndReturnNew(inputTransformation.rotation);
-
-        } catch (final WrongSizeException ignore) {
-            // never happens
-        }
     }
 
     /**
@@ -606,6 +548,64 @@ public class EuclideanTransformation2D extends Transformation2D implements Seria
             final Point2D outputPoint2, final Point2D outputPoint3) throws CoincidentPointsException {
         internalSetTransformationFromPoints(inputPoint1, inputPoint2, inputPoint3, outputPoint1, outputPoint2,
                 outputPoint3);
+    }
+
+    /**
+     * Computes the inverse of this transformation and stores the result in
+     * provided instance.
+     *
+     * @param result instance where inverse transformation will be stored.
+     */
+    protected void inverse(final EuclideanTransformation2D result) {
+        // Transformation is as follows: x' = R* x + t
+        // Then inverse transformation is: R* x' = R' * R * x + R'*t = x + R'*t
+        // --> x = R'*x' - R'*t
+
+        // reverse rotation
+        result.rotation = rotation.inverseRotation();
+
+        // reverse translation
+        final var t = Matrix.newFromArray(translation, true);
+        t.multiplyByScalar(-1.0);
+        final var invRot = result.rotation.asInhomogeneousMatrix();
+        try {
+            invRot.multiply(t);
+        } catch (final WrongSizeException ignore) {
+            // never happens
+        }
+
+        result.translation = invRot.toArray();
+    }
+
+    /**
+     * Combines this transformation with provided input transformation and
+     * stores the result into provided output transformation.
+     * The combination is equivalent to multiplying the matrix of this
+     * transformation with the matrix of provided input transformation.
+     *
+     * @param inputTransformation  transformation to be combined with.
+     * @param outputTransformation transformation where result will be stored.
+     */
+    private void combine(
+            final EuclideanTransformation2D inputTransformation, final EuclideanTransformation2D outputTransformation) {
+        // combination in matrix representation is:
+        // [R1 t1] * [R2 t2] = [R1*R2 + t1*0T  R1*t2 + t1*1] = [R1*R2 R1*t2 + t1]
+        // [0T 1 ]   [0T 1 ]   [0T*R2 + 1*0T   0T*t2 + 1*1 ]   [0T    1         ]
+
+        try {
+            // we do translation first, because this.rotation might change later
+            final var r1 = this.rotation.asInhomogeneousMatrix();
+            final var t2 = Matrix.newFromArray(inputTransformation.translation, true);
+            // this is R1 * t2
+            r1.multiply(t2);
+
+            ArrayUtils.sum(r1.toArray(), this.translation, outputTransformation.translation);
+
+            outputTransformation.rotation = this.rotation.combineAndReturnNew(inputTransformation.rotation);
+
+        } catch (final WrongSizeException ignore) {
+            // never happens
+        }
     }
 
     /**

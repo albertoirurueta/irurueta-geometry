@@ -213,24 +213,6 @@ public class MetricTransformation2D extends EuclideanTransformation2D implements
     }
 
     /**
-     * Computes the inverse of this transformation and stores the result in
-     * provided instance.
-     *
-     * @param result instance where inverse transformation will be stored.
-     */
-    protected void inverse(final MetricTransformation2D result) {
-        // Transformation is as follows: x' = s*R* x + t
-        // Then inverse transformation is: (1/s)*R* x' = (1/s) * R' * s * R * x +
-        // (1/s) * R'*t = x + (1/s) * R'*t
-        // --> x = (1/s) * R'*x' - (1/s) * R'*t
-        super.inverse(result);
-        final var translation = result.getTranslation();
-        final var invScale = 1.0 / scale;
-        ArrayUtils.multiplyByScalar(translation, invScale, translation);
-        result.scale = invScale;
-    }
-
-    /**
      * Computes the inverse of this transformation and returns the result as a
      * new transformation instance.
      *
@@ -285,42 +267,6 @@ public class MetricTransformation2D extends EuclideanTransformation2D implements
      */
     public void combine(final MetricTransformation2D transformation) {
         combine(transformation, this);
-    }
-
-    /**
-     * Combines this transformation with provided input transformation and
-     * stores the result into provided output transformation.
-     * The combination is equivalent to multiplying the matrix of this
-     * transformation with the matrix of provided input transformation.
-     *
-     * @param inputTransformation  transformation to be combined with.
-     * @param outputTransformation transformation where result will be stored.
-     */
-    @SuppressWarnings("DuplicatedCode")
-    private void combine(
-            final MetricTransformation2D inputTransformation, final MetricTransformation2D outputTransformation) {
-        // combination in matrix representation is:
-        // [s1*R1 t1] * [s2*R2 t2] = [s1*s2*R1*R2 + t1*0T  s1*R1*t2 + t1*1] = [s1*s2*R1*R2  s1*R1*t2 + t1]
-        // [0T   1 ]    [0T    1 ]   [0T*s2*R2 + 1*0T      0T*t2 + 1*1    ]   [0T           1            ]
-
-        try {
-            // we do translation first, because this.rotation might change later
-            final var r1 = getRotation().asInhomogeneousMatrix();
-            final var t2 = Matrix.newFromArray(inputTransformation.getTranslation(),
-                    true);
-            // this is R1 * t2
-            r1.multiply(t2);
-            r1.multiplyByScalar(this.scale);
-
-            ArrayUtils.sum(r1.toArray(), this.getTranslation(), outputTransformation.getTranslation());
-
-            outputTransformation.setRotation(this.getRotation().combineAndReturnNew(inputTransformation.getRotation()));
-
-            outputTransformation.scale = this.scale * inputTransformation.scale;
-
-        } catch (final WrongSizeException ignore) {
-            // never happens
-        }
     }
 
     /**
@@ -379,6 +325,60 @@ public class MetricTransformation2D extends EuclideanTransformation2D implements
             final Point2D outputPoint2, final Point2D outputPoint3) throws CoincidentPointsException {
         internalSetMetricTransformationFromPoints(inputPoint1, inputPoint2, inputPoint3, outputPoint1, outputPoint2,
                 outputPoint3);
+    }
+
+    /**
+     * Computes the inverse of this transformation and stores the result in
+     * provided instance.
+     *
+     * @param result instance where inverse transformation will be stored.
+     */
+    protected void inverse(final MetricTransformation2D result) {
+        // Transformation is as follows: x' = s*R* x + t
+        // Then inverse transformation is: (1/s)*R* x' = (1/s) * R' * s * R * x +
+        // (1/s) * R'*t = x + (1/s) * R'*t
+        // --> x = (1/s) * R'*x' - (1/s) * R'*t
+        super.inverse(result);
+        final var translation = result.getTranslation();
+        final var invScale = 1.0 / scale;
+        ArrayUtils.multiplyByScalar(translation, invScale, translation);
+        result.scale = invScale;
+    }
+
+    /**
+     * Combines this transformation with provided input transformation and
+     * stores the result into provided output transformation.
+     * The combination is equivalent to multiplying the matrix of this
+     * transformation with the matrix of provided input transformation.
+     *
+     * @param inputTransformation  transformation to be combined with.
+     * @param outputTransformation transformation where result will be stored.
+     */
+    @SuppressWarnings("DuplicatedCode")
+    private void combine(
+            final MetricTransformation2D inputTransformation, final MetricTransformation2D outputTransformation) {
+        // combination in matrix representation is:
+        // [s1*R1 t1] * [s2*R2 t2] = [s1*s2*R1*R2 + t1*0T  s1*R1*t2 + t1*1] = [s1*s2*R1*R2  s1*R1*t2 + t1]
+        // [0T   1 ]    [0T    1 ]   [0T*s2*R2 + 1*0T      0T*t2 + 1*1    ]   [0T           1            ]
+
+        try {
+            // we do translation first, because this.rotation might change later
+            final var r1 = getRotation().asInhomogeneousMatrix();
+            final var t2 = Matrix.newFromArray(inputTransformation.getTranslation(),
+                    true);
+            // this is R1 * t2
+            r1.multiply(t2);
+            r1.multiplyByScalar(this.scale);
+
+            ArrayUtils.sum(r1.toArray(), this.getTranslation(), outputTransformation.getTranslation());
+
+            outputTransformation.setRotation(this.getRotation().combineAndReturnNew(inputTransformation.getRotation()));
+
+            outputTransformation.scale = this.scale * inputTransformation.scale;
+
+        } catch (final WrongSizeException ignore) {
+            // never happens
+        }
     }
 
     /**

@@ -21,6 +21,10 @@ Java 21 geometry library built with Maven (no wrapper). Packages: `com.irurueta.
   `protected`, then package-private, then `private`: constants and static fields, then instance fields, then
   constructors, then methods (static and instance), then inner classes, interfaces, enums and records. This applies
   to test classes too: `@Test` methods (package-private) go before the `private` helper methods they use.
+  Ordering is strictly by visibility, overloads included: a `private` overload of a `public` method goes in the
+  `private` band. Checkstyle enforces it at `verify` for methods, constructors and nested types (`MatchXpath` checks
+  `MethodVisibilityOrder`, `ConstructorVisibilityOrder` and `NestedTypeVisibilityOrder` in `checkstyle.xml` and
+  `checkstyle-test.xml`), and `DeclarationOrder` for fields.
 - **Use `final var` for local variables whenever the type is inferable** (including loop variables and
   try-with-resources). Keep an explicit type only for the documented exceptions: numeric primitives where the width
   matters (`double`, `int`, `long`, `float`), a required supertype/interface, a right-hand side without a name that
@@ -29,8 +33,7 @@ Java 21 geometry library built with Maven (no wrapper). Packages: `com.irurueta.
   `setConfidence_whenValueIsOutOfRange_throwsIllegalArgumentException`. Use `constructor` as the method name for
   constructor tests and `constants` for constant checks. Names must be unique within a class (add a distinguishing
   condition, never a numeric suffix). `checkstyle-test.xml` enforces this for package-private (`@Test`) methods of
-  `src/test/java` at `verify`; private helpers and public listener overrides keep plain camelCase. Member ordering by
-  visibility for methods is a convention only (no stock Checkstyle module checks it).
+  `src/test/java` at `verify`; private helpers and public listener overrides keep plain camelCase.
 - **Never use `volatile` (nor other synchronization primitives) in this library.** Classes are meant to be used
   from a single thread for performance reasons; `volatile` only adds overhead. Instead, document the restriction
   in the class Javadoc (e.g. "Instances of this class are not thread-safe: they are meant to be configured and
