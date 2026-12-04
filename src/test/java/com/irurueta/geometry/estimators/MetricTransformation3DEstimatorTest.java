@@ -25,6 +25,7 @@ import com.irurueta.geometry.Quaternion;
 import com.irurueta.geometry.Utils;
 import com.irurueta.statistics.UniformRandomizer;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 import java.util.ArrayList;
 import java.util.Random;
@@ -32,6 +33,12 @@ import java.util.Random;
 import static org.junit.jupiter.api.Assertions.*;
 
 class MetricTransformation3DEstimatorTest implements MetricTransformation3DEstimatorListener {
+
+    /**
+     * Maximum time, in seconds, a randomized test is allowed to run before failing, so that a test that never ends
+     * (e.g. a sampling loop that cannot be satisfied) fails instead of blocking the build.
+     */
+    private static final long TEST_TIMEOUT_SECONDS = 60;
 
     private static final double MIN_ANGLE_DEGREES = -90.0;
     private static final double MAX_ANGLE_DEGREES = 90.0;
@@ -677,6 +684,7 @@ class MetricTransformation3DEstimatorTest implements MetricTransformation3DEstim
     }
 
     @Test
+    @Timeout(TEST_TIMEOUT_SECONDS)
     void testEstimateCoplanarPointsOverSeededRotations() throws NotReadyException, LockedException,
             CoincidentPointsException {
         // 3 points are always coplanar, hence the cross-covariance matrix has rank 2 and det(V*U^T) is negative for

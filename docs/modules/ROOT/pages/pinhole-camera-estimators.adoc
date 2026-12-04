@@ -157,9 +157,9 @@ image::restricted-camera-estimation.svg[Restricted camera estimation spectrum: D
   xref:reference.adoc#bib-penate-sanchez-upnp[Penate-S&#225;nchez et al.]).
 +
 For planar point configurations the reprojection error cannot distinguish a camera from its mirror image across the
-plane, so UPnP (like EPnP) then selects, via `pickBestPlanarSolution()`, the solution with most points in front of
-the camera (also considering the reflected counterpart of each candidate); general configurations keep the solution
-with the smallest reprojection error.
+plane, so UPnP (like EPnP) then selects the solution with most points in front of the camera (also considering the
+reflected counterpart of each candidate); general configurations keep the solution with the smallest reprojection
+error.
 
 Both are still wrapped by the standard five robust algorithms
 (`{RANSAC|LMedS|MSAC|PROSAC|PROMedS}EPnPPointCorrespondencePinholeCameraRobustEstimator` and the `UPnP`

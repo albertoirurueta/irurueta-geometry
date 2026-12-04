@@ -16,10 +16,13 @@
 package com.irurueta.geometry.estimators;
 
 import com.irurueta.algebra.AlgebraException;
+import com.irurueta.algebra.ArrayUtils;
+import com.irurueta.algebra.Utils;
 import com.irurueta.geometry.*;
 import com.irurueta.statistics.GaussianRandomizer;
 import com.irurueta.statistics.UniformRandomizer;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 import java.util.ArrayList;
 import java.util.Random;
@@ -27,6 +30,12 @@ import java.util.Random;
 import static org.junit.jupiter.api.Assertions.*;
 
 class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCameraEstimatorListener {
+
+    /**
+     * Maximum time, in seconds, a randomized test is allowed to run before failing, so that a test that never ends
+     * (e.g. a sampling loop that cannot be satisfied) fails instead of blocking the build.
+     */
+    private static final long TEST_TIMEOUT_SECONDS = 60;
 
     private static final double ABSOLUTE_ERROR = 1e-6;
     private static final double LARGE_ABSOLUTE_ERROR = 1e-3;
@@ -921,8 +930,9 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
     }
 
     @Test
+    @Timeout(TEST_TIMEOUT_SECONDS)
     void testEstimatePlanarNoSuggestion() throws WrongListSizesException, LockedException, NotReadyException,
-            CameraException, NotAvailableException {
+            CameraException, NotAvailableException, AlgebraException {
         var numValid = 0;
         for (var t = 0; t < 5 * TIMES; t++) {
             final var randomizer = new UniformRandomizer();
@@ -977,44 +987,24 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
             planeRotation = new AxisRotation3D(axis, angle);
             plane = planeRotation.rotate(plane);
 
+            // rotations are made around axes crossing the origin of coordinates, hence the rotated plane no longer
+            // contains the centroid (which is in front of the camera): keep its orientation but make it cross the
+            // centroid again
+            plane = new Plane(centroid, plane.getDirectorVector());
+
             final var nPoints = UPnPPointCorrespondencePinholeCameraEstimator.MIN_NUMBER_OF_POINT_CORRESPONDENCES;
 
-            final var a = plane.getA();
-            final var b = plane.getB();
-            final var c = plane.getC();
-            final var d = plane.getD();
-
-            var allInFront = true;
             final var points3D = new ArrayList<Point3D>(nPoints);
             for (var i = 0; i < nPoints; i++) {
-                // get a random point belonging to the plane
-                // a*x + b*y + c*z + d*w = 0
-                // y = -(a*x + c*z + d*w)/b or x = -(b*y + c*z + d*w)/a
-                final double homX;
-                final double homY;
-                final var homW = 1.0;
-                // points are generated around the centroid, so that they are located in front of the true camera
-                // (otherwise the expected solution would be the mirrored camera)
-                final var spread = depth / 4.0;
-                final var homZ = centroid.getInhomZ() + randomizer.nextDouble(-spread, spread);
-                if (Math.abs(b) > ABSOLUTE_ERROR) {
-                    homX = centroid.getInhomX() + randomizer.nextDouble(-spread, spread);
-                    homY = -(a * homX + c * homZ + d * homW) / b;
-                } else {
-                    homY = centroid.getInhomY() + randomizer.nextDouble(-spread, spread);
-                    homX = -(b * homY + c * homZ + d * homW) / a;
-                }
-
-                final var point3D = new HomogeneousPoint3D(homX, homY, homZ, homW);
+                // get a random point belonging to the plane and located in front of the true camera (otherwise the
+                // expected solution would be the mirrored camera). Points are generated close enough to the
+                // centroid, which is in front of the camera, so that no scene needs to be discarded
+                final var point3D = randomPointInPlane(randomizer, plane, centroid, depth / 4.0);
 
                 assertTrue(plane.isLocus(point3D));
-                allInFront &= camera.isPointInFrontOfCamera(point3D);
+                assertTrue(camera.isPointInFrontOfCamera(point3D));
 
                 points3D.add(point3D);
-            }
-
-            if (!allInFront) {
-                continue;
             }
 
             final var points2D = camera.project(points3D);
@@ -1488,8 +1478,9 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
     }
 
     @Test
+    @Timeout(TEST_TIMEOUT_SECONDS)
     void testEstimatePlanarZeroSkewnessZeroPrincipalPointNoSuggestion() throws WrongListSizesException, LockedException,
-            NotReadyException, CameraException, NotAvailableException {
+            NotReadyException, CameraException, NotAvailableException, AlgebraException {
         var numValid = 0;
         for (var t = 0; t < 5 * TIMES; t++) {
             final var randomizer = new UniformRandomizer();
@@ -1544,44 +1535,24 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
             planeRotation = new AxisRotation3D(axis, angle);
             plane = planeRotation.rotate(plane);
 
+            // rotations are made around axes crossing the origin of coordinates, hence the rotated plane no longer
+            // contains the centroid (which is in front of the camera): keep its orientation but make it cross the
+            // centroid again
+            plane = new Plane(centroid, plane.getDirectorVector());
+
             final var nPoints = UPnPPointCorrespondencePinholeCameraEstimator.MIN_NUMBER_OF_POINT_CORRESPONDENCES;
 
-            final var a = plane.getA();
-            final var b = plane.getB();
-            final var c = plane.getC();
-            final var d = plane.getD();
-
-            var allInFront = true;
             final var points3D = new ArrayList<Point3D>(nPoints);
             for (var i = 0; i < nPoints; i++) {
-                // get a random point belonging to the plane
-                // a*x + b*y + c*z + d*w = 0
-                // y = -(a*x + c*z + d*w)/b or x = -(b*y + c*z + d*w)/a
-                final double homX;
-                final double homY;
-                final var homW = 1.0;
-                // points are generated around the centroid, so that they are located in front of the true camera
-                // (otherwise the expected solution would be the mirrored camera)
-                final var spread = depth / 4.0;
-                final var homZ = centroid.getInhomZ() + randomizer.nextDouble(-spread, spread);
-                if (Math.abs(b) > ABSOLUTE_ERROR) {
-                    homX = centroid.getInhomX() + randomizer.nextDouble(-spread, spread);
-                    homY = -(a * homX + c * homZ + d * homW) / b;
-                } else {
-                    homY = centroid.getInhomY() + randomizer.nextDouble(-spread, spread);
-                    homX = -(b * homY + c * homZ + d * homW) / a;
-                }
-
-                final var point3D = new HomogeneousPoint3D(homX, homY, homZ, homW);
+                // get a random point belonging to the plane and located in front of the true camera (otherwise the
+                // expected solution would be the mirrored camera). Points are generated close enough to the
+                // centroid, which is in front of the camera, so that no scene needs to be discarded
+                final var point3D = randomPointInPlane(randomizer, plane, centroid, depth / 4.0);
 
                 assertTrue(plane.isLocus(point3D));
-                allInFront &= camera.isPointInFrontOfCamera(point3D);
+                assertTrue(camera.isPointInFrontOfCamera(point3D));
 
                 points3D.add(point3D);
-            }
-
-            if (!allInFront) {
-                continue;
             }
 
             final var points2D = camera.project(points3D);
@@ -1699,10 +1670,12 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
      * @throws GeometryException if a camera operation fails (never happens).
      * @throws LockedException   never happens.
      * @throws NotReadyException never happens.
+     * @throws AlgebraException  never happens.
      */
     @Test
+    @Timeout(TEST_TIMEOUT_SECONDS)
     void testEstimatePlanarReturnsSolutionInFrontOfCamera() throws GeometryException, LockedException,
-            NotReadyException {
+            NotReadyException, AlgebraException {
         final var randomizer = new UniformRandomizer(new Random(PLANAR_REGRESSION_SEED));
         var numPlanar = 0;
         var numMirrored = 0;
@@ -1729,8 +1702,8 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
             final var helper = Math.abs(principalAxis[0]) < 0.9 ? new double[]{1.0, 0.0, 0.0}
                     : new double[]{0.0, 1.0, 0.0};
             final var perpendicular = new double[3];
-            cross(principalAxis, helper, perpendicular);
-            normalize(perpendicular);
+            Utils.crossProduct(principalAxis, helper, perpendicular);
+            ArrayUtils.normalize(perpendicular);
             final var slant = Math.toRadians(PLANE_SLANT_DEGREES);
             final var normal = new double[3];
             for (var i = 0; i < 3; i++) {
@@ -1743,9 +1716,9 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
             // two directions spanning the plane
             final var u = new double[3];
             final var v = new double[3];
-            cross(normal, helper, u);
-            normalize(u);
-            cross(normal, u, v);
+            Utils.crossProduct(normal, helper, u);
+            ArrayUtils.normalize(u);
+            Utils.crossProduct(normal, u, v);
             final var points3D = new ArrayList<Point3D>();
             for (var i = 0; i < PLANAR_REGRESSION_POINTS; i++) {
                 final var su = randomizer.nextDouble(-depth / 2.0, depth / 2.0);
@@ -1857,17 +1830,38 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
         estimateStart = estimateEnd = estimationProgressChange = 0;
     }
 
-    private static void cross(final double[] a, final double[] b, final double[] result) {
-        result[0] = a[1] * b[2] - a[2] * b[1];
-        result[1] = a[2] * b[0] - a[0] * b[2];
-        result[2] = a[0] * b[1] - a[1] * b[0];
-    }
+    /**
+     * Draws a random point belonging to provided plane, close enough to provided centroid to be located in front of
+     * the camera of the scene.
+     * The point is obtained by adding to the centroid random offsets within [-spread, spread] along two orthonormal
+     * directions of the plane. Hence, its distance to the centroid is at most spread * sqrt(2), and when spread is a
+     * quarter of the depth of the centroid, the point cannot reach the principal plane of the camera.
+     *
+     * @param randomizer randomizer.
+     * @param plane      plane the point belongs to. It must contain the centroid.
+     * @param centroid   point of the plane in front of the camera around which points are drawn.
+     * @param spread     maximum offset along each in-plane direction with respect to the centroid.
+     * @return a point of the plane in front of the camera.
+     * @throws AlgebraException if the in-plane directions cannot be computed.
+     */
+    private static Point3D randomPointInPlane(final UniformRandomizer randomizer, final Plane plane,
+                                              final Point3D centroid, final double spread) throws AlgebraException {
+        // build an orthonormal basis (u, v) of the plane from its normal
+        final var normal = plane.getDirectorVector();
+        ArrayUtils.normalize(normal);
+        final var helper = Math.abs(normal[0]) < 0.9 ? new double[]{1.0, 0.0, 0.0} : new double[]{0.0, 1.0, 0.0};
+        final var u = new double[3];
+        Utils.crossProduct(normal, helper, u);
+        ArrayUtils.normalize(u);
+        final var v = new double[3];
+        Utils.crossProduct(normal, u, v);
 
-    private static void normalize(final double[] v) {
-        final var norm = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
-        v[0] /= norm;
-        v[1] /= norm;
-        v[2] /= norm;
+        final var s = randomizer.nextDouble(-spread, spread);
+        final var t = randomizer.nextDouble(-spread, spread);
+        return new InhomogeneousPoint3D(
+                centroid.getInhomX() + s * u[0] + t * v[0],
+                centroid.getInhomY() + s * u[1] + t * v[1],
+                centroid.getInhomZ() + s * u[2] + t * v[2]);
     }
 
     private static void checkIsLocked(final UPnPPointCorrespondencePinholeCameraEstimator estimator) {

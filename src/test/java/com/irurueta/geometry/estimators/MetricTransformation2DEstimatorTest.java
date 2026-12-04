@@ -25,6 +25,7 @@ import com.irurueta.geometry.Rotation2D;
 import com.irurueta.geometry.Utils;
 import com.irurueta.statistics.UniformRandomizer;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 import java.util.ArrayList;
 import java.util.Random;
@@ -32,6 +33,12 @@ import java.util.Random;
 import static org.junit.jupiter.api.Assertions.*;
 
 class MetricTransformation2DEstimatorTest implements MetricTransformation2DEstimatorListener {
+
+    /**
+     * Maximum time, in seconds, a randomized test is allowed to run before failing, so that a test that never ends
+     * (e.g. a sampling loop that cannot be satisfied) fails instead of blocking the build.
+     */
+    private static final long TEST_TIMEOUT_SECONDS = 60;
 
     private static final double MIN_ANGLE_DEGREES = -90.0;
     private static final double MAX_ANGLE_DEGREES = 90.0;
@@ -681,6 +688,7 @@ class MetricTransformation2DEstimatorTest implements MetricTransformation2DEstim
     }
 
     @Test
+    @Timeout(TEST_TIMEOUT_SECONDS)
     void testEstimateTwoPointsOverSeededRotations() throws NotReadyException, LockedException,
             CoincidentPointsException {
         // 2 points are always colinear, hence det(V*U^T) is negative for about half of the rotations
@@ -710,7 +718,9 @@ class MetricTransformation2DEstimatorTest implements MetricTransformation2DEstim
             }
             assertEquals(scale, estimated.getScale(), ABSOLUTE_ERROR);
             assertArrayEquals(translation, estimated.getTranslation(), ABSOLUTE_ERROR);
-            assertEquals(theta, estimated.getRotation().getTheta(), ABSOLUTE_ERROR);
+            // angles are compared modulo 2*pi, since a rotation close to +-pi may be returned with the opposite sign
+            final var angleDiff = Math.IEEEremainder(theta - estimated.getRotation().getTheta(), 2.0 * Math.PI);
+            assertEquals(0.0, angleDiff, ABSOLUTE_ERROR);
         }
     }
 

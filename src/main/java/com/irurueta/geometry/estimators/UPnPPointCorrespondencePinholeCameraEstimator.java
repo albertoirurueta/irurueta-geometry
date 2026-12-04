@@ -38,8 +38,9 @@ import java.util.List;
  * lengths) and that the resulting focal length is positive.
  * For planar configurations the reprojection error cannot distinguish a camera
  * from its mirror image across the plane, hence the solution having most points
- * in front of the camera is preferred (see {@link #pickBestPlanarSolution()}).
- * General configurations keep the solution with the smallest reprojection error.
+ * in front of the camera is preferred (the reflected counterpart of each
+ * candidate is also considered). General configurations keep the solution with
+ * the smallest reprojection error.
  * This class is an implementation following the one proposed by Adrian
  * Penate-Senchez et al. on "Exhaustive Linearization for Robust Camera Pose and
  * Focal Length Estimation".
