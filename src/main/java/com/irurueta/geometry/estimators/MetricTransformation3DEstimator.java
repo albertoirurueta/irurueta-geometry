@@ -431,11 +431,13 @@ public class MetricTransformation3DEstimator {
 
                 e[2] = -1.0;
 
-                // because rotation matrix can be seen as V*e*U^T, we can
-                // simply multiply 3rd column of R by -1
-                r.setElementAt(0, 2, -r.getElementAt(0, 2));
-                r.setElementAt(1, 2, -r.getElementAt(1, 2));
-                r.setElementAt(2, 2, -r.getElementAt(2, 2));
+                // rotation is V*diag(1, 1, -1)*U^T, which is obtained by
+                // changing the sign of the 3rd column of V (not of R, which
+                // is only equivalent when U is the identity)
+                for (var i = 0; i < 3; i++) {
+                    v.setElementAt(i, 2, -v.getElementAt(i, 2));
+                }
+                v.multiply(u.transposeAndReturnNew(), r);
             }
 
             final var rotation = new MatrixRotation3D(r);

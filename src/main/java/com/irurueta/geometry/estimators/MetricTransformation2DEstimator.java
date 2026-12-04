@@ -425,10 +425,13 @@ public class MetricTransformation2DEstimator {
 
                 e[1] = -1.0;
 
-                // because rotation matrix can be seen as V*e*U^T, we can
-                // simply multiply 3rd column of R by -1
-                r.setElementAt(0, 1, -r.getElementAt(0, 1));
-                r.setElementAt(1, 1, -r.getElementAt(1, 1));
+                // rotation is V*diag(1, -1)*U^T, which is obtained by
+                // changing the sign of the 2nd column of V (not of R, which
+                // is only equivalent when U is the identity)
+                for (var i = 0; i < 2; i++) {
+                    v.setElementAt(i, 1, -v.getElementAt(i, 1));
+                }
+                v.multiply(u.transposeAndReturnNew(), r);
             }
 
             final var rotation = new Rotation2D(r);

@@ -27,6 +27,7 @@ import com.irurueta.statistics.UniformRandomizer;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -47,6 +48,9 @@ class MetricTransformation3DEstimatorTest implements MetricTransformation3DEstim
     private static final double ABSOLUTE_ERROR = 1e-6;
 
     private static final int TIMES = 50;
+
+    private static final long SEED = 42L;
+    private static final int SEEDED_TIMES = 100;
 
     private int estimateStart;
     private int estimateEnd;
@@ -670,6 +674,47 @@ class MetricTransformation3DEstimatorTest implements MetricTransformation3DEstim
         }
 
         assertTrue(numValid > 0);
+    }
+
+    @Test
+    void testEstimateCoplanarPointsOverSeededRotations() throws NotReadyException, LockedException,
+            CoincidentPointsException {
+        // 3 points are always coplanar, hence the cross-covariance matrix has rank 2 and det(V*U^T) is negative for
+        // about half of the rotations. Both cases must recover the exact transformation.
+        final var randomizer = new UniformRandomizer(new Random(SEED));
+        for (var t = 0; t < SEEDED_TIMES; t++) {
+            final var roll = Utils.convertToRadians(randomizer.nextDouble(-180.0, 180.0));
+            final var pitch = Utils.convertToRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
+            final var yaw = Utils.convertToRadians(randomizer.nextDouble(-180.0, 180.0));
+            final var q = new Quaternion(roll, pitch, yaw);
+            q.normalize();
+
+            final var translation = new double[3];
+            randomizer.fill(translation, MIN_TRANSLATION, MAX_TRANSLATION);
+            final var scale = randomizer.nextDouble(MIN_SCALE, MAX_SCALE);
+            final var transformation = new MetricTransformation3D(q, translation, scale);
+
+            final var inputPoints = new ArrayList<Point3D>();
+            for (var i = 0; i < MetricTransformation3DEstimator.WEAK_MINIMUM_SIZE; i++) {
+                inputPoints.add(new InhomogeneousPoint3D(
+                        randomizer.nextDouble(MIN_TRANSLATION, MAX_TRANSLATION),
+                        randomizer.nextDouble(MIN_TRANSLATION, MAX_TRANSLATION),
+                        randomizer.nextDouble(MIN_TRANSLATION, MAX_TRANSLATION)));
+            }
+            final var outputPoints = transformation.transformPointsAndReturnNew(inputPoints);
+
+            final var estimator = new MetricTransformation3DEstimator(inputPoints, outputPoints, true);
+            final var estimated = estimator.estimate();
+
+            final var estimatedPoints = estimated.transformPointsAndReturnNew(inputPoints);
+            for (var i = 0; i < inputPoints.size(); i++) {
+                assertTrue(outputPoints.get(i).equals(estimatedPoints.get(i), ABSOLUTE_ERROR));
+            }
+            assertEquals(scale, estimated.getScale(), ABSOLUTE_ERROR);
+            assertArrayEquals(translation, estimated.getTranslation(), ABSOLUTE_ERROR);
+            assertTrue(q.asInhomogeneousMatrix().equals(estimated.getRotation().asInhomogeneousMatrix(),
+                    ABSOLUTE_ERROR));
+        }
     }
 
     private void reset() {
