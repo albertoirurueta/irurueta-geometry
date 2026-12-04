@@ -303,7 +303,7 @@ public class EuclideanTransformation3DRefiner extends
                 }
             };
 
-            final LevenbergMarquardtMultiDimensionFitter fitter = new LevenbergMarquardtMultiDimensionFitter(evaluator,
+            final var fitter = new LevenbergMarquardtMultiDimensionFitter(evaluator,
                     x, y, getRefinementStandardDeviation());
 
             fitter.fit();

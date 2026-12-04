@@ -28,7 +28,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class PointCorrespondencePinholeCameraRobustEstimatorTest {
 
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(6, PointCorrespondencePinholeCameraRobustEstimator.MIN_NUMBER_OF_POINT_CORRESPONDENCES);
         assertTrue(PointCorrespondencePinholeCameraRobustEstimator.DEFAULT_NORMALIZE_SUBSET_POINT_CORRESPONDENCES);
         assertEquals(RobustEstimatorMethod.PROMEDS,
@@ -36,7 +36,7 @@ class PointCorrespondencePinholeCameraRobustEstimatorTest {
     }
 
     @Test
-    void testCreate() {
+    void create_whenVariousArguments_returnsExpectedEstimatorOrThrowsIllegalArgumentException() {
         // create with robust estimator method
         var estimator = PointCorrespondencePinholeCameraRobustEstimator.create(RobustEstimatorMethod.RANSAC);
         assertInstanceOf(RANSACDLTPointCorrespondencePinholeCameraRobustEstimator.class, estimator);
@@ -969,7 +969,7 @@ class PointCorrespondencePinholeCameraRobustEstimatorTest {
     }
 
     @Test
-    void testCreateWithIntrinsic() {
+    void create_whenIntrinsicProvided_returnsExpectedEstimatorOrThrowsIllegalArgumentException() {
         final var intrinsic = new PinholeCameraIntrinsicParameters();
 
         // create with robust estimator method
@@ -1869,7 +1869,7 @@ class PointCorrespondencePinholeCameraRobustEstimatorTest {
     }
 
     @Test
-    void testCreateWithSkewnessAndPrincipalPoint() {
+    void create_whenSkewnessAndPrincipalPointProvided_returnsExpectedEstimatorOrThrowsIllegalArgumentException() {
         final var skewness = 0.0;
         final var horizontalPrincipalPoint = 0.0;
         final var verticalPrincipalPoint = 0.0;

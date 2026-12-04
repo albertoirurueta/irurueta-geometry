@@ -54,8 +54,32 @@ class LMedSLineCorrespondenceAffineTransformation2DRobustEstimatorTest
     private int estimateNextIteration;
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final AffineTransformation2DRobustEstimator estimator) {
+        estimateStart++;
+        checkLocked((LMedSLineCorrespondenceAffineTransformation2DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final AffineTransformation2DRobustEstimator estimator) {
+        estimateEnd++;
+        checkLocked((LMedSLineCorrespondenceAffineTransformation2DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(final AffineTransformation2DRobustEstimator estimator, final int iteration) {
+        estimateNextIteration++;
+        checkLocked((LMedSLineCorrespondenceAffineTransformation2DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(final AffineTransformation2DRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        checkLocked((LMedSLineCorrespondenceAffineTransformation2DRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(1e-6, LMedSLineCorrespondenceAffineTransformation2DRobustEstimator.DEFAULT_STOP_THRESHOLD,
                 0.0);
         assertEquals(0.0, LMedSLineCorrespondenceAffineTransformation2DRobustEstimator.MIN_STOP_THRESHOLD,
@@ -63,7 +87,7 @@ class LMedSLineCorrespondenceAffineTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenValidAndInvalidArguments_initializesEstimatorOrThrows() {
         // test constructor without arguments
         var estimator = new LMedSLineCorrespondenceAffineTransformation2DRobustEstimator();
 
@@ -186,7 +210,7 @@ class LMedSLineCorrespondenceAffineTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetThreshold() throws LockedException {
+    void setStopThreshold_whenValidAndInvalid_getStopThresholdReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSLineCorrespondenceAffineTransformation2DRobustEstimator();
 
         // check default value
@@ -204,7 +228,7 @@ class LMedSLineCorrespondenceAffineTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValidAndInvalid_getConfidenceReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSLineCorrespondenceAffineTransformation2DRobustEstimator();
 
         // check default value
@@ -223,7 +247,7 @@ class LMedSLineCorrespondenceAffineTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValidAndInvalid_getMaxIterationsReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSLineCorrespondenceAffineTransformation2DRobustEstimator();
 
         // check default value
@@ -241,7 +265,7 @@ class LMedSLineCorrespondenceAffineTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetLinesAndIsReady() throws LockedException {
+    void setLines_whenValidAndInvalid_updatesLinesAndReadinessOrThrows() throws LockedException {
         final var estimator = new LMedSLineCorrespondenceAffineTransformation2DRobustEstimator();
 
         // check default values
@@ -273,7 +297,7 @@ class LMedSLineCorrespondenceAffineTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetListenerAndIsListenerAvailable() throws LockedException {
+    void setListener_whenSet_getListenerReturnsSameValueAndListenerAvailable() throws LockedException {
         final var estimator = new LMedSLineCorrespondenceAffineTransformation2DRobustEstimator();
 
         // check default value
@@ -289,7 +313,7 @@ class LMedSLineCorrespondenceAffineTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValidAndInvalid_getProgressDeltaReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSLineCorrespondenceAffineTransformation2DRobustEstimator();
 
         // check default value
@@ -308,7 +332,7 @@ class LMedSLineCorrespondenceAffineTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testIsSetResultRefined() throws LockedException {
+    void setResultRefined_whenToggled_isResultRefinedReturnsSameValue() throws LockedException {
         final var estimator = new LMedSLineCorrespondenceAffineTransformation2DRobustEstimator();
 
         assertTrue(estimator.isResultRefined());
@@ -321,7 +345,7 @@ class LMedSLineCorrespondenceAffineTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testIsSetCovarianceKept() throws LockedException {
+    void setCovarianceKept_whenToggled_isCovarianceKeptReturnsSameValue() throws LockedException {
         final var estimator = new LMedSLineCorrespondenceAffineTransformation2DRobustEstimator();
 
         assertFalse(estimator.isCovarianceKept());
@@ -334,7 +358,7 @@ class LMedSLineCorrespondenceAffineTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testEstimateWithoutRefinement() throws LockedException, NotReadyException, RobustEstimatorException,
+    void estimate_whenResultNotRefined_returnsEstimatedTransformation() throws LockedException, NotReadyException, RobustEstimatorException,
             AlgebraException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -440,7 +464,7 @@ class LMedSLineCorrespondenceAffineTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testEstimateWithRefinement() throws LockedException, NotReadyException, RobustEstimatorException,
+    void estimate_whenResultRefined_returnsEstimatedTransformation() throws LockedException, NotReadyException, RobustEstimatorException,
             AlgebraException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -560,30 +584,6 @@ class LMedSLineCorrespondenceAffineTransformation2DRobustEstimatorTest
         }
 
         assertTrue(numValid > 0);
-    }
-
-    @Override
-    public void onEstimateStart(final AffineTransformation2DRobustEstimator estimator) {
-        estimateStart++;
-        checkLocked((LMedSLineCorrespondenceAffineTransformation2DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final AffineTransformation2DRobustEstimator estimator) {
-        estimateEnd++;
-        checkLocked((LMedSLineCorrespondenceAffineTransformation2DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(final AffineTransformation2DRobustEstimator estimator, final int iteration) {
-        estimateNextIteration++;
-        checkLocked((LMedSLineCorrespondenceAffineTransformation2DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(final AffineTransformation2DRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        checkLocked((LMedSLineCorrespondenceAffineTransformation2DRobustEstimator) estimator);
     }
 
     private void reset() {

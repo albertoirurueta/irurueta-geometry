@@ -51,14 +51,38 @@ class LMedSLine2DRobustEstimatorTest implements Line2DRobustEstimatorListener {
     private int estimateNextIteration;
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final Line2DRobustEstimator estimator) {
+        estimateStart++;
+        checkLocked((LMedSLine2DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final Line2DRobustEstimator estimator) {
+        estimateEnd++;
+        checkLocked((LMedSLine2DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(final Line2DRobustEstimator estimator, final int iteration) {
+        estimateNextIteration++;
+        checkLocked((LMedSLine2DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(final Line2DRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        checkLocked((LMedSLine2DRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(1e-3, LMedSLine2DRobustEstimator.DEFAULT_STOP_THRESHOLD, 0.0);
         assertEquals(0.0, LMedSLine2DRobustEstimator.MIN_STOP_THRESHOLD, 0.0);
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenValidAndInvalidArguments_initializesEstimatorOrThrows() {
         // test constructor without arguments
         var estimator = new LMedSLine2DRobustEstimator();
 
@@ -160,7 +184,7 @@ class LMedSLine2DRobustEstimatorTest implements Line2DRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetThreshold() throws LockedException {
+    void setStopThreshold_whenValidAndInvalid_getStopThresholdReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSLine2DRobustEstimator();
 
         // check default value
@@ -176,7 +200,7 @@ class LMedSLine2DRobustEstimatorTest implements Line2DRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetListener() throws LockedException {
+    void setListener_whenSet_getListenerReturnsSameValue() throws LockedException {
         final var estimator = new LMedSLine2DRobustEstimator();
 
         // check default value
@@ -192,7 +216,7 @@ class LMedSLine2DRobustEstimatorTest implements Line2DRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValidAndInvalid_getProgressDeltaReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSLine2DRobustEstimator();
 
         // check default value
@@ -210,7 +234,7 @@ class LMedSLine2DRobustEstimatorTest implements Line2DRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValidAndInvalid_getConfidenceReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSLine2DRobustEstimator();
 
         // check default value
@@ -228,7 +252,7 @@ class LMedSLine2DRobustEstimatorTest implements Line2DRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValidAndInvalid_getMaxIterationsReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSLine2DRobustEstimator();
 
         // check default value
@@ -245,7 +269,7 @@ class LMedSLine2DRobustEstimatorTest implements Line2DRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetPoints() throws LockedException {
+    void setPoints_whenValidAndInvalid_getPointsReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSLine2DRobustEstimator();
 
         // check default value
@@ -274,7 +298,7 @@ class LMedSLine2DRobustEstimatorTest implements Line2DRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetQualityScores() throws LockedException {
+    void setQualityScores_whenValid_getQualityScoresReturnsSameValue() throws LockedException {
         final var estimator = new LMedSLine2DRobustEstimator();
 
         assertNull(estimator.getQualityScores());
@@ -287,7 +311,7 @@ class LMedSLine2DRobustEstimatorTest implements Line2DRobustEstimatorListener {
     }
 
     @Test
-    void testEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenValidPoints_returnsEstimatedLine() throws LockedException, NotReadyException, RobustEstimatorException {
 
         final var randomizer = new UniformRandomizer();
 
@@ -383,30 +407,6 @@ class LMedSLine2DRobustEstimatorTest implements Line2DRobustEstimatorListener {
         }
 
         assertTrue(numValid > 0);
-    }
-
-    @Override
-    public void onEstimateStart(final Line2DRobustEstimator estimator) {
-        estimateStart++;
-        checkLocked((LMedSLine2DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final Line2DRobustEstimator estimator) {
-        estimateEnd++;
-        checkLocked((LMedSLine2DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(final Line2DRobustEstimator estimator, final int iteration) {
-        estimateNextIteration++;
-        checkLocked((LMedSLine2DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(final Line2DRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        checkLocked((LMedSLine2DRobustEstimator) estimator);
     }
 
     private void reset() {

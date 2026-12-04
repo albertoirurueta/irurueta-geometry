@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 class GeometryEstimatorExceptionTest {
 
     @Test
-    void testConstructor() {
+    void constructor_whenValidAndInvalidArguments_initializesEstimatorOrThrows() {
         var ex = new GeometryEstimatorException();
         assertNotNull(ex);
 

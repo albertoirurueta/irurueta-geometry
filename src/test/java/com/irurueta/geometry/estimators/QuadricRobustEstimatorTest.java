@@ -26,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class QuadricRobustEstimatorTest {
 
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(9, QuadricRobustEstimator.MINIMUM_SIZE);
         assertEquals(0.05f, QuadricRobustEstimator.DEFAULT_PROGRESS_DELTA, 0.0f);
         assertEquals(0.0f, QuadricRobustEstimator.MIN_PROGRESS_DELTA, 0.0f);
@@ -40,7 +40,7 @@ class QuadricRobustEstimatorTest {
     }
 
     @Test
-    void testCreate() {
+    void create_whenAnyOverload_returnsExpectedEstimatorOrThrows() {
         // test with robust method
         var estimator = QuadricRobustEstimator.create(RobustEstimatorMethod.RANSAC);
         assertInstanceOf(RANSACQuadricRobustEstimator.class, estimator);

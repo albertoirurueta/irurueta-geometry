@@ -342,6 +342,31 @@ public class PinholeCamera extends Camera implements Serializable {
     }
 
     /**
+     * Projects a 3D dual quadric into a 2D dual conic and stores the result
+     * into provided instance.
+     *
+     * @param dualQuadric 3D dual quadric to be projected.
+     * @param result      Instance where data of projected 2D dual conic will be
+     *                    stored.
+     */
+    @Override
+    public void project(final DualQuadric dualQuadric, final DualConic result) {
+        // We need to compute:
+        // C^-1 = P * Q^-1 * P^T
+        dualQuadric.normalize();
+        normalize();
+
+        try {
+            var m = internalMatrix.multiplyAndReturnNew(dualQuadric.asMatrix());
+            m.multiply(internalMatrix.transposeAndReturnNew());
+            // resulting matrix m is the internal matrix of a dual conic
+            result.setParameters(m);
+        } catch (final WrongSizeException | NonSymmetricMatrixException ignore) {
+            //never happens
+        }
+    }
+
+    /**
      * Back-projects a line into a plane and stores the result into provided
      * instance.
      *
@@ -453,31 +478,6 @@ public class PinholeCamera extends Camera implements Serializable {
             result.setParameters(m);
         } catch (final WrongSizeException | NonSymmetricMatrixException ignore) {
             // never happens
-        }
-    }
-
-    /**
-     * Projects a 3D dual quadric into a 2D dual conic and stores the result
-     * into provided instance.
-     *
-     * @param dualQuadric 3D dual quadric to be projected.
-     * @param result      Instance where data of projected 2D dual conic will be
-     *                    stored.
-     */
-    @Override
-    public void project(final DualQuadric dualQuadric, final DualConic result) {
-        // We need to compute:
-        // C^-1 = P * Q^-1 * P^T
-        dualQuadric.normalize();
-        normalize();
-
-        try {
-            var m = internalMatrix.multiplyAndReturnNew(dualQuadric.asMatrix());
-            m.multiply(internalMatrix.transposeAndReturnNew());
-            // resulting matrix m is the internal matrix of a dual conic
-            result.setParameters(m);
-        } catch (final WrongSizeException | NonSymmetricMatrixException ignore) {
-            //never happens
         }
     }
 
@@ -1759,81 +1759,6 @@ public class PinholeCamera extends Camera implements Serializable {
     }
 
     /**
-     * Decompose camera matrix 3x3 left minor and computes camera intrinsic
-     * parameters and rotation.
-     *
-     * @throws CameraException if there is numerical instability.
-     */
-    private void computeIntrinsicsAndRotation() throws CameraException {
-        try {
-            // normalize camera to increase accuracy
-            normalize();
-
-            final var mMp = internalMatrix.getSubmatrix(0, 0,
-                    PINHOLE_CAMERA_MATRIX_ROWS - 1, PINHOLE_CAMERA_MATRIX_ROWS - 1);
-
-            // Use RQ decomposition to obtain intrinsic parameters as R ensuring
-            // that elements on the diagonal are positive and element (3, 3) is 1,
-            // and Q is an orthogonal matrix
-            final var decomposer = new RQDecomposer(mMp);
-            decomposer.decompose();
-
-            // Intrinsic parameters
-            final var r = decomposer.getR();
-            final var q = decomposer.getQ();
-
-            // norm to normalize R
-            var norm = r.getElementAt(2, 2);
-
-            // ensure that norm is not too small
-            if (Math.abs(norm) < EPS) {
-                norm = (norm > 0.0 ? 1.0 : -1.0);
-            }
-
-            final var invNorm = 1.0 / norm;
-
-            // build diagonal matrix to normalize R and obtain K
-            final var vDiag = new double[PINHOLE_CAMERA_MATRIX_ROWS];
-            final var vDiag2 = new double[PINHOLE_CAMERA_MATRIX_ROWS];
-
-            if (invNorm * r.getElementAt(0, 0) > 0.0) {
-                vDiag[0] = invNorm;
-                vDiag2[0] = norm;
-            } else {
-                vDiag[0] = -invNorm;
-                vDiag2[0] = -norm;
-            }
-            if (invNorm * r.getElementAt(1, 1) > 0.0) {
-                vDiag[1] = invNorm;
-                vDiag2[1] = norm;
-            } else {
-                vDiag[1] = -invNorm;
-                vDiag2[1] = -norm;
-            }
-
-            vDiag[2] = invNorm;
-            vDiag2[2] = norm;
-
-            final var mDiag = Matrix.diagonal(vDiag);
-            final var mDiag2 = Matrix.diagonal(vDiag2);
-
-            r.multiply(mDiag);
-
-            mDiag2.multiply(q);
-
-            // thresholds should not be a problem, and so we disable the change of
-            // throwing any exception by setting infinity threshold (and ignoring
-            // GeometryException)
-            intrinsicParameters = new PinholeCameraIntrinsicParameters(r, Double.POSITIVE_INFINITY);
-            cameraRotation = new MatrixRotation3D(mDiag2, Double.POSITIVE_INFINITY);
-        } catch (final AlgebraException e) {
-            throw new CameraException(e);
-        } catch (final GeometryException ignore) {
-            // never happens
-        }
-    }
-
-    /**
      * Computes camera center using singular value decomposition. This method
      * is valid even when center is located at infinity (w = 0), although it is
      * computationally more complex than other methods. This is the default
@@ -2137,6 +2062,81 @@ public class PinholeCamera extends Camera implements Serializable {
             setInternalMatrix(camera.internalMatrix);
         } catch (final WrongSizeException | GeometryException e) {
             throw new CameraException(e);
+        }
+    }
+
+    /**
+     * Decompose camera matrix 3x3 left minor and computes camera intrinsic
+     * parameters and rotation.
+     *
+     * @throws CameraException if there is numerical instability.
+     */
+    private void computeIntrinsicsAndRotation() throws CameraException {
+        try {
+            // normalize camera to increase accuracy
+            normalize();
+
+            final var mMp = internalMatrix.getSubmatrix(0, 0,
+                    PINHOLE_CAMERA_MATRIX_ROWS - 1, PINHOLE_CAMERA_MATRIX_ROWS - 1);
+
+            // Use RQ decomposition to obtain intrinsic parameters as R ensuring
+            // that elements on the diagonal are positive and element (3, 3) is 1,
+            // and Q is an orthogonal matrix
+            final var decomposer = new RQDecomposer(mMp);
+            decomposer.decompose();
+
+            // Intrinsic parameters
+            final var r = decomposer.getR();
+            final var q = decomposer.getQ();
+
+            // norm to normalize R
+            var norm = r.getElementAt(2, 2);
+
+            // ensure that norm is not too small
+            if (Math.abs(norm) < EPS) {
+                norm = (norm > 0.0 ? 1.0 : -1.0);
+            }
+
+            final var invNorm = 1.0 / norm;
+
+            // build diagonal matrix to normalize R and obtain K
+            final var vDiag = new double[PINHOLE_CAMERA_MATRIX_ROWS];
+            final var vDiag2 = new double[PINHOLE_CAMERA_MATRIX_ROWS];
+
+            if (invNorm * r.getElementAt(0, 0) > 0.0) {
+                vDiag[0] = invNorm;
+                vDiag2[0] = norm;
+            } else {
+                vDiag[0] = -invNorm;
+                vDiag2[0] = -norm;
+            }
+            if (invNorm * r.getElementAt(1, 1) > 0.0) {
+                vDiag[1] = invNorm;
+                vDiag2[1] = norm;
+            } else {
+                vDiag[1] = -invNorm;
+                vDiag2[1] = -norm;
+            }
+
+            vDiag[2] = invNorm;
+            vDiag2[2] = norm;
+
+            final var mDiag = Matrix.diagonal(vDiag);
+            final var mDiag2 = Matrix.diagonal(vDiag2);
+
+            r.multiply(mDiag);
+
+            mDiag2.multiply(q);
+
+            // thresholds should not be a problem, and so we disable the change of
+            // throwing any exception by setting infinity threshold (and ignoring
+            // GeometryException)
+            intrinsicParameters = new PinholeCameraIntrinsicParameters(r, Double.POSITIVE_INFINITY);
+            cameraRotation = new MatrixRotation3D(mDiag2, Double.POSITIVE_INFINITY);
+        } catch (final AlgebraException e) {
+            throw new CameraException(e);
+        } catch (final GeometryException ignore) {
+            // never happens
         }
     }
 }

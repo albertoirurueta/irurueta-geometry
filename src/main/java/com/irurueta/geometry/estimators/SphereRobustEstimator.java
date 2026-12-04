@@ -184,7 +184,6 @@ public abstract class SphereRobustEstimator {
         internalSetPoints(points);
     }
 
-
     /**
      * Returns reference to listener to be notified of events such as when
      * estimation starts, ends or its progress significantly changes.
@@ -708,6 +707,19 @@ public abstract class SphereRobustEstimator {
     public abstract RobustEstimatorMethod getMethod();
 
     /**
+     * Computes the residual between a sphere and a point.
+     *
+     * @param c     a sphere.
+     * @param point a 3D point.
+     * @return residual.
+     */
+    protected double residual(final Sphere c, final Point3D point) {
+        point.normalize();
+
+        return c.getDistance(point);
+    }
+
+    /**
      * Internal method to set lists of points to be used to estimate a sphere.
      * This method does not check whether estimator is locked or not
      *
@@ -720,19 +732,6 @@ public abstract class SphereRobustEstimator {
             throw new IllegalArgumentException();
         }
         this.points = points;
-    }
-
-    /**
-     * Computes the residual between a sphere and a point.
-     *
-     * @param c     a sphere.
-     * @param point a 3D point.
-     * @return residual.
-     */
-    protected double residual(final Sphere c, final Point3D point) {
-        point.normalize();
-
-        return c.getDistance(point);
     }
 
     /**

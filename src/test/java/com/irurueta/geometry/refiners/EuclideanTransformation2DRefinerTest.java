@@ -51,8 +51,24 @@ class EuclideanTransformation2DRefinerTest implements RefinerListener<EuclideanT
     private int refineStart;
     private int refineEnd;
 
+    @Override
+    public void onRefineStart(
+            final Refiner<EuclideanTransformation2D> refiner, final EuclideanTransformation2D initialEstimation) {
+        refineStart++;
+        checkLocked((EuclideanTransformation2DRefiner) refiner);
+    }
+
+    @Override
+    public void onRefineEnd(
+            final Refiner<EuclideanTransformation2D> refiner, final EuclideanTransformation2D initialEstimation,
+            final EuclideanTransformation2D result, boolean errorDecreased) {
+        refineEnd++;
+        checkLocked((EuclideanTransformation2DRefiner) refiner);
+    }
+
     @Test
-    void testConstructor() throws LockedException, NotReadyException, RobustEstimatorException {
+    void constructor_whenEachOverloadIsUsed_setsExpectedValues()
+            throws LockedException, NotReadyException, RobustEstimatorException {
         final var estimator = createRobustEstimator();
         final var transformation = estimator.estimate();
         final var inliersData = estimator.getInliersData();
@@ -122,7 +138,7 @@ class EuclideanTransformation2DRefinerTest implements RefinerListener<EuclideanT
     }
 
     @Test
-    void testGetSetListener() {
+    void setListener_whenValid_getListenerReturnsSameValue() {
         final var refiner = new EuclideanTransformation2DRefiner();
 
         // check default value
@@ -136,7 +152,8 @@ class EuclideanTransformation2DRefinerTest implements RefinerListener<EuclideanT
     }
 
     @Test
-    void testGetSetRefinementStandardDeviation() throws LockedException {
+    void setRefinementStandardDeviation_whenValid_getRefinementStandardDeviationReturnsSameValue()
+            throws LockedException {
         final var refiner = new EuclideanTransformation2DRefiner();
 
         // check default value
@@ -152,7 +169,7 @@ class EuclideanTransformation2DRefinerTest implements RefinerListener<EuclideanT
     }
 
     @Test
-    void testGetSetSamples1() throws LockedException {
+    void setSamples1_whenValid_getSamples1ReturnsSameValue() throws LockedException {
         final var refiner = new EuclideanTransformation2DRefiner();
 
         // check default value
@@ -167,7 +184,7 @@ class EuclideanTransformation2DRefinerTest implements RefinerListener<EuclideanT
     }
 
     @Test
-    void testGetSetSamples2() throws LockedException {
+    void setSamples2_whenValid_getSamples2ReturnsSameValue() throws LockedException {
         final var refiner = new EuclideanTransformation2DRefiner();
 
         // check default value
@@ -182,7 +199,8 @@ class EuclideanTransformation2DRefinerTest implements RefinerListener<EuclideanT
     }
 
     @Test
-    void testGetSetInliers() throws LockedException, NotReadyException, RobustEstimatorException {
+    void setInliers_whenValid_getInliersReturnsSameValue()
+            throws LockedException, NotReadyException, RobustEstimatorException {
         final var estimator = createRobustEstimator();
 
         assertNotNull(estimator.estimate());
@@ -202,7 +220,8 @@ class EuclideanTransformation2DRefinerTest implements RefinerListener<EuclideanT
     }
 
     @Test
-    void testGetSetResiduals() throws LockedException, NotReadyException, RobustEstimatorException {
+    void setResiduals_whenValid_getResidualsReturnsSameValue()
+            throws LockedException, NotReadyException, RobustEstimatorException {
         final var estimator = createRobustEstimator();
 
         assertNotNull(estimator.estimate());
@@ -222,7 +241,8 @@ class EuclideanTransformation2DRefinerTest implements RefinerListener<EuclideanT
     }
 
     @Test
-    void testGetSetNumInliers() throws LockedException, NotReadyException, RobustEstimatorException {
+    void setNumInliers_whenValidAndZero_getNumInliersReturnsSameValueAndZeroThrows()
+            throws LockedException, NotReadyException, RobustEstimatorException {
         final var estimator = createRobustEstimator();
 
         assertNotNull(estimator.estimate());
@@ -245,7 +265,8 @@ class EuclideanTransformation2DRefinerTest implements RefinerListener<EuclideanT
     }
 
     @Test
-    void testSetInliersData() throws LockedException, NotReadyException, RobustEstimatorException {
+    void setInliersData_whenValid_getInliersResidualsAndNumInliersReturnSameValues()
+            throws LockedException, NotReadyException, RobustEstimatorException {
         final var estimator = createRobustEstimator();
 
         assertNotNull(estimator.estimate());
@@ -268,7 +289,7 @@ class EuclideanTransformation2DRefinerTest implements RefinerListener<EuclideanT
     }
 
     @Test
-    void testGetSetInitialEstimation() throws LockedException {
+    void setInitialEstimation_whenValid_getInitialEstimationReturnsSameValue() throws LockedException {
         final var refiner = new EuclideanTransformation2DRefiner();
 
         // check default values
@@ -283,7 +304,7 @@ class EuclideanTransformation2DRefinerTest implements RefinerListener<EuclideanT
     }
 
     @Test
-    void testIsSetCovarianceKept() throws LockedException {
+    void setCovarianceKept_whenTrue_isCovarianceKeptReturnsTrue() throws LockedException {
         final var refiner = new EuclideanTransformation2DRefiner();
 
         // check default values
@@ -297,7 +318,8 @@ class EuclideanTransformation2DRefinerTest implements RefinerListener<EuclideanT
     }
 
     @Test
-    void testRefine() throws LockedException, NotReadyException, RobustEstimatorException, RefinerException {
+    void refine_whenValidInput_bothOverloadsReturnSameResult()
+            throws LockedException, NotReadyException, RobustEstimatorException, RefinerException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
             final var estimator = createRobustEstimator();
@@ -353,7 +375,7 @@ class EuclideanTransformation2DRefinerTest implements RefinerListener<EuclideanT
         Point2D outputPoint;
         Point2D outputPointWithError;
         final var errorRandomizer = new GaussianRandomizer(0.0, STD_ERROR);
-        for (int i = 0; i < nPoints; i++) {
+        for (var i = 0; i < nPoints; i++) {
             // generate input point
             inputPoint = new InhomogeneousPoint2D(
                     randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
@@ -400,21 +422,6 @@ class EuclideanTransformation2DRefinerTest implements RefinerListener<EuclideanT
 
     private void reset() {
         refineStart = refineEnd = 0;
-    }
-
-    @Override
-    public void onRefineStart(
-            final Refiner<EuclideanTransformation2D> refiner, final EuclideanTransformation2D initialEstimation) {
-        refineStart++;
-        checkLocked((EuclideanTransformation2DRefiner) refiner);
-    }
-
-    @Override
-    public void onRefineEnd(
-            final Refiner<EuclideanTransformation2D> refiner, final EuclideanTransformation2D initialEstimation,
-            final EuclideanTransformation2D result, boolean errorDecreased) {
-        refineEnd++;
-        checkLocked((EuclideanTransformation2DRefiner) refiner);
     }
 
     private static void checkLocked(final EuclideanTransformation2DRefiner refiner) {

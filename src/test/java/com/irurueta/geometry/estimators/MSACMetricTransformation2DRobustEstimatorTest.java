@@ -35,15 +35,19 @@ import static org.junit.jupiter.api.Assertions.*;
 class MSACMetricTransformation2DRobustEstimatorTest implements MetricTransformation2DRobustEstimatorListener {
 
     private static final double MIN_RANDOM_VALUE = -100.0;
+
     private static final double MAX_RANDOM_VALUE = 100.0;
 
     private static final double MIN_ANGLE_DEGREES = -90.0;
+
     private static final double MAX_ANGLE_DEGREES = 90.0;
 
     private static final double MIN_TRANSLATION = -100.0;
+
     private static final double MAX_TRANSLATION = 100.0;
 
     private static final double MIN_SCALE = 0.5;
+
     private static final double MAX_SCALE = 2.0;
 
     private static final double THRESHOLD = 1.0;
@@ -55,23 +59,51 @@ class MSACMetricTransformation2DRobustEstimatorTest implements MetricTransformat
     private static final int TIMES = 10;
 
     private static final int MIN_POINTS = 500;
+
     private static final int MAX_POINTS = 1000;
 
     private static final int PERCENTAGE_OUTLIER = 20;
 
     private int estimateStart;
+
     private int estimateEnd;
+
     private int estimateNextIteration;
+
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final MetricTransformation2DRobustEstimator estimator) {
+        estimateStart++;
+        checkLocked((MSACMetricTransformation2DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final MetricTransformation2DRobustEstimator estimator) {
+        estimateEnd++;
+        checkLocked((MSACMetricTransformation2DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(final MetricTransformation2DRobustEstimator estimator, final int iteration) {
+        estimateNextIteration++;
+        checkLocked((MSACMetricTransformation2DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(final MetricTransformation2DRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        checkLocked((MSACMetricTransformation2DRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstant() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(1.0, MSACMetricTransformation2DRobustEstimator.DEFAULT_THRESHOLD, 0.0);
         assertEquals(0.0, MSACMetricTransformation2DRobustEstimator.MIN_THRESHOLD, 0.0);
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenVariousArguments_createsEstimatorWithExpectedState() {
         // test constructor without arguments
         var estimator = new MSACMetricTransformation2DRobustEstimator();
 
@@ -314,7 +346,7 @@ class MSACMetricTransformation2DRobustEstimatorTest implements MetricTransformat
     }
 
     @Test
-    void testGetSetThreshold() throws LockedException {
+    void setThreshold_whenValid_getThresholdReturnsSameValue() throws LockedException {
         final var estimator = new MSACMetricTransformation2DRobustEstimator();
 
         // check default value
@@ -331,7 +363,7 @@ class MSACMetricTransformation2DRobustEstimatorTest implements MetricTransformat
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValid_getConfidenceReturnsSameValue() throws LockedException {
         final var estimator = new MSACMetricTransformation2DRobustEstimator();
 
         // check default value
@@ -350,7 +382,7 @@ class MSACMetricTransformation2DRobustEstimatorTest implements MetricTransformat
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValid_getMaxIterationsReturnsSameValue() throws LockedException {
         final var estimator = new MSACMetricTransformation2DRobustEstimator();
 
         // check default value
@@ -367,7 +399,7 @@ class MSACMetricTransformation2DRobustEstimatorTest implements MetricTransformat
     }
 
     @Test
-    void testGetSetPointsAndIsReady() throws LockedException {
+    void setPoints_whenValid_getPointsReturnsSameValueAndEstimatorIsReady() throws LockedException {
         final var estimator = new MSACMetricTransformation2DRobustEstimator();
 
         // check default values
@@ -399,7 +431,7 @@ class MSACMetricTransformation2DRobustEstimatorTest implements MetricTransformat
     }
 
     @Test
-    void testGetSetListenerAndIsListenerAvailable() throws LockedException {
+    void setListener_whenValid_getListenerReturnsSameValueAndListenerIsAvailable() throws LockedException {
         final var estimator = new MSACMetricTransformation2DRobustEstimator();
 
         // check default value
@@ -415,7 +447,7 @@ class MSACMetricTransformation2DRobustEstimatorTest implements MetricTransformat
     }
 
     @Test
-    void testIsSetWeakMinimumPointsAllowed() throws LockedException {
+    void setWeakMinimumSizeAllowed_whenValid_isWeakMinimumSizeAllowedReturnsSameValue() throws LockedException {
         final var estimator = new MSACMetricTransformation2DRobustEstimator();
 
         // check default value
@@ -431,7 +463,7 @@ class MSACMetricTransformation2DRobustEstimatorTest implements MetricTransformat
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValid_getProgressDeltaReturnsSameValue() throws LockedException {
         final var estimator = new MSACMetricTransformation2DRobustEstimator();
 
         // check default value
@@ -450,7 +482,7 @@ class MSACMetricTransformation2DRobustEstimatorTest implements MetricTransformat
     }
 
     @Test
-    void testIsSetResultRefined() throws LockedException {
+    void setResultRefined_whenValid_isResultRefinedReturnsSameValue() throws LockedException {
         final var estimator = new MSACMetricTransformation2DRobustEstimator();
 
         assertTrue(estimator.isResultRefined());
@@ -463,7 +495,7 @@ class MSACMetricTransformation2DRobustEstimatorTest implements MetricTransformat
     }
 
     @Test
-    void testIsSetCovarianceKept() throws LockedException {
+    void setCovarianceKept_whenValid_isCovarianceKeptReturnsSameValue() throws LockedException {
         final var estimator = new MSACMetricTransformation2DRobustEstimator();
 
         assertFalse(estimator.isCovarianceKept());
@@ -476,7 +508,8 @@ class MSACMetricTransformation2DRobustEstimatorTest implements MetricTransformat
     }
 
     @Test
-    void testEstimateWithoutRefinement() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenValidDataWithoutRefinement_returnsExpectedEstimate()
+            throws LockedException, NotReadyException, RobustEstimatorException {
         // create an euclidean transformation
         final var randomizer = new UniformRandomizer();
 
@@ -561,7 +594,8 @@ class MSACMetricTransformation2DRobustEstimatorTest implements MetricTransformat
     }
 
     @Test
-    void testEstimateColinearWithoutRefinement() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenColinearWithoutRefinement_returnsExpectedEstimate()
+            throws LockedException, NotReadyException, RobustEstimatorException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
             // create an euclidean transformation
@@ -682,7 +716,8 @@ class MSACMetricTransformation2DRobustEstimatorTest implements MetricTransformat
     }
 
     @Test
-    void testEstimateWithRefinement() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenValidDataWithRefinement_returnsExpectedEstimate()
+            throws LockedException, NotReadyException, RobustEstimatorException {
         for (var t = 0; t < TIMES; t++) {
             // create an euclidean transformation
             final var randomizer = new UniformRandomizer();
@@ -780,7 +815,8 @@ class MSACMetricTransformation2DRobustEstimatorTest implements MetricTransformat
     }
 
     @Test
-    void testEstimateColinearWithRefinement() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenColinearWithRefinement_returnsExpectedEstimate()
+            throws LockedException, NotReadyException, RobustEstimatorException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
             // create an euclidean transformation
@@ -907,30 +943,6 @@ class MSACMetricTransformation2DRobustEstimatorTest implements MetricTransformat
         }
 
         assertTrue(numValid > 0);
-    }
-
-    @Override
-    public void onEstimateStart(final MetricTransformation2DRobustEstimator estimator) {
-        estimateStart++;
-        checkLocked((MSACMetricTransformation2DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final MetricTransformation2DRobustEstimator estimator) {
-        estimateEnd++;
-        checkLocked((MSACMetricTransformation2DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(final MetricTransformation2DRobustEstimator estimator, final int iteration) {
-        estimateNextIteration++;
-        checkLocked((MSACMetricTransformation2DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(final MetricTransformation2DRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        checkLocked((MSACMetricTransformation2DRobustEstimator) estimator);
     }
 
     private void reset() {

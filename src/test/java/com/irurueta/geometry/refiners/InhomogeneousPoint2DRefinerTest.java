@@ -52,8 +52,25 @@ class InhomogeneousPoint2DRefinerTest implements RefinerListener<InhomogeneousPo
     private int refineStart;
     private int refineEnd;
 
+    @Override
+    public void onRefineStart(final Refiner<InhomogeneousPoint2D> refiner,
+                              final InhomogeneousPoint2D initialEstimation) {
+        refineStart++;
+        checkLocked((InhomogeneousPoint2DRefiner) refiner);
+    }
+
+    @Override
+    public void onRefineEnd(final Refiner<InhomogeneousPoint2D> refiner,
+                            final InhomogeneousPoint2D initialEstimation,
+                            final InhomogeneousPoint2D result,
+                            final boolean errorDecreased) {
+        refineEnd++;
+        checkLocked((InhomogeneousPoint2DRefiner) refiner);
+    }
+
     @Test
-    void testConstructor() throws LockedException, NotReadyException, RobustEstimatorException {
+    void constructor_whenEachOverloadIsUsed_setsExpectedValues()
+            throws LockedException, NotReadyException, RobustEstimatorException {
         final var estimator = createRobustEstimator();
         final var point = new InhomogeneousPoint2D(estimator.estimate());
         final var inliersData = estimator.getInliersData();
@@ -121,7 +138,7 @@ class InhomogeneousPoint2DRefinerTest implements RefinerListener<InhomogeneousPo
     }
 
     @Test
-    void testGetSetListener() {
+    void setListener_whenValid_getListenerReturnsSameValue() {
         final var refiner = new InhomogeneousPoint2DRefiner();
 
         // check default value
@@ -135,7 +152,8 @@ class InhomogeneousPoint2DRefinerTest implements RefinerListener<InhomogeneousPo
     }
 
     @Test
-    void testGetSetRefinementStandardDeviation() throws LockedException {
+    void setRefinementStandardDeviation_whenValid_getRefinementStandardDeviationReturnsSameValue()
+            throws LockedException {
         final var refiner = new InhomogeneousPoint2DRefiner();
 
         // check default value
@@ -151,7 +169,7 @@ class InhomogeneousPoint2DRefinerTest implements RefinerListener<InhomogeneousPo
     }
 
     @Test
-    void testGetSetSamples() throws LockedException {
+    void setSamples_whenValid_getSamplesReturnsSameValue() throws LockedException {
         final var estimator = createRobustEstimator();
         final var samples = estimator.getLines();
 
@@ -168,7 +186,8 @@ class InhomogeneousPoint2DRefinerTest implements RefinerListener<InhomogeneousPo
     }
 
     @Test
-    void testGetSetInliers() throws LockedException, NotReadyException, RobustEstimatorException {
+    void setInliers_whenValid_getInliersReturnsSameValue()
+            throws LockedException, NotReadyException, RobustEstimatorException {
         final var estimator = createRobustEstimator();
 
         assertNotNull(estimator.estimate());
@@ -188,7 +207,8 @@ class InhomogeneousPoint2DRefinerTest implements RefinerListener<InhomogeneousPo
     }
 
     @Test
-    void testGetSetResiduals() throws LockedException, NotReadyException, RobustEstimatorException {
+    void setResiduals_whenValid_getResidualsReturnsSameValue()
+            throws LockedException, NotReadyException, RobustEstimatorException {
         final var estimator = createRobustEstimator();
 
         assertNotNull(estimator.estimate());
@@ -208,7 +228,8 @@ class InhomogeneousPoint2DRefinerTest implements RefinerListener<InhomogeneousPo
     }
 
     @Test
-    void testGetSetNumInliers() throws LockedException, NotReadyException, RobustEstimatorException {
+    void setNumInliers_whenValidAndZero_getNumInliersReturnsSameValueAndZeroThrows()
+            throws LockedException, NotReadyException, RobustEstimatorException {
         final var estimator = createRobustEstimator();
 
         assertNotNull(estimator.estimate());
@@ -231,7 +252,8 @@ class InhomogeneousPoint2DRefinerTest implements RefinerListener<InhomogeneousPo
     }
 
     @Test
-    void testSetInliersData() throws LockedException, NotReadyException, RobustEstimatorException {
+    void setInliersData_whenValid_getInliersResidualsAndNumInliersReturnSameValues()
+            throws LockedException, NotReadyException, RobustEstimatorException {
         final var estimator = createRobustEstimator();
 
         assertNotNull(estimator.estimate());
@@ -254,7 +276,7 @@ class InhomogeneousPoint2DRefinerTest implements RefinerListener<InhomogeneousPo
     }
 
     @Test
-    void testGetSetInitialEstimation() throws LockedException {
+    void setInitialEstimation_whenValid_getInitialEstimationReturnsSameValue() throws LockedException {
         final var refiner = new InhomogeneousPoint2DRefiner();
 
         // check default value
@@ -269,7 +291,7 @@ class InhomogeneousPoint2DRefinerTest implements RefinerListener<InhomogeneousPo
     }
 
     @Test
-    void testIsSetCovarianceKept() throws LockedException {
+    void setCovarianceKept_whenTrue_isCovarianceKeptReturnsTrue() throws LockedException {
         final var refiner = new InhomogeneousPoint2DRefiner();
 
         // check default value
@@ -283,7 +305,8 @@ class InhomogeneousPoint2DRefinerTest implements RefinerListener<InhomogeneousPo
     }
 
     @Test
-    void testRefine() throws LockedException, NotReadyException, RobustEstimatorException, RefinerException {
+    void refine_whenValidInput_bothOverloadsReturnSameResult()
+            throws LockedException, NotReadyException, RobustEstimatorException, RefinerException {
         var numValid = 0;
         for (var t = 0; t < 5 * TIMES; t++) {
             final var estimator = createRobustEstimator();
@@ -369,22 +392,6 @@ class InhomogeneousPoint2DRefinerTest implements RefinerListener<InhomogeneousPo
         estimator.setCovarianceKept(false);
 
         return estimator;
-    }
-
-    @Override
-    public void onRefineStart(final Refiner<InhomogeneousPoint2D> refiner,
-                              final InhomogeneousPoint2D initialEstimation) {
-        refineStart++;
-        checkLocked((InhomogeneousPoint2DRefiner) refiner);
-    }
-
-    @Override
-    public void onRefineEnd(final Refiner<InhomogeneousPoint2D> refiner,
-                            final InhomogeneousPoint2D initialEstimation,
-                            final InhomogeneousPoint2D result,
-                            final boolean errorDecreased) {
-        refineEnd++;
-        checkLocked((InhomogeneousPoint2DRefiner) refiner);
     }
 
     private void reset() {

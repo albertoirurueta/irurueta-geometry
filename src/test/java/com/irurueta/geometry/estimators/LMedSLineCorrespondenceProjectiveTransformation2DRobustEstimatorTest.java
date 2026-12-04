@@ -52,8 +52,34 @@ class LMedSLineCorrespondenceProjectiveTransformation2DRobustEstimatorTest
     private int estimateNextIteration;
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final ProjectiveTransformation2DRobustEstimator estimator) {
+        estimateStart++;
+        testLocked((LMedSLineCorrespondenceProjectiveTransformation2DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final ProjectiveTransformation2DRobustEstimator estimator) {
+        estimateEnd++;
+        testLocked((LMedSLineCorrespondenceProjectiveTransformation2DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(
+            final ProjectiveTransformation2DRobustEstimator estimator, final int iteration) {
+        estimateNextIteration++;
+        testLocked((LMedSLineCorrespondenceProjectiveTransformation2DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(
+            final ProjectiveTransformation2DRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        testLocked((LMedSLineCorrespondenceProjectiveTransformation2DRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(1e-6,
                 LMedSLineCorrespondenceProjectiveTransformation2DRobustEstimator.DEFAULT_STOP_THRESHOLD, 0.0);
         assertEquals(0.0,
@@ -61,7 +87,7 @@ class LMedSLineCorrespondenceProjectiveTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenValidAndInvalidArguments_initializesEstimatorOrThrows() {
         // test constructor without arguments
         var estimator = new LMedSLineCorrespondenceProjectiveTransformation2DRobustEstimator();
 
@@ -183,7 +209,7 @@ class LMedSLineCorrespondenceProjectiveTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetThreshold() throws LockedException {
+    void setStopThreshold_whenValidAndInvalid_getStopThresholdReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSLineCorrespondenceProjectiveTransformation2DRobustEstimator();
 
         // check default value
@@ -201,7 +227,7 @@ class LMedSLineCorrespondenceProjectiveTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValidAndInvalid_getConfidenceReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSLineCorrespondenceProjectiveTransformation2DRobustEstimator();
 
         // check default value
@@ -220,7 +246,7 @@ class LMedSLineCorrespondenceProjectiveTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValidAndInvalid_getMaxIterationsReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSLineCorrespondenceProjectiveTransformation2DRobustEstimator();
 
         // check default value
@@ -238,7 +264,7 @@ class LMedSLineCorrespondenceProjectiveTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetLinesAndIsReady() throws LockedException {
+    void setLines_whenValidAndInvalid_updatesLinesAndReadinessOrThrows() throws LockedException {
         final var estimator = new LMedSLineCorrespondenceProjectiveTransformation2DRobustEstimator();
 
         // check default values
@@ -270,7 +296,7 @@ class LMedSLineCorrespondenceProjectiveTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetListenerAndIsListenerAvailable() throws LockedException {
+    void setListener_whenSet_getListenerReturnsSameValueAndListenerAvailable() throws LockedException {
         final var estimator = new LMedSLineCorrespondenceProjectiveTransformation2DRobustEstimator();
 
         // check default value
@@ -286,7 +312,7 @@ class LMedSLineCorrespondenceProjectiveTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValidAndInvalid_getProgressDeltaReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSLineCorrespondenceProjectiveTransformation2DRobustEstimator();
 
         // check default value
@@ -305,7 +331,7 @@ class LMedSLineCorrespondenceProjectiveTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testIsSetResultRefined() throws LockedException {
+    void setResultRefined_whenToggled_isResultRefinedReturnsSameValue() throws LockedException {
         final var estimator = new LMedSLineCorrespondenceProjectiveTransformation2DRobustEstimator();
 
         assertTrue(estimator.isResultRefined());
@@ -318,7 +344,7 @@ class LMedSLineCorrespondenceProjectiveTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testIsSetCovarianceKept() throws LockedException {
+    void setCovarianceKept_whenToggled_isCovarianceKeptReturnsSameValue() throws LockedException {
         final var estimator = new LMedSLineCorrespondenceProjectiveTransformation2DRobustEstimator();
 
         assertFalse(estimator.isCovarianceKept());
@@ -331,7 +357,7 @@ class LMedSLineCorrespondenceProjectiveTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testEstimateWithoutRefinement() throws LockedException, NotReadyException, RobustEstimatorException,
+    void estimate_whenResultNotRefined_returnsEstimatedTransformation() throws LockedException, NotReadyException, RobustEstimatorException,
             AlgebraException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -443,7 +469,7 @@ class LMedSLineCorrespondenceProjectiveTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testEstimateWithRefinement() throws LockedException, NotReadyException, RobustEstimatorException,
+    void estimate_whenResultRefined_returnsEstimatedTransformation() throws LockedException, NotReadyException, RobustEstimatorException,
             AlgebraException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -563,32 +589,6 @@ class LMedSLineCorrespondenceProjectiveTransformation2DRobustEstimatorTest
         }
 
         assertTrue(numValid > 0);
-    }
-
-    @Override
-    public void onEstimateStart(final ProjectiveTransformation2DRobustEstimator estimator) {
-        estimateStart++;
-        testLocked((LMedSLineCorrespondenceProjectiveTransformation2DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final ProjectiveTransformation2DRobustEstimator estimator) {
-        estimateEnd++;
-        testLocked((LMedSLineCorrespondenceProjectiveTransformation2DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(
-            final ProjectiveTransformation2DRobustEstimator estimator, final int iteration) {
-        estimateNextIteration++;
-        testLocked((LMedSLineCorrespondenceProjectiveTransformation2DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(
-            final ProjectiveTransformation2DRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        testLocked((LMedSLineCorrespondenceProjectiveTransformation2DRobustEstimator) estimator);
     }
 
     private void reset() {

@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class AffineTransformation2DRobustEstimatorTest {
 
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(3, AffineTransformation2DRobustEstimator.MINIMUM_SIZE);
         assertEquals(0.05f, AffineTransformation2DRobustEstimator.DEFAULT_PROGRESS_DELTA, 0.0f);
         assertEquals(0.0f, AffineTransformation2DRobustEstimator.MIN_PROGRESS_DELTA, 0.0f);
@@ -42,7 +42,7 @@ class AffineTransformation2DRobustEstimatorTest {
     }
 
     @Test
-    void testCreateFromPoints() {
+    void createFromPoints_whenAnyOverload_returnsExpectedEstimatorOrThrows() {
         // create with points and method
         final var inputPoints = new ArrayList<Point2D>();
         final var outputPoints = new ArrayList<Point2D>();
@@ -360,7 +360,7 @@ class AffineTransformation2DRobustEstimatorTest {
     }
 
     @Test
-    void testFromLines() {
+    void createFromLines_whenAnyOverload_returnsExpectedEstimatorOrThrows() {
         // create with lines and method
         final var inputLines = new ArrayList<Line2D>();
         final var outputLines = new ArrayList<Line2D>();

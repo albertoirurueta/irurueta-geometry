@@ -99,6 +99,24 @@ public class Accuracy3D extends Accuracy {
     }
 
     /**
+     * Converts provided covariance matrix into a 3D ellipsoid taking into account current
+     * confidence and standard deviation factor.
+     *
+     * @param standardDeviationFactor standard deviation factor.
+     * @return ellipsoid representing accuracy of covariance matrix with provided standard
+     * deviation factor.
+     * @throws NullPointerException           if covariance matrix has not been provided yet.
+     * @throws InvalidRotationMatrixException if rotation cannot be properly determined.
+     */
+    private Ellipsoid toEllipsoid(final double standardDeviationFactor)
+            throws InvalidRotationMatrixException {
+        final var semiAxesLengths = ArrayUtils.multiplyByScalarAndReturnNew(
+                sqrtSingularValues, standardDeviationFactor);
+        final var rotation = new MatrixRotation3D(u);
+        return new Ellipsoid(Point3D.create(), semiAxesLengths, rotation);
+    }
+
+    /**
      * Flattens accuracy representation to 2D by taking into account only x and y coordinates and
      * ignoring variance related to z coordinates.
      *
@@ -141,24 +159,6 @@ public class Accuracy3D extends Accuracy {
      */
     public Ellipse intersectWithPlane() throws GeometryException {
         return intersectWithPlane(standardDeviationFactor);
-    }
-
-    /**
-     * Converts provided covariance matrix into a 3D ellipsoid taking into account current
-     * confidence and standard deviation factor.
-     *
-     * @param standardDeviationFactor standard deviation factor.
-     * @return ellipsoid representing accuracy of covariance matrix with provided standard
-     * deviation factor.
-     * @throws NullPointerException           if covariance matrix has not been provided yet.
-     * @throws InvalidRotationMatrixException if rotation cannot be properly determined.
-     */
-    private Ellipsoid toEllipsoid(final double standardDeviationFactor)
-            throws InvalidRotationMatrixException {
-        final var semiAxesLengths = ArrayUtils.multiplyByScalarAndReturnNew(
-                sqrtSingularValues, standardDeviationFactor);
-        final var rotation = new MatrixRotation3D(u);
-        return new Ellipsoid(Point3D.create(), semiAxesLengths, rotation);
     }
 
     /**

@@ -145,6 +145,16 @@ public class AxisRotation3D extends Rotation3D implements Serializable {
     }
 
     /**
+     * Sets values of this rotation from a quaternion.
+     *
+     * @param q a quaternion to set values from.
+     */
+    @Override
+    public void fromRotation(final Quaternion q) {
+        q.toAxisRotation(this);
+    }
+
+    /**
      * Sets rotation axis of this instance while preserving the rotation angle.
      * Once set, points will rotate around provided axis.
      *
@@ -646,16 +656,6 @@ public class AxisRotation3D extends Rotation3D implements Serializable {
         } catch (final InvalidRotationMatrixException | WrongSizeException ignore) {
             // never happens
         }
-    }
-
-    /**
-     * Sets values of this rotation from a quaternion.
-     *
-     * @param q a quaternion to set values from.
-     */
-    @Override
-    public void fromRotation(final Quaternion q) {
-        q.toAxisRotation(this);
     }
 
     /**

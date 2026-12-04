@@ -33,7 +33,7 @@ class EllipsoidTest {
     private static final double MAX_RANDOM_DEGREES = 180.0;
 
     @Test
-    void testConstructor() {
+    void constructor_whenAllOverloads_setsExpectedValues() {
         // test empty constructor.
         var ellipsoid = new Ellipsoid();
 
@@ -66,7 +66,7 @@ class EllipsoidTest {
     }
 
     @Test
-    void testGetSetCenter() {
+    void setCenter_whenValid_getCenterReturnsSameValue() {
         final var ellipsoid = new Ellipsoid();
 
         // check default value
@@ -85,7 +85,7 @@ class EllipsoidTest {
     }
 
     @Test
-    void testGetSetSemiAxesLengths() {
+    void setSemiAxesLengths_whenValid_getSemiAxesLengthsReturnsSameValue() {
         final var ellipsoid = new Ellipsoid();
 
         // check default value
@@ -103,7 +103,7 @@ class EllipsoidTest {
     }
 
     @Test
-    void testGetSetRotation() {
+    void setRotation_whenValid_getRotationReturnsSameValue() {
         final var ellipsoid = new Ellipsoid();
 
         // check default value
@@ -122,7 +122,7 @@ class EllipsoidTest {
     }
 
     @Test
-    void testSetCenterAxesAndRotation() {
+    void setCenterAxesAndRotation_whenValid_gettersReturnSameValues() {
         final var randomizer = new UniformRandomizer();
         final var center = new InhomogeneousPoint3D(randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
                 randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
@@ -147,7 +147,7 @@ class EllipsoidTest {
     }
 
     @Test
-    void testGetVolume() {
+    void getVolume_whenValid_returnsExpectedVolume() {
         final var randomizer = new UniformRandomizer();
         final var center = new InhomogeneousPoint3D(randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
                 randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
@@ -176,7 +176,7 @@ class EllipsoidTest {
     }
 
     @Test
-    void testGetSurface() {
+    void getSurface_whenValid_returnsExpectedSurface() {
         final var randomizer = new UniformRandomizer();
         final var center = new InhomogeneousPoint3D(randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
                 randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
@@ -208,7 +208,7 @@ class EllipsoidTest {
     }
 
     @Test
-    void testToQuadric() throws GeometryException {
+    void toQuadric_whenValid_returnsEquivalentQuadric() throws GeometryException {
         final var randomizer = new UniformRandomizer();
         final var center = new InhomogeneousPoint3D(randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
                 randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
@@ -239,7 +239,7 @@ class EllipsoidTest {
     }
 
     @Test
-    void testSerializeDeserialize() throws IOException, ClassNotFoundException {
+    void serialize_whenDeserialized_returnsEqualInstance() throws IOException, ClassNotFoundException {
         final var randomizer = new UniformRandomizer();
         final var center = new InhomogeneousPoint3D(randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
                 randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),

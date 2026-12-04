@@ -52,8 +52,32 @@ class RANSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener
     private int estimateNextIteration;
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final Point2DRobustEstimator estimator) {
+        estimateStart++;
+        checkLocked((RANSACPoint2DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final Point2DRobustEstimator estimator) {
+        estimateEnd++;
+        checkLocked((RANSACPoint2DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(final Point2DRobustEstimator estimator, final int iteration) {
+        estimateNextIteration++;
+        checkLocked((RANSACPoint2DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(final Point2DRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        checkLocked((RANSACPoint2DRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(2, Point2DRobustEstimator.MINIMUM_SIZE);
         assertEquals(0.05f, Point2DRobustEstimator.DEFAULT_PROGRESS_DELTA, 0.0f);
         assertEquals(0.0f, Point2DRobustEstimator.MIN_PROGRESS_DELTA, 0.0f);
@@ -73,7 +97,7 @@ class RANSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenValidAndInvalidArguments_initializesStateOrThrowsIllegalArgumentException() {
         // test constructor without arguments
         var estimator = new RANSACPoint2DRobustEstimator();
 
@@ -203,7 +227,7 @@ class RANSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener
     }
 
     @Test
-    void testGetSetThreshold() throws LockedException {
+    void setThreshold_whenValid_getThresholdReturnsSameValue() throws LockedException {
         final var estimator = new RANSACPoint2DRobustEstimator();
 
         // check default value
@@ -219,7 +243,7 @@ class RANSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener
     }
 
     @Test
-    void testGetSetListener() throws LockedException {
+    void setListener_whenValid_getListenerReturnsSameListenerAndIsListenerAvailableReturnsTrue() throws LockedException {
         final var estimator = new RANSACPoint2DRobustEstimator();
 
         // check default value
@@ -235,7 +259,7 @@ class RANSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValid_getProgressDeltaReturnsSameValue() throws LockedException {
         final var estimator = new RANSACPoint2DRobustEstimator();
 
         // check default value
@@ -253,7 +277,7 @@ class RANSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValid_getConfidenceReturnsSameValue() throws LockedException {
         final var estimator = new RANSACPoint2DRobustEstimator();
 
         // check default value
@@ -271,7 +295,7 @@ class RANSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValid_getMaxIterationsReturnsSameValue() throws LockedException {
         final var estimator = new RANSACPoint2DRobustEstimator();
 
         // check default value
@@ -288,7 +312,7 @@ class RANSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener
     }
 
     @Test
-    void testGetSetLines() throws LockedException {
+    void setLines_whenValid_getLinesReturnsSameValue() throws LockedException {
         final var estimator = new RANSACPoint2DRobustEstimator();
 
         // check default value
@@ -317,7 +341,7 @@ class RANSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener
     }
 
     @Test
-    void testGetSetQualityScores() throws LockedException {
+    void setQualityScores_whenEstimatorIgnoresQualityScores_getQualityScoresReturnsNull() throws LockedException {
         final var estimator = new RANSACPoint2DRobustEstimator();
 
         assertNull(estimator.getQualityScores());
@@ -330,7 +354,7 @@ class RANSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener
     }
 
     @Test
-    void testIsSetResultRefined() throws LockedException {
+    void setResultRefined_whenValid_isResultRefinedReturnsSameValue() throws LockedException {
         final var estimator = new RANSACPoint2DRobustEstimator();
 
         assertTrue(estimator.isResultRefined());
@@ -343,7 +367,7 @@ class RANSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener
     }
 
     @Test
-    void testGetSetRefinementCoordinatesType() throws LockedException {
+    void setRefinementCoordinatesType_whenValid_getRefinementCoordinatesTypeReturnsSameValue() throws LockedException {
         final var estimator = new RANSACPoint2DRobustEstimator();
 
         assertEquals(CoordinatesType.INHOMOGENEOUS_COORDINATES, estimator.getRefinementCoordinatesType());
@@ -356,7 +380,7 @@ class RANSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener
     }
 
     @Test
-    void testIsSetCovarianceKept() throws LockedException {
+    void setCovarianceKept_whenValid_isCovarianceKeptReturnsSameValue() throws LockedException {
         final var estimator = new RANSACPoint2DRobustEstimator();
 
         assertFalse(estimator.isCovarianceKept());
@@ -369,7 +393,7 @@ class RANSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener
     }
 
     @Test
-    void testIsSetComputeAndKeepInliersEnabled() throws LockedException {
+    void setComputeAndKeepInliersEnabled_whenValid_isComputeAndKeepInliersEnabledReturnsSameValue() throws LockedException {
         final var estimator = new RANSACPoint2DRobustEstimator();
 
         assertFalse(estimator.isComputeAndKeepInliersEnabled());
@@ -382,7 +406,7 @@ class RANSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener
     }
 
     @Test
-    void testIsSetComputeAndKeepResidualsEnabled() throws LockedException {
+    void setComputeAndKeepResidualsEnabled_whenValid_isComputeAndKeepResidualsEnabledReturnsSameValue() throws LockedException {
         final var estimator = new RANSACPoint2DRobustEstimator();
 
         assertFalse(estimator.isComputeAndKeepResidualsEnabled());
@@ -395,7 +419,7 @@ class RANSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener
     }
 
     @Test
-    void testEstimateWithoutRefinement() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenRefinementIsDisabled_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
 
         final var randomizer = new UniformRandomizer();
 
@@ -471,7 +495,7 @@ class RANSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener
     }
 
     @Test
-    void testEstimateWithInhomogeneousRefinement() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenRefinementUsesInhomogeneousCoordinates_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
 
         final var randomizer = new UniformRandomizer();
 
@@ -558,7 +582,7 @@ class RANSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener
     }
 
     @Test
-    void testEstimateWithHomogeneousRefinement() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenRefinementUsesHomogeneousCoordinates_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
 
         final var randomizer = new UniformRandomizer();
 
@@ -645,30 +669,6 @@ class RANSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener
             // check that both points are equal
             assertEquals(0.0, point.distanceTo(point2), ABSOLUTE_ERROR);
         }
-    }
-
-    @Override
-    public void onEstimateStart(final Point2DRobustEstimator estimator) {
-        estimateStart++;
-        checkLocked((RANSACPoint2DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final Point2DRobustEstimator estimator) {
-        estimateEnd++;
-        checkLocked((RANSACPoint2DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(final Point2DRobustEstimator estimator, final int iteration) {
-        estimateNextIteration++;
-        checkLocked((RANSACPoint2DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(final Point2DRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        checkLocked((RANSACPoint2DRobustEstimator) estimator);
     }
 
     private void reset() {

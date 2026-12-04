@@ -50,7 +50,7 @@ class MatrixRotation3DTest {
     private static final int TIMES = 100;
 
     @Test
-    void testConstants() {
+    void constants_whenChecked_haveExpectedValues() {
         assertEquals(3, MatrixRotation3D.ROTATION3D_INHOM_MATRIX_ROWS);
         assertEquals(3, MatrixRotation3D.ROTATION3D_INHOM_MATRIX_COLS);
         assertEquals(4, MatrixRotation3D.ROTATION3D_HOM_MATRIX_ROWS);
@@ -59,7 +59,7 @@ class MatrixRotation3DTest {
     }
 
     @Test
-    void testConstructors() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
+    void constructor_whenAllOverloads_setsExpectedValues() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
             NotAvailableException, InvalidRotationMatrixException, RotationException {
 
         for (var t = 0; t < TIMES; t++) {
@@ -263,7 +263,7 @@ class MatrixRotation3DTest {
     }
 
     @Test
-    void testGetSetInternalMatrix() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
+    void setInternalMatrix_whenValid_getInternalMatrixReturnsSameValue() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
             NotAvailableException, InvalidRotationMatrixException {
 
         // Create identity rotation
@@ -320,7 +320,7 @@ class MatrixRotation3DTest {
     }
 
     @Test
-    void testGetSetEulerAngles() throws WrongSizeException {
+    void setEulerAngles_whenValid_getEulerAnglesReturnSameValues() throws WrongSizeException {
 
         // randomizer to randomly compute euler angles
         final var randomizer = new UniformRandomizer();
@@ -383,7 +383,7 @@ class MatrixRotation3DTest {
     }
 
     @Test
-    void testGetSetAxisAndRotation() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
+    void setAxisAndRotation_whenValid_gettersReturnSameValues() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
             NotAvailableException, RotationException {
 
         final var randomizer = new UniformRandomizer();
@@ -403,7 +403,7 @@ class MatrixRotation3DTest {
         // To find 3 orthogonal vectors, we use V matrix of a singular value
         // decomposition of any Nx3 matrix
         final var a = Matrix.createWithUniformRandomValues(1, ROTATION_COLS, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
-        final SingularValueDecomposer decomposer = new SingularValueDecomposer(a);
+        final var decomposer = new SingularValueDecomposer(a);
 
         decomposer.decompose();
 
@@ -465,7 +465,7 @@ class MatrixRotation3DTest {
     }
 
     @Test
-    void testIsValidRotationMatrix() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
+    void isValidRotationMatrix_whenValidAndInvalidMatrices_returnsExpectedResult() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
             NotAvailableException {
 
         final var a = Matrix.createWithUniformRandomValues(ROTATION_ROWS, ROTATION_COLS, MIN_RANDOM_VALUE,
@@ -498,7 +498,7 @@ class MatrixRotation3DTest {
     }
 
     @Test
-    void testInverseRotation() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
+    void inverseRotation_whenValid_returnsInverseRotation() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
             NotAvailableException, InvalidRotationMatrixException {
 
         // Create random rotation
@@ -534,7 +534,7 @@ class MatrixRotation3DTest {
     }
 
     @Test
-    void testAsInhomogeneousMatrix() throws WrongSizeException, NotReadyException, LockedException,
+    void asInhomogeneousMatrix_whenValid_returnsExpectedMatrix() throws WrongSizeException, NotReadyException, LockedException,
             DecomposerException, NotAvailableException, InvalidRotationMatrixException {
 
         // Create random rotation
@@ -562,7 +562,7 @@ class MatrixRotation3DTest {
     }
 
     @Test
-    void testAsHomogeneousMatrix() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
+    void asHomogeneousMatrix_whenValid_returnsExpectedMatrix() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
             NotAvailableException, InvalidRotationMatrixException {
 
         // Create random rotation
@@ -597,7 +597,7 @@ class MatrixRotation3DTest {
     }
 
     @Test
-    void testFromMatrix() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
+    void fromMatrix_whenValid_setsExpectedRotation() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
             NotAvailableException, InvalidRotationMatrixException {
 
         // Create random rotation
@@ -653,7 +653,7 @@ class MatrixRotation3DTest {
     }
 
     @Test
-    void testFromInhomogeneousMatrix() throws WrongSizeException, NotReadyException, LockedException,
+    void fromInhomogeneousMatrix_whenValid_setsExpectedRotation() throws WrongSizeException, NotReadyException, LockedException,
             DecomposerException, NotAvailableException, InvalidRotationMatrixException {
 
         // Create random rotation
@@ -693,7 +693,7 @@ class MatrixRotation3DTest {
     }
 
     @Test
-    void testFromHomogeneousMatrix() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
+    void fromHomogeneousMatrix_whenValid_setsExpectedRotation() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
             NotAvailableException, InvalidRotationMatrixException {
 
         // Create random rotation
@@ -739,7 +739,7 @@ class MatrixRotation3DTest {
     }
 
     @Test
-    void testRotate() throws WrongSizeException, ColinearPointsException {
+    void rotate_whenValid_returnsRotatedPoint() throws WrongSizeException, ColinearPointsException {
         final var randomizer = new UniformRandomizer();
         final var alpha = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
         final var beta = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
@@ -891,7 +891,7 @@ class MatrixRotation3DTest {
     }
 
     @Test
-    void testCombine() throws WrongSizeException {
+    void combine_whenValid_returnsComposedRotation() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var alpha1 = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
         final var alpha2 = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
@@ -920,13 +920,13 @@ class MatrixRotation3DTest {
     }
 
     @Test
-    void testType() {
+    void getType_whenCreated_returnsExpectedType() {
         final var rotation = new MatrixRotation3D();
         assertEquals(Rotation3DType.MATRIX_ROTATION3D, rotation.getType());
     }
 
     @Test
-    void testGetSetRollPitchYawAngles() throws WrongSizeException {
+    void setRollPitchYawAngles_whenValid_gettersReturnSameValues() throws WrongSizeException {
         // randomizer to randomly compute euler angles
         final var randomizer = new UniformRandomizer();
         final var roll = Math.toRadians(randomizer.nextDouble(2.0 * MIN_ANGLE_DEGREES, 2.0 * MAX_ANGLE_DEGREES));
@@ -971,7 +971,7 @@ class MatrixRotation3DTest {
     }
 
     @Test
-    void testGetSetRollPitchYaw() {
+    void setRollPitchYaw_whenValid_gettersReturnSameValues() {
         final var randomizer = new UniformRandomizer();
         final var roll = Math.toRadians(randomizer.nextDouble(2.0 * MIN_ANGLE_DEGREES, 2.0 * MAX_ANGLE_DEGREES));
         final var pitch = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
@@ -994,7 +994,7 @@ class MatrixRotation3DTest {
     }
 
     @Test
-    void testHasGimbalLock() {
+    void hasGimbalLock_whenGimbalLockAndNot_returnsExpectedResult() {
         final var randomizer = new UniformRandomizer();
         final var roll = randomizer.nextDouble(2.0 * MIN_ANGLE_DEGREES, 2.0 * MAX_ANGLE_DEGREES) * Math.PI / 180.0;
         var pitch = 0.0;
@@ -1031,7 +1031,7 @@ class MatrixRotation3DTest {
     }
 
     @Test
-    void testFromRotation() throws AlgebraException {
+    void fromRotation_whenValid_setsEquivalentRotation() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
         final var theta = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
 
@@ -1084,7 +1084,7 @@ class MatrixRotation3DTest {
     }
 
     @Test
-    void testToMatrixRotation() throws AlgebraException {
+    void toMatrixRotation_whenValid_returnsEquivalentMatrixRotation() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
         final var theta = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
 
@@ -1118,7 +1118,7 @@ class MatrixRotation3DTest {
     }
 
     @Test
-    void testToAxisRotation() throws AlgebraException {
+    void toAxisRotation_whenValid_returnsEquivalentAxisRotation() throws AlgebraException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
             final var randomizer = new UniformRandomizer();
@@ -1169,7 +1169,7 @@ class MatrixRotation3DTest {
     }
 
     @Test
-    void testToQuaternion() throws AlgebraException {
+    void toQuaternion_whenValid_returnsEquivalentQuaternion() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
         final var theta = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
 
@@ -1204,7 +1204,7 @@ class MatrixRotation3DTest {
     }
 
     @Test
-    void testSerializeDeserialize() throws WrongSizeException, LockedException, NotReadyException, DecomposerException,
+    void serialize_whenDeserialized_returnsEqualInstance() throws WrongSizeException, LockedException, NotReadyException, DecomposerException,
             NotAvailableException, InvalidRotationMatrixException, IOException, ClassNotFoundException {
         final var a = Matrix.createWithUniformRandomValues(ROTATION_ROWS, ROTATION_COLS, MIN_RANDOM_VALUE,
                 MAX_RANDOM_VALUE);
@@ -1237,7 +1237,7 @@ class MatrixRotation3DTest {
      *                           happens).
      */
     @Test
-    void testGetRotationAngleWhenSmallOrNearHalfTurnAngles() throws RotationException {
+    void getRotationAngle_whenSmallOrNearHalfTurnAngles_returnsExpectedAngle() throws RotationException {
         final var norm = Math.sqrt(1.0 + 4.0 + 9.0);
         final var axis = new double[]{1.0 / norm, -2.0 / norm, 3.0 / norm};
         final var angles = new double[]{0.0, 1e-10, 1e-8, 1e-6, 1e-3, Math.PI / 2.0, Math.PI - 1e-3,

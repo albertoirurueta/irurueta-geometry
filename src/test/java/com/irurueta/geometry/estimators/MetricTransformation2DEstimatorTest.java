@@ -41,15 +41,19 @@ class MetricTransformation2DEstimatorTest implements MetricTransformation2DEstim
     private static final long TEST_TIMEOUT_SECONDS = 60;
 
     private static final double MIN_ANGLE_DEGREES = -90.0;
+
     private static final double MAX_ANGLE_DEGREES = 90.0;
 
     private static final double MIN_TRANSLATION = -100.0;
+
     private static final double MAX_TRANSLATION = 100.0;
 
     private static final double MIN_RANDOM_VALUE = 50.0;
+
     private static final double MAX_RANDOM_VALUE = 100.0;
 
     private static final double MIN_SCALE = 0.5;
+
     private static final double MAX_SCALE = 2.0;
 
     private static final double ABSOLUTE_ERROR = 1e-6;
@@ -57,13 +61,27 @@ class MetricTransformation2DEstimatorTest implements MetricTransformation2DEstim
     private static final int TIMES = 50;
 
     private static final long SEED = 42L;
+
     private static final int SEEDED_TIMES = 100;
 
     private int estimateStart;
+
     private int estimateEnd;
 
+    @Override
+    public void onEstimateStart(final MetricTransformation2DEstimator estimator) {
+        estimateStart++;
+        checkLocked(estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final MetricTransformation2DEstimator estimator) {
+        estimateEnd++;
+        checkLocked(estimator);
+    }
+
     @Test
-    void testConstructor() {
+    void constructor_whenVariousArguments_createsEstimatorWithExpectedState() {
         // empty constructor
         var estimator = new MetricTransformation2DEstimator();
 
@@ -223,7 +241,7 @@ class MetricTransformation2DEstimatorTest implements MetricTransformation2DEstim
     }
 
     @Test
-    void testGetSetPoints() throws LockedException {
+    void setPoints_whenValid_getPointsReturnsSameValue() throws LockedException {
         final var estimator = new MetricTransformation2DEstimator();
 
         // initial values
@@ -255,7 +273,7 @@ class MetricTransformation2DEstimatorTest implements MetricTransformation2DEstim
     }
 
     @Test
-    void testGetSetListener() throws LockedException {
+    void setListener_whenValid_getListenerReturnsSameValue() throws LockedException {
         final var estimator = new MetricTransformation2DEstimator();
 
         // check default value
@@ -271,7 +289,7 @@ class MetricTransformation2DEstimatorTest implements MetricTransformation2DEstim
     }
 
     @Test
-    void testIsSetWeakMinimumPointsAllowed() throws LockedException {
+    void setWeakMinimumSizeAllowed_whenValid_isWeakMinimumSizeAllowedReturnsSameValue() throws LockedException {
         final var estimator = new MetricTransformation2DEstimator();
 
         // check default value
@@ -287,7 +305,8 @@ class MetricTransformation2DEstimatorTest implements MetricTransformation2DEstim
     }
 
     @Test
-    void testEstimateNoLMSE() throws NotReadyException, LockedException, CoincidentPointsException {
+    void estimate_whenLmseDisabled_returnsExpectedTransformation()
+            throws NotReadyException, LockedException, CoincidentPointsException {
 
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -396,7 +415,8 @@ class MetricTransformation2DEstimatorTest implements MetricTransformation2DEstim
     }
 
     @Test
-    void testEstimateLMSE() throws NotReadyException, LockedException, CoincidentPointsException {
+    void estimate_whenLmseEnabled_returnsExpectedTransformation()
+            throws NotReadyException, LockedException, CoincidentPointsException {
 
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -507,7 +527,8 @@ class MetricTransformation2DEstimatorTest implements MetricTransformation2DEstim
     }
 
     @Test
-    void testEstimateColinear() throws NotReadyException, LockedException, CoincidentPointsException {
+    void estimate_whenColinearPoints_returnsExpectedTransformation()
+            throws NotReadyException, LockedException, CoincidentPointsException {
 
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -675,21 +696,10 @@ class MetricTransformation2DEstimatorTest implements MetricTransformation2DEstim
         assertTrue(numValid > 0);
     }
 
-    @Override
-    public void onEstimateStart(final MetricTransformation2DEstimator estimator) {
-        estimateStart++;
-        checkLocked(estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final MetricTransformation2DEstimator estimator) {
-        estimateEnd++;
-        checkLocked(estimator);
-    }
-
     @Test
     @Timeout(TEST_TIMEOUT_SECONDS)
-    void testEstimateTwoPointsOverSeededRotations() throws NotReadyException, LockedException,
+    void estimate_whenTwoPointsAndOverSeededRotations_returnsExpectedTransformation()
+            throws NotReadyException, LockedException,
             CoincidentPointsException {
         // 2 points are always colinear, hence det(V*U^T) is negative for about half of the rotations
         final var randomizer = new UniformRandomizer(new Random(SEED));

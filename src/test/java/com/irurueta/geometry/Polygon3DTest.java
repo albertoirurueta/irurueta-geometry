@@ -46,7 +46,7 @@ class Polygon3DTest {
     private static final int TIMES = 100;
 
     @Test
-    void testConstants() {
+    void constants_whenChecked_haveExpectedValues() {
         assertEquals(1e-9, Polygon3D.DEFAULT_THRESHOLD, 0.0);
         assertEquals(0.0, Polygon3D.MIN_THRESHOLD, 0.0);
         assertEquals(3, Polygon3D.MIN_VERTICES);
@@ -55,7 +55,7 @@ class Polygon3DTest {
     }
 
     @Test
-    void testConstructor() throws NotEnoughVerticesException {
+    void constructor_whenAllOverloads_setsExpectedValues() throws NotEnoughVerticesException {
         final var randomizer = new UniformRandomizer();
         final var sides = randomizer.nextInt(MIN_SIDES, MAX_SIDES);
         final var radius = randomizer.nextDouble(MIN_RADIUS, MAX_RADIUS);
@@ -91,7 +91,7 @@ class Polygon3DTest {
     }
 
     @Test
-    void testGetSetTriangulatorMethod() throws NotEnoughVerticesException {
+    void setTriangulatorMethod_whenValid_getTriangulatorMethodReturnsSameValue() throws NotEnoughVerticesException {
         final var randomizer = new UniformRandomizer();
         final var sides = randomizer.nextInt(MIN_SIDES, MAX_SIDES);
         final var radius = randomizer.nextDouble(MIN_RADIUS, MAX_RADIUS);
@@ -113,7 +113,7 @@ class Polygon3DTest {
     }
 
     @Test
-    void testTriangulatorMethodsConsistentWithVanGogh() throws NotEnoughVerticesException, TriangulatorException {
+    void triangulate_whenAnyTriangulatorMethod_isConsistentWithVanGogh() throws NotEnoughVerticesException, TriangulatorException {
         final var randomizer = new UniformRandomizer();
         final var sides = randomizer.nextInt(MIN_SIDES, MAX_SIDES);
         final var radius = randomizer.nextDouble(MIN_RADIUS, MAX_RADIUS);
@@ -145,7 +145,7 @@ class Polygon3DTest {
     }
 
     @Test
-    void testGetSetVertices1() throws NotEnoughVerticesException {
+    void setVertices_whenDefaultList_getVerticesReturnsSameList() throws NotEnoughVerticesException {
         final var randomizer = new UniformRandomizer();
         var sides = randomizer.nextInt(MIN_SIDES, MAX_SIDES);
         var radius = randomizer.nextDouble(MIN_RADIUS, MAX_RADIUS);
@@ -169,7 +169,7 @@ class Polygon3DTest {
     }
 
     @Test
-    void testGetSetVertices2() throws NotEnoughVerticesException {
+    void setVertices_whenLinkedList_getVerticesReturnsSameList() throws NotEnoughVerticesException {
         final var randomizer = new UniformRandomizer();
         var sides = randomizer.nextInt(MIN_SIDES, MAX_SIDES);
         var radius = randomizer.nextDouble(MIN_RADIUS, MAX_RADIUS);
@@ -193,7 +193,7 @@ class Polygon3DTest {
     }
 
     @Test
-    void testArea() throws NotEnoughVerticesException {
+    void getArea_whenValid_returnsExpectedArea() throws NotEnoughVerticesException {
         // X: -1, Y: 0, Z: 5 (W: 1)
         final var v1 = new InhomogeneousPoint3D(-1.0, 0.0, 5.0);
         // X: 1, Y: 0, Z: 5 (W: 1)
@@ -214,7 +214,7 @@ class Polygon3DTest {
     }
 
     @Test
-    void testTriangulateIsTriangulatedAndArea() throws NotEnoughVerticesException, TriangulatorException {
+    void triangulate_whenValidPolygon_isTriangulatedAndAreaAreConsistent() throws NotEnoughVerticesException, TriangulatorException {
         final var randomizer = new UniformRandomizer();
         final var sides = randomizer.nextInt(MIN_SIDES, MAX_SIDES);
         final var radius = randomizer.nextDouble(MIN_RADIUS, MAX_RADIUS);
@@ -253,7 +253,7 @@ class Polygon3DTest {
     }
 
     @Test
-    void testPerimeter() throws NotEnoughVerticesException {
+    void getPerimeter_whenValid_returnsExpectedPerimeter() throws NotEnoughVerticesException {
         final var randomizer = new UniformRandomizer();
         var sides = randomizer.nextInt(MIN_SIDES, MAX_SIDES);
         final var radius = randomizer.nextDouble(MIN_RADIUS, MAX_RADIUS);
@@ -287,7 +287,7 @@ class Polygon3DTest {
     }
 
     @Test
-    void testIsInside() throws NotEnoughVerticesException, TriangulatorException {
+    void isInside_whenPointsInsideAndOutside_returnsExpectedResult() throws NotEnoughVerticesException, TriangulatorException {
 
         final var randomizer = new UniformRandomizer();
         final var sides = randomizer.nextInt(MIN_SIDES, MAX_SIDES);
@@ -329,7 +329,7 @@ class Polygon3DTest {
     }
 
     @Test
-    void testCenter() throws NotEnoughVerticesException {
+    void getCenter_whenValid_returnsExpectedCenter() throws NotEnoughVerticesException {
         // Generate random vertices
         final var randomizer = new UniformRandomizer();
         final var sides = randomizer.nextInt(MIN_SIDES, MAX_SIDES);
@@ -359,7 +359,7 @@ class Polygon3DTest {
     }
 
     @Test
-    void testIsLocusGetShortestDistanceAndClosestPoint() throws NotEnoughVerticesException, TriangulatorException,
+    void isLocus_whenPointsAroundPolygon_shortestDistanceAndClosestPointAreConsistent() throws NotEnoughVerticesException, TriangulatorException,
             CoincidentPointsException {
 
         for (var t = 0; t < TIMES; t++) {
@@ -471,7 +471,7 @@ class Polygon3DTest {
     }
 
     @Test
-    void testOrientation() throws NotEnoughVerticesException, CoincidentPointsException, ColinearPointsException {
+    void getOrientation_whenValidPolygon_returnsExpectedOrientation() throws NotEnoughVerticesException, CoincidentPointsException, ColinearPointsException {
 
         // Test 1st for known values
 
@@ -615,7 +615,7 @@ class Polygon3DTest {
     }
 
     @Test
-    void testAngleBetweenPolygons() throws NotEnoughVerticesException, CoincidentPointsException {
+    void getAngleBetweenPolygons_whenValid_returnsExpectedAngle() throws NotEnoughVerticesException, CoincidentPointsException {
         // X: -1, Y: 0, Z: 5 (W: 1)
         final var v1 = new InhomogeneousPoint3D(-1.0, 0.0, 5.0);
         // X: 1, Y: 0, Z: 5 (W: 1)
@@ -692,7 +692,7 @@ class Polygon3DTest {
     }
 
     @Test
-    void testSerializeDeserialize() throws NotEnoughVerticesException, TriangulatorException, IOException,
+    void serialize_whenDeserialized_returnsEqualInstance() throws NotEnoughVerticesException, TriangulatorException, IOException,
             ClassNotFoundException {
         final var randomizer = new UniformRandomizer();
         final var sides = randomizer.nextInt(MIN_SIDES, MAX_SIDES);

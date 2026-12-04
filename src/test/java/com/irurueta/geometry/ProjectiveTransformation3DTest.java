@@ -67,7 +67,7 @@ class ProjectiveTransformation3DTest {
     private static final int TIMES = 10;
 
     @Test
-    void testConstants() {
+    void constants_whenChecked_haveExpectedValues() {
         assertEquals(3, ProjectiveTransformation3D.NUM_TRANSLATION_COORDS);
         assertEquals(4, ProjectiveTransformation3D.NUM_PROJECTIVE_PARAMS);
         assertEquals(3, ProjectiveTransformation3D.INHOM_COORDS);
@@ -76,7 +76,7 @@ class ProjectiveTransformation3DTest {
     }
 
     @Test
-    void testConstructor() throws AlgebraException, RotationException {
+    void constructor_whenAllOverloads_setsExpectedValues() throws AlgebraException, RotationException {
 
         // Test empty constructor
         var transformation = new ProjectiveTransformation3D();
@@ -635,7 +635,7 @@ class ProjectiveTransformation3DTest {
     }
 
     @Test
-    void testGetSetT() throws WrongSizeException {
+    void setT_whenValid_getTReturnsSameValue() throws WrongSizeException {
         final var t = Matrix.createWithUniformRandomValues(ProjectiveTransformation3D.HOM_COORDS,
                 ProjectiveTransformation3D.HOM_COORDS, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
 
@@ -664,7 +664,7 @@ class ProjectiveTransformation3DTest {
     }
 
     @Test
-    void testIsDegenerate() throws WrongSizeException, LockedException, NotReadyException, DecomposerException,
+    void isDegenerate_whenDegenerateAndNonDegenerate_returnsExpectedResult() throws WrongSizeException, LockedException, NotReadyException, DecomposerException,
             NotAvailableException {
         // create non singular matrix
         Matrix t;
@@ -708,7 +708,7 @@ class ProjectiveTransformation3DTest {
     }
 
     @Test
-    void testGetSetA() throws WrongSizeException {
+    void setA_whenValid_getAReturnsSameValue() throws WrongSizeException {
         final var a = Matrix.createWithUniformRandomValues(ProjectiveTransformation3D.INHOM_COORDS,
                 ProjectiveTransformation3D.INHOM_COORDS, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
 
@@ -734,7 +734,7 @@ class ProjectiveTransformation3DTest {
     }
 
     @Test
-    void testNormalize() throws WrongSizeException {
+    void normalize_whenNotNormalized_normalizesValues() throws WrongSizeException {
         final var t = Matrix.createWithUniformRandomValues(ProjectiveTransformation3D.HOM_COORDS,
                 ProjectiveTransformation3D.HOM_COORDS, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var norm = Utils.normF(t);
@@ -754,7 +754,7 @@ class ProjectiveTransformation3DTest {
     }
 
     @Test
-    void testGetSetRotation() throws RotationException, AlgebraException {
+    void setRotation_whenValid_getRotationReturnsSameValue() throws RotationException, AlgebraException {
         final var transformation = new ProjectiveTransformation3D();
 
         final var randomizer = new UniformRandomizer();
@@ -789,7 +789,7 @@ class ProjectiveTransformation3DTest {
     }
 
     @Test
-    void testAddRotation() throws RotationException, AlgebraException {
+    void addRotation_whenValid_composesRotation() throws RotationException, AlgebraException {
         final var transformation = new ProjectiveTransformation3D();
 
         final var randomizer = new UniformRandomizer();
@@ -838,7 +838,7 @@ class ProjectiveTransformation3DTest {
     }
 
     @Test
-    void testGetSetAffineParameters() throws AlgebraException {
+    void setAffineParameters_whenValid_getAffineParametersReturnsSameValue() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
         final var scaleX = randomizer.nextDouble(MIN_SCALE, MAX_SCALE);
         final var scaleY = randomizer.nextDouble(MIN_SCALE, MAX_SCALE);
@@ -899,7 +899,7 @@ class ProjectiveTransformation3DTest {
     }
 
     @Test
-    void testGetSetProjectiveParameters() {
+    void setProjectiveParameters_whenValid_getProjectiveParametersReturnsSameValue() {
         final var transformation = new ProjectiveTransformation3D();
 
         // check projective parameters are equal up to scale
@@ -921,7 +921,7 @@ class ProjectiveTransformation3DTest {
     }
 
     @Test
-    void testGetSetTranslation() {
+    void setTranslation_whenValid_getTranslationReturnsSameValue() {
         final var transformation = new ProjectiveTransformation3D();
 
         final var randomizer = new UniformRandomizer();
@@ -955,7 +955,7 @@ class ProjectiveTransformation3DTest {
     }
 
     @Test
-    void testAddTranslation() {
+    void addTranslation_whenArray_addsToCurrentTranslation() {
         final var transformation = new ProjectiveTransformation3D();
 
         final var randomizer = new UniformRandomizer();
@@ -1003,7 +1003,7 @@ class ProjectiveTransformation3DTest {
     }
 
     @Test
-    void testAddTranslation2() {
+    void addTranslation_whenCoordinates_addsToCurrentTranslation() {
         final var transformation = new ProjectiveTransformation3D();
 
         final var randomizer = new UniformRandomizer();
@@ -1047,7 +1047,7 @@ class ProjectiveTransformation3DTest {
     }
 
     @Test
-    void testAddTranslation3() {
+    void addTranslation_whenPoint_addsToCurrentTranslation() {
         final var transformation = new ProjectiveTransformation3D();
 
         final var randomizer = new UniformRandomizer();
@@ -1103,7 +1103,7 @@ class ProjectiveTransformation3DTest {
     }
 
     @Test
-    void testGetSetTranslationX() {
+    void setTranslationX_whenValid_getTranslationXReturnsSameValue() {
         final var transformation = new ProjectiveTransformation3D();
 
         final var randomizer = new UniformRandomizer();
@@ -1120,7 +1120,7 @@ class ProjectiveTransformation3DTest {
     }
 
     @Test
-    void testGetSetTranslationY() {
+    void setTranslationY_whenValid_getTranslationYReturnsSameValue() {
         final var transformation = new ProjectiveTransformation3D();
 
         final var randomizer = new UniformRandomizer();
@@ -1137,7 +1137,7 @@ class ProjectiveTransformation3DTest {
     }
 
     @Test
-    void testGetSetTranslationZ() {
+    void setTranslationZ_whenValid_getTranslationZReturnsSameValue() {
         final var transformation = new ProjectiveTransformation3D();
 
         final var randomizer = new UniformRandomizer();
@@ -1154,7 +1154,7 @@ class ProjectiveTransformation3DTest {
     }
 
     @Test
-    void testSetTranslationCoordinates() {
+    void setTranslation_whenCoordinates_getTranslationReturnsSameValues() {
         final var transformation = new ProjectiveTransformation3D();
 
         final var randomizer = new UniformRandomizer();
@@ -1185,7 +1185,7 @@ class ProjectiveTransformation3DTest {
     }
 
     @Test
-    void testGetSetTranslationPoint() {
+    void setTranslation_whenPoint_getTranslationPointReturnsSameValue() {
         final var transformation = new ProjectiveTransformation3D();
 
         final var randomizer = new UniformRandomizer();
@@ -1225,7 +1225,7 @@ class ProjectiveTransformation3DTest {
     }
 
     @Test
-    void testAddTranslationX() {
+    void addTranslationX_whenValid_addsToCurrentTranslationX() {
         final var transformation = new ProjectiveTransformation3D();
 
         final var randomizer = new UniformRandomizer();
@@ -1249,7 +1249,7 @@ class ProjectiveTransformation3DTest {
     }
 
     @Test
-    void testAddTranslationY() {
+    void addTranslationY_whenValid_addsToCurrentTranslationY() {
         final var transformation = new ProjectiveTransformation3D();
 
         final var randomizer = new UniformRandomizer();
@@ -1273,7 +1273,7 @@ class ProjectiveTransformation3DTest {
     }
 
     @Test
-    void testAddTranslationZ() {
+    void addTranslationZ_whenValid_addsToCurrentTranslationZ() {
         final var transformation = new ProjectiveTransformation3D();
 
         final var randomizer = new UniformRandomizer();
@@ -1297,7 +1297,7 @@ class ProjectiveTransformation3DTest {
     }
 
     @Test
-    void testGetSetScale() throws AlgebraException {
+    void setScale_whenValid_getScaleReturnsSameValue() throws AlgebraException {
         final var transformation = new ProjectiveTransformation3D();
 
         final var randomizer = new UniformRandomizer();
@@ -1321,7 +1321,7 @@ class ProjectiveTransformation3DTest {
     }
 
     @Test
-    void testAsMatrix() throws WrongSizeException {
+    void asMatrix_whenValid_returnsExpectedMatrix() throws WrongSizeException {
         final var t = Matrix.createWithUniformRandomValues(ProjectiveTransformation3D.HOM_COORDS,
                 ProjectiveTransformation3D.HOM_COORDS, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
 
@@ -1344,7 +1344,7 @@ class ProjectiveTransformation3DTest {
     }
 
     @Test
-    void testTransformPoint() throws AlgebraException {
+    void transformPoint_whenValid_returnsTransformedPoint() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
         final var coords = new double[Point3D.POINT3D_INHOMOGENEOUS_COORDINATES_LENGTH];
         randomizer.fill(coords, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -1374,7 +1374,7 @@ class ProjectiveTransformation3DTest {
     }
 
     @Test
-    void testTransformPoints() throws AlgebraException {
+    void transformPoints_whenValid_returnsExpectedResult() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
         final var size = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
 
@@ -1417,7 +1417,7 @@ class ProjectiveTransformation3DTest {
     }
 
     @Test
-    void testTransformAndOverwritePoints() throws AlgebraException {
+    void transformAndOverwritePoints_whenValid_returnsExpectedResult() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
         final var size = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
 
@@ -1455,7 +1455,7 @@ class ProjectiveTransformation3DTest {
     }
 
     @Test
-    void testTransformQuadric() throws NonSymmetricMatrixException, AlgebraException {
+    void transform_whenQuadric_returnsExpectedResult() throws NonSymmetricMatrixException, AlgebraException {
 
         final var randomizer = new UniformRandomizer();
 
@@ -1533,7 +1533,7 @@ class ProjectiveTransformation3DTest {
     }
 
     @Test
-    void testTransformQuadricAndPoints() throws AlgebraException, GeometryException {
+    void transform_whenQuadricAndPoints_returnsExpectedResult() throws AlgebraException, GeometryException {
 
         // create Quadric from 9 points
         Quadric quadric = null;
@@ -1637,7 +1637,7 @@ class ProjectiveTransformation3DTest {
     }
 
     @Test
-    void tesTransformDualQuadric() throws NonSymmetricMatrixException, AlgebraException {
+    void transform_whenDualQuadric_returnsExpectedResult() throws NonSymmetricMatrixException, AlgebraException {
 
         final var randomizer = new UniformRandomizer();
 
@@ -1721,7 +1721,7 @@ class ProjectiveTransformation3DTest {
     }
 
     @Test
-    void testTransformDualQuadricAndPlanes() throws AlgebraException, GeometryException {
+    void transform_whenDualQuadricAndPlanes_returnsExpectedResult() throws AlgebraException, GeometryException {
 
         // create dual quadric from 9 planes
         DualQuadric dualQuadric = null;
@@ -1841,7 +1841,7 @@ class ProjectiveTransformation3DTest {
     }
 
     @Test
-    void testTransformPlane() throws AlgebraException {
+    void transformPlane_whenValid_returnsTransformedPlane() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
         final var params = new double[Plane.PLANE_NUMBER_PARAMS];
         randomizer.fill(params, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -1893,7 +1893,7 @@ class ProjectiveTransformation3DTest {
     }
 
     @Test
-    void testTransformPlaneAndPoints() throws AlgebraException, GeometryException {
+    void transform_whenPlaneAndPoints_returnsExpectedResult() throws AlgebraException, GeometryException {
         // create plane from 3 points
         var m = Matrix.createWithUniformRandomValues(3, HOM_COORDS, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var decomposer = new SingularValueDecomposer(m);
@@ -1967,7 +1967,7 @@ class ProjectiveTransformation3DTest {
     }
 
     @Test
-    void testTransformPlanes() throws AlgebraException {
+    void transformPlanes_whenValid_returnsExpectedResult() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
         final var size = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
 
@@ -2031,7 +2031,7 @@ class ProjectiveTransformation3DTest {
     }
 
     @Test
-    void testTransformAndOverwritePlanes() throws AlgebraException {
+    void transformAndOverwritePlanes_whenValid_returnsExpectedResult() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
         final var size = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
 
@@ -2082,7 +2082,7 @@ class ProjectiveTransformation3DTest {
     }
 
     @Test
-    void testTransformLine() throws CoincidentPointsException, CoincidentPlanesException, AlgebraException {
+    void transform_whenLine_returnsExpectedResult() throws CoincidentPointsException, CoincidentPlanesException, AlgebraException {
 
         final var randomizer = new UniformRandomizer();
         final var coords = new double[Point3D.POINT3D_INHOMOGENEOUS_COORDINATES_LENGTH];
@@ -2154,7 +2154,7 @@ class ProjectiveTransformation3DTest {
     }
 
     @Test
-    void testTransformLines() throws CoincidentPlanesException, CoincidentPointsException, AlgebraException {
+    void transformLines_whenValid_returnsExpectedResult() throws CoincidentPlanesException, CoincidentPointsException, AlgebraException {
 
         final var randomizer = new UniformRandomizer();
         final var size = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
@@ -2230,7 +2230,7 @@ class ProjectiveTransformation3DTest {
     }
 
     @Test
-    void testTransformAndOverwriteLines() throws CoincidentPointsException, CoincidentPlanesException,
+    void transformAndOverwriteLines_whenValid_returnsExpectedResult() throws CoincidentPointsException, CoincidentPlanesException,
             AlgebraException {
 
         final var randomizer = new UniformRandomizer();
@@ -2292,7 +2292,7 @@ class ProjectiveTransformation3DTest {
     }
 
     @Test
-    void testTransformPolygon() throws NotEnoughVerticesException, AlgebraException {
+    void transform_whenPolygon_returnsExpectedResult() throws NotEnoughVerticesException, AlgebraException {
 
         final var randomizer = new UniformRandomizer();
         final var size = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
@@ -2351,7 +2351,7 @@ class ProjectiveTransformation3DTest {
     }
 
     @Test
-    void testTransformTriangle() throws AlgebraException {
+    void transform_whenTriangle_returnsExpectedResult() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
         final var size = Triangle2D.NUM_VERTICES;
 
@@ -2409,7 +2409,7 @@ class ProjectiveTransformation3DTest {
     }
 
     @Test
-    void testTransformCamera() throws AlgebraException {
+    void transform_whenCamera_returnsExpectedResult() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
 
         // generate random metric 3D point
@@ -2452,7 +2452,7 @@ class ProjectiveTransformation3DTest {
     }
 
     @Test
-    void testTransformCameraAndPoints() throws AlgebraException, GeometryException {
+    void transform_whenCameraAndPoints_returnsExpectedResult() throws AlgebraException, GeometryException {
         var numValid = 0;
         for (var times = 0; times < TIMES; times++) {
             final var randomizer = new UniformRandomizer();
@@ -2572,7 +2572,7 @@ class ProjectiveTransformation3DTest {
     }
 
     @Test
-    void testInverse() throws AlgebraException {
+    void inverse_whenValid_returnsInverseTransformation() throws AlgebraException {
 
         // generate invertible matrix
         Matrix t;
@@ -2623,7 +2623,7 @@ class ProjectiveTransformation3DTest {
     }
 
     @Test
-    void testCombine() throws AlgebraException {
+    void combine_whenValid_returnsComposedTransformation() throws AlgebraException {
         final var t1 = Matrix.createWithUniformRandomValues(ProjectiveTransformation3D.HOM_COORDS,
                 ProjectiveTransformation3D.HOM_COORDS, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var t2 = Matrix.createWithUniformRandomValues(ProjectiveTransformation3D.HOM_COORDS,
@@ -2662,7 +2662,7 @@ class ProjectiveTransformation3DTest {
     }
 
     @Test
-    void testSetTransformationFromPoints() throws WrongSizeException, DecomposerException, CoincidentPointsException {
+    void setTransformationFromPoints_whenValidPoints_setsExpectedTransformation() throws WrongSizeException, DecomposerException, CoincidentPointsException {
 
         Matrix t;
         do {
@@ -3108,7 +3108,7 @@ class ProjectiveTransformation3DTest {
     }
 
     @Test
-    void testConstructorFromPoints() throws WrongSizeException, DecomposerException, CoincidentPointsException {
+    void constructor_whenBuiltFromPoints_setsExpectedTransformation() throws WrongSizeException, DecomposerException, CoincidentPointsException {
         Matrix t;
         do {
             // ensure transformation matrix is invertible
@@ -3550,7 +3550,7 @@ class ProjectiveTransformation3DTest {
     }
 
     @Test
-    void testSetTransformationFromPlanes() throws CoincidentPlanesException, AlgebraException {
+    void setTransformationFromPlanes_whenValidPlanes_setsExpectedTransformation() throws CoincidentPlanesException, AlgebraException {
         Matrix t;
         do {
             // ensure transformation matrix is invertible
@@ -4024,7 +4024,7 @@ class ProjectiveTransformation3DTest {
     }
 
     @Test
-    void testConstructorFromPlanes() throws CoincidentPlanesException, AlgebraException {
+    void constructor_whenBuiltFromPlanes_setsExpectedTransformation() throws CoincidentPlanesException, AlgebraException {
 
         Matrix t;
         do {
@@ -4496,7 +4496,7 @@ class ProjectiveTransformation3DTest {
     }
 
     @Test
-    void testSetTransformationFromLines() throws CoincidentLinesException, AlgebraException, CoincidentPlanesException {
+    void setTransformationFromLines_whenValidLines_setsExpectedTransformation() throws CoincidentLinesException, AlgebraException, CoincidentPlanesException {
         Matrix t;
         do {
             // ensure transformation matrix is invertible
@@ -4983,7 +4983,7 @@ class ProjectiveTransformation3DTest {
     }
 
     @Test
-    void testConstructorFromLines() throws CoincidentLinesException, AlgebraException, CoincidentPlanesException {
+    void constructor_whenBuiltFromLines_setsExpectedTransformation() throws CoincidentLinesException, AlgebraException, CoincidentPlanesException {
         Matrix t;
         do {
             // ensure transformation matrix is invertible
@@ -5467,7 +5467,7 @@ class ProjectiveTransformation3DTest {
     }
 
     @Test
-    void testSerializeAndDeserialize() throws WrongSizeException, IOException, ClassNotFoundException {
+    void serialize_whenDeserialized_returnsEqualInstance() throws WrongSizeException, IOException, ClassNotFoundException {
         final var t = Matrix.createWithUniformRandomValues(ProjectiveTransformation3D.HOM_COORDS,
                 ProjectiveTransformation3D.HOM_COORDS, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         // ensure last element is not zero

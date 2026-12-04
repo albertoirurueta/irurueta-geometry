@@ -551,29 +551,6 @@ public abstract class LineCorrespondenceAffineTransformation2DRobustEstimator
     }
 
     /**
-     * Internal method to set lists of lines to be used to estimate an affine
-     * 2D transformation.
-     * This method does not check whether estimator is locked or not.
-     *
-     * @param inputLines  list of input lines to be used to estimate an affine
-     *                    2D transformation.
-     * @param outputLines list of output lines to be used to estimate an affine
-     *                    2D transformation.
-     * @throws IllegalArgumentException if provided lists of lines don't have
-     *                                  the same size or their size is smaller than MINIMUM_SIZE.
-     */
-    private void internalSetLines(final List<Line2D> inputLines, final List<Line2D> outputLines) {
-        if (inputLines.size() < MINIMUM_SIZE) {
-            throw new IllegalArgumentException();
-        }
-        if (inputLines.size() != outputLines.size()) {
-            throw new IllegalArgumentException();
-        }
-        this.inputLines = inputLines;
-        this.outputLines = outputLines;
-    }
-
-    /**
      * Computes residual by comparing two lines algebraically by doing the
      * dot product of their parameters.
      * A residual of 0 indicates that dot product was 1 or -1 and lines were
@@ -632,6 +609,29 @@ public abstract class LineCorrespondenceAffineTransformation2DRobustEstimator
         } else {
             return transformation;
         }
+    }
+
+    /**
+     * Internal method to set lists of lines to be used to estimate an affine
+     * 2D transformation.
+     * This method does not check whether estimator is locked or not.
+     *
+     * @param inputLines  list of input lines to be used to estimate an affine
+     *                    2D transformation.
+     * @param outputLines list of output lines to be used to estimate an affine
+     *                    2D transformation.
+     * @throws IllegalArgumentException if provided lists of lines don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    private void internalSetLines(final List<Line2D> inputLines, final List<Line2D> outputLines) {
+        if (inputLines.size() < MINIMUM_SIZE) {
+            throw new IllegalArgumentException();
+        }
+        if (inputLines.size() != outputLines.size()) {
+            throw new IllegalArgumentException();
+        }
+        this.inputLines = inputLines;
+        this.outputLines = outputLines;
     }
 
     /**

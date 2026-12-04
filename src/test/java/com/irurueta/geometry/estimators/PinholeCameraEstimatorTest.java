@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class PinholeCameraEstimatorTest {
 
     @Test
-    void testCreate() {
+    void create_whenVariousTypes_returnsExpectedEstimator() {
         // create with type
         var estimator = PinholeCameraEstimator.create(
                 PinholeCameraEstimatorType.DLT_LINE_PLANE_PINHOLE_CAMERA_ESTIMATOR);

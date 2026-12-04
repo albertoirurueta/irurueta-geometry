@@ -30,7 +30,7 @@ class Box2DTest {
     private static final double MAX_RANDOM_VALUE = 100.0;
 
     @Test
-    void testConstructor() {
+    void constructor_whenAllOverloads_setsExpectedValues() {
         // test empty constructor
         var box = new Box2D();
 
@@ -65,7 +65,7 @@ class Box2DTest {
     }
 
     @Test
-    void testGetSetLo() {
+    void setLo_whenValid_getLoReturnsSameValue() {
         final var box = new Box2D();
 
         // check default value
@@ -80,7 +80,7 @@ class Box2DTest {
     }
 
     @Test
-    void testGetSetHi() {
+    void setHi_whenValid_getHiReturnsSameValue() {
         final var box = new Box2D();
 
         // check default value
@@ -95,7 +95,7 @@ class Box2DTest {
     }
 
     @Test
-    void testSetBounds() {
+    void setBounds_whenValid_gettersReturnSameValues() {
         final var box = new Box2D();
 
         // check default values
@@ -128,7 +128,7 @@ class Box2DTest {
     }
 
     @Test
-    void testFromToRectangle() {
+    void fromRectangle_whenValid_toRectangleReturnsEquivalentRectangle() {
         final var randomizer = new UniformRandomizer();
         final var loX = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var loY = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -164,7 +164,7 @@ class Box2DTest {
     }
 
     @Test
-    void testGetDistance() {
+    void getDistance_whenPointsAroundBox_returnsExpectedDistance() {
         final var randomizer = new UniformRandomizer();
         final var centerX = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var centerY = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -226,7 +226,7 @@ class Box2DTest {
     }
 
     @Test
-    void testGetSqrDistance() {
+    void getSqrDistance_whenPointsAroundBox_returnsExpectedDistance() {
         final var randomizer = new UniformRandomizer();
         final var centerX = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var centerY = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -291,7 +291,7 @@ class Box2DTest {
     }
 
     @Test
-    void testSerializeDeserialize() throws IOException, ClassNotFoundException {
+    void serialize_whenDeserialized_returnsEqualInstance() throws IOException, ClassNotFoundException {
         final var randomizer = new UniformRandomizer();
         final var loX = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var loY = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);

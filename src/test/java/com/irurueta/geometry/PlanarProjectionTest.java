@@ -26,7 +26,7 @@ class PlanarProjectionTest {
     private static final double ABSOLUTE_ERROR = 1e-9;
 
     @Test
-    void testPlanes() throws TriangulatorException {
+    void project_whenAxisAlignedPlanes_returnsExpectedProjection() throws TriangulatorException {
         // XY plane, normal +Z (helper axis X is least aligned)
         var vertices = List.of(p(0, 0, 0), p(2, 0, 0), p(2, 1, 0), p(0, 1, 0));
         var projection = new PlanarProjection(vertices);
@@ -58,7 +58,7 @@ class PlanarProjectionTest {
     }
 
     @Test
-    void testZHelperBranch() throws TriangulatorException {
+    void project_whenZHelperBranchIsUsed_returnsExpectedProjection() throws TriangulatorException {
         // normal (1, 1, 1) / sqrt(3): X component is not strictly the smallest, Z helper branch is used when
         // the Z component is the smallest of Y and Z
         final var vertices = List.of(p(1, 0, 0), p(0, 1, 0), p(0, 0, 1.0001));
@@ -72,7 +72,7 @@ class PlanarProjectionTest {
     }
 
     @Test
-    void testTiltedPlanePreservesAreaAndOrientation() throws TriangulatorException {
+    void project_whenTiltedPlane_preservesAreaAndOrientation() throws TriangulatorException {
         // unit square rotated in 3D around the X and Y axes
         final var vertices = List.of(p(0, 0, 0), p(1, 0, 0), p(1, 1, 0), p(0, 1, 0));
         final var tilted = new java.util.ArrayList<Point3D>();
@@ -100,7 +100,7 @@ class PlanarProjectionTest {
     }
 
     @Test
-    void testNonPlanarQuad() throws TriangulatorException {
+    void project_whenNonPlanarQuad_returnsExpectedProjection() throws TriangulatorException {
         final var vertices = List.of(p(0, 0, 0), p(1, 0, 0.1), p(1, 1, 0), p(0, 1, 0.1));
         final var projection = new PlanarProjection(vertices);
         assertBasis(projection);
@@ -110,7 +110,7 @@ class PlanarProjectionTest {
     }
 
     @Test
-    void testProjectDoesNotModifyInput() throws TriangulatorException {
+    void project_whenCalled_doesNotModifyInput() throws TriangulatorException {
         final var vertices = List.of(p(0, 0, 0), p(1, 0, 0), p(0, 1, 0));
         final var projection = new PlanarProjection(vertices);
         projection.project(vertices);
@@ -120,7 +120,7 @@ class PlanarProjectionTest {
     }
 
     @Test
-    void testInvalidInput() {
+    void project_whenInvalidInput_throwsException() {
         // too few vertices
         final var two = List.of(p(0, 0, 0), p(1, 0, 0));
         assertThrows(TriangulatorException.class, () -> new PlanarProjection(two));
@@ -145,7 +145,7 @@ class PlanarProjectionTest {
     }
 
     @Test
-    void testFitPlane() throws TriangulatorException {
+    void fitPlane_whenValidPoints_returnsFittedPlane() throws TriangulatorException {
         // bow-tie order on the plane z = 1: zero Newell normal, but a well-defined fitted plane
         final var projection = PlanarProjection.fitPlane(List.of(p(0, 0, 1), p(1, 1, 1), p(1, 0, 1), p(0, 1, 1)));
         assertBasis(projection);
@@ -159,7 +159,7 @@ class PlanarProjectionTest {
     }
 
     @Test
-    void testFitPlaneInvalidInput() {
+    void fitPlane_whenInvalidInput_throwsException() {
         assertThrows(TriangulatorException.class, () -> PlanarProjection.fitPlane(List.of(p(0, 0, 0), p(1, 0, 0))));
         assertThrows(TriangulatorException.class,
                 () -> PlanarProjection.fitPlane(List.of(p(0, 0, 0), p(1, 1, 1), p(2, 2, 2))));

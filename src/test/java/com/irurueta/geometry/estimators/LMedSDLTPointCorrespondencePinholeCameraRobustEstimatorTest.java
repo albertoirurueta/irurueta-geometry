@@ -64,8 +64,32 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     private int estimateNextIteration;
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final PinholeCameraRobustEstimator estimator) {
+        estimateStart++;
+        checkLocked((LMedSDLTPointCorrespondencePinholeCameraRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final PinholeCameraRobustEstimator estimator) {
+        estimateEnd++;
+        checkLocked((LMedSDLTPointCorrespondencePinholeCameraRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(final PinholeCameraRobustEstimator estimator, final int iteration) {
+        estimateNextIteration++;
+        checkLocked((LMedSDLTPointCorrespondencePinholeCameraRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(final PinholeCameraRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        checkLocked((LMedSDLTPointCorrespondencePinholeCameraRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(1.0, LMedSDLTPointCorrespondencePinholeCameraRobustEstimator.DEFAULT_STOP_THRESHOLD,
                 0.0);
         assertEquals(0.0, LMedSDLTPointCorrespondencePinholeCameraRobustEstimator.MIN_STOP_THRESHOLD,
@@ -73,7 +97,7 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenValidAndInvalidArguments_initializesEstimatorOrThrows() {
         // test constructor without arguments
         var estimator = new LMedSDLTPointCorrespondencePinholeCameraRobustEstimator();
 
@@ -291,7 +315,7 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     }
 
     @Test
-    void testGetSetStopThreshold() throws LockedException {
+    void setStopThreshold_whenValidAndInvalid_getStopThresholdReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSDLTPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -309,7 +333,7 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValidAndInvalid_getConfidenceReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSDLTPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -328,7 +352,7 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValidAndInvalid_getMaxIterationsReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSDLTPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -346,7 +370,7 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     }
 
     @Test
-    void testIsSetResultRefined() throws LockedException {
+    void setResultRefined_whenToggled_isResultRefinedReturnsSameValue() throws LockedException {
         final var estimator = new LMedSDLTPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -360,7 +384,7 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     }
 
     @Test
-    void testIsSetCovarianceKept() throws LockedException {
+    void setCovarianceKept_whenToggled_isCovarianceKeptReturnsSameValue() throws LockedException {
         final var estimator = new LMedSDLTPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -374,7 +398,7 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     }
 
     @Test
-    void testIsSetFastRefinementUsed() throws LockedException {
+    void setFastRefinementUsed_whenToggled_isFastRefinementUsedReturnsSameValue() throws LockedException {
         final var estimator = new LMedSDLTPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -388,7 +412,7 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     }
 
     @Test
-    void testGetSetPointsAndIsReady() throws LockedException {
+    void setPoints_whenValidAndInvalid_updatesPointsAndReadinessOrThrows() throws LockedException {
         final var estimator = new LMedSDLTPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default values
@@ -421,7 +445,7 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     }
 
     @Test
-    void testGetSetListenerAndIsListenerAvailable() throws LockedException {
+    void setListener_whenSet_getListenerReturnsSameValueAndListenerAvailable() throws LockedException {
         final var estimator = new LMedSDLTPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -437,7 +461,7 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     }
 
     @Test
-    void testIsSetSuggestSkewnessValueEnabled() throws LockedException {
+    void setSuggestSkewnessValueEnabled_whenToggled_isSuggestSkewnessValueEnabledReturnsSameValue() throws LockedException {
         final var estimator = new LMedSDLTPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -453,7 +477,7 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     }
 
     @Test
-    void testGetSetSuggestedSkewnessValue() throws LockedException {
+    void setSuggestedSkewnessValue_whenValid_getSuggestedSkewnessValueReturnsSameValue() throws LockedException {
         final var estimator = new LMedSDLTPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -468,7 +492,7 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     }
 
     @Test
-    void testIsSetSuggestHorizontalFocalLengthEnabled() throws LockedException {
+    void setSuggestHorizontalFocalLengthEnabled_whenToggled_isSuggestHorizontalFocalLengthEnabledReturnsSameValue() throws LockedException {
         final var estimator = new LMedSDLTPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -485,7 +509,7 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     }
 
     @Test
-    void testGetSetSuggestedHorizontalFocalLengthValue() throws LockedException {
+    void setSuggestedHorizontalFocalLengthValue_whenValid_getSuggestedHorizontalFocalLengthValueReturnsSameValue() throws LockedException {
         final var estimator = new LMedSDLTPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -499,7 +523,7 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     }
 
     @Test
-    void testIsSetSuggestVerticalFocalLengthEnabled() throws LockedException {
+    void setSuggestVerticalFocalLengthEnabled_whenToggled_isSuggestVerticalFocalLengthEnabledReturnsSameValue() throws LockedException {
         final var estimator = new LMedSDLTPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -516,7 +540,7 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     }
 
     @Test
-    void testGetSetSuggestedVerticalFocalLengthValue() throws LockedException {
+    void setSuggestedVerticalFocalLengthValue_whenValid_getSuggestedVerticalFocalLengthValueReturnsSameValue() throws LockedException {
         final var estimator = new LMedSDLTPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -529,7 +553,7 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     }
 
     @Test
-    void testIsSetSuggestAspectRatioEnabled() throws LockedException {
+    void setSuggestAspectRatioEnabled_whenToggled_isSuggestAspectRatioEnabledReturnsSameValue() throws LockedException {
         final var estimator = new LMedSDLTPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -545,7 +569,7 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     }
 
     @Test
-    void testGetSetSuggestedAspectRatioValue() throws LockedException {
+    void setSuggestedAspectRatioValue_whenValid_getSuggestedAspectRatioValueReturnsSameValue() throws LockedException {
         final var estimator = new LMedSDLTPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -560,7 +584,7 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     }
 
     @Test
-    void testIsSetSuggestPrincipalPointEnabled() throws LockedException {
+    void setSuggestPrincipalPointEnabled_whenToggled_isSuggestPrincipalPointEnabledReturnsSameValue() throws LockedException {
         final var estimator = new LMedSDLTPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -577,7 +601,7 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     }
 
     @Test
-    void testGetSetSuggestedPrincipalPointValue() throws LockedException {
+    void setSuggestedPrincipalPointValue_whenValid_getSuggestedPrincipalPointValueReturnsSameValue() throws LockedException {
         final var estimator = new LMedSDLTPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -592,7 +616,7 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     }
 
     @Test
-    void testIsSetSuggestRotationEnabled() throws LockedException {
+    void setSuggestRotationEnabled_whenToggled_isSuggestRotationEnabledReturnsSameValue() throws LockedException {
         final var estimator = new LMedSDLTPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -608,7 +632,7 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     }
 
     @Test
-    void testGetSetSuggestedRotationValue() throws LockedException {
+    void setSuggestedRotationValue_whenValid_getSuggestedRotationValueReturnsSameValue() throws LockedException {
         final var estimator = new LMedSDLTPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -623,7 +647,7 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     }
 
     @Test
-    void testIsSetSuggestCenterEnabled() throws LockedException {
+    void setSuggestCenterEnabled_whenToggled_isSuggestCenterEnabledReturnsSameValue() throws LockedException {
         final var estimator = new LMedSDLTPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -640,7 +664,7 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     }
 
     @Test
-    void testGetSetSuggestedCenterValue() throws LockedException {
+    void setSuggestedCenterValue_whenValid_getSuggestedCenterValueReturnsSameValue() throws LockedException {
         final var estimator = new LMedSDLTPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -655,7 +679,7 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValidAndInvalid_getProgressDeltaReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSDLTPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -673,7 +697,7 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     }
 
     @Test
-    void testIsNormalizeSubsetPointCorrespondences() throws LockedException {
+    void setNormalizeSubsetPointCorrespondences_whenToggled_isNormalizeSubsetPointCorrespondencesReturnsSameValue() throws LockedException {
         final var estimator = new LMedSDLTPointCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -694,7 +718,7 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     }
 
     @Test
-    void testEstimateWithoutRefinement() throws IllegalArgumentException, LockedException, NotReadyException,
+    void estimate_whenResultNotRefined_returnsEstimatedPinholeCamera() throws IllegalArgumentException, LockedException, NotReadyException,
             RobustEstimatorException, CameraException, NotAvailableException {
         final var randomizer = new UniformRandomizer();
         final var horizontalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
@@ -850,7 +874,7 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     }
 
     @Test
-    void testEstimateWithRefinement() throws IllegalArgumentException, LockedException, NotReadyException,
+    void estimate_whenResultRefined_returnsEstimatedPinholeCamera() throws IllegalArgumentException, LockedException, NotReadyException,
             RobustEstimatorException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -1035,7 +1059,7 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     }
 
     @Test
-    void testEstimateWithFastRefinement() throws IllegalArgumentException, LockedException, NotReadyException,
+    void estimate_whenFastRefinementUsed_returnsEstimatedPinholeCamera() throws IllegalArgumentException, LockedException, NotReadyException,
             RobustEstimatorException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -1221,16 +1245,16 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     }
 
     @Test
-    void testEstimateSuggestedSkewness() throws IllegalArgumentException, LockedException, NotReadyException,
+    void estimate_whenSuggestedSkewness_returnsEstimatedPinholeCamera() throws IllegalArgumentException, LockedException, NotReadyException,
             CameraException, NotAvailableException {
-        int numValid = 0;
+        var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
             final var randomizer = new UniformRandomizer();
             final var horizontalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
             final var verticalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
             final var skewness = randomizer.nextDouble(MIN_SKEWNESS, MAX_SKEWNESS);
             final var horizontalPrincipalPoint = randomizer.nextDouble(MIN_PRINCIPAL_POINT, MAX_PRINCIPAL_POINT);
-            final double verticalPrincipalPoint = randomizer.nextDouble(MIN_PRINCIPAL_POINT, MAX_PRINCIPAL_POINT);
+            final var verticalPrincipalPoint = randomizer.nextDouble(MIN_PRINCIPAL_POINT, MAX_PRINCIPAL_POINT);
 
             final var intrinsic = new PinholeCameraIntrinsicParameters(horizontalFocalLength, verticalFocalLength,
                     horizontalPrincipalPoint, verticalPrincipalPoint, skewness);
@@ -1355,7 +1379,7 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     }
 
     @Test
-    void testEstimateSuggestedSkewnessWithRefinement() throws IllegalArgumentException, LockedException,
+    void estimate_whenSuggestedSkewnessAndResultRefined_returnsEstimatedPinholeCamera() throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -1500,7 +1524,7 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     }
 
     @Test
-    void testEstimateSuggestedSkewnessWithFastRefinement() throws IllegalArgumentException, LockedException,
+    void estimate_whenSuggestedSkewnessAndFastRefinementUsed_returnsEstimatedPinholeCamera() throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -1645,7 +1669,7 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     }
 
     @Test
-    void testEstimateSuggestedHorizontalFocalLengthEnabled() throws IllegalArgumentException, LockedException,
+    void estimate_whenSuggestedHorizontalFocalLengthEnabled_returnsEstimatedPinholeCamera() throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -1781,7 +1805,7 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     }
 
     @Test
-    void testEstimateSuggestedHorizontalFocalLengthWithRefinement() throws IllegalArgumentException, LockedException,
+    void estimate_whenSuggestedHorizontalFocalLengthAndResultRefined_returnsEstimatedPinholeCamera() throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -1927,7 +1951,7 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     }
 
     @Test
-    void testEstimateSuggestedHorizontalFocalLengthWithFastRefinement() throws IllegalArgumentException,
+    void estimate_whenSuggestedHorizontalFocalLengthAndFastRefinementUsed_returnsEstimatedPinholeCamera() throws IllegalArgumentException,
             LockedException, NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -2074,7 +2098,7 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     }
 
     @Test
-    void testEstimateSuggestedVerticalFocalLengthEnabled() throws IllegalArgumentException, LockedException,
+    void estimate_whenSuggestedVerticalFocalLengthEnabled_returnsEstimatedPinholeCamera() throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -2209,7 +2233,7 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     }
 
     @Test
-    void testEstimateSuggestedVerticalFocalLengthWithRefinement() throws IllegalArgumentException, LockedException,
+    void estimate_whenSuggestedVerticalFocalLengthAndResultRefined_returnsEstimatedPinholeCamera() throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -2357,7 +2381,7 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     }
 
     @Test
-    void testEstimateSuggestedVerticalFocalLengthWithFastRefinement() throws IllegalArgumentException, LockedException,
+    void estimate_whenSuggestedVerticalFocalLengthAndFastRefinementUsed_returnsEstimatedPinholeCamera() throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -2505,7 +2529,7 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     }
 
     @Test
-    void testEstimateSuggestedAspectRatioEnabled() throws IllegalArgumentException, LockedException, NotReadyException,
+    void estimate_whenSuggestedAspectRatioEnabled_returnsEstimatedPinholeCamera() throws IllegalArgumentException, LockedException, NotReadyException,
             CameraException, NotAvailableException {
         var numValid = 0;
         for (var t = 0; t < 5 * TIMES; t++) {
@@ -2642,7 +2666,7 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     }
 
     @Test
-    void testEstimateSuggestedAspectRatioWithRefinement() throws IllegalArgumentException, LockedException,
+    void estimate_whenSuggestedAspectRatioAndResultRefined_returnsEstimatedPinholeCamera() throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -2790,7 +2814,7 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     }
 
     @Test
-    void testEstimateSuggestedAspectRatioWithFastRefinement() throws IllegalArgumentException, LockedException,
+    void estimate_whenSuggestedAspectRatioAndFastRefinementUsed_returnsEstimatedPinholeCamera() throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -2939,7 +2963,7 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     }
 
     @Test
-    void testEstimateSuggestedPrincipalPointEnabled() throws IllegalArgumentException, LockedException,
+    void estimate_whenSuggestedPrincipalPointEnabled_returnsEstimatedPinholeCamera() throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -3078,7 +3102,7 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     }
 
     @Test
-    void testEstimateSuggestedPrincipalPointWithRefinement() throws IllegalArgumentException, LockedException,
+    void estimate_whenSuggestedPrincipalPointAndResultRefined_returnsEstimatedPinholeCamera() throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -3228,7 +3252,7 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     }
 
     @Test
-    void testEstimateSuggestedPrincipalPointWithFastRefinement() throws IllegalArgumentException, LockedException,
+    void estimate_whenSuggestedPrincipalPointAndFastRefinementUsed_returnsEstimatedPinholeCamera() throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -3379,7 +3403,7 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     }
 
     @Test
-    void testEstimateSuggestedRotationEnabled() throws IllegalArgumentException, LockedException, NotReadyException,
+    void estimate_whenSuggestedRotationEnabled_returnsEstimatedPinholeCamera() throws IllegalArgumentException, LockedException, NotReadyException,
             CameraException, NotAvailableException {
         var numValid = 0;
         for (var t = 0; t < 2 * TIMES; t++) {
@@ -3522,7 +3546,7 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     }
 
     @Test
-    void testEstimateSuggestedRotationWithRefinement() throws IllegalArgumentException, LockedException,
+    void estimate_whenSuggestedRotationAndResultRefined_returnsEstimatedPinholeCamera() throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -3676,7 +3700,7 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     }
 
     @Test
-    void testEstimateSuggestedRotationWithFastRefinement() throws IllegalArgumentException, LockedException,
+    void estimate_whenSuggestedRotationAndFastRefinementUsed_returnsEstimatedPinholeCamera() throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -3831,7 +3855,7 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     }
 
     @Test
-    void testEstimateSuggestedCenterEnabled() throws IllegalArgumentException, LockedException, NotReadyException,
+    void estimate_whenSuggestedCenterEnabled_returnsEstimatedPinholeCamera() throws IllegalArgumentException, LockedException, NotReadyException,
             CameraException, NotAvailableException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -3962,7 +3986,7 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     }
 
     @Test
-    void testEstimateSuggestedCenterWithRefinement() throws IllegalArgumentException, LockedException,
+    void estimate_whenSuggestedCenterAndResultRefined_returnsEstimatedPinholeCamera() throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -4105,7 +4129,7 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     }
 
     @Test
-    void testEstimateSuggestedCenterWithFastRefinement() throws IllegalArgumentException, LockedException,
+    void estimate_whenSuggestedCenterAndFastRefinementUsed_returnsEstimatedPinholeCamera() throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -4249,7 +4273,7 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     }
 
     @Test
-    void testEstimateZeroSkewnessZeroPrincipalPointAndEqualFocalLength() throws IllegalArgumentException,
+    void estimate_whenZeroSkewnessZeroPrincipalPointAndEqualFocalLength_returnsEstimatedPinholeCamera() throws IllegalArgumentException,
             LockedException, NotReadyException, CameraException, NotAvailableException {
         var numValid = 0;
         for (var t = 0; t < 2 * TIMES; t++) {
@@ -4399,7 +4423,7 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     }
 
     @Test
-    void testEstimateZeroSkewnessZeroPrincipalPointAndEqualFocalLengthWithRefinement() throws IllegalArgumentException,
+    void estimate_whenZeroSkewnessZeroPrincipalPointAndEqualFocalLengthAndResultRefined_returnsEstimatedPinholeCamera() throws IllegalArgumentException,
             LockedException, NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -4560,7 +4584,7 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
     }
 
     @Test
-    void testEstimateZeroSkewnessZeroPrincipalPointAndEqualFocalLengthWithFastRefinement()
+    void estimate_whenZeroSkewnessZeroPrincipalPointAndEqualFocalLengthAndFastRefinementUsed_returnsEstimatedPinholeCamera()
             throws IllegalArgumentException, LockedException, NotReadyException, CameraException,
             NotAvailableException {
         var numCovariances = 0;
@@ -4720,30 +4744,6 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
 
         assertTrue(numCovariances > 0);
         assertTrue(numValid > 0);
-    }
-
-    @Override
-    public void onEstimateStart(final PinholeCameraRobustEstimator estimator) {
-        estimateStart++;
-        checkLocked((LMedSDLTPointCorrespondencePinholeCameraRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final PinholeCameraRobustEstimator estimator) {
-        estimateEnd++;
-        checkLocked((LMedSDLTPointCorrespondencePinholeCameraRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(final PinholeCameraRobustEstimator estimator, final int iteration) {
-        estimateNextIteration++;
-        checkLocked((LMedSDLTPointCorrespondencePinholeCameraRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(final PinholeCameraRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        checkLocked((LMedSDLTPointCorrespondencePinholeCameraRobustEstimator) estimator);
     }
 
     private void reset() {

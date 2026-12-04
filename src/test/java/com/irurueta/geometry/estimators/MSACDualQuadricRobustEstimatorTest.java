@@ -33,32 +33,63 @@ import static org.junit.jupiter.api.Assertions.*;
 class MSACDualQuadricRobustEstimatorTest implements DualQuadricRobustEstimatorListener {
 
     private static final int MIN_PLANES = 500;
+
     private static final int MAX_PLANES = 1000;
 
     private static final double MIN_RANDOM_POINT_VALUE = -1.0;
+
     private static final double MAX_RANDOM_POINT_VALUE = 1.0;
 
     private static final double STD_ERROR = 1.0;
+
     private static final int PERCENTAGE_OUTLIER = 20;
 
     private static final double THRESHOLD = 1e-7;
+
     private static final double ABSOLUTE_ERROR = 1e-6;
 
     private static final int TIMES = 100;
 
     private int estimateStart;
+
     private int estimateEnd;
+
     private int estimateNextIteration;
+
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final DualQuadricRobustEstimator estimator) {
+        estimateStart++;
+        checkLocked((MSACDualQuadricRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final DualQuadricRobustEstimator estimator) {
+        estimateEnd++;
+        checkLocked((MSACDualQuadricRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(final DualQuadricRobustEstimator estimator, final int iteration) {
+        estimateNextIteration++;
+        checkLocked((MSACDualQuadricRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(final DualQuadricRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        checkLocked((MSACDualQuadricRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(1e-7, MSACDualQuadricRobustEstimator.DEFAULT_THRESHOLD, 0.0);
         assertEquals(0.0, MSACDualQuadricRobustEstimator.MIN_THRESHOLD, 0.0);
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenVariousArguments_createsEstimatorWithExpectedState() {
         // test constructor without arguments
         var estimator = new MSACDualQuadricRobustEstimator();
 
@@ -159,7 +190,7 @@ class MSACDualQuadricRobustEstimatorTest implements DualQuadricRobustEstimatorLi
     }
 
     @Test
-    void testGetSetThreshold() throws LockedException {
+    void setThreshold_whenValid_getThresholdReturnsSameValue() throws LockedException {
         final var estimator = new MSACDualQuadricRobustEstimator();
 
         // check default value
@@ -176,7 +207,7 @@ class MSACDualQuadricRobustEstimatorTest implements DualQuadricRobustEstimatorLi
     }
 
     @Test
-    void testGetSetListener() throws LockedException {
+    void setListener_whenValid_getListenerReturnsSameValue() throws LockedException {
         final var estimator = new MSACDualQuadricRobustEstimator();
 
         // check default value
@@ -192,7 +223,7 @@ class MSACDualQuadricRobustEstimatorTest implements DualQuadricRobustEstimatorLi
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValid_getProgressDeltaReturnsSameValue() throws LockedException {
         final var estimator = new MSACDualQuadricRobustEstimator();
 
         // check default value
@@ -210,7 +241,7 @@ class MSACDualQuadricRobustEstimatorTest implements DualQuadricRobustEstimatorLi
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValid_getConfidenceReturnsSameValue() throws LockedException {
         final var estimator = new MSACDualQuadricRobustEstimator();
 
         // check default value
@@ -228,7 +259,7 @@ class MSACDualQuadricRobustEstimatorTest implements DualQuadricRobustEstimatorLi
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValid_getMaxIterationsReturnsSameValue() throws LockedException {
         final var estimator = new MSACDualQuadricRobustEstimator();
 
         // check default value
@@ -245,7 +276,7 @@ class MSACDualQuadricRobustEstimatorTest implements DualQuadricRobustEstimatorLi
     }
 
     @Test
-    void testGetSetPlanes() throws LockedException {
+    void setPlanes_whenValid_getPlanesReturnsSameValue() throws LockedException {
         final var estimator = new MSACDualQuadricRobustEstimator();
 
         // check default value
@@ -274,7 +305,7 @@ class MSACDualQuadricRobustEstimatorTest implements DualQuadricRobustEstimatorLi
     }
 
     @Test
-    void testGetSetQualityScores() throws LockedException {
+    void setQualityScores_whenNotSupported_getQualityScoresReturnsNull() throws LockedException {
         final var estimator = new MSACDualQuadricRobustEstimator();
 
         assertNull(estimator.getQualityScores());
@@ -287,7 +318,8 @@ class MSACDualQuadricRobustEstimatorTest implements DualQuadricRobustEstimatorLi
     }
 
     @Test
-    void testEstimate() throws LockedException, NotReadyException, RobustEstimatorException,
+    void estimate_whenValidData_returnsExpectedEstimate()
+            throws LockedException, NotReadyException, RobustEstimatorException,
             DualQuadricNotAvailableException {
 
         final var randomizer = new UniformRandomizer();
@@ -379,30 +411,6 @@ class MSACDualQuadricRobustEstimatorTest implements DualQuadricRobustEstimatorLi
                 assertTrue(dualQuadric2.isLocus(p, ABSOLUTE_ERROR));
             }
         }
-    }
-
-    @Override
-    public void onEstimateStart(final DualQuadricRobustEstimator estimator) {
-        estimateStart++;
-        checkLocked((MSACDualQuadricRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final DualQuadricRobustEstimator estimator) {
-        estimateEnd++;
-        checkLocked((MSACDualQuadricRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(final DualQuadricRobustEstimator estimator, final int iteration) {
-        estimateNextIteration++;
-        checkLocked((MSACDualQuadricRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(final DualQuadricRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        checkLocked((MSACDualQuadricRobustEstimator) estimator);
     }
 
     private void reset() {

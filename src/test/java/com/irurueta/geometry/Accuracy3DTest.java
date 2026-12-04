@@ -37,7 +37,7 @@ class Accuracy3DTest {
     private static final int TIMES = 50;
 
     @Test
-    void testConstructor() throws AlgebraException, GeometryException {
+    void constructor_whenAllOverloads_setsExpectedValues() throws AlgebraException, GeometryException {
         for (var t = 0; t < TIMES; t++) {
             // empty constructor
             var accuracy = new Accuracy3D();
@@ -170,7 +170,7 @@ class Accuracy3DTest {
     }
 
     @Test
-    void testGetSetCovarianceMatrix() throws AlgebraException {
+    void setCovarianceMatrix_whenValid_getCovarianceMatrixReturnsSameValue() throws AlgebraException {
         final var accuracy = new Accuracy3D();
 
         // check default value
@@ -194,7 +194,7 @@ class Accuracy3DTest {
     }
 
     @Test
-    void testGetSetStandardDeviationFactor() {
+    void setStandardDeviationFactor_whenValid_getStandardDeviationFactorReturnsSameValue() {
         final var accuracy = new Accuracy3D();
 
         // check default value
@@ -215,7 +215,7 @@ class Accuracy3DTest {
     }
 
     @Test
-    void testGetSetConfidence() {
+    void setConfidence_whenValid_getConfidenceReturnsSameValue() {
         final var accuracy = new Accuracy3D();
 
         // check default value
@@ -239,7 +239,7 @@ class Accuracy3DTest {
     }
 
     @Test
-    void testFlattenTo2D() throws AlgebraException, GeometryException {
+    void flattenTo2D_whenValid_returnsExpectedAccuracy2D() throws AlgebraException, GeometryException {
         final var randomizer = new UniformRandomizer();
         final var semiAxesLengths = new double[Ellipsoid.DIMENSIONS];
         var previous = 0.0;
@@ -281,7 +281,7 @@ class Accuracy3DTest {
     }
 
     @Test
-    void testIntersectWithPlaneSphere() throws AlgebraException, GeometryException {
+    void intersectWithPlane_whenSphere_returnsExpectedAccuracy2D() throws AlgebraException, GeometryException {
         final var randomizer = new UniformRandomizer();
         final var radius = Math.abs(randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
         final var sqrSemiAxesLengths = new double[Ellipsoid.DIMENSIONS];
@@ -309,7 +309,7 @@ class Accuracy3DTest {
     }
 
     @Test
-    void testIntersectWithPlaneEllipsoid() throws AlgebraException, GeometryException {
+    void intersectWithPlane_whenEllipsoid_returnsExpectedAccuracy2D() throws AlgebraException, GeometryException {
         final var randomizer = new UniformRandomizer();
         final var semiAxesLengths = new double[Ellipsoid.DIMENSIONS];
         var previous = 0.0;
@@ -347,7 +347,7 @@ class Accuracy3DTest {
     }
 
     @Test
-    void testIntersectWithPlaneEllipsoidOnlyZAxisRotation() throws AlgebraException, GeometryException {
+    void intersectWithPlane_whenEllipsoidRotatedOnlyAroundZAxis_returnsExpectedAccuracy2D() throws AlgebraException, GeometryException {
         final var randomizer = new UniformRandomizer();
         final var semiAxesLengths = new double[Ellipsoid.DIMENSIONS];
         var previous = 0.0;
@@ -385,7 +385,7 @@ class Accuracy3DTest {
     }
 
     @Test
-    void testSerializeDeserialize() throws WrongSizeException, NonSymmetricPositiveDefiniteMatrixException, IOException,
+    void serialize_whenDeserialized_returnsEqualInstance() throws WrongSizeException, NonSymmetricPositiveDefiniteMatrixException, IOException,
             ClassNotFoundException {
         final var randomizer = new UniformRandomizer();
         final var semiAxesLengths = new double[Ellipsoid.DIMENSIONS];

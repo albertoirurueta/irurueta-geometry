@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 class TriangulatorExceptionTest {
 
     @Test
-    void testConstructor() {
+    void constructor_whenAllOverloads_createsException() {
         var ex = new TriangulatorException();
         assertNotNull(ex);
 

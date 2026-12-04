@@ -51,14 +51,38 @@ class LMedSDualConicRobustEstimatorTest implements DualConicRobustEstimatorListe
     private int estimateNextIteration;
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final DualConicRobustEstimator estimator) {
+        estimateStart++;
+        checkLocked((LMedSDualConicRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final DualConicRobustEstimator estimator) {
+        estimateEnd++;
+        checkLocked((LMedSDualConicRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(final DualConicRobustEstimator estimator, final int iteration) {
+        estimateNextIteration++;
+        checkLocked((LMedSDualConicRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(final DualConicRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        checkLocked((LMedSDualConicRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(1e-9, LMedSDualConicRobustEstimator.DEFAULT_STOP_THRESHOLD, 0.0);
         assertEquals(0.0, LMedSDualConicRobustEstimator.MIN_STOP_THRESHOLD, 0.0);
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenValidAndInvalidArguments_initializesEstimatorOrThrows() {
         // test constructor without arguments
         var estimator = new LMedSDualConicRobustEstimator();
 
@@ -159,7 +183,7 @@ class LMedSDualConicRobustEstimatorTest implements DualConicRobustEstimatorListe
     }
 
     @Test
-    void testGetSetStopThreshold() throws LockedException {
+    void setStopThreshold_whenValidAndInvalid_getStopThresholdReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSDualConicRobustEstimator();
 
         // check default value
@@ -176,7 +200,7 @@ class LMedSDualConicRobustEstimatorTest implements DualConicRobustEstimatorListe
     }
 
     @Test
-    void testGetSetListener() throws LockedException {
+    void setListener_whenSet_getListenerReturnsSameValue() throws LockedException {
         final var estimator = new LMedSDualConicRobustEstimator();
 
         // check default value
@@ -192,7 +216,7 @@ class LMedSDualConicRobustEstimatorTest implements DualConicRobustEstimatorListe
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValidAndInvalid_getProgressDeltaReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSDualConicRobustEstimator();
 
         // check default value
@@ -210,7 +234,7 @@ class LMedSDualConicRobustEstimatorTest implements DualConicRobustEstimatorListe
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValidAndInvalid_getConfidenceReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSDualConicRobustEstimator();
 
         // check default value
@@ -228,7 +252,7 @@ class LMedSDualConicRobustEstimatorTest implements DualConicRobustEstimatorListe
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValidAndInvalid_getMaxIterationsReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSDualConicRobustEstimator();
 
         // check default value
@@ -245,7 +269,7 @@ class LMedSDualConicRobustEstimatorTest implements DualConicRobustEstimatorListe
     }
 
     @Test
-    void testGetSetLines() throws LockedException {
+    void setLines_whenValidAndInvalid_getLinesReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSDualConicRobustEstimator();
 
         // check default value
@@ -274,7 +298,7 @@ class LMedSDualConicRobustEstimatorTest implements DualConicRobustEstimatorListe
     }
 
     @Test
-    void testGetSetQualityScores() throws LockedException {
+    void setQualityScores_whenValid_getQualityScoresReturnsSameValue() throws LockedException {
         final var estimator = new LMedSDualConicRobustEstimator();
 
         assertNull(estimator.getQualityScores());
@@ -287,7 +311,7 @@ class LMedSDualConicRobustEstimatorTest implements DualConicRobustEstimatorListe
     }
 
     @Test
-    void testEstimate() throws LockedException, NotReadyException, RobustEstimatorException,
+    void estimate_whenValidPoints_returnsEstimatedDualConic() throws LockedException, NotReadyException, RobustEstimatorException,
             DualConicNotAvailableException {
 
         final var randomizer = new UniformRandomizer();
@@ -364,30 +388,6 @@ class LMedSDualConicRobustEstimatorTest implements DualConicRobustEstimatorListe
                 assertTrue(dualConic2.isLocus(p, ABSOLUTE_ERROR));
             }
         }
-    }
-
-    @Override
-    public void onEstimateStart(final DualConicRobustEstimator estimator) {
-        estimateStart++;
-        checkLocked((LMedSDualConicRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final DualConicRobustEstimator estimator) {
-        estimateEnd++;
-        checkLocked((LMedSDualConicRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(final DualConicRobustEstimator estimator, final int iteration) {
-        estimateNextIteration++;
-        checkLocked((LMedSDualConicRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(final DualConicRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        checkLocked((LMedSDualConicRobustEstimator) estimator);
     }
 
     private void reset() {

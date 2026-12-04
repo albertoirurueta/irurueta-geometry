@@ -26,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class ConicRobustEstimatorTest {
 
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(5, ConicRobustEstimator.MINIMUM_SIZE);
         assertEquals(0.05f, ConicRobustEstimator.DEFAULT_PROGRESS_DELTA, 0.0f);
         assertEquals(0.0f, ConicRobustEstimator.MIN_PROGRESS_DELTA, 0.0f);
@@ -40,7 +40,7 @@ class ConicRobustEstimatorTest {
     }
 
     @Test
-    void testCreate() {
+    void create_whenAnyOverload_returnsExpectedEstimatorOrThrows() {
         // test with robust method
         var estimator = ConicRobustEstimator.create(RobustEstimatorMethod.RANSAC);
         assertInstanceOf(RANSACConicRobustEstimator.class, estimator);

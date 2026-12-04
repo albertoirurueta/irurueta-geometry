@@ -169,37 +169,6 @@ public class WeightedPointCorrespondencePinholeCameraEstimator extends PointCorr
     }
 
     /**
-     * Internal method to set list of corresponding points (it does not check
-     * if estimator is locked).
-     *
-     * @param points3D list of corresponding 3D points.
-     * @param points2D list of corresponding 2D points.
-     * @param weights  array containing a weight amount for each correspondence.
-     *                 The larger the value of a weight, the most significant the
-     *                 correspondence will be.
-     * @throws IllegalArgumentException if any of the lists or arrays are null.
-     * @throws WrongListSizesException  if provided lists of points don't have
-     *                                  the same size and enough points or if the length of the weights array
-     *                                  is not equal to the number of point correspondences.
-     */
-    private void internalSetListsAndWeights(
-            final List<Point3D> points3D, final List<Point2D> points2D, final double[] weights)
-            throws WrongListSizesException {
-
-        if (points3D == null || points2D == null || weights == null) {
-            throw new IllegalArgumentException();
-        }
-
-        if (!areValidListsAndWeights(points3D, points2D, weights)) {
-            throw new WrongListSizesException();
-        }
-
-        this.points3D = points3D;
-        this.points2D = points2D;
-        this.weights = weights;
-    }
-
-    /**
      * Sets list of corresponding points.
      *
      * @param points3D list of corresponding 3D points.
@@ -332,6 +301,16 @@ public class WeightedPointCorrespondencePinholeCameraEstimator extends PointCorr
     @Override
     public boolean isReady() {
         return areListsAvailable() && areWeightsAvailable();
+    }
+
+    /**
+     * Returns type of pinhole camera estimator.
+     *
+     * @return type of pinhole camera estimator.
+     */
+    @Override
+    public PinholeCameraEstimatorType getType() {
+        return PinholeCameraEstimatorType.WEIGHTED_POINT_PINHOLE_CAMERA_ESTIMATOR;
     }
 
     /**
@@ -530,12 +509,33 @@ public class WeightedPointCorrespondencePinholeCameraEstimator extends PointCorr
     }
 
     /**
-     * Returns type of pinhole camera estimator.
+     * Internal method to set list of corresponding points (it does not check
+     * if estimator is locked).
      *
-     * @return type of pinhole camera estimator.
+     * @param points3D list of corresponding 3D points.
+     * @param points2D list of corresponding 2D points.
+     * @param weights  array containing a weight amount for each correspondence.
+     *                 The larger the value of a weight, the most significant the
+     *                 correspondence will be.
+     * @throws IllegalArgumentException if any of the lists or arrays are null.
+     * @throws WrongListSizesException  if provided lists of points don't have
+     *                                  the same size and enough points or if the length of the weights array
+     *                                  is not equal to the number of point correspondences.
      */
-    @Override
-    public PinholeCameraEstimatorType getType() {
-        return PinholeCameraEstimatorType.WEIGHTED_POINT_PINHOLE_CAMERA_ESTIMATOR;
+    private void internalSetListsAndWeights(
+            final List<Point3D> points3D, final List<Point2D> points2D, final double[] weights)
+            throws WrongListSizesException {
+
+        if (points3D == null || points2D == null || weights == null) {
+            throw new IllegalArgumentException();
+        }
+
+        if (!areValidListsAndWeights(points3D, points2D, weights)) {
+            throw new WrongListSizesException();
+        }
+
+        this.points3D = points3D;
+        this.points2D = points2D;
+        this.weights = weights;
     }
 }

@@ -26,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class EuclideanTransformation2DRobustEstimatorTest {
 
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(3, EuclideanTransformation2DRobustEstimator.MINIMUM_SIZE);
         assertEquals(2, EuclideanTransformation2DRobustEstimator.WEAK_MINIMUM_SIZE);
         assertEquals(0.05f, EuclideanTransformation2DRobustEstimator.DEFAULT_PROGRESS_DELTA, 0.0f);
@@ -43,7 +43,7 @@ class EuclideanTransformation2DRobustEstimatorTest {
     }
 
     @Test
-    void testCreate() {
+    void create_whenMethodSpecified_returnsEstimatorOfMatchingMethod() {
         // create with method
         var estimator = EuclideanTransformation2DRobustEstimator.create(RobustEstimatorMethod.RANSAC);
         assertInstanceOf(RANSACEuclideanTransformation2DRobustEstimator.class, estimator);
@@ -856,7 +856,7 @@ class EuclideanTransformation2DRobustEstimatorTest {
     }
 
     @Test
-    void testCreate2() {
+    void create_whenMethodNotSpecified_returnsDefaultEstimator() {
         // create
         var estimator = EuclideanTransformation2DRobustEstimator.create();
         assertInstanceOf(PROMedSEuclideanTransformation2DRobustEstimator.class, estimator);

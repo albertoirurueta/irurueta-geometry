@@ -55,8 +55,32 @@ class PROSACSphereRobustEstimatorTest implements SphereRobustEstimatorListener {
     private int estimateNextIteration;
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final SphereRobustEstimator estimator) {
+        estimateStart++;
+        checkLocked((PROSACSphereRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final SphereRobustEstimator estimator) {
+        estimateEnd++;
+        checkLocked((PROSACSphereRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(final SphereRobustEstimator estimator, final int iteration) {
+        estimateNextIteration++;
+        checkLocked((PROSACSphereRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(final SphereRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        checkLocked((PROSACSphereRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(4, SphereRobustEstimator.MINIMUM_SIZE);
         assertEquals(0.05f, SphereRobustEstimator.DEFAULT_PROGRESS_DELTA, 0.0f);
         assertEquals(0.0f, SphereRobustEstimator.MIN_PROGRESS_DELTA, 0.0f);
@@ -72,7 +96,7 @@ class PROSACSphereRobustEstimatorTest implements SphereRobustEstimatorListener {
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenValidAndInvalidArguments_initializesStateOrThrowsIllegalArgumentException() {
         //test constructor without arguments
         var estimator = new PROSACSphereRobustEstimator();
 
@@ -256,7 +280,7 @@ class PROSACSphereRobustEstimatorTest implements SphereRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetThreshold() throws LockedException {
+    void setThreshold_whenValid_getThresholdReturnsSameValue() throws LockedException {
         final var estimator = new PROSACSphereRobustEstimator();
 
         // check default value
@@ -273,7 +297,7 @@ class PROSACSphereRobustEstimatorTest implements SphereRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetListener() throws LockedException {
+    void setListener_whenValid_getListenerReturnsSameListenerAndIsListenerAvailableReturnsTrue() throws LockedException {
         final var estimator = new PROSACSphereRobustEstimator();
 
         // check default value
@@ -289,7 +313,7 @@ class PROSACSphereRobustEstimatorTest implements SphereRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValid_getProgressDeltaReturnsSameValue() throws LockedException {
         final var estimator = new PROSACSphereRobustEstimator();
 
         // check default value
@@ -307,7 +331,7 @@ class PROSACSphereRobustEstimatorTest implements SphereRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValid_getConfidenceReturnsSameValue() throws LockedException {
         final var estimator = new PROSACSphereRobustEstimator();
 
         // check default value
@@ -325,7 +349,7 @@ class PROSACSphereRobustEstimatorTest implements SphereRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValid_getMaxIterationsReturnsSameValue() throws LockedException {
         final var estimator = new PROSACSphereRobustEstimator();
 
         // check default value
@@ -342,7 +366,7 @@ class PROSACSphereRobustEstimatorTest implements SphereRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetPoints() throws LockedException {
+    void setPoints_whenValid_getPointsReturnsSameValue() throws LockedException {
         final var estimator = new PROSACSphereRobustEstimator();
 
         // check default value
@@ -377,7 +401,7 @@ class PROSACSphereRobustEstimatorTest implements SphereRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetQualityScores() throws LockedException {
+    void setQualityScores_whenValid_getQualityScoresReturnsSameValue() throws LockedException {
         final var estimator = new PROSACSphereRobustEstimator();
 
         assertNull(estimator.getQualityScores());
@@ -394,7 +418,7 @@ class PROSACSphereRobustEstimatorTest implements SphereRobustEstimatorListener {
     }
 
     @Test
-    void testEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenInputHasOutliers_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
 
         final var randomizer = new UniformRandomizer();
 
@@ -499,30 +523,6 @@ class PROSACSphereRobustEstimatorTest implements SphereRobustEstimatorListener {
         }
 
         assertTrue(failedCount < TIMES / 2);
-    }
-
-    @Override
-    public void onEstimateStart(final SphereRobustEstimator estimator) {
-        estimateStart++;
-        checkLocked((PROSACSphereRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final SphereRobustEstimator estimator) {
-        estimateEnd++;
-        checkLocked((PROSACSphereRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(final SphereRobustEstimator estimator, final int iteration) {
-        estimateNextIteration++;
-        checkLocked((PROSACSphereRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(final SphereRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        checkLocked((PROSACSphereRobustEstimator) estimator);
     }
 
     private void reset() {

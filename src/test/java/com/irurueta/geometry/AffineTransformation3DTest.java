@@ -65,7 +65,7 @@ class AffineTransformation3DTest {
     private static final int TIMES = 100;
 
     @Test
-    void testConstructor() throws AlgebraException, RotationException {
+    void constructor_whenAllOverloads_setsExpectedValues() throws AlgebraException, RotationException {
         // Test empty constructor
         var transformation = new AffineTransformation3D();
 
@@ -438,7 +438,7 @@ class AffineTransformation3DTest {
     }
 
     @Test
-    void testGetSetA() throws WrongSizeException {
+    void setA_whenValid_getAReturnsSameValue() throws WrongSizeException {
         final var a = Matrix.createWithUniformRandomValues(AffineTransformation3D.INHOM_COORDS,
                 AffineTransformation3D.INHOM_COORDS, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
 
@@ -464,7 +464,7 @@ class AffineTransformation3DTest {
     }
 
     @Test
-    void testGetSetRotation() throws RotationException, AlgebraException {
+    void setRotation_whenValid_getRotationReturnsSameValue() throws RotationException, AlgebraException {
         final var transformation = new AffineTransformation3D();
 
         final var randomizer = new UniformRandomizer();
@@ -498,7 +498,7 @@ class AffineTransformation3DTest {
     }
 
     @Test
-    void testAddRotation() throws RotationException, AlgebraException {
+    void addRotation_whenValid_composesRotation() throws RotationException, AlgebraException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
             final var transformation = new AffineTransformation3D();
@@ -563,7 +563,7 @@ class AffineTransformation3DTest {
     }
 
     @Test
-    void testGetSetParameters() throws AlgebraException {
+    void setParameters_whenValid_getParametersReturnSameValues() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
         final var scaleX = randomizer.nextDouble(MIN_SCALE, MAX_SCALE);
         final var scaleY = randomizer.nextDouble(MIN_SCALE, MAX_SCALE);
@@ -618,7 +618,7 @@ class AffineTransformation3DTest {
     }
 
     @Test
-    void testGetSetTranslation() {
+    void setTranslation_whenValid_getTranslationReturnsSameValue() {
         final var transformation = new AffineTransformation3D();
 
         final var randomizer = new UniformRandomizer();
@@ -652,7 +652,7 @@ class AffineTransformation3DTest {
     }
 
     @Test
-    void testAddTranslation() {
+    void addTranslation_whenArray_addsToCurrentTranslation() {
         final var transformation = new AffineTransformation3D();
 
         final var randomizer = new UniformRandomizer();
@@ -700,7 +700,7 @@ class AffineTransformation3DTest {
     }
 
     @Test
-    void testGetSetTranslationX() {
+    void setTranslationX_whenValid_getTranslationXReturnsSameValue() {
         final var transformation = new AffineTransformation3D();
 
         final var randomizer = new UniformRandomizer();
@@ -717,7 +717,7 @@ class AffineTransformation3DTest {
     }
 
     @Test
-    void testGetSetTranslationY() {
+    void setTranslationY_whenValid_getTranslationYReturnsSameValue() {
         final var transformation = new AffineTransformation3D();
 
         final var randomizer = new UniformRandomizer();
@@ -734,7 +734,7 @@ class AffineTransformation3DTest {
     }
 
     @Test
-    void testGetSetTranslationZ() {
+    void setTranslationZ_whenValid_getTranslationZReturnsSameValue() {
         final var transformation = new AffineTransformation3D();
 
         final var randomizer = new UniformRandomizer();
@@ -751,7 +751,7 @@ class AffineTransformation3DTest {
     }
 
     @Test
-    void testSetTranslationCoordinates() {
+    void setTranslation_whenCoordinates_getTranslationReturnsSameValues() {
         final var transformation = new AffineTransformation3D();
 
         final var randomizer = new UniformRandomizer();
@@ -782,7 +782,7 @@ class AffineTransformation3DTest {
     }
 
     @Test
-    void testGetSetTranslationPoint() {
+    void setTranslation_whenPoint_getTranslationPointReturnsSameValue() {
         final var transformation = new AffineTransformation3D();
 
         final var randomizer = new UniformRandomizer();
@@ -822,7 +822,7 @@ class AffineTransformation3DTest {
     }
 
     @Test
-    void testAddTranslationX() {
+    void addTranslationX_whenValid_addsToCurrentTranslationX() {
         final var transformation = new AffineTransformation3D();
 
         final var randomizer = new UniformRandomizer();
@@ -846,7 +846,7 @@ class AffineTransformation3DTest {
     }
 
     @Test
-    void testAddTranslationY() {
+    void addTranslationY_whenValid_addsToCurrentTranslationY() {
         final var transformation = new AffineTransformation3D();
 
         final var randomizer = new UniformRandomizer();
@@ -870,7 +870,7 @@ class AffineTransformation3DTest {
     }
 
     @Test
-    void testAddTranslationZ() {
+    void addTranslationZ_whenValid_addsToCurrentTranslationZ() {
         final var transformation = new AffineTransformation3D();
 
         final var randomizer = new UniformRandomizer();
@@ -894,7 +894,7 @@ class AffineTransformation3DTest {
     }
 
     @Test
-    void testAddTranslationCoordinates() {
+    void addTranslation_whenCoordinates_addsToCurrentTranslation() {
         final var transformation = new AffineTransformation3D();
 
         final var randomizer = new UniformRandomizer();
@@ -923,7 +923,7 @@ class AffineTransformation3DTest {
     }
 
     @Test
-    void testAddTranslationPoint() {
+    void addTranslation_whenPoint_addsToCurrentTranslation() {
         final var transformation = new AffineTransformation3D();
 
         final var randomizer = new UniformRandomizer();
@@ -953,7 +953,7 @@ class AffineTransformation3DTest {
     }
 
     @Test
-    void testGetSetScale() throws AlgebraException {
+    void setScale_whenValid_getScaleReturnsSameValue() throws AlgebraException {
         final var transformation = new AffineTransformation3D();
 
         final var randomizer = new UniformRandomizer();
@@ -974,7 +974,7 @@ class AffineTransformation3DTest {
     }
 
     @Test
-    void testAsMatrix() throws WrongSizeException {
+    void asMatrix_whenValid_returnsExpectedMatrix() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var theta = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
         final var rotAxis = new double[Rotation3D.INHOM_COORDS];
@@ -1009,7 +1009,7 @@ class AffineTransformation3DTest {
         assertTrue(transMatrix2.equals(m, ABSOLUTE_ERROR));
 
         // test again by providing A matrix
-        Matrix a = Matrix.createWithUniformRandomValues(AffineTransformation3D.INHOM_COORDS,
+        var a = Matrix.createWithUniformRandomValues(AffineTransformation3D.INHOM_COORDS,
                 AffineTransformation3D.INHOM_COORDS, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var transformation2 = new AffineTransformation3D(a, translation);
 
@@ -1028,7 +1028,7 @@ class AffineTransformation3DTest {
     }
 
     @Test
-    void testTransformPoint() throws AlgebraException {
+    void transformPoint_whenValid_returnsTransformedPoint() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
         final var coords = new double[Point3D.POINT3D_INHOMOGENEOUS_COORDINATES_LENGTH];
         randomizer.fill(coords, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -1076,7 +1076,7 @@ class AffineTransformation3DTest {
     }
 
     @Test
-    void testTransformPoints() throws AlgebraException {
+    void transformPoints_whenValid_returnsExpectedResult() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
         final var size = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
 
@@ -1136,7 +1136,7 @@ class AffineTransformation3DTest {
     }
 
     @Test
-    void testTransformAndOverwritePoints() throws AlgebraException {
+    void transformAndOverwritePoints_whenValid_returnsExpectedResult() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
         final var size = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
 
@@ -1191,7 +1191,7 @@ class AffineTransformation3DTest {
     }
 
     @Test
-    void testTransformQuadric() throws NonSymmetricMatrixException, AlgebraException {
+    void transform_whenQuadric_returnsExpectedResult() throws NonSymmetricMatrixException, AlgebraException {
 
         final var randomizer = new UniformRandomizer();
 
@@ -1286,7 +1286,7 @@ class AffineTransformation3DTest {
     }
 
     @Test
-    void testTransformQuadricAndPoints() throws AlgebraException, GeometryException {
+    void transform_whenQuadricAndPoints_returnsExpectedResult() throws AlgebraException, GeometryException {
 
         // create Quadric from 9 points
         Quadric quadric = null;
@@ -1409,7 +1409,7 @@ class AffineTransformation3DTest {
     }
 
     @Test
-    void testTransformDualQuadric() throws NonSymmetricMatrixException, AlgebraException {
+    void transform_whenDualQuadric_returnsExpectedResult() throws NonSymmetricMatrixException, AlgebraException {
 
         final var randomizer = new UniformRandomizer();
 
@@ -1504,7 +1504,7 @@ class AffineTransformation3DTest {
     }
 
     @Test
-    void testTransformDualQuadricAndPlanes() throws AlgebraException, GeometryException {
+    void transform_whenDualQuadricAndPlanes_returnsExpectedResult() throws AlgebraException, GeometryException {
 
         // create dual quadric from 9 planes
         DualQuadric dualQuadric = null;
@@ -1637,7 +1637,7 @@ class AffineTransformation3DTest {
     }
 
     @Test
-    void testTransformPlane() throws AlgebraException {
+    void transformPlane_whenValid_returnsTransformedPlane() throws AlgebraException {
 
         final var randomizer = new UniformRandomizer();
         final var params = new double[Plane.PLANE_NUMBER_PARAMS];
@@ -1701,7 +1701,7 @@ class AffineTransformation3DTest {
     }
 
     @Test
-    void testTransformPlaneAndPoints() throws AlgebraException, GeometryException {
+    void transform_whenPlaneAndPoints_returnsExpectedResult() throws AlgebraException, GeometryException {
 
         // create plane from 3 points
         var m = Matrix.createWithUniformRandomValues(3, HOM_COORDS, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -1789,7 +1789,7 @@ class AffineTransformation3DTest {
     }
 
     @Test
-    void testTransformPlanes() throws AlgebraException {
+    void transformPlanes_whenValid_returnsExpectedResult() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
         final var size = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
 
@@ -1861,7 +1861,7 @@ class AffineTransformation3DTest {
     }
 
     @Test
-    void testTransformAndOverwritePlanes() throws AlgebraException {
+    void transformAndOverwritePlanes_whenValid_returnsExpectedResult() throws AlgebraException {
 
         final var randomizer = new UniformRandomizer();
         final var size = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
@@ -1924,7 +1924,7 @@ class AffineTransformation3DTest {
     }
 
     @Test
-    void testTransformLine() throws CoincidentPointsException, CoincidentPlanesException, AlgebraException {
+    void transform_whenLine_returnsExpectedResult() throws CoincidentPointsException, CoincidentPlanesException, AlgebraException {
 
         final var randomizer = new UniformRandomizer();
         final var coords = new double[Point3D.POINT3D_INHOMOGENEOUS_COORDINATES_LENGTH];
@@ -2007,7 +2007,7 @@ class AffineTransformation3DTest {
     }
 
     @Test
-    void testTransformLines() throws CoincidentPlanesException, CoincidentPointsException, AlgebraException {
+    void transformLines_whenValid_returnsExpectedResult() throws CoincidentPlanesException, CoincidentPointsException, AlgebraException {
 
         final var randomizer = new UniformRandomizer();
         final var size = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
@@ -2094,7 +2094,7 @@ class AffineTransformation3DTest {
     }
 
     @Test
-    void testTransformAndOverwriteLines() throws CoincidentPointsException, CoincidentPlanesException,
+    void transformAndOverwriteLines_whenValid_returnsExpectedResult() throws CoincidentPointsException, CoincidentPlanesException,
             AlgebraException {
 
         final var randomizer = new UniformRandomizer();
@@ -2167,7 +2167,7 @@ class AffineTransformation3DTest {
     }
 
     @Test
-    void testTransformPolygon() throws NotEnoughVerticesException, AlgebraException {
+    void transform_whenPolygon_returnsExpectedResult() throws NotEnoughVerticesException, AlgebraException {
 
         final var randomizer = new UniformRandomizer();
         final var size = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
@@ -2244,7 +2244,7 @@ class AffineTransformation3DTest {
     }
 
     @Test
-    void testTransformTriangle() throws AlgebraException {
+    void transform_whenTriangle_returnsExpectedResult() throws AlgebraException {
 
         final var randomizer = new UniformRandomizer();
         final var size = Triangle2D.NUM_VERTICES;
@@ -2321,7 +2321,7 @@ class AffineTransformation3DTest {
     }
 
     @Test
-    void testTransformCamera() throws AlgebraException {
+    void transform_whenCamera_returnsExpectedResult() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
 
         // generate random metric 3D point
@@ -2380,7 +2380,7 @@ class AffineTransformation3DTest {
     }
 
     @Test
-    void testTransformCameraAndPoints() throws AlgebraException, GeometryException {
+    void transform_whenCameraAndPoints_returnsExpectedResult() throws AlgebraException, GeometryException {
         final var randomizer = new UniformRandomizer();
 
         // create intrinsic parameters
@@ -2495,7 +2495,7 @@ class AffineTransformation3DTest {
     }
 
     @Test
-    void testInverse() throws AlgebraException {
+    void inverse_whenValid_returnsInverseTransformation() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
         final var theta = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
         final var rotAxis = new double[Rotation3D.INHOM_COORDS];
@@ -2557,7 +2557,7 @@ class AffineTransformation3DTest {
     }
 
     @Test
-    void testToProjective() {
+    void toProjective_whenValid_returnsEquivalentProjectiveTransformation() {
         final var randomizer = new UniformRandomizer();
         final var theta = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
         final var rotAxis = new double[Rotation3D.INHOM_COORDS];
@@ -2594,7 +2594,7 @@ class AffineTransformation3DTest {
     }
 
     @Test
-    void testCombine() throws AlgebraException {
+    void combine_whenValid_returnsComposedTransformation() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
         final var translation1 = new double[AffineTransformation3D.NUM_TRANSLATION_COORDS];
         randomizer.fill(translation1, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -2673,7 +2673,7 @@ class AffineTransformation3DTest {
     }
 
     @Test
-    void testSetTransformationFromPoints() throws WrongSizeException, DecomposerException, CoincidentPointsException {
+    void setTransformationFromPoints_whenValidPoints_setsExpectedTransformation() throws WrongSizeException, DecomposerException, CoincidentPointsException {
         Matrix a;
         do {
             // ensure A matrix is invertible
@@ -2934,7 +2934,7 @@ class AffineTransformation3DTest {
     }
 
     @Test
-    void testConstructorFromPoints() throws WrongSizeException, DecomposerException, CoincidentPointsException {
+    void constructor_whenBuiltFromPoints_setsExpectedTransformation() throws WrongSizeException, DecomposerException, CoincidentPointsException {
         Matrix a;
         do {
             // ensure A matrix is invertible
@@ -3192,7 +3192,7 @@ class AffineTransformation3DTest {
     }
 
     @Test
-    void testSetTransformationFromPlanes() throws CoincidentPlanesException, AlgebraException {
+    void setTransformationFromPlanes_whenValidPlanes_setsExpectedTransformation() throws CoincidentPlanesException, AlgebraException {
         Matrix a;
         do {
             // ensure A matrix is invertible
@@ -3476,7 +3476,7 @@ class AffineTransformation3DTest {
     }
 
     @Test
-    void testConstructorFromPlanes() throws CoincidentPlanesException, AlgebraException {
+    void constructor_whenBuiltFromPlanes_setsExpectedTransformation() throws CoincidentPlanesException, AlgebraException {
         Matrix a;
         do {
             // ensure A matrix is invertible
@@ -3757,7 +3757,7 @@ class AffineTransformation3DTest {
     }
 
     @Test
-    void testSetTransformationFromLines() throws CoincidentLinesException, AlgebraException, CoincidentPlanesException {
+    void setTransformationFromLines_whenValidLines_setsExpectedTransformation() throws CoincidentLinesException, AlgebraException, CoincidentPlanesException {
         for (var t = 0; t < 1; t++) {
             Matrix a;
             do {
@@ -4040,7 +4040,7 @@ class AffineTransformation3DTest {
     }
 
     @Test
-    void testConstructorFromLines() throws CoincidentLinesException, AlgebraException, CoincidentPlanesException {
+    void constructor_whenBuiltFromLines_setsExpectedTransformation() throws CoincidentLinesException, AlgebraException, CoincidentPlanesException {
         for (var t = 0; t < 1; t++) {
 
             Matrix a;
@@ -4321,7 +4321,7 @@ class AffineTransformation3DTest {
     }
 
     @Test
-    void testSerializeDeserialize() throws WrongSizeException, IOException, ClassNotFoundException {
+    void serialize_whenDeserialized_returnsEqualInstance() throws WrongSizeException, IOException, ClassNotFoundException {
         final var randomizer = new UniformRandomizer();
 
         final var a = Matrix.createWithUniformRandomValues(AffineTransformation3D.INHOM_COORDS,

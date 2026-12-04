@@ -38,7 +38,7 @@ class Rotation3DTest {
     private static final int TIMES = 10;
 
     @Test
-    void testConstants() {
+    void constants_whenChecked_haveExpectedValues() {
         assertEquals(1e-12, Rotation3D.DEFAULT_VALID_THRESHOLD, 0.0);
         assertEquals(0.0, Rotation3D.MIN_THRESHOLD, 0.0);
         assertEquals(3, Rotation3D.INHOM_COORDS);
@@ -48,7 +48,7 @@ class Rotation3DTest {
     }
 
     @Test
-    void testCreate() throws WrongSizeException, RotationException {
+    void create_whenAllOverloads_returnsExpectedRotation() throws WrongSizeException, RotationException {
         var rotation = Rotation3D.create();
         assertEquals(Rotation3D.DEFAULT_TYPE, rotation.getType());
         var m = rotation.asInhomogeneousMatrix();
@@ -168,7 +168,7 @@ class Rotation3DTest {
     }
 
     @Test
-    void testGetSetAxisAndRotation() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
+    void setAxisAndRotation_whenAxisArray_gettersReturnSameValues() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
             NotAvailableException, RotationException {
 
         final var randomizer = new UniformRandomizer();
@@ -252,7 +252,7 @@ class Rotation3DTest {
     }
 
     @Test
-    void testGetSetAxisAndRotation2() throws WrongSizeException, NotReadyException, LockedException,
+    void setAxisAndRotation_whenAxisCoordinates_gettersReturnSameValues() throws WrongSizeException, NotReadyException, LockedException,
             DecomposerException, NotAvailableException, RotationException {
 
         final var randomizer = new UniformRandomizer();
@@ -332,7 +332,7 @@ class Rotation3DTest {
     }
 
     @Test
-    void testEquals() throws RotationException {
+    void equals_whenComparingRotations_returnsExpectedResult() throws RotationException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
             final var randomizer = new UniformRandomizer();
@@ -407,7 +407,7 @@ class Rotation3DTest {
      * @throws RotationException never happens.
      */
     @Test
-    void testEqualsWhenIdentityWithDifferentAxes() throws RotationException {
+    void equals_whenIdentityWithDifferentAxes_returnsTrue() throws RotationException {
         final var identity1 = new AxisRotation3D(0.0, 0.0, 1.0, 0.0);
         final var identity2 = new AxisRotation3D(1.0, 0.0, 0.0, 0.0);
         final var identity3 = new MatrixRotation3D();
@@ -429,7 +429,7 @@ class Rotation3DTest {
     }
 
     @Test
-    void testFromRotation() throws AlgebraException, RotationException {
+    void fromRotation_whenValid_setsEquivalentRotation() throws AlgebraException, RotationException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
             final var randomizer = new UniformRandomizer();
@@ -499,7 +499,7 @@ class Rotation3DTest {
     }
 
     @Test
-    void testToMatrixRotation() throws AlgebraException {
+    void toMatrixRotation_whenValid_returnsEquivalentMatrixRotation() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
         final var theta = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
 

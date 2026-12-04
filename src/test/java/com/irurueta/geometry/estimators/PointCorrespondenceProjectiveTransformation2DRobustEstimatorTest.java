@@ -26,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class PointCorrespondenceProjectiveTransformation2DRobustEstimatorTest {
 
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(4, ProjectiveTransformation2DRobustEstimator.MINIMUM_SIZE);
         assertEquals(0.05f, ProjectiveTransformation2DRobustEstimator.DEFAULT_PROGRESS_DELTA, 0.0f);
         assertEquals(0.0f, ProjectiveTransformation2DRobustEstimator.MIN_PROGRESS_DELTA, 0.0f);
@@ -43,7 +43,7 @@ class PointCorrespondenceProjectiveTransformation2DRobustEstimatorTest {
     }
 
     @Test
-    void testCreate() {
+    void create_whenVariousArguments_returnsExpectedEstimatorOrThrowsIllegalArgumentException() {
         // create with robust estimator method
         var estimator = PointCorrespondenceProjectiveTransformation2DRobustEstimator.create(
                 RobustEstimatorMethod.RANSAC);

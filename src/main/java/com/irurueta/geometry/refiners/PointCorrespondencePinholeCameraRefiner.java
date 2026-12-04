@@ -106,6 +106,30 @@ public abstract class PointCorrespondencePinholeCameraRefiner extends PinholeCam
     }
 
     /**
+     * Computes total residual to be used during Levenberg/Marquardt covariance
+     * estimation.
+     *
+     * @param pinholeCamera camera to estimate covariance for.
+     * @param point3D       3D point to be projected with provided pinhole camera.
+     * @param point2D       2D point to be compared with projected point.
+     * @param params        camera parameters. In the following order:
+     *                      skewness, horizontal focal length, vertical focal length,
+     *                      horizontal principal point, vertical principal point, quaternion A,
+     *                      quaternion B, quaternion C, quaternion D, center x, center y, center z.
+     * @param weight        weight for suggestion residual.
+     * @return total residual.
+     */
+    protected double residualLevenbergMarquardt(
+            final PinholeCamera pinholeCamera, final Point3D point3D, final Point2D point2D, final double[] params,
+            final double weight) {
+        var residual = singleProjectionResidual(pinholeCamera, point3D, point2D);
+        if (hasSuggestions()) {
+            residual += suggestionResidual(params, weight);
+        }
+        return residual;
+    }
+
+    /**
      * Computes total point projection residual for provided camera.
      * This method computes the sum of the squared residuals for all inlier
      * projected points.
@@ -136,30 +160,6 @@ public abstract class PointCorrespondencePinholeCameraRefiner extends PinholeCam
             }
         }
 
-        return residual;
-    }
-
-    /**
-     * Computes total residual to be used during Levenberg/Marquardt covariance
-     * estimation.
-     *
-     * @param pinholeCamera camera to estimate covariance for.
-     * @param point3D       3D point to be projected with provided pinhole camera.
-     * @param point2D       2D point to be compared with projected point.
-     * @param params        camera parameters. In the following order:
-     *                      skewness, horizontal focal length, vertical focal length,
-     *                      horizontal principal point, vertical principal point, quaternion A,
-     *                      quaternion B, quaternion C, quaternion D, center x, center y, center z.
-     * @param weight        weight for suggestion residual.
-     * @return total residual.
-     */
-    protected double residualLevenbergMarquardt(
-            final PinholeCamera pinholeCamera, final Point3D point3D, final Point2D point2D, final double[] params,
-            final double weight) {
-        var residual = singleProjectionResidual(pinholeCamera, point3D, point2D);
-        if (hasSuggestions()) {
-            residual += suggestionResidual(params, weight);
-        }
         return residual;
     }
 

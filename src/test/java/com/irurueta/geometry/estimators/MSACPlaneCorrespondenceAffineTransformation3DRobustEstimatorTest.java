@@ -32,11 +32,13 @@ class MSACPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
         implements AffineTransformation3DRobustEstimatorListener {
 
     private static final double MIN_RANDOM_VALUE = -1000.0;
+
     private static final double MAX_RANDOM_VALUE = 1000.0;
 
     private static final double ABSOLUTE_ERROR = 1e-6;
 
     private static final int MIN_LINES = 500;
+
     private static final int MAX_LINES = 1000;
 
     private static final double THRESHOLD = 1e-6;
@@ -46,12 +48,39 @@ class MSACPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     private static final int PERCENTAGE_OUTLIER = 20;
 
     private int estimateStart;
+
     private int estimateEnd;
+
     private int estimateNextIteration;
+
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final AffineTransformation3DRobustEstimator estimator) {
+        estimateStart++;
+        checkLocked((MSACPlaneCorrespondenceAffineTransformation3DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final AffineTransformation3DRobustEstimator estimator) {
+        estimateEnd++;
+        checkLocked((MSACPlaneCorrespondenceAffineTransformation3DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(final AffineTransformation3DRobustEstimator estimator, final int iteration) {
+        estimateNextIteration++;
+        checkLocked((MSACPlaneCorrespondenceAffineTransformation3DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(final AffineTransformation3DRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        checkLocked((MSACPlaneCorrespondenceAffineTransformation3DRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(1e-6, MSACPlaneCorrespondenceAffineTransformation3DRobustEstimator.DEFAULT_THRESHOLD,
                 0.0);
         assertEquals(0.0, MSACPlaneCorrespondenceAffineTransformation3DRobustEstimator.MIN_THRESHOLD,
@@ -59,7 +88,7 @@ class MSACPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenVariousArguments_createsEstimatorWithExpectedState() {
         // test constructor without arguments
         var estimator = new MSACPlaneCorrespondenceAffineTransformation3DRobustEstimator();
 
@@ -182,7 +211,7 @@ class MSACPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetThreshold() throws LockedException {
+    void setThreshold_whenValid_getThresholdReturnsSameValue() throws LockedException {
         final var estimator = new MSACPlaneCorrespondenceAffineTransformation3DRobustEstimator();
 
         // check default value
@@ -200,7 +229,7 @@ class MSACPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValid_getConfidenceReturnsSameValue() throws LockedException {
         final var estimator = new MSACPlaneCorrespondenceAffineTransformation3DRobustEstimator();
 
         // check default value
@@ -219,7 +248,7 @@ class MSACPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValid_getMaxIterationsReturnsSameValue() throws LockedException {
         final var estimator = new MSACPlaneCorrespondenceAffineTransformation3DRobustEstimator();
 
         // check default value
@@ -237,7 +266,7 @@ class MSACPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetPlanesAndIsReady() throws LockedException {
+    void setPlanes_whenValid_getPlanesReturnsSameValueAndEstimatorIsReady() throws LockedException {
         final var estimator = new MSACPlaneCorrespondenceAffineTransformation3DRobustEstimator();
 
         // check default values
@@ -269,7 +298,7 @@ class MSACPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetListenerAndIsListenerAvailable() throws LockedException {
+    void setListener_whenValid_getListenerReturnsSameValueAndListenerIsAvailable() throws LockedException {
         final var estimator = new MSACPlaneCorrespondenceAffineTransformation3DRobustEstimator();
 
         // check default value
@@ -285,7 +314,7 @@ class MSACPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValid_getProgressDeltaReturnsSameValue() throws LockedException {
         final var estimator = new MSACPlaneCorrespondenceAffineTransformation3DRobustEstimator();
 
         // check default value
@@ -304,7 +333,7 @@ class MSACPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testIsSetResultRefined() throws LockedException {
+    void setResultRefined_whenValid_isResultRefinedReturnsSameValue() throws LockedException {
         final var estimator = new MSACPlaneCorrespondenceAffineTransformation3DRobustEstimator();
 
         assertTrue(estimator.isResultRefined());
@@ -317,7 +346,7 @@ class MSACPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testIsSetCovarianceKept() throws LockedException {
+    void setCovarianceKept_whenValid_isCovarianceKeptReturnsSameValue() throws LockedException {
         final var estimator = new MSACPlaneCorrespondenceAffineTransformation3DRobustEstimator();
 
         assertFalse(estimator.isCovarianceKept());
@@ -330,7 +359,8 @@ class MSACPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testEstimateWithoutRefinement() throws LockedException, NotReadyException, RobustEstimatorException,
+    void estimate_whenValidDataWithoutRefinement_returnsExpectedEstimate()
+            throws LockedException, NotReadyException, RobustEstimatorException,
             AlgebraException {
         // create an affine transformation
         Matrix a;
@@ -419,7 +449,8 @@ class MSACPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testEstimateWithRefinement() throws LockedException, NotReadyException, RobustEstimatorException,
+    void estimate_whenValidDataWithRefinement_returnsExpectedEstimate()
+            throws LockedException, NotReadyException, RobustEstimatorException,
             AlgebraException {
         // create an affine transformation
         Matrix a;
@@ -520,30 +551,6 @@ class MSACPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
                     ABSOLUTE_ERROR);
             assertTrue(p1.equals(p2, ABSOLUTE_ERROR));
         }
-    }
-
-    @Override
-    public void onEstimateStart(final AffineTransformation3DRobustEstimator estimator) {
-        estimateStart++;
-        checkLocked((MSACPlaneCorrespondenceAffineTransformation3DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final AffineTransformation3DRobustEstimator estimator) {
-        estimateEnd++;
-        checkLocked((MSACPlaneCorrespondenceAffineTransformation3DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(final AffineTransformation3DRobustEstimator estimator, final int iteration) {
-        estimateNextIteration++;
-        checkLocked((MSACPlaneCorrespondenceAffineTransformation3DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(final AffineTransformation3DRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        checkLocked((MSACPlaneCorrespondenceAffineTransformation3DRobustEstimator) estimator);
     }
 
     private void reset() {

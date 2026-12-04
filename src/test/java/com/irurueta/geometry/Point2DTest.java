@@ -34,7 +34,7 @@ class Point2DTest {
     private static final double ABSOLUTE_ERROR = 1e-6;
 
     @Test
-    void testConstants() {
+    void constants_whenChecked_haveExpectedValues() {
         assertEquals(1e-10, Point2D.DEFAULT_COMPARISON_THRESHOLD, 0.0);
         assertEquals(0.0, Point2D.MIN_THRESHOLD, 0.0);
         assertEquals(3, Point2D.POINT2D_HOMOGENEOUS_COORDINATES_LENGTH);
@@ -43,7 +43,7 @@ class Point2DTest {
     }
 
     @Test
-    void testCreate() {
+    void create_whenAllOverloads_returnsExpectedPoint() {
         var point = Point2D.create(CoordinatesType.HOMOGENEOUS_COORDINATES);
         assertEquals(CoordinatesType.HOMOGENEOUS_COORDINATES, point.getType());
         assertEquals(2, point.getDimensions());
@@ -88,7 +88,7 @@ class Point2DTest {
     }
 
     @Test
-    void testGetSetInhomX() {
+    void setInhomX_whenValid_getInhomXReturnsSameValue() {
         // check default values for homogeneous coordinates
         var point = Point2D.create(CoordinatesType.HOMOGENEOUS_COORDINATES);
         assertEquals(CoordinatesType.HOMOGENEOUS_COORDINATES, point.getType());
@@ -121,7 +121,7 @@ class Point2DTest {
     }
 
     @Test
-    void testGetSetInhomY() {
+    void setInhomY_whenValid_getInhomYReturnsSameValue() {
         // check default values for homogeneous coordinates
         var point = Point2D.create(CoordinatesType.HOMOGENEOUS_COORDINATES);
         assertEquals(CoordinatesType.HOMOGENEOUS_COORDINATES, point.getType());
@@ -154,7 +154,7 @@ class Point2DTest {
     }
 
     @Test
-    void testGetSetInhomogeneousCoordinate() {
+    void setInhomogeneousCoordinate_whenValid_getInhomogeneousCoordinateReturnsSameValue() {
         // check default values
         var point = Point2D.create();
         assertEquals(0.0, point.getInhomX(), 0.0);
@@ -187,7 +187,7 @@ class Point2DTest {
     }
 
     @Test
-    void testDistanceTo() {
+    void distanceTo_whenValid_returnsExpectedDistance() {
         final var randomizer = new UniformRandomizer();
         final var point1 = Point2D.create();
         final var point2 = Point2D.create();
@@ -213,7 +213,7 @@ class Point2DTest {
     }
 
     @Test
-    void testSqrDistanceTo() {
+    void sqrDistanceTo_whenValid_returnsExpectedDistance() {
         final var randomizer = new UniformRandomizer();
         final var point1 = Point2D.create();
         final var point2 = Point2D.create();
@@ -239,7 +239,7 @@ class Point2DTest {
     }
 
     @Test
-    void testDotProduct() {
+    void dotProduct_whenValid_returnsExpectedResult() {
         final var randomizer = new UniformRandomizer();
         final var point1 = Point2D.create();
         final var point2 = Point2D.create();
@@ -267,7 +267,7 @@ class Point2DTest {
     }
 
     @Test
-    void testIsBetween() {
+    void isBetween_whenPointsBetweenAndNot_returnsExpectedResult() {
         final var randomizer = new UniformRandomizer();
         final var valueBetween = randomizer.nextDouble(0.2, 0.8);
         final var valueOutside = 1.0 + valueBetween;
@@ -312,7 +312,7 @@ class Point2DTest {
     }
 
     @Test
-    void testSerializeDeserialize() throws IOException, ClassNotFoundException {
+    void serialize_whenDeserialized_returnsEqualInstance() throws IOException, ClassNotFoundException {
         final var randomizer = new UniformRandomizer();
         final var inhomX = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var inhomY = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);

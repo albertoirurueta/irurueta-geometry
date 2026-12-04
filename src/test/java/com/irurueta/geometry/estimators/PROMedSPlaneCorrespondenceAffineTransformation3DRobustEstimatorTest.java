@@ -34,11 +34,13 @@ class PROMedSPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
         implements AffineTransformation3DRobustEstimatorListener {
 
     private static final double MIN_RANDOM_VALUE = -1000.0;
+
     private static final double MAX_RANDOM_VALUE = 1000.0;
 
     private static final double ABSOLUTE_ERROR = 1e-6;
 
     private static final int MIN_LINES = 500;
+
     private static final int MAX_LINES = 1000;
 
     private static final double THRESHOLD = 1e-6;
@@ -46,6 +48,7 @@ class PROMedSPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     private static final double STD_ERROR = 100.0;
 
     private static final double MIN_SCORE_ERROR = -0.3;
+
     private static final double MAX_SCORE_ERROR = 0.3;
 
     private static final int PERCENTAGE_OUTLIER = 20;
@@ -53,12 +56,39 @@ class PROMedSPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     private static final int TIMES = 100;
 
     private int estimateStart;
+
     private int estimateEnd;
+
     private int estimateNextIteration;
+
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final AffineTransformation3DRobustEstimator estimator) {
+        estimateStart++;
+        testLocked((PROMedSPlaneCorrespondenceAffineTransformation3DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final AffineTransformation3DRobustEstimator estimator) {
+        estimateEnd++;
+        testLocked((PROMedSPlaneCorrespondenceAffineTransformation3DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(final AffineTransformation3DRobustEstimator estimator, final int iteration) {
+        estimateNextIteration++;
+        testLocked((PROMedSPlaneCorrespondenceAffineTransformation3DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(final AffineTransformation3DRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        testLocked((PROMedSPlaneCorrespondenceAffineTransformation3DRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(4, AffineTransformation3DRobustEstimator.MINIMUM_SIZE);
         assertEquals(0.05f, AffineTransformation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, 0.0f);
         assertEquals(0.0f, AffineTransformation3DRobustEstimator.MIN_PROGRESS_DELTA, 0.0f);
@@ -79,7 +109,7 @@ class PROMedSPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenVariousArguments_createsEstimatorWithExpectedState() {
         // test constructor without arguments
         var estimator = new PROMedSPlaneCorrespondenceAffineTransformation3DRobustEstimator();
 
@@ -343,7 +373,7 @@ class PROMedSPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetStopThreshold() throws LockedException {
+    void setStopThreshold_whenValid_getStopThresholdReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSPlaneCorrespondenceAffineTransformation3DRobustEstimator();
 
         // check default value
@@ -361,7 +391,7 @@ class PROMedSPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetQualityScores() throws LockedException {
+    void setQualityScores_whenValid_getQualityScoresReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSPlaneCorrespondenceAffineTransformation3DRobustEstimator();
 
         // check default value
@@ -380,7 +410,7 @@ class PROMedSPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValid_getConfidenceReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSPlaneCorrespondenceAffineTransformation3DRobustEstimator();
 
         // check default value
@@ -399,7 +429,7 @@ class PROMedSPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValid_getMaxIterationsReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSPlaneCorrespondenceAffineTransformation3DRobustEstimator();
 
         // check default value
@@ -417,7 +447,8 @@ class PROMedSPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetLinesAndIsReady() throws LockedException {
+    void setPlanes_whenValid_getPlanesReturnsSameValueAndEstimatorIsReadyOnlyWithQualityScores()
+            throws LockedException {
         final var estimator = new PROMedSPlaneCorrespondenceAffineTransformation3DRobustEstimator();
 
         // check default values
@@ -455,7 +486,7 @@ class PROMedSPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetListenerAndIsListenerAvailable() throws LockedException {
+    void setListener_whenValid_getListenerReturnsSameValueAndListenerIsAvailable() throws LockedException {
         final var estimator = new PROMedSPlaneCorrespondenceAffineTransformation3DRobustEstimator();
 
         // check default value
@@ -471,7 +502,7 @@ class PROMedSPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValid_getProgressDeltaReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSPlaneCorrespondenceAffineTransformation3DRobustEstimator();
 
         // check default value
@@ -490,7 +521,7 @@ class PROMedSPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testIsSetResultRefined() throws LockedException {
+    void setResultRefined_whenValid_isResultRefinedReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSPlaneCorrespondenceAffineTransformation3DRobustEstimator();
 
         assertTrue(estimator.isResultRefined());
@@ -503,7 +534,7 @@ class PROMedSPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testIsSetCovarianceKept() throws LockedException {
+    void setCovarianceKept_whenValid_isCovarianceKeptReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSPlaneCorrespondenceAffineTransformation3DRobustEstimator();
 
         assertFalse(estimator.isCovarianceKept());
@@ -516,7 +547,8 @@ class PROMedSPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testEstimateWithoutRefinement() throws LockedException, NotReadyException, RobustEstimatorException,
+    void estimate_whenValidDataWithoutRefinement_returnsExpectedEstimate()
+            throws LockedException, NotReadyException, RobustEstimatorException,
             AlgebraException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -638,30 +670,6 @@ class PROMedSPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
 
     private void reset() {
         estimateStart = estimateEnd = estimateNextIteration = estimateProgressChange = 0;
-    }
-
-    @Override
-    public void onEstimateStart(final AffineTransformation3DRobustEstimator estimator) {
-        estimateStart++;
-        testLocked((PROMedSPlaneCorrespondenceAffineTransformation3DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final AffineTransformation3DRobustEstimator estimator) {
-        estimateEnd++;
-        testLocked((PROMedSPlaneCorrespondenceAffineTransformation3DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(final AffineTransformation3DRobustEstimator estimator, final int iteration) {
-        estimateNextIteration++;
-        testLocked((PROMedSPlaneCorrespondenceAffineTransformation3DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(final AffineTransformation3DRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        testLocked((PROMedSPlaneCorrespondenceAffineTransformation3DRobustEstimator) estimator);
     }
 
     private static void testLocked(final PROMedSPlaneCorrespondenceAffineTransformation3DRobustEstimator estimator) {

@@ -28,13 +28,13 @@ class ConstrainedDelaunayTriangulator2DTest {
     private static final double ABSOLUTE_ERROR = 1e-9;
 
     @Test
-    void testGetMethod() {
+    void getMethod_whenCreated_returnsExpectedMethod() {
         assertEquals(TriangulatorMethod.CONSTRAINED_DELAUNAY_TRIANGULATOR,
                 new ConstrainedDelaunayTriangulator2D().getMethod());
     }
 
     @Test
-    void testConcavePolygons() throws TriangulatorException {
+    void triangulate_whenConcavePolygons_coversPolygon() throws TriangulatorException {
         final var triangulator = new ConstrainedDelaunayTriangulator2D();
         for (final var polygon : List.of(lShape(), uShape(), star())) {
             final var indices = new ArrayList<int[]>();
@@ -44,7 +44,7 @@ class ConstrainedDelaunayTriangulator2DTest {
     }
 
     @Test
-    void testClockwisePolygon() throws TriangulatorException {
+    void triangulate_whenClockwisePolygon_returnsCounterClockwiseTriangles() throws TriangulatorException {
         final var polygon = new ArrayList<>(uShape());
         java.util.Collections.reverse(polygon);
         final var indices = new ArrayList<int[]>();
@@ -53,7 +53,7 @@ class ConstrainedDelaunayTriangulator2DTest {
     }
 
     @Test
-    void testPolygonOverload() throws NotEnoughVerticesException, TriangulatorException {
+    void triangulate_whenPolygonOverload_returnsSameTrianglesAsListOverload() throws NotEnoughVerticesException, TriangulatorException {
         final var triangles = new ConstrainedDelaunayTriangulator2D().triangulate(new Polygon2D(lShape()));
         assertEquals(4, triangles.size());
         assertEquals(3.0, triangles.stream().mapToDouble(Triangle2D::signedArea).sum(), ABSOLUTE_ERROR);
@@ -61,7 +61,7 @@ class ConstrainedDelaunayTriangulator2DTest {
     }
 
     @Test
-    void testConvexPolygonIsDelaunay() throws TriangulatorException {
+    void triangulate_whenConvexPolygon_returnsDelaunayTriangulation() throws TriangulatorException {
         final var polygon = new ArrayList<Point2D>();
         for (var i = 0; i < 12; i++) {
             final var angle = 2.0 * Math.PI * i / 12.0;
@@ -96,7 +96,7 @@ class ConstrainedDelaunayTriangulator2DTest {
     }
 
     @Test
-    void testQualityNotWorseThanEarClipping() throws TriangulatorException {
+    void triangulate_whenCompared_isNotWorseThanEarClipping() throws TriangulatorException {
         for (final var polygon : List.of(lShape(), uShape(), star())) {
             final var ears = new VanGoghTriangulator2D().triangulate(polygon);
             final var triangles = new ConstrainedDelaunayTriangulator2D().triangulate(polygon);
@@ -105,7 +105,7 @@ class ConstrainedDelaunayTriangulator2DTest {
     }
 
     @Test
-    void testFlipOccurs() throws TriangulatorException {
+    void triangulate_whenNonDelaunayEdge_flipsEdge() throws TriangulatorException {
         // convex pentagon with a long skinny ear clipping result
         final var polygon = List.of(pt(0, 0), pt(4, 0), pt(4, 1), pt(2, 1.2), pt(0, 1));
         final var indices = new ArrayList<int[]>();
@@ -116,7 +116,7 @@ class ConstrainedDelaunayTriangulator2DTest {
     }
 
     @Test
-    void testIndicesOverloadClearsList() throws TriangulatorException {
+    void triangulate_whenIndicesOverload_clearsList() throws TriangulatorException {
         final var indices = new ArrayList<int[]>();
         indices.add(new int[]{9, 9, 9});
         final var triangles = new ConstrainedDelaunayTriangulator2D().triangulate(lShape(), indices);
@@ -130,7 +130,7 @@ class ConstrainedDelaunayTriangulator2DTest {
     }
 
     @Test
-    void testInvalidInput() {
+    void triangulate_whenInvalidInput_throwsException() {
         final var triangulator = new ConstrainedDelaunayTriangulator2D();
         final var two = List.of(pt(0, 0), pt(1, 0));
         assertThrows(TriangulatorException.class, () -> triangulator.triangulate(two));
@@ -139,7 +139,7 @@ class ConstrainedDelaunayTriangulator2DTest {
     }
 
     @Test
-    void testNonFiniteAndInfiniteVerticesThrow() {
+    void triangulate_whenNonFiniteVertices_throwsException() {
         final var triangulator = new ConstrainedDelaunayTriangulator2D();
         final var withNaN = List.<Point2D>of(pt(0, 0), pt(2, 0), new InhomogeneousPoint2D(Double.NaN, 1.0),
                 pt(2, 2), pt(0, 2));

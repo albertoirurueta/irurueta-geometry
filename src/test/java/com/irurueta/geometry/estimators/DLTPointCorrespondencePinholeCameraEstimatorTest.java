@@ -58,8 +58,26 @@ class DLTPointCorrespondencePinholeCameraEstimatorTest implements PinholeCameraE
     private int endCount = 0;
     private int progressCount = 0;
 
+    @Override
+    public void onEstimateStart(final PinholeCameraEstimator estimator) {
+        startCount++;
+        checkIsLocked((DLTPointCorrespondencePinholeCameraEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final PinholeCameraEstimator estimator) {
+        endCount++;
+        checkIsLocked((DLTPointCorrespondencePinholeCameraEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimationProgressChange(final PinholeCameraEstimator estimator, final float progress) {
+        progressCount++;
+        checkIsLocked((DLTPointCorrespondencePinholeCameraEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(6, PointCorrespondencePinholeCameraEstimator.MIN_NUMBER_OF_POINT_CORRESPONDENCES);
         assertTrue(PointCorrespondencePinholeCameraEstimator.DEFAULT_NORMALIZE_POINT_CORRESPONDENCES);
         assertEquals(1e-8, PointCorrespondencePinholeCameraEstimator.EPS, 0.0);
@@ -68,7 +86,7 @@ class DLTPointCorrespondencePinholeCameraEstimatorTest implements PinholeCameraE
     }
 
     @Test
-    void testConstructor() throws WrongListSizesException, NotAvailableException {
+    void constructor_whenValidAndInvalidArguments_initializesEstimatorOrThrows() throws WrongListSizesException, NotAvailableException {
 
         // testing constructor without parameters
         var estimator = new DLTPointCorrespondencePinholeCameraEstimator();
@@ -279,7 +297,7 @@ class DLTPointCorrespondencePinholeCameraEstimatorTest implements PinholeCameraE
     }
 
     @Test
-    void testIsSetLMSESolutionAllowed() throws LockedException {
+    void setLMSESolutionAllowed_whenToggled_isLMSESolutionAllowedReturnsSameValue() throws LockedException {
         final var estimator = new DLTPointCorrespondencePinholeCameraEstimator();
 
         assertEquals(DLTPointCorrespondencePinholeCameraEstimator.DEFAULT_ALLOW_LMSE_SOLUTION,
@@ -299,7 +317,7 @@ class DLTPointCorrespondencePinholeCameraEstimatorTest implements PinholeCameraE
     }
 
     @Test
-    void testAreSetPointCorrespondencesNormalized() throws LockedException {
+    void setPointCorrespondencesNormalized_whenToggled_arePointCorrespondencesNormalizedReturnsSameValue() throws LockedException {
 
         final var estimator = new DLTPointCorrespondencePinholeCameraEstimator();
 
@@ -320,7 +338,7 @@ class DLTPointCorrespondencePinholeCameraEstimatorTest implements PinholeCameraE
     }
 
     @Test
-    void testGetSetListsValidityAndAvailability() throws LockedException, IllegalArgumentException,
+    void setLists_whenValidAndInvalid_updatesListsAndReadinessOrThrows() throws LockedException, IllegalArgumentException,
             WrongListSizesException, NotAvailableException {
 
         final var estimator = new DLTPointCorrespondencePinholeCameraEstimator();
@@ -373,7 +391,7 @@ class DLTPointCorrespondencePinholeCameraEstimatorTest implements PinholeCameraE
     }
 
     @Test
-    void testGetSetListener() throws LockedException {
+    void setListener_whenSet_getListenerReturnsSameValue() throws LockedException {
         final var estimator = new DLTPointCorrespondencePinholeCameraEstimator();
 
         assertNull(estimator.getListener());
@@ -386,7 +404,7 @@ class DLTPointCorrespondencePinholeCameraEstimatorTest implements PinholeCameraE
     }
 
     @Test
-    void testIsSetSuggestSkewnessValueEnabled() throws LockedException {
+    void setSuggestSkewnessValueEnabled_whenToggled_isSuggestSkewnessValueEnabledReturnsSameValue() throws LockedException {
         final var estimator = new DLTPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -402,7 +420,7 @@ class DLTPointCorrespondencePinholeCameraEstimatorTest implements PinholeCameraE
     }
 
     @Test
-    void testGetSetSuggestedSkewnessValue() throws LockedException {
+    void setSuggestedSkewnessValue_whenValid_getSuggestedSkewnessValueReturnsSameValue() throws LockedException {
         final var estimator = new DLTPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -417,7 +435,7 @@ class DLTPointCorrespondencePinholeCameraEstimatorTest implements PinholeCameraE
     }
 
     @Test
-    void testIsSetSuggestHorizontalFocalLengthEnabled() throws LockedException {
+    void setSuggestHorizontalFocalLengthEnabled_whenToggled_isSuggestHorizontalFocalLengthEnabledReturnsSameValue() throws LockedException {
         final var estimator = new DLTPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -434,7 +452,7 @@ class DLTPointCorrespondencePinholeCameraEstimatorTest implements PinholeCameraE
     }
 
     @Test
-    void testGetSetSuggestedHorizontalFocalLengthValue() throws LockedException {
+    void setSuggestedHorizontalFocalLengthValue_whenValid_getSuggestedHorizontalFocalLengthValueReturnsSameValue() throws LockedException {
         final var estimator = new DLTPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -448,7 +466,7 @@ class DLTPointCorrespondencePinholeCameraEstimatorTest implements PinholeCameraE
     }
 
     @Test
-    void testIsSetSuggestedVerticalFocalLengthEnabled() throws LockedException {
+    void setSuggestVerticalFocalLengthEnabled_whenToggled_isSuggestVerticalFocalLengthEnabledReturnsSameValue() throws LockedException {
         final var estimator = new DLTPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -465,7 +483,7 @@ class DLTPointCorrespondencePinholeCameraEstimatorTest implements PinholeCameraE
     }
 
     @Test
-    void testGetSetSuggestedVerticalFocalLengthValue() throws LockedException {
+    void setSuggestedVerticalFocalLengthValue_whenValid_getSuggestedVerticalFocalLengthValueReturnsSameValue() throws LockedException {
         final var estimator = new DLTPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -479,7 +497,7 @@ class DLTPointCorrespondencePinholeCameraEstimatorTest implements PinholeCameraE
     }
 
     @Test
-    void testIsSetSuggestAspectRatioEnabled() throws LockedException {
+    void setSuggestAspectRatioEnabled_whenToggled_isSuggestAspectRatioEnabledReturnsSameValue() throws LockedException {
         final var estimator = new DLTPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -495,7 +513,7 @@ class DLTPointCorrespondencePinholeCameraEstimatorTest implements PinholeCameraE
     }
 
     @Test
-    void testGetSetSuggestedAspectRatioValue() throws LockedException {
+    void setSuggestedAspectRatioValue_whenValid_getSuggestedAspectRatioValueReturnsSameValue() throws LockedException {
         final var estimator = new DLTPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -510,7 +528,7 @@ class DLTPointCorrespondencePinholeCameraEstimatorTest implements PinholeCameraE
     }
 
     @Test
-    void testIsSetSuggestPrincipalPointEnabled() throws LockedException {
+    void setSuggestPrincipalPointEnabled_whenToggled_isSuggestPrincipalPointEnabledReturnsSameValue() throws LockedException {
         final var estimator = new DLTPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -526,7 +544,7 @@ class DLTPointCorrespondencePinholeCameraEstimatorTest implements PinholeCameraE
     }
 
     @Test
-    void testGetSetSuggestedPrincipalPointValue() throws LockedException {
+    void setSuggestedPrincipalPointValue_whenValid_getSuggestedPrincipalPointValueReturnsSameValue() throws LockedException {
         final var estimator = new DLTPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -541,7 +559,7 @@ class DLTPointCorrespondencePinholeCameraEstimatorTest implements PinholeCameraE
     }
 
     @Test
-    void testIsSetSuggestRotationEnabled() throws LockedException {
+    void setSuggestRotationEnabled_whenToggled_isSuggestRotationEnabledReturnsSameValue() throws LockedException {
         final var estimator = new DLTPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -555,7 +573,7 @@ class DLTPointCorrespondencePinholeCameraEstimatorTest implements PinholeCameraE
     }
 
     @Test
-    void testGetSetSuggestedRotationValue() throws LockedException {
+    void setSuggestedRotationValue_whenValid_getSuggestedRotationValueReturnsSameValue() throws LockedException {
         final var estimator = new DLTPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -570,7 +588,7 @@ class DLTPointCorrespondencePinholeCameraEstimatorTest implements PinholeCameraE
     }
 
     @Test
-    void testIsSetSuggestCenterEnabled() throws LockedException {
+    void setSuggestCenterEnabled_whenToggled_isSuggestCenterEnabledReturnsSameValue() throws LockedException {
         final var estimator = new DLTPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -584,7 +602,7 @@ class DLTPointCorrespondencePinholeCameraEstimatorTest implements PinholeCameraE
     }
 
     @Test
-    void testGetSetSuggestedCenterValue() throws LockedException {
+    void setSuggestedCenterValue_whenValid_getSuggestedCenterValueReturnsSameValue() throws LockedException {
         final var estimator = new DLTPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -599,7 +617,7 @@ class DLTPointCorrespondencePinholeCameraEstimatorTest implements PinholeCameraE
     }
 
     @Test
-    void testGetSetMinSuggestionWeight() throws LockedException {
+    void setMinSuggestionWeight_whenValid_getMinSuggestionWeightReturnsSameValue() throws LockedException {
         final var estimator = new DLTPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -614,7 +632,7 @@ class DLTPointCorrespondencePinholeCameraEstimatorTest implements PinholeCameraE
     }
 
     @Test
-    void testGetSetMaxSuggestionWeight() throws LockedException {
+    void setMaxSuggestionWeight_whenValid_getMaxSuggestionWeightReturnsSameValue() throws LockedException {
         final var estimator = new DLTPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -629,7 +647,7 @@ class DLTPointCorrespondencePinholeCameraEstimatorTest implements PinholeCameraE
     }
 
     @Test
-    void testSetMinMaxSuggestionWeight() throws LockedException {
+    void setMinMaxSuggestionWeight_whenValidAndInvalid_updatesBothWeightsOrThrows() throws LockedException {
         final var estimator = new DLTPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -650,7 +668,7 @@ class DLTPointCorrespondencePinholeCameraEstimatorTest implements PinholeCameraE
     }
 
     @Test
-    void testGetSetSuggestionWeightStep() throws LockedException {
+    void setSuggestionWeightStep_whenValidAndInvalid_getSuggestionWeightStepReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new DLTPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -668,7 +686,7 @@ class DLTPointCorrespondencePinholeCameraEstimatorTest implements PinholeCameraE
     }
 
     @Test
-    void testEstimateNoSuggestion() throws WrongListSizesException, LockedException, NotReadyException,
+    void estimate_whenNoSuggestion_returnsEstimatedPinholeCamera() throws WrongListSizesException, LockedException, NotReadyException,
             PinholeCameraEstimatorException, CameraException, NotAvailableException {
 
         // to account for random degeneracies
@@ -704,7 +722,7 @@ class DLTPointCorrespondencePinholeCameraEstimatorTest implements PinholeCameraE
 
             // testing the case where there are more than six points without
             // allowing an LMSE solution
-            int nPoints = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
+            var nPoints = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
             final var points3D = new ArrayList<Point3D>(nPoints);
             for (var i = 0; i < nPoints; i++) {
                 final var point3D = new HomogeneousPoint3D(
@@ -743,7 +761,7 @@ class DLTPointCorrespondencePinholeCameraEstimatorTest implements PinholeCameraE
             // test the case where there are exactly six points
             nPoints = N_POINTS;
             points3D.clear();
-            for (int i = 0; i < nPoints; i++) {
+            for (var i = 0; i < nPoints; i++) {
                 final var point3D = new InhomogeneousPoint3D(
                         randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
                         randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
@@ -964,7 +982,7 @@ class DLTPointCorrespondencePinholeCameraEstimatorTest implements PinholeCameraE
     }
 
     @Test
-    void testEstimateSuggestedSkewness() throws WrongListSizesException, LockedException, NotReadyException,
+    void estimate_whenSuggestedSkewness_returnsEstimatedPinholeCamera() throws WrongListSizesException, LockedException, NotReadyException,
             CameraException, NotAvailableException {
 
         // to account for random degeneracies
@@ -1086,7 +1104,7 @@ class DLTPointCorrespondencePinholeCameraEstimatorTest implements PinholeCameraE
     }
 
     @Test
-    void testEstimatedSuggestedHorizontalFocalLengthEnabled() throws WrongListSizesException, LockedException,
+    void estimate_whenSuggestedHorizontalFocalLengthEnabled_returnsEstimatedPinholeCamera() throws WrongListSizesException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
 
         // to account for random degeneracies
@@ -1210,7 +1228,7 @@ class DLTPointCorrespondencePinholeCameraEstimatorTest implements PinholeCameraE
     }
 
     @Test
-    void testEstimatedSuggestedVerticalFocalLengthEnabled() throws WrongListSizesException, LockedException,
+    void estimate_whenSuggestedVerticalFocalLengthEnabled_returnsEstimatedPinholeCamera() throws WrongListSizesException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
 
         // to account for random degeneracies
@@ -1333,7 +1351,7 @@ class DLTPointCorrespondencePinholeCameraEstimatorTest implements PinholeCameraE
     }
 
     @Test
-    void testEstimateSuggestedAspectRatioEnabled() throws WrongListSizesException, LockedException, NotReadyException,
+    void estimate_whenSuggestedAspectRatioEnabled_returnsEstimatedPinholeCamera() throws WrongListSizesException, LockedException, NotReadyException,
             CameraException, NotAvailableException {
 
         // to account for random degeneracies
@@ -1457,7 +1475,7 @@ class DLTPointCorrespondencePinholeCameraEstimatorTest implements PinholeCameraE
     }
 
     @Test
-    void testEstimateSuggestedPrincipalPointEnabled() throws WrongListSizesException, LockedException,
+    void estimate_whenSuggestedPrincipalPointEnabled_returnsEstimatedPinholeCamera() throws WrongListSizesException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
 
         // to account for random degeneracies
@@ -1583,7 +1601,7 @@ class DLTPointCorrespondencePinholeCameraEstimatorTest implements PinholeCameraE
     }
 
     @Test
-    void testEstimateSuggestedRotationEnabled() throws WrongListSizesException, LockedException, NotReadyException,
+    void estimate_whenSuggestedRotationEnabled_returnsEstimatedPinholeCamera() throws WrongListSizesException, LockedException, NotReadyException,
             CameraException, NotAvailableException {
 
         // to account for random degeneracies
@@ -1713,7 +1731,7 @@ class DLTPointCorrespondencePinholeCameraEstimatorTest implements PinholeCameraE
     }
 
     @Test
-    void testEstimateSuggestedCenterEnabled() throws WrongListSizesException, LockedException, NotReadyException,
+    void estimate_whenSuggestedCenterEnabled_returnsEstimatedPinholeCamera() throws WrongListSizesException, LockedException, NotReadyException,
             CameraException, NotAvailableException {
 
         // to account for random degeneracies
@@ -1831,7 +1849,7 @@ class DLTPointCorrespondencePinholeCameraEstimatorTest implements PinholeCameraE
     }
 
     @Test
-    void testEstimateZeroSkewnesssZeroPrincipalPointAndEqualFocalLength() throws WrongListSizesException,
+    void estimate_whenZeroSkewnessZeroPrincipalPointAndEqualFocalLength_returnsEstimatedPinholeCamera() throws WrongListSizesException,
             LockedException, NotReadyException, CameraException, NotAvailableException {
         // to account for random degeneracies
         var passedAtLeastOnce = false;
@@ -1962,24 +1980,6 @@ class DLTPointCorrespondencePinholeCameraEstimatorTest implements PinholeCameraE
             }
         }
         assertTrue(passedAtLeastOnce);
-    }
-
-    @Override
-    public void onEstimateStart(final PinholeCameraEstimator estimator) {
-        startCount++;
-        checkIsLocked((DLTPointCorrespondencePinholeCameraEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final PinholeCameraEstimator estimator) {
-        endCount++;
-        checkIsLocked((DLTPointCorrespondencePinholeCameraEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimationProgressChange(final PinholeCameraEstimator estimator, final float progress) {
-        progressCount++;
-        checkIsLocked((DLTPointCorrespondencePinholeCameraEstimator) estimator);
     }
 
     private void reset() {

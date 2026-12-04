@@ -48,8 +48,20 @@ class EuclideanTransformation2DEstimatorTest implements EuclideanTransformation2
     private int estimateStart;
     private int estimateEnd;
 
+    @Override
+    public void onEstimateStart(final EuclideanTransformation2DEstimator estimator) {
+        estimateStart++;
+        checkLocked(estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final EuclideanTransformation2DEstimator estimator) {
+        estimateEnd++;
+        checkLocked(estimator);
+    }
+
     @Test
-    void testConstructor() {
+    void constructor_whenValidAndInvalidArguments_initializesEstimatorOrThrows() {
         // empty constructor
         var estimator = new EuclideanTransformation2DEstimator();
 
@@ -211,7 +223,7 @@ class EuclideanTransformation2DEstimatorTest implements EuclideanTransformation2
     }
 
     @Test
-    void testGetSetPoints() throws LockedException {
+    void setPoints_whenValidAndInvalid_updatesInputAndOutputPointsOrThrows() throws LockedException {
         final var estimator = new EuclideanTransformation2DEstimator();
 
         // initial values
@@ -243,7 +255,7 @@ class EuclideanTransformation2DEstimatorTest implements EuclideanTransformation2
     }
 
     @Test
-    void testGetSetListener() throws LockedException {
+    void setListener_whenSet_getListenerReturnsSameValue() throws LockedException {
         final var estimator = new EuclideanTransformation2DEstimator();
 
         // check default value
@@ -259,7 +271,7 @@ class EuclideanTransformation2DEstimatorTest implements EuclideanTransformation2
     }
 
     @Test
-    void testIsSetWeakMinimumPointsAllowed() throws LockedException {
+    void setWeakMinimumSizeAllowed_whenToggled_isWeakMinimumSizeAllowedReturnsSameValue() throws LockedException {
         final var estimator = new EuclideanTransformation2DEstimator();
 
         // check default value
@@ -275,7 +287,7 @@ class EuclideanTransformation2DEstimatorTest implements EuclideanTransformation2
     }
 
     @Test
-    void testEstimateNoLMSE() throws NotReadyException, LockedException, CoincidentPointsException {
+    void estimate_whenLMSEDisabled_returnsEstimatedTransformation() throws NotReadyException, LockedException, CoincidentPointsException {
 
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -359,7 +371,7 @@ class EuclideanTransformation2DEstimatorTest implements EuclideanTransformation2
     }
 
     @Test
-    void testEstimateLMSE() throws NotReadyException, LockedException, CoincidentPointsException {
+    void estimate_whenLMSEEnabled_returnsEstimatedTransformation() throws NotReadyException, LockedException, CoincidentPointsException {
 
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -442,7 +454,7 @@ class EuclideanTransformation2DEstimatorTest implements EuclideanTransformation2
     }
 
     @Test
-    void testEstimateColinear() throws NotReadyException, LockedException, CoincidentPointsException {
+    void estimate_whenColinearPoints_returnsEstimatedTransformation() throws NotReadyException, LockedException, CoincidentPointsException {
 
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -522,7 +534,7 @@ class EuclideanTransformation2DEstimatorTest implements EuclideanTransformation2
             // check correctness
             assertEquals(outputPoints.size(), outputPoints2.size());
             var isValid = true;
-            for (int i = 0; i < outputPoints.size(); i++) {
+            for (var i = 0; i < outputPoints.size(); i++) {
                 if (!outputPoints.get(i).equals(outputPoints2.get(i), ABSOLUTE_ERROR)) {
                     isValid = false;
                     break;
@@ -557,18 +569,6 @@ class EuclideanTransformation2DEstimatorTest implements EuclideanTransformation2
         }
 
         assertTrue(numValid > 0);
-    }
-
-    @Override
-    public void onEstimateStart(final EuclideanTransformation2DEstimator estimator) {
-        estimateStart++;
-        checkLocked(estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final EuclideanTransformation2DEstimator estimator) {
-        estimateEnd++;
-        checkLocked(estimator);
     }
 
     private void reset() {

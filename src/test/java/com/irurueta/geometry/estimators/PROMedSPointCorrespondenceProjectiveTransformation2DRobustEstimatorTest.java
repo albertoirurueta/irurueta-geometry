@@ -36,11 +36,13 @@ class PROMedSPointCorrespondenceProjectiveTransformation2DRobustEstimatorTest
         implements ProjectiveTransformation2DRobustEstimatorListener {
 
     private static final double MIN_RANDOM_VALUE = -100.0;
+
     private static final double MAX_RANDOM_VALUE = 100.0;
 
     private static final double ABSOLUTE_ERROR = 1e-5;
 
     private static final int MIN_POINTS = 500;
+
     private static final int MAX_POINTS = 1000;
 
     private static final double THRESHOLD = 1e-6;
@@ -48,17 +50,47 @@ class PROMedSPointCorrespondenceProjectiveTransformation2DRobustEstimatorTest
     private static final double STD_ERROR = 100.0;
 
     private static final double MIN_SCORE_ERROR = -0.3;
+
     private static final double MAX_SCORE_ERROR = 0.3;
 
     private static final int PERCENTAGE_OUTLIER = 20;
 
     private int estimateStart;
+
     private int estimateEnd;
+
     private int estimateNextIteration;
+
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final ProjectiveTransformation2DRobustEstimator estimator) {
+        estimateStart++;
+        checkLocked((PROMedSPointCorrespondenceProjectiveTransformation2DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final ProjectiveTransformation2DRobustEstimator estimator) {
+        estimateEnd++;
+        checkLocked((PROMedSPointCorrespondenceProjectiveTransformation2DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(
+            final ProjectiveTransformation2DRobustEstimator estimator, final int iteration) {
+        estimateNextIteration++;
+        checkLocked((PROMedSPointCorrespondenceProjectiveTransformation2DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(
+            final ProjectiveTransformation2DRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        checkLocked((PROMedSPointCorrespondenceProjectiveTransformation2DRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(4, ProjectiveTransformation2DRobustEstimator.MINIMUM_SIZE);
         assertEquals(0.05f, ProjectiveTransformation2DRobustEstimator.DEFAULT_PROGRESS_DELTA, 0.0f);
         assertEquals(0.0f, ProjectiveTransformation2DRobustEstimator.MIN_PROGRESS_DELTA, 0.0f);
@@ -79,7 +111,7 @@ class PROMedSPointCorrespondenceProjectiveTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenVariousArguments_createsEstimatorWithExpectedState() {
         // test constructor without arguments
         var estimator = new PROMedSPointCorrespondenceProjectiveTransformation2DRobustEstimator();
 
@@ -346,7 +378,7 @@ class PROMedSPointCorrespondenceProjectiveTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetStopThreshold() throws LockedException {
+    void setStopThreshold_whenValid_getStopThresholdReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSPointCorrespondenceProjectiveTransformation2DRobustEstimator();
 
         // check default value
@@ -364,7 +396,7 @@ class PROMedSPointCorrespondenceProjectiveTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetQualityScores() throws LockedException {
+    void setQualityScores_whenValid_getQualityScoresReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSPointCorrespondenceProjectiveTransformation2DRobustEstimator();
 
         // check default value
@@ -383,7 +415,7 @@ class PROMedSPointCorrespondenceProjectiveTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValid_getConfidenceReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSPointCorrespondenceProjectiveTransformation2DRobustEstimator();
 
         // check default value
@@ -402,7 +434,7 @@ class PROMedSPointCorrespondenceProjectiveTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValid_getMaxIterationsReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSPointCorrespondenceProjectiveTransformation2DRobustEstimator();
 
         // check default value
@@ -420,7 +452,8 @@ class PROMedSPointCorrespondenceProjectiveTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetPointsAndIsReady() throws LockedException {
+    void setPoints_whenValid_getPointsReturnsSameValueAndEstimatorIsReadyOnlyWithQualityScores()
+            throws LockedException {
         final var estimator = new PROMedSPointCorrespondenceProjectiveTransformation2DRobustEstimator();
 
         // check default values
@@ -458,7 +491,7 @@ class PROMedSPointCorrespondenceProjectiveTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetListenerAndIsListenerAvailable() throws LockedException {
+    void setListener_whenValid_getListenerReturnsSameValueAndListenerIsAvailable() throws LockedException {
         final var estimator = new PROMedSPointCorrespondenceProjectiveTransformation2DRobustEstimator();
 
         // check default value
@@ -474,7 +507,7 @@ class PROMedSPointCorrespondenceProjectiveTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValid_getProgressDeltaReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSPointCorrespondenceProjectiveTransformation2DRobustEstimator();
 
         // check default value
@@ -493,7 +526,7 @@ class PROMedSPointCorrespondenceProjectiveTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testIsSetResultRefined() throws LockedException {
+    void setResultRefined_whenValid_isResultRefinedReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSPointCorrespondenceAffineTransformation2DRobustEstimator();
 
         assertTrue(estimator.isResultRefined());
@@ -506,7 +539,7 @@ class PROMedSPointCorrespondenceProjectiveTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testIsSetCovarianceKept() throws LockedException {
+    void setCovarianceKept_whenValid_isCovarianceKeptReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSPointCorrespondenceAffineTransformation2DRobustEstimator();
 
         assertFalse(estimator.isCovarianceKept());
@@ -519,7 +552,8 @@ class PROMedSPointCorrespondenceProjectiveTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testEstimateWithoutRefinement() throws WrongSizeException, DecomposerException, LockedException,
+    void estimate_whenValidDataWithoutRefinement_returnsExpectedEstimate()
+            throws WrongSizeException, DecomposerException, LockedException,
             NotReadyException, RobustEstimatorException {
         // create an affine transformation
         Matrix a;
@@ -539,7 +573,7 @@ class PROMedSPointCorrespondenceProjectiveTransformation2DRobustEstimatorTest
         final var transformation1 = new ProjectiveTransformation2D(a, translation);
 
         // generate random points
-        final int nPoints = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
+        final var nPoints = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
         final var inputPoints = new ArrayList<Point2D>();
         final var outputPoints = new ArrayList<Point2D>();
         final var outputPointsWithError = new ArrayList<Point2D>();
@@ -607,7 +641,8 @@ class PROMedSPointCorrespondenceProjectiveTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void testEstimateWithRefinement() throws WrongSizeException, DecomposerException, LockedException,
+    void estimate_whenValidDataWithRefinement_returnsExpectedEstimate()
+            throws WrongSizeException, DecomposerException, LockedException,
             NotReadyException, RobustEstimatorException {
         // create an affine transformation
         Matrix a;
@@ -637,9 +672,9 @@ class PROMedSPointCorrespondenceProjectiveTransformation2DRobustEstimatorTest
             final Point2D inputPoint = new InhomogeneousPoint2D(
                     randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
                     randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
-            final Point2D outputPoint = transformation1.transformAndReturnNew(inputPoint);
+            final var outputPoint = transformation1.transformAndReturnNew(inputPoint);
             final Point2D outputPointWithError;
-            final double scoreError = randomizer.nextDouble(MIN_SCORE_ERROR,
+            final var scoreError = randomizer.nextDouble(MIN_SCORE_ERROR,
                     MAX_SCORE_ERROR);
             qualityScores[i] = 1.0 + scoreError;
             if (randomizer.nextInt(0, 100) < PERCENTAGE_OUTLIER) {
@@ -703,32 +738,6 @@ class PROMedSPointCorrespondenceProjectiveTransformation2DRobustEstimatorTest
             final var p2 = transformation2.transformAndReturnNew(inputPoints.get(i));
             assertEquals(0.0, p1.distanceTo(p2), ABSOLUTE_ERROR);
         }
-    }
-
-    @Override
-    public void onEstimateStart(final ProjectiveTransformation2DRobustEstimator estimator) {
-        estimateStart++;
-        checkLocked((PROMedSPointCorrespondenceProjectiveTransformation2DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final ProjectiveTransformation2DRobustEstimator estimator) {
-        estimateEnd++;
-        checkLocked((PROMedSPointCorrespondenceProjectiveTransformation2DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(
-            final ProjectiveTransformation2DRobustEstimator estimator, final int iteration) {
-        estimateNextIteration++;
-        checkLocked((PROMedSPointCorrespondenceProjectiveTransformation2DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(
-            final ProjectiveTransformation2DRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        checkLocked((PROMedSPointCorrespondenceProjectiveTransformation2DRobustEstimator) estimator);
     }
 
     private void reset() {

@@ -173,36 +173,6 @@ public class WeightedLinePlaneCorrespondencePinholeCameraEstimator extends
     }
 
     /**
-     * Internal method to set list of corresponding points (it does not check
-     * if estimator is locked).
-     *
-     * @param planes  list of corresponding 3D planes.
-     * @param lines2D list of corresponding 2D lines.
-     * @param weights array containing a weight amount for each correspondence.
-     *                The larger the value of a weight, the most significant the
-     *                correspondence will be.
-     * @throws IllegalArgumentException if any of the lists or arrays are null.
-     * @throws WrongListSizesException  if provided lists of correspondences
-     *                                  don't have the same size and enough correspondences.
-     */
-    private void internalSetListsAndWeights(
-            final List<Plane> planes, final List<Line2D> lines2D, final double[] weights)
-            throws WrongListSizesException {
-
-        if (planes == null || lines2D == null || weights == null) {
-            throw new IllegalArgumentException();
-        }
-
-        if (!areValidListsAndWeights(planes, lines2D, weights)) {
-            throw new WrongListSizesException();
-        }
-
-        this.planes = planes;
-        this.lines2D = lines2D;
-        this.weights = weights;
-    }
-
-    /**
      * Sets list of corresponding planes and lines.
      *
      * @param planes  list of corresponding 3D planes.
@@ -578,6 +548,36 @@ public class WeightedLinePlaneCorrespondencePinholeCameraEstimator extends
     @Override
     public PinholeCameraEstimatorType getType() {
         return PinholeCameraEstimatorType.WEIGHTED_LINE_PLANE_PINHOLE_CAMERA_ESTIMATOR;
+    }
+
+    /**
+     * Internal method to set list of corresponding points (it does not check
+     * if estimator is locked).
+     *
+     * @param planes  list of corresponding 3D planes.
+     * @param lines2D list of corresponding 2D lines.
+     * @param weights array containing a weight amount for each correspondence.
+     *                The larger the value of a weight, the most significant the
+     *                correspondence will be.
+     * @throws IllegalArgumentException if any of the lists or arrays are null.
+     * @throws WrongListSizesException  if provided lists of correspondences
+     *                                  don't have the same size and enough correspondences.
+     */
+    private void internalSetListsAndWeights(
+            final List<Plane> planes, final List<Line2D> lines2D, final double[] weights)
+            throws WrongListSizesException {
+
+        if (planes == null || lines2D == null || weights == null) {
+            throw new IllegalArgumentException();
+        }
+
+        if (!areValidListsAndWeights(planes, lines2D, weights)) {
+            throw new WrongListSizesException();
+        }
+
+        this.planes = planes;
+        this.lines2D = lines2D;
+        this.weights = weights;
     }
 
 }

@@ -32,16 +32,19 @@ import static org.junit.jupiter.api.Assertions.*;
 class PROMedSPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
 
     private static final double MIN_RANDOM_VALUE = -1.0;
+
     private static final double MAX_RANDOM_VALUE = 1.0;
 
     private static final double ABSOLUTE_ERROR = 1e-6;
 
     private static final int MIN_POINTS = 500;
+
     private static final int MAX_POINTS = 1000;
 
     private static final double STOP_THRESHOLD = 1.0;
 
     private static final double MIN_SCORE_ERROR = -0.3;
+
     private static final double MAX_SCORE_ERROR = 0.3;
 
     private static final double STD_ERROR = 100.0;
@@ -51,12 +54,39 @@ class PROMedSPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
     private static final int TIMES = 10;
 
     private int estimateStart;
+
     private int estimateEnd;
+
     private int estimateNextIteration;
+
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final PlaneRobustEstimator estimator) {
+        estimateStart++;
+        checkLocked((PROMedSPlaneRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final PlaneRobustEstimator estimator) {
+        estimateEnd++;
+        checkLocked((PROMedSPlaneRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(final PlaneRobustEstimator estimator, final int iteration) {
+        estimateNextIteration++;
+        checkLocked((PROMedSPlaneRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(final PlaneRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        checkLocked((PROMedSPlaneRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(3, PlaneRobustEstimator.MINIMUM_SIZE);
         assertEquals(0.05f, PlaneRobustEstimator.DEFAULT_PROGRESS_DELTA, 0.0f);
         assertEquals(0.0f, PlaneRobustEstimator.MIN_PROGRESS_DELTA, 0.0f);
@@ -72,7 +102,7 @@ class PROMedSPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenVariousArguments_createsEstimatorWithExpectedState() {
         // test constructor without arguments
         var estimator = new PROMedSPlaneRobustEstimator();
 
@@ -256,7 +286,7 @@ class PROMedSPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetStopThreshold() throws LockedException {
+    void setStopThreshold_whenValid_getStopThresholdReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSPlaneRobustEstimator();
 
         // check default value
@@ -272,7 +302,7 @@ class PROMedSPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetListener() throws LockedException {
+    void setListener_whenValid_getListenerReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSPlaneRobustEstimator();
 
         // check default value
@@ -288,7 +318,7 @@ class PROMedSPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValid_getProgressDeltaReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSPlaneRobustEstimator();
 
         // check default value
@@ -306,7 +336,7 @@ class PROMedSPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValid_getConfidenceReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSPlaneRobustEstimator();
 
         // check default value
@@ -324,7 +354,7 @@ class PROMedSPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValid_getMaxIterationsReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSPlaneRobustEstimator();
 
         // check default value
@@ -341,7 +371,7 @@ class PROMedSPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetPoints() throws LockedException {
+    void setPoints_whenValid_getPointsReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSPlaneRobustEstimator();
 
         // check default value
@@ -376,7 +406,7 @@ class PROMedSPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetQualityScores() throws LockedException {
+    void setQualityScores_whenValid_getQualityScoresReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSPlaneRobustEstimator();
 
         assertNull(estimator.getQualityScores());
@@ -393,7 +423,8 @@ class PROMedSPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
     }
 
     @Test
-    void testEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenValidData_returnsExpectedEstimate()
+            throws LockedException, NotReadyException, RobustEstimatorException {
 
         final var randomizer = new UniformRandomizer();
 
@@ -486,30 +517,6 @@ class PROMedSPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
             plane2.normalize();
             assertTrue(plane.equals(plane2, ABSOLUTE_ERROR));
         }
-    }
-
-    @Override
-    public void onEstimateStart(final PlaneRobustEstimator estimator) {
-        estimateStart++;
-        checkLocked((PROMedSPlaneRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final PlaneRobustEstimator estimator) {
-        estimateEnd++;
-        checkLocked((PROMedSPlaneRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(final PlaneRobustEstimator estimator, final int iteration) {
-        estimateNextIteration++;
-        checkLocked((PROMedSPlaneRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(final PlaneRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        checkLocked((PROMedSPlaneRobustEstimator) estimator);
     }
 
     private void reset() {

@@ -51,8 +51,32 @@ class RANSACCircleRobustEstimatorTest implements CircleRobustEstimatorListener {
     private int estimateNextIteration;
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final CircleRobustEstimator estimator) {
+        estimateStart++;
+        checkLocked((RANSACCircleRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final CircleRobustEstimator estimator) {
+        estimateEnd++;
+        checkLocked((RANSACCircleRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(final CircleRobustEstimator estimator, final int iteration) {
+        estimateNextIteration++;
+        checkLocked((RANSACCircleRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(final CircleRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        checkLocked((RANSACCircleRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(3, CircleRobustEstimator.MINIMUM_SIZE);
         assertEquals(0.05f, CircleRobustEstimator.DEFAULT_PROGRESS_DELTA, 0.0f);
         assertEquals(0.0f, CircleRobustEstimator.MIN_PROGRESS_DELTA, 0.0f);
@@ -68,7 +92,7 @@ class RANSACCircleRobustEstimatorTest implements CircleRobustEstimatorListener {
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenValidAndInvalidArguments_initializesStateOrThrowsIllegalArgumentException() {
         // test constructor without arguments
         var estimator = new RANSACCircleRobustEstimator();
 
@@ -170,7 +194,7 @@ class RANSACCircleRobustEstimatorTest implements CircleRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetThreshold() throws LockedException {
+    void setThreshold_whenValid_getThresholdReturnsSameValue() throws LockedException {
         final var estimator = new RANSACCircleRobustEstimator();
 
         // check default value
@@ -187,7 +211,7 @@ class RANSACCircleRobustEstimatorTest implements CircleRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetListener() throws LockedException {
+    void setListener_whenValid_getListenerReturnsSameListenerAndIsListenerAvailableReturnsTrue() throws LockedException {
         final var estimator = new RANSACCircleRobustEstimator();
 
         // check default value
@@ -203,7 +227,7 @@ class RANSACCircleRobustEstimatorTest implements CircleRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValid_getProgressDeltaReturnsSameValue() throws LockedException {
         final var estimator = new RANSACCircleRobustEstimator();
 
         // check default value
@@ -221,7 +245,7 @@ class RANSACCircleRobustEstimatorTest implements CircleRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValid_getConfidenceReturnsSameValue() throws LockedException {
         final var estimator = new RANSACCircleRobustEstimator();
 
         // check default value
@@ -239,7 +263,7 @@ class RANSACCircleRobustEstimatorTest implements CircleRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValid_getMaxIterationsReturnsSameValue() throws LockedException {
         final var estimator = new RANSACCircleRobustEstimator();
 
         // check default value
@@ -256,7 +280,7 @@ class RANSACCircleRobustEstimatorTest implements CircleRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetPoints() throws LockedException {
+    void setPoints_whenValid_getPointsReturnsSameValue() throws LockedException {
         final var estimator = new RANSACCircleRobustEstimator();
 
         // check default value
@@ -285,7 +309,7 @@ class RANSACCircleRobustEstimatorTest implements CircleRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetQualityScores() throws LockedException {
+    void setQualityScores_whenEstimatorIgnoresQualityScores_getQualityScoresReturnsNull() throws LockedException {
         final var estimator = new RANSACCircleRobustEstimator();
 
         assertNull(estimator.getQualityScores());
@@ -298,7 +322,7 @@ class RANSACCircleRobustEstimatorTest implements CircleRobustEstimatorListener {
     }
 
     @Test
-    void testEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenInputHasOutliers_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
 
         final var randomizer = new UniformRandomizer();
 
@@ -372,30 +396,6 @@ class RANSACCircleRobustEstimatorTest implements CircleRobustEstimatorListener {
             assertEquals(0.0, circle.getCenter().distanceTo(circle2.getCenter()), ABSOLUTE_ERROR);
             assertEquals(circle.getRadius(), circle2.getRadius(), ABSOLUTE_ERROR);
         }
-    }
-
-    @Override
-    public void onEstimateStart(final CircleRobustEstimator estimator) {
-        estimateStart++;
-        checkLocked((RANSACCircleRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final CircleRobustEstimator estimator) {
-        estimateEnd++;
-        checkLocked((RANSACCircleRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(final CircleRobustEstimator estimator, final int iteration) {
-        estimateNextIteration++;
-        checkLocked((RANSACCircleRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(final CircleRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        checkLocked((RANSACCircleRobustEstimator) estimator);
     }
 
     private void reset() {

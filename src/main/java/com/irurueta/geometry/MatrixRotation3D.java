@@ -325,22 +325,6 @@ public class MatrixRotation3D extends Rotation3D implements Serializable {
     }
 
     /**
-     * Returns roll angle around x-axis expressed in radians for the 2nd
-     * possible set of solutions.
-     * When obtaining roll, pitch and yaw angles from a rotation matrix, there
-     * might be two possible sets of solutions (#getRollAngle(),
-     * #getPitchAngle(), #getYawAngle()) or (#getRollAngle2(),
-     * #getPitchAngle2(), #getYawAngle2()).
-     *
-     * @return roll angle around x-axis.
-     * @see <a href="http://www.staff.city.ac.uk/~sbbh653/publications/euler.pdf">http://www.staff.city.ac.uk/~sbbh653/publications/euler.pdf</a>
-     * @see <a href="https://github.com/joansola/slamtb">R2e.m at https://github.com/joansola/slamtb</a>
-     */
-    public double getRollAngle2() {
-        return getRollAngle(getPitchAngle2());
-    }
-
-    /**
      * Returns roll angle around x-axis expressed in radians corresponding to
      * provided pitch value.
      * This method is used internally.
@@ -365,6 +349,22 @@ public class MatrixRotation3D extends Rotation3D implements Serializable {
                         -internalMatrix.getElementAt(0, 2));
             }
         }
+    }
+
+    /**
+     * Returns roll angle around x-axis expressed in radians for the 2nd
+     * possible set of solutions.
+     * When obtaining roll, pitch and yaw angles from a rotation matrix, there
+     * might be two possible sets of solutions (#getRollAngle(),
+     * #getPitchAngle(), #getYawAngle()) or (#getRollAngle2(),
+     * #getPitchAngle2(), #getYawAngle2()).
+     *
+     * @return roll angle around x-axis.
+     * @see <a href="http://www.staff.city.ac.uk/~sbbh653/publications/euler.pdf">http://www.staff.city.ac.uk/~sbbh653/publications/euler.pdf</a>
+     * @see <a href="https://github.com/joansola/slamtb">R2e.m at https://github.com/joansola/slamtb</a>
+     */
+    public double getRollAngle2() {
+        return getRollAngle(getPitchAngle2());
     }
 
     /**
@@ -425,25 +425,6 @@ public class MatrixRotation3D extends Rotation3D implements Serializable {
     }
 
     /**
-     * Returns yaw angle around z axis expressed in radians for the 2nd possible
-     * set of solutions.
-     * When a gimbal lock occurs (pitch angle is close to +- 90 degrees), then
-     * yaw angle is undefined, and can be any value, although this method will
-     * return 0.0.
-     * When obtaining roll, pitch and yaw angles from a rotation matrix, there
-     * might be two possible sets of solutions (#getRollAngle(),
-     * #getPitchAngle(), #getYawAngle()) or (#getRollAngle2(),
-     * #getPitchAngle2(), #getYawAngle2()).
-     *
-     * @return yaw angle around z axis.
-     * @see <a href="http://www.staff.city.ac.uk/~sbbh653/publications/euler.pdf">http://www.staff.city.ac.uk/~sbbh653/publications/euler.pdf</a>
-     * @see <a href="https://github.com/joansola/slamtb">R2e.m at https://github.com/joansola/slamtb</a>
-     */
-    public double getYawAngle2() {
-        return getYawAngle(getPitchAngle2());
-    }
-
-    /**
      * Returns yaw angle around x-axis expressed in radians corresponding to
      * provided pitch value.
      * This method is used internally.
@@ -461,6 +442,25 @@ public class MatrixRotation3D extends Rotation3D implements Serializable {
             // can be anything.
             return 0.0;
         }
+    }
+
+    /**
+     * Returns yaw angle around z axis expressed in radians for the 2nd possible
+     * set of solutions.
+     * When a gimbal lock occurs (pitch angle is close to +- 90 degrees), then
+     * yaw angle is undefined, and can be any value, although this method will
+     * return 0.0.
+     * When obtaining roll, pitch and yaw angles from a rotation matrix, there
+     * might be two possible sets of solutions (#getRollAngle(),
+     * #getPitchAngle(), #getYawAngle()) or (#getRollAngle2(),
+     * #getPitchAngle2(), #getYawAngle2()).
+     *
+     * @return yaw angle around z axis.
+     * @see <a href="http://www.staff.city.ac.uk/~sbbh653/publications/euler.pdf">http://www.staff.city.ac.uk/~sbbh653/publications/euler.pdf</a>
+     * @see <a href="https://github.com/joansola/slamtb">R2e.m at https://github.com/joansola/slamtb</a>
+     */
+    public double getYawAngle2() {
+        return getYawAngle(getPitchAngle2());
     }
 
     /**
@@ -586,12 +586,12 @@ public class MatrixRotation3D extends Rotation3D implements Serializable {
             // left unchanged after rotation. Hence:
             // R*v = I*v --> (R - I)*v = 0, consequently rotation axis is the
             // null-space of R-I
-            final Matrix identity = Matrix.identity(ROTATION3D_INHOM_MATRIX_ROWS, ROTATION3D_INHOM_MATRIX_COLS);
+            final var identity = Matrix.identity(ROTATION3D_INHOM_MATRIX_ROWS, ROTATION3D_INHOM_MATRIX_COLS);
             // line below: identity = internalMatrix - identity
             internalMatrix.subtract(identity, identity);
             // internalMatrix - identity
 
-            final SingularValueDecomposer decomposer = new SingularValueDecomposer(identity);
+            final var decomposer = new SingularValueDecomposer(identity);
 
             decomposer.decompose();
 
@@ -675,7 +675,7 @@ public class MatrixRotation3D extends Rotation3D implements Serializable {
         if (result instanceof MatrixRotation3D matrixResult) {
             inverseRotation(matrixResult);
         } else if (result instanceof AxisRotation3D) {
-            MatrixRotation3D rot = new MatrixRotation3D();
+            final var rot = new MatrixRotation3D();
             inverseRotation(rot);
             try {
                 result.fromMatrix(rot.asInhomogeneousMatrix());

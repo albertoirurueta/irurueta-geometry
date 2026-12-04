@@ -41,7 +41,7 @@ class Polygon2DTest {
     private static final int TIMES = 100;
 
     @Test
-    void testConstants() {
+    void constants_whenChecked_haveExpectedValues() {
         assertEquals(1e-9, Polygon2D.DEFAULT_THRESHOLD, 0.0);
         assertEquals(0.0, Polygon2D.MIN_THRESHOLD, 0.0);
         assertEquals(3, Polygon2D.MIN_VERTICES);
@@ -49,13 +49,13 @@ class Polygon2DTest {
     }
 
     @Test
-    void testConstructor() throws NotEnoughVerticesException {
+    void constructor_whenAllOverloads_setsExpectedValues() throws NotEnoughVerticesException {
         final var randomizer = new UniformRandomizer();
         final var sides = randomizer.nextInt(MIN_SIDES, MAX_SIDES);
         final var radius = randomizer.nextDouble(MIN_RADIUS, MAX_RADIUS);
 
         // build vertices list
-        final List<Point2D> vertices = buildPolygonVertices(sides, radius);
+        final var vertices = buildPolygonVertices(sides, radius);
 
         // build polygon
         var polygon = new Polygon2D(vertices);
@@ -84,7 +84,7 @@ class Polygon2DTest {
     }
 
     @Test
-    void testGetSetTriangulatorMethod() throws NotEnoughVerticesException {
+    void setTriangulatorMethod_whenValid_getTriangulatorMethodReturnsSameValue() throws NotEnoughVerticesException {
         final var randomizer = new UniformRandomizer();
         final var sides = randomizer.nextInt(MIN_SIDES, MAX_SIDES);
         final var radius = randomizer.nextDouble(MIN_RADIUS, MAX_RADIUS);
@@ -105,7 +105,7 @@ class Polygon2DTest {
     }
 
     @Test
-    void testTriangulatorMethodsConsistentWithVanGogh() throws NotEnoughVerticesException, TriangulatorException {
+    void triangulate_whenAnyTriangulatorMethod_isConsistentWithVanGogh() throws NotEnoughVerticesException, TriangulatorException {
         final var randomizer = new UniformRandomizer();
         final var sides = randomizer.nextInt(MIN_SIDES, MAX_SIDES);
         final var radius = randomizer.nextDouble(MIN_RADIUS, MAX_RADIUS);
@@ -136,7 +136,7 @@ class Polygon2DTest {
     }
 
     @Test
-    void testGetSetVertices1() throws NotEnoughVerticesException {
+    void setVertices_whenDefaultList_getVerticesReturnsSameList() throws NotEnoughVerticesException {
         final var randomizer = new UniformRandomizer();
         var sides = randomizer.nextInt(MIN_SIDES, MAX_SIDES);
         var radius = randomizer.nextDouble(MIN_RADIUS, MAX_RADIUS);
@@ -159,7 +159,7 @@ class Polygon2DTest {
     }
 
     @Test
-    void testGetSetVertices2() throws NotEnoughVerticesException {
+    void setVertices_whenLinkedList_getVerticesReturnsSameList() throws NotEnoughVerticesException {
         final var randomizer = new UniformRandomizer();
         var sides = randomizer.nextInt(MIN_SIDES, MAX_SIDES);
         var radius = randomizer.nextDouble(MIN_RADIUS, MAX_RADIUS);
@@ -183,7 +183,7 @@ class Polygon2DTest {
 
 
     @Test
-    void testTriangulateIsTriangulatedAndArea() throws NotEnoughVerticesException, TriangulatorException {
+    void triangulate_whenValidPolygon_isTriangulatedAndAreaAreConsistent() throws NotEnoughVerticesException, TriangulatorException {
         final var randomizer = new UniformRandomizer();
         final var sides = randomizer.nextInt(MIN_SIDES, MAX_SIDES);
         final var radius = randomizer.nextDouble(MIN_RADIUS, MAX_RADIUS);
@@ -217,7 +217,7 @@ class Polygon2DTest {
     }
 
     @Test
-    void testGetAreaSignedAreaAndAreVerticesClockwise() throws NotEnoughVerticesException {
+    void getArea_whenValidPolygon_signedAreaAndOrientationAreConsistent() throws NotEnoughVerticesException {
         final var randomizer = new UniformRandomizer();
         var sides = randomizer.nextInt(MIN_SIDES, MAX_SIDES);
         final var radius = randomizer.nextDouble(MIN_RADIUS, MAX_RADIUS);
@@ -268,7 +268,7 @@ class Polygon2DTest {
     }
 
     @Test
-    void testPerimeter() throws NotEnoughVerticesException {
+    void getPerimeter_whenValid_returnsExpectedPerimeter() throws NotEnoughVerticesException {
         final var randomizer = new UniformRandomizer();
         var sides = randomizer.nextInt(MIN_SIDES, MAX_SIDES);
         final var radius = randomizer.nextDouble(MIN_RADIUS, MAX_RADIUS);
@@ -301,7 +301,7 @@ class Polygon2DTest {
     }
 
     @Test
-    void testIsInside() throws NotEnoughVerticesException, TriangulatorException {
+    void isInside_whenPointsInsideAndOutside_returnsExpectedResult() throws NotEnoughVerticesException, TriangulatorException {
 
         final var randomizer = new UniformRandomizer();
         final var sides = randomizer.nextInt(MIN_SIDES, MAX_SIDES);
@@ -339,7 +339,7 @@ class Polygon2DTest {
     }
 
     @Test
-    void testCenter() throws NotEnoughVerticesException {
+    void getCenter_whenValid_returnsExpectedCenter() throws NotEnoughVerticesException {
         // Generate random vertices
         final var randomizer = new UniformRandomizer();
         final var sides = randomizer.nextInt(MIN_SIDES, MAX_SIDES);
@@ -366,7 +366,7 @@ class Polygon2DTest {
     }
 
     @Test
-    void testIsLocusGetShortestDistanceAndClosestPoint() throws NotEnoughVerticesException, TriangulatorException {
+    void isLocus_whenPointsAroundPolygon_shortestDistanceAndClosestPointAreConsistent() throws NotEnoughVerticesException, TriangulatorException {
 
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -472,7 +472,7 @@ class Polygon2DTest {
     }
 
     @Test
-    void testSerializeDeserialize() throws NotEnoughVerticesException, TriangulatorException, IOException,
+    void serialize_whenDeserialized_returnsEqualInstance() throws NotEnoughVerticesException, TriangulatorException, IOException,
             ClassNotFoundException {
         final var randomizer = new UniformRandomizer();
         final var sides = randomizer.nextInt(MIN_SIDES, MAX_SIDES);

@@ -53,8 +53,32 @@ class PROSACConicRobustEstimatorTest implements ConicRobustEstimatorListener {
     private int estimateNextIteration;
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final ConicRobustEstimator estimator) {
+        estimateStart++;
+        checkLocked((PROSACConicRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final ConicRobustEstimator estimator) {
+        estimateEnd++;
+        checkLocked((PROSACConicRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(final ConicRobustEstimator estimator, final int iteration) {
+        estimateNextIteration++;
+        checkLocked((PROSACConicRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(final ConicRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        checkLocked((PROSACConicRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(5, ConicRobustEstimator.MINIMUM_SIZE);
         assertEquals(0.05f, ConicRobustEstimator.DEFAULT_PROGRESS_DELTA, 0.0f);
         assertEquals(0.0f, ConicRobustEstimator.MIN_PROGRESS_DELTA, 0.0f);
@@ -70,7 +94,7 @@ class PROSACConicRobustEstimatorTest implements ConicRobustEstimatorListener {
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenValidAndInvalidArguments_initializesStateOrThrowsIllegalArgumentException() {
         // test constructor without arguments
         var estimator = new PROSACConicRobustEstimator();
 
@@ -255,7 +279,7 @@ class PROSACConicRobustEstimatorTest implements ConicRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetThreshold() throws LockedException {
+    void setThreshold_whenValid_getThresholdReturnsSameValue() throws LockedException {
         final var estimator = new PROSACConicRobustEstimator();
 
         // check default value
@@ -272,7 +296,7 @@ class PROSACConicRobustEstimatorTest implements ConicRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetListener() throws LockedException {
+    void setListener_whenValid_getListenerReturnsSameListenerAndIsListenerAvailableReturnsTrue() throws LockedException {
         final var estimator = new PROSACConicRobustEstimator();
 
         // check default value
@@ -288,7 +312,7 @@ class PROSACConicRobustEstimatorTest implements ConicRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValid_getProgressDeltaReturnsSameValue() throws LockedException {
         final var estimator = new PROSACConicRobustEstimator();
 
         // check default value
@@ -306,7 +330,7 @@ class PROSACConicRobustEstimatorTest implements ConicRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValid_getConfidenceReturnsSameValue() throws LockedException {
         final var estimator = new PROSACConicRobustEstimator();
 
         // check default value
@@ -324,7 +348,7 @@ class PROSACConicRobustEstimatorTest implements ConicRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValid_getMaxIterationsReturnsSameValue() throws LockedException {
         final var estimator = new PROSACConicRobustEstimator();
 
         // check default value
@@ -341,7 +365,7 @@ class PROSACConicRobustEstimatorTest implements ConicRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetPoints() throws LockedException {
+    void setPoints_whenValid_getPointsReturnsSameValue() throws LockedException {
         final var estimator = new PROSACConicRobustEstimator();
 
         // check default value
@@ -376,7 +400,7 @@ class PROSACConicRobustEstimatorTest implements ConicRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetQualityScores() throws LockedException {
+    void setQualityScores_whenValid_getQualityScoresReturnsSameValue() throws LockedException {
         final var estimator = new PROSACConicRobustEstimator();
 
         assertNull(estimator.getQualityScores());
@@ -393,7 +417,7 @@ class PROSACConicRobustEstimatorTest implements ConicRobustEstimatorListener {
     }
 
     @Test
-    void testEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenInputHasOutliers_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
         final var randomizer = new UniformRandomizer();
 
         for (var t = 0; t < TIMES; t++) {
@@ -469,30 +493,6 @@ class PROSACConicRobustEstimatorTest implements ConicRobustEstimatorListener {
                 assertTrue(conic2.isLocus(p, ABSOLUTE_ERROR));
             }
         }
-    }
-
-    @Override
-    public void onEstimateStart(final ConicRobustEstimator estimator) {
-        estimateStart++;
-        checkLocked((PROSACConicRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final ConicRobustEstimator estimator) {
-        estimateEnd++;
-        checkLocked((PROSACConicRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(final ConicRobustEstimator estimator, final int iteration) {
-        estimateNextIteration++;
-        checkLocked((PROSACConicRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(final ConicRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        checkLocked((PROSACConicRobustEstimator) estimator);
     }
 
     private void reset() {

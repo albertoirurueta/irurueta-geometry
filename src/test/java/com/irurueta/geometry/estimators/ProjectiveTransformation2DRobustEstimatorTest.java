@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class ProjectiveTransformation2DRobustEstimatorTest {
 
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(4, ProjectiveTransformation2DRobustEstimator.MINIMUM_SIZE);
         assertEquals(0.05f, ProjectiveTransformation2DRobustEstimator.DEFAULT_PROGRESS_DELTA, 0.0f);
         assertEquals(0.0f, ProjectiveTransformation2DRobustEstimator.MIN_PROGRESS_DELTA, 0.0f);
@@ -42,7 +42,7 @@ class ProjectiveTransformation2DRobustEstimatorTest {
     }
 
     @Test
-    void testCreateFromPoints() {
+    void createFromPoints_whenVariousArguments_returnsExpectedEstimatorOrThrowsIllegalArgumentException() {
         // create with points and method
         final var inputPoints = new ArrayList<Point2D>();
         final var outputPoints = new ArrayList<Point2D>();
@@ -361,7 +361,7 @@ class ProjectiveTransformation2DRobustEstimatorTest {
     }
 
     @Test
-    void testFromLines() {
+    void createFromLines_whenVariousArguments_returnsExpectedEstimatorOrThrowsIllegalArgumentException() {
         // create with lines and method
         final var inputLines = new ArrayList<Line2D>();
         final var outputLines = new ArrayList<Line2D>();

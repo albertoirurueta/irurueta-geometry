@@ -77,8 +77,26 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
     private int estimateEnd;
     private int estimationProgressChange;
 
+    @Override
+    public void onEstimateStart(final PinholeCameraEstimator estimator) {
+        estimateStart++;
+        checkIsLocked((UPnPPointCorrespondencePinholeCameraEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final PinholeCameraEstimator estimator) {
+        estimateEnd++;
+        checkIsLocked((UPnPPointCorrespondencePinholeCameraEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimationProgressChange(final PinholeCameraEstimator estimator, final float progress) {
+        estimationProgressChange++;
+        checkIsLocked((UPnPPointCorrespondencePinholeCameraEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(6, PointCorrespondencePinholeCameraEstimator.MIN_NUMBER_OF_POINT_CORRESPONDENCES);
         assertTrue(PointCorrespondencePinholeCameraEstimator.DEFAULT_NORMALIZE_POINT_CORRESPONDENCES);
         assertEquals(1e-8, PointCorrespondencePinholeCameraEstimator.EPS, 0.0);
@@ -91,7 +109,7 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
     }
 
     @Test
-    void testConstructor() throws WrongListSizesException, NotAvailableException {
+    void constructor_whenValidAndInvalidArguments_initializesEstimatorOrThrows() throws WrongListSizesException, NotAvailableException {
         // testing constructor without parameters
         var estimator = new UPnPPointCorrespondencePinholeCameraEstimator();
 
@@ -335,7 +353,7 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
     }
 
     @Test
-    void testAreSetPointCorrespondencesNormalized() throws LockedException {
+    void setPointCorrespondencesNormalized_whenToggled_arePointCorrespondencesNormalizedReturnsSameValue() throws LockedException {
 
         final var estimator = new UPnPPointCorrespondencePinholeCameraEstimator();
 
@@ -348,7 +366,7 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
     }
 
     @Test
-    void testGetSetListsValidityAndAvailability() throws LockedException, IllegalArgumentException,
+    void setLists_whenValidAndInvalid_updatesListsAndReadinessOrThrows() throws LockedException, IllegalArgumentException,
             WrongListSizesException, NotAvailableException {
 
         final var estimator = new UPnPPointCorrespondencePinholeCameraEstimator();
@@ -401,7 +419,7 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
     }
 
     @Test
-    void testGetSetListener() throws LockedException {
+    void setListener_whenSet_getListenerReturnsSameValue() throws LockedException {
         final var estimator = new UPnPPointCorrespondencePinholeCameraEstimator();
 
         assertNull(estimator.getListener());
@@ -414,7 +432,7 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
     }
 
     @Test
-    void testIsSetSuggestSkewnessValueEnabled() throws LockedException {
+    void setSuggestSkewnessValueEnabled_whenToggled_isSuggestSkewnessValueEnabledReturnsSameValue() throws LockedException {
         final var estimator = new UPnPPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -430,7 +448,7 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
     }
 
     @Test
-    void testGetSetSuggestedSkewnessValue() throws LockedException {
+    void setSuggestedSkewnessValue_whenValid_getSuggestedSkewnessValueReturnsSameValue() throws LockedException {
         final var estimator = new UPnPPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -445,7 +463,7 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
     }
 
     @Test
-    void testIsSetSuggestHorizontalFocalLengthEnabled() throws LockedException {
+    void setSuggestHorizontalFocalLengthEnabled_whenToggled_isSuggestHorizontalFocalLengthEnabledReturnsSameValue() throws LockedException {
         final var estimator = new UPnPPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -462,7 +480,7 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
     }
 
     @Test
-    void testGetSetSuggestedHorizontalFocalLengthValue() throws LockedException {
+    void setSuggestedHorizontalFocalLengthValue_whenValid_getSuggestedHorizontalFocalLengthValueReturnsSameValue() throws LockedException {
         final var estimator = new UPnPPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -476,7 +494,7 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
     }
 
     @Test
-    void testIsSetSuggestedVerticalFocalLengthEnabled() throws LockedException {
+    void setSuggestVerticalFocalLengthEnabled_whenToggled_isSuggestVerticalFocalLengthEnabledReturnsSameValue() throws LockedException {
         final var estimator = new UPnPPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -493,7 +511,7 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
     }
 
     @Test
-    void testGetSetSuggestedVerticalFocalLengthValue() throws LockedException {
+    void setSuggestedVerticalFocalLengthValue_whenValid_getSuggestedVerticalFocalLengthValueReturnsSameValue() throws LockedException {
         final var estimator = new UPnPPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -507,7 +525,7 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
     }
 
     @Test
-    void testIsSetSuggestAspectRatioEnabled() throws LockedException {
+    void setSuggestAspectRatioEnabled_whenToggled_isSuggestAspectRatioEnabledReturnsSameValue() throws LockedException {
         final var estimator = new UPnPPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -523,7 +541,7 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
     }
 
     @Test
-    void testGetSetSuggestedAspectRatioValue() throws LockedException {
+    void setSuggestedAspectRatioValue_whenValid_getSuggestedAspectRatioValueReturnsSameValue() throws LockedException {
         final var estimator = new UPnPPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -538,7 +556,7 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
     }
 
     @Test
-    void testIsSetSuggestPrincipalPointEnabled() throws LockedException {
+    void setSuggestPrincipalPointEnabled_whenToggled_isSuggestPrincipalPointEnabledReturnsSameValue() throws LockedException {
         final var estimator = new UPnPPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -554,7 +572,7 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
     }
 
     @Test
-    void testGetSetSuggestedPrincipalPointValue() throws LockedException {
+    void setSuggestedPrincipalPointValue_whenValid_getSuggestedPrincipalPointValueReturnsSameValue() throws LockedException {
         final var estimator = new UPnPPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -569,7 +587,7 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
     }
 
     @Test
-    void testIsSetSuggestRotationEnabled() throws LockedException {
+    void setSuggestRotationEnabled_whenToggled_isSuggestRotationEnabledReturnsSameValue() throws LockedException {
         final var estimator = new UPnPPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -583,7 +601,7 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
     }
 
     @Test
-    void testGetSetSuggestedRotationValue() throws LockedException {
+    void setSuggestedRotationValue_whenValid_getSuggestedRotationValueReturnsSameValue() throws LockedException {
         final var estimator = new UPnPPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -598,7 +616,7 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
     }
 
     @Test
-    void testIsSetSuggestCenterEnabled() throws LockedException {
+    void setSuggestCenterEnabled_whenToggled_isSuggestCenterEnabledReturnsSameValue() throws LockedException {
         final var estimator = new UPnPPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -612,7 +630,7 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
     }
 
     @Test
-    void testGetSetSuggestedCenterValue() throws LockedException {
+    void setSuggestedCenterValue_whenValid_getSuggestedCenterValueReturnsSameValue() throws LockedException {
         final var estimator = new UPnPPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -627,7 +645,7 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
     }
 
     @Test
-    void testGetSetMinSuggestionWeight() throws LockedException {
+    void setMinSuggestionWeight_whenValid_getMinSuggestionWeightReturnsSameValue() throws LockedException {
         final var estimator = new UPnPPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -642,7 +660,7 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
     }
 
     @Test
-    void testGetSetMaxSuggestionWeight() throws LockedException {
+    void setMaxSuggestionWeight_whenValid_getMaxSuggestionWeightReturnsSameValue() throws LockedException {
         final var estimator = new UPnPPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -657,7 +675,7 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
     }
 
     @Test
-    void testSetMinMaxSuggestionWeight() throws LockedException {
+    void setMinMaxSuggestionWeight_whenValidAndInvalid_updatesBothWeightsOrThrows() throws LockedException {
         final var estimator = new UPnPPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -678,7 +696,7 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
     }
 
     @Test
-    void testGetSetSuggestionWeightStep() throws LockedException {
+    void setSuggestionWeightStep_whenValidAndInvalid_getSuggestionWeightStepReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new UPnPPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -696,7 +714,7 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
     }
 
     @Test
-    void testIsSetPlanarConfigurationAllowed() throws LockedException {
+    void setPlanarConfigurationAllowed_whenToggled_isPlanarConfigurationAllowedReturnsSameValue() throws LockedException {
         final var estimator = new UPnPPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -713,7 +731,7 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
     }
 
     @Test
-    void testIsSetNullspaceDimension2Allowed() throws LockedException {
+    void setNullspaceDimension2Allowed_whenToggled_isNullspaceDimension2AllowedReturnsSameValue() throws LockedException {
         final var estimator = new UPnPPointCorrespondencePinholeCameraEstimator();
 
         // check default value
@@ -727,7 +745,7 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
     }
 
     @Test
-    void testGetSetPlanarThreshold() throws LockedException {
+    void setPlanarThreshold_whenValid_getPlanarThresholdReturnsSameValue() throws LockedException {
         final var estimator = new UPnPPointCorrespondencePinholeCameraEstimator();
 
         // check correctness
@@ -742,7 +760,7 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
     }
 
     @Test
-    void testGetSetSkewness() throws LockedException {
+    void setSkewness_whenValid_getSkewnessReturnsSameValue() throws LockedException {
         final var estimator = new UPnPPointCorrespondencePinholeCameraEstimator();
 
         // check correctness
@@ -757,7 +775,7 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
     }
 
     @Test
-    void testGetSetHorizontalPrincipalPoint() throws LockedException {
+    void setHorizontalPrincipalPoint_whenValid_getHorizontalPrincipalPointReturnsSameValue() throws LockedException {
         final var estimator = new UPnPPointCorrespondencePinholeCameraEstimator();
 
         // check correctness
@@ -772,7 +790,7 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
     }
 
     @Test
-    void testGetSetVerticalPrincipalPoint() throws LockedException {
+    void setVerticalPrincipalPoint_whenValid_getVerticalPrincipalPointReturnsSameValue() throws LockedException {
         final var estimator = new UPnPPointCorrespondencePinholeCameraEstimator();
 
         // check correctness
@@ -787,7 +805,7 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
     }
 
     @Test
-    void testEstimateGeneralNoSuggestion() throws WrongListSizesException, LockedException, NotReadyException,
+    void estimate_whenGeneralConfigurationAndNoSuggestion_returnsEstimatedPinholeCamera() throws WrongListSizesException, LockedException, NotReadyException,
             CameraException, NotAvailableException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -931,7 +949,7 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
 
     @Test
     @Timeout(TEST_TIMEOUT_SECONDS)
-    void testEstimatePlanarNoSuggestion() throws WrongListSizesException, LockedException, NotReadyException,
+    void estimate_whenPlanarConfigurationAndNoSuggestion_returnsEstimatedPinholeCamera() throws WrongListSizesException, LockedException, NotReadyException,
             CameraException, NotAvailableException, AlgebraException {
         var numValid = 0;
         for (var t = 0; t < 5 * TIMES; t++) {
@@ -1103,7 +1121,7 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
     }
 
     @Test
-    void testEstimateGeneralSuggestedRotationEnabled() throws WrongListSizesException, LockedException,
+    void estimate_whenGeneralConfigurationAndSuggestedRotationEnabled_returnsEstimatedPinholeCamera() throws WrongListSizesException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -1233,7 +1251,7 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
     }
 
     @Test
-    void testEstimateGeneralSuggestedCenterEnabled() throws WrongListSizesException, LockedException, NotReadyException,
+    void estimate_whenGeneralConfigurationAndSuggestedCenterEnabled_returnsEstimatedPinholeCamera() throws WrongListSizesException, LockedException, NotReadyException,
             CameraException, NotAvailableException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -1353,7 +1371,7 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
     }
 
     @Test
-    void testEstimateGeneralZeroSkewnessZeroPrincipalPointNoSuggestion() throws WrongListSizesException,
+    void estimate_whenGeneralConfigurationAndZeroSkewnessZeroPrincipalPointAndNoSuggestion_returnsEstimatedPinholeCamera() throws WrongListSizesException,
             LockedException, NotReadyException, CameraException, NotAvailableException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -1479,7 +1497,7 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
 
     @Test
     @Timeout(TEST_TIMEOUT_SECONDS)
-    void testEstimatePlanarZeroSkewnessZeroPrincipalPointNoSuggestion() throws WrongListSizesException, LockedException,
+    void estimate_whenPlanarConfigurationAndZeroSkewnessZeroPrincipalPointAndNoSuggestion_returnsEstimatedPinholeCamera() throws WrongListSizesException, LockedException,
             NotReadyException, CameraException, NotAvailableException, AlgebraException {
         var numValid = 0;
         for (var t = 0; t < 5 * TIMES; t++) {
@@ -1638,25 +1656,6 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
         assertTrue(numValid > 0);
     }
 
-
-    @Override
-    public void onEstimateStart(final PinholeCameraEstimator estimator) {
-        estimateStart++;
-        checkIsLocked((UPnPPointCorrespondencePinholeCameraEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final PinholeCameraEstimator estimator) {
-        estimateEnd++;
-        checkIsLocked((UPnPPointCorrespondencePinholeCameraEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimationProgressChange(final PinholeCameraEstimator estimator, final float progress) {
-        estimationProgressChange++;
-        checkIsLocked((UPnPPointCorrespondencePinholeCameraEstimator) estimator);
-    }
-
     /**
      * Regression test: for planar configurations a camera seeing the plane from behind produces the same
      * projections as its reflection across the plane, so the estimator must return the pose that has the points in
@@ -1674,7 +1673,7 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
      */
     @Test
     @Timeout(TEST_TIMEOUT_SECONDS)
-    void testEstimatePlanarReturnsSolutionInFrontOfCamera() throws GeometryException, LockedException,
+    void estimate_whenPlanarPoints_returnsSolutionInFrontOfCamera() throws GeometryException, LockedException,
             NotReadyException, AlgebraException {
         final var randomizer = new UniformRandomizer(new Random(PLANAR_REGRESSION_SEED));
         var numPlanar = 0;
@@ -1768,7 +1767,7 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
     }
 
     @Test
-    void testEstimateExactlyPlanarPointsFarFromOriginAreDetectedAsPlanar() throws GeometryException,
+    void estimate_whenExactlyPlanarPointsFarFromOrigin_isPlanarReturnsTrue() throws GeometryException,
             LockedException, NotReadyException {
         // the SVD only resolves the smallest singular value up to about 1e-12 * s[0], which is coarser
         // than s[0] / planarThreshold, regardless of the distance of the points to the origin
@@ -1780,7 +1779,7 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
     }
 
     @Test
-    void testEstimateNonPlanarPointsAreDetectedAsGeneral() throws GeometryException, LockedException,
+    void estimate_whenNonPlanarPoints_isPlanarReturnsFalse() throws GeometryException, LockedException,
             NotReadyException {
         // small magnitude: out of plane offset (1e-3 relative to the spread) is above the noise floor
         final var small = createPlanarityEstimator(0.0, 1.0, 1e-3, true);
@@ -1794,7 +1793,7 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
     }
 
     @Test
-    void testComputeWorldControlPointsDetectsNonPlanarPointsFarFromOriginAsGeneral() throws GeometryException,
+    void computeWorldControlPointsAndPointConfiguration_whenPointsFarFromOrigin_isPlanarOnlyForFlatPoints() throws GeometryException,
             LockedException, AlgebraException {
         // the noise floor must not grow with the distance to the origin: clearly 3D clouds with
         // georeferenced-like coordinates, and slightly non-planar ones, are still general
@@ -1814,7 +1813,7 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
     }
 
     @Test
-    void testEstimatePlanarPointsAreGeneralWhenPlanarConfigurationIsNotAllowed() throws GeometryException,
+    void estimate_whenPlanarConfigurationNotAllowed_isPlanarReturnsFalse() throws GeometryException,
             LockedException, AlgebraException {
         for (final var shift : new double[]{0.0, 1e3}) {
             final var estimator = createPlanarityEstimator(shift, 1.0, 0.0, false);

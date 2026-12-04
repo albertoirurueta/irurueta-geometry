@@ -560,16 +560,6 @@ public class PinholeCameraIntrinsicParameters implements Serializable, Cloneable
     }
 
     /**
-     * Normalizes provided matrix so that element (3,3) becomes one.
-     *
-     * @param m Matrix to be normalized.
-     */
-    private static void normalize(final Matrix m) {
-        final var norm = m.getElementAt(2, 2);
-        m.multiplyByScalar(1.0 / norm);
-    }
-
-    /**
      * Clones this instance of pinhole camera matrix.
      *
      * @return A copy of this instance.
@@ -612,5 +602,15 @@ public class PinholeCameraIntrinsicParameters implements Serializable, Cloneable
 
         return new PinholeCameraIntrinsicParameters(horizontalFocalLength, verticalFocalLength, 0.0,
                 0.0, 0.0);
+    }
+
+    /**
+     * Normalizes provided matrix so that element (3,3) becomes one.
+     *
+     * @param m Matrix to be normalized.
+     */
+    private static void normalize(final Matrix m) {
+        final var norm = m.getElementAt(2, 2);
+        m.multiplyByScalar(1.0 / norm);
     }
 }

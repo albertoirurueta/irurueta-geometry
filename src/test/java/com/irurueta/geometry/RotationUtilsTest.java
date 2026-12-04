@@ -33,13 +33,13 @@ class RotationUtilsTest {
     private static final double ABSOLUTE_ERROR = 1e-6;
 
     @Test
-    void testConstants() {
+    void constants_whenChecked_haveExpectedValues() {
         assertEquals(3, RotationUtils.N_ANGULAR_RATES);
         assertEquals(4, RotationUtils.SKEW_MATRIX_SIZE);
     }
 
     @Test
-    void testW2omega() throws AlgebraException {
+    void w2omega_whenValid_returnsExpectedOmega() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
 
         final var w1 = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -94,7 +94,7 @@ class RotationUtilsTest {
     }
 
     @Test
-    void testQuaternionToPiMatrix() throws AlgebraException {
+    void quaternionToPiMatrix_whenValid_returnsExpectedMatrix() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
 
         final var roll = Math.toRadians(randomizer.nextDouble(2.0 * MIN_ANGLE_DEGREES, 2.0 * MAX_ANGLE_DEGREES));
@@ -132,7 +132,7 @@ class RotationUtilsTest {
     }
 
     @Test
-    void testQuaternionToConjugatedPiMatrix() throws AlgebraException {
+    void quaternionToConjugatedPiMatrix_whenValid_returnsExpectedMatrix() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
 
         final var roll = Math.toRadians(randomizer.nextDouble(2.0 * MIN_ANGLE_DEGREES, 2.0 * MAX_ANGLE_DEGREES));
@@ -170,7 +170,7 @@ class RotationUtilsTest {
     }
 
     @Test
-    void testPiMatrixToConjugatedPiMatrix() throws AlgebraException {
+    void piMatrixToConjugatedPiMatrix_whenValid_returnsExpectedMatrix() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
 
         final var roll = Math.toRadians(randomizer.nextDouble(2.0 * MIN_ANGLE_DEGREES, 2.0 * MAX_ANGLE_DEGREES));
@@ -192,7 +192,7 @@ class RotationUtilsTest {
     }
 
     @Test
-    void testRotationMatrixTimesVector() throws AlgebraException {
+    void rotationMatrixTimesVector_whenValid_returnsExpectedVector() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
 
         final var roll = Math.toRadians(randomizer.nextDouble(2.0 * MIN_ANGLE_DEGREES, 2.0 * MAX_ANGLE_DEGREES));
@@ -347,7 +347,7 @@ class RotationUtilsTest {
     }
 
     @Test
-    void testTransposedRotationMatrixTimesVector() throws AlgebraException {
+    void transposedRotationMatrixTimesVector_whenValid_returnsExpectedVector() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
 
         final var roll = Math.toRadians(randomizer.nextDouble(2.0 * MIN_ANGLE_DEGREES, 2.0 * MAX_ANGLE_DEGREES));
@@ -502,7 +502,7 @@ class RotationUtilsTest {
     }
 
     @Test
-    void testCameraBodyToCameraSensorRotation() throws RotationException {
+    void cameraBodyToCameraSensorRotation_whenCalled_returnsExpectedRotation() throws RotationException {
         final var rot = new MatrixRotation3D();
         RotationUtils.cameraBodyToCameraSensorRotation(rot);
 
@@ -521,7 +521,7 @@ class RotationUtilsTest {
     }
 
     @Test
-    void testQuaternionToEulerGaussian() throws AlgebraException {
+    void quaternionToEulerGaussian_whenValid_returnsExpectedAngles() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
 
         final var roll = Math.toRadians(randomizer.nextDouble(2.0 * MIN_ANGLE_DEGREES, 2.0 * MAX_ANGLE_DEGREES));
@@ -547,7 +547,7 @@ class RotationUtilsTest {
     }
 
     @Test
-    void testAngularRatesToSkew() throws AlgebraException {
+    void angularRatesToSkew_whenValid_returnsExpectedSkewMatrix() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
 
         final var wx = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);

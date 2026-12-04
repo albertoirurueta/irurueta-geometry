@@ -127,31 +127,6 @@ public abstract class PointCorrespondencePinholeCameraEstimator extends PinholeC
     }
 
     /**
-     * Internal method to set list of corresponding points (it does not check
-     * if estimator is locked).
-     *
-     * @param points3D list of corresponding 3D points.
-     * @param points2D list of corresponding 2D points.
-     * @throws IllegalArgumentException if any of the lists are null.
-     * @throws WrongListSizesException  if provided lists of points don't have
-     *                                  the same size and enough points.
-     */
-    private void internalSetLists(final List<Point3D> points3D, final List<Point2D> points2D)
-            throws WrongListSizesException {
-
-        if (points3D == null || points2D == null) {
-            throw new IllegalArgumentException();
-        }
-
-        if (!areValidLists(points3D, points2D)) {
-            throw new WrongListSizesException();
-        }
-
-        this.points3D = points3D;
-        this.points2D = points2D;
-    }
-
-    /**
      * Sets list of corresponding points.
      *
      * @param points3D list of corresponding 3D points.
@@ -255,6 +230,176 @@ public abstract class PointCorrespondencePinholeCameraEstimator extends PinholeC
             throw new LockedException();
         }
         normalizePointCorrespondences = normalize;
+    }
+
+    /**
+     * Estimates a pinhole camera.
+     *
+     * @return estimated pinhole camera.
+     * @throws LockedException                 if estimator is locked.
+     * @throws NotReadyException               if input has not yet been provided.
+     * @throws PinholeCameraEstimatorException if an error occurs during
+     *                                         estimation, usually because input data is not valid.
+     */
+    @Override
+    public PinholeCamera estimate() throws LockedException, NotReadyException, PinholeCameraEstimatorException {
+
+        if (isLocked()) {
+            throw new LockedException();
+        }
+        if (!isReady()) {
+            throw new NotReadyException();
+        }
+
+        try {
+            locked = true;
+            if (listener != null) {
+                listener.onEstimateStart(this);
+            }
+
+            final var inverseTransformation2D = new ProjectiveTransformation2D();
+            final var transformation3D = new ProjectiveTransformation3D();
+            final List<Point2D> inputPoints2D;
+            final List<Point3D> inputPoints3D;
+
+            if (normalizePointCorrespondences) {
+                // normalize 2D and 3D points and update transformations
+                inputPoints2D = transformPoints2D(points2D, inverseTransformation2D);
+                inputPoints3D = transformPoints3D(points3D, transformation3D);
+            } else {
+                inputPoints2D = points2D;
+                inputPoints3D = points3D;
+            }
+
+            var pinholeCameraMatrix = internalEstimate(inputPoints3D, inputPoints2D);
+
+            if (normalizePointCorrespondences) {
+                inverseTransformation2D.normalize();
+                transformation3D.normalize();
+
+                // denormalize pinhole camera
+                final var invTrans2DMatrix = inverseTransformation2D.asMatrix();
+                final var trans3DMatrix = transformation3D.asMatrix();
+
+                invTrans2DMatrix.multiply(pinholeCameraMatrix);
+                invTrans2DMatrix.multiply(trans3DMatrix);
+
+                pinholeCameraMatrix = invTrans2DMatrix;
+
+                // normalize by Frobenius norm to increase accuracy after point
+                // de-normalization
+                final var norm = Utils.normF(pinholeCameraMatrix);
+                pinholeCameraMatrix.multiplyByScalar(1.0 / norm);
+            }
+
+            final var camera = new PinholeCamera(pinholeCameraMatrix);
+
+            if (listener != null) {
+                listener.onEstimateEnd(this);
+            }
+
+            return attemptRefine(camera);
+
+        } catch (final PinholeCameraEstimatorException e) {
+            throw e;
+        } catch (final Exception e) {
+            throw new PinholeCameraEstimatorException(e);
+        } finally {
+            locked = false;
+        }
+    }
+
+    /**
+     * Internal method that actually computes the normalized pinhole camera
+     * internal matrix.
+     * Returned matrix must have norm equal to one and might be estimated using
+     * any convenient algorithm (i.e. DLT or weighted DLT).
+     *
+     * @param points3D list of 3D points. Points might or might not be
+     *                 normalized.
+     * @param points2D list of 2D points. Points might or might not be
+     *                 normalized.
+     * @return matrix of estimated pinhole camera.
+     * @throws PinholeCameraEstimatorException if estimation fails for some
+     *                                         reason (i.e. numerical instability or geometric degeneracy).
+     */
+    protected abstract Matrix internalEstimate(List<Point3D> points3D, List<Point2D> points2D)
+            throws PinholeCameraEstimatorException;
+
+    /**
+     * Attempts to refine provided camera using requested suggestions.
+     * If no suggestions are requested or if refinement fails, provided
+     * camera is returned instead.
+     *
+     * @param pinholeCamera camera to be refined.
+     * @return refined camera.
+     */
+    @Override
+    protected PinholeCamera attemptRefine(final PinholeCamera pinholeCamera) {
+        if (hasSuggestions()) {
+            final var numPoints = points3D.size();
+            final var inliers = new BitSet(numPoints);
+            inliers.set(0, numPoints, true);
+            final var residuals = new double[numPoints];
+
+            final var refiner = new DecomposedPointCorrespondencePinholeCameraRefiner(pinholeCamera,
+                    false, inliers, residuals, numPoints, points3D, points2D, 0.0);
+            try {
+                refiner.setMinSuggestionWeight(minSuggestionWeight);
+                refiner.setMaxSuggestionWeight(maxSuggestionWeight);
+                refiner.setSuggestionWeightStep(suggestionWeightStep);
+
+                refiner.setSuggestSkewnessValueEnabled(suggestSkewnessValueEnabled);
+                refiner.setSuggestedSkewnessValue(suggestedSkewnessValue);
+                refiner.setSuggestHorizontalFocalLengthEnabled(suggestHorizontalFocalLengthEnabled);
+                refiner.setSuggestedHorizontalFocalLengthValue(suggestedHorizontalFocalLengthValue);
+                refiner.setSuggestVerticalFocalLengthEnabled(suggestVerticalFocalLengthEnabled);
+                refiner.setSuggestedVerticalFocalLengthValue(suggestedVerticalFocalLengthValue);
+                refiner.setSuggestAspectRatioEnabled(suggestAspectRatioEnabled);
+                refiner.setSuggestedAspectRatioValue(suggestedAspectRatioValue);
+                refiner.setSuggestPrincipalPointEnabled(suggestPrincipalPointEnabled);
+                refiner.setSuggestedPrincipalPointValue(suggestedPrincipalPointValue);
+                refiner.setSuggestRotationEnabled(suggestRotationEnabled);
+                refiner.setSuggestedRotationValue(suggestedRotationValue);
+                refiner.setSuggestCenterEnabled(suggestCenterEnabled);
+                refiner.setSuggestedCenterValue(suggestedCenterValue);
+
+                final var result = new PinholeCamera();
+                final var improved = refiner.refine(result);
+
+                return improved ? result : pinholeCamera;
+
+            } catch (final LockedException | NotReadyException | RuntimeException ignore) {
+                return pinholeCamera;
+            }
+        } else {
+            return pinholeCamera;
+        }
+    }
+
+    /**
+     * Internal method to set list of corresponding points (it does not check
+     * if estimator is locked).
+     *
+     * @param points3D list of corresponding 3D points.
+     * @param points2D list of corresponding 2D points.
+     * @throws IllegalArgumentException if any of the lists are null.
+     * @throws WrongListSizesException  if provided lists of points don't have
+     *                                  the same size and enough points.
+     */
+    private void internalSetLists(final List<Point3D> points3D, final List<Point2D> points2D)
+            throws WrongListSizesException {
+
+        if (points3D == null || points2D == null) {
+            throw new IllegalArgumentException();
+        }
+
+        if (!areValidLists(points3D, points2D)) {
+            throw new WrongListSizesException();
+        }
+
+        this.points3D = points3D;
+        this.points2D = points2D;
     }
 
     /**
@@ -444,150 +589,5 @@ public abstract class PointCorrespondencePinholeCameraEstimator extends PinholeC
         }
 
         return transformedPoints;
-    }
-
-    /**
-     * Estimates a pinhole camera.
-     *
-     * @return estimated pinhole camera.
-     * @throws LockedException                 if estimator is locked.
-     * @throws NotReadyException               if input has not yet been provided.
-     * @throws PinholeCameraEstimatorException if an error occurs during
-     *                                         estimation, usually because input data is not valid.
-     */
-    @Override
-    public PinholeCamera estimate() throws LockedException, NotReadyException, PinholeCameraEstimatorException {
-
-        if (isLocked()) {
-            throw new LockedException();
-        }
-        if (!isReady()) {
-            throw new NotReadyException();
-        }
-
-        try {
-            locked = true;
-            if (listener != null) {
-                listener.onEstimateStart(this);
-            }
-
-            final var inverseTransformation2D = new ProjectiveTransformation2D();
-            final var transformation3D = new ProjectiveTransformation3D();
-            final List<Point2D> inputPoints2D;
-            final List<Point3D> inputPoints3D;
-
-            if (normalizePointCorrespondences) {
-                // normalize 2D and 3D points and update transformations
-                inputPoints2D = transformPoints2D(points2D, inverseTransformation2D);
-                inputPoints3D = transformPoints3D(points3D, transformation3D);
-            } else {
-                inputPoints2D = points2D;
-                inputPoints3D = points3D;
-            }
-
-            var pinholeCameraMatrix = internalEstimate(inputPoints3D, inputPoints2D);
-
-            if (normalizePointCorrespondences) {
-                inverseTransformation2D.normalize();
-                transformation3D.normalize();
-
-                // denormalize pinhole camera
-                final var invTrans2DMatrix = inverseTransformation2D.asMatrix();
-                final var trans3DMatrix = transformation3D.asMatrix();
-
-                invTrans2DMatrix.multiply(pinholeCameraMatrix);
-                invTrans2DMatrix.multiply(trans3DMatrix);
-
-                pinholeCameraMatrix = invTrans2DMatrix;
-
-                // normalize by Frobenius norm to increase accuracy after point
-                // de-normalization
-                final var norm = Utils.normF(pinholeCameraMatrix);
-                pinholeCameraMatrix.multiplyByScalar(1.0 / norm);
-            }
-
-            final var camera = new PinholeCamera(pinholeCameraMatrix);
-
-            if (listener != null) {
-                listener.onEstimateEnd(this);
-            }
-
-            return attemptRefine(camera);
-
-        } catch (final PinholeCameraEstimatorException e) {
-            throw e;
-        } catch (final Exception e) {
-            throw new PinholeCameraEstimatorException(e);
-        } finally {
-            locked = false;
-        }
-    }
-
-    /**
-     * Internal method that actually computes the normalized pinhole camera
-     * internal matrix.
-     * Returned matrix must have norm equal to one and might be estimated using
-     * any convenient algorithm (i.e. DLT or weighted DLT).
-     *
-     * @param points3D list of 3D points. Points might or might not be
-     *                 normalized.
-     * @param points2D list of 2D points. Points might or might not be
-     *                 normalized.
-     * @return matrix of estimated pinhole camera.
-     * @throws PinholeCameraEstimatorException if estimation fails for some
-     *                                         reason (i.e. numerical instability or geometric degeneracy).
-     */
-    protected abstract Matrix internalEstimate(List<Point3D> points3D, List<Point2D> points2D)
-            throws PinholeCameraEstimatorException;
-
-    /**
-     * Attempts to refine provided camera using requested suggestions.
-     * If no suggestions are requested or if refinement fails, provided
-     * camera is returned instead.
-     *
-     * @param pinholeCamera camera to be refined.
-     * @return refined camera.
-     */
-    @Override
-    protected PinholeCamera attemptRefine(final PinholeCamera pinholeCamera) {
-        if (hasSuggestions()) {
-            final var numPoints = points3D.size();
-            final var inliers = new BitSet(numPoints);
-            inliers.set(0, numPoints, true);
-            final var residuals = new double[numPoints];
-
-            final var refiner = new DecomposedPointCorrespondencePinholeCameraRefiner(pinholeCamera,
-                    false, inliers, residuals, numPoints, points3D, points2D, 0.0);
-            try {
-                refiner.setMinSuggestionWeight(minSuggestionWeight);
-                refiner.setMaxSuggestionWeight(maxSuggestionWeight);
-                refiner.setSuggestionWeightStep(suggestionWeightStep);
-
-                refiner.setSuggestSkewnessValueEnabled(suggestSkewnessValueEnabled);
-                refiner.setSuggestedSkewnessValue(suggestedSkewnessValue);
-                refiner.setSuggestHorizontalFocalLengthEnabled(suggestHorizontalFocalLengthEnabled);
-                refiner.setSuggestedHorizontalFocalLengthValue(suggestedHorizontalFocalLengthValue);
-                refiner.setSuggestVerticalFocalLengthEnabled(suggestVerticalFocalLengthEnabled);
-                refiner.setSuggestedVerticalFocalLengthValue(suggestedVerticalFocalLengthValue);
-                refiner.setSuggestAspectRatioEnabled(suggestAspectRatioEnabled);
-                refiner.setSuggestedAspectRatioValue(suggestedAspectRatioValue);
-                refiner.setSuggestPrincipalPointEnabled(suggestPrincipalPointEnabled);
-                refiner.setSuggestedPrincipalPointValue(suggestedPrincipalPointValue);
-                refiner.setSuggestRotationEnabled(suggestRotationEnabled);
-                refiner.setSuggestedRotationValue(suggestedRotationValue);
-                refiner.setSuggestCenterEnabled(suggestCenterEnabled);
-                refiner.setSuggestedCenterValue(suggestedCenterValue);
-
-                final var result = new PinholeCamera();
-                final var improved = refiner.refine(result);
-
-                return improved ? result : pinholeCamera;
-
-            } catch (final LockedException | NotReadyException | RuntimeException ignore) {
-                return pinholeCamera;
-            }
-        } else {
-            return pinholeCamera;
-        }
     }
 }

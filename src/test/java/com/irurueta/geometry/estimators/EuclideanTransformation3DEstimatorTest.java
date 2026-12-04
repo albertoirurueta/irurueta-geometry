@@ -48,8 +48,20 @@ class EuclideanTransformation3DEstimatorTest implements EuclideanTransformation3
     private int estimateStart;
     private int estimateEnd;
 
+    @Override
+    public void onEstimateStart(final EuclideanTransformation3DEstimator estimator) {
+        estimateStart++;
+        checkLocked(estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final EuclideanTransformation3DEstimator estimator) {
+        estimateEnd++;
+        checkLocked(estimator);
+    }
+
     @Test
-    void testConstructor() {
+    void constructor_whenValidAndInvalidArguments_initializesEstimatorOrThrows() {
         // empty constructor
         var estimator = new EuclideanTransformation3DEstimator();
 
@@ -213,7 +225,7 @@ class EuclideanTransformation3DEstimatorTest implements EuclideanTransformation3
     }
 
     @Test
-    void testGetSetPoints() throws LockedException {
+    void setPoints_whenValidAndInvalid_updatesInputAndOutputPointsOrThrows() throws LockedException {
         final var estimator = new EuclideanTransformation3DEstimator();
 
         // initial values
@@ -247,7 +259,7 @@ class EuclideanTransformation3DEstimatorTest implements EuclideanTransformation3
     }
 
     @Test
-    void testGetSetListener() throws LockedException {
+    void setListener_whenSet_getListenerReturnsSameValue() throws LockedException {
         final var estimator = new EuclideanTransformation3DEstimator();
 
         // check default value
@@ -263,7 +275,7 @@ class EuclideanTransformation3DEstimatorTest implements EuclideanTransformation3
     }
 
     @Test
-    void testIsSetWeakMinimumPointsAllowed() throws LockedException {
+    void setWeakMinimumSizeAllowed_whenToggled_isWeakMinimumSizeAllowedReturnsSameValue() throws LockedException {
         final var estimator = new EuclideanTransformation3DEstimator();
 
         // check default value
@@ -279,7 +291,7 @@ class EuclideanTransformation3DEstimatorTest implements EuclideanTransformation3
     }
 
     @Test
-    void testEstimateNoLMSE() throws NotReadyException, LockedException, CoincidentPointsException {
+    void estimate_whenLMSEDisabled_returnsEstimatedTransformation() throws NotReadyException, LockedException, CoincidentPointsException {
 
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -287,8 +299,8 @@ class EuclideanTransformation3DEstimatorTest implements EuclideanTransformation3
             final var randomizer = new UniformRandomizer();
 
             final var roll = Utils.convertToRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
-            final double pitch = Utils.convertToRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
-            final double yaw = Utils.convertToRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
+            final var pitch = Utils.convertToRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
+            final var yaw = Utils.convertToRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
 
             final var q = new Quaternion(roll, pitch, yaw);
             q.normalize();
@@ -385,7 +397,7 @@ class EuclideanTransformation3DEstimatorTest implements EuclideanTransformation3
     }
 
     @Test
-    void testEstimateLMSE() throws NotReadyException, LockedException, CoincidentPointsException {
+    void estimate_whenLMSEEnabled_returnsEstimatedTransformation() throws NotReadyException, LockedException, CoincidentPointsException {
 
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -500,7 +512,7 @@ class EuclideanTransformation3DEstimatorTest implements EuclideanTransformation3
     }
 
     @Test
-    void testEstimatePlanar() throws NotReadyException, LockedException, CoincidentPointsException {
+    void estimate_whenPlanarPoints_returnsEstimatedTransformation() throws NotReadyException, LockedException, CoincidentPointsException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
             final var randomizer = new UniformRandomizer();
@@ -629,18 +641,6 @@ class EuclideanTransformation3DEstimatorTest implements EuclideanTransformation3
         }
 
         assertTrue(numValid > 0);
-    }
-
-    @Override
-    public void onEstimateStart(final EuclideanTransformation3DEstimator estimator) {
-        estimateStart++;
-        checkLocked(estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final EuclideanTransformation3DEstimator estimator) {
-        estimateEnd++;
-        checkLocked(estimator);
     }
 
     private void reset() {

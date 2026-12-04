@@ -383,7 +383,7 @@ public class MetricTransformation3DEstimator {
             final var tmp = new Matrix(Point3D.POINT3D_INHOMOGENEOUS_COORDINATES_LENGTH,
                     Point3D.POINT3D_INHOMOGENEOUS_COORDINATES_LENGTH);
             var inCov = 0.0;
-            for (int i = 0; i < n; i++) {
+            for (var i = 0; i < n; i++) {
                 final var inputPoint = inputPoints.get(i);
                 final var outputPoint = outputPoints.get(i);
 

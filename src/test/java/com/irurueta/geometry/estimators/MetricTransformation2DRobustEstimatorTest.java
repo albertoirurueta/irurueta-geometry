@@ -26,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class MetricTransformation2DRobustEstimatorTest {
 
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(3, MetricTransformation2DRobustEstimator.MINIMUM_SIZE);
         assertEquals(2, MetricTransformation2DRobustEstimator.WEAK_MINIMUM_SIZE);
         assertEquals(0.05f, MetricTransformation2DRobustEstimator.DEFAULT_PROGRESS_DELTA, 0.0f);
@@ -43,7 +43,7 @@ class MetricTransformation2DRobustEstimatorTest {
     }
 
     @Test
-    void testCreate() {
+    void create_whenVariousArguments_returnsExpectedEstimatorType() {
         // create with method
         var estimator = MetricTransformation2DRobustEstimator.create(RobustEstimatorMethod.RANSAC);
         assertInstanceOf(RANSACMetricTransformation2DRobustEstimator.class, estimator);
@@ -793,7 +793,7 @@ class MetricTransformation2DRobustEstimatorTest {
     }
 
     @Test
-    void testCreate2() {
+    void create_whenMethodAndVariousArguments_returnsExpectedEstimatorType() {
         // create
         var estimator = MetricTransformation2DRobustEstimator.create();
         assertInstanceOf(PROMedSMetricTransformation2DRobustEstimator.class, estimator);

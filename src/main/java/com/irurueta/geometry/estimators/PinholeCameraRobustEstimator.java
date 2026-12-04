@@ -1075,19 +1075,6 @@ public abstract class PinholeCameraRobustEstimator {
     public abstract RobustEstimatorMethod getMethod();
 
     /**
-     * Gets standard deviation used for Levenberg-Marquardt fitting during
-     * refinement.
-     * Returned value gives an indication of how much variance each residual
-     * has.
-     * Typically, this value is related to the threshold used on each robust
-     * estimation, since residuals of found inliers are within the range of
-     * such threshold.
-     *
-     * @return standard deviation used for refinement.
-     */
-    protected abstract double getRefinementStandardDeviation();
-
-    /**
      * Creates a pinhole camera robust estimator based on 2D/3D point
      * correspondences and using provided robust estimator method.
      *
@@ -1846,6 +1833,19 @@ public abstract class PinholeCameraRobustEstimator {
             final List<Line2D> lines, final double[] qualityScores) {
         return LinePlaneCorrespondencePinholeCameraRobustEstimator.create(listener, planes, lines, qualityScores);
     }
+
+    /**
+     * Gets standard deviation used for Levenberg-Marquardt fitting during
+     * refinement.
+     * Returned value gives an indication of how much variance each residual
+     * has.
+     * Typically, this value is related to the threshold used on each robust
+     * estimation, since residuals of found inliers are within the range of
+     * such threshold.
+     *
+     * @return standard deviation used for refinement.
+     */
+    protected abstract double getRefinementStandardDeviation();
 
     /**
      * Indicates whether obtained solution requires refinement to apply provided

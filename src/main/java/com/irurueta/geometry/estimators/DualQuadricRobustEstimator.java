@@ -720,22 +720,6 @@ public abstract class DualQuadricRobustEstimator {
     public abstract RobustEstimatorMethod getMethod();
 
     /**
-     * Internal method to set list of planes to be used to estimate a dual
-     * quadric.
-     * This method does not check whether estimator is locked or not.
-     *
-     * @param planes list of planes to be used to estimate a dual quadric.
-     * @throws IllegalArgumentException if provided list of planes doesn't have
-     *                                  a size greater or equal than MINIMUM_SIZE.
-     */
-    private void internalSetPlanes(final List<Plane> planes) {
-        if (planes.size() < MINIMUM_SIZE) {
-            throw new IllegalArgumentException();
-        }
-        this.planes = planes;
-    }
-
-    /**
      * Computes the residual between a dual quadric and a 3D plane.
      *
      * @param dq    a dual quadric.
@@ -766,6 +750,22 @@ public abstract class DualQuadricRobustEstimator {
         } catch (final AlgebraException e) {
             return Double.MAX_VALUE;
         }
+    }
+
+    /**
+     * Internal method to set list of planes to be used to estimate a dual
+     * quadric.
+     * This method does not check whether estimator is locked or not.
+     *
+     * @param planes list of planes to be used to estimate a dual quadric.
+     * @throws IllegalArgumentException if provided list of planes doesn't have
+     *                                  a size greater or equal than MINIMUM_SIZE.
+     */
+    private void internalSetPlanes(final List<Plane> planes) {
+        if (planes.size() < MINIMUM_SIZE) {
+            throw new IllegalArgumentException();
+        }
+        this.planes = planes;
     }
 
     /**

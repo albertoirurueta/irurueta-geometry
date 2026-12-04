@@ -67,8 +67,32 @@ class PROSACMetricTransformation2DRobustEstimatorTest implements MetricTransform
     private int estimateNextIteration;
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final MetricTransformation2DRobustEstimator estimator) {
+        estimateStart++;
+        checkLocked((PROSACMetricTransformation2DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final MetricTransformation2DRobustEstimator estimator) {
+        estimateEnd++;
+        checkLocked((PROSACMetricTransformation2DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(final MetricTransformation2DRobustEstimator estimator, final int iteration) {
+        estimateNextIteration++;
+        checkLocked((PROSACMetricTransformation2DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(final MetricTransformation2DRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        checkLocked((PROSACMetricTransformation2DRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(3, MetricTransformation2DRobustEstimator.MINIMUM_SIZE);
         assertEquals(2, MetricTransformation2DRobustEstimator.WEAK_MINIMUM_SIZE);
         assertEquals(0.05f, MetricTransformation2DRobustEstimator.DEFAULT_PROGRESS_DELTA, 0.0f);
@@ -89,7 +113,7 @@ class PROSACMetricTransformation2DRobustEstimatorTest implements MetricTransform
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenValidAndInvalidArguments_initializesStateOrThrowsIllegalArgumentException() {
         // test constructor without arguments
         var estimator = new PROSACMetricTransformation2DRobustEstimator();
 
@@ -643,7 +667,7 @@ class PROSACMetricTransformation2DRobustEstimatorTest implements MetricTransform
     }
 
     @Test
-    void testGetSetStopThreshold() throws LockedException {
+    void setThreshold_whenValid_getThresholdReturnsSameValue() throws LockedException {
         final var estimator = new PROSACMetricTransformation2DRobustEstimator();
 
         // check default value
@@ -661,7 +685,7 @@ class PROSACMetricTransformation2DRobustEstimatorTest implements MetricTransform
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValid_getConfidenceReturnsSameValue() throws LockedException {
         final var estimator = new PROSACMetricTransformation2DRobustEstimator();
 
         // check default value
@@ -680,7 +704,7 @@ class PROSACMetricTransformation2DRobustEstimatorTest implements MetricTransform
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValid_getMaxIterationsReturnsSameValue() throws LockedException {
         final var estimator = new PROSACMetricTransformation2DRobustEstimator();
 
         // check default value
@@ -697,7 +721,7 @@ class PROSACMetricTransformation2DRobustEstimatorTest implements MetricTransform
     }
 
     @Test
-    void testGetSetPointsAndIsReady() throws LockedException {
+    void setPoints_whenValid_getPointsReturnsSameValueAndIsReadyReflectsState() throws LockedException {
         final var estimator = new PROSACMetricTransformation2DRobustEstimator();
 
         // check default values
@@ -735,7 +759,7 @@ class PROSACMetricTransformation2DRobustEstimatorTest implements MetricTransform
     }
 
     @Test
-    void testGetSetListenerAndIsListenerAvailable() throws LockedException {
+    void setListener_whenValid_getListenerReturnsSameListenerAndIsListenerAvailableReturnsTrue() throws LockedException {
         final var estimator = new PROSACMetricTransformation2DRobustEstimator();
 
         // check default value
@@ -751,7 +775,7 @@ class PROSACMetricTransformation2DRobustEstimatorTest implements MetricTransform
     }
 
     @Test
-    void testIsSetWeakMinimumPointsAllowed() throws LockedException {
+    void setWeakMinimumSizeAllowed_whenValid_isWeakMinimumSizeAllowedReturnsSameValue() throws LockedException {
         final var estimator = new PROSACMetricTransformation2DRobustEstimator();
 
         // check default value
@@ -767,7 +791,7 @@ class PROSACMetricTransformation2DRobustEstimatorTest implements MetricTransform
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValid_getProgressDeltaReturnsSameValue() throws LockedException {
         final var estimator = new PROSACMetricTransformation2DRobustEstimator();
 
         // check default value
@@ -786,7 +810,7 @@ class PROSACMetricTransformation2DRobustEstimatorTest implements MetricTransform
     }
 
     @Test
-    void testIsSetResultRefined() throws LockedException {
+    void setResultRefined_whenValid_isResultRefinedReturnsSameValue() throws LockedException {
         final var estimator = new PROSACMetricTransformation2DRobustEstimator();
 
         assertTrue(estimator.isResultRefined());
@@ -799,7 +823,7 @@ class PROSACMetricTransformation2DRobustEstimatorTest implements MetricTransform
     }
 
     @Test
-    void testIsSetCovarianceKept() throws LockedException {
+    void setCovarianceKept_whenValid_isCovarianceKeptReturnsSameValue() throws LockedException {
         final var estimator = new PROSACMetricTransformation2DRobustEstimator();
 
         assertFalse(estimator.isCovarianceKept());
@@ -812,7 +836,7 @@ class PROSACMetricTransformation2DRobustEstimatorTest implements MetricTransform
     }
 
     @Test
-    void testIsSetComputeAndKeepInliersEnabled() throws LockedException {
+    void setComputeAndKeepInliersEnabled_whenValid_isComputeAndKeepInliersEnabledReturnsSameValue() throws LockedException {
         final var estimator = new PROSACMetricTransformation2DRobustEstimator();
 
         assertFalse(estimator.isComputeAndKeepInliersEnabled());
@@ -825,7 +849,7 @@ class PROSACMetricTransformation2DRobustEstimatorTest implements MetricTransform
     }
 
     @Test
-    void testIsSetComputeAndKeepResidualsEnabled() throws LockedException {
+    void setComputeAndKeepResidualsEnabled_whenValid_isComputeAndKeepResidualsEnabledReturnsSameValue() throws LockedException {
         final var estimator = new PROSACMetricTransformation2DRobustEstimator();
 
         assertFalse(estimator.isComputeAndKeepResidualsEnabled());
@@ -838,7 +862,7 @@ class PROSACMetricTransformation2DRobustEstimatorTest implements MetricTransform
     }
 
     @Test
-    void testEstimateWithoutRefinement() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenRefinementIsDisabled_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
         // create an euclidean transformation
         final var randomizer = new UniformRandomizer();
 
@@ -927,7 +951,7 @@ class PROSACMetricTransformation2DRobustEstimatorTest implements MetricTransform
     }
 
     @Test
-    void testEstimateColinearWithoutRefinement() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenPointsAreColinearAndRefinementIsDisabled_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
             // create an euclidean transformation
@@ -957,7 +981,7 @@ class PROSACMetricTransformation2DRobustEstimatorTest implements MetricTransform
             final var qualityScores = new double[nPoints];
             final var errorRandomizer = new GaussianRandomizer(0.0, STD_ERROR);
             HomogeneousPoint2D inputPoint;
-            for (int i = 0; i < nPoints; i++) {
+            for (var i = 0; i < nPoints; i++) {
                 final double homX;
                 final double homY;
                 final var homW = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -1052,7 +1076,7 @@ class PROSACMetricTransformation2DRobustEstimatorTest implements MetricTransform
     }
 
     @Test
-    void testEstimateWithRefinement() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenRefinementIsEnabled_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
         for (var t = 0; t < TIMES; t++) {
             // create an euclidean transformation
             final var randomizer = new UniformRandomizer();
@@ -1155,7 +1179,7 @@ class PROSACMetricTransformation2DRobustEstimatorTest implements MetricTransform
     }
 
     @Test
-    void testEstimateColinearWithRefinement() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenPointsAreColinearAndRefinementIsEnabled_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
             // create an euclidean transformation
@@ -1288,30 +1312,6 @@ class PROSACMetricTransformation2DRobustEstimatorTest implements MetricTransform
         }
 
         assertTrue(numValid > 0);
-    }
-
-    @Override
-    public void onEstimateStart(final MetricTransformation2DRobustEstimator estimator) {
-        estimateStart++;
-        checkLocked((PROSACMetricTransformation2DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final MetricTransformation2DRobustEstimator estimator) {
-        estimateEnd++;
-        checkLocked((PROSACMetricTransformation2DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(final MetricTransformation2DRobustEstimator estimator, final int iteration) {
-        estimateNextIteration++;
-        checkLocked((PROSACMetricTransformation2DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(final MetricTransformation2DRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        checkLocked((PROSACMetricTransformation2DRobustEstimator) estimator);
     }
 
     private void reset() {

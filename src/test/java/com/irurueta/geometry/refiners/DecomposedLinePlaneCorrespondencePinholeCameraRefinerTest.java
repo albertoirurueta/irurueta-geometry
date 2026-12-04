@@ -71,8 +71,21 @@ class DecomposedLinePlaneCorrespondencePinholeCameraRefinerTest implements Refin
     private Quaternion rotation;
     private InhomogeneousPoint3D cameraCenter;
 
+    @Override
+    public void onRefineStart(final Refiner<PinholeCamera> refiner, final PinholeCamera initialEstimation) {
+        refineStart++;
+        checkLocked((DecomposedLinePlaneCorrespondencePinholeCameraRefiner) refiner);
+    }
+
+    @Override
+    public void onRefineEnd(final Refiner<PinholeCamera> refiner, final PinholeCamera initialEstimation,
+                            final PinholeCamera result, final boolean errorDecreased) {
+        refineEnd++;
+        checkLocked((DecomposedLinePlaneCorrespondencePinholeCameraRefiner) refiner);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenAccessed_haveExpectedValues() {
         assertFalse(Refiner.DEFAULT_KEEP_COVARIANCE);
         assertFalse(PinholeCameraRefiner.DEFAULT_SUGGEST_SKEWNESS_VALUE_ENABLED);
         assertEquals(0.0, PinholeCameraRefiner.DEFAULT_SUGGESTED_SKEWNESS_VALUE, 0.0);
@@ -92,7 +105,8 @@ class DecomposedLinePlaneCorrespondencePinholeCameraRefinerTest implements Refin
     }
 
     @Test
-    void testConstructor() throws LockedException, NotReadyException, RobustEstimatorException {
+    void constructor_whenEachOverloadIsUsed_setsExpectedValues()
+            throws LockedException, NotReadyException, RobustEstimatorException {
         final var estimator = createRobustEstimator();
         final var camera = estimator.estimate();
         final var inliersData = estimator.getInliersData();
@@ -189,7 +203,7 @@ class DecomposedLinePlaneCorrespondencePinholeCameraRefinerTest implements Refin
     }
 
     @Test
-    void testGetSetMinSuggestionWeight() throws LockedException {
+    void setMinSuggestionWeight_whenValid_getMinSuggestionWeightReturnsSameValue() throws LockedException {
         final var refiner = new DecomposedLinePlaneCorrespondencePinholeCameraRefiner();
 
         // default value
@@ -206,7 +220,7 @@ class DecomposedLinePlaneCorrespondencePinholeCameraRefinerTest implements Refin
     }
 
     @Test
-    void testGetSetMaxSuggestionWeight() throws LockedException {
+    void setMaxSuggestionWeight_whenValid_getMaxSuggestionWeightReturnsSameValue() throws LockedException {
         final var refiner = new DecomposedLinePlaneCorrespondencePinholeCameraRefiner();
 
         // default value
@@ -223,7 +237,7 @@ class DecomposedLinePlaneCorrespondencePinholeCameraRefinerTest implements Refin
     }
 
     @Test
-    void testSetMinMaxSuggestionWeight() throws LockedException {
+    void setMinMaxSuggestionWeight_whenValid_getMinAndMaxSuggestionWeightReturnSameValues() throws LockedException {
         final var refiner = new DecomposedLinePlaneCorrespondencePinholeCameraRefiner();
 
         // default values
@@ -244,7 +258,8 @@ class DecomposedLinePlaneCorrespondencePinholeCameraRefinerTest implements Refin
     }
 
     @Test
-    void testGetSetSuggestionWeightStep() throws LockedException {
+    void setSuggestionWeightStep_whenValidAndZero_getSuggestionWeightStepReturnsSameValueAndZeroThrows()
+            throws LockedException {
         final var refiner = new DecomposedLinePlaneCorrespondencePinholeCameraRefiner();
 
         // default value
@@ -264,7 +279,8 @@ class DecomposedLinePlaneCorrespondencePinholeCameraRefinerTest implements Refin
     }
 
     @Test
-    void testGetSetRefinementStandardDeviation() throws LockedException {
+    void setRefinementStandardDeviation_whenValid_getRefinementStandardDeviationReturnsSameValue()
+            throws LockedException {
         final var refiner = new DecomposedLinePlaneCorrespondencePinholeCameraRefiner();
 
         // initial value
@@ -281,7 +297,7 @@ class DecomposedLinePlaneCorrespondencePinholeCameraRefinerTest implements Refin
     }
 
     @Test
-    void testIsSetSuggestSkewnessValueEnabled() throws LockedException {
+    void setSuggestSkewnessValueEnabled_whenTrue_isSuggestSkewnessValueEnabledReturnsTrue() throws LockedException {
         final var refiner = new DecomposedLinePlaneCorrespondencePinholeCameraRefiner();
 
         // initial value
@@ -295,7 +311,7 @@ class DecomposedLinePlaneCorrespondencePinholeCameraRefinerTest implements Refin
     }
 
     @Test
-    void testGetSetSuggestedSkewnessValue() throws LockedException {
+    void setSuggestedSkewnessValue_whenValid_getSuggestedSkewnessValueReturnsSameValue() throws LockedException {
         final var refiner = new DecomposedLinePlaneCorrespondencePinholeCameraRefiner();
 
         // initial value
@@ -312,7 +328,8 @@ class DecomposedLinePlaneCorrespondencePinholeCameraRefinerTest implements Refin
     }
 
     @Test
-    void testIsSetSuggestHorizontalFocalLengthEnabled() throws LockedException {
+    void setSuggestHorizontalFocalLengthEnabled_whenTrue_isSuggestHorizontalFocalLengthEnabledReturnsTrue()
+            throws LockedException {
         final var refiner = new DecomposedLinePlaneCorrespondencePinholeCameraRefiner();
 
         // initial value
@@ -326,7 +343,8 @@ class DecomposedLinePlaneCorrespondencePinholeCameraRefinerTest implements Refin
     }
 
     @Test
-    void testGetSetSuggestedHorizontalFocalLengthValue() throws LockedException {
+    void setSuggestedHorizontalFocalLengthValue_whenValid_getSuggestedHorizontalFocalLengthValueReturnsSameValue()
+            throws LockedException {
         final var refiner = new DecomposedLinePlaneCorrespondencePinholeCameraRefiner();
 
         // initial value
@@ -342,7 +360,8 @@ class DecomposedLinePlaneCorrespondencePinholeCameraRefinerTest implements Refin
     }
 
     @Test
-    void testIsSetSuggestVerticalFocalLengthEnabled() throws LockedException {
+    void setSuggestVerticalFocalLengthEnabled_whenTrue_isSuggestVerticalFocalLengthEnabledReturnsTrue()
+            throws LockedException {
         final var refiner = new DecomposedLinePlaneCorrespondencePinholeCameraRefiner();
 
         // initial value
@@ -356,7 +375,8 @@ class DecomposedLinePlaneCorrespondencePinholeCameraRefinerTest implements Refin
     }
 
     @Test
-    void testGetSetSuggestedVerticalFocalLengthValue() throws LockedException {
+    void setSuggestedVerticalFocalLengthValue_whenValid_getSuggestedVerticalFocalLengthValueReturnsSameValue()
+            throws LockedException {
         final var refiner = new DecomposedLinePlaneCorrespondencePinholeCameraRefiner();
 
         // initial value
@@ -372,7 +392,7 @@ class DecomposedLinePlaneCorrespondencePinholeCameraRefinerTest implements Refin
     }
 
     @Test
-    void testIsSetSuggestAspectRatioEnabled() throws LockedException {
+    void setSuggestAspectRatioEnabled_whenTrue_isSuggestAspectRatioEnabledReturnsTrue() throws LockedException {
         final var refiner = new DecomposedLinePlaneCorrespondencePinholeCameraRefiner();
 
         // initial value
@@ -386,7 +406,7 @@ class DecomposedLinePlaneCorrespondencePinholeCameraRefinerTest implements Refin
     }
 
     @Test
-    void testGetSetSuggestedAspectRatioValue() throws LockedException {
+    void setSuggestedAspectRatioValue_whenValid_getSuggestedAspectRatioValueReturnsSameValue() throws LockedException {
         final var refiner = new DecomposedLinePlaneCorrespondencePinholeCameraRefiner();
 
         // initial value
@@ -402,7 +422,7 @@ class DecomposedLinePlaneCorrespondencePinholeCameraRefinerTest implements Refin
     }
 
     @Test
-    void testIsSetSuggestPrincipalPointEnabled() throws LockedException {
+    void setSuggestPrincipalPointEnabled_whenTrue_isSuggestPrincipalPointEnabledReturnsTrue() throws LockedException {
         final var refiner = new DecomposedLinePlaneCorrespondencePinholeCameraRefiner();
 
         // initial value
@@ -416,7 +436,8 @@ class DecomposedLinePlaneCorrespondencePinholeCameraRefinerTest implements Refin
     }
 
     @Test
-    void testGetSetSuggestedPrincipalPointValue() throws LockedException {
+    void setSuggestedPrincipalPointValue_whenValid_getSuggestedPrincipalPointValueReturnsSameValue()
+            throws LockedException {
         final var refiner = new DecomposedLinePlaneCorrespondencePinholeCameraRefiner();
 
         // initial value
@@ -431,7 +452,7 @@ class DecomposedLinePlaneCorrespondencePinholeCameraRefinerTest implements Refin
     }
 
     @Test
-    void testIsSetSuggestRotationEnabled() throws LockedException {
+    void setSuggestRotationEnabled_whenTrue_isSuggestRotationEnabledReturnsTrue() throws LockedException {
         final var refiner = new DecomposedLinePlaneCorrespondencePinholeCameraRefiner();
 
         // initial value
@@ -445,7 +466,7 @@ class DecomposedLinePlaneCorrespondencePinholeCameraRefinerTest implements Refin
     }
 
     @Test
-    void testGetSetSuggestedRotationValue() throws LockedException {
+    void setSuggestedRotationValue_whenValid_getSuggestedRotationValueReturnsSameValue() throws LockedException {
         final var refiner = new DecomposedLinePlaneCorrespondencePinholeCameraRefiner();
 
         // initial value
@@ -460,7 +481,7 @@ class DecomposedLinePlaneCorrespondencePinholeCameraRefinerTest implements Refin
     }
 
     @Test
-    void testIsSetSuggestCenterEnabled() throws LockedException {
+    void setSuggestCenterEnabled_whenTrue_isSuggestCenterEnabledReturnsTrue() throws LockedException {
         final var refiner = new DecomposedLinePlaneCorrespondencePinholeCameraRefiner();
 
         // initial value
@@ -474,7 +495,7 @@ class DecomposedLinePlaneCorrespondencePinholeCameraRefinerTest implements Refin
     }
 
     @Test
-    void testGetSetSuggestedCenterValue() throws LockedException {
+    void setSuggestedCenterValue_whenValid_getSuggestedCenterValueReturnsSameValue() throws LockedException {
         final var refiner = new DecomposedLinePlaneCorrespondencePinholeCameraRefiner();
 
         // initial value
@@ -489,7 +510,7 @@ class DecomposedLinePlaneCorrespondencePinholeCameraRefinerTest implements Refin
     }
 
     @Test
-    void testGetSetSamples1() throws LockedException {
+    void setSamples1_whenValid_getSamples1ReturnsSameValue() throws LockedException {
         final var refiner = new DecomposedLinePlaneCorrespondencePinholeCameraRefiner();
 
         // initial value
@@ -504,7 +525,7 @@ class DecomposedLinePlaneCorrespondencePinholeCameraRefinerTest implements Refin
     }
 
     @Test
-    void testGetSetSamples2() throws LockedException {
+    void setSamples2_whenValid_getSamples2ReturnsSameValue() throws LockedException {
         final var refiner = new DecomposedLinePlaneCorrespondencePinholeCameraRefiner();
 
         // initial value
@@ -519,7 +540,8 @@ class DecomposedLinePlaneCorrespondencePinholeCameraRefinerTest implements Refin
     }
 
     @Test
-    void testGetSetInliers() throws LockedException, NotReadyException, RobustEstimatorException {
+    void setInliers_whenValid_getInliersReturnsSameValue()
+            throws LockedException, NotReadyException, RobustEstimatorException {
         final var estimator = createRobustEstimator();
 
         assertNotNull(estimator.estimate());
@@ -539,7 +561,8 @@ class DecomposedLinePlaneCorrespondencePinholeCameraRefinerTest implements Refin
     }
 
     @Test
-    void testGetSetResiduals() throws LockedException, NotReadyException, RobustEstimatorException {
+    void setResiduals_whenValid_getResidualsReturnsSameValue()
+            throws LockedException, NotReadyException, RobustEstimatorException {
         final var estimator = createRobustEstimator();
 
         assertNotNull(estimator.estimate());
@@ -559,7 +582,8 @@ class DecomposedLinePlaneCorrespondencePinholeCameraRefinerTest implements Refin
     }
 
     @Test
-    void testGetSetNumInliers() throws LockedException, NotReadyException, RobustEstimatorException {
+    void setNumInliers_whenValidAndZero_getNumInliersReturnsSameValueAndZeroThrows()
+            throws LockedException, NotReadyException, RobustEstimatorException {
         final var estimator = createRobustEstimator();
 
         assertNotNull(estimator.estimate());
@@ -582,7 +606,8 @@ class DecomposedLinePlaneCorrespondencePinholeCameraRefinerTest implements Refin
     }
 
     @Test
-    void testSetInliersData() throws LockedException, NotReadyException, RobustEstimatorException {
+    void setInliersData_whenValid_getInliersResidualsAndNumInliersReturnSameValues()
+            throws LockedException, NotReadyException, RobustEstimatorException {
         final var estimator = createRobustEstimator();
 
         assertNotNull(estimator.estimate());
@@ -605,7 +630,7 @@ class DecomposedLinePlaneCorrespondencePinholeCameraRefinerTest implements Refin
     }
 
     @Test
-    void testGetSetListener() {
+    void setListener_whenValid_getListenerReturnsSameValue() {
         final var refiner = new DecomposedLinePlaneCorrespondencePinholeCameraRefiner();
 
         // check default value
@@ -619,7 +644,7 @@ class DecomposedLinePlaneCorrespondencePinholeCameraRefinerTest implements Refin
     }
 
     @Test
-    void testGetSetInitialEstimation() throws LockedException {
+    void setInitialEstimation_whenValid_getInitialEstimationReturnsSameValue() throws LockedException {
         final var refiner = new DecomposedLinePlaneCorrespondencePinholeCameraRefiner();
 
         // check default value
@@ -634,7 +659,7 @@ class DecomposedLinePlaneCorrespondencePinholeCameraRefinerTest implements Refin
     }
 
     @Test
-    void testIsSetCovarianceKept() throws LockedException {
+    void setCovarianceKept_whenTrue_isCovarianceKeptReturnsTrue() throws LockedException {
         final var refiner = new DecomposedLinePlaneCorrespondencePinholeCameraRefiner();
 
         // check default value
@@ -648,8 +673,8 @@ class DecomposedLinePlaneCorrespondencePinholeCameraRefinerTest implements Refin
     }
 
     @Test
-    void testRefineNoSuggestions() throws LockedException, NotReadyException, RobustEstimatorException,
-            RefinerException {
+    void refine_whenNoSuggestions_doesNotRefineAndKeepsCovariance()
+            throws LockedException, NotReadyException, RobustEstimatorException, RefinerException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
             final var estimator = createRobustEstimator();
@@ -694,8 +719,8 @@ class DecomposedLinePlaneCorrespondencePinholeCameraRefinerTest implements Refin
     }
 
     @Test
-    void testRefineSuggestedSkewness() throws LockedException, NotReadyException, RobustEstimatorException,
-            RefinerException {
+    void refine_whenSkewnessSuggested_bothOverloadsReturnSameResult()
+            throws LockedException, NotReadyException, RobustEstimatorException, RefinerException {
         var numValid = 0;
         for (var t = 0; t < 10 * TIMES; t++) {
             final var estimator = createRobustEstimator();
@@ -740,8 +765,8 @@ class DecomposedLinePlaneCorrespondencePinholeCameraRefinerTest implements Refin
     }
 
     @Test
-    void testRefineSuggestedHorizontalFocalLength() throws LockedException, NotReadyException, RobustEstimatorException,
-            RefinerException {
+    void refine_whenHorizontalFocalLengthSuggested_bothOverloadsReturnSameResult()
+            throws LockedException, NotReadyException, RobustEstimatorException, RefinerException {
         var numValid = 0;
         for (var t = 0; t < 10 * TIMES; t++) {
             final var estimator = createRobustEstimator();
@@ -786,10 +811,10 @@ class DecomposedLinePlaneCorrespondencePinholeCameraRefinerTest implements Refin
     }
 
     @Test
-    void testRefineSuggestedVerticalFocalLength() throws LockedException, NotReadyException, RobustEstimatorException,
-            RefinerException {
+    void refine_whenVerticalFocalLengthSuggested_bothOverloadsReturnSameResult()
+            throws LockedException, NotReadyException, RobustEstimatorException, RefinerException {
         var numValid = 0;
-        for (int t = 0; t < 5 * TIMES; t++) {
+        for (var t = 0; t < 5 * TIMES; t++) {
             final var estimator = createRobustEstimator();
 
             final var camera = estimator.estimate();
@@ -837,8 +862,8 @@ class DecomposedLinePlaneCorrespondencePinholeCameraRefinerTest implements Refin
     }
 
     @Test
-    void testRefineSuggestedAspectRatio() throws LockedException, NotReadyException, RobustEstimatorException,
-            RefinerException {
+    void refine_whenAspectRatioSuggested_bothOverloadsReturnSameResult()
+            throws LockedException, NotReadyException, RobustEstimatorException, RefinerException {
         var numValid = 0;
         for (var t = 0; t < 5 * TIMES; t++) {
             final var estimator = createRobustEstimator();
@@ -888,8 +913,8 @@ class DecomposedLinePlaneCorrespondencePinholeCameraRefinerTest implements Refin
     }
 
     @Test
-    void testRefineSuggestedPrincipalPoint() throws LockedException, NotReadyException, RobustEstimatorException,
-            RefinerException {
+    void refine_whenPrincipalPointSuggested_bothOverloadsReturnSameResult()
+            throws LockedException, NotReadyException, RobustEstimatorException, RefinerException {
         var numValid = 0;
         for (var t = 0; t < 2 * TIMES; t++) {
             final var estimator = createRobustEstimator();
@@ -934,8 +959,8 @@ class DecomposedLinePlaneCorrespondencePinholeCameraRefinerTest implements Refin
     }
 
     @Test
-    void testRefineSuggestedRotation() throws LockedException, NotReadyException, RobustEstimatorException,
-            RefinerException {
+    void refine_whenRotationSuggested_bothOverloadsReturnSameResult()
+            throws LockedException, NotReadyException, RobustEstimatorException, RefinerException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
             final var estimator = createRobustEstimator();
@@ -983,8 +1008,8 @@ class DecomposedLinePlaneCorrespondencePinholeCameraRefinerTest implements Refin
     }
 
     @Test
-    void testRefineSuggestedCenter() throws LockedException, NotReadyException, RobustEstimatorException,
-            RefinerException {
+    void refine_whenCenterSuggested_bothOverloadsReturnSameResult()
+            throws LockedException, NotReadyException, RobustEstimatorException, RefinerException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
             final var estimator = createRobustEstimator();
@@ -1034,8 +1059,8 @@ class DecomposedLinePlaneCorrespondencePinholeCameraRefinerTest implements Refin
     }
 
     @Test
-    void testRefineSuggestedSkewnessZeroPrincipalPointAndEqualFocalLength() throws LockedException, NotReadyException,
-            RobustEstimatorException, RefinerException {
+    void refine_whenSkewnessSuggestedWithZeroPrincipalPointAndEqualFocalLength_bothOverloadsReturnSameResult()
+            throws LockedException, NotReadyException, RobustEstimatorException, RefinerException {
         var numValid = 0;
         for (var t = 0; t < 10 * TIMES; t++) {
             final var estimator = createRobustEstimator2();
@@ -1237,19 +1262,6 @@ class DecomposedLinePlaneCorrespondencePinholeCameraRefinerTest implements Refin
         estimator.setCovarianceKept(false);
 
         return estimator;
-    }
-
-    @Override
-    public void onRefineStart(final Refiner<PinholeCamera> refiner, final PinholeCamera initialEstimation) {
-        refineStart++;
-        checkLocked((DecomposedLinePlaneCorrespondencePinholeCameraRefiner) refiner);
-    }
-
-    @Override
-    public void onRefineEnd(final Refiner<PinholeCamera> refiner, final PinholeCamera initialEstimation,
-                            final PinholeCamera result, final boolean errorDecreased) {
-        refineEnd++;
-        checkLocked((DecomposedLinePlaneCorrespondencePinholeCameraRefiner) refiner);
     }
 
     private void reset() {

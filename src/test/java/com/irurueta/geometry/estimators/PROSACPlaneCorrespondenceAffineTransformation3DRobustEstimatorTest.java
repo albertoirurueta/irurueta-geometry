@@ -55,8 +55,32 @@ class PROSACPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     private int estimateNextIteration;
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final AffineTransformation3DRobustEstimator estimator) {
+        estimateStart++;
+        testLocked((PROSACPlaneCorrespondenceAffineTransformation3DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final AffineTransformation3DRobustEstimator estimator) {
+        estimateEnd++;
+        testLocked((PROSACPlaneCorrespondenceAffineTransformation3DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(final AffineTransformation3DRobustEstimator estimator, final int iteration) {
+        estimateNextIteration++;
+        testLocked((PROSACPlaneCorrespondenceAffineTransformation3DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(final AffineTransformation3DRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        testLocked((PROSACPlaneCorrespondenceAffineTransformation3DRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(4, AffineTransformation3DRobustEstimator.MINIMUM_SIZE);
         assertEquals(0.05f, AffineTransformation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, 0.0f);
         assertEquals(0.0f, AffineTransformation3DRobustEstimator.MIN_PROGRESS_DELTA, 0.0f);
@@ -79,7 +103,7 @@ class PROSACPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenValidAndInvalidArguments_initializesStateOrThrowsIllegalArgumentException() {
         // test constructor without arguments
         var estimator = new PROSACPlaneCorrespondenceAffineTransformation3DRobustEstimator();
 
@@ -359,7 +383,7 @@ class PROSACPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetThreshold() throws LockedException {
+    void setThreshold_whenValid_getThresholdReturnsSameValue() throws LockedException {
         final var estimator = new PROSACPlaneCorrespondenceAffineTransformation3DRobustEstimator();
 
         // check default value
@@ -377,7 +401,7 @@ class PROSACPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetQualityScores() throws LockedException {
+    void setQualityScores_whenValid_getQualityScoresReturnsSameValue() throws LockedException {
         final var estimator = new PROSACPlaneCorrespondenceAffineTransformation3DRobustEstimator();
 
         // check default value
@@ -396,7 +420,7 @@ class PROSACPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValid_getConfidenceReturnsSameValue() throws LockedException {
         final var estimator = new PROSACPlaneCorrespondenceAffineTransformation3DRobustEstimator();
 
         // check default value
@@ -415,7 +439,7 @@ class PROSACPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValid_getMaxIterationsReturnsSameValue() throws LockedException {
         final var estimator = new PROSACPlaneCorrespondenceAffineTransformation3DRobustEstimator();
 
         // check default value
@@ -433,7 +457,7 @@ class PROSACPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetLinesAndIsReady() throws LockedException {
+    void setLines_whenValid_getLinesReturnsSameValueAndIsReadyReflectsState() throws LockedException {
         final var estimator = new PROSACPlaneCorrespondenceAffineTransformation3DRobustEstimator();
 
         // check default values
@@ -471,7 +495,7 @@ class PROSACPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetListenerAndIsListenerAvailable() throws LockedException {
+    void setListener_whenValid_getListenerReturnsSameListenerAndIsListenerAvailableReturnsTrue() throws LockedException {
         final var estimator = new PROSACPlaneCorrespondenceAffineTransformation3DRobustEstimator();
 
         // check default value
@@ -487,7 +511,7 @@ class PROSACPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValid_getProgressDeltaReturnsSameValue() throws LockedException {
         final var estimator = new PROSACPlaneCorrespondenceAffineTransformation3DRobustEstimator();
 
         // check default value
@@ -506,7 +530,7 @@ class PROSACPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testIsSetResultRefined() throws LockedException {
+    void setResultRefined_whenValid_isResultRefinedReturnsSameValue() throws LockedException {
         final var estimator = new PROSACPlaneCorrespondenceAffineTransformation3DRobustEstimator();
 
         assertTrue(estimator.isResultRefined());
@@ -519,7 +543,7 @@ class PROSACPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testIsSetCovarianceKept() throws LockedException {
+    void setCovarianceKept_whenValid_isCovarianceKeptReturnsSameValue() throws LockedException {
         final var estimator = new PROSACPlaneCorrespondenceAffineTransformation3DRobustEstimator();
 
         assertFalse(estimator.isCovarianceKept());
@@ -532,7 +556,7 @@ class PROSACPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testIsSetComputeAndKeepInliersEnabled() throws LockedException {
+    void setComputeAndKeepInliersEnabled_whenValid_isComputeAndKeepInliersEnabledReturnsSameValue() throws LockedException {
         final var estimator = new PROSACPlaneCorrespondenceAffineTransformation3DRobustEstimator();
 
         assertFalse(estimator.isComputeAndKeepInliersEnabled());
@@ -545,7 +569,7 @@ class PROSACPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testIsSetComputeAndKeepResidualsEnabled() throws LockedException {
+    void setComputeAndKeepResidualsEnabled_whenValid_isComputeAndKeepResidualsEnabledReturnsSameValue() throws LockedException {
         final var estimator = new PROSACPlaneCorrespondenceAffineTransformation3DRobustEstimator();
 
         assertFalse(estimator.isComputeAndKeepResidualsEnabled());
@@ -558,7 +582,7 @@ class PROSACPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testEstimateWithoutRefinement() throws LockedException, NotReadyException, RobustEstimatorException,
+    void estimate_whenRefinementIsDisabled_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException,
             AlgebraException {
         // create an affine transformation
         Matrix a;
@@ -655,7 +679,7 @@ class PROSACPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     }
 
     @Test
-    void testEstimateWithRefinement() throws LockedException, NotReadyException, RobustEstimatorException,
+    void estimate_whenRefinementIsEnabled_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException,
             AlgebraException {
         // create an affine transformation
         Matrix a;
@@ -681,7 +705,7 @@ class PROSACPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
         final var outputPlanesWithError = new ArrayList<Plane>();
         final var qualityScores = new double[nPlanes];
         final var errorRandomizer = new GaussianRandomizer(0.0, STD_ERROR);
-        for (int i = 0; i < nPlanes; i++) {
+        for (var i = 0; i < nPlanes; i++) {
             final var inputPlane = new Plane(
                     randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
                     randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
@@ -760,30 +784,6 @@ class PROSACPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
                     ABSOLUTE_ERROR);
             assertTrue(p1.equals(p2, ABSOLUTE_ERROR));
         }
-    }
-
-    @Override
-    public void onEstimateStart(final AffineTransformation3DRobustEstimator estimator) {
-        estimateStart++;
-        testLocked((PROSACPlaneCorrespondenceAffineTransformation3DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final AffineTransformation3DRobustEstimator estimator) {
-        estimateEnd++;
-        testLocked((PROSACPlaneCorrespondenceAffineTransformation3DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(final AffineTransformation3DRobustEstimator estimator, final int iteration) {
-        estimateNextIteration++;
-        testLocked((PROSACPlaneCorrespondenceAffineTransformation3DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(final AffineTransformation3DRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        testLocked((PROSACPlaneCorrespondenceAffineTransformation3DRobustEstimator) estimator);
     }
 
     private void reset() {

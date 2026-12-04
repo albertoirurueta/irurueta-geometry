@@ -554,29 +554,6 @@ public abstract class PlaneCorrespondenceAffineTransformation3DRobustEstimator
     }
 
     /**
-     * Internal method to set lists of planes to be used to estimate an affine
-     * 3D transformation.
-     * This method does not check whether estimator is locked or not.
-     *
-     * @param inputPlanes  list of input planes to be used to estimate an affine
-     *                     3D transformation.
-     * @param outputPlanes list of output planes to be used to estimate an
-     *                     affine 3D transformation.
-     * @throws IllegalArgumentException if provided lists of lines don't have
-     *                                  the same size or their size is smaller than MINIMUM_SIZE.
-     */
-    private void internalSetPlanes(final List<Plane> inputPlanes, final List<Plane> outputPlanes) {
-        if (inputPlanes.size() < MINIMUM_SIZE) {
-            throw new IllegalArgumentException();
-        }
-        if (inputPlanes.size() != outputPlanes.size()) {
-            throw new IllegalArgumentException();
-        }
-        this.inputPlanes = inputPlanes;
-        this.outputPlanes = outputPlanes;
-    }
-
-    /**
      * Computes residual by comparing two lines algebraically by doing the
      * dot product of their parameters.
      * A residual of 0 indicates that dot product was 1 or -1 and lines were
@@ -637,6 +614,29 @@ public abstract class PlaneCorrespondenceAffineTransformation3DRobustEstimator
         } else {
             return transformation;
         }
+    }
+
+    /**
+     * Internal method to set lists of planes to be used to estimate an affine
+     * 3D transformation.
+     * This method does not check whether estimator is locked or not.
+     *
+     * @param inputPlanes  list of input planes to be used to estimate an affine
+     *                     3D transformation.
+     * @param outputPlanes list of output planes to be used to estimate an
+     *                     affine 3D transformation.
+     * @throws IllegalArgumentException if provided lists of lines don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    private void internalSetPlanes(final List<Plane> inputPlanes, final List<Plane> outputPlanes) {
+        if (inputPlanes.size() < MINIMUM_SIZE) {
+            throw new IllegalArgumentException();
+        }
+        if (inputPlanes.size() != outputPlanes.size()) {
+            throw new IllegalArgumentException();
+        }
+        this.inputPlanes = inputPlanes;
+        this.outputPlanes = outputPlanes;
     }
 
     /**

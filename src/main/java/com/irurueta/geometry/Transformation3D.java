@@ -47,6 +47,120 @@ public abstract class Transformation3D {
     }
 
     /**
+     * Transforms a quadric using this transformation and returns a new one.
+     *
+     * @param inputQuadric quadric to be transformed.
+     * @return a new transformed quadric.
+     * @throws NonSymmetricMatrixException raised if due to numerical precision
+     *                                     the resulting output quadric matrix is not considered to be symmetric.
+     * @throws AlgebraException            raised if transform cannot be computed because of
+     *                                     numerical instabilities.
+     */
+    public Quadric transformAndReturnNew(final Quadric inputQuadric) throws NonSymmetricMatrixException,
+            AlgebraException {
+        final var outputQuadric = new Quadric();
+        transform(inputQuadric, outputQuadric);
+        return outputQuadric;
+    }
+
+    /**
+     * Transforms a dual quadric using this transformation and returns a new
+     * one.
+     *
+     * @param inputDualQuadric dual quadric to be transformed.
+     * @return a new transformed dual quadric.
+     * @throws NonSymmetricMatrixException raised if due to numerical precision
+     *                                     the resulting output dual quadric matrix is not considered to be
+     *                                     symmetric.
+     * @throws AlgebraException            raised if transform cannot be computed because
+     *                                     of numerical instabilities.
+     */
+    public DualQuadric transformAndReturnNew(final DualQuadric inputDualQuadric)
+            throws NonSymmetricMatrixException, AlgebraException {
+        final var outputDualQuadric = new DualQuadric();
+        transform(inputDualQuadric, outputDualQuadric);
+        return outputDualQuadric;
+    }
+
+    /**
+     * Transforms provided plane using this transformation and returns a new
+     * one.
+     *
+     * @param inputPlane plane to be transformed.
+     * @return a new transformed plane.
+     * @throws AlgebraException raised if transform cannot be computed because
+     *                          of numerical instabilities.
+     */
+    public Plane transformAndReturnNew(final Plane inputPlane) throws AlgebraException {
+        final var outputPlane = new Plane();
+        transform(inputPlane, outputPlane);
+        return outputPlane;
+    }
+
+    /**
+     * Transforms provided line using this transformation and returns a new one.
+     *
+     * @param inputLine line to be transformed.
+     * @return transformed line.
+     * @throws CoincidentPlanesException raised if transformation is degenerate
+     *                                   and results in planes forming a line being coincident.
+     * @throws AlgebraException          raised if transform cannot be computed because
+     *                                   of numerical instabilities.
+     */
+    public Line3D transformAndReturnNew(final Line3D inputLine) throws CoincidentPlanesException, AlgebraException {
+        final var plane1 = transformAndReturnNew(inputLine.getPlane1());
+        final var plane2 = transformAndReturnNew(inputLine.getPlane2());
+
+        return new Line3D(plane1, plane2);
+    }
+
+    /**
+     * Transforms provided polygon using this transformation and returns a new
+     * one.
+     *
+     * @param inputPolygon polygon to be transformed.
+     * @return a new transformed polygon.
+     */
+    public Polygon3D transformAndReturnNew(final Polygon3D inputPolygon) {
+        final var outVertices = transformPointsAndReturnNew(inputPolygon.getVertices());
+        try {
+            return new Polygon3D(outVertices);
+        } catch (final NotEnoughVerticesException ignore) {
+            // this will never happen because all existing polygons have enough
+            // vertices
+            return null;
+        }
+    }
+
+    /**
+     * Transforms provided triangle using this transformation and returns a new
+     * one.
+     *
+     * @param inputTriangle triangle to be transformed.
+     * @return a new transformed triangle.
+     */
+    public Triangle3D transformAndReturnNew(final Triangle3D inputTriangle) {
+        final var vertex1 = transformAndReturnNew(inputTriangle.getVertex1());
+        final var vertex2 = transformAndReturnNew(inputTriangle.getVertex2());
+        final var vertex3 = transformAndReturnNew(inputTriangle.getVertex3());
+        return new Triangle3D(vertex1, vertex2, vertex3);
+    }
+
+    /**
+     * Transforms a camera using this transformation.
+     *
+     * @param camera camera to be transformed.
+     * @return transformed quadric.
+     * @throws AlgebraException raised if transform cannot be computed because
+     *                          of numerical instabilities.
+     */
+    public PinholeCamera transformAndReturnNew(final PinholeCamera camera) throws AlgebraException {
+        final var outputCamera = new PinholeCamera();
+        transform(camera, outputCamera);
+        return outputCamera;
+    }
+
+    /**
      * Transforms and updates provided point.
      *
      * @param point point to be transformed and updated.
@@ -63,6 +177,193 @@ public abstract class Transformation3D {
      * @param outputPoint instance where transformed point data will be stored.
      */
     public abstract void transform(Point3D inputPoint, Point3D outputPoint);
+
+    /**
+     * Transforms and updates provided quadric.
+     *
+     * @param quadric quadric to be transformed.
+     * @throws NonSymmetricMatrixException raised if due to numerical precision
+     *                                     the resulting quadric matrix is not considered to be symmetric.
+     * @throws AlgebraException            raised if transform cannot be computed because of
+     *                                     numerical instabilities.
+     */
+    public void transform(final Quadric quadric) throws NonSymmetricMatrixException, AlgebraException {
+        transform(quadric, quadric);
+    }
+
+    /**
+     * Transforms a quadric using this transformation and stores the result into
+     * provided output quadric.
+     *
+     * @param inputQuadric  quadric to be transformed.
+     * @param outputQuadric instance where data of transformed quadric will be
+     *                      stored.
+     * @throws NonSymmetricMatrixException raised if due to numerical precision
+     *                                     the resulting output quadric matrix is not considered to be symmetric.
+     * @throws AlgebraException            raised if transform cannot be computed because of
+     *                                     numerical instabilities.
+     */
+    public abstract void transform(Quadric inputQuadric, Quadric outputQuadric)
+            throws NonSymmetricMatrixException, AlgebraException;
+
+    /**
+     * Transforms and updates a dual quadric using this transformation.
+     *
+     * @param dualQuadric dual quadric to be transformed.
+     * @throws NonSymmetricMatrixException raised if due to numerical precision
+     *                                     the resulting output dual quadric matrix is not considered to be
+     *                                     symmetric.
+     * @throws AlgebraException            raised if transform cannot be computed because
+     *                                     of numerical instabilities.
+     */
+    public void transform(final DualQuadric dualQuadric) throws NonSymmetricMatrixException, AlgebraException {
+        transform(dualQuadric, dualQuadric);
+    }
+
+    /**
+     * Transforms a dual quadric using this transformation and stores the result
+     * into provided output dual quadric.
+     *
+     * @param inputDualQuadric  dual quadric to be transformed.
+     * @param outputDualQuadric instance where data of transformed dual quadric
+     *                          will be stored.
+     * @throws NonSymmetricMatrixException Raised if due to numerical precision
+     *                                     the resulting output dual quadric matrix is not considered to be
+     *                                     symmetric.
+     * @throws AlgebraException            raised if transform cannot be computed because
+     *                                     of numerical instabilities.
+     */
+    public abstract void transform(DualQuadric inputDualQuadric, DualQuadric outputDualQuadric)
+            throws NonSymmetricMatrixException, AlgebraException;
+
+    /**
+     * Transforms and updates provided plane using this transformation.
+     *
+     * @param plane plane to be transformed.
+     * @throws AlgebraException raised if transform cannot be computed because
+     *                          of numerical instabilities.
+     */
+    public void transform(final Plane plane) throws AlgebraException {
+        transform(plane, plane);
+    }
+
+    /**
+     * Transforms provided input plane using this transformation and stores the
+     * result into provided output plane instance.
+     *
+     * @param inputPlane  plane to be transformed.
+     * @param outputPlane instance where data of transformed plane will be
+     *                    stored.
+     * @throws AlgebraException raised if transform cannot be computed because
+     *                          of numerical instabilities.
+     */
+    public abstract void transform(Plane inputPlane, Plane outputPlane) throws AlgebraException;
+
+    /**
+     * Transforms and updates provided line using this transformation.
+     *
+     * @param line line to be transformed.
+     * @throws CoincidentPlanesException raised if transformation is degenerate
+     *                                   and results in planes forming a line being coincident.
+     * @throws AlgebraException          raised if transform cannot be computed because
+     *                                   of numerical instabilities.
+     */
+    public void transform(final Line3D line) throws CoincidentPlanesException, AlgebraException {
+        transform(line, line);
+    }
+
+    /**
+     * Transforms provided input line using this transformation and stores the
+     * result into provided output line instance.
+     *
+     * @param inputLine  line to be transformed.
+     * @param outputLine instance where data of transformed line will be stored.
+     * @throws CoincidentPlanesException Raised if transformation is degenerate
+     *                                   and results in planes forming a line being coincident.
+     * @throws AlgebraException          raised if transform cannot be computed because
+     *                                   of numerical instabilities.
+     */
+    public void transform(final Line3D inputLine, final Line3D outputLine) throws CoincidentPlanesException,
+            AlgebraException {
+
+        final var plane1 = transformAndReturnNew(inputLine.getPlane1());
+        final var plane2 = transformAndReturnNew(inputLine.getPlane2());
+
+        outputLine.setPlanes(plane1, plane2);
+    }
+
+    /**
+     * Transforms and updates provided polygon using this transformation.
+     *
+     * @param polygon polygon to be transformed.
+     */
+    public void transform(final Polygon3D polygon) {
+        transformAndOverwritePoints(polygon.getVertices());
+    }
+
+    /**
+     * Transforms provided input polygon using this transformation and stores
+     * the result into provided output polygon instance.
+     *
+     * @param inputPolygon  polygon to be transformed.
+     * @param outputPolygon Instance where transformed polygon data will be
+     *                      stored.
+     */
+    public void transform(final Polygon3D inputPolygon, final Polygon3D outputPolygon) {
+        try {
+            outputPolygon.setVertices(transformPointsAndReturnNew(inputPolygon.getVertices()));
+        } catch (final NotEnoughVerticesException ignore) {
+            // this will never happen because all existing polygons have enough
+            // vertices
+        }
+    }
+
+    /**
+     * Transforms and updates provided input triangle using this transformation.
+     *
+     * @param triangle triangle to be transformed.
+     */
+    public void transform(final Triangle3D triangle) {
+        transform(triangle, triangle);
+    }
+
+    /**
+     * Transforms provided input triangle using this transformation and stores
+     * the result into provided output triangle instance.
+     *
+     * @param inputTriangle  triangle to be transformed.
+     * @param outputTriangle instance where transformed triangle data will be
+     *                       stored.
+     */
+    public void transform(final Triangle3D inputTriangle, final Triangle3D outputTriangle) {
+        transform(inputTriangle.getVertex1(), outputTriangle.getVertex1());
+        transform(inputTriangle.getVertex2(), outputTriangle.getVertex2());
+        transform(inputTriangle.getVertex3(), outputTriangle.getVertex3());
+    }
+
+    /**
+     * Transforms and updates provided camera using this transformation.
+     *
+     * @param camera camera to be transformed.
+     * @throws AlgebraException raised if transform cannot be computed because
+     *                          of numerical instabilities.
+     */
+    public void transform(final PinholeCamera camera) throws AlgebraException {
+        transform(camera, camera);
+    }
+
+    /**
+     * Transforms a camera using this transformation and stores the result into
+     * provided output camera.
+     *
+     * @param inputCamera  camera to be transformed.
+     * @param outputCamera instance where data of transformed camera will be
+     *                     stored.
+     * @throws AlgebraException raised if transform cannot be computed because
+     *                          of numerical instabilities.
+     */
+    public abstract void transform(PinholeCamera inputCamera, PinholeCamera outputCamera)
+            throws AlgebraException;
 
     /**
      * Transforms provided list of points using this transformation.
@@ -103,138 +404,6 @@ public abstract class Transformation3D {
             transform(point, point);
         }
     }
-
-    /**
-     * Transforms a quadric using this transformation and returns a new one.
-     *
-     * @param inputQuadric quadric to be transformed.
-     * @return a new transformed quadric.
-     * @throws NonSymmetricMatrixException raised if due to numerical precision
-     *                                     the resulting output quadric matrix is not considered to be symmetric.
-     * @throws AlgebraException            raised if transform cannot be computed because of
-     *                                     numerical instabilities.
-     */
-    public Quadric transformAndReturnNew(final Quadric inputQuadric) throws NonSymmetricMatrixException,
-            AlgebraException {
-        final var outputQuadric = new Quadric();
-        transform(inputQuadric, outputQuadric);
-        return outputQuadric;
-    }
-
-    /**
-     * Transforms and updates provided quadric.
-     *
-     * @param quadric quadric to be transformed.
-     * @throws NonSymmetricMatrixException raised if due to numerical precision
-     *                                     the resulting quadric matrix is not considered to be symmetric.
-     * @throws AlgebraException            raised if transform cannot be computed because of
-     *                                     numerical instabilities.
-     */
-    public void transform(final Quadric quadric) throws NonSymmetricMatrixException, AlgebraException {
-        transform(quadric, quadric);
-    }
-
-    /**
-     * Transforms a quadric using this transformation and stores the result into
-     * provided output quadric.
-     *
-     * @param inputQuadric  quadric to be transformed.
-     * @param outputQuadric instance where data of transformed quadric will be
-     *                      stored.
-     * @throws NonSymmetricMatrixException raised if due to numerical precision
-     *                                     the resulting output quadric matrix is not considered to be symmetric.
-     * @throws AlgebraException            raised if transform cannot be computed because of
-     *                                     numerical instabilities.
-     */
-    public abstract void transform(Quadric inputQuadric, Quadric outputQuadric)
-            throws NonSymmetricMatrixException, AlgebraException;
-
-    /**
-     * Transforms a dual quadric using this transformation and returns a new
-     * one.
-     *
-     * @param inputDualQuadric dual quadric to be transformed.
-     * @return a new transformed dual quadric.
-     * @throws NonSymmetricMatrixException raised if due to numerical precision
-     *                                     the resulting output dual quadric matrix is not considered to be
-     *                                     symmetric.
-     * @throws AlgebraException            raised if transform cannot be computed because
-     *                                     of numerical instabilities.
-     */
-    public DualQuadric transformAndReturnNew(final DualQuadric inputDualQuadric)
-            throws NonSymmetricMatrixException, AlgebraException {
-        final var outputDualQuadric = new DualQuadric();
-        transform(inputDualQuadric, outputDualQuadric);
-        return outputDualQuadric;
-    }
-
-    /**
-     * Transforms and updates a dual quadric using this transformation.
-     *
-     * @param dualQuadric dual quadric to be transformed.
-     * @throws NonSymmetricMatrixException raised if due to numerical precision
-     *                                     the resulting output dual quadric matrix is not considered to be
-     *                                     symmetric.
-     * @throws AlgebraException            raised if transform cannot be computed because
-     *                                     of numerical instabilities.
-     */
-    public void transform(final DualQuadric dualQuadric) throws NonSymmetricMatrixException, AlgebraException {
-        transform(dualQuadric, dualQuadric);
-    }
-
-    /**
-     * Transforms a dual quadric using this transformation and stores the result
-     * into provided output dual quadric.
-     *
-     * @param inputDualQuadric  dual quadric to be transformed.
-     * @param outputDualQuadric instance where data of transformed dual quadric
-     *                          will be stored.
-     * @throws NonSymmetricMatrixException Raised if due to numerical precision
-     *                                     the resulting output dual quadric matrix is not considered to be
-     *                                     symmetric.
-     * @throws AlgebraException            raised if transform cannot be computed because
-     *                                     of numerical instabilities.
-     */
-    public abstract void transform(DualQuadric inputDualQuadric, DualQuadric outputDualQuadric)
-            throws NonSymmetricMatrixException, AlgebraException;
-
-    /**
-     * Transforms provided plane using this transformation and returns a new
-     * one.
-     *
-     * @param inputPlane plane to be transformed.
-     * @return a new transformed plane.
-     * @throws AlgebraException raised if transform cannot be computed because
-     *                          of numerical instabilities.
-     */
-    public Plane transformAndReturnNew(final Plane inputPlane) throws AlgebraException {
-        final var outputPlane = new Plane();
-        transform(inputPlane, outputPlane);
-        return outputPlane;
-    }
-
-    /**
-     * Transforms and updates provided plane using this transformation.
-     *
-     * @param plane plane to be transformed.
-     * @throws AlgebraException raised if transform cannot be computed because
-     *                          of numerical instabilities.
-     */
-    public void transform(final Plane plane) throws AlgebraException {
-        transform(plane, plane);
-    }
-
-    /**
-     * Transforms provided input plane using this transformation and stores the
-     * result into provided output plane instance.
-     *
-     * @param inputPlane  plane to be transformed.
-     * @param outputPlane instance where data of transformed plane will be
-     *                    stored.
-     * @throws AlgebraException raised if transform cannot be computed because
-     *                          of numerical instabilities.
-     */
-    public abstract void transform(Plane inputPlane, Plane outputPlane) throws AlgebraException;
 
     /**
      * Transforms provided list of planes using this transformation.
@@ -280,56 +449,6 @@ public abstract class Transformation3D {
         for (final var plane : planes) {
             transform(plane, plane);
         }
-    }
-
-    /**
-     * Transforms provided line using this transformation and returns a new one.
-     *
-     * @param inputLine line to be transformed.
-     * @return transformed line.
-     * @throws CoincidentPlanesException raised if transformation is degenerate
-     *                                   and results in planes forming a line being coincident.
-     * @throws AlgebraException          raised if transform cannot be computed because
-     *                                   of numerical instabilities.
-     */
-    public Line3D transformAndReturnNew(final Line3D inputLine) throws CoincidentPlanesException, AlgebraException {
-        final var plane1 = transformAndReturnNew(inputLine.getPlane1());
-        final var plane2 = transformAndReturnNew(inputLine.getPlane2());
-
-        return new Line3D(plane1, plane2);
-    }
-
-    /**
-     * Transforms and updates provided line using this transformation.
-     *
-     * @param line line to be transformed.
-     * @throws CoincidentPlanesException raised if transformation is degenerate
-     *                                   and results in planes forming a line being coincident.
-     * @throws AlgebraException          raised if transform cannot be computed because
-     *                                   of numerical instabilities.
-     */
-    public void transform(final Line3D line) throws CoincidentPlanesException, AlgebraException {
-        transform(line, line);
-    }
-
-    /**
-     * Transforms provided input line using this transformation and stores the
-     * result into provided output line instance.
-     *
-     * @param inputLine  line to be transformed.
-     * @param outputLine instance where data of transformed line will be stored.
-     * @throws CoincidentPlanesException Raised if transformation is degenerate
-     *                                   and results in planes forming a line being coincident.
-     * @throws AlgebraException          raised if transform cannot be computed because
-     *                                   of numerical instabilities.
-     */
-    public void transform(final Line3D inputLine, final Line3D outputLine) throws CoincidentPlanesException,
-            AlgebraException {
-
-        final var plane1 = transformAndReturnNew(inputLine.getPlane1());
-        final var plane2 = transformAndReturnNew(inputLine.getPlane2());
-
-        outputLine.setPlanes(plane1, plane2);
     }
 
     /**
@@ -391,87 +510,6 @@ public abstract class Transformation3D {
     }
 
     /**
-     * Transforms provided polygon using this transformation and returns a new
-     * one.
-     *
-     * @param inputPolygon polygon to be transformed.
-     * @return a new transformed polygon.
-     */
-    public Polygon3D transformAndReturnNew(final Polygon3D inputPolygon) {
-        final var outVertices = transformPointsAndReturnNew(inputPolygon.getVertices());
-        try {
-            return new Polygon3D(outVertices);
-        } catch (final NotEnoughVerticesException ignore) {
-            // this will never happen because all existing polygons have enough
-            // vertices
-            return null;
-        }
-    }
-
-    /**
-     * Transforms and updates provided polygon using this transformation.
-     *
-     * @param polygon polygon to be transformed.
-     */
-    public void transform(final Polygon3D polygon) {
-        transformAndOverwritePoints(polygon.getVertices());
-    }
-
-    /**
-     * Transforms provided input polygon using this transformation and stores
-     * the result into provided output polygon instance.
-     *
-     * @param inputPolygon  polygon to be transformed.
-     * @param outputPolygon Instance where transformed polygon data will be
-     *                      stored.
-     */
-    public void transform(final Polygon3D inputPolygon, final Polygon3D outputPolygon) {
-        try {
-            outputPolygon.setVertices(transformPointsAndReturnNew(inputPolygon.getVertices()));
-        } catch (final NotEnoughVerticesException ignore) {
-            // this will never happen because all existing polygons have enough
-            // vertices
-        }
-    }
-
-    /**
-     * Transforms provided triangle using this transformation and returns a new
-     * one.
-     *
-     * @param inputTriangle triangle to be transformed.
-     * @return a new transformed triangle.
-     */
-    public Triangle3D transformAndReturnNew(final Triangle3D inputTriangle) {
-        final var vertex1 = transformAndReturnNew(inputTriangle.getVertex1());
-        final var vertex2 = transformAndReturnNew(inputTriangle.getVertex2());
-        final var vertex3 = transformAndReturnNew(inputTriangle.getVertex3());
-        return new Triangle3D(vertex1, vertex2, vertex3);
-    }
-
-    /**
-     * Transforms and updates provided input triangle using this transformation.
-     *
-     * @param triangle triangle to be transformed.
-     */
-    public void transform(final Triangle3D triangle) {
-        transform(triangle, triangle);
-    }
-
-    /**
-     * Transforms provided input triangle using this transformation and stores
-     * the result into provided output triangle instance.
-     *
-     * @param inputTriangle  triangle to be transformed.
-     * @param outputTriangle instance where transformed triangle data will be
-     *                       stored.
-     */
-    public void transform(final Triangle3D inputTriangle, final Triangle3D outputTriangle) {
-        transform(inputTriangle.getVertex1(), outputTriangle.getVertex1());
-        transform(inputTriangle.getVertex2(), outputTriangle.getVertex2());
-        transform(inputTriangle.getVertex3(), outputTriangle.getVertex3());
-    }
-
-    /**
      * Represents this transformation as a 4x4 matrix.
      * A point can be transformed as T * p, where T is the transformation matrix
      * and p is a point expressed as an homogeneous vector.
@@ -489,42 +527,4 @@ public abstract class Transformation3D {
      *                                  matrix.
      */
     public abstract void asMatrix(Matrix m);
-
-    /**
-     * Transforms a camera using this transformation.
-     *
-     * @param camera camera to be transformed.
-     * @return transformed quadric.
-     * @throws AlgebraException raised if transform cannot be computed because
-     *                          of numerical instabilities.
-     */
-    public PinholeCamera transformAndReturnNew(final PinholeCamera camera) throws AlgebraException {
-        final var outputCamera = new PinholeCamera();
-        transform(camera, outputCamera);
-        return outputCamera;
-    }
-
-    /**
-     * Transforms and updates provided camera using this transformation.
-     *
-     * @param camera camera to be transformed.
-     * @throws AlgebraException raised if transform cannot be computed because
-     *                          of numerical instabilities.
-     */
-    public void transform(final PinholeCamera camera) throws AlgebraException {
-        transform(camera, camera);
-    }
-
-    /**
-     * Transforms a camera using this transformation and stores the result into
-     * provided output camera.
-     *
-     * @param inputCamera  camera to be transformed.
-     * @param outputCamera instance where data of transformed camera will be
-     *                     stored.
-     * @throws AlgebraException raised if transform cannot be computed because
-     *                          of numerical instabilities.
-     */
-    public abstract void transform(PinholeCamera inputCamera, PinholeCamera outputCamera)
-            throws AlgebraException;
 }

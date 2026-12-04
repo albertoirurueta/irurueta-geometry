@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 class NormalizerExceptionTest {
 
     @Test
-    void testConstructor() {
+    void constructor_whenVariousArguments_createsInstance() {
         var ex = new NormalizerException();
         assertNotNull(ex);
 

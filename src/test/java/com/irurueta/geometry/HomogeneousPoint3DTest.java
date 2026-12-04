@@ -34,7 +34,7 @@ class HomogeneousPoint3DTest {
     private static final double MAX_RANDOM_VALUE = 100.0;
 
     @Test
-    void testConstructor() {
+    void constructor_whenAllOverloads_setsExpectedValues() {
         var hPoint = new HomogeneousPoint3D();
         assertEquals(0.0, hPoint.getHomX(), 0.0);
         assertEquals(0.0, hPoint.getHomY(), 0.0);
@@ -78,7 +78,7 @@ class HomogeneousPoint3DTest {
     }
 
     @Test
-    void testGettersAndSetters() {
+    void setters_whenValid_gettersReturnSameValues() {
         final var randomizer = new UniformRandomizer();
 
         final var x = randomizer.nextDouble();
@@ -122,7 +122,7 @@ class HomogeneousPoint3DTest {
     }
 
     @Test
-    void testToInhomogeneous() {
+    void toInhomogeneous_whenValid_returnsEquivalentInhomogeneousPoint() {
         final var array = new double[HOM_COORDS];
         final var randomizer = new UniformRandomizer();
         randomizer.fill(array, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -137,7 +137,7 @@ class HomogeneousPoint3DTest {
     }
 
     @Test
-    void testSetCoordinates() {
+    void setCoordinates_whenValid_gettersReturnSameValues() {
         var array = new double[HOM_COORDS];
         final var randomizer = new UniformRandomizer();
         randomizer.fill(array, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -203,7 +203,7 @@ class HomogeneousPoint3DTest {
     }
 
     @Test
-    void testAsArray() {
+    void asArray_whenValid_returnsExpectedArray() {
         final var array = new double[HOM_COORDS];
         final var randomizer = new UniformRandomizer();
         randomizer.fill(array, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -218,7 +218,7 @@ class HomogeneousPoint3DTest {
     }
 
     @Test
-    void testEqualsAndHashCode() {
+    void equals_whenComparingInstances_followsEqualsAndHashCodeContract() {
         final var array = new double[HOM_COORDS];
         final var randomizer = new UniformRandomizer();
         randomizer.fill(array, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -301,7 +301,7 @@ class HomogeneousPoint3DTest {
     }
 
     @Test
-    void testIsAtInfinity() {
+    void isAtInfinity_whenFiniteAndInfinite_returnsExpectedResult() {
         final var hPoint = new HomogeneousPoint3D();
         // sets point at infinity
         hPoint.setW(0.0);
@@ -321,7 +321,7 @@ class HomogeneousPoint3DTest {
     }
 
     @Test
-    void testNormalize() {
+    void normalize_whenNotNormalized_normalizesValues() {
         final var randomizer = new UniformRandomizer();
         final var homX = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var homY = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -409,7 +409,7 @@ class HomogeneousPoint3DTest {
     }
 
     @Test
-    void testSerializeDeserialize() throws IOException, ClassNotFoundException {
+    void serialize_whenDeserialized_returnsEqualInstance() throws IOException, ClassNotFoundException {
         final var array = new double[HOM_COORDS];
         final var randomizer = new UniformRandomizer();
         randomizer.fill(array, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);

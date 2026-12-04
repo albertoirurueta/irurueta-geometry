@@ -32,11 +32,13 @@ import static org.junit.jupiter.api.Assertions.*;
 class MSACLine2DRobustEstimatorTest implements Line2DRobustEstimatorListener {
 
     private static final double MIN_RANDOM_VALUE = -1.0;
+
     private static final double MAX_RANDOM_VALUE = 1.0;
 
     private static final double ABSOLUTE_ERROR = 1e-6;
 
     private static final int MIN_POINTS = 500;
+
     private static final int MAX_POINTS = 1000;
 
     private static final double THRESHOLD = 1.0;
@@ -48,18 +50,45 @@ class MSACLine2DRobustEstimatorTest implements Line2DRobustEstimatorListener {
     private static final int TIMES = 10;
 
     private int estimateStart;
+
     private int estimateEnd;
+
     private int estimateNextIteration;
+
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final Line2DRobustEstimator estimator) {
+        estimateStart++;
+        checkLocked((MSACLine2DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final Line2DRobustEstimator estimator) {
+        estimateEnd++;
+        checkLocked((MSACLine2DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(final Line2DRobustEstimator estimator, final int iteration) {
+        estimateNextIteration++;
+        checkLocked((MSACLine2DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(final Line2DRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        checkLocked((MSACLine2DRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(1, MSACLine2DRobustEstimator.DEFAULT_THRESHOLD, 0.0);
         assertEquals(0.0, MSACLine2DRobustEstimator.MIN_THRESHOLD, 0.0);
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenVariousArguments_createsEstimatorWithExpectedState() {
         // test constructor without arguments
         var estimator = new MSACLine2DRobustEstimator();
 
@@ -161,7 +190,7 @@ class MSACLine2DRobustEstimatorTest implements Line2DRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetThreshold() throws LockedException {
+    void setThreshold_whenValid_getThresholdReturnsSameValue() throws LockedException {
         final var estimator = new MSACLine2DRobustEstimator();
 
         // check default value
@@ -177,7 +206,7 @@ class MSACLine2DRobustEstimatorTest implements Line2DRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetListener() throws LockedException {
+    void setListener_whenValid_getListenerReturnsSameValue() throws LockedException {
         final var estimator = new MSACLine2DRobustEstimator();
 
         // check default value
@@ -193,7 +222,7 @@ class MSACLine2DRobustEstimatorTest implements Line2DRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValid_getProgressDeltaReturnsSameValue() throws LockedException {
         final var estimator = new MSACLine2DRobustEstimator();
 
         // check default value
@@ -211,7 +240,7 @@ class MSACLine2DRobustEstimatorTest implements Line2DRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValid_getConfidenceReturnsSameValue() throws LockedException {
         final var estimator = new MSACLine2DRobustEstimator();
 
         // check default value
@@ -229,7 +258,7 @@ class MSACLine2DRobustEstimatorTest implements Line2DRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValid_getMaxIterationsReturnsSameValue() throws LockedException {
         final var estimator = new MSACLine2DRobustEstimator();
 
         // check default value
@@ -246,7 +275,7 @@ class MSACLine2DRobustEstimatorTest implements Line2DRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetPoints() throws LockedException {
+    void setPoints_whenValid_getPointsReturnsSameValue() throws LockedException {
         final var estimator = new MSACLine2DRobustEstimator();
 
         // check default value
@@ -275,7 +304,7 @@ class MSACLine2DRobustEstimatorTest implements Line2DRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetQualityScores() throws LockedException {
+    void setQualityScores_whenNotSupported_getQualityScoresReturnsNull() throws LockedException {
         final var estimator = new MSACLine2DRobustEstimator();
 
         assertNull(estimator.getQualityScores());
@@ -288,7 +317,8 @@ class MSACLine2DRobustEstimatorTest implements Line2DRobustEstimatorListener {
     }
 
     @Test
-    void testEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenValidData_returnsExpectedEstimate()
+            throws LockedException, NotReadyException, RobustEstimatorException {
 
         final var randomizer = new UniformRandomizer();
 
@@ -369,30 +399,6 @@ class MSACLine2DRobustEstimatorTest implements Line2DRobustEstimatorListener {
             line2.normalize();
             assertTrue(line.equals(line2, ABSOLUTE_ERROR));
         }
-    }
-
-    @Override
-    public void onEstimateStart(final Line2DRobustEstimator estimator) {
-        estimateStart++;
-        checkLocked((MSACLine2DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final Line2DRobustEstimator estimator) {
-        estimateEnd++;
-        checkLocked((MSACLine2DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(final Line2DRobustEstimator estimator, final int iteration) {
-        estimateNextIteration++;
-        checkLocked((MSACLine2DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(final Line2DRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        checkLocked((MSACLine2DRobustEstimator) estimator);
     }
 
     private void reset() {

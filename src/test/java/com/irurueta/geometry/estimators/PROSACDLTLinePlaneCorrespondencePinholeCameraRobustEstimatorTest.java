@@ -68,8 +68,32 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     private int estimateNextIteration;
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final PinholeCameraRobustEstimator estimator) {
+        estimateStart++;
+        checkLocked((PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final PinholeCameraRobustEstimator estimator) {
+        estimateEnd++;
+        checkLocked((PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(final PinholeCameraRobustEstimator estimator, final int iteration) {
+        estimateNextIteration++;
+        checkLocked((PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(final PinholeCameraRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        checkLocked((PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertTrue(PinholeCameraRobustEstimator.DEFAULT_REFINE_RESULT);
         assertFalse(PinholeCameraRobustEstimator.DEFAULT_KEEP_COVARIANCE);
         assertFalse(PinholeCameraRobustEstimator.DEFAULT_USE_FAST_REFINEMENT);
@@ -103,7 +127,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenValidAndInvalidArguments_initializesStateOrThrowsIllegalArgumentException() {
         // test constructor without arguments
         var estimator = new PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
 
@@ -584,7 +608,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testIsSetComputeAndKeepInliersEnabled() throws LockedException {
+    void setComputeAndKeepInliersEnabled_whenValid_isComputeAndKeepInliersEnabledReturnsSameValue() throws LockedException {
         final var estimator = new PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -601,7 +625,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testIsSetComputeAndKeepResidualsEnabled() throws LockedException {
+    void setComputeAndKeepResidualsEnabled_whenValid_isComputeAndKeepResidualsEnabledReturnsSameValue() throws LockedException {
         final var estimator = new PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -618,7 +642,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testGetSetThreshold() throws LockedException {
+    void setThreshold_whenValid_getThresholdReturnsSameValue() throws LockedException {
         final var estimator = new PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -636,7 +660,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testGetSetQualityScores() throws LockedException {
+    void setQualityScores_whenValid_getQualityScoresReturnsSameValue() throws LockedException {
         final var estimator = new PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -656,7 +680,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValid_getConfidenceReturnsSameValue() throws LockedException {
         final var estimator = new PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -675,7 +699,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValid_getMaxIterationsReturnsSameValue() throws LockedException {
         final var estimator = new PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -693,7 +717,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testIsSetResultRefined() throws LockedException {
+    void setResultRefined_whenValid_isResultRefinedReturnsSameValue() throws LockedException {
         final var estimator = new PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -707,7 +731,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testIsSetCovarianceKept() throws LockedException {
+    void setCovarianceKept_whenValid_isCovarianceKeptReturnsSameValue() throws LockedException {
         final var estimator = new PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -721,7 +745,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testIsSetFastRefinementUsed() throws LockedException {
+    void setFastRefinementUsed_whenValid_isFastRefinementUsedReturnsSameValue() throws LockedException {
         final var estimator = new PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -735,7 +759,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testGetSetLinesAndPlanesAndIsReady() throws LockedException {
+    void setLinesAndPlanes_whenValid_getLinesAndGetPlanesReturnSameValuesAndIsReadyReflectsState() throws LockedException {
         final var estimator = new PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
 
         // check default values
@@ -776,7 +800,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testGetSetListenerAndIsListenerAvailable() throws LockedException {
+    void setListener_whenValid_getListenerReturnsSameListenerAndIsListenerAvailableReturnsTrue() throws LockedException {
         final var estimator = new PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -792,7 +816,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testIsSetSuggestSkewnessValueEnabled() throws LockedException {
+    void setSuggestSkewnessValueEnabled_whenValid_isSuggestSkewnessValueEnabledReturnsSameValue() throws LockedException {
         final var estimator = new PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -808,7 +832,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testGetSetSuggestedSkewnessValue() throws LockedException {
+    void setSuggestedSkewnessValue_whenValid_getSuggestedSkewnessValueReturnsSameValue() throws LockedException {
         final var estimator = new PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -823,7 +847,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testIsSetSuggestHorizontalFocalLengthEnabled() throws LockedException {
+    void setSuggestHorizontalFocalLengthEnabled_whenValid_isSuggestHorizontalFocalLengthEnabledReturnsSameValue() throws LockedException {
         final var estimator = new PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -840,7 +864,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testGetSetSuggestedHorizontalFocalLengthValue() throws LockedException {
+    void setSuggestedHorizontalFocalLengthValue_whenValid_getSuggestedHorizontalFocalLengthValueReturnsSameValue() throws LockedException {
         final var estimator = new PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -854,7 +878,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testIsSetSuggestVerticalFocalLengthEnabled() throws LockedException {
+    void setSuggestVerticalFocalLengthEnabled_whenValid_isSuggestVerticalFocalLengthEnabledReturnsSameValue() throws LockedException {
         final var estimator = new PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -871,7 +895,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testGetSetSuggestedVerticalFocalLengthValue() throws LockedException {
+    void setSuggestedVerticalFocalLengthValue_whenValid_getSuggestedVerticalFocalLengthValueReturnsSameValue() throws LockedException {
         final var estimator = new PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -884,7 +908,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testIsSetSuggestAspectRatioEnabled() throws LockedException {
+    void setSuggestAspectRatioEnabled_whenValid_isSuggestAspectRatioEnabledReturnsSameValue() throws LockedException {
         final var estimator = new PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -900,7 +924,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testGetSetSuggestedAspectRatioValue() throws LockedException {
+    void setSuggestedAspectRatioValue_whenValid_getSuggestedAspectRatioValueReturnsSameValue() throws LockedException {
         final var estimator = new PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -915,7 +939,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testIsSetSuggestPrincipalPointEnabled() throws LockedException {
+    void setSuggestPrincipalPointEnabled_whenValid_isSuggestPrincipalPointEnabledReturnsSameValue() throws LockedException {
         final var estimator = new PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -932,7 +956,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testGetSetSuggestedPrincipalPointValue() throws LockedException {
+    void setSuggestedPrincipalPointValue_whenValid_getSuggestedPrincipalPointValueReturnsSameValue() throws LockedException {
         final var estimator = new PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -947,7 +971,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testIsSetSuggestRotationEnabled() throws LockedException {
+    void setSuggestRotationEnabled_whenValid_isSuggestRotationEnabledReturnsSameValue() throws LockedException {
         final var estimator = new PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -963,7 +987,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testGetSetSuggestedRotationValue() throws LockedException {
+    void setSuggestedRotationValue_whenValid_getSuggestedRotationValueReturnsSameValue() throws LockedException {
         final var estimator = new PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -978,7 +1002,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testIsSetSuggestCenterEnabled() throws LockedException {
+    void setSuggestCenterEnabled_whenValid_isSuggestCenterEnabledReturnsSameValue() throws LockedException {
         final var estimator = new PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -995,7 +1019,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testGetSetSuggestedCenterValue() throws LockedException {
+    void setSuggestedCenterValue_whenValid_getSuggestedCenterValueReturnsSameValue() throws LockedException {
         final var estimator = new PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -1010,7 +1034,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValid_getProgressDeltaReturnsSameValue() throws LockedException {
         final var estimator = new PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
 
         // check default value
@@ -1028,7 +1052,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testEstimateWithoutRefinement() throws IllegalArgumentException, LockedException, NotReadyException,
+    void estimate_whenRefinementIsDisabled_returnsAccurateEstimate() throws IllegalArgumentException, LockedException, NotReadyException,
             RobustEstimatorException, CameraException, NotAvailableException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -1211,7 +1235,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testEstimateWithRefinement() throws IllegalArgumentException, LockedException, NotReadyException,
+    void estimate_whenRefinementIsEnabled_returnsAccurateEstimate() throws IllegalArgumentException, LockedException, NotReadyException,
             RobustEstimatorException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -1415,7 +1439,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testEstimateWithFastRefinement() throws IllegalArgumentException, LockedException, NotReadyException,
+    void estimate_whenFastRefinementIsEnabled_returnsAccurateEstimate() throws IllegalArgumentException, LockedException, NotReadyException,
             RobustEstimatorException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -1618,7 +1642,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testEstimateSuggestedSkewness() throws IllegalArgumentException, LockedException, NotReadyException,
+    void estimate_whenSkewnessIsSuggested_returnsAccurateEstimate() throws IllegalArgumentException, LockedException, NotReadyException,
             CameraException, NotAvailableException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -1765,7 +1789,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testEstimateSuggestedSkewnessWithRefinement() throws IllegalArgumentException, LockedException,
+    void estimate_whenSkewnessIsSuggestedAndRefinementIsEnabled_returnsAccurateEstimate() throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -1916,7 +1940,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testEstimateSuggestedSkewnessWithFastRefinement() throws IllegalArgumentException, LockedException,
+    void estimate_whenSkewnessIsSuggestedAndFastRefinementIsEnabled_returnsAccurateEstimate() throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -2068,7 +2092,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testEstimateSuggestedHorizontalFocalLengthEnabled() throws IllegalArgumentException, LockedException,
+    void estimate_whenHorizontalFocalLengthIsSuggested_returnsAccurateEstimate() throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -2218,7 +2242,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testEstimateSuggestedHorizontalFocalLengthWithRefinement() throws IllegalArgumentException, LockedException,
+    void estimate_whenHorizontalFocalLengthIsSuggestedAndRefinementIsEnabled_returnsAccurateEstimate() throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -2268,7 +2292,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
             final var errorRandomizer = new GaussianRandomizer(0.0, STD_ERROR);
             final var qualityScores = new double[nSamples];
             var j = 0;
-            for (final Plane plane : planes) {
+            for (final var plane : planes) {
                 final var scoreError = randomizer.nextDouble(MIN_SCORE_ERROR, MAX_SCORE_ERROR);
                 qualityScores[j] = 1.0 + scoreError;
                 Plane planeWithError;
@@ -2372,7 +2396,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testEstimateSuggestedHorizontalFocalLengthWithFastRefinement() throws IllegalArgumentException,
+    void estimate_whenHorizontalFocalLengthIsSuggestedAndFastRefinementIsEnabled_returnsAccurateEstimate() throws IllegalArgumentException,
             LockedException, NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -2527,7 +2551,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testEstimateSuggestedVerticalFocalLengthEnabled() throws IllegalArgumentException, LockedException,
+    void estimate_whenVerticalFocalLengthIsSuggested_returnsAccurateEstimate() throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -2677,7 +2701,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testEstimateSuggestedVerticalFocalLengthWithRefinement() throws IllegalArgumentException, LockedException,
+    void estimate_whenVerticalFocalLengthIsSuggestedAndRefinementIsEnabled_returnsAccurateEstimate() throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -2831,7 +2855,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testEstimateSuggestedVerticalFocalLengthWithFastRefinement() throws IllegalArgumentException, LockedException,
+    void estimate_whenVerticalFocalLengthIsSuggestedAndFastRefinementIsEnabled_returnsAccurateEstimate() throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -2986,7 +3010,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testEstimateSuggestedAspectRatioEnabled() throws IllegalArgumentException, LockedException, NotReadyException,
+    void estimate_whenAspectRatioIsSuggested_returnsAccurateEstimate() throws IllegalArgumentException, LockedException, NotReadyException,
             CameraException, NotAvailableException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -3035,7 +3059,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
             // create outliers
             final var planesWithError = new ArrayList<Plane>();
             final var errorRandomizer = new GaussianRandomizer(0.0, STD_ERROR);
-            final double[] qualityScores = new double[nSamples];
+            final var qualityScores = new double[nSamples];
             var j = 0;
             for (final var plane : planes) {
                 final var scoreError = randomizer.nextDouble(MIN_SCORE_ERROR, MAX_SCORE_ERROR);
@@ -3137,7 +3161,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testEstimateSuggestedAspectRatioWithRefinement() throws IllegalArgumentException, LockedException,
+    void estimate_whenAspectRatioIsSuggestedAndRefinementIsEnabled_returnsAccurateEstimate() throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -3152,14 +3176,14 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
             final var intrinsic = new PinholeCameraIntrinsicParameters(horizontalFocalLength, verticalFocalLength,
                     horizontalPrincipalPoint, verticalPrincipalPoint, skewness);
 
-            final double aspectRatio = intrinsic.getAspectRatio();
+            final var aspectRatio = intrinsic.getAspectRatio();
 
             // create rotation parameters
-            final double alphaEuler = randomizer.nextDouble(MIN_ANGLE_DEGREES,
+            final var alphaEuler = randomizer.nextDouble(MIN_ANGLE_DEGREES,
                     MAX_ANGLE_DEGREES) * Math.PI / 180.0;
-            final double betaEuler = randomizer.nextDouble(MIN_ANGLE_DEGREES,
+            final var betaEuler = randomizer.nextDouble(MIN_ANGLE_DEGREES,
                     MAX_ANGLE_DEGREES) * Math.PI / 180.0;
-            final double gammaEuler = randomizer.nextDouble(MIN_ANGLE_DEGREES,
+            final var gammaEuler = randomizer.nextDouble(MIN_ANGLE_DEGREES,
                     MAX_ANGLE_DEGREES) * Math.PI / 180.0;
 
             final var rotation = new MatrixRotation3D(alphaEuler, betaEuler, gammaEuler);
@@ -3295,7 +3319,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testEstimateSuggestedAspectRatioWithFastRefinement() throws IllegalArgumentException, LockedException,
+    void estimate_whenAspectRatioIsSuggestedAndFastRefinementIsEnabled_returnsAccurateEstimate() throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -3303,7 +3327,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
             final var randomizer = new UniformRandomizer();
             final var horizontalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
             final var verticalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
-            final double skewness = randomizer.nextDouble(MIN_SKEWNESS, MAX_SKEWNESS);
+            final var skewness = randomizer.nextDouble(MIN_SKEWNESS, MAX_SKEWNESS);
             final var horizontalPrincipalPoint = randomizer.nextDouble(MIN_PRINCIPAL_POINT, MAX_PRINCIPAL_POINT);
             final var verticalPrincipalPoint = randomizer.nextDouble(MIN_PRINCIPAL_POINT, MAX_PRINCIPAL_POINT);
 
@@ -3451,7 +3475,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testEstimateSuggestedPrincipalPointEnabled() throws IllegalArgumentException, LockedException,
+    void estimate_whenPrincipalPointIsSuggested_returnsAccurateEstimate() throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -3605,7 +3629,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testEstimateSuggestedPrincipalPointWithRefinement() throws IllegalArgumentException, LockedException,
+    void estimate_whenPrincipalPointIsSuggestedAndRefinementIsEnabled_returnsAccurateEstimate() throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -3762,7 +3786,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testEstimateSuggestedPrincipalPointWithFastRefinement() throws IllegalArgumentException, LockedException,
+    void estimate_whenPrincipalPointIsSuggestedAndFastRefinementIsEnabled_returnsAccurateEstimate() throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -3920,7 +3944,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testEstimateSuggestedRotationEnabled() throws IllegalArgumentException, LockedException, NotReadyException,
+    void estimate_whenRotationIsSuggested_returnsAccurateEstimate() throws IllegalArgumentException, LockedException, NotReadyException,
             CameraException, NotAvailableException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -4078,7 +4102,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testEstimateSuggestedRotationWithRefinement() throws IllegalArgumentException, LockedException,
+    void estimate_whenRotationIsSuggestedAndRefinementIsEnabled_returnsAccurateEstimate() throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -4239,7 +4263,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testEstimateSuggestedRotationWithFastRefinement() throws IllegalArgumentException, LockedException,
+    void estimate_whenRotationIsSuggestedAndFastRefinementIsEnabled_returnsAccurateEstimate() throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -4402,7 +4426,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testEstimateSuggestedCenterEnabled() throws IllegalArgumentException, LockedException, NotReadyException,
+    void estimate_whenCenterIsSuggested_returnsAccurateEstimate() throws IllegalArgumentException, LockedException, NotReadyException,
             CameraException, NotAvailableException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -4547,7 +4571,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testEstimateSuggestedCenterWithRefinement() throws IllegalArgumentException, LockedException,
+    void estimate_whenCenterIsSuggestedAndRefinementIsEnabled_returnsAccurateEstimate() throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -4696,7 +4720,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testEstimateSuggestedCenterWithFastRefinement() throws IllegalArgumentException, LockedException,
+    void estimate_whenCenterIsSuggestedAndFastRefinementIsEnabled_returnsAccurateEstimate() throws IllegalArgumentException, LockedException,
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -4846,7 +4870,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testEstimateZeroSkewnessZeroPrincipalPointAndEqualFocalLength() throws IllegalArgumentException,
+    void estimate_whenSkewnessAndPrincipalPointAreZeroAndFocalLengthsAreEqual_returnsAccurateEstimate() throws IllegalArgumentException,
             LockedException, NotReadyException, CameraException, NotAvailableException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
@@ -5011,7 +5035,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testEstimateZeroSkewnessZeroPrincipalPointAndEqualFocalLengthWithRefinement() throws IllegalArgumentException,
+    void estimate_whenSkewnessAndPrincipalPointAreZeroAndFocalLengthsAreEqualAndRefinementIsEnabled_returnsAccurateEstimate() throws IllegalArgumentException,
             LockedException, NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -5179,7 +5203,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void testEstimateZeroSkewnessZeroPrincipalPointAndEqualFocalLengthWithFastRefinement()
+    void estimate_whenSkewnessAndPrincipalPointAreZeroAndFocalLengthsAreEqualAndFastRefinementIsEnabled_returnsAccurateEstimate()
             throws IllegalArgumentException, LockedException, NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
@@ -5345,30 +5369,6 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
 
         assertTrue(numCovariances > 0);
         assertTrue(numValid > 0);
-    }
-
-    @Override
-    public void onEstimateStart(final PinholeCameraRobustEstimator estimator) {
-        estimateStart++;
-        checkLocked((PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final PinholeCameraRobustEstimator estimator) {
-        estimateEnd++;
-        checkLocked((PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(final PinholeCameraRobustEstimator estimator, final int iteration) {
-        estimateNextIteration++;
-        checkLocked((PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(final PinholeCameraRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        checkLocked((PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator) estimator);
     }
 
     private void reset() {

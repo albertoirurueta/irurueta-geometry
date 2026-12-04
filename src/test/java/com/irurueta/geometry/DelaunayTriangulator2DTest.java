@@ -29,13 +29,13 @@ class DelaunayTriangulator2DTest {
     private static final double ABSOLUTE_ERROR = 1e-9;
 
     @Test
-    void testConstructorAndGetMethod() {
+    void constructor_whenCreated_getMethodReturnsExpectedMethod() {
         final var triangulator = new DelaunayTriangulator2D();
         assertEquals(TriangulatorMethod.DELAUNAY_TRIANGULATOR, triangulator.getMethod());
     }
 
     @Test
-    void testThreePoints() throws TriangulatorException {
+    void triangulate_whenThreePoints_returnsSingleTriangle() throws TriangulatorException {
         final var points = List.<Point2D>of(
                 new InhomogeneousPoint2D(0.0, 0.0), new InhomogeneousPoint2D(1.0, 0.0),
                 new InhomogeneousPoint2D(0.0, 1.0));
@@ -45,7 +45,7 @@ class DelaunayTriangulator2DTest {
     }
 
     @Test
-    void testClockwiseInputGivesCounterClockwiseTriangles() throws TriangulatorException {
+    void triangulate_whenClockwiseInput_returnsCounterClockwiseTriangles() throws TriangulatorException {
         final var points = List.<Point2D>of(
                 new InhomogeneousPoint2D(0.0, 0.0), new InhomogeneousPoint2D(0.0, 1.0),
                 new InhomogeneousPoint2D(1.0, 0.0));
@@ -57,7 +57,7 @@ class DelaunayTriangulator2DTest {
     }
 
     @Test
-    void testSquare() throws TriangulatorException {
+    void triangulate_whenSquare_returnsTwoTriangles() throws TriangulatorException {
         final var points = buildRegularPolygon(4, 1.0, 0.3);
         final var triangles = new DelaunayTriangulator2D().triangulate(points);
         assertEquals(2, triangles.size());
@@ -66,7 +66,7 @@ class DelaunayTriangulator2DTest {
     }
 
     @Test
-    void testRegularPolygon() throws TriangulatorException {
+    void triangulate_whenRegularPolygon_coversPolygon() throws TriangulatorException {
         final var points = buildRegularPolygon(12, 5.0, 0.1);
         final var triangles = new DelaunayTriangulator2D().triangulate(points);
         assertEquals(10, triangles.size());
@@ -75,7 +75,7 @@ class DelaunayTriangulator2DTest {
     }
 
     @Test
-    void testRandomPointClouds() throws TriangulatorException {
+    void triangulate_whenRandomPointClouds_returnsDelaunayTriangulation() throws TriangulatorException {
         final var random = new Random(1234L);
         for (var iter = 0; iter < 20; iter++) {
             final var n = 5 + random.nextInt(200);
@@ -103,7 +103,7 @@ class DelaunayTriangulator2DTest {
     }
 
     @Test
-    void testIndicesAreClearedAndInputUnmodified() throws TriangulatorException {
+    void triangulate_whenIndicesListProvided_clearsListAndKeepsInputUnmodified() throws TriangulatorException {
         final var points = buildRegularPolygon(6, 1.0, 0.0);
         final var copy = new ArrayList<Point2D>();
         for (final var p : points) {
@@ -120,7 +120,7 @@ class DelaunayTriangulator2DTest {
     }
 
     @Test
-    void testDuplicatePointInCloud() throws TriangulatorException {
+    void triangulate_whenDuplicatePointInCloud_ignoresDuplicate() throws TriangulatorException {
         final var points = new ArrayList<Point2D>(buildRegularPolygon(5, 1.0, 0.0));
         points.add(new InhomogeneousPoint2D(points.get(0).getInhomX(), points.get(0).getInhomY()));
         points.add(new InhomogeneousPoint2D(0.0, 0.0));
@@ -130,7 +130,7 @@ class DelaunayTriangulator2DTest {
     }
 
     @Test
-    void testPointOnEdge() throws TriangulatorException {
+    void triangulate_whenPointOnEdge_returnsValidTriangulation() throws TriangulatorException {
         final List<Point2D> points = List.of(
                 new InhomogeneousPoint2D(0.0, 0.0), new InhomogeneousPoint2D(2.0, 0.0),
                 new InhomogeneousPoint2D(0.0, 2.0), new InhomogeneousPoint2D(2.0, 2.0),
@@ -140,7 +140,7 @@ class DelaunayTriangulator2DTest {
     }
 
     @Test
-    void testInvalidInput() {
+    void triangulate_whenInvalidInput_throwsException() {
         final var triangulator = new DelaunayTriangulator2D();
 
         // less than 3 points
@@ -173,7 +173,7 @@ class DelaunayTriangulator2DTest {
     }
 
     @Test
-    void testHugeAndTinyScale() throws TriangulatorException {
+    void triangulate_whenHugeAndTinyScale_returnsValidTriangulation() throws TriangulatorException {
         final var random = new Random(99L);
         for (final var scale : new double[]{1e-6, 1e6}) {
             final var points = new ArrayList<Point2D>();
@@ -187,7 +187,7 @@ class DelaunayTriangulator2DTest {
     }
 
     @Test
-    void testDeterminism() throws TriangulatorException {
+    void triangulate_whenCalledRepeatedly_returnsSameResult() throws TriangulatorException {
         final var random = new Random(5L);
         final var points = new ArrayList<Point2D>();
         for (var i = 0; i < 60; i++) {
@@ -204,7 +204,7 @@ class DelaunayTriangulator2DTest {
     }
 
     @Test
-    void testConvexPolygon() throws NotEnoughVerticesException, TriangulatorException {
+    void triangulatePolygon_whenConvexPolygon_coversPolygon() throws NotEnoughVerticesException, TriangulatorException {
         final var points = buildRegularPolygon(9, 3.0, 0.2);
         final var polygon = new Polygon2D(points);
         final var triangles = new DelaunayTriangulator2D().triangulate(polygon);
@@ -214,7 +214,7 @@ class DelaunayTriangulator2DTest {
     }
 
     @Test
-    void testConcavePolygon() throws NotEnoughVerticesException, TriangulatorException {
+    void triangulatePolygon_whenConcavePolygon_coversPolygon() throws NotEnoughVerticesException, TriangulatorException {
         // L shaped polygon (area 3)
         final var points = List.<Point2D>of(
                 new InhomogeneousPoint2D(0.0, 0.0), new InhomogeneousPoint2D(2.0, 0.0),
@@ -239,7 +239,7 @@ class DelaunayTriangulator2DTest {
     }
 
     @Test
-    void testIsConvex() {
+    void isConvex_whenConvexAndNonConvex_returnsExpectedResult() {
         assertTrue(DelaunayTriangulator2D.isConvex(buildRegularPolygon(5, 1.0, 0.0)));
 
         final var reversed = new ArrayList<>(buildRegularPolygon(5, 1.0, 0.0));
@@ -270,7 +270,7 @@ class DelaunayTriangulator2DTest {
     }
 
     @Test
-    void testDuplicatePointsDoNotProduceDegenerateTriangles() throws TriangulatorException {
+    void triangulate_whenDuplicatePoints_doesNotProduceDegenerateTriangles() throws TriangulatorException {
         final var points = new ArrayList<Point2D>(buildRegularPolygon(6, 1.0, 0.0));
         points.add(new InhomogeneousPoint2D(points.get(2).getInhomX(), points.get(2).getInhomY()));
         points.add(new InhomogeneousPoint2D(0.0, 0.0));
@@ -290,7 +290,7 @@ class DelaunayTriangulator2DTest {
     }
 
     @Test
-    void testGridHasNoDegenerateTriangles() throws TriangulatorException {
+    void triangulate_whenGrid_hasNoDegenerateTriangles() throws TriangulatorException {
         final var points = new ArrayList<Point2D>();
         for (var i = 0; i < 6; i++) {
             for (var j = 0; j < 5; j++) {
@@ -306,7 +306,7 @@ class DelaunayTriangulator2DTest {
     }
 
     @Test
-    void testNearlyFlatHullIsCovered() throws TriangulatorException, NotEnoughVerticesException {
+    void triangulate_whenNearlyFlatHull_coversHull() throws TriangulatorException, NotEnoughVerticesException {
         final var points = List.<Point2D>of(new InhomogeneousPoint2D(0.0, 0.0),
                 new InhomogeneousPoint2D(0.5, -1e-9), new InhomogeneousPoint2D(1.0, 0.0),
                 new InhomogeneousPoint2D(1.0, 1.0), new InhomogeneousPoint2D(0.0, 1.0));
@@ -325,7 +325,7 @@ class DelaunayTriangulator2DTest {
     }
 
     @Test
-    void testNonFinitePolygonThrows() {
+    void triangulatePolygon_whenNonFiniteVertices_throwsException() {
         final var triangulator = new DelaunayTriangulator2D();
         final var withNaN = List.<Point2D>of(new InhomogeneousPoint2D(0.0, 0.0),
                 new InhomogeneousPoint2D(2.0, 0.0), new InhomogeneousPoint2D(1.0, Double.NaN),

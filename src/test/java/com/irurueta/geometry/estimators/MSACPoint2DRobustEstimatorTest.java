@@ -32,11 +32,13 @@ import static org.junit.jupiter.api.Assertions.*;
 class MSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener {
 
     private static final double MIN_RANDOM_VALUE = -100.0;
+
     private static final double MAX_RANDOM_VALUE = 100.0;
 
     private static final double ABSOLUTE_ERROR = 1e-5;
 
     private static final int MIN_LINES = 500;
+
     private static final int MAX_LINES = 1000;
 
     private static final double THRESHOLD = 1e-6;
@@ -48,18 +50,45 @@ class MSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener {
     private static final int TIMES = 10;
 
     private int estimateStart;
+
     private int estimateEnd;
+
     private int estimateNextIteration;
+
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final Point2DRobustEstimator estimator) {
+        estimateStart++;
+        checkLocked((MSACPoint2DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final Point2DRobustEstimator estimator) {
+        estimateEnd++;
+        checkLocked((MSACPoint2DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(final Point2DRobustEstimator estimator, final int iteration) {
+        estimateNextIteration++;
+        checkLocked((MSACPoint2DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(final Point2DRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        checkLocked((MSACPoint2DRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(1.0, MSACPoint2DRobustEstimator.DEFAULT_THRESHOLD, 0.0);
         assertEquals(0.0, MSACPoint2DRobustEstimator.MIN_THRESHOLD, 0.0);
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenVariousArguments_createsEstimatorWithExpectedState() {
         // test constructor without arguments
         var estimator = new MSACPoint2DRobustEstimator();
 
@@ -181,7 +210,7 @@ class MSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetThreshold() throws LockedException {
+    void setThreshold_whenValid_getThresholdReturnsSameValue() throws LockedException {
         final var estimator = new MSACPoint2DRobustEstimator();
 
         // check default value
@@ -197,7 +226,7 @@ class MSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetListener() throws LockedException {
+    void setListener_whenValid_getListenerReturnsSameValue() throws LockedException {
         final var estimator = new MSACPoint2DRobustEstimator();
 
         // check default value
@@ -213,7 +242,7 @@ class MSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValid_getProgressDeltaReturnsSameValue() throws LockedException {
         final var estimator = new MSACPoint2DRobustEstimator();
 
         // check default value
@@ -231,7 +260,7 @@ class MSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValid_getConfidenceReturnsSameValue() throws LockedException {
         final var estimator = new MSACPoint2DRobustEstimator();
 
         // check default value
@@ -249,7 +278,7 @@ class MSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValid_getMaxIterationsReturnsSameValue() throws LockedException {
         final var estimator = new MSACPoint2DRobustEstimator();
 
         // check default value
@@ -266,7 +295,7 @@ class MSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetLines() throws LockedException {
+    void setLines_whenValid_getLinesReturnsSameValue() throws LockedException {
         final var estimator = new MSACPoint2DRobustEstimator();
 
         // check default value
@@ -295,7 +324,7 @@ class MSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetQualityScores() throws LockedException {
+    void setQualityScores_whenNotSupported_getQualityScoresReturnsNull() throws LockedException {
         final var estimator = new MSACPoint2DRobustEstimator();
 
         assertNull(estimator.getQualityScores());
@@ -308,7 +337,7 @@ class MSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener {
     }
 
     @Test
-    void testIsSetResultRefined() throws LockedException {
+    void setResultRefined_whenValid_isResultRefinedReturnsSameValue() throws LockedException {
         final var estimator = new MSACPoint2DRobustEstimator();
 
         assertTrue(estimator.isResultRefined());
@@ -321,7 +350,7 @@ class MSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetRefinementCoordinatesType() throws LockedException {
+    void setRefinementCoordinatesType_whenValid_getRefinementCoordinatesTypeReturnsSameValue() throws LockedException {
         final var estimator = new MSACPoint2DRobustEstimator();
 
         assertEquals(CoordinatesType.INHOMOGENEOUS_COORDINATES, estimator.getRefinementCoordinatesType());
@@ -334,7 +363,7 @@ class MSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener {
     }
 
     @Test
-    void testIsSetCovarianceKept() throws LockedException {
+    void setCovarianceKept_whenValid_isCovarianceKeptReturnsSameValue() throws LockedException {
         final var estimator = new MSACPoint2DRobustEstimator();
 
         assertFalse(estimator.isCovarianceKept());
@@ -347,7 +376,8 @@ class MSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener {
     }
 
     @Test
-    void testEstimateWithoutRefinement() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenValidDataWithoutRefinement_returnsExpectedEstimate()
+            throws LockedException, NotReadyException, RobustEstimatorException {
         final var randomizer = new UniformRandomizer();
 
         for (var t = 0; t < TIMES; t++) {
@@ -425,7 +455,8 @@ class MSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener {
     }
 
     @Test
-    void testEstimateWithInhomogeneousRefinement() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenValidDataWithInhomogeneousRefinement_returnsExpectedEstimate()
+            throws LockedException, NotReadyException, RobustEstimatorException {
 
         final var randomizer = new UniformRandomizer();
 
@@ -513,7 +544,8 @@ class MSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener {
     }
 
     @Test
-    void testEstimateWithHomogeneousRefinement() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenValidDataWithHomogeneousRefinement_returnsExpectedEstimate()
+            throws LockedException, NotReadyException, RobustEstimatorException {
 
         final var randomizer = new UniformRandomizer();
 
@@ -598,30 +630,6 @@ class MSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener {
             // check that both points are equal
             assertEquals(0.0, point.distanceTo(point2), ABSOLUTE_ERROR);
         }
-    }
-
-    @Override
-    public void onEstimateStart(final Point2DRobustEstimator estimator) {
-        estimateStart++;
-        checkLocked((MSACPoint2DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final Point2DRobustEstimator estimator) {
-        estimateEnd++;
-        checkLocked((MSACPoint2DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(final Point2DRobustEstimator estimator, final int iteration) {
-        estimateNextIteration++;
-        checkLocked((MSACPoint2DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(final Point2DRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        checkLocked((MSACPoint2DRobustEstimator) estimator);
     }
 
     private void reset() {

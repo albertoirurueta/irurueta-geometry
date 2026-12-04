@@ -58,8 +58,33 @@ class PROSACEuclideanTransformation2DRobustEstimatorTest implements EuclideanTra
     private int estimateNextIteration;
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final EuclideanTransformation2DRobustEstimator estimator) {
+        estimateStart++;
+        checkLocked((PROSACEuclideanTransformation2DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final EuclideanTransformation2DRobustEstimator estimator) {
+        estimateEnd++;
+        checkLocked((PROSACEuclideanTransformation2DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(final EuclideanTransformation2DRobustEstimator estimator, final int iteration) {
+        estimateNextIteration++;
+        checkLocked((PROSACEuclideanTransformation2DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(
+            final EuclideanTransformation2DRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        checkLocked((PROSACEuclideanTransformation2DRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(3, EuclideanTransformation2DRobustEstimator.MINIMUM_SIZE);
         assertEquals(2, EuclideanTransformation2DRobustEstimator.WEAK_MINIMUM_SIZE);
         assertEquals(0.05f, EuclideanTransformation2DRobustEstimator.DEFAULT_PROGRESS_DELTA, 0.0f);
@@ -80,7 +105,7 @@ class PROSACEuclideanTransformation2DRobustEstimatorTest implements EuclideanTra
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenValidAndInvalidArguments_initializesStateOrThrowsIllegalArgumentException() {
         // test constructor without arguments
         var estimator = new PROSACEuclideanTransformation2DRobustEstimator();
 
@@ -649,7 +674,7 @@ class PROSACEuclideanTransformation2DRobustEstimatorTest implements EuclideanTra
     }
 
     @Test
-    void testGetSetStopThreshold() throws LockedException {
+    void setThreshold_whenValid_getThresholdReturnsSameValue() throws LockedException {
         final var estimator = new PROSACEuclideanTransformation2DRobustEstimator();
 
         // check default value
@@ -667,7 +692,7 @@ class PROSACEuclideanTransformation2DRobustEstimatorTest implements EuclideanTra
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValid_getConfidenceReturnsSameValue() throws LockedException {
         final var estimator = new PROSACEuclideanTransformation2DRobustEstimator();
 
         // check default value
@@ -686,7 +711,7 @@ class PROSACEuclideanTransformation2DRobustEstimatorTest implements EuclideanTra
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValid_getMaxIterationsReturnsSameValue() throws LockedException {
         final var estimator = new PROSACEuclideanTransformation2DRobustEstimator();
 
         // check default value
@@ -704,7 +729,7 @@ class PROSACEuclideanTransformation2DRobustEstimatorTest implements EuclideanTra
     }
 
     @Test
-    void testGetSetPointsAndIsReady() throws LockedException {
+    void setPoints_whenValid_getPointsReturnsSameValueAndIsReadyReflectsState() throws LockedException {
         final var estimator = new PROSACEuclideanTransformation2DRobustEstimator();
 
         // check default values
@@ -742,7 +767,7 @@ class PROSACEuclideanTransformation2DRobustEstimatorTest implements EuclideanTra
     }
 
     @Test
-    void testGetSetListenerAndIsListenerAvailable() throws LockedException {
+    void setListener_whenValid_getListenerReturnsSameListenerAndIsListenerAvailableReturnsTrue() throws LockedException {
         final var estimator = new PROSACEuclideanTransformation2DRobustEstimator();
 
         // check default value
@@ -758,7 +783,7 @@ class PROSACEuclideanTransformation2DRobustEstimatorTest implements EuclideanTra
     }
 
     @Test
-    void testIsSetWeakMinimumPointsAllowed() throws LockedException {
+    void setWeakMinimumSizeAllowed_whenValid_isWeakMinimumSizeAllowedReturnsSameValue() throws LockedException {
         final var estimator = new PROSACEuclideanTransformation2DRobustEstimator();
 
         // check default value
@@ -774,7 +799,7 @@ class PROSACEuclideanTransformation2DRobustEstimatorTest implements EuclideanTra
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValid_getProgressDeltaReturnsSameValue() throws LockedException {
         final var estimator = new PROSACEuclideanTransformation2DRobustEstimator();
 
         // check default value
@@ -793,7 +818,7 @@ class PROSACEuclideanTransformation2DRobustEstimatorTest implements EuclideanTra
     }
 
     @Test
-    void testIsSetResultRefined() throws LockedException {
+    void setResultRefined_whenValid_isResultRefinedReturnsSameValue() throws LockedException {
         final var estimator = new PROSACEuclideanTransformation2DRobustEstimator();
 
         assertTrue(estimator.isResultRefined());
@@ -806,7 +831,7 @@ class PROSACEuclideanTransformation2DRobustEstimatorTest implements EuclideanTra
     }
 
     @Test
-    void testIsSetCovarianceKept() throws LockedException {
+    void setCovarianceKept_whenValid_isCovarianceKeptReturnsSameValue() throws LockedException {
         final var estimator = new PROSACEuclideanTransformation2DRobustEstimator();
 
         assertFalse(estimator.isCovarianceKept());
@@ -819,7 +844,7 @@ class PROSACEuclideanTransformation2DRobustEstimatorTest implements EuclideanTra
     }
 
     @Test
-    void testIsSetComputeAndKeepInliersEnabled() throws LockedException {
+    void setComputeAndKeepInliersEnabled_whenValid_isComputeAndKeepInliersEnabledReturnsSameValue() throws LockedException {
         final var estimator = new PROSACEuclideanTransformation2DRobustEstimator();
 
         assertFalse(estimator.isComputeAndKeepInliersEnabled());
@@ -832,7 +857,7 @@ class PROSACEuclideanTransformation2DRobustEstimatorTest implements EuclideanTra
     }
 
     @Test
-    void testIsSetComputeAndKeepResidualsEnabled() throws LockedException {
+    void setComputeAndKeepResidualsEnabled_whenValid_isComputeAndKeepResidualsEnabledReturnsSameValue() throws LockedException {
         final var estimator = new PROSACEuclideanTransformation2DRobustEstimator();
 
         assertFalse(estimator.isComputeAndKeepResidualsEnabled());
@@ -845,7 +870,7 @@ class PROSACEuclideanTransformation2DRobustEstimatorTest implements EuclideanTra
     }
 
     @Test
-    void testEstimateWithoutRefinement() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenRefinementIsDisabled_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
         // create an euclidean transformation
         final var randomizer = new UniformRandomizer();
 
@@ -933,7 +958,7 @@ class PROSACEuclideanTransformation2DRobustEstimatorTest implements EuclideanTra
     }
 
     @Test
-    void testEstimateColinearWithoutRefinement() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenPointsAreColinearAndRefinementIsDisabled_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
             // create an euclidean transformation
@@ -1051,7 +1076,7 @@ class PROSACEuclideanTransformation2DRobustEstimatorTest implements EuclideanTra
     }
 
     @Test
-    void testEstimateWithRefinement() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenRefinementIsEnabled_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
         for (var t = 0; t < TIMES; t++) {
             // create an euclidean transformation
             final var randomizer = new UniformRandomizer();
@@ -1152,7 +1177,7 @@ class PROSACEuclideanTransformation2DRobustEstimatorTest implements EuclideanTra
     }
 
     @Test
-    void testEstimateColinearWithRefinement() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenPointsAreColinearAndRefinementIsEnabled_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
             // create an euclidean transformation
@@ -1279,31 +1304,6 @@ class PROSACEuclideanTransformation2DRobustEstimatorTest implements EuclideanTra
         }
 
         assertTrue(numValid > 0);
-    }
-
-    @Override
-    public void onEstimateStart(final EuclideanTransformation2DRobustEstimator estimator) {
-        estimateStart++;
-        checkLocked((PROSACEuclideanTransformation2DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final EuclideanTransformation2DRobustEstimator estimator) {
-        estimateEnd++;
-        checkLocked((PROSACEuclideanTransformation2DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(final EuclideanTransformation2DRobustEstimator estimator, final int iteration) {
-        estimateNextIteration++;
-        checkLocked((PROSACEuclideanTransformation2DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(
-            final EuclideanTransformation2DRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        checkLocked((PROSACEuclideanTransformation2DRobustEstimator) estimator);
     }
 
     private void reset() {

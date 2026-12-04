@@ -34,7 +34,7 @@ class Accuracy2DTest {
     private static final double ABSOLUTE_ERROR = 1e-6;
 
     @Test
-    void testConstructor() throws AlgebraException, GeometryException {
+    void constructor_whenAllOverloads_setsExpectedValues() throws AlgebraException, GeometryException {
         // empty constructor
         var accuracy = new Accuracy2D();
 
@@ -151,7 +151,7 @@ class Accuracy2DTest {
     }
 
     @Test
-    void testGetSetCovarianceMatrix() throws AlgebraException {
+    void setCovarianceMatrix_whenValid_getCovarianceMatrixReturnsSameValue() throws AlgebraException {
         final var accuracy = new Accuracy2D();
 
         // check default value
@@ -174,7 +174,7 @@ class Accuracy2DTest {
     }
 
     @Test
-    void testGetSetStandardDeviationFactor() {
+    void setStandardDeviationFactor_whenValid_getStandardDeviationFactorReturnsSameValue() {
         final var accuracy = new Accuracy2D();
 
         // check default value
@@ -195,7 +195,7 @@ class Accuracy2DTest {
     }
 
     @Test
-    void testGetSetConfidence() {
+    void setConfidence_whenValid_getConfidenceReturnsSameValue() {
         final var accuracy = new Accuracy2D();
 
         // check default value
@@ -219,7 +219,7 @@ class Accuracy2DTest {
     }
 
     @Test
-    void testSerializeDeserialize() throws WrongSizeException, NonSymmetricPositiveDefiniteMatrixException, IOException,
+    void serialize_whenDeserialized_returnsEqualInstance() throws WrongSizeException, NonSymmetricPositiveDefiniteMatrixException, IOException,
             ClassNotFoundException {
         final var randomizer = new UniformRandomizer();
         final var semiMinorAxis = randomizer.nextDouble();

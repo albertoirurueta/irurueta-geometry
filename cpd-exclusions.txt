@@ -38,6 +38,8 @@ com.irurueta.geometry.DualQuadric,com.irurueta.geometry.Quadric
 com.irurueta.geometry.Ellipse
 com.irurueta.geometry.EuclideanTransformation2D,com.irurueta.geometry.EuclideanTransformation3D
 com.irurueta.geometry.EuclideanTransformation3D,com.irurueta.geometry.MetricTransformation3D
+com.irurueta.geometry.HomogeneousPoint2D,com.irurueta.geometry.InhomogeneousPoint2D
+com.irurueta.geometry.HomogeneousPoint3D,com.irurueta.geometry.InhomogeneousPoint3D
 com.irurueta.geometry.Line3D,com.irurueta.geometry.Plane
 com.irurueta.geometry.MetricTransformation2D,com.irurueta.geometry.MetricTransformation3D
 com.irurueta.geometry.PinholeCamera

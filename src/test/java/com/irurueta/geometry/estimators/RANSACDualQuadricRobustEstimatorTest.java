@@ -51,8 +51,32 @@ class RANSACDualQuadricRobustEstimatorTest implements DualQuadricRobustEstimator
     private int estimateNextIteration;
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final DualQuadricRobustEstimator estimator) {
+        estimateStart++;
+        checkLocked((RANSACDualQuadricRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final DualQuadricRobustEstimator estimator) {
+        estimateEnd++;
+        checkLocked((RANSACDualQuadricRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(final DualQuadricRobustEstimator estimator, final int iteration) {
+        estimateNextIteration++;
+        checkLocked((RANSACDualQuadricRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(final DualQuadricRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        checkLocked((RANSACDualQuadricRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(9, DualQuadricRobustEstimator.MINIMUM_SIZE);
         assertEquals(0.05f, DualQuadricRobustEstimator.DEFAULT_PROGRESS_DELTA, 0.0f);
         assertEquals(0.0f, DualQuadricRobustEstimator.MIN_PROGRESS_DELTA, 0.0f);
@@ -68,7 +92,7 @@ class RANSACDualQuadricRobustEstimatorTest implements DualQuadricRobustEstimator
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenValidAndInvalidArguments_initializesStateOrThrowsIllegalArgumentException() {
         // test constructor without arguments
         var estimator = new RANSACDualQuadricRobustEstimator();
 
@@ -169,7 +193,7 @@ class RANSACDualQuadricRobustEstimatorTest implements DualQuadricRobustEstimator
     }
 
     @Test
-    void testGetSetThreshold() throws LockedException {
+    void setThreshold_whenValid_getThresholdReturnsSameValue() throws LockedException {
         final var estimator = new RANSACDualQuadricRobustEstimator();
 
         // check default value
@@ -186,7 +210,7 @@ class RANSACDualQuadricRobustEstimatorTest implements DualQuadricRobustEstimator
     }
 
     @Test
-    void testGetSetListener() throws LockedException {
+    void setListener_whenValid_getListenerReturnsSameListenerAndIsListenerAvailableReturnsTrue() throws LockedException {
         final var estimator = new RANSACDualQuadricRobustEstimator();
 
         // check default value
@@ -202,7 +226,7 @@ class RANSACDualQuadricRobustEstimatorTest implements DualQuadricRobustEstimator
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValid_getProgressDeltaReturnsSameValue() throws LockedException {
         final var estimator = new RANSACDualQuadricRobustEstimator();
 
         // check default value
@@ -220,7 +244,7 @@ class RANSACDualQuadricRobustEstimatorTest implements DualQuadricRobustEstimator
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValid_getConfidenceReturnsSameValue() throws LockedException {
         final var estimator = new RANSACDualQuadricRobustEstimator();
 
         // check default value
@@ -238,7 +262,7 @@ class RANSACDualQuadricRobustEstimatorTest implements DualQuadricRobustEstimator
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValid_getMaxIterationsReturnsSameValue() throws LockedException {
         final var estimator = new RANSACDualQuadricRobustEstimator();
 
         // check default value
@@ -255,7 +279,7 @@ class RANSACDualQuadricRobustEstimatorTest implements DualQuadricRobustEstimator
     }
 
     @Test
-    void testGetSetPlanes() throws LockedException {
+    void setPlanes_whenValid_getPlanesReturnsSameValue() throws LockedException {
         final var estimator = new RANSACDualQuadricRobustEstimator();
 
         // check default value
@@ -284,7 +308,7 @@ class RANSACDualQuadricRobustEstimatorTest implements DualQuadricRobustEstimator
     }
 
     @Test
-    void testGetSetQualityScores() throws LockedException {
+    void setQualityScores_whenEstimatorIgnoresQualityScores_getQualityScoresReturnsNull() throws LockedException {
         final var estimator = new RANSACDualQuadricRobustEstimator();
 
         assertNull(estimator.getQualityScores());
@@ -297,7 +321,7 @@ class RANSACDualQuadricRobustEstimatorTest implements DualQuadricRobustEstimator
     }
 
     @Test
-    void testEstimate() throws LockedException, NotReadyException, RobustEstimatorException,
+    void estimate_whenInputHasOutliers_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException,
             DualQuadricNotAvailableException {
 
         final var randomizer = new UniformRandomizer();
@@ -388,30 +412,6 @@ class RANSACDualQuadricRobustEstimatorTest implements DualQuadricRobustEstimator
                 assertTrue(dualQuadric2.isLocus(p, ABSOLUTE_ERROR));
             }
         }
-    }
-
-    @Override
-    public void onEstimateStart(final DualQuadricRobustEstimator estimator) {
-        estimateStart++;
-        checkLocked((RANSACDualQuadricRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final DualQuadricRobustEstimator estimator) {
-        estimateEnd++;
-        checkLocked((RANSACDualQuadricRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(final DualQuadricRobustEstimator estimator, final int iteration) {
-        estimateNextIteration++;
-        checkLocked((RANSACDualQuadricRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(final DualQuadricRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        checkLocked((RANSACDualQuadricRobustEstimator) estimator);
     }
 
     private void reset() {

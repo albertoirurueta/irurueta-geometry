@@ -574,6 +574,30 @@ public class AffineTransformation3D extends Transformation3D implements Serializ
     }
 
     /**
+     * Sets x, y, z coordinates of translation to be made by this
+     * transformation.
+     *
+     * @param translationX translation x coordinate to be set.
+     * @param translationY translation y coordinate to be set.
+     * @param translationZ translation z coordinate to be set.
+     */
+    public void setTranslation(final double translationX, final double translationY, final double translationZ) {
+        translation[0] = translationX;
+        translation[1] = translationY;
+        translation[2] = translationZ;
+    }
+
+    /**
+     * Sets x, y, z coordinates of translation to be made by this
+     * transformation.
+     *
+     * @param translation translation to be set.
+     */
+    public void setTranslation(final Point3D translation) {
+        setTranslation(translation.getInhomX(), translation.getInhomY(), translation.getInhomZ());
+    }
+
+    /**
      * Adds provided translation to current translation on this transformation.
      * Provided translation must be expressed as an array of inhomogeneous
      * coordinates.
@@ -584,6 +608,31 @@ public class AffineTransformation3D extends Transformation3D implements Serializ
      */
     public void addTranslation(final double[] translation) {
         ArrayUtils.sum(this.translation, translation, this.translation);
+    }
+
+    /**
+     * Adds provided coordinates to current translation assigned to this
+     * transformation.
+     *
+     * @param translationX x coordinate to be added to current translation.
+     * @param translationY y coordinate to be added to current translation.
+     * @param translationZ z coordinate to be added to current translation.
+     */
+    public void addTranslation(final double translationX, final double translationY, final double translationZ) {
+        translation[0] += translationX;
+        translation[1] += translationY;
+        translation[2] += translationZ;
+    }
+
+    /**
+     * Adds provided coordinates to current translation assigned to this
+     * transformation.
+     *
+     * @param translation x, y, z coordinates to be added to current
+     *                    translation.
+     */
+    public void addTranslation(final Point3D translation) {
+        addTranslation(translation.getInhomX(), translation.getInhomY(), translation.getInhomZ());
     }
 
     /**
@@ -641,30 +690,6 @@ public class AffineTransformation3D extends Transformation3D implements Serializ
     }
 
     /**
-     * Sets x, y, z coordinates of translation to be made by this
-     * transformation.
-     *
-     * @param translationX translation x coordinate to be set.
-     * @param translationY translation y coordinate to be set.
-     * @param translationZ translation z coordinate to be set.
-     */
-    public void setTranslation(final double translationX, final double translationY, final double translationZ) {
-        translation[0] = translationX;
-        translation[1] = translationY;
-        translation[2] = translationZ;
-    }
-
-    /**
-     * Sets x, y, z coordinates of translation to be made by this
-     * transformation.
-     *
-     * @param translation translation to be set.
-     */
-    public void setTranslation(final Point3D translation) {
-        setTranslation(translation.getInhomX(), translation.getInhomY(), translation.getInhomZ());
-    }
-
-    /**
      * Gets x, y, z coordinates of translation to be made by this transformation
      * as a new point.
      *
@@ -714,31 +739,6 @@ public class AffineTransformation3D extends Transformation3D implements Serializ
      */
     public void addTranslationZ(final double translationZ) {
         translation[2] += translationZ;
-    }
-
-    /**
-     * Adds provided coordinates to current translation assigned to this
-     * transformation.
-     *
-     * @param translationX x coordinate to be added to current translation.
-     * @param translationY y coordinate to be added to current translation.
-     * @param translationZ z coordinate to be added to current translation.
-     */
-    public void addTranslation(final double translationX, final double translationY, final double translationZ) {
-        translation[0] += translationX;
-        translation[1] += translationY;
-        translation[2] += translationZ;
-    }
-
-    /**
-     * Adds provided coordinates to current translation assigned to this
-     * transformation.
-     *
-     * @param translation x, y, z coordinates to be added to current
-     *                    translation.
-     */
-    public void addTranslation(final Point3D translation) {
-        addTranslation(translation.getInhomX(), translation.getInhomY(), translation.getInhomZ());
     }
 
     /**
@@ -923,20 +923,6 @@ public class AffineTransformation3D extends Transformation3D implements Serializ
     }
 
     /**
-     * Computes the inverse of this transformation and returns the result as a
-     * new transformation instance.
-     *
-     * @return inverse transformation.
-     * @throws AlgebraException if inverse transform cannot be computed because
-     *                          of numerical instabilities.
-     */
-    public Transformation3D inverseAndReturnNew() throws AlgebraException {
-        final var result = new AffineTransformation3D();
-        inverse(result);
-        return result;
-    }
-
-    /**
      * Computes the inverse of this transformation and stores the result in
      * provided instance.
      *
@@ -967,6 +953,20 @@ public class AffineTransformation3D extends Transformation3D implements Serializ
     }
 
     /**
+     * Computes the inverse of this transformation and returns the result as a
+     * new transformation instance.
+     *
+     * @return inverse transformation.
+     * @throws AlgebraException if inverse transform cannot be computed because
+     *                          of numerical instabilities.
+     */
+    public Transformation3D inverseAndReturnNew() throws AlgebraException {
+        final var result = new AffineTransformation3D();
+        inverse(result);
+        return result;
+    }
+
+    /**
      * Converts this transformation into a metric transformation.
      *
      * @return This transformation converted into a projective transformation.
@@ -984,23 +984,6 @@ public class AffineTransformation3D extends Transformation3D implements Serializ
      */
     public void combine(final AffineTransformation3D transformation) {
         combine(transformation, this);
-    }
-
-    /**
-     * Combines this transformation with provided transformation and returns
-     * the result as a new transformation instance.
-     * The combination is equivalent to multiplying the matrix of this
-     * transformation with the matrix of provided transformation.
-     *
-     * @param transformation Transformation to be combined with.
-     * @return a new transformation resulting of the combination with this
-     * transformation and provided transformation.
-     */
-    public AffineTransformation3D combineAndReturnNew(final AffineTransformation3D transformation) {
-
-        final var result = new AffineTransformation3D();
-        combine(transformation, result);
-        return result;
     }
 
     /**
@@ -1032,6 +1015,23 @@ public class AffineTransformation3D extends Transformation3D implements Serializ
         } catch (final WrongSizeException ignore) {
             // never happens
         }
+    }
+
+    /**
+     * Combines this transformation with provided transformation and returns
+     * the result as a new transformation instance.
+     * The combination is equivalent to multiplying the matrix of this
+     * transformation with the matrix of provided transformation.
+     *
+     * @param transformation Transformation to be combined with.
+     * @return a new transformation resulting of the combination with this
+     * transformation and provided transformation.
+     */
+    public AffineTransformation3D combineAndReturnNew(final AffineTransformation3D transformation) {
+
+        final var result = new AffineTransformation3D();
+        combine(transformation, result);
+        return result;
     }
 
     /**

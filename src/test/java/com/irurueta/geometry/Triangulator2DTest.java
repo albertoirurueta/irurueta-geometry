@@ -37,13 +37,13 @@ class Triangulator2DTest {
     private static final double ABSOLUTE_ERROR = 1e-8;
 
     @Test
-    void testConstants() {
+    void constants_whenChecked_haveExpectedValues() {
         assertEquals(3, Triangulator2D.MIN_VERTICES);
         assertEquals(TriangulatorMethod.VAN_GOGH_TRIANGULATOR, Triangulator2D.DEFAULT_TRIANGULATOR_METHOD);
     }
 
     @Test
-    void testCreateAndGetMethod() {
+    void create_whenEachMethod_returnsTriangulatorWithExpectedMethod() {
         var triangulator = Triangulator2D.create();
         assertNotNull(triangulator);
 
@@ -74,7 +74,7 @@ class Triangulator2DTest {
     }
 
     @Test
-    void testTriangulate() throws NotEnoughVerticesException, TriangulatorException {
+    void triangulate_whenValidPolygon_returnsExpectedTriangles() throws NotEnoughVerticesException, TriangulatorException {
 
         final var randomizer = new UniformRandomizer();
         final var sides = randomizer.nextInt(MIN_SIDES, MAX_SIDES);

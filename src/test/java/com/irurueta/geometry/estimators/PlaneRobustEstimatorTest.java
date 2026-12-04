@@ -26,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class PlaneRobustEstimatorTest {
 
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(3, PlaneRobustEstimator.MINIMUM_SIZE);
         assertEquals(0.05f, PlaneRobustEstimator.DEFAULT_PROGRESS_DELTA, 0.0f);
         assertEquals(0.0f, PlaneRobustEstimator.MIN_PROGRESS_DELTA, 0.0f);
@@ -40,7 +40,7 @@ class PlaneRobustEstimatorTest {
     }
 
     @Test
-    void testCreate() {
+    void create_whenVariousArguments_returnsExpectedEstimatorOrThrowsIllegalArgumentException() {
         // test with robust method
         var estimator = PlaneRobustEstimator.create(RobustEstimatorMethod.RANSAC);
         assertInstanceOf(RANSACPlaneRobustEstimator.class, estimator);

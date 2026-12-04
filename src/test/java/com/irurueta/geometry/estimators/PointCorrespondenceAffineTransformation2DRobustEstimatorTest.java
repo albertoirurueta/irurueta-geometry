@@ -26,13 +26,13 @@ import static org.junit.jupiter.api.Assertions.*;
 class PointCorrespondenceAffineTransformation2DRobustEstimatorTest {
 
     @Test
-    void testConstant() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(RobustEstimatorMethod.PROMEDS,
                 PointCorrespondenceAffineTransformation2DRobustEstimator.DEFAULT_ROBUST_METHOD);
     }
 
     @Test
-    void testCreate() {
+    void create_whenVariousArguments_returnsExpectedEstimatorOrThrowsIllegalArgumentException() {
         // create with robust estimator method
         var estimator = PointCorrespondenceAffineTransformation2DRobustEstimator.create(RobustEstimatorMethod.RANSAC);
         assertInstanceOf(RANSACPointCorrespondenceAffineTransformation2DRobustEstimator.class, estimator);

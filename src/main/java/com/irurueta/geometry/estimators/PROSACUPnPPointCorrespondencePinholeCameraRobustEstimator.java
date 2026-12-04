@@ -398,7 +398,7 @@ public class PROSACUPnPPointCorrespondencePinholeCameraRobustEstimator extends
 
         // pinhole camera estimator using UPnP (Uncalibrated Perspective-n-Point)
         // algorithm
-        final UPnPPointCorrespondencePinholeCameraEstimator nonRobustEstimator =
+        final var nonRobustEstimator =
                 new UPnPPointCorrespondencePinholeCameraEstimator();
 
         nonRobustEstimator.setPlanarConfigurationAllowed(planarConfigurationAllowed);

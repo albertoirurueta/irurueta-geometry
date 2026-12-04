@@ -34,7 +34,7 @@ class AffineParameters3DTest {
     private static final double ABSOLUTE_ERROR = 1e-8;
 
     @Test
-    void testConstructors() throws WrongSizeException {
+    void constructor_whenAllOverloads_setsExpectedValues() throws WrongSizeException {
         // Test empty constructor
         var params = new AffineParameters3D();
 
@@ -144,7 +144,7 @@ class AffineParameters3DTest {
     }
 
     @Test
-    void testGetSetScaleX() {
+    void setScaleX_whenValid_getScaleXReturnsSameValue() {
         final var randomizer = new UniformRandomizer();
         final var scaleX = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
 
@@ -161,7 +161,7 @@ class AffineParameters3DTest {
     }
 
     @Test
-    void testGetSetScaleY() {
+    void setScaleY_whenValid_getScaleYReturnsSameValue() {
         final var randomizer = new UniformRandomizer();
         final var scaleY = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
 
@@ -178,7 +178,7 @@ class AffineParameters3DTest {
     }
 
     @Test
-    void testGetSetScaleZ() {
+    void setScaleZ_whenValid_getScaleZReturnsSameValue() {
         final var randomizer = new UniformRandomizer();
         final var scaleZ = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
 
@@ -195,7 +195,7 @@ class AffineParameters3DTest {
     }
 
     @Test
-    void testSetScale() {
+    void setScale_whenValid_setsBothScales() {
         final var randomizer = new UniformRandomizer();
         final var scale = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
 
@@ -216,7 +216,7 @@ class AffineParameters3DTest {
     }
 
     @Test
-    void testGetSetSkewnessXY() {
+    void setSkewnessXY_whenValid_getSkewnessXYReturnsSameValue() {
         final var randomizer = new UniformRandomizer();
         final var skewnessXY = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
 
@@ -233,7 +233,7 @@ class AffineParameters3DTest {
     }
 
     @Test
-    void testGetSetSkewnessXZ() {
+    void setSkewnessXZ_whenValid_getSkewnessXZReturnsSameValue() {
         final var randomizer = new UniformRandomizer();
         final var skewnessXZ = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
 
@@ -250,7 +250,7 @@ class AffineParameters3DTest {
     }
 
     @Test
-    void testGetSetSkewnessYZ() {
+    void setSkewnessYZ_whenValid_getSkewnessYZReturnsSameValue() {
         final var randomizer = new UniformRandomizer();
         final var skewnessYZ = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
 
@@ -267,7 +267,7 @@ class AffineParameters3DTest {
     }
 
     @Test
-    void testAsMatrix() throws WrongSizeException {
+    void asMatrix_whenValid_returnsExpectedMatrix() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final double scaleX = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var scaleY = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -296,7 +296,7 @@ class AffineParameters3DTest {
     }
 
     @Test
-    void testFromMatrixAndIsValidMatrix() throws WrongSizeException {
+    void fromMatrix_whenValidOrInvalidMatrix_validatesAndSetsParameters() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var scaleX = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var scaleY = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -368,7 +368,7 @@ class AffineParameters3DTest {
     }
 
     @Test
-    void testSerializeDeserialize() throws IOException, ClassNotFoundException {
+    void serialize_whenDeserialized_returnsEqualInstance() throws IOException, ClassNotFoundException {
         final var randomizer = new UniformRandomizer();
         final var scaleX = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var scaleY = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);

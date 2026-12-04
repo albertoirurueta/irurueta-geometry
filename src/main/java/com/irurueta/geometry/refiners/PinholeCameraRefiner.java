@@ -800,7 +800,7 @@ public abstract class PinholeCameraRefiner<S1, S2> extends PairMatchesAndInliers
      * @return term for any required suggestion.
      */
     protected double suggestionResidual(final double[] params, final double weight) {
-        double residual = 0.0;
+        var residual = 0.0;
 
         if (suggestSkewnessValueEnabled) {
             residual += Math.pow(params[0] - suggestedSkewnessValue, 2.0);

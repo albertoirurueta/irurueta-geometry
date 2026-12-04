@@ -45,13 +45,13 @@ class AxisRotation3DTest {
     private static final int TIMES = 10;
 
     @Test
-    void testConstants() {
+    void constants_whenChecked_haveExpectedValues() {
         assertEquals(3, AxisRotation3D.AXIS_PARAMS);
         assertEquals(1e-12, AxisRotation3D.EPS, 0.0);
     }
 
     @Test
-    void testConstructor() throws RotationException, WrongSizeException, NotReadyException, LockedException,
+    void constructor_whenAllOverloads_setsExpectedValues() throws RotationException, WrongSizeException, NotReadyException, LockedException,
             DecomposerException, NotAvailableException {
         // Test empty constructor
         var rotation = new AxisRotation3D();
@@ -154,7 +154,7 @@ class AxisRotation3DTest {
     }
 
     @Test
-    void testGetSetAxisAndRotation() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
+    void setAxisAndRotation_whenValid_gettersReturnSameValues() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
             NotAvailableException, RotationException {
 
         final var randomizer = new UniformRandomizer();
@@ -233,7 +233,7 @@ class AxisRotation3DTest {
     }
 
     @Test
-    void testSetAxis() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
+    void setAxis_whenValid_getAxisReturnsSameValue() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
             NotAvailableException, RotationException {
 
         final var randomizer = new UniformRandomizer();
@@ -309,7 +309,7 @@ class AxisRotation3DTest {
     }
 
     @Test
-    void testIsValidRotationMatrix() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
+    void isValidRotationMatrix_whenValidAndInvalidMatrices_returnsExpectedResult() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
             NotAvailableException {
 
         final var a = Matrix.createWithUniformRandomValues(INHOM_COORDS, INHOM_COORDS, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -341,7 +341,7 @@ class AxisRotation3DTest {
     }
 
     @Test
-    void testInverseRotation() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
+    void inverseRotation_whenValid_returnsInverseRotation() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
             NotAvailableException {
 
         final var randomizer = new UniformRandomizer();
@@ -386,7 +386,7 @@ class AxisRotation3DTest {
     }
 
     @Test
-    void testAsInhomogeneousMatrix() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
+    void asInhomogeneousMatrix_whenValid_returnsExpectedMatrix() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
             NotAvailableException {
 
         final var randomizer = new UniformRandomizer();
@@ -425,7 +425,7 @@ class AxisRotation3DTest {
     }
 
     @Test
-    void testAsHomogeneousMatrix() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
+    void asHomogeneousMatrix_whenValid_returnsExpectedMatrix() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
             NotAvailableException {
 
         final var randomizer = new UniformRandomizer();
@@ -469,7 +469,7 @@ class AxisRotation3DTest {
     }
 
     @Test
-    void testFromMatrix() throws WrongSizeException, InvalidRotationMatrixException {
+    void fromMatrix_whenValid_setsExpectedRotation() throws WrongSizeException, InvalidRotationMatrixException {
 
         final var randomizer = new UniformRandomizer();
         final var theta = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
@@ -525,7 +525,7 @@ class AxisRotation3DTest {
     }
 
     @Test
-    void testFromInhomogeneousMatrix() throws WrongSizeException, NotReadyException, LockedException,
+    void fromInhomogeneousMatrix_whenValid_setsExpectedRotation() throws WrongSizeException, NotReadyException, LockedException,
             DecomposerException, NotAvailableException, InvalidRotationMatrixException {
 
         final var randomizer = new UniformRandomizer();
@@ -583,7 +583,7 @@ class AxisRotation3DTest {
     }
 
     @Test
-    void testFromHomogeneousMatrix() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
+    void fromHomogeneousMatrix_whenValid_setsExpectedRotation() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
             NotAvailableException, InvalidRotationMatrixException {
 
         final var randomizer = new UniformRandomizer();
@@ -634,7 +634,7 @@ class AxisRotation3DTest {
     }
 
     @Test
-    void testRotate() throws WrongSizeException, ColinearPointsException, NotReadyException, LockedException,
+    void rotate_whenValid_returnsRotatedPoint() throws WrongSizeException, ColinearPointsException, NotReadyException, LockedException,
             DecomposerException, NotAvailableException {
 
         final var randomizer = new UniformRandomizer();
@@ -802,7 +802,7 @@ class AxisRotation3DTest {
     }
 
     @Test
-    void testCombine() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
+    void combine_whenValid_returnsComposedRotation() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
             NotAvailableException {
 
         final var randomizer = new UniformRandomizer();
@@ -850,13 +850,13 @@ class AxisRotation3DTest {
     }
 
     @Test
-    void testType() {
+    void getType_whenCreated_returnsExpectedType() {
         final var rotation = new AxisRotation3D();
         assertEquals(Rotation3DType.AXIS_ROTATION3D, rotation.getType());
     }
 
     @Test
-    void testFromRotation() throws AlgebraException {
+    void fromRotation_whenValid_setsEquivalentRotation() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
         final var theta = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
 
@@ -910,12 +910,12 @@ class AxisRotation3DTest {
 
     /**
      * Regression test: converting small rotations (below about 0.6 degrees,
-     * which made {@link #testFromRotation()} fail randomly) and rotations close
+     * which made {@link #fromRotation_whenValid_setsEquivalentRotation()} fail randomly) and rotations close
      * to 180 degrees from a rotation matrix keeps the rotation instead of
      * returning the identity or losing accuracy.
      */
     @Test
-    void testFromRotationWhenSmallOrNearHalfTurnAngles() {
+    void fromRotation_whenSmallOrNearHalfTurnAngles_returnsExpectedAxisAndAngle() {
         final var norm = Math.sqrt(1.0 + 4.0 + 9.0);
         final var axis = new double[]{1.0 / norm, -2.0 / norm, 3.0 / norm};
         final var angles = new double[]{1e-8, 1e-6, 1e-3, 5e-3, Math.PI / 2.0, Math.PI - 1e-3, Math.PI - 1e-6};
@@ -938,7 +938,7 @@ class AxisRotation3DTest {
     }
 
     @Test
-    void testToMatrixRotation() throws AlgebraException {
+    void toMatrixRotation_whenValid_returnsEquivalentMatrixRotation() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
         final var theta = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
 
@@ -973,7 +973,7 @@ class AxisRotation3DTest {
     }
 
     @Test
-    void testToAxisRotation() throws AlgebraException {
+    void toAxisRotation_whenValid_returnsEquivalentAxisRotation() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
         final var theta = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
 
@@ -1006,7 +1006,7 @@ class AxisRotation3DTest {
     }
 
     @Test
-    void testToQuaternion() throws AlgebraException {
+    void toQuaternion_whenValid_returnsEquivalentQuaternion() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
         final var theta = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
 
@@ -1041,7 +1041,7 @@ class AxisRotation3DTest {
     }
 
     @Test
-    void testSerializeDeserialize() throws WrongSizeException, LockedException, NotReadyException, DecomposerException,
+    void serialize_whenDeserialized_returnsEqualInstance() throws WrongSizeException, LockedException, NotReadyException, DecomposerException,
             NotAvailableException, RotationException {
         final var randomizer = new UniformRandomizer();
         final var theta = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));

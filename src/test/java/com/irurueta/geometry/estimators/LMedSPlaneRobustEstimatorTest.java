@@ -51,14 +51,38 @@ class LMedSPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
     private int estimateNextIteration;
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final PlaneRobustEstimator estimator) {
+        estimateStart++;
+        checkLocked((LMedSPlaneRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final PlaneRobustEstimator estimator) {
+        estimateEnd++;
+        checkLocked((LMedSPlaneRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(final PlaneRobustEstimator estimator, final int iteration) {
+        estimateNextIteration++;
+        checkLocked((LMedSPlaneRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(final PlaneRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        checkLocked((LMedSPlaneRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(1e-3, LMedSPlaneRobustEstimator.DEFAULT_STOP_THRESHOLD, 0.0);
         assertEquals(0.0, LMedSPlaneRobustEstimator.MIN_STOP_THRESHOLD, 0.0);
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenValidAndInvalidArguments_initializesEstimatorOrThrows() {
         // test constructor without arguments
         var estimator = new LMedSPlaneRobustEstimator();
 
@@ -160,7 +184,7 @@ class LMedSPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetThreshold() throws LockedException {
+    void setStopThreshold_whenValidAndInvalid_getStopThresholdReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSPlaneRobustEstimator();
 
         // check default value
@@ -176,7 +200,7 @@ class LMedSPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetListener() throws LockedException {
+    void setListener_whenSet_getListenerReturnsSameValue() throws LockedException {
         final var estimator = new LMedSPlaneRobustEstimator();
 
         // check default value
@@ -192,7 +216,7 @@ class LMedSPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValidAndInvalid_getProgressDeltaReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSPlaneRobustEstimator();
 
         // check default value
@@ -210,7 +234,7 @@ class LMedSPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValidAndInvalid_getConfidenceReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSPlaneRobustEstimator();
 
         // check default value
@@ -228,7 +252,7 @@ class LMedSPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValidAndInvalid_getMaxIterationsReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSPlaneRobustEstimator();
 
         // check default value
@@ -245,7 +269,7 @@ class LMedSPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetPoints() throws LockedException {
+    void setPoints_whenValidAndInvalid_getPointsReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSPlaneRobustEstimator();
 
         // check default value
@@ -274,7 +298,7 @@ class LMedSPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetQualityScores() throws LockedException {
+    void setQualityScores_whenValid_getQualityScoresReturnsSameValue() throws LockedException {
         final var estimator = new LMedSPlaneRobustEstimator();
 
         assertNull(estimator.getQualityScores());
@@ -287,7 +311,7 @@ class LMedSPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
     }
 
     @Test
-    void testEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenValidPoints_returnsEstimatedPlane() throws LockedException, NotReadyException, RobustEstimatorException {
 
         final var randomizer = new UniformRandomizer();
 
@@ -373,30 +397,6 @@ class LMedSPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
             plane2.normalize();
             assertTrue(plane.equals(plane2, ABSOLUTE_ERROR));
         }
-    }
-
-    @Override
-    public void onEstimateStart(final PlaneRobustEstimator estimator) {
-        estimateStart++;
-        checkLocked((LMedSPlaneRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final PlaneRobustEstimator estimator) {
-        estimateEnd++;
-        checkLocked((LMedSPlaneRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(final PlaneRobustEstimator estimator, final int iteration) {
-        estimateNextIteration++;
-        checkLocked((LMedSPlaneRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(final PlaneRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        checkLocked((LMedSPlaneRobustEstimator) estimator);
     }
 
     private void reset() {

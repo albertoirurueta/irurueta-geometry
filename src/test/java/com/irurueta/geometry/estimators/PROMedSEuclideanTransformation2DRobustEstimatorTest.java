@@ -35,12 +35,15 @@ import static org.junit.jupiter.api.Assertions.*;
 class PROMedSEuclideanTransformation2DRobustEstimatorTest implements EuclideanTransformation2DRobustEstimatorListener {
 
     private static final double MIN_RANDOM_VALUE = -100.0;
+
     private static final double MAX_RANDOM_VALUE = 100.0;
 
     private static final double MIN_ANGLE_DEGREES = -90.0;
+
     private static final double MAX_ANGLE_DEGREES = 90.0;
 
     private static final double MIN_TRANSLATION = -100.0;
+
     private static final double MAX_TRANSLATION = 100.0;
 
     private static final double THRESHOLD = 1.0;
@@ -50,22 +53,52 @@ class PROMedSEuclideanTransformation2DRobustEstimatorTest implements EuclideanTr
     private static final double STD_ERROR = 100.0;
 
     private static final double MIN_SCORE_ERROR = -0.3;
+
     private static final double MAX_SCORE_ERROR = 0.3;
 
     private static final int TIMES = 10;
 
     private static final int MIN_POINTS = 500;
+
     private static final int MAX_POINTS = 1000;
 
     private static final int PERCENTAGE_OUTLIER = 20;
 
     private int estimateStart;
+
     private int estimateEnd;
+
     private int estimateNextIteration;
+
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final EuclideanTransformation2DRobustEstimator estimator) {
+        estimateStart++;
+        checkLocked((PROMedSEuclideanTransformation2DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final EuclideanTransformation2DRobustEstimator estimator) {
+        estimateEnd++;
+        checkLocked((PROMedSEuclideanTransformation2DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(final EuclideanTransformation2DRobustEstimator estimator, int iteration) {
+        estimateNextIteration++;
+        checkLocked((PROMedSEuclideanTransformation2DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(
+            final EuclideanTransformation2DRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        checkLocked((PROMedSEuclideanTransformation2DRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(3, EuclideanTransformation2DRobustEstimator.MINIMUM_SIZE);
         assertEquals(2, EuclideanTransformation2DRobustEstimator.WEAK_MINIMUM_SIZE);
         assertEquals(0.05f, EuclideanTransformation2DRobustEstimator.DEFAULT_PROGRESS_DELTA, 0.0f);
@@ -84,7 +117,7 @@ class PROMedSEuclideanTransformation2DRobustEstimatorTest implements EuclideanTr
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenVariousArguments_createsEstimatorWithExpectedState() {
         // test constructor without arguments
         var estimator = new PROMedSEuclideanTransformation2DRobustEstimator();
 
@@ -621,7 +654,7 @@ class PROMedSEuclideanTransformation2DRobustEstimatorTest implements EuclideanTr
     }
 
     @Test
-    void testGetSetStopThreshold() throws LockedException {
+    void setStopThreshold_whenValid_getStopThresholdReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSEuclideanTransformation2DRobustEstimator();
 
         // check default value
@@ -639,7 +672,7 @@ class PROMedSEuclideanTransformation2DRobustEstimatorTest implements EuclideanTr
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValid_getConfidenceReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSEuclideanTransformation2DRobustEstimator();
 
         // check default value
@@ -658,7 +691,7 @@ class PROMedSEuclideanTransformation2DRobustEstimatorTest implements EuclideanTr
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValid_getMaxIterationsReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSEuclideanTransformation2DRobustEstimator();
 
         // check default value
@@ -676,7 +709,8 @@ class PROMedSEuclideanTransformation2DRobustEstimatorTest implements EuclideanTr
     }
 
     @Test
-    void testGetSetPointsAndIsReady() throws LockedException {
+    void setPoints_whenValid_getPointsReturnsSameValueAndEstimatorIsReadyOnlyWithQualityScores()
+            throws LockedException {
         final var estimator = new PROMedSEuclideanTransformation2DRobustEstimator();
 
         // check default values
@@ -714,7 +748,7 @@ class PROMedSEuclideanTransformation2DRobustEstimatorTest implements EuclideanTr
     }
 
     @Test
-    void testGetSetListenerAndIsListenerAvailable() throws LockedException {
+    void setListener_whenValid_getListenerReturnsSameValueAndListenerIsAvailable() throws LockedException {
         final var estimator = new PROMedSEuclideanTransformation2DRobustEstimator();
 
         // check default value
@@ -730,7 +764,7 @@ class PROMedSEuclideanTransformation2DRobustEstimatorTest implements EuclideanTr
     }
 
     @Test
-    void testIsSetWeakMinimumPointsAllowed() throws LockedException {
+    void setWeakMinimumSizeAllowed_whenValid_isWeakMinimumSizeAllowedReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSEuclideanTransformation2DRobustEstimator();
 
         // check default value
@@ -746,7 +780,7 @@ class PROMedSEuclideanTransformation2DRobustEstimatorTest implements EuclideanTr
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValid_getProgressDeltaReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSEuclideanTransformation2DRobustEstimator();
 
         // check default value
@@ -765,7 +799,7 @@ class PROMedSEuclideanTransformation2DRobustEstimatorTest implements EuclideanTr
     }
 
     @Test
-    void testIsSetResultRefined() throws LockedException {
+    void setResultRefined_whenValid_isResultRefinedReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSEuclideanTransformation2DRobustEstimator();
 
         assertTrue(estimator.isResultRefined());
@@ -778,7 +812,7 @@ class PROMedSEuclideanTransformation2DRobustEstimatorTest implements EuclideanTr
     }
 
     @Test
-    void testIsSetCovarianceKept() throws LockedException {
+    void setCovarianceKept_whenValid_isCovarianceKeptReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSEuclideanTransformation2DRobustEstimator();
 
         assertFalse(estimator.isCovarianceKept());
@@ -791,7 +825,8 @@ class PROMedSEuclideanTransformation2DRobustEstimatorTest implements EuclideanTr
     }
 
     @Test
-    void testEstimateWithoutRefinement() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenValidDataWithoutRefinement_returnsExpectedEstimate()
+            throws LockedException, NotReadyException, RobustEstimatorException {
         for (var t = 0; t < TIMES; t++) {
             // create an euclidean transformation
             final var randomizer = new UniformRandomizer();
@@ -881,7 +916,8 @@ class PROMedSEuclideanTransformation2DRobustEstimatorTest implements EuclideanTr
     }
 
     @Test
-    void testEstimateColinearWithoutRefinement() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenColinearWithoutRefinement_returnsExpectedEstimate()
+            throws LockedException, NotReadyException, RobustEstimatorException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
             // create an euclidean transformation
@@ -1002,7 +1038,8 @@ class PROMedSEuclideanTransformation2DRobustEstimatorTest implements EuclideanTr
     }
 
     @Test
-    void testEstimateWithRefinement() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenValidDataWithRefinement_returnsExpectedEstimate()
+            throws LockedException, NotReadyException, RobustEstimatorException {
         for (var t = 0; t < TIMES; t++) {
             // create an euclidean transformation
             final var randomizer = new UniformRandomizer();
@@ -1103,7 +1140,8 @@ class PROMedSEuclideanTransformation2DRobustEstimatorTest implements EuclideanTr
     }
 
     @Test
-    void testEstimateColinearWithRefinement() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenColinearWithRefinement_returnsExpectedEstimate()
+            throws LockedException, NotReadyException, RobustEstimatorException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
             // create an euclidean transformation
@@ -1234,31 +1272,6 @@ class PROMedSEuclideanTransformation2DRobustEstimatorTest implements EuclideanTr
         assertTrue(numValid > 0);
     }
 
-    @Override
-    public void onEstimateStart(final EuclideanTransformation2DRobustEstimator estimator) {
-        estimateStart++;
-        checkLocked((PROMedSEuclideanTransformation2DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final EuclideanTransformation2DRobustEstimator estimator) {
-        estimateEnd++;
-        checkLocked((PROMedSEuclideanTransformation2DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(final EuclideanTransformation2DRobustEstimator estimator, int iteration) {
-        estimateNextIteration++;
-        checkLocked((PROMedSEuclideanTransformation2DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(
-            final EuclideanTransformation2DRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        checkLocked((PROMedSEuclideanTransformation2DRobustEstimator) estimator);
-    }
-
     private void reset() {
         estimateStart = estimateEnd = estimateNextIteration = estimateProgressChange = 0;
     }
@@ -1269,7 +1282,7 @@ class PROMedSEuclideanTransformation2DRobustEstimatorTest implements EuclideanTr
         assertThrows(LockedException.class, () -> estimator.setListener(null));
         assertThrows(LockedException.class, () -> estimator.setProgressDelta(0.01f));
         assertThrows(LockedException.class, () -> estimator.setStopThreshold(0.5));
-        final double[] qualityScores = new double[EuclideanTransformation2DRobustEstimator.MINIMUM_SIZE];
+        final var qualityScores = new double[EuclideanTransformation2DRobustEstimator.MINIMUM_SIZE];
         assertThrows(LockedException.class, () -> estimator.setQualityScores(qualityScores));
         assertThrows(LockedException.class, () -> estimator.setConfidence(0.5));
         assertThrows(LockedException.class, () -> estimator.setMaxIterations(10));

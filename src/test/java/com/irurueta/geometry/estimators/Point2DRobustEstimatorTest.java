@@ -26,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class Point2DRobustEstimatorTest {
 
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(2, Point2DRobustEstimator.MINIMUM_SIZE);
         assertEquals(0.05f, Point2DRobustEstimator.DEFAULT_PROGRESS_DELTA, 0.0f);
         assertEquals(0.0f, Point2DRobustEstimator.MIN_PROGRESS_DELTA, 0.0f);
@@ -42,7 +42,7 @@ class Point2DRobustEstimatorTest {
     }
 
     @Test
-    void testCreate() {
+    void create_whenVariousArguments_returnsExpectedEstimatorOrThrowsIllegalArgumentException() {
         // test with robust method
         var estimator = Point2DRobustEstimator.create(RobustEstimatorMethod.RANSAC);
         assertInstanceOf(RANSACPoint2DRobustEstimator.class, estimator);
@@ -106,7 +106,7 @@ class Point2DRobustEstimatorTest {
 
         // test with lines and method
         final var lines = new ArrayList<Line2D>();
-        for (int i = 0; i < Point2DRobustEstimator.MINIMUM_SIZE; i++) {
+        for (var i = 0; i < Point2DRobustEstimator.MINIMUM_SIZE; i++) {
             lines.add(new Line2D());
         }
         final var emptyLines = new ArrayList<Line2D>();

@@ -34,7 +34,7 @@ class AffineParameters2DTest {
     private static final double ABSOLUTE_ERROR = 1e-8;
 
     @Test
-    void testConstructors() throws WrongSizeException {
+    void constructor_whenAllOverloads_setsExpectedValues() throws WrongSizeException {
         // Test empty constructor
         var params = new AffineParameters2D();
 
@@ -118,7 +118,7 @@ class AffineParameters2DTest {
     }
 
     @Test
-    void testGetSetScaleX() {
+    void setScaleX_whenValid_getScaleXReturnsSameValue() {
         final var randomizer = new UniformRandomizer();
         final var scaleX = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
 
@@ -135,7 +135,7 @@ class AffineParameters2DTest {
     }
 
     @Test
-    void testGetSetScaleY() {
+    void setScaleY_whenValid_getScaleYReturnsSameValue() {
         final var randomizer = new UniformRandomizer();
         final var scaleY = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
 
@@ -152,7 +152,7 @@ class AffineParameters2DTest {
     }
 
     @Test
-    void testSetScale() {
+    void setScale_whenValid_setsBothScales() {
         final var randomizer = new UniformRandomizer();
         final var scale = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
 
@@ -171,7 +171,7 @@ class AffineParameters2DTest {
     }
 
     @Test
-    void testGetSetSkewness() {
+    void setSkewness_whenValid_getSkewnessReturnsSameValue() {
         final var randomizer = new UniformRandomizer();
         final var skewness = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
 
@@ -188,7 +188,7 @@ class AffineParameters2DTest {
     }
 
     @Test
-    void testAsMatrix() throws WrongSizeException {
+    void asMatrix_whenValid_returnsExpectedMatrix() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var scaleX = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var scaleY = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -211,7 +211,7 @@ class AffineParameters2DTest {
     }
 
     @Test
-    void testFromMatrixAndIsValidMatrix() throws WrongSizeException {
+    void fromMatrix_whenValidOrInvalidMatrix_validatesAndSetsParameters() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var scaleX = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var scaleY = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -271,7 +271,7 @@ class AffineParameters2DTest {
     }
 
     @Test
-    void testSerializeDeserialize() throws IOException, ClassNotFoundException {
+    void serialize_whenDeserialized_returnsEqualInstance() throws IOException, ClassNotFoundException {
         final var randomizer = new UniformRandomizer();
         final var skewness = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var scaleX = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);

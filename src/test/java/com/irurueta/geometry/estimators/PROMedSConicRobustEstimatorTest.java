@@ -31,30 +31,61 @@ import static org.junit.jupiter.api.Assertions.*;
 class PROMedSConicRobustEstimatorTest implements ConicRobustEstimatorListener {
 
     private static final int MIN_POINTS = 500;
+
     private static final int MAX_POINTS = 1000;
 
     private static final double MIN_RANDOM_VALUE = -1.0;
+
     private static final double MAX_RANDOM_VALUE = 1.0;
 
     private static final double STD_ERROR = 1.0;
 
     private static final double MIN_SCORE_ERROR = -0.3;
+
     private static final double MAX_SCORE_ERROR = 0.3;
 
     private static final int PERCENTAGE_OUTLIER = 20;
 
     private static final double THRESHOLD = 1e-6;
+
     private static final double ABSOLUTE_ERROR = 1e-6;
 
     private static final int TIMES = 100;
 
     private int estimateStart;
+
     private int estimateEnd;
+
     private int estimateNextIteration;
+
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final ConicRobustEstimator estimator) {
+        estimateStart++;
+        checkLocked((PROMedSConicRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final ConicRobustEstimator estimator) {
+        estimateEnd++;
+        checkLocked((PROMedSConicRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(final ConicRobustEstimator estimator, final int iteration) {
+        estimateNextIteration++;
+        checkLocked((PROMedSConicRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(final ConicRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        checkLocked((PROMedSConicRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(5, ConicRobustEstimator.MINIMUM_SIZE);
         assertEquals(0.05f, ConicRobustEstimator.DEFAULT_PROGRESS_DELTA, 0.0f);
         assertEquals(0.0f, ConicRobustEstimator.MIN_PROGRESS_DELTA, 0.0f);
@@ -70,7 +101,7 @@ class PROMedSConicRobustEstimatorTest implements ConicRobustEstimatorListener {
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenVariousArguments_createsEstimatorWithExpectedState() {
         // test constructor without arguments
         var estimator = new PROMedSConicRobustEstimator();
 
@@ -254,7 +285,7 @@ class PROMedSConicRobustEstimatorTest implements ConicRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetThreshold() throws LockedException {
+    void setStopThreshold_whenValid_getStopThresholdReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSConicRobustEstimator();
 
         // check default value
@@ -271,7 +302,7 @@ class PROMedSConicRobustEstimatorTest implements ConicRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetListener() throws LockedException {
+    void setListener_whenValid_getListenerReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSConicRobustEstimator();
 
         // check default value
@@ -287,7 +318,7 @@ class PROMedSConicRobustEstimatorTest implements ConicRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValid_getProgressDeltaReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSConicRobustEstimator();
 
         // check default value
@@ -305,7 +336,7 @@ class PROMedSConicRobustEstimatorTest implements ConicRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValid_getConfidenceReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSConicRobustEstimator();
 
         // check default value
@@ -323,7 +354,7 @@ class PROMedSConicRobustEstimatorTest implements ConicRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValid_getMaxIterationsReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSConicRobustEstimator();
 
         // check default value
@@ -340,7 +371,7 @@ class PROMedSConicRobustEstimatorTest implements ConicRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetPoints() throws LockedException {
+    void setPoints_whenValid_getPointsReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSConicRobustEstimator();
 
         // check default value
@@ -375,7 +406,7 @@ class PROMedSConicRobustEstimatorTest implements ConicRobustEstimatorListener {
     }
 
     @Test
-    void testGetSetQualityScores() throws LockedException {
+    void setQualityScores_whenValid_getQualityScoresReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSConicRobustEstimator();
 
         assertNull(estimator.getQualityScores());
@@ -392,7 +423,8 @@ class PROMedSConicRobustEstimatorTest implements ConicRobustEstimatorListener {
     }
 
     @Test
-    void testEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenValidData_returnsExpectedEstimate()
+            throws LockedException, NotReadyException, RobustEstimatorException {
 
         final var randomizer = new UniformRandomizer();
 
@@ -484,30 +516,6 @@ class PROMedSConicRobustEstimatorTest implements ConicRobustEstimatorListener {
         }
 
         assertTrue(numValid > 0);
-    }
-
-    @Override
-    public void onEstimateStart(final ConicRobustEstimator estimator) {
-        estimateStart++;
-        checkLocked((PROMedSConicRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final ConicRobustEstimator estimator) {
-        estimateEnd++;
-        checkLocked((PROMedSConicRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(final ConicRobustEstimator estimator, final int iteration) {
-        estimateNextIteration++;
-        checkLocked((PROMedSConicRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(final ConicRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        checkLocked((PROMedSConicRobustEstimator) estimator);
     }
 
     private void reset() {

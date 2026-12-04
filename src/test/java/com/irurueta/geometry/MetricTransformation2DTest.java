@@ -51,7 +51,7 @@ class MetricTransformation2DTest {
     private static final double MAX_SCALE2 = 2.0;
 
     @Test
-    void testConstructor() throws CoincidentPointsException {
+    void constructor_whenAllOverloads_setsExpectedValues() throws CoincidentPointsException {
 
         // Test empty constructor
         var transformation = new MetricTransformation2D();
@@ -180,7 +180,7 @@ class MetricTransformation2DTest {
     }
 
     @Test
-    void testGetSetRotation() {
+    void setRotation_whenValid_getRotationReturnsSameValue() {
         final var transformation = new MetricTransformation2D();
 
         final var randomizer = new UniformRandomizer();
@@ -202,7 +202,7 @@ class MetricTransformation2DTest {
     }
 
     @Test
-    void testAddRotation() {
+    void addRotation_whenValid_composesRotation() {
         final var transformation = new MetricTransformation2D();
 
         final var randomizer = new UniformRandomizer();
@@ -227,7 +227,7 @@ class MetricTransformation2DTest {
     }
 
     @Test
-    void testGetSetTranslation() {
+    void setTranslation_whenValid_getTranslationReturnsSameValue() {
         final var transformation = new MetricTransformation2D();
 
         final var randomizer = new UniformRandomizer();
@@ -257,7 +257,7 @@ class MetricTransformation2DTest {
     }
 
     @Test
-    void testAddTranslation() {
+    void addTranslation_whenArray_addsToCurrentTranslation() {
         final var transformation = new MetricTransformation2D();
 
         final var randomizer = new UniformRandomizer();
@@ -300,7 +300,7 @@ class MetricTransformation2DTest {
     }
 
     @Test
-    void testGetSetTranslationX() {
+    void setTranslationX_whenValid_getTranslationXReturnsSameValue() {
         final var transformation = new MetricTransformation2D();
 
         final var randomizer = new UniformRandomizer();
@@ -317,7 +317,7 @@ class MetricTransformation2DTest {
     }
 
     @Test
-    void testGetSetTranslationY() {
+    void setTranslationY_whenValid_getTranslationYReturnsSameValue() {
         final var transformation = new MetricTransformation2D();
 
         final var randomizer = new UniformRandomizer();
@@ -334,7 +334,7 @@ class MetricTransformation2DTest {
     }
 
     @Test
-    void testSetTranslationCoordinates() {
+    void setTranslation_whenCoordinates_getTranslationReturnsSameValues() {
         final var transformation = new MetricTransformation2D();
 
         final var randomizer = new UniformRandomizer();
@@ -360,7 +360,7 @@ class MetricTransformation2DTest {
     }
 
     @Test
-    void testGetSetTranslationPoint() {
+    void setTranslation_whenPoint_getTranslationPointReturnsSameValue() {
         final var transformation = new MetricTransformation2D();
 
         final var randomizer = new UniformRandomizer();
@@ -395,7 +395,7 @@ class MetricTransformation2DTest {
     }
 
     @Test
-    void testAddTranslationX() {
+    void addTranslationX_whenValid_addsToCurrentTranslationX() {
         final var transformation = new MetricTransformation2D();
 
         final var randomizer = new UniformRandomizer();
@@ -419,7 +419,7 @@ class MetricTransformation2DTest {
     }
 
     @Test
-    void testAddTranslationY() {
+    void addTranslationY_whenValid_addsToCurrentTranslationY() {
         final var transformation = new MetricTransformation2D();
 
         final var randomizer = new UniformRandomizer();
@@ -443,7 +443,7 @@ class MetricTransformation2DTest {
     }
 
     @Test
-    void testAddTranslationCoordinates() {
+    void addTranslation_whenCoordinates_addsToCurrentTranslation() {
         final var transformation = new MetricTransformation2D();
 
         final var randomizer = new UniformRandomizer();
@@ -468,7 +468,7 @@ class MetricTransformation2DTest {
     }
 
     @Test
-    void testAddTranslationPoint() {
+    void addTranslation_whenPoint_addsToCurrentTranslation() {
         final var transformation = new MetricTransformation2D();
 
         final var randomizer = new UniformRandomizer();
@@ -494,7 +494,7 @@ class MetricTransformation2DTest {
     }
 
     @Test
-    void testGetSetScale() {
+    void setScale_whenValid_getScaleReturnsSameValue() {
         final var transformation = new MetricTransformation2D();
 
         final var randomizer = new UniformRandomizer();
@@ -511,7 +511,7 @@ class MetricTransformation2DTest {
     }
 
     @Test
-    void testAsMatrix() throws WrongSizeException {
+    void asMatrix_whenValid_returnsExpectedMatrix() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var theta = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
         final var translation = new double[MetricTransformation2D.NUM_TRANSLATION_COORDS];
@@ -540,7 +540,7 @@ class MetricTransformation2DTest {
     }
 
     @Test
-    void testTransformPoint() {
+    void transformPoint_whenValid_returnsTransformedPoint() {
         final var randomizer = new UniformRandomizer();
         final var coords = new double[Point2D.POINT2D_INHOMOGENEOUS_COORDINATES_LENGTH];
         randomizer.fill(coords, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -575,7 +575,7 @@ class MetricTransformation2DTest {
     }
 
     @Test
-    void testTransformPoints() {
+    void transformPoints_whenValid_returnsExpectedResult() {
         final var randomizer = new UniformRandomizer();
         final var size = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
 
@@ -622,7 +622,7 @@ class MetricTransformation2DTest {
     }
 
     @Test
-    void testTransformAndOverwritePoints() {
+    void transformAndOverwritePoints_whenValid_returnsExpectedResult() {
         final var randomizer = new UniformRandomizer();
         final var size = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
 
@@ -664,7 +664,7 @@ class MetricTransformation2DTest {
     }
 
     @Test
-    void testTransformConic() throws AlgebraException, NonSymmetricMatrixException {
+    void transform_whenConic_returnsExpectedResult() throws AlgebraException, NonSymmetricMatrixException {
 
         final var randomizer = new UniformRandomizer();
 
@@ -730,7 +730,7 @@ class MetricTransformation2DTest {
     }
 
     @Test
-    void testTransformConicAndPoints() throws AlgebraException, GeometryException {
+    void transform_whenConicAndPoints_returnsExpectedResult() throws AlgebraException, GeometryException {
 
         // create Conic from 5 points
         Conic conic = null;
@@ -811,7 +811,7 @@ class MetricTransformation2DTest {
     }
 
     @Test
-    void tesTransformDualConic() throws NonSymmetricMatrixException, AlgebraException {
+    void transform_whenDualConic_returnsExpectedResult() throws NonSymmetricMatrixException, AlgebraException {
 
         final var randomizer = new UniformRandomizer();
 
@@ -877,7 +877,7 @@ class MetricTransformation2DTest {
     }
 
     @Test
-    void testTransformDualConicAndLines() throws AlgebraException, GeometryException {
+    void transform_whenDualConicAndLines_returnsExpectedResult() throws AlgebraException, GeometryException {
 
         // create dual conic from 5 lines
         DualConic dualConic = null;
@@ -963,7 +963,7 @@ class MetricTransformation2DTest {
     }
 
     @Test
-    void testTransformLine() throws AlgebraException {
+    void transform_whenLine_returnsExpectedResult() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
         final var params = new double[Line2D.LINE_NUMBER_PARAMS];
         randomizer.fill(params, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
@@ -1010,7 +1010,7 @@ class MetricTransformation2DTest {
     }
 
     @Test
-    void testTransformLineAndPoints() throws AlgebraException {
+    void transform_whenLineAndPoints_returnsExpectedResult() throws AlgebraException {
         // create line from 2 points
         var m = Matrix.createWithUniformRandomValues(2, HOM_COORDS, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var decomposer = new SingularValueDecomposer(m);
@@ -1073,7 +1073,7 @@ class MetricTransformation2DTest {
     }
 
     @Test
-    void testTransformLines() throws AlgebraException {
+    void transformLines_whenValid_returnsExpectedResult() throws AlgebraException {
 
         final var randomizer = new UniformRandomizer();
         final var size = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
@@ -1131,7 +1131,7 @@ class MetricTransformation2DTest {
     }
 
     @Test
-    void testTransformAndOverwriteLines() throws AlgebraException {
+    void transformAndOverwriteLines_whenValid_returnsExpectedResult() throws AlgebraException {
 
         final var randomizer = new UniformRandomizer();
         final var size = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
@@ -1180,7 +1180,7 @@ class MetricTransformation2DTest {
     }
 
     @Test
-    void testTransformPolygon() throws NotEnoughVerticesException {
+    void transform_whenPolygon_returnsExpectedResult() throws NotEnoughVerticesException {
         final var randomizer = new UniformRandomizer();
         final var size = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
 
@@ -1243,7 +1243,7 @@ class MetricTransformation2DTest {
     }
 
     @Test
-    void testTransformTriangle() {
+    void transform_whenTriangle_returnsExpectedResult() {
         final var randomizer = new UniformRandomizer();
         final var size = Triangle2D.NUM_VERTICES;
 
@@ -1306,7 +1306,7 @@ class MetricTransformation2DTest {
     }
 
     @Test
-    void testInverse() throws WrongSizeException {
+    void inverse_whenValid_returnsInverseTransformation() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var theta = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
 
@@ -1356,7 +1356,7 @@ class MetricTransformation2DTest {
     }
 
     @Test
-    void testToMetric() {
+    void toMetric_whenValid_returnsEquivalentMetricTransformation() {
         final var randomizer = new UniformRandomizer();
         final var theta = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
 
@@ -1377,7 +1377,7 @@ class MetricTransformation2DTest {
     }
 
     @Test
-    void testToAffine() {
+    void toAffine_whenValid_returnsEquivalentAffineTransformation() {
         final var randomizer = new UniformRandomizer();
         final var theta = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
 
@@ -1398,7 +1398,7 @@ class MetricTransformation2DTest {
     }
 
     @Test
-    void testCombine() throws WrongSizeException {
+    void combine_whenValid_returnsComposedTransformation() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var theta1 = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
         final var theta2 = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
@@ -1500,7 +1500,7 @@ class MetricTransformation2DTest {
     }
 
     @Test
-    void testSetTransformationFromPoints() throws CoincidentPointsException {
+    void setTransformationFromPoints_whenValidPoints_setsExpectedTransformation() throws CoincidentPointsException {
         final var randomizer = new UniformRandomizer();
         final var theta = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES2, MAX_ANGLE_DEGREES2));
         final var rotation = new Rotation2D(theta);
@@ -1539,7 +1539,7 @@ class MetricTransformation2DTest {
     }
 
     @Test
-    void testSerializeDeserialize() throws IOException, ClassNotFoundException {
+    void serialize_whenDeserialized_returnsEqualInstance() throws IOException, ClassNotFoundException {
         final var randomizer = new UniformRandomizer();
         final var theta = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
         final var rotation = new Rotation2D(theta);

@@ -41,7 +41,7 @@ class VanGoghTriangulator3DTest {
     private static final double MAX_ANGLE_DEGREES = 180.0;
 
     @Test
-    void testConstants() {
+    void constants_whenChecked_haveExpectedValues() {
         assertEquals(3, Triangulator3D.MIN_VERTICES);
         assertEquals(TriangulatorMethod.VAN_GOGH_TRIANGULATOR, Triangulator3D.DEFAULT_TRIANGULATOR_METHOD);
         assertEquals(VanGoghTriangulator3D.DEFAULT_ORIENTATION_THRESHOLD, Math.PI / 2.0, 0.0);
@@ -50,7 +50,7 @@ class VanGoghTriangulator3DTest {
     }
 
     @Test
-    void testConstructorAndGetMethod() {
+    void constructor_whenCreated_getMethodReturnsExpectedMethod() {
         final var triangulator = new VanGoghTriangulator2D();
         assertNotNull(triangulator);
 
@@ -59,7 +59,7 @@ class VanGoghTriangulator3DTest {
     }
 
     @Test
-    void testIsPolygonOrientationReversed() throws NotEnoughVerticesException, CoincidentPointsException {
+    void isPolygonOrientationReversed_whenReversedAndNot_returnsExpectedResult() throws NotEnoughVerticesException, CoincidentPointsException {
         // X: -1, Y: 0, Z: 5 (W: 1)
         final var v1 = new InhomogeneousPoint3D(-1.0, 0.0, 5.0);
         // X: 1, Y: 0, Z: 5 (W: 1)
@@ -121,7 +121,7 @@ class VanGoghTriangulator3DTest {
     }
 
     @Test
-    void testIsOrientationReversed() {
+    void isOrientationReversed_whenReversedAndNot_returnsExpectedResult() {
         final var randomizer = new UniformRandomizer();
         final var angle = Math.toRadians(randomizer.nextDouble(MIN_RANDOM_DEGREES, MAX_RANDOM_DEGREES));
         if (Math.abs(angle) > VanGoghTriangulator3D.DEFAULT_ORIENTATION_THRESHOLD) {
@@ -147,7 +147,7 @@ class VanGoghTriangulator3DTest {
     }
 
     @Test
-    void testIsEar() throws CoincidentPointsException {
+    void isEar_whenEarAndNot_returnsExpectedResult() throws CoincidentPointsException {
         // X: -1, Y: 0, Z: 5 (W: 1)
         var v1 = new InhomogeneousPoint3D(-1.0, 0.0, 5.0);
         // X: 1, Y: 0, Z: 5 (W: 1)
@@ -256,7 +256,7 @@ class VanGoghTriangulator3DTest {
     }
 
     @Test
-    void testTriangulateKnownPolygon() throws TriangulatorException {
+    void triangulate_whenKnownPolygon_returnsExpectedTriangles() throws TriangulatorException {
         // X: -1, Y: 0, Z: 5 (W: 1)
         var v1 = new InhomogeneousPoint3D(-1.0, 0.0, 5.0);
         // X: 1, Y: 0, Z: 5 (W: 1)
@@ -347,7 +347,7 @@ class VanGoghTriangulator3DTest {
     }
 
     @Test
-    void testTriangulate() throws NotEnoughVerticesException, TriangulatorException {
+    void triangulate_whenValidPolygon_returnsExpectedTriangles() throws NotEnoughVerticesException, TriangulatorException {
         final var randomizer = new UniformRandomizer();
         final var sides = randomizer.nextInt(MIN_SIDES, MAX_SIDES);
         final var radius = randomizer.nextDouble(MIN_RADIUS, MAX_RADIUS);

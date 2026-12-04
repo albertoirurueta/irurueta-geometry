@@ -36,7 +36,7 @@ class SphereTest {
     private static final double MAX_RANDOM_DEGREES = 180.0;
 
     @Test
-    void testConstructor() throws CoplanarPointsException {
+    void constructor_whenAllOverloads_setsExpectedValues() throws CoplanarPointsException {
         // Test empty constructor
         var sphere = new Sphere();
 
@@ -130,7 +130,7 @@ class SphereTest {
     }
 
     @Test
-    void testGetSetCenter() {
+    void setCenter_whenValid_getCenterReturnsSameValue() {
         final var randomizer = new UniformRandomizer();
         final var center = new InhomogeneousPoint3D(randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
                 randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
@@ -150,7 +150,7 @@ class SphereTest {
     }
 
     @Test
-    void testGetSetRadius() {
+    void setRadius_whenValid_getRadiusReturnsSameValue() {
         final var randomizer = new UniformRandomizer();
         final var radius = Math.abs(randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
 
@@ -168,7 +168,7 @@ class SphereTest {
     }
 
     @Test
-    void testSetCenterAndRadius() {
+    void setCenterAndRadius_whenValid_gettersReturnSameValues() {
         // Test constructor with center and radius
         final var randomizer = new UniformRandomizer();
         final var center = new InhomogeneousPoint3D(
@@ -197,7 +197,7 @@ class SphereTest {
     }
 
     @Test
-    void testSetParametersFromPoints() throws CoplanarPointsException {
+    void setParametersFromPoints_whenValidPoints_setsExpectedParameters() throws CoplanarPointsException {
         final var randomizer = new UniformRandomizer();
         final var center = new InhomogeneousPoint3D(
                 randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
@@ -266,7 +266,7 @@ class SphereTest {
     }
 
     @Test
-    void testVolume() {
+    void getVolume_whenValid_returnsExpectedVolume() {
         final var randomizer = new UniformRandomizer();
         final var center = new InhomogeneousPoint3D(randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
                 randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
@@ -283,7 +283,7 @@ class SphereTest {
     }
 
     @Test
-    void testSurface() {
+    void getSurface_whenValid_returnsExpectedSurface() {
         final var randomizer = new UniformRandomizer();
         final var center = new InhomogeneousPoint3D(randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
                 randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
@@ -300,7 +300,7 @@ class SphereTest {
     }
 
     @Test
-    void testIsInside() {
+    void isInside_whenPointsInsideAndOutside_returnsExpectedResult() {
         final var randomizer = new UniformRandomizer();
         final var center = new InhomogeneousPoint3D(
                 randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
@@ -339,7 +339,7 @@ class SphereTest {
     }
 
     @Test
-    void testSignedDistanceDistanceAndIsLocus() {
+    void getSignedDistance_whenPointsAroundShape_distanceAndLocusAreConsistent() {
         final var randomizer = new UniformRandomizer();
         final var center = new InhomogeneousPoint3D(
                 randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
@@ -414,7 +414,7 @@ class SphereTest {
     }
 
     @Test
-    void testClosestPointAndIsLocus() throws UndefinedPointException {
+    void getClosestPoint_whenPointsAroundShape_returnsPointOnShape() throws UndefinedPointException {
         final var randomizer = new UniformRandomizer();
         final var center = new InhomogeneousPoint3D(
                 randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
@@ -489,7 +489,7 @@ class SphereTest {
     }
 
     @Test
-    void testGetTangentPlaneAt() throws NotLocusException {
+    void getTangentPlaneAt_whenPointOnShape_returnsTangentPlane() throws NotLocusException {
         final var randomizer = new UniformRandomizer();
         final var center = new InhomogeneousPoint3D(randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
                 randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
@@ -536,7 +536,7 @@ class SphereTest {
     }
 
     @Test
-    void testToQuadric() throws WrongSizeException {
+    void toQuadric_whenValid_returnsEquivalentQuadric() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var center = new HomogeneousPoint3D(
                 randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
@@ -600,7 +600,7 @@ class SphereTest {
     }
 
     @Test
-    void testSetFromQuadric() {
+    void setFromQuadric_whenValidQuadric_setsEquivalentSphere() {
         final var randomizer = new UniformRandomizer();
         final var center = new InhomogeneousPoint3D(
                 randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
@@ -625,7 +625,7 @@ class SphereTest {
     }
 
     @Test
-    void testSerializeDeserialize() throws IOException, ClassNotFoundException {
+    void serialize_whenDeserialized_returnsEqualInstance() throws IOException, ClassNotFoundException {
         final var randomizer = new UniformRandomizer();
         final var center = new InhomogeneousPoint3D(
                 randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),

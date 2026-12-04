@@ -38,7 +38,7 @@ class VanGoghTriangulator2DTest {
     private static final double ABSOLUTE_ERROR = 1e-8;
 
     @Test
-    void testConstructorAndGetMethod() {
+    void constructor_whenCreated_getMethodReturnsExpectedMethod() {
         final var triangulator = new VanGoghTriangulator2D();
         assertNotNull(triangulator);
 
@@ -47,7 +47,7 @@ class VanGoghTriangulator2DTest {
     }
 
     @Test
-    void testTriangulate() throws NotEnoughVerticesException, TriangulatorException {
+    void triangulate_whenValidPolygon_returnsExpectedTriangles() throws NotEnoughVerticesException, TriangulatorException {
 
         final var randomizer = new UniformRandomizer(new Random());
         final var sides = randomizer.nextInt(MIN_SIDES, MAX_SIDES);

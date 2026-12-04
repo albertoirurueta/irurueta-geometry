@@ -29,13 +29,13 @@ class ConstrainedDelaunayTriangulator3DTest {
     private static final double ABSOLUTE_ERROR = 1e-9;
 
     @Test
-    void testGetMethod() {
+    void getMethod_whenCreated_returnsExpectedMethod() {
         assertEquals(TriangulatorMethod.CONSTRAINED_DELAUNAY_TRIANGULATOR,
                 new ConstrainedDelaunayTriangulator3D().getMethod());
     }
 
     @Test
-    void testConcaveTiltedPolygon() throws Exception {
+    void triangulate_whenConcaveTiltedPolygon_coversPolygon() throws Exception {
         final var vertices = lShape();
         final var indices = new ArrayList<int[]>();
         final var triangles = new ConstrainedDelaunayTriangulator3D().triangulate(vertices, indices);
@@ -48,7 +48,7 @@ class ConstrainedDelaunayTriangulator3DTest {
     }
 
     @Test
-    void testNonPlanarPolygon() throws Exception {
+    void triangulate_whenNonPlanarPolygon_returnsValidTriangulation() throws Exception {
         final var vertices = List.<Point3D>of(new InhomogeneousPoint3D(0, 0, 0), new InhomogeneousPoint3D(3, 0, 0.1),
                 new InhomogeneousPoint3D(3, 2, 0), new InhomogeneousPoint3D(2, 2, 0.1),
                 new InhomogeneousPoint3D(2, 1, 0), new InhomogeneousPoint3D(1, 1, 0.1),
@@ -61,7 +61,7 @@ class ConstrainedDelaunayTriangulator3DTest {
     }
 
     @Test
-    void testInvalidInput() {
+    void triangulate_whenInvalidInput_throwsException() {
         final var triangulator = new ConstrainedDelaunayTriangulator3D();
         final var tooFew = List.<Point3D>of(tilt(0, 0), tilt(1, 0));
         assertThrows(TriangulatorException.class, () -> triangulator.triangulate(tooFew));

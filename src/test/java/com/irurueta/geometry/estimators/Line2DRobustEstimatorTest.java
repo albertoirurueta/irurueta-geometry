@@ -26,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class Line2DRobustEstimatorTest {
 
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(2, Line2DRobustEstimator.MINIMUM_SIZE);
         assertEquals(0.05f, Line2DRobustEstimator.DEFAULT_PROGRESS_DELTA, 0.0f);
         assertEquals(0.0f, Line2DRobustEstimator.MIN_PROGRESS_DELTA, 0.0f);
@@ -40,7 +40,7 @@ class Line2DRobustEstimatorTest {
     }
 
     @Test
-    void testCreate() {
+    void create_whenAnyOverload_returnsExpectedEstimatorOrThrows() {
         // test with robust method
         var estimator = Line2DRobustEstimator.create(RobustEstimatorMethod.RANSAC);
         assertInstanceOf(RANSACLine2DRobustEstimator.class, estimator);

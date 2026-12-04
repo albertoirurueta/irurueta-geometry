@@ -872,6 +872,30 @@ public class ProjectiveTransformation3D extends Transformation3D implements Seri
     }
 
     /**
+     * Sets x, y, z coordinates of translation to be made by this
+     * transformation.
+     *
+     * @param translationX translation x coordinate to be set.
+     * @param translationY translation y coordinate to be set.
+     * @param translationZ translation z coordinate to be set.
+     */
+    public void setTranslation(final double translationX, final double translationY, final double translationZ) {
+        setTranslationX(translationX);
+        setTranslationY(translationY);
+        setTranslationZ(translationZ);
+    }
+
+    /**
+     * Sets x, y, z coordinates of translation to be made by this
+     * transformation.
+     *
+     * @param translation translation to be set.
+     */
+    public void setTranslation(final Point3D translation) {
+        setTranslation(translation.getInhomX(), translation.getInhomY(), translation.getInhomZ());
+    }
+
+    /**
      * Adds provided translation to current translation on this transformation.
      * Provided translation must be expressed as an array of inhomogeneous
      * coordinates.
@@ -884,6 +908,31 @@ public class ProjectiveTransformation3D extends Transformation3D implements Seri
         final var currentTranslation = getTranslation();
         ArrayUtils.sum(currentTranslation, translation, currentTranslation);
         setTranslation(currentTranslation);
+    }
+
+    /**
+     * Adds provided coordinates to current translation assigned to this
+     * transformation.
+     *
+     * @param translationX x coordinate to be added to current translation.
+     * @param translationY y coordinate to be added to current translation.
+     * @param translationZ z coordinate to be added to current translation.
+     */
+    public void addTranslation(final double translationX, final double translationY, final double translationZ) {
+        addTranslationX(translationX);
+        addTranslationY(translationY);
+        addTranslationZ(translationZ);
+    }
+
+    /**
+     * Adds provided coordinates to current translation assigned to this
+     * transformation.
+     *
+     * @param translation x, y, z coordinates to be added to current
+     *                    translation.
+     */
+    public void addTranslation(final Point3D translation) {
+        addTranslation(translation.getInhomX(), translation.getInhomY(), translation.getInhomZ());
     }
 
     /**
@@ -953,30 +1002,6 @@ public class ProjectiveTransformation3D extends Transformation3D implements Seri
     }
 
     /**
-     * Sets x, y, z coordinates of translation to be made by this
-     * transformation.
-     *
-     * @param translationX translation x coordinate to be set.
-     * @param translationY translation y coordinate to be set.
-     * @param translationZ translation z coordinate to be set.
-     */
-    public void setTranslation(final double translationX, final double translationY, final double translationZ) {
-        setTranslationX(translationX);
-        setTranslationY(translationY);
-        setTranslationZ(translationZ);
-    }
-
-    /**
-     * Sets x, y, z coordinates of translation to be made by this
-     * transformation.
-     *
-     * @param translation translation to be set.
-     */
-    public void setTranslation(final Point3D translation) {
-        setTranslation(translation.getInhomX(), translation.getInhomY(), translation.getInhomZ());
-    }
-
-    /**
      * Gets x, y, z coordinates of translation to be made by this transformation
      * as a new point.
      *
@@ -1026,31 +1051,6 @@ public class ProjectiveTransformation3D extends Transformation3D implements Seri
      */
     public void addTranslationZ(final double translationZ) {
         setTranslationZ(getTranslationZ() + translationZ);
-    }
-
-    /**
-     * Adds provided coordinates to current translation assigned to this
-     * transformation.
-     *
-     * @param translationX x coordinate to be added to current translation.
-     * @param translationY y coordinate to be added to current translation.
-     * @param translationZ z coordinate to be added to current translation.
-     */
-    public void addTranslation(final double translationX, final double translationY, final double translationZ) {
-        addTranslationX(translationX);
-        addTranslationY(translationY);
-        addTranslationZ(translationZ);
-    }
-
-    /**
-     * Adds provided coordinates to current translation assigned to this
-     * transformation.
-     *
-     * @param translation x, y, z coordinates to be added to current
-     *                    translation.
-     */
-    public void addTranslation(final Point3D translation) {
-        addTranslation(translation.getInhomX(), translation.getInhomY(), translation.getInhomZ());
     }
 
     /**
@@ -1233,6 +1233,19 @@ public class ProjectiveTransformation3D extends Transformation3D implements Seri
     }
 
     /**
+     * Computes the inverse of this transformation and stores the result in
+     * provided instance.
+     *
+     * @param result instance where inverse transformation will be stored.
+     * @throws AlgebraException if inverse transformAndReturnNew cannot be
+     *                          computed because of numerical instabilities.
+     */
+    protected void inverse(final ProjectiveTransformation3D result) throws AlgebraException {
+        result.t = Utils.inverse(t);
+        result.normalized = false;
+    }
+
+    /**
      * Computes the inverse of this transformation and returns the result as a
      * new transformation instance.
      *
@@ -1247,19 +1260,6 @@ public class ProjectiveTransformation3D extends Transformation3D implements Seri
     }
 
     /**
-     * Computes the inverse of this transformation and stores the result in
-     * provided instance.
-     *
-     * @param result instance where inverse transformation will be stored.
-     * @throws AlgebraException if inverse transformAndReturnNew cannot be
-     *                          computed because of numerical instabilities.
-     */
-    protected void inverse(final ProjectiveTransformation3D result) throws AlgebraException {
-        result.t = Utils.inverse(t);
-        result.normalized = false;
-    }
-
-    /**
      * Combines this transformation with provided transformation.
      * The combination is equivalent to multiplying the matrix of this
      * transformation with the matrix of provided transformation.
@@ -1268,22 +1268,6 @@ public class ProjectiveTransformation3D extends Transformation3D implements Seri
      */
     public void combine(final ProjectiveTransformation3D transformation) {
         combine(transformation, this);
-    }
-
-    /**
-     * Combines this transformation with provided transformation and returns
-     * the result as a new transformation instance.
-     * The combination is equivalent to multiplying the matrix of this
-     * transformation with the matrix of provided transformation.
-     *
-     * @param transformation transformation to be combined with.
-     * @return a new transformation resulting of the combination with this
-     * transformation and provided transformation.
-     */
-    public ProjectiveTransformation3D combineAndReturnNew(final ProjectiveTransformation3D transformation) {
-        final var result = new ProjectiveTransformation3D();
-        combine(transformation, result);
-        return result;
     }
 
     /**
@@ -1308,6 +1292,22 @@ public class ProjectiveTransformation3D extends Transformation3D implements Seri
         } catch (final WrongSizeException ignore) {
             // never happens
         }
+    }
+
+    /**
+     * Combines this transformation with provided transformation and returns
+     * the result as a new transformation instance.
+     * The combination is equivalent to multiplying the matrix of this
+     * transformation with the matrix of provided transformation.
+     *
+     * @param transformation transformation to be combined with.
+     * @return a new transformation resulting of the combination with this
+     * transformation and provided transformation.
+     */
+    public ProjectiveTransformation3D combineAndReturnNew(final ProjectiveTransformation3D transformation) {
+        final var result = new ProjectiveTransformation3D();
+        combine(transformation, result);
+        return result;
     }
 
     /**

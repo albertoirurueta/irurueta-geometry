@@ -59,14 +59,38 @@ class LMedSMetricTransformation2DRobustEstimatorTest implements MetricTransforma
     private int estimateNextIteration;
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final MetricTransformation2DRobustEstimator estimator) {
+        estimateStart++;
+        checkLocked((LMedSMetricTransformation2DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final MetricTransformation2DRobustEstimator estimator) {
+        estimateEnd++;
+        checkLocked((LMedSMetricTransformation2DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(final MetricTransformation2DRobustEstimator estimator, final int iteration) {
+        estimateNextIteration++;
+        checkLocked((LMedSMetricTransformation2DRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(final MetricTransformation2DRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        checkLocked((LMedSMetricTransformation2DRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(1.0, LMedSMetricTransformation2DRobustEstimator.DEFAULT_STOP_THRESHOLD, 0.0);
         assertEquals(0.0, LMedSMetricTransformation2DRobustEstimator.MIN_STOP_THRESHOLD, 0.0);
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenValidAndInvalidArguments_initializesEstimatorOrThrows() {
         // test constructor without arguments
         var estimator = new LMedSMetricTransformation2DRobustEstimator();
 
@@ -317,7 +341,7 @@ class LMedSMetricTransformation2DRobustEstimatorTest implements MetricTransforma
     }
 
     @Test
-    void testGetSetStopThreshold() throws LockedException {
+    void setStopThreshold_whenValidAndInvalid_getStopThresholdReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSMetricTransformation2DRobustEstimator();
 
         // check default value
@@ -335,7 +359,7 @@ class LMedSMetricTransformation2DRobustEstimatorTest implements MetricTransforma
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValidAndInvalid_getConfidenceReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSMetricTransformation2DRobustEstimator();
 
         // check default value
@@ -354,7 +378,7 @@ class LMedSMetricTransformation2DRobustEstimatorTest implements MetricTransforma
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValidAndInvalid_getMaxIterationsReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSMetricTransformation2DRobustEstimator();
 
         // check default value
@@ -371,7 +395,7 @@ class LMedSMetricTransformation2DRobustEstimatorTest implements MetricTransforma
     }
 
     @Test
-    void testGetSetPointsAndIsReady() throws LockedException {
+    void setPoints_whenValidAndInvalid_updatesPointsAndReadinessOrThrows() throws LockedException {
         final var estimator = new LMedSMetricTransformation2DRobustEstimator();
 
         // check default values
@@ -403,7 +427,7 @@ class LMedSMetricTransformation2DRobustEstimatorTest implements MetricTransforma
     }
 
     @Test
-    void testGetSetListenerAndIsListenerAvailable() throws LockedException {
+    void setListener_whenSet_getListenerReturnsSameValueAndListenerAvailable() throws LockedException {
         final var estimator = new LMedSMetricTransformation2DRobustEstimator();
 
         // check default value
@@ -419,7 +443,7 @@ class LMedSMetricTransformation2DRobustEstimatorTest implements MetricTransforma
     }
 
     @Test
-    void testIsSetWeakMinimumPointsAllowed() throws LockedException {
+    void setWeakMinimumSizeAllowed_whenToggled_isWeakMinimumSizeAllowedReturnsSameValue() throws LockedException {
         final var estimator = new LMedSEuclideanTransformation2DRobustEstimator();
 
         // check default value
@@ -435,7 +459,7 @@ class LMedSMetricTransformation2DRobustEstimatorTest implements MetricTransforma
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValidAndInvalid_getProgressDeltaReturnsSameValueAndInvalidThrows() throws LockedException {
         final var estimator = new LMedSMetricTransformation2DRobustEstimator();
 
         // check default value
@@ -454,7 +478,7 @@ class LMedSMetricTransformation2DRobustEstimatorTest implements MetricTransforma
     }
 
     @Test
-    void testGetSetQualityScores() throws LockedException {
+    void setQualityScores_whenValid_getQualityScoresReturnsSameValue() throws LockedException {
         final var estimator = new LMedSMetricTransformation2DRobustEstimator();
 
         assertNull(estimator.getQualityScores());
@@ -467,7 +491,7 @@ class LMedSMetricTransformation2DRobustEstimatorTest implements MetricTransforma
     }
 
     @Test
-    void testIsSetResultRefined() throws LockedException {
+    void setResultRefined_whenToggled_isResultRefinedReturnsSameValue() throws LockedException {
         final var estimator = new LMedSMetricTransformation2DRobustEstimator();
 
         assertTrue(estimator.isResultRefined());
@@ -480,7 +504,7 @@ class LMedSMetricTransformation2DRobustEstimatorTest implements MetricTransforma
     }
 
     @Test
-    void testIsSetCovarianceKept() throws LockedException {
+    void setCovarianceKept_whenToggled_isCovarianceKeptReturnsSameValue() throws LockedException {
         final var estimator = new LMedSMetricTransformation2DRobustEstimator();
 
         assertFalse(estimator.isCovarianceKept());
@@ -493,7 +517,7 @@ class LMedSMetricTransformation2DRobustEstimatorTest implements MetricTransforma
     }
 
     @Test
-    void testEstimateWithoutRefinement() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenResultNotRefined_returnsEstimatedTransformation() throws LockedException, NotReadyException, RobustEstimatorException {
         for (var t = 0; t < TIMES; t++) {
             // create an euclidean transformation
             final var randomizer = new UniformRandomizer();
@@ -582,7 +606,7 @@ class LMedSMetricTransformation2DRobustEstimatorTest implements MetricTransforma
     }
 
     @Test
-    void testEstimateColinearWithoutRefinement() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenColinearPointsAndResultNotRefined_returnsEstimatedTransformation() throws LockedException, NotReadyException, RobustEstimatorException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
             // create an euclidean transformation
@@ -706,7 +730,7 @@ class LMedSMetricTransformation2DRobustEstimatorTest implements MetricTransforma
     }
 
     @Test
-    void testEstimateWithRefinement() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenResultRefined_returnsEstimatedTransformation() throws LockedException, NotReadyException, RobustEstimatorException {
         for (var t = 0; t < TIMES; t++) {
             // create an euclidean transformation
             final var randomizer = new UniformRandomizer();
@@ -806,7 +830,7 @@ class LMedSMetricTransformation2DRobustEstimatorTest implements MetricTransforma
     }
 
     @Test
-    void testEstimateColinearWithRefinement() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenColinearPointsAndResultRefined_returnsEstimatedTransformation() throws LockedException, NotReadyException, RobustEstimatorException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
             // create an euclidean transformation
@@ -936,30 +960,6 @@ class LMedSMetricTransformation2DRobustEstimatorTest implements MetricTransforma
         }
 
         assertTrue(numValid > 0);
-    }
-
-    @Override
-    public void onEstimateStart(final MetricTransformation2DRobustEstimator estimator) {
-        estimateStart++;
-        checkLocked((LMedSMetricTransformation2DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final MetricTransformation2DRobustEstimator estimator) {
-        estimateEnd++;
-        checkLocked((LMedSMetricTransformation2DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(final MetricTransformation2DRobustEstimator estimator, final int iteration) {
-        estimateNextIteration++;
-        checkLocked((LMedSMetricTransformation2DRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(final MetricTransformation2DRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        checkLocked((LMedSMetricTransformation2DRobustEstimator) estimator);
     }
 
     private void reset() {

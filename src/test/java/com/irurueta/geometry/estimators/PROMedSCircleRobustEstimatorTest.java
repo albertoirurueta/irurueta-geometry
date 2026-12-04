@@ -31,16 +31,19 @@ import static org.junit.jupiter.api.Assertions.*;
 class PROMedSCircleRobustEstimatorTest implements CircleRobustEstimatorListener {
 
     private static final double MIN_RANDOM_VALUE = -1000.0;
+
     private static final double MAX_RANDOM_VALUE = 1000.0;
 
     private static final double ABSOLUTE_ERROR = 1e-6;
 
     private static final int MIN_POINTS = 500;
+
     private static final int MAX_POINTS = 1000;
 
     private static final double STOP_THRESHOLD = 1e-3;
 
     private static final double MIN_SCORE_ERROR = -0.3;
+
     private static final double MAX_SCORE_ERROR = 0.3;
 
     private static final double STD_ERROR = 100.0;
@@ -50,12 +53,39 @@ class PROMedSCircleRobustEstimatorTest implements CircleRobustEstimatorListener 
     private static final int TIMES = 100;
 
     private int estimateStart;
+
     private int estimateEnd;
+
     private int estimateNextIteration;
+
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final CircleRobustEstimator estimator) {
+        estimateStart++;
+        checkLocked((PROMedSCircleRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final CircleRobustEstimator estimator) {
+        estimateEnd++;
+        checkLocked((PROMedSCircleRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(final CircleRobustEstimator estimator, final int iteration) {
+        estimateNextIteration++;
+        checkLocked((PROMedSCircleRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(final CircleRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        checkLocked((PROMedSCircleRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(3, CircleRobustEstimator.MINIMUM_SIZE);
         assertEquals(0.05f, CircleRobustEstimator.DEFAULT_PROGRESS_DELTA, 0.0f);
         assertEquals(0.0f, CircleRobustEstimator.MIN_PROGRESS_DELTA, 0.0f);
@@ -71,7 +101,7 @@ class PROMedSCircleRobustEstimatorTest implements CircleRobustEstimatorListener 
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenVariousArguments_createsEstimatorWithExpectedState() {
         // test constructor without arguments
         var estimator = new PROMedSCircleRobustEstimator();
 
@@ -256,7 +286,7 @@ class PROMedSCircleRobustEstimatorTest implements CircleRobustEstimatorListener 
     }
 
     @Test
-    void testGetSetThreshold() throws LockedException {
+    void setStopThreshold_whenValid_getStopThresholdReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSCircleRobustEstimator();
 
         // check default value
@@ -273,7 +303,7 @@ class PROMedSCircleRobustEstimatorTest implements CircleRobustEstimatorListener 
     }
 
     @Test
-    void testGetSetListener() throws LockedException {
+    void setListener_whenValid_getListenerReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSCircleRobustEstimator();
 
         // check default value
@@ -289,7 +319,7 @@ class PROMedSCircleRobustEstimatorTest implements CircleRobustEstimatorListener 
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValid_getProgressDeltaReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSCircleRobustEstimator();
 
         // check default value
@@ -307,7 +337,7 @@ class PROMedSCircleRobustEstimatorTest implements CircleRobustEstimatorListener 
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValid_getConfidenceReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSCircleRobustEstimator();
 
         // check default value
@@ -325,7 +355,7 @@ class PROMedSCircleRobustEstimatorTest implements CircleRobustEstimatorListener 
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValid_getMaxIterationsReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSCircleRobustEstimator();
 
         // check default value
@@ -342,7 +372,7 @@ class PROMedSCircleRobustEstimatorTest implements CircleRobustEstimatorListener 
     }
 
     @Test
-    void testGetSetPoints() throws LockedException {
+    void setPoints_whenValid_getPointsReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSCircleRobustEstimator();
 
         // check default value
@@ -377,7 +407,7 @@ class PROMedSCircleRobustEstimatorTest implements CircleRobustEstimatorListener 
     }
 
     @Test
-    void testGetSetQualityScores() throws LockedException {
+    void setQualityScores_whenValid_getQualityScoresReturnsSameValue() throws LockedException {
         final var estimator = new PROMedSCircleRobustEstimator();
 
         assertNull(estimator.getQualityScores());
@@ -394,7 +424,8 @@ class PROMedSCircleRobustEstimatorTest implements CircleRobustEstimatorListener 
     }
 
     @Test
-    void testEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenValidData_returnsExpectedEstimate()
+            throws LockedException, NotReadyException, RobustEstimatorException {
 
         final var randomizer = new UniformRandomizer();
 
@@ -473,30 +504,6 @@ class PROMedSCircleRobustEstimatorTest implements CircleRobustEstimatorListener 
             assertEquals(0.0, circle.getCenter().distanceTo(circle2.getCenter()), ABSOLUTE_ERROR);
             assertEquals(circle.getRadius(), circle2.getRadius(), ABSOLUTE_ERROR);
         }
-    }
-
-    @Override
-    public void onEstimateStart(final CircleRobustEstimator estimator) {
-        estimateStart++;
-        checkLocked((PROMedSCircleRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final CircleRobustEstimator estimator) {
-        estimateEnd++;
-        checkLocked((PROMedSCircleRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(final CircleRobustEstimator estimator, final int iteration) {
-        estimateNextIteration++;
-        checkLocked((PROMedSCircleRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(final CircleRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        checkLocked((PROMedSCircleRobustEstimator) estimator);
     }
 
     private void reset() {

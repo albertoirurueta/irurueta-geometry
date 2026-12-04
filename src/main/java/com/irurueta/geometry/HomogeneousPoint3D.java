@@ -408,16 +408,6 @@ public class HomogeneousPoint3D extends Point3D implements Serializable {
     }
 
     /**
-     * Returns hash code value.
-     *
-     * @return Hash code value.
-     */
-    @Override
-    public int hashCode() {
-        return Objects.hash(x, y, z, w);
-    }
-
-    /**
      * Checks if the homogeneous 3D point described by this instance equals the
      * input Point3D (using a comparison threshold).
      *
@@ -522,6 +512,16 @@ public class HomogeneousPoint3D extends Point3D implements Serializable {
      */
     public boolean equals(final InhomogeneousPoint3D point) {
         return equals(point, DEFAULT_COMPARISON_THRESHOLD);
+    }
+
+    /**
+     * Returns hash code value.
+     *
+     * @return Hash code value.
+     */
+    @Override
+    public int hashCode() {
+        return Objects.hash(x, y, z, w);
     }
 
     /**

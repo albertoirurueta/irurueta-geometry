@@ -33,32 +33,63 @@ import static org.junit.jupiter.api.Assertions.*;
 class MSACDualConicRobustEstimatorTest implements DualConicRobustEstimatorListener {
 
     private static final int MIN_LINES = 500;
+
     private static final int MAX_LINES = 1000;
 
     private static final double MIN_RANDOM_POINT_VALUE = -1.0;
+
     private static final double MAX_RANDOM_POINT_VALUE = 1.0;
 
     private static final double STD_ERROR = 1.0;
+
     private static final int PERCENTAGE_OUTLIER = 20;
 
     private static final double THRESHOLD = 1e-7;
+
     private static final double ABSOLUTE_ERROR = 1e-6;
 
     private static final int TIMES = 100;
 
     private int estimateStart;
+
     private int estimateEnd;
+
     private int estimateNextIteration;
+
     private int estimateProgressChange;
 
+    @Override
+    public void onEstimateStart(final DualConicRobustEstimator estimator) {
+        estimateStart++;
+        checkLocked((MSACDualConicRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateEnd(final DualConicRobustEstimator estimator) {
+        estimateEnd++;
+        checkLocked((MSACDualConicRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateNextIteration(final DualConicRobustEstimator estimator, final int iteration) {
+        estimateNextIteration++;
+        checkLocked((MSACDualConicRobustEstimator) estimator);
+    }
+
+    @Override
+    public void onEstimateProgressChange(final DualConicRobustEstimator estimator, final float progress) {
+        estimateProgressChange++;
+        checkLocked((MSACDualConicRobustEstimator) estimator);
+    }
+
     @Test
-    void testConstants() {
+    void constants_whenDefined_haveExpectedValues() {
         assertEquals(1e-7, MSACDualConicRobustEstimator.DEFAULT_THRESHOLD, 0.0);
         assertEquals(0.0, MSACDualConicRobustEstimator.MIN_THRESHOLD, 0.0);
     }
 
     @Test
-    void testConstructor() {
+    void constructor_whenVariousArguments_createsEstimatorWithExpectedState() {
         // test constructor without arguments
         var estimator = new MSACDualConicRobustEstimator();
 
@@ -159,7 +190,7 @@ class MSACDualConicRobustEstimatorTest implements DualConicRobustEstimatorListen
     }
 
     @Test
-    void testGetSetThreshold() throws LockedException {
+    void setThreshold_whenValid_getThresholdReturnsSameValue() throws LockedException {
         final var estimator = new MSACDualConicRobustEstimator();
 
         // check default value
@@ -176,7 +207,7 @@ class MSACDualConicRobustEstimatorTest implements DualConicRobustEstimatorListen
     }
 
     @Test
-    void testGetSetListener() throws LockedException {
+    void setListener_whenValid_getListenerReturnsSameValue() throws LockedException {
         final var estimator = new MSACDualConicRobustEstimator();
 
         // check default value
@@ -192,7 +223,7 @@ class MSACDualConicRobustEstimatorTest implements DualConicRobustEstimatorListen
     }
 
     @Test
-    void testGetSetProgressDelta() throws LockedException {
+    void setProgressDelta_whenValid_getProgressDeltaReturnsSameValue() throws LockedException {
         final var estimator = new MSACDualConicRobustEstimator();
 
         // check default value
@@ -210,7 +241,7 @@ class MSACDualConicRobustEstimatorTest implements DualConicRobustEstimatorListen
     }
 
     @Test
-    void testGetSetConfidence() throws LockedException {
+    void setConfidence_whenValid_getConfidenceReturnsSameValue() throws LockedException {
         final var estimator = new MSACDualConicRobustEstimator();
 
         // check default value
@@ -228,7 +259,7 @@ class MSACDualConicRobustEstimatorTest implements DualConicRobustEstimatorListen
     }
 
     @Test
-    void testGetSetMaxIterations() throws LockedException {
+    void setMaxIterations_whenValid_getMaxIterationsReturnsSameValue() throws LockedException {
         final var estimator = new MSACDualConicRobustEstimator();
 
         // check default value
@@ -245,7 +276,7 @@ class MSACDualConicRobustEstimatorTest implements DualConicRobustEstimatorListen
     }
 
     @Test
-    void testGetSetLines() throws LockedException {
+    void setLines_whenValid_getLinesReturnsSameValue() throws LockedException {
         final var estimator = new MSACDualConicRobustEstimator();
 
         //check default value
@@ -274,7 +305,7 @@ class MSACDualConicRobustEstimatorTest implements DualConicRobustEstimatorListen
     }
 
     @Test
-    void testGetSetQualityScores() throws LockedException {
+    void setQualityScores_whenNotSupported_getQualityScoresReturnsNull() throws LockedException {
         final var estimator = new MSACDualConicRobustEstimator();
 
         assertNull(estimator.getQualityScores());
@@ -287,7 +318,8 @@ class MSACDualConicRobustEstimatorTest implements DualConicRobustEstimatorListen
     }
 
     @Test
-    void testEstimate() throws LockedException, NotReadyException, RobustEstimatorException,
+    void estimate_whenValidData_returnsExpectedEstimate()
+            throws LockedException, NotReadyException, RobustEstimatorException,
             DualConicNotAvailableException {
 
         final var randomizer = new UniformRandomizer();
@@ -367,30 +399,6 @@ class MSACDualConicRobustEstimatorTest implements DualConicRobustEstimatorListen
                 assertTrue(dualConic2.isLocus(l, ABSOLUTE_ERROR));
             }
         }
-    }
-
-    @Override
-    public void onEstimateStart(final DualConicRobustEstimator estimator) {
-        estimateStart++;
-        checkLocked((MSACDualConicRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateEnd(final DualConicRobustEstimator estimator) {
-        estimateEnd++;
-        checkLocked((MSACDualConicRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateNextIteration(final DualConicRobustEstimator estimator, final int iteration) {
-        estimateNextIteration++;
-        checkLocked((MSACDualConicRobustEstimator) estimator);
-    }
-
-    @Override
-    public void onEstimateProgressChange(final DualConicRobustEstimator estimator, final float progress) {
-        estimateProgressChange++;
-        checkLocked((MSACDualConicRobustEstimator) estimator);
     }
 
     private void reset() {
