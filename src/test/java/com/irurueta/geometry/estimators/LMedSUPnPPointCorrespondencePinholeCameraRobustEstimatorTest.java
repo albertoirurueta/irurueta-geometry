@@ -15,6 +15,8 @@
  */
 package com.irurueta.geometry.estimators;
 
+import com.irurueta.algebra.Utils;
+import com.irurueta.algebra.WrongSizeException;
 import com.irurueta.geometry.*;
 import com.irurueta.numerical.robust.RobustEstimatorException;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
@@ -985,11 +987,9 @@ class LMedSUPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
             if (Math.abs(focalLength - estimatedIntrinsic.getHorizontalFocalLength()) > VERY_LARGE_ABSOLUTE_ERROR) {
                 continue;
             }
-            assertEquals(focalLength, estimatedIntrinsic.getHorizontalFocalLength(), VERY_LARGE_ABSOLUTE_ERROR);
             if (Math.abs(focalLength - estimatedIntrinsic.getVerticalFocalLength()) > VERY_LARGE_ABSOLUTE_ERROR) {
                 continue;
             }
-            assertEquals(focalLength, estimatedIntrinsic.getVerticalFocalLength(), VERY_LARGE_ABSOLUTE_ERROR);
             assertEquals(horizontalPrincipalPoint, estimatedIntrinsic.getHorizontalPrincipalPoint(), ABSOLUTE_ERROR);
             assertEquals(verticalPrincipalPoint, estimatedIntrinsic.getVerticalPrincipalPoint(), ABSOLUTE_ERROR);
             assertEquals(skewness, estimatedIntrinsic.getSkewness(), ABSOLUTE_ERROR);
@@ -2372,7 +2372,7 @@ class LMedSUPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
 
     @Test
     void estimate_whenPlanarConfigurationAndNoSuggestion_returnsEstimatedPinholeCamera() throws LockedException, NotReadyException, CameraException,
-            NotAvailableException {
+            NotAvailableException, WrongSizeException {
         var numValidCameras = 0;
         var numValidProjections = 0;
         for (var t = 0; t < 10 * TIMES; t++) {
@@ -2554,7 +2554,7 @@ class LMedSUPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
 
     @Test
     void estimate_whenPlanarConfigurationAndNoSuggestionAndResultRefined_returnsEstimatedPinholeCamera() throws LockedException, NotReadyException, CameraException,
-            NotAvailableException {
+            NotAvailableException, WrongSizeException {
         var numValidCameras = 0;
         var numValidProjections = 0;
         var numCovariances = 0;
@@ -2756,7 +2756,7 @@ class LMedSUPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
 
     @Test
     void estimate_whenPlanarConfigurationAndNoSuggestionAndFastRefinementUsed_returnsEstimatedPinholeCamera() throws LockedException, NotReadyException, CameraException,
-            NotAvailableException {
+            NotAvailableException, WrongSizeException {
         var numValidCameras = 0;
         var numValidProjections = 0;
         var numCovariances = 0;
@@ -2959,7 +2959,7 @@ class LMedSUPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
 
     @Test
     void estimate_whenPlanarConfigurationAndSuggestedRotationEnabled_returnsEstimatedPinholeCamera() throws LockedException, NotReadyException, CameraException,
-            NotAvailableException {
+            NotAvailableException, WrongSizeException {
         var numValid = 0;
         for (var t = 0; t < 5 * TIMES; t++) {
             final var randomizer = new UniformRandomizer();
@@ -3100,7 +3100,7 @@ class LMedSUPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
 
     @Test
     void estimate_whenPlanarConfigurationAndSuggestedRotationAndResultRefined_returnsEstimatedPinholeCamera() throws LockedException, NotReadyException, CameraException,
-            NotAvailableException {
+            NotAvailableException, WrongSizeException {
         var numCovariances = 0;
         var numValid = 0;
         for (var t = 0; t < 5 * TIMES; t++) {
@@ -3252,7 +3252,7 @@ class LMedSUPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
 
     @Test
     void estimate_whenPlanarConfigurationAndSuggestedRotationAndFastRefinementUsed_returnsEstimatedPinholeCamera() throws LockedException, NotReadyException,
-            CameraException, NotAvailableException {
+            CameraException, NotAvailableException, WrongSizeException {
         var numCovariances = 0;
         var numValid = 0;
         for (var t = 0; t < 5 * TIMES; t++) {
@@ -3405,7 +3405,7 @@ class LMedSUPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
 
     @Test
     void estimate_whenPlanarConfigurationAndSuggestedCenterEnabled_returnsEstimatedPinholeCamera() throws LockedException, NotReadyException, CameraException,
-            NotAvailableException {
+            NotAvailableException, WrongSizeException {
         var numValid = 0;
         for (var t = 0; t < 5 * TIMES; t++) {
             final var randomizer = new UniformRandomizer();
@@ -3538,7 +3538,7 @@ class LMedSUPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
 
     @Test
     void estimate_whenPlanarConfigurationAndSuggestedCenterAndResultRefined_returnsEstimatedPinholeCamera() throws LockedException, NotReadyException, CameraException,
-            NotAvailableException {
+            NotAvailableException, WrongSizeException {
         var numCovariances = 0;
         var numValid = 0;
         for (var t = 0; t < 5 * TIMES; t++) {
@@ -3682,7 +3682,7 @@ class LMedSUPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
 
     @Test
     void estimate_whenPlanarConfigurationAndSuggestedCenterAndFastRefinementUsed_returnsEstimatedPinholeCamera() throws LockedException, NotReadyException,
-            CameraException, NotAvailableException {
+            CameraException, NotAvailableException, WrongSizeException {
         var numCovariances = 0;
         var numValid = 0;
         for (var t = 0; t < 5 * TIMES; t++) {
@@ -3839,10 +3839,11 @@ class LMedSUPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
      * @return generated points.
      * @throws CameraException      if the camera is not valid.
      * @throws NotAvailableException if camera axes cannot be obtained.
+     * @throws WrongSizeException    if a cross product cannot be computed.
      */
     private static List<Point3D> generatePlanarPointsInFrontOfCamera(
             final PinholeCamera camera, final double depth, final int nPoints, final UniformRandomizer randomizer)
-            throws CameraException, NotAvailableException {
+            throws CameraException, NotAvailableException, WrongSizeException {
         final var cameraCenter = camera.getCameraCenter();
         final var principalAxis = camera.getPrincipalAxisArray();
         final var centroid = new InhomogeneousPoint3D(
@@ -3874,12 +3875,12 @@ class LMedSUPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
             normal[k] /= normalNorm;
         }
         final var reference = Math.abs(normal[0]) < 0.9 ? new double[]{1.0, 0.0, 0.0} : new double[]{0.0, 1.0, 0.0};
-        final var u = cross(normal, reference);
+        final var u = Utils.crossProduct(normal, reference);
         final var uNorm = Math.sqrt(u[0] * u[0] + u[1] * u[1] + u[2] * u[2]);
         for (var k = 0; k < 3; k++) {
             u[k] /= uNorm;
         }
-        final var v = cross(normal, u);
+        final var v = Utils.crossProduct(normal, u);
 
         final var halfExtent = depth / 4.0;
         final var points3D = new ArrayList<Point3D>(nPoints);
@@ -3899,14 +3900,6 @@ class LMedSUPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
             points3D.add(point3D);
         }
         return points3D;
-    }
-
-    private static double[] cross(final double[] a, final double[] b) {
-        return new double[]{
-                a[1] * b[2] - a[2] * b[1],
-                a[2] * b[0] - a[0] * b[2],
-                a[0] * b[1] - a[1] * b[0]
-        };
     }
 
     private void reset() {
