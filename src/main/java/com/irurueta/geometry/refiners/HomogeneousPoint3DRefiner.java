@@ -134,12 +134,20 @@ public class HomogeneousPoint3DRefiner extends Point3DRefiner<HomogeneousPoint3D
 
         try {
             final var initParams = initialEstimation.asArray();
+            // homogeneous coordinates are defined up to scale: start from a unit-norm
+            // point, which the gauge constraint below keeps during the fit
+            HomogeneousPointGauge.normalize(initParams);
 
-            // output values to be fitted/optimized will contain residuals
-            final var y = new double[numInliers];
+            // output values to be fitted/optimized are the residuals of each inlier, whose
+            // ideal value is zero (the residuals of the initial estimation must not be used
+            // as target, otherwise the fit is already at its minimum and nothing is refined)
+            // An extra last sample holds the gauge constraint ||point||^2 - 1 = 0, which removes
+            // the scale ambiguity of homogeneous coordinates. Without it the normal matrix of
+            // the fit is rank-deficient and covariance estimation fails once residuals vanish.
+            final var y = new double[numInliers + 1];
             // input values will contain planes to compute residuals
             final var nDims = Plane.PLANE_NUMBER_PARAMS;
-            final var x = new Matrix(numInliers, nDims);
+            final var x = new Matrix(numInliers + 1, nDims);
             final var nSamples = inliers.length();
             var pos = 0;
             for (var i = 0; i < nSamples; i++) {
@@ -152,7 +160,7 @@ public class HomogeneousPoint3DRefiner extends Point3DRefiner<HomogeneousPoint3D
                     x.setElementAt(pos, 2, plane.getC());
                     x.setElementAt(pos, 3, plane.getD());
 
-                    y[pos] = residuals[i];
+                    y[pos] = 0.0;
                     pos++;
                 }
             }
@@ -168,6 +176,8 @@ public class HomogeneousPoint3DRefiner extends Point3DRefiner<HomogeneousPoint3D
                     return residual(this.point, plane);
                 });
 
+                private final HomogeneousPointGauge gauge = new HomogeneousPointGauge(numInliers);
+
                 @Override
                 public int getNumberOfDimensions() {
                     return nDims;
@@ -181,6 +191,10 @@ public class HomogeneousPoint3DRefiner extends Point3DRefiner<HomogeneousPoint3D
                 @Override
                 public double evaluate(final int i, final double[] point, final double[] params,
                                        final double[] derivatives) throws EvaluationException {
+                    if (i == numInliers) {
+                        return gauge.evaluate(params, derivatives);
+                    }
+
                     // point contains a,b,c,d values for plane
                     plane.setParameters(point);
 
@@ -189,6 +203,7 @@ public class HomogeneousPoint3DRefiner extends Point3DRefiner<HomogeneousPoint3D
 
                     final var y = residual(this.point, plane);
                     gradientEstimator.gradient(params, derivatives);
+                    gauge.accumulate(derivatives);
 
                     return y;
                 }

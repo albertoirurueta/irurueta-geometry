@@ -136,7 +136,9 @@ public class InhomogeneousPoint3DRefiner extends Point3DRefiner<InhomogeneousPoi
         try {
             final var initParams = initialEstimation.asArray();
 
-            // output values to be fitted/optimized will contain residuals
+            // output values to be fitted/optimized are the residuals of each inlier, whose
+            // ideal value is zero (the residuals of the initial estimation must not be used
+            // as target, otherwise the fit is already at its minimum and nothing is refined)
             final var y = new double[numInliers];
             // input values will contain planes to compute residuals
             final var nDims = Plane.PLANE_NUMBER_PARAMS;
@@ -153,7 +155,7 @@ public class InhomogeneousPoint3DRefiner extends Point3DRefiner<InhomogeneousPoi
                     x.setElementAt(pos, 2, plane.getC());
                     x.setElementAt(pos, 3, plane.getD());
 
-                    y[pos] = residuals[i];
+                    y[pos] = 0.0;
                     pos++;
                 }
             }

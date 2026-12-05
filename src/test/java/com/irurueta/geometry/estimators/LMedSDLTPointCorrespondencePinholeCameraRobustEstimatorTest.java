@@ -2514,8 +2514,8 @@ class LMedSDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
 
             // check that vertical focal length has become closer to suggested
             // value
-            if (Math.abs(horizontalFocalLength - estimatedVerticalFocalLengthNoSuggestion)
-                    >= Math.abs(horizontalFocalLength - estimatedVerticalFocalLength)) {
+            if (Math.abs(verticalFocalLength - estimatedVerticalFocalLengthNoSuggestion)
+                    >= Math.abs(verticalFocalLength - estimatedVerticalFocalLength)) {
                 numValid++;
             }
 

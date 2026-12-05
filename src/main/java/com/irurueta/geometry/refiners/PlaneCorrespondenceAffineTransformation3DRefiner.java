@@ -138,7 +138,9 @@ public class PlaneCorrespondenceAffineTransformation3DRefiner extends AffineTran
                     AffineTransformation3D.INHOM_COORDS * AffineTransformation3D.INHOM_COORDS,
                     AffineTransformation3D.NUM_TRANSLATION_COORDS);
 
-            // output values to be fitted/optimized will contain residuals
+            // output values to be fitted/optimized are the residuals of each inlier, whose
+            // ideal value is zero (the residuals of the initial estimation must not be used
+            // as target, otherwise the fit is already at its minimum and nothing is refined)
             final var y = new double[numInliers];
             // input values will contain 2 sets of 2D points to compute residuals
             final var nDims = 2 * Plane.PLANE_NUMBER_PARAMS;
@@ -161,7 +163,7 @@ public class PlaneCorrespondenceAffineTransformation3DRefiner extends AffineTran
                     x.setElementAt(pos, 6, outputPlane.getC());
                     x.setElementAt(pos, 7, outputPlane.getD());
 
-                    y[pos] = residuals[i];
+                    y[pos] = 0.0;
                     pos++;
                 }
             }

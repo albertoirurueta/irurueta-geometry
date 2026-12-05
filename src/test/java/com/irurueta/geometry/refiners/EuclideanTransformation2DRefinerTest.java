@@ -25,6 +25,7 @@ import com.irurueta.statistics.UniformRandomizer;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.BitSet;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -37,6 +38,12 @@ class EuclideanTransformation2DRefinerTest implements RefinerListener<EuclideanT
     private static final double MAX_RANDOM_DEGREES = 180.0;
 
     private static final double ABSOLUTE_ERROR = 1e-6;
+
+    private static final double LARGE_ABSOLUTE_ERROR = 1e-4;
+
+    private static final double PERTURBATION_RADIANS = 1e-3;
+
+    private static final double PERTURBATION_TRANSLATION = 0.5;
 
     private static final int MIN_POINTS = 50;
     private static final int MAX_POINTS = 100;
@@ -360,6 +367,52 @@ class EuclideanTransformation2DRefinerTest implements RefinerListener<EuclideanT
         }
 
         assertTrue(numValid > 0);
+    }
+
+    @Test
+    void refine_whenInitialEstimationIsPerturbed_convergesToExactTransformation()
+            throws LockedException, NotReadyException, RefinerException {
+        final var randomizer = new UniformRandomizer();
+        for (var t = 0; t < TIMES; t++) {
+            final var transformation = createTransformation();
+
+            final var nPoints = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
+            final var inputPoints = new ArrayList<Point2D>();
+            final var outputPoints = new ArrayList<Point2D>();
+            for (var i = 0; i < nPoints; i++) {
+                final var inputPoint = new InhomogeneousPoint2D(
+                        randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                        randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
+                inputPoints.add(inputPoint);
+                outputPoints.add(transformation.transformAndReturnNew(inputPoint));
+            }
+
+            // initial estimation slightly off the exact transformation, as a robust
+            // estimator may return when its best sample contains a nearly-inlier outlier
+            final var translation = transformation.getTranslation();
+            final var initialEstimation = new EuclideanTransformation2D(
+                    new Rotation2D(transformation.getRotation().getTheta() + PERTURBATION_RADIANS),
+                    new double[]{translation[0] + PERTURBATION_TRANSLATION,
+                            translation[1] - PERTURBATION_TRANSLATION});
+
+            final var inliers = new BitSet(nPoints);
+            inliers.set(0, nPoints);
+            final var residuals = new double[nPoints];
+            for (var i = 0; i < nPoints; i++) {
+                residuals[i] = outputPoints.get(i).distanceTo(initialEstimation.transformAndReturnNew(
+                        inputPoints.get(i)));
+            }
+
+            final var refiner = new EuclideanTransformation2DRefiner(initialEstimation, false, inliers,
+                    residuals, nPoints, inputPoints, outputPoints, PERTURBATION_TRANSLATION);
+
+            final var result = new EuclideanTransformation2D();
+            assertTrue(refiner.refine(result));
+
+            assertEquals(transformation.getRotation().getTheta(), result.getRotation().getTheta(),
+                    ABSOLUTE_ERROR);
+            assertArrayEquals(translation, result.getTranslation(), LARGE_ABSOLUTE_ERROR);
+        }
     }
 
     private static RANSACEuclideanTransformation2DRobustEstimator createRobustEstimator() throws LockedException {

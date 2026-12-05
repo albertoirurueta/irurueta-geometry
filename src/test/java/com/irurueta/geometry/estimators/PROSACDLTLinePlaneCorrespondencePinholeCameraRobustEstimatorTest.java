@@ -2995,8 +2995,8 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
 
             // check that vertical focal length has become closer to suggested
             // value
-            if (Math.abs(horizontalFocalLength - estimatedVerticalFocalLengthNoSuggestion)
-                    >= Math.abs(horizontalFocalLength - estimatedVerticalFocalLength)) {
+            if (Math.abs(verticalFocalLength - estimatedVerticalFocalLengthNoSuggestion)
+                    >= Math.abs(verticalFocalLength - estimatedVerticalFocalLength)) {
                 numValid++;
             }
 
@@ -4873,7 +4873,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     void estimate_whenSkewnessAndPrincipalPointAreZeroAndFocalLengthsAreEqual_returnsAccurateEstimate() throws IllegalArgumentException,
             LockedException, NotReadyException, CameraException, NotAvailableException {
         var numValid = 0;
-        for (var t = 0; t < TIMES; t++) {
+        for (var t = 0; t < 5 * TIMES; t++) {
             final var randomizer = new UniformRandomizer();
             final var focalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
 
@@ -5039,7 +5039,7 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
             LockedException, NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
-        for (var t = 0; t < TIMES; t++) {
+        for (var t = 0; t < 5 * TIMES; t++) {
             final var randomizer = new UniformRandomizer();
             final var focalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
 

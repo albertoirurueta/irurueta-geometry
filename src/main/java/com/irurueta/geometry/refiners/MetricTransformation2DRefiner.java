@@ -203,7 +203,9 @@ public class MetricTransformation2DRefiner extends
             System.arraycopy(initialEstimation.getTranslation(), 0, initParams, 2,
                     EuclideanTransformation2D.NUM_TRANSLATION_COORDS);
 
-            // output values to be fitted/optimized will contain residuals
+            // output values to be fitted/optimized are the residuals of each inlier, whose
+            // ideal value is zero (the residuals of the initial estimation must not be used
+            // as target, otherwise the fit is already at its minimum and nothing is refined)
             final var y = new double[numInliers];
             // input values will contain 2 sets of 2D points to compute residuals
             final var nDims = 2 * Point2D.POINT2D_HOMOGENEOUS_COORDINATES_LENGTH;
@@ -224,7 +226,7 @@ public class MetricTransformation2DRefiner extends
                     x.setElementAt(pos, 4, outputPoint.getHomY());
                     x.setElementAt(pos, 5, outputPoint.getHomW());
 
-                    y[pos] = residuals[i];
+                    y[pos] = 0.0;
                     pos++;
                 }
             }

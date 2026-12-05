@@ -1400,13 +1400,13 @@ class MetricTransformation3DTest {
         // transform plane and points
         final var outPlane = transformation.transformAndReturnNew(plane);
         final var outPoint1 = transformation.transformAndReturnNew(point1);
-        final var outPoint2 = transformation.transformAndReturnNew(point1);
-        final var outPoint3 = transformation.transformAndReturnNew(point1);
+        final var outPoint2 = transformation.transformAndReturnNew(point2);
+        final var outPoint3 = transformation.transformAndReturnNew(point3);
 
         // check that transformed points still belong to transformed plane
-        assertTrue(outPlane.isLocus(outPoint1));
-        assertTrue(outPlane.isLocus(outPoint2));
-        assertTrue(outPlane.isLocus(outPoint3));
+        assertTrue(outPlane.isLocus(outPoint1, ABSOLUTE_ERROR));
+        assertTrue(outPlane.isLocus(outPoint2, ABSOLUTE_ERROR));
+        assertTrue(outPlane.isLocus(outPoint3, ABSOLUTE_ERROR));
 
         // check plane correctness
         outPlane.normalize();
