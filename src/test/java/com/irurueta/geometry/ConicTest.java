@@ -18,8 +18,11 @@ package com.irurueta.geometry;
 import com.irurueta.algebra.*;
 import com.irurueta.statistics.UniformRandomizer;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
+import java.lang.reflect.InvocationTargetException;
 import java.util.Arrays;
 import java.util.Random;
 import java.util.function.DoubleUnaryOperator;
@@ -33,6 +36,7 @@ class ConicTest {
     private static final double PRECISION_ERROR = 1e-8;
     private static final double LOCUS_THRESHOLD = 1e-8;
     private static final double PERPENDICULAR_THRESHOLD = 1e-5;
+    private static final double[] UNIT_CIRCLE = {1.0, 0.0, 1.0, 0.0, 0.0, -1.0};
 
     private static final int CONIC_ROWS = 3;
     private static final int CONIC_COLS = 3;
@@ -1409,21 +1413,10 @@ class ConicTest {
             throws DegenerateConicException {
         final var randomizer = new UniformRandomizer();
 
-        var n = 0;
-        while (n < 50) {
+        for (var i = 0; i < 50; i++) {
             final var k = randomizer.nextDouble(0.3, 3.0);
             final var px = randomizer.nextDouble(-4.0, 4.0);
             final var py = randomizer.nextDouble(-4.0, 4.0);
-
-            // Draws with the point (almost) on the symmetry axis y = -x of the hyperbola x y = k are redrawn:
-            // there the closest point is not unique (two symmetric solutions) and Conic.getClosestPoint
-            // throws DegenerateConicException when the point is closer than about 1e-6 to the axis (the roots
-            // of the polynomial in lambda are almost double and cannot be resolved), which is a known
-            // limitation of the production code and not what this test checks.
-            if (Math.abs(px + py) < 1e-3) {
-                continue;
-            }
-            n++;
 
             final var point = inhom(px, py);
 
@@ -1492,6 +1485,251 @@ class ConicTest {
         final var brute = Math.min(bruteForceCurve(x -> k / x, point.getInhomX(), point.getInhomY(), 0.001, 100.0),
                 bruteForceCurve(x -> k / x, -point.getInhomX(), -point.getInhomY(), 0.001, 100.0));
         assertEquals(brute, distance, 1e-5);
+    }
+
+    @ParameterizedTest
+    @ValueSource(doubles = {1e-6, 1e-9, 0.0})
+    void getClosestPoint_whenPointIsNearHyperbolaAxis_returnsClosestPoint(final double offset)
+            throws DegenerateConicException {
+        // x y = k with a point at "offset" of its symmetry axis y = -x, where the closest point is not unique
+        final var k = 2.7;
+        final var hyperbola = new Conic(0.0, 0.5, 0.0, 0.0, 0.0, -k);
+        final var point = inhom(-2.25, 2.25 + offset);
+
+        final var closest = hyperbola.getClosestPoint(point);
+        final var distance = hyperbola.getShortestDistance(point);
+
+        assertEquals(k, closest.getInhomX() * closest.getInhomY(), 1e-5);
+        assertEquals(point.distanceTo(closest), distance, ABSOLUTE_ERROR);
+        final var brute = Math.min(bruteForceCurve(x -> k / x, point.getInhomX(), point.getInhomY(), 0.001, 100.0),
+                bruteForceCurve(x -> k / x, -point.getInhomX(), -point.getInhomY(), 0.001, 100.0));
+        assertEquals(brute, distance, 1e-5);
+    }
+
+    @ParameterizedTest
+    @ValueSource(doubles = {1e-6, 1e-9, 0.0})
+    void getClosestPoint_whenPointIsNearEllipseMajorAxis_returnsClosestPoint(final double offset)
+            throws DegenerateConicException {
+        // point inside the evolute segment of the major axis (|u| < (ra^2 - rb^2) / ra), where the closest point is
+        // not unique
+        assertClosestPointOnEllipse(0.0, 0.0, 4.0, 1.5, 0.0, 1.0, offset);
+        assertClosestPointOnEllipse(0.0, 0.0, 4.0, 1.5, 0.0, 0.0, offset);
+        assertClosestPointOnEllipse(1.5, -0.5, 4.0, 1.5, Math.toRadians(30.0), 1.0, offset);
+        assertClosestPointOnEllipse(-2.0, 3.0, 3.0, 0.5, Math.toRadians(-70.0), -1.5, offset);
+    }
+
+    @ParameterizedTest
+    @ValueSource(doubles = {1e-6, 1e-9, 0.0})
+    void getClosestPoint_whenPointIsNearEllipseMinorAxis_returnsClosestPoint(final double offset)
+            throws DegenerateConicException {
+        // points on the minor axis (offset along the major axis direction), inside and outside the ellipse
+        assertClosestPointOnEllipse(0.0, 0.0, 4.0, 1.5, 0.0, offset, 0.5);
+        assertClosestPointOnEllipse(0.0, 0.0, 4.0, 1.5, 0.0, offset, 3.0);
+        assertClosestPointOnEllipse(1.5, -0.5, 4.0, 1.5, Math.toRadians(30.0), offset, 0.5);
+        assertClosestPointOnEllipse(1.5, -0.5, 4.0, 1.5, Math.toRadians(30.0), offset, -3.0);
+    }
+
+    @Test
+    void getClosestPoint_whenPointIsExactlyOnEllipseAxes_returnsClosestPoint() throws DegenerateConicException {
+        assertClosestPointOnEllipse(0.0, 0.0, 4.0, 1.5, 0.0, 0.0, 0.0);
+        assertClosestPointOnEllipse(1.5, -0.5, 4.0, 1.5, Math.toRadians(30.0), 0.0, 0.0);
+        assertClosestPointOnEllipse(1.5, -0.5, 4.0, 1.5, Math.toRadians(30.0), 2.0, 0.0);
+        assertClosestPointOnEllipse(1.5, -0.5, 4.0, 1.5, Math.toRadians(30.0), 0.0, 0.7);
+    }
+
+    @ParameterizedTest
+    @ValueSource(doubles = {1e-6, 1e-9, 0.0})
+    void getShortestDistance_whenPointIsNearScaledAndTranslatedHyperbolaAxis_isScaleIndependent(final double offset)
+            throws DegenerateConicException {
+        final var k = 2.7;
+        final var expected = Math.min(bruteForceCurve(x -> k / x, -2.25, 2.25 + offset, 0.001, 100.0),
+                bruteForceCurve(x -> k / x, 2.25, -2.25 - offset, 0.001, 100.0));
+
+        for (final var scale : new double[]{1.0, -1.0, 3.0}) {
+            for (final var translation : new double[][]{{0.0, 0.0}, {5.0, -3.0}}) {
+                final var tx = translation[0];
+                final var ty = translation[1];
+                // (x - tx)(y - ty) = k
+                final var hyperbola = new Conic(0.0, 0.5 * scale, 0.0, -0.5 * ty * scale, -0.5 * tx * scale,
+                        (tx * ty - k) * scale);
+                final var point = inhom(tx - 2.25, ty + 2.25 + offset);
+
+                final var distance = hyperbola.getShortestDistance(point);
+                final var closest = hyperbola.getClosestPoint(point);
+
+                assertEquals(expected, distance, 1e-5);
+                assertEquals(distance, point.distanceTo(closest), ABSOLUTE_ERROR);
+                assertEquals(k, (closest.getInhomX() - tx) * (closest.getInhomY() - ty), 1e-5);
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(doubles = {1e-6, 1e-9, 0.0})
+    void getShortestDistance_whenPointIsNearScaledEllipseAxes_isScaleIndependent(final double offset)
+            throws DegenerateConicException {
+        final var theta = Math.toRadians(30.0);
+        final var cos = Math.cos(theta);
+        final var sin = Math.sin(theta);
+        for (final var scale : new double[]{1.0, -1.0, 3.0}) {
+            final var ellipse = ellipse(1.5, -0.5, 4.0, 1.5, theta, scale);
+            // near the major axis and near the minor axis
+            for (final var uv : new double[][]{{1.0, offset}, {offset, 0.5}}) {
+                final var px = 1.5 + cos * uv[0] - sin * uv[1];
+                final var py = -0.5 + sin * uv[0] + cos * uv[1];
+                final var point = inhom(px, py);
+
+                assertEquals(bruteForceEllipse(1.5, -0.5, 4.0, 1.5, theta, px, py),
+                        ellipse.getShortestDistance(point), 1e-4);
+            }
+        }
+    }
+
+    @Test
+    void getClosestPoint_whenPointIsCenterOfHyperbola_returnsPointOnConic() throws DegenerateConicException {
+        // hard case with both coordinates of the query point null in the canonical frame
+        final var k = 2.7;
+        final var hyperbola = new Conic(0.0, 0.5, 0.0, 0.0, 0.0, -k);
+
+        final var closest = hyperbola.getClosestPoint(inhom(0.0, 0.0));
+
+        assertEquals(k, closest.getInhomX() * closest.getInhomY(), 1e-5);
+        assertEquals(Math.sqrt(2.0 * k), closest.distanceTo(inhom(0.0, 0.0)), 1e-5);
+    }
+
+    @Test
+    void getClosestPoint_whenPointIsNearAxisOfDegenerateConics_stillThrowsDegenerateConicException() {
+        final var point = inhom(1.0, 1.0 + 1e-9);
+        final var linePair = new Conic(0.0, 0.5, 0.0, 0.0, 0.0, 0.0);
+        final var imaginary = new Conic(1.0, 0.0, 2.0, 0.0, 0.0, 1.0);
+        final var nan = new Conic(Double.NaN, 0.0, 1.0, 0.0, 0.0, -1.0);
+
+        assertThrows(DegenerateConicException.class, () -> linePair.getClosestPoint(point));
+        assertThrows(DegenerateConicException.class, () -> imaginary.getClosestPoint(point));
+        assertThrows(DegenerateConicException.class, () -> nan.getClosestPoint(point));
+        assertThrows(DegenerateConicException.class, () -> imaginary.getShortestDistance(point));
+    }
+
+    @Test
+    void computeClosestPointInCanonicalFrame_whenNoCandidateIsOnConic_throwsDegenerateConicException() {
+        // x^2 + 2 y^2 + 1 = 0 has no real points, so every candidate is rejected
+        final var exception = assertThrows(InvocationTargetException.class,
+                () -> invokeCanonicalFrame(1e-9, 0.0, new double[]{1.0, 0.0, 2.0, 0.0, 0.0, 1.0}));
+
+        assertInstanceOf(DegenerateConicException.class, exception.getCause());
+    }
+
+    @Test
+    void computeClosestPointInCanonicalFrame_whenConicIsNull_throwsDegenerateConicException() {
+        final var exception = assertThrows(InvocationTargetException.class,
+                () -> invokeCanonicalFrame(1.0, 1.0, new double[]{0.0, 0.0, 0.0, 0.0, 0.0, 0.0}));
+
+        assertInstanceOf(DegenerateConicException.class, exception.getCause());
+    }
+
+    @Test
+    void computeClosestPointInCanonicalFrame_whenPointIsNearAxisWithinHardCaseThreshold_returnsPointOnConic()
+            throws ReflectiveOperationException {
+        // ellipse x^2 / 4 + y^2 - 1 = 0 and points at 5e-7 (relaxed hard case gate), 1e-9 and 0 from its major axis
+        for (final var offset : new double[]{5e-7, 1e-9, 0.0}) {
+            final var x = invokeCanonicalFrame(0.5, offset, new double[]{0.25, 0.0, 1.0, 0.0, 0.0, -1.0});
+
+            assertEquals(1.0, x[0] * x[0] / 4.0 + x[1] * x[1], 1e-6);
+            assertEquals(bruteForceEllipse(0.0, 0.0, 2.0, 1.0, 0.0, 0.5, offset),
+                    Math.hypot(x[0] - 0.5, x[1] - offset), 1e-4);
+        }
+    }
+
+    @Test
+    void addCandidate_whenCandidateIsFarFromBest_isIgnored() throws ReflectiveOperationException {
+        final var best = new double[]{1.0, 0.0, 0.25};
+
+        invokeAddCandidate(-1.0, 0.0, null, false, best);
+
+        assertArrayEquals(new double[]{1.0, 0.0, 0.25}, best, 0.0);
+    }
+
+    @Test
+    void addCandidate_whenUnverifiedCandidateIsCloser_replacesBest() throws ReflectiveOperationException {
+        final var best = new double[]{Double.NaN, Double.NaN, Double.POSITIVE_INFINITY};
+
+        invokeAddCandidate(1.0, 0.5, null, false, best);
+
+        assertArrayEquals(new double[]{1.0, 0.5, 1.25}, best, 0.0);
+    }
+
+    @Test
+    void addCandidate_whenCandidateIsNotFinite_isDiscarded() throws ReflectiveOperationException {
+        final var best = new double[]{Double.NaN, Double.NaN, Double.POSITIVE_INFINITY};
+
+        invokeAddCandidate(Double.POSITIVE_INFINITY, 0.0, null, false, best);
+        invokeAddCandidate(0.0, Double.NaN, null, false, best);
+
+        assertTrue(Double.isNaN(best[0]));
+        assertEquals(Double.POSITIVE_INFINITY, best[2], 0.0);
+    }
+
+    @Test
+    void addCandidate_whenCandidateIsOnConic_isAcceptedWithoutProjection() throws ReflectiveOperationException {
+        final var best = new double[]{Double.NaN, Double.NaN, Double.POSITIVE_INFINITY};
+
+        invokeAddCandidate(1.0, 0.0, UNIT_CIRCLE, true, best);
+
+        assertArrayEquals(new double[]{1.0, 0.0, 1.0}, best, 0.0);
+    }
+
+    @Test
+    void addCandidate_whenCandidateIsNearConic_isProjectedOntoConic() throws ReflectiveOperationException {
+        // typical near-double root: accurate to about 1e-4, residual above threshold but small displacement
+        final var best = new double[]{Double.NaN, Double.NaN, Double.POSITIVE_INFINITY};
+
+        invokeAddCandidate(1.0001, 0.0, UNIT_CIRCLE, true, best);
+
+        // projection stops as soon as the residual is within the threshold
+        assertEquals(1.0, best[0], 1e-5);
+        assertTrue(best[0] < 1.0001);
+        assertEquals(0.0, best[1], 0.0);
+        assertEquals(best[0] * best[0], best[2], 0.0);
+    }
+
+    @Test
+    void addCandidate_whenProjectionDisplacementIsTooLarge_rejectsCandidate() throws ReflectiveOperationException {
+        // a wrong root, 1% away from the conic: it could be projected, but the correction is too large
+        final var best = new double[]{Double.NaN, Double.NaN, Double.POSITIVE_INFINITY};
+
+        invokeAddCandidate(1.01, 0.0, UNIT_CIRCLE, true, best);
+
+        assertTrue(Double.isNaN(best[0]));
+        assertEquals(Double.POSITIVE_INFINITY, best[2], 0.0);
+    }
+
+    @Test
+    void addCandidate_whenGradientVanishes_rejectsCandidate() throws ReflectiveOperationException {
+        // f != 0 only: no point satisfies the equation and its gradient is null
+        final var best = new double[]{Double.NaN, Double.NaN, Double.POSITIVE_INFINITY};
+
+        invokeAddCandidate(1.0, 0.0, new double[]{0.0, 0.0, 0.0, 0.0, 0.0, 1.0}, true, best);
+
+        assertTrue(Double.isNaN(best[0]));
+    }
+
+    @Test
+    void addCandidate_whenGradientIsNotFinite_rejectsCandidate() throws ReflectiveOperationException {
+        final var best = new double[]{Double.NaN, Double.NaN, Double.POSITIVE_INFINITY};
+
+        invokeAddCandidate(1.0, 0.0, new double[]{Double.MAX_VALUE, 0.0, 1.0, 0.0, 0.0, -1.0}, true, best);
+
+        assertTrue(Double.isNaN(best[0]));
+    }
+
+    @Test
+    void addCandidate_whenProjectionDoesNotConverge_rejectsCandidate() throws ReflectiveOperationException {
+        // x^2 + 1 = 0 has no real solution: Newton steps never reach the conic
+        final var best = new double[]{Double.NaN, Double.NaN, Double.POSITIVE_INFINITY};
+
+        invokeAddCandidate(1.0, 0.0, new double[]{1.0, 0.0, 0.0, 0.0, 0.0, 1.0}, true, best);
+
+        assertTrue(Double.isNaN(best[0]));
     }
 
     @Test
@@ -2336,6 +2574,26 @@ class ConicTest {
         }
     }
 
+    private static void assertClosestPointOnEllipse(
+            final double cx, final double cy, final double ra, final double rb, final double theta,
+            final double u, final double v) throws DegenerateConicException {
+        final var cos = Math.cos(theta);
+        final var sin = Math.sin(theta);
+        final var ellipse = ellipse(cx, cy, ra, rb, theta, 1.0);
+        final var px = cx + cos * u - sin * v;
+        final var py = cy + sin * u + cos * v;
+        final var point = inhom(px, py);
+
+        final var closest = ellipse.getClosestPoint(point);
+        final var distance = ellipse.getShortestDistance(point);
+
+        final var du = (closest.getInhomX() - cx) * cos + (closest.getInhomY() - cy) * sin;
+        final var dv = -(closest.getInhomX() - cx) * sin + (closest.getInhomY() - cy) * cos;
+        assertEquals(1.0, du * du / (ra * ra) + dv * dv / (rb * rb), 1e-6);
+        assertEquals(point.distanceTo(closest), distance, ABSOLUTE_ERROR);
+        assertEquals(bruteForceEllipse(cx, cy, ra, rb, theta, px, py), distance, 1e-4);
+    }
+
     private static Point2D inhom(final double x, final double y) {
         return Point2D.create(CoordinatesType.INHOMOGENEOUS_COORDINATES, new double[]{x, y});
     }
@@ -2389,6 +2647,24 @@ class ConicTest {
      * fine sampling around every local minimum of the coarse samples that is close to the best one, so that the
      * error is far below the coarse sampling step even when the point is very close to the curve.
      */
+    private static double[] invokeCanonicalFrame(final double px, final double py, final double[] conic)
+            throws ReflectiveOperationException {
+        final var method = Conic.class.getDeclaredMethod("computeClosestPointInCanonicalFrame", double.class,
+                double.class, double[].class, double.class);
+        method.setAccessible(true);
+        return (double[]) method.invoke(null, px, py, conic, 1e-9);
+    }
+
+    // candidate in the original frame (no rotation) with the query point at the origin
+    private static void invokeAddCandidate(
+            final double u1, final double u2, final double[] params, final boolean verify, final double[] best)
+            throws ReflectiveOperationException {
+        final var method = Conic.class.getDeclaredMethod("addCandidate", double.class, double.class, double.class,
+                double.class, double.class, double.class, double[].class, boolean.class, double[].class);
+        method.setAccessible(true);
+        method.invoke(null, u1, u2, 1.0, 0.0, 0.0, 0.0, params, verify, best);
+    }
+
     private static double bruteForceCurve(
             final DoubleUnaryOperator curve, final double px, final double py, final double from, final double to) {
         final var coarseStep = 1e-3;

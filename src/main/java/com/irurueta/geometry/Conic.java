@@ -43,15 +43,29 @@ public class Conic extends BaseConic implements Serializable {
     private static final double POLE_THRESHOLD = 1e-10;
 
     /**
+     * Maximum number of Newton steps used to project onto the conic a candidate that does not satisfy the residual
+     * check.
+     */
+    private static final int MAX_PROJECTION_STEPS = 10;
+
+    /**
+     * Maximum relative displacement allowed when projecting an inaccurate candidate onto the conic.
+     */
+    private static final double MAX_PROJECTION_DISPLACEMENT = 1e-3;
+
+    /**
      * Maximum number of Newton steps used to polish the roots of the polynomial in lambda.
      */
     private static final int MAX_NEWTON_STEPS = 100;
 
     /**
      * Relative threshold to consider that a component of the right hand side of
-     * the stationarity condition vanishes (hard case).
+     * the stationarity condition vanishes (hard case). It is deliberately loose (1e-6): when the query point is
+     * that close to a symmetry axis the roots of the polynomial in lambda are almost double and only accurate to
+     * about sqrt(machine epsilon), so the closed form candidates of the hard case are also evaluated to make sure
+     * that the symmetric solutions are always tried.
      */
-    private static final double HARD_CASE_THRESHOLD = 1e-9;
+    private static final double HARD_CASE_THRESHOLD = 1e-6;
 
     /**
      * Maximum relative residual of the conic equation for a candidate point to
@@ -1050,13 +1064,15 @@ public class Conic extends BaseConic implements Serializable {
         final var poly = buildLambdaPolynomial(m1, m2, q1, q2, h1, h2, nf);
         final var best = new double[]{Double.NaN, Double.NaN, Double.POSITIVE_INFINITY};
 
+        // closed form candidates of the hard case go first so that exact ties with the (less accurate) roots of the
+        // polynomial in lambda are resolved in favor of the exact ones
+        addHardCaseCandidates(m1, m2, q1, q2, h1, h2, nf, cs, sn, px, py, best);
         try {
             addCandidatesFromPolynomialRoots(poly, m1, m2, q1, q2, h1, h2, cs, sn, px, py,
                     new double[]{na, nb, nc, nd, ne, nf}, best);
         } catch (final NumericalException ex) {
             throw new DegenerateConicException(ex);
         }
-        addHardCaseCandidates(m1, m2, q1, q2, h1, h2, nf, cs, sn, px, py, best);
 
         if (Double.isNaN(best[0])) {
             throw new DegenerateConicException();
@@ -1346,7 +1362,9 @@ public class Conic extends BaseConic implements Serializable {
 
             final var lambda = -1.0 / mi;
             final var pi = qi - lambda * hi;
-            final var scale = Math.hypot(q1, q2) + Math.abs(lambda) * Math.hypot(h1, h2);
+            // the canonical frame has approximately unit size, so 1.0 is added to avoid a vanishing scale when both
+            // the query point and the linear term are (almost) null
+            final var scale = 1.0 + Math.hypot(q1, q2) + Math.abs(lambda) * Math.hypot(h1, h2);
             if (Math.abs(pi) > HARD_CASE_THRESHOLD * scale) {
                 continue;
             }
@@ -1401,20 +1419,53 @@ public class Conic extends BaseConic implements Serializable {
         if (!Double.isFinite(x) || !Double.isFinite(y)) {
             return;
         }
+        var cx = x;
+        var cy = y;
         if (verify) {
-            final var value = evaluate(params[0], params[1], params[2], params[3], params[4], params[5], x, y);
-            if (Math.abs(value) > RESIDUAL_THRESHOLD * (1.0 + x * x + y * y)) {
+            // Roots of the polynomial in lambda that are (almost) double are only accurate to about
+            // sqrt(machine epsilon), so their residual can exceed the threshold even though the candidate is
+            // close to a valid solution. Any point of the conic is a valid candidate (its distance is an upper
+            // bound of the minimum and the true closest points are also candidates), hence inaccurate candidates are
+            // projected onto the conic with Newton steps instead of being discarded.
+            var accepted = isOnConic(params, cx, cy);
+            for (var i = 0; i < MAX_PROJECTION_STEPS && !accepted; i++) {
+                final var gx = 2.0 * (params[0] * cx + params[1] * cy + params[3]);
+                final var gy = 2.0 * (params[1] * cx + params[2] * cy + params[4]);
+                final var g2 = gx * gx + gy * gy;
+                if (g2 == 0.0 || !Double.isFinite(g2)) {
+                    break;
+                }
+                final var value = evaluate(params[0], params[1], params[2], params[3], params[4], params[5], cx, cy);
+                cx -= value * gx / g2;
+                cy -= value * gy / g2;
+                accepted = isOnConic(params, cx, cy);
+            }
+            // candidates that need a large correction are not near-double roots but wrong ones
+            if (!accepted || Math.hypot(cx - x, cy - y) > MAX_PROJECTION_DISPLACEMENT * (1.0 + Math.hypot(x, y))) {
                 return;
             }
         }
-        final var dx = x - px;
-        final var dy = y - py;
+        final var dx = cx - px;
+        final var dy = cy - py;
         final var sqrDist = dx * dx + dy * dy;
         if (sqrDist < best[2]) {
-            best[0] = x;
-            best[1] = y;
+            best[0] = cx;
+            best[1] = cy;
             best[2] = sqrDist;
         }
+    }
+
+    /**
+     * Checks whether a point satisfies the conic equation up to the relative residual threshold.
+     *
+     * @param params normalized conic parameters (a, b, c, d, e, f).
+     * @param x      x coordinate.
+     * @param y      y coordinate.
+     * @return true if the point lies on the conic, false otherwise.
+     */
+    private static boolean isOnConic(final double[] params, final double x, final double y) {
+        final var value = evaluate(params[0], params[1], params[2], params[3], params[4], params[5], x, y);
+        return Math.abs(value) <= RESIDUAL_THRESHOLD * (1.0 + x * x + y * y);
     }
 
     /**
