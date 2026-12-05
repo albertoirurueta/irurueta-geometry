@@ -22,7 +22,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
-import java.lang.reflect.InvocationTargetException;
 import java.util.Arrays;
 import java.util.Random;
 import java.util.function.DoubleUnaryOperator;
@@ -1613,26 +1612,27 @@ class ConicTest {
     @Test
     void computeClosestPointInCanonicalFrame_whenNoCandidateIsOnConic_throwsDegenerateConicException() {
         // x^2 + 2 y^2 + 1 = 0 has no real points, so every candidate is rejected
-        final var exception = assertThrows(InvocationTargetException.class,
-                () -> invokeCanonicalFrame(1e-9, 0.0, new double[]{1.0, 0.0, 2.0, 0.0, 0.0, 1.0}));
+        final var conic = new double[]{1.0, 0.0, 2.0, 0.0, 0.0, 1.0};
 
-        assertInstanceOf(DegenerateConicException.class, exception.getCause());
+        assertThrows(DegenerateConicException.class,
+                () -> Conic.computeClosestPointInCanonicalFrame(1e-9, 0.0, conic, 1e-9));
     }
 
     @Test
     void computeClosestPointInCanonicalFrame_whenConicIsNull_throwsDegenerateConicException() {
-        final var exception = assertThrows(InvocationTargetException.class,
-                () -> invokeCanonicalFrame(1.0, 1.0, new double[]{0.0, 0.0, 0.0, 0.0, 0.0, 0.0}));
+        final var conic = new double[]{0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
 
-        assertInstanceOf(DegenerateConicException.class, exception.getCause());
+        assertThrows(DegenerateConicException.class,
+                () -> Conic.computeClosestPointInCanonicalFrame(1.0, 1.0, conic, 1e-9));
     }
 
     @Test
     void computeClosestPointInCanonicalFrame_whenPointIsNearAxisWithinHardCaseThreshold_returnsPointOnConic()
-            throws ReflectiveOperationException {
+            throws DegenerateConicException {
         // ellipse x^2 / 4 + y^2 - 1 = 0 and points at 5e-7 (relaxed hard case gate), 1e-9 and 0 from its major axis
+        final var conic = new double[]{0.25, 0.0, 1.0, 0.0, 0.0, -1.0};
         for (final var offset : new double[]{5e-7, 1e-9, 0.0}) {
-            final var x = invokeCanonicalFrame(0.5, offset, new double[]{0.25, 0.0, 1.0, 0.0, 0.0, -1.0});
+            final var x = Conic.computeClosestPointInCanonicalFrame(0.5, offset, conic, 1e-9);
 
             assertEquals(1.0, x[0] * x[0] / 4.0 + x[1] * x[1], 1e-6);
             assertEquals(bruteForceEllipse(0.0, 0.0, 2.0, 1.0, 0.0, 0.5, offset),
@@ -1641,49 +1641,50 @@ class ConicTest {
     }
 
     @Test
-    void addCandidate_whenCandidateIsFarFromBest_isIgnored() throws ReflectiveOperationException {
+    void addCandidate_whenCandidateIsFarFromBest_isIgnored() {
+        // addCandidate tests use no rotation (cs = 1, sn = 0) and the query point at the origin
         final var best = new double[]{1.0, 0.0, 0.25};
 
-        invokeAddCandidate(-1.0, 0.0, null, false, best);
+        Conic.addCandidate(-1.0, 0.0, 1.0, 0.0, 0.0, 0.0, null, false, best);
 
         assertArrayEquals(new double[]{1.0, 0.0, 0.25}, best, 0.0);
     }
 
     @Test
-    void addCandidate_whenUnverifiedCandidateIsCloser_replacesBest() throws ReflectiveOperationException {
+    void addCandidate_whenUnverifiedCandidateIsCloser_replacesBest() {
         final var best = new double[]{Double.NaN, Double.NaN, Double.POSITIVE_INFINITY};
 
-        invokeAddCandidate(1.0, 0.5, null, false, best);
+        Conic.addCandidate(1.0, 0.5, 1.0, 0.0, 0.0, 0.0, null, false, best);
 
         assertArrayEquals(new double[]{1.0, 0.5, 1.25}, best, 0.0);
     }
 
     @Test
-    void addCandidate_whenCandidateIsNotFinite_isDiscarded() throws ReflectiveOperationException {
+    void addCandidate_whenCandidateIsNotFinite_isDiscarded() {
         final var best = new double[]{Double.NaN, Double.NaN, Double.POSITIVE_INFINITY};
 
-        invokeAddCandidate(Double.POSITIVE_INFINITY, 0.0, null, false, best);
-        invokeAddCandidate(0.0, Double.NaN, null, false, best);
+        Conic.addCandidate(Double.POSITIVE_INFINITY, 0.0, 1.0, 0.0, 0.0, 0.0, null, false, best);
+        Conic.addCandidate(0.0, Double.NaN, 1.0, 0.0, 0.0, 0.0, null, false, best);
 
         assertTrue(Double.isNaN(best[0]));
         assertEquals(Double.POSITIVE_INFINITY, best[2], 0.0);
     }
 
     @Test
-    void addCandidate_whenCandidateIsOnConic_isAcceptedWithoutProjection() throws ReflectiveOperationException {
+    void addCandidate_whenCandidateIsOnConic_isAcceptedWithoutProjection() {
         final var best = new double[]{Double.NaN, Double.NaN, Double.POSITIVE_INFINITY};
 
-        invokeAddCandidate(1.0, 0.0, UNIT_CIRCLE, true, best);
+        Conic.addCandidate(1.0, 0.0, 1.0, 0.0, 0.0, 0.0, UNIT_CIRCLE, true, best);
 
         assertArrayEquals(new double[]{1.0, 0.0, 1.0}, best, 0.0);
     }
 
     @Test
-    void addCandidate_whenCandidateIsNearConic_isProjectedOntoConic() throws ReflectiveOperationException {
+    void addCandidate_whenCandidateIsNearConic_isProjectedOntoConic() {
         // typical near-double root: accurate to about 1e-4, residual above threshold but small displacement
         final var best = new double[]{Double.NaN, Double.NaN, Double.POSITIVE_INFINITY};
 
-        invokeAddCandidate(1.0001, 0.0, UNIT_CIRCLE, true, best);
+        Conic.addCandidate(1.0001, 0.0, 1.0, 0.0, 0.0, 0.0, UNIT_CIRCLE, true, best);
 
         // projection stops as soon as the residual is within the threshold
         assertEquals(1.0, best[0], 1e-5);
@@ -1693,41 +1694,44 @@ class ConicTest {
     }
 
     @Test
-    void addCandidate_whenProjectionDisplacementIsTooLarge_rejectsCandidate() throws ReflectiveOperationException {
+    void addCandidate_whenProjectionDisplacementIsTooLarge_rejectsCandidate() {
         // a wrong root, 1% away from the conic: it could be projected, but the correction is too large
         final var best = new double[]{Double.NaN, Double.NaN, Double.POSITIVE_INFINITY};
 
-        invokeAddCandidate(1.01, 0.0, UNIT_CIRCLE, true, best);
+        Conic.addCandidate(1.01, 0.0, 1.0, 0.0, 0.0, 0.0, UNIT_CIRCLE, true, best);
 
         assertTrue(Double.isNaN(best[0]));
         assertEquals(Double.POSITIVE_INFINITY, best[2], 0.0);
     }
 
     @Test
-    void addCandidate_whenGradientVanishes_rejectsCandidate() throws ReflectiveOperationException {
+    void addCandidate_whenGradientVanishes_rejectsCandidate() {
         // f != 0 only: no point satisfies the equation and its gradient is null
         final var best = new double[]{Double.NaN, Double.NaN, Double.POSITIVE_INFINITY};
 
-        invokeAddCandidate(1.0, 0.0, new double[]{0.0, 0.0, 0.0, 0.0, 0.0, 1.0}, true, best);
+        final var params = new double[]{0.0, 0.0, 0.0, 0.0, 0.0, 1.0};
+        Conic.addCandidate(1.0, 0.0, 1.0, 0.0, 0.0, 0.0, params, true, best);
 
         assertTrue(Double.isNaN(best[0]));
     }
 
     @Test
-    void addCandidate_whenGradientIsNotFinite_rejectsCandidate() throws ReflectiveOperationException {
+    void addCandidate_whenGradientIsNotFinite_rejectsCandidate() {
         final var best = new double[]{Double.NaN, Double.NaN, Double.POSITIVE_INFINITY};
 
-        invokeAddCandidate(1.0, 0.0, new double[]{Double.MAX_VALUE, 0.0, 1.0, 0.0, 0.0, -1.0}, true, best);
+        final var params = new double[]{Double.MAX_VALUE, 0.0, 1.0, 0.0, 0.0, -1.0};
+        Conic.addCandidate(1.0, 0.0, 1.0, 0.0, 0.0, 0.0, params, true, best);
 
         assertTrue(Double.isNaN(best[0]));
     }
 
     @Test
-    void addCandidate_whenProjectionDoesNotConverge_rejectsCandidate() throws ReflectiveOperationException {
+    void addCandidate_whenProjectionDoesNotConverge_rejectsCandidate() {
         // x^2 + 1 = 0 has no real solution: Newton steps never reach the conic
         final var best = new double[]{Double.NaN, Double.NaN, Double.POSITIVE_INFINITY};
 
-        invokeAddCandidate(1.0, 0.0, new double[]{1.0, 0.0, 0.0, 0.0, 0.0, 1.0}, true, best);
+        final var params = new double[]{1.0, 0.0, 0.0, 0.0, 0.0, 1.0};
+        Conic.addCandidate(1.0, 0.0, 1.0, 0.0, 0.0, 0.0, params, true, best);
 
         assertTrue(Double.isNaN(best[0]));
     }
@@ -2647,24 +2651,6 @@ class ConicTest {
      * fine sampling around every local minimum of the coarse samples that is close to the best one, so that the
      * error is far below the coarse sampling step even when the point is very close to the curve.
      */
-    private static double[] invokeCanonicalFrame(final double px, final double py, final double[] conic)
-            throws ReflectiveOperationException {
-        final var method = Conic.class.getDeclaredMethod("computeClosestPointInCanonicalFrame", double.class,
-                double.class, double[].class, double.class);
-        method.setAccessible(true);
-        return (double[]) method.invoke(null, px, py, conic, 1e-9);
-    }
-
-    // candidate in the original frame (no rotation) with the query point at the origin
-    private static void invokeAddCandidate(
-            final double u1, final double u2, final double[] params, final boolean verify, final double[] best)
-            throws ReflectiveOperationException {
-        final var method = Conic.class.getDeclaredMethod("addCandidate", double.class, double.class, double.class,
-                double.class, double.class, double.class, double[].class, boolean.class, double[].class);
-        method.setAccessible(true);
-        method.invoke(null, u1, u2, 1.0, 0.0, 0.0, 0.0, params, verify, best);
-    }
-
     private static double bruteForceCurve(
             final DoubleUnaryOperator curve, final double px, final double py, final double from, final double to) {
         final var coarseStep = 1e-3;
