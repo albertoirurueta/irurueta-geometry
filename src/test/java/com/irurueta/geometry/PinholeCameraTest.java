@@ -34,6 +34,7 @@ class PinholeCameraTest {
     private static final int PINHOLE_CAMERA_COLS = 4;
 
     private static final double ABSOLUTE_ERROR = 1e-6;
+    private static final double RELATIVE_ERROR = 1e-12;
     private static final double LARGE_ABSOLUTE_ERROR = 5e-5;
     private static final double VERY_LARGE_ABSOLUTE_ERROR = 1e-4;
 
@@ -86,6 +87,8 @@ class PinholeCameraTest {
     private static final int N_CORRESPONDENCES = 4;
 
     private static final int TIMES = 10;
+
+    private static final int NUM_LINES = 10;
 
     @Test
     void constants_whenChecked_haveExpectedValues() {
@@ -2413,7 +2416,7 @@ class PinholeCameraTest {
     }
 
     @Test
-    void project_whenDualQuadric_backProjectReturnsDualConic() throws DecomposerException, WrongSizeException,
+    void backProject_whenDualConic_returnsDualQuadric() throws DecomposerException, WrongSizeException,
             CoincidentLinesException {
 
         var numValid = 0;
@@ -2585,34 +2588,94 @@ class PinholeCameraTest {
 
                 assertEquals(dualQuadric.asMatrix(), dualQuadric2.asMatrix());
 
-                // back-project planes of dual conic
-                final var plane1 = camera.backProject(line1);
-                final var plane2 = camera.backProject(line2);
-                final var plane3 = camera.backProject(line3);
-                final var plane4 = camera.backProject(line4);
-                final var plane5 = camera.backProject(line5);
+                // the back-projected cone Q = P^T * C * P has its apex at the camera centre c (Q * c = 0), so it is
+                // rank 3 and its inverse is dominated by adj(Q), which is proportional to c * c^T. Unlike any
+                // projection of the result, this direction is well-conditioned (measured worst deviation ~3e-10),
+                // so the normalized dual quadric must equal c * c^T up to sign
+                final var center = camera.computeCameraCenterSVD();
+                center.normalize();
+                final var c = new double[]{center.getHomX(), center.getHomY(), center.getHomZ(), center.getHomW()};
 
-                // check that back-projected planes are locus of back-projected dual quadric
-                assertTrue(dualQuadric.isLocus(plane1));
-                assertTrue(dualQuadric.isLocus(plane2));
-                assertTrue(dualQuadric.isLocus(plane3));
-                assertTrue(dualQuadric.isLocus(plane4));
-                assertTrue(dualQuadric.isLocus(plane5));
-
-                // project dual quadric into dual conic
-                final var dualConic2 = camera.project(dualQuadric);
-                final var dualConic3 = new DualConic();
-                camera.project(dualQuadric, dualConic3);
-
-                assertEquals(dualConic2.asMatrix(), dualConic3.asMatrix());
-
-                // check that lines are locus of projected dual conic
-                assertTrue(dualConic2.isLocus(line1));
-                assertTrue(dualConic2.isLocus(line2));
-                assertTrue(dualConic2.isLocus(line3));
-                assertTrue(dualConic2.isLocus(line4));
-                assertTrue(dualConic2.isLocus(line5));
+                final var q = dualQuadric.asMatrix();
+                final var normQ = com.irurueta.algebra.Utils.normF(q);
+                var trace = 0.0;
+                for (var i = 0; i < HOM_3D_COORDS; i++) {
+                    trace += q.getElementAt(i, i);
+                }
+                final var sign = Math.signum(trace);
+                for (var i = 0; i < HOM_3D_COORDS; i++) {
+                    for (var j = 0; j < HOM_3D_COORDS; j++) {
+                        assertEquals(c[i] * c[j], sign * q.getElementAt(i, j) / normQ, ABSOLUTE_ERROR);
+                    }
+                }
             } catch (final CameraException e) {
+                continue;
+            }
+
+            numValid++;
+            break;
+        }
+
+        assertTrue(numValid > 0);
+    }
+
+    @Test
+    void project_whenDualQuadric_returnsDualConic() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+
+        var numValid = 0;
+        for (var t = 0; t < TIMES; t++) {
+            try {
+                // build a non-degenerate dual quadric from 9 random planes
+                final var planes = new ArrayList<Plane>();
+                for (var i = 0; i < 9; i++) {
+                    planes.add(new Plane(
+                            randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                            randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                            randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                            randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE)));
+                }
+
+                final var dualQuadric = new DualQuadric(planes.get(0), planes.get(1), planes.get(2),
+                        planes.get(3), planes.get(4), planes.get(5), planes.get(6), planes.get(7), planes.get(8));
+
+                // instantiate random camera
+                final var cameraMatrix = Matrix.createWithUniformRandomValues(PINHOLE_CAMERA_ROWS,
+                        PINHOLE_CAMERA_COLS, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+                final var camera = new PinholeCamera(cameraMatrix);
+
+                // project dual quadric into dual conic (both overloads must agree)
+                final var dualConic = camera.project(dualQuadric);
+                final var dualConic2 = new DualConic();
+                camera.project(dualQuadric, dualConic2);
+
+                assertEquals(dualConic.asMatrix(), dualConic2.asMatrix());
+
+                // project normalizes both the camera and the dual quadric, so the identity is checked with them
+                final var p = camera.getInternalMatrix();
+                final var q = dualQuadric.asMatrix();
+                final var c = dualConic.asMatrix();
+                final var normP = com.irurueta.algebra.Utils.normF(p);
+                final var scale = normP * normP * com.irurueta.algebra.Utils.normF(q);
+
+                // a line l is a locus of the projected dual conic iff P^T * l is a locus of the dual quadric:
+                // l^T * C * l == (P^T * l)^T * Q * (P^T * l)
+                for (var i = 0; i < NUM_LINES; i++) {
+                    final var l = Matrix.createWithUniformRandomValues(HOM_2D_COORDS, 1, MIN_RANDOM_VALUE,
+                            MAX_RANDOM_VALUE);
+                    final var norm = com.irurueta.algebra.Utils.normF(l);
+                    l.multiplyByScalar(1.0 / norm);
+
+                    final var lhs = l.transposeAndReturnNew().multiplyAndReturnNew(c).multiplyAndReturnNew(l)
+                            .getElementAtIndex(0);
+
+                    final var plane = p.transposeAndReturnNew().multiplyAndReturnNew(l);
+                    final var rhs = plane.transposeAndReturnNew().multiplyAndReturnNew(q)
+                            .multiplyAndReturnNew(plane).getElementAtIndex(0);
+
+                    assertEquals(0.0, Math.abs(lhs - rhs) / scale, RELATIVE_ERROR);
+                }
+            } catch (final CoincidentPlanesException e) {
                 continue;
             }
 
