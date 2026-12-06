@@ -173,7 +173,13 @@ abstract class AbstractPnPPinholeCameraEstimator extends PointCorrespondencePinh
      * so exactly planar points are always detected as planar, and larger
      * thresholds make planar detection stricter, down to that noise floor
      * (about {@code 1e-14} relative to the largest singular value for the
-     * default tolerance). Use {@link #setPlanarConfigurationAllowed(boolean)}
+     * default tolerance). The rounding noise of the coordinates grows with
+     * {@code (Math.ulp(1.0) * scale)^2}, where {@code scale} is the largest
+     * absolute coordinate, so for points far from the origin compared with
+     * their spread the floor is higher (e.g. about {@code 1.6e-13} relative
+     * to the largest singular value for points 1e6 away from the origin with a
+     * spread of 0.01), and thresholds beyond its inverse have no further
+     * effect. Use {@link #setPlanarConfigurationAllowed(boolean)}
      * to always use the general configuration instead.
      */
     private double planarThreshold = INITIAL_PLANAR_THRESHOLD;
@@ -287,7 +293,13 @@ abstract class AbstractPnPPinholeCameraEstimator extends PointCorrespondencePinh
      * so exactly planar points are always detected as planar, and larger
      * thresholds make planar detection stricter, down to that noise floor
      * (about {@code 1e-14} relative to the largest singular value for the
-     * default tolerance). Use {@link #setPlanarConfigurationAllowed(boolean)}
+     * default tolerance). The rounding noise of the coordinates grows with
+     * {@code (Math.ulp(1.0) * scale)^2}, where {@code scale} is the largest
+     * absolute coordinate, so for points far from the origin compared with
+     * their spread the floor is higher (e.g. about {@code 1.6e-13} relative
+     * to the largest singular value for points 1e6 away from the origin with a
+     * spread of 0.01), and thresholds beyond its inverse have no further
+     * effect. Use {@link #setPlanarConfigurationAllowed(boolean)}
      * to always use the general configuration instead.
      *
      * @return threshold to determine whether 3D matched points are in a planar
@@ -311,7 +323,13 @@ abstract class AbstractPnPPinholeCameraEstimator extends PointCorrespondencePinh
      * so exactly planar points are always detected as planar, and larger
      * thresholds make planar detection stricter, down to that noise floor
      * (about {@code 1e-14} relative to the largest singular value for the
-     * default tolerance). Use {@link #setPlanarConfigurationAllowed(boolean)}
+     * default tolerance). The rounding noise of the coordinates grows with
+     * {@code (Math.ulp(1.0) * scale)^2}, where {@code scale} is the largest
+     * absolute coordinate, so for points far from the origin compared with
+     * their spread the floor is higher (e.g. about {@code 1.6e-13} relative
+     * to the largest singular value for points 1e6 away from the origin with a
+     * spread of 0.01), and thresholds beyond its inverse have no further
+     * effect. Use {@link #setPlanarConfigurationAllowed(boolean)}
      * to always use the general configuration instead.
      *
      * @param planarThreshold threshold to determine whether 3D matched points
