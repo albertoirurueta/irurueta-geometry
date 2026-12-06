@@ -65,6 +65,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `PinholeCameraTest` no longer round-trips a back-projected (singular) dual quadric through `project`, which failed
   intermittently on the dual-conic locus assertions; `project(DualQuadric)` is now tested with a non-degenerate dual
   quadric (#68).
+- Made the `estimate_*` tests of `RANSACEuclideanTransformation2DRobustEstimatorTest` generate outliers well separated
+  from the consensus threshold, so an outlier landing near it can no longer be captured by a slightly wrong model and
+  fail the tests intermittently (#70).
 
 ## [1.6.2] - 2026-11-24
 
