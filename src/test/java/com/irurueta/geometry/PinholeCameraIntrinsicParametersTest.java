@@ -20,6 +20,8 @@ import com.irurueta.algebra.Matrix;
 import com.irurueta.algebra.WrongSizeException;
 import com.irurueta.statistics.UniformRandomizer;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 
@@ -194,6 +196,66 @@ class PinholeCameraIntrinsicParametersTest {
         // try again with a threshold
         k.setInternalMatrix(kMatrix, ABSOLUTE_ERROR);
         assertTrue(kMatrix.equals(k.getInternalMatrix(), ABSOLUTE_ERROR));
+    }
+
+    @Test
+    void setInternalMatrix_whenLowerRightElementIsZero_throwsAndLeavesMatrixUnchanged() throws WrongSizeException {
+        final var kMatrix = Matrix.identity(INTRINSIC_ROWS, INTRINSIC_COLS);
+        kMatrix.setElementAt(0, 1, 2.0);
+        kMatrix.setElementAt(2, 2, 0.0);
+        final var expected = new Matrix(kMatrix);
+        final var k = new PinholeCameraIntrinsicParameters();
+
+        assertThrows(InvalidPinholeCameraIntrinsicParametersException.class, () -> k.setInternalMatrix(kMatrix));
+        assertThrows(InvalidPinholeCameraIntrinsicParametersException.class,
+                () -> new PinholeCameraIntrinsicParameters(kMatrix, ABSOLUTE_ERROR));
+        assertEquals(expected, kMatrix);
+        assertTrue(k.getInternalMatrix().equals(Matrix.identity(INTRINSIC_ROWS, INTRINSIC_COLS), ABSOLUTE_ERROR));
+    }
+
+    @Test
+    void setInternalMatrix_whenNotUpperTriangular_throwsAndLeavesMatrixUnchanged() throws WrongSizeException {
+        final var kMatrix = Matrix.identity(INTRINSIC_ROWS, INTRINSIC_COLS);
+        kMatrix.setElementAt(2, 0, 3.0);
+        kMatrix.setElementAt(2, 2, 2.0);
+        final var expected = new Matrix(kMatrix);
+        final var k = new PinholeCameraIntrinsicParameters();
+
+        assertThrows(InvalidPinholeCameraIntrinsicParametersException.class, () -> k.setInternalMatrix(kMatrix));
+        assertEquals(expected, kMatrix);
+    }
+
+    @Test
+    void setInternalMatrix_whenMatrixIsSmallerThan3x3_throwsInvalidPinholeCameraIntrinsicParametersException()
+            throws WrongSizeException {
+        final var kMatrix = Matrix.identity(2, 2);
+        final var k = new PinholeCameraIntrinsicParameters();
+
+        assertThrows(InvalidPinholeCameraIntrinsicParametersException.class, () -> k.setInternalMatrix(kMatrix));
+        assertThrows(InvalidPinholeCameraIntrinsicParametersException.class,
+                () -> new PinholeCameraIntrinsicParameters(kMatrix));
+    }
+
+    @Test
+    void setInternalMatrix_whenMatrixIsLargerThan3x3_throwsAndLeavesMatrixUnchanged() throws WrongSizeException {
+        final var kMatrix = Matrix.identity(4, 4);
+        kMatrix.setElementAt(2, 2, 2.0);
+        final var expected = new Matrix(kMatrix);
+        final var k = new PinholeCameraIntrinsicParameters();
+
+        assertThrows(InvalidPinholeCameraIntrinsicParametersException.class, () -> k.setInternalMatrix(kMatrix));
+        assertEquals(expected, kMatrix);
+    }
+
+    @Test
+    void setInternalMatrix_whenThresholdIsNegative_throwsAndLeavesMatrixUnchanged() throws WrongSizeException {
+        final var kMatrix = Matrix.identity(INTRINSIC_ROWS, INTRINSIC_COLS);
+        kMatrix.setElementAt(2, 2, 2.0);
+        final var expected = new Matrix(kMatrix);
+        final var k = new PinholeCameraIntrinsicParameters();
+
+        assertThrows(IllegalArgumentException.class, () -> k.setInternalMatrix(kMatrix, -1.0));
+        assertEquals(expected, kMatrix);
     }
 
     @Test
@@ -442,6 +504,36 @@ class PinholeCameraIntrinsicParametersTest {
         kMatrix.setElementAt(2, 0, 1e-6);
 
         assertFalse(PinholeCameraIntrinsicParameters.isValidMatrix(kMatrix, 1e-7));
+    }
+
+    @ParameterizedTest
+    @ValueSource(doubles = {0.5, 0.0, -1.0})
+    void isValidMatrix_whenLowerRightElementIsNotOne_returnsFalse(final double value) throws WrongSizeException {
+        final var kMatrix = Matrix.identity(INTRINSIC_ROWS, INTRINSIC_COLS);
+        kMatrix.setElementAt(2, 2, value);
+
+        assertFalse(PinholeCameraIntrinsicParameters.isValidMatrix(kMatrix));
+        assertFalse(PinholeCameraIntrinsicParameters.isValidMatrix(kMatrix, ABSOLUTE_ERROR));
+    }
+
+    @Test
+    void isValidMatrix_whenLowerRightElementWithinThreshold_returnsTrue() throws WrongSizeException {
+        for (final var delta : new double[]{1e-6, -1e-6}) {
+            final var kMatrix = Matrix.identity(INTRINSIC_ROWS, INTRINSIC_COLS);
+            kMatrix.setElementAt(2, 2, 1.0 + delta);
+
+            assertTrue(PinholeCameraIntrinsicParameters.isValidMatrix(kMatrix, 1e-5));
+        }
+    }
+
+    @Test
+    void isValidMatrix_whenLowerRightElementOutsideThreshold_returnsFalse() throws WrongSizeException {
+        for (final var delta : new double[]{1e-6, -1e-6}) {
+            final var kMatrix = Matrix.identity(INTRINSIC_ROWS, INTRINSIC_COLS);
+            kMatrix.setElementAt(2, 2, 1.0 + delta);
+
+            assertFalse(PinholeCameraIntrinsicParameters.isValidMatrix(kMatrix, 1e-7));
+        }
     }
 
     @Test
