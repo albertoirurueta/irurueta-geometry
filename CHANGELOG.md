@@ -62,6 +62,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   the SVD noise floor from it, instead of the fixed `1e-12`. As a result `setPlanarThreshold` is no longer capped near
   `1e11`: thresholds such as the default `1e13` or larger make planar detection stricter again, while exactly planar
   scenes are still detected as planar (#57).
+- `PinholeCameraTest` no longer round-trips a back-projected (singular) dual quadric through `project`, which failed
+  intermittently on the dual-conic locus assertions; `project(DualQuadric)` is now tested with a non-degenerate dual
+  quadric (#68).
 
 ## [1.6.2] - 2026-11-24
 
