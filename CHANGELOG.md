@@ -57,6 +57,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   determinant) by flipping the sign of the last column of `V` and recomputing the rotation as `V*U^T`, instead of
   negating a column of the rotation matrix, which is only equivalent when `U` is the identity. This affected
   planar and degenerate point configurations (also EPnP planar cases) (#54).
+- EPnP and UPnP pinhole camera estimators now configure the `SingularValueDecomposer` used for the planar check with
+  a tolerance of `4 * Math.ulp(1.0)` (using `SingularValueDecomposer.setEps` from irurueta-algebra 1.5.0) and derive
+  the SVD noise floor from it, instead of the fixed `1e-12`. As a result `setPlanarThreshold` is no longer capped near
+  `1e11`: thresholds such as the default `1e13` or larger make planar detection stricter again, while exactly planar
+  scenes are still detected as planar (#57).
 
 ## [1.6.2] - 2026-11-24
 

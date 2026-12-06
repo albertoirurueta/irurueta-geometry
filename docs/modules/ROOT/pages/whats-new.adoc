@@ -27,6 +27,9 @@ NOTE: This documentation was generated with the assistance of AI. Please report 
 * 🐛 `MetricTransformation3DEstimator` and `MetricTransformation2DEstimator` now correct rotation reflections by
   flipping the sign of the last column of `V` and recomputing `R = V*U^T`, fixing planar and degenerate
   configurations (also affecting planar EPnP).
+* 🐛 EPnP and UPnP now resolve the smallest singular value of the 3D points covariance with a tighter SVD tolerance
+  (`4 * Math.ulp(1.0)`), so `setPlanarThreshold` is no longer capped near `1e11` and the default `1e13` takes effect,
+  while exactly planar scenes are still detected as planar.
 
 == 1.6.2 (2026-11-24)
 

@@ -1793,6 +1793,50 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
     }
 
     @Test
+    void estimate_whenCloudIsSlightlyNonPlanar_isDetectedAsGeneral() throws GeometryException, LockedException,
+            NotReadyException {
+        // out of plane variance of about 7e-13 relative to s[0]: above the SVD noise (about 1e-14) but
+        // below the old noise floor (1e-11), hence general with the default threshold (1e13)
+        for (final var shift : new double[]{0.0, 1e3}) {
+            final var estimator = createPlanarityEstimator(shift, 1.0, 1e-6, true);
+            assertEquals(1e13, estimator.getPlanarThreshold(), 0.0);
+            estimator.estimate();
+            assertFalse(estimator.isPlanar());
+        }
+    }
+
+    @Test
+    void setPlanarThreshold_whenTightenedBeyondOldNoiseFloor_rejectsCloudPreviouslyPlanar() throws GeometryException,
+            LockedException, AlgebraException {
+        for (final var shift : new double[]{0.0, 1e3}) {
+            // out of plane variance of about 7e-13 relative to s[0]: planar with the old floor (1e-11)
+            final var estimator = createPlanarityEstimator(shift, 1.0, 1e-6, true);
+
+            estimator.setPlanarThreshold(1e11);
+            estimator.computeWorldControlPointsAndPointConfiguration();
+            assertTrue(estimator.isPlanar());
+
+            estimator.setPlanarThreshold(1e13);
+            estimator.computeWorldControlPointsAndPointConfiguration();
+            assertFalse(estimator.isPlanar());
+
+            estimator.setPlanarThreshold(1e14);
+            estimator.computeWorldControlPointsAndPointConfiguration();
+            assertFalse(estimator.isPlanar());
+
+            // out of plane variance of about 5e-14 relative to s[0]: planar for 1e13 but not for 1e14
+            final var thinner = createPlanarityEstimator(shift, 1.0, 2.6e-7, true);
+            thinner.setPlanarThreshold(1e13);
+            thinner.computeWorldControlPointsAndPointConfiguration();
+            assertTrue(thinner.isPlanar());
+
+            thinner.setPlanarThreshold(1e14);
+            thinner.computeWorldControlPointsAndPointConfiguration();
+            assertFalse(thinner.isPlanar());
+        }
+    }
+
+    @Test
     void computeWorldControlPointsAndPointConfiguration_whenPointsFarFromOrigin_isPlanarOnlyForFlatPoints() throws GeometryException,
             LockedException, AlgebraException {
         // the noise floor must not grow with the distance to the origin: clearly 3D clouds with
