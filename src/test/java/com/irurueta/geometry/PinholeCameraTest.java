@@ -88,6 +88,8 @@ class PinholeCameraTest {
 
     private static final int TIMES = 10;
 
+    private static final int NUM_LINES = 10;
+
     @Test
     void constants_whenChecked_haveExpectedValues() {
         assertEquals(3, PinholeCamera.PINHOLE_CAMERA_MATRIX_ROWS);
@@ -2585,6 +2587,27 @@ class PinholeCameraTest {
                 camera.backProject(dualConic, dualQuadric2);
 
                 assertEquals(dualQuadric.asMatrix(), dualQuadric2.asMatrix());
+
+                // the back-projected cone Q = P^T * C * P has its apex at the camera centre c (Q * c = 0), so it is
+                // rank 3 and its inverse is dominated by adj(Q), which is proportional to c * c^T. Unlike any
+                // projection of the result, this direction is well-conditioned (measured worst deviation ~3e-10),
+                // so the normalized dual quadric must equal c * c^T up to sign
+                final var center = camera.computeCameraCenterSVD();
+                center.normalize();
+                final var c = new double[]{center.getHomX(), center.getHomY(), center.getHomZ(), center.getHomW()};
+
+                final var q = dualQuadric.asMatrix();
+                final var normQ = com.irurueta.algebra.Utils.normF(q);
+                var trace = 0.0;
+                for (var i = 0; i < HOM_3D_COORDS; i++) {
+                    trace += q.getElementAt(i, i);
+                }
+                final var sign = Math.signum(trace);
+                for (var i = 0; i < HOM_3D_COORDS; i++) {
+                    for (var j = 0; j < HOM_3D_COORDS; j++) {
+                        assertEquals(c[i] * c[j], sign * q.getElementAt(i, j) / normQ, ABSOLUTE_ERROR);
+                    }
+                }
             } catch (final CameraException e) {
                 continue;
             }
@@ -2632,11 +2655,12 @@ class PinholeCameraTest {
                 final var p = camera.getInternalMatrix();
                 final var q = dualQuadric.asMatrix();
                 final var c = dualConic.asMatrix();
-                final var scale = Math.pow(com.irurueta.algebra.Utils.normF(p), 2.0) * com.irurueta.algebra.Utils.normF(q);
+                final var normP = com.irurueta.algebra.Utils.normF(p);
+                final var scale = normP * normP * com.irurueta.algebra.Utils.normF(q);
 
                 // a line l is a locus of the projected dual conic iff P^T * l is a locus of the dual quadric:
                 // l^T * C * l == (P^T * l)^T * Q * (P^T * l)
-                for (var i = 0; i < TIMES; i++) {
+                for (var i = 0; i < NUM_LINES; i++) {
                     final var l = Matrix.createWithUniformRandomValues(HOM_2D_COORDS, 1, MIN_RANDOM_VALUE,
                             MAX_RANDOM_VALUE);
                     final var norm = com.irurueta.algebra.Utils.normF(l);

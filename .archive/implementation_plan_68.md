@@ -97,17 +97,21 @@ Open clarifications: none
 ### Group 2 — Validate (Parallelizable: yes — single task)
 
 - [x] Task 3. Prove the tests are stable and the build stays green _(java)_ (validated: all sub-tasks 3.1-3.4 done)
-  - [x] Task 3.1. Delegate to `iru-gate-runner` (`Skill: iru-java-test`, selector — both tests pass (selector run).
+  - [x] Task 3.1. Delegate to `iru-gate-runner` (`Skill: iru-java-test`, selector
     `PinholeCameraTest#backProject_whenDualConic_returnsDualQuadric+project_whenDualQuadric_returnsDualConic`) so
-    test output stays out of the main context.
-  - [x] Task 3.2. Stability check via `iru-gate-runner`: temporarily annotate both tests with `@RepeatedTest(500)` — @RepeatedTest(500) on both tests: 1000 runs, 0 failures; reverted, not in diff.
+    test output stays out of the main context. — both tests pass (selector run).
+  - [x] Task 3.2. Stability check via `iru-gate-runner`: temporarily annotate both tests with `@RepeatedTest(500)`
     (or loop them); require 0 failures; revert the temporary annotation before finishing and confirm it is not in
-    the diff.
-  - [x] Task 3.3. Run the full `PinholeCameraTest` class and the complete unit suite via `iru-gate-runner`; confirm — full PinholeCameraTest and full unit suite pass (4202 tests; one unrelated flaky RANSACEuclideanTransformation2DRobustEstimatorTest failure on first run, clean on rerun); project(DualQuadric, DualConic) fully covered (only the unreachable catch line is missed; PinholeCamera 93% lines).
+    the diff. — @RepeatedTest(500) on both tests: 1000 runs, 0 failures; reverted, not in diff.
+  - [x] Task 3.3. Run the full `PinholeCameraTest` class and the complete unit suite via `iru-gate-runner`; confirm
     nothing regressed and `PinholeCamera.project(DualQuadric, DualConic)` remains covered (`iru-java-coverage`).
-  - [x] Task 3.4. Run `iru-check-license` on `PinholeCameraTest.java` and `iru-java-code-quality` (Checkstyle test — license header present; mvn install: 0 Checkstyle violations, PMD/CPD/SpotBugs pass; build-info.properties restored, not in diff.
+    — full PinholeCameraTest and full unit suite pass (4202 tests; one unrelated flaky
+    RANSACEuclideanTransformation2DRobustEstimatorTest failure on first run, clean on rerun, tracked in #70);
+    project(DualQuadric, DualConic) fully covered (only the unreachable catch line is missed; PinholeCamera 93% lines).
+  - [x] Task 3.4. Run `iru-check-license` on `PinholeCameraTest.java` and `iru-java-code-quality` (Checkstyle test
     rules: naming, visibility order) on the changed test file; fix findings in the changed code. Confirm
-    `build-info.properties` is not part of the diff (`git checkout --` it if the build touched it).
+    `build-info.properties` is not part of the diff (`git checkout --` it if the build touched it). — license header
+    present; mvn install: 0 Checkstyle violations, PMD/CPD/SpotBugs pass; build-info.properties restored, not in diff.
 
 ### Group 3 — Changelog (Parallelizable: yes — single task)
 
