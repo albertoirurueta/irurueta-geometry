@@ -55,6 +55,11 @@ class RANSACEuclideanTransformation2DRobustEstimatorTest implements EuclideanTra
 
     private static final int PERCENTAGE_OUTLIER = 20;
 
+    // Minimum error norm of an outlier. Outliers must be clearly separated from the consensus band (THRESHOLD),
+    // otherwise a slightly wrong model could capture an outlier lying close to the threshold while keeping every
+    // exact inlier, and RANSAC would legitimately prefer it over the exact model.
+    private static final double MIN_OUTLIER_ERROR = 10.0 * THRESHOLD;
+
     private int estimateStart;
     private int estimateEnd;
     private int estimateNextIteration;
@@ -593,11 +598,10 @@ class RANSACEuclideanTransformation2DRobustEstimatorTest implements EuclideanTra
                 Point2D outputPointWithError;
                 if (randomizer.nextInt(0, 100) < PERCENTAGE_OUTLIER) {
                     // point is outlier
-                    final var errorX = errorRandomizer.nextDouble();
-                    final var errorY = errorRandomizer.nextDouble();
+                    final var error = generateOutlierError(errorRandomizer);
                     outputPointWithError = new InhomogeneousPoint2D(
-                            outputPoint.getInhomX() + errorX,
-                            outputPoint.getInhomY() + errorY);
+                            outputPoint.getInhomX() + error[0],
+                            outputPoint.getInhomY() + error[1]);
                 } else {
                     // inlier point (without error)
                     outputPointWithError = outputPoint;
@@ -693,11 +697,10 @@ class RANSACEuclideanTransformation2DRobustEstimatorTest implements EuclideanTra
                 final Point2D outputPointWithError;
                 if (randomizer.nextInt(0, 100) < PERCENTAGE_OUTLIER) {
                     // point is outlier
-                    final var errorX = errorRandomizer.nextDouble();
-                    final var errorY = errorRandomizer.nextDouble();
+                    final var error = generateOutlierError(errorRandomizer);
                     outputPointWithError = new InhomogeneousPoint2D(
-                            outputPoint.getInhomX() + errorX,
-                            outputPoint.getInhomY() + errorY);
+                            outputPoint.getInhomX() + error[0],
+                            outputPoint.getInhomY() + error[1]);
                 } else {
                     // inlier point (without error)
                     outputPointWithError = outputPoint;
@@ -804,11 +807,10 @@ class RANSACEuclideanTransformation2DRobustEstimatorTest implements EuclideanTra
                 final Point2D outputPointWithError;
                 if (randomizer.nextInt(0, 100) < PERCENTAGE_OUTLIER) {
                     // point is outlier
-                    final var errorX = errorRandomizer.nextDouble();
-                    final var errorY = errorRandomizer.nextDouble();
+                    final var error = generateOutlierError(errorRandomizer);
                     outputPointWithError = new InhomogeneousPoint2D(
-                            outputPoint.getInhomX() + errorX,
-                            outputPoint.getInhomY() + errorY);
+                            outputPoint.getInhomX() + error[0],
+                            outputPoint.getInhomY() + error[1]);
                 } else {
                     // inlier point (without error)
                     outputPointWithError = outputPoint;
@@ -917,11 +919,10 @@ class RANSACEuclideanTransformation2DRobustEstimatorTest implements EuclideanTra
                 final Point2D outputPointWithError;
                 if (randomizer.nextInt(0, 100) < PERCENTAGE_OUTLIER) {
                     // point is outlier
-                    final var errorX = errorRandomizer.nextDouble();
-                    final var errorY = errorRandomizer.nextDouble();
+                    final var error = generateOutlierError(errorRandomizer);
                     outputPointWithError = new InhomogeneousPoint2D(
-                            outputPoint.getInhomX() + errorX,
-                            outputPoint.getInhomY() + errorY);
+                            outputPoint.getInhomX() + error[0],
+                            outputPoint.getInhomY() + error[1]);
                 } else {
                     // inlier point (without error)
                     outputPointWithError = outputPoint;
@@ -1002,6 +1003,24 @@ class RANSACEuclideanTransformation2DRobustEstimatorTest implements EuclideanTra
 
     private void reset() {
         estimateStart = estimateEnd = estimateNextIteration = estimateProgressChange = 0;
+    }
+
+    /**
+     * Generates the error to be added to a point to convert it into an outlier. Errors are resampled until their
+     * norm is at least {@link #MIN_OUTLIER_ERROR}. The loop terminates quickly because the standard deviation of the
+     * error ({@link #STD_ERROR}) is much larger than the minimum (rejection probability is about 0.5%).
+     *
+     * @param errorRandomizer randomizer generating error values.
+     * @return array containing error along x and y coordinates.
+     */
+    private static double[] generateOutlierError(final GaussianRandomizer errorRandomizer) {
+        double errorX;
+        double errorY;
+        do {
+            errorX = errorRandomizer.nextDouble();
+            errorY = errorRandomizer.nextDouble();
+        } while (Math.hypot(errorX, errorY) < MIN_OUTLIER_ERROR);
+        return new double[]{errorX, errorY};
     }
 
     private static void checkLocked(final RANSACEuclideanTransformation2DRobustEstimator estimator) {
