@@ -16,6 +16,10 @@
 package com.irurueta.geometry.estimators;
 
 import com.irurueta.algebra.AlgebraException;
+import com.irurueta.algebra.DecomposerException;
+import com.irurueta.algebra.Matrix;
+import com.irurueta.algebra.NoConvergenceException;
+import com.irurueta.algebra.SingularValueDecomposer;
 import com.irurueta.geometry.*;
 import com.irurueta.statistics.GaussianRandomizer;
 import com.irurueta.statistics.UniformRandomizer;
@@ -1961,6 +1965,39 @@ class EPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
         assertTrue(numValid > 0);
     }
 
+    @Test
+    void decomposeCovariance_whenTightToleranceConverges_returnsTightTolerance() throws AlgebraException {
+        final var decomposer = new SingularValueDecomposer(createCovariance());
+
+        final var eps = AbstractPnPPinholeCameraEstimator.decomposeCovariance(decomposer);
+
+        assertEquals(4.0 * Math.ulp(1.0), eps, 0.0);
+        assertEquals(eps, decomposer.getEps(), 0.0);
+        assertTrue(decomposer.isDecompositionAvailable());
+    }
+
+    @Test
+    void decomposeCovariance_whenTightToleranceDoesNotConverge_retriesWithDefaultTolerance() throws AlgebraException {
+        final var decomposer = new TightToleranceFailingDecomposer(createCovariance(), false);
+
+        final var eps = AbstractPnPPinholeCameraEstimator.decomposeCovariance(decomposer);
+
+        assertEquals(SingularValueDecomposer.EPS, eps, 0.0);
+        assertEquals(SingularValueDecomposer.EPS, decomposer.getEps(), 0.0);
+        assertEquals(2, decomposer.attempts);
+        assertTrue(decomposer.isDecompositionAvailable());
+    }
+
+    @Test
+    void decomposeCovariance_whenDefaultToleranceDoesNotConvergeEither_throwsNoConvergenceException()
+            throws AlgebraException {
+        final var decomposer = new TightToleranceFailingDecomposer(createCovariance(), true);
+
+        assertThrows(NoConvergenceException.class,
+                () -> AbstractPnPPinholeCameraEstimator.decomposeCovariance(decomposer));
+        assertEquals(2, decomposer.attempts);
+    }
+
     private void reset() {
         estimateStart = estimateEnd = estimationProgressChange = 0;
     }
@@ -2018,6 +2055,16 @@ class EPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
         return estimator;
     }
 
+    private static Matrix createCovariance() throws AlgebraException {
+        final var covariance = new Matrix(3, 3);
+        covariance.setElementAt(0, 0, 4.0);
+        covariance.setElementAt(1, 1, 2.0);
+        covariance.setElementAt(2, 2, 1.0);
+        covariance.setElementAt(0, 1, 0.5);
+        covariance.setElementAt(1, 0, 0.5);
+        return covariance;
+    }
+
     private static void cross(final double[] a, final double[] b, final double[] result) {
         result[0] = a[1] * b[2] - a[2] * b[1];
         result[1] = a[2] * b[0] - a[0] * b[2];
@@ -2026,5 +2073,31 @@ class EPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
         result[0] /= norm;
         result[1] /= norm;
         result[2] /= norm;
+    }
+
+    /**
+     * Decomposer that fails to converge whenever its tolerance is tighter than the default one (or always, when
+     * configured so), to exercise the retry of {@link AbstractPnPPinholeCameraEstimator#decomposeCovariance}.
+     */
+    private static final class TightToleranceFailingDecomposer extends SingularValueDecomposer {
+
+        private final boolean alwaysFail;
+
+        private int attempts;
+
+        private TightToleranceFailingDecomposer(final Matrix inputMatrix, final boolean alwaysFail) {
+            super(inputMatrix);
+            this.alwaysFail = alwaysFail;
+        }
+
+        @Override
+        public void decompose() throws com.irurueta.algebra.NotReadyException, com.irurueta.algebra.LockedException,
+                DecomposerException {
+            attempts++;
+            if (alwaysFail || getEps() < SingularValueDecomposer.EPS) {
+                throw new NoConvergenceException();
+            }
+            super.decompose();
+        }
     }
 }

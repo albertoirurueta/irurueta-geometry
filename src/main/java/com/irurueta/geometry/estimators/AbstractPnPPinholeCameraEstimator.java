@@ -805,9 +805,7 @@ abstract class AbstractPnPPinholeCameraEstimator extends PointCorrespondencePinh
         covar.setElementAt(2, 2, c33);
 
         final var decomposer = new SingularValueDecomposer(covar);
-        final var eps = SVD_EPS_FACTOR * Math.ulp(1.0);
-        decomposer.setEps(eps);
-        decomposer.decompose();
+        final var eps = decomposeCovariance(decomposer);
 
         final var singularValues = decomposer.getSingularValues();
         final var v = decomposer.getV();
@@ -815,7 +813,8 @@ abstract class AbstractPnPPinholeCameraEstimator extends PointCorrespondencePinh
         // planar check
         int numControl;
         // Even for exactly planar points the smallest singular value is not zero: the SVD only converges
-        // up to the configured tolerance (eps = SVD_EPS_FACTOR * ulp(1.0)) relative to the largest singular
+        // up to the tolerance actually used (eps = SVD_EPS_FACTOR * ulp(1.0), or the default
+        // SingularValueDecomposer.EPS if the decomposition had to be retried) relative to the largest singular
         // value, and coordinates carry a rounding error of about ulp(1.0) * scale.
         // Hence the ratio criterion is combined with a noise floor that is relative to s0
         // (and translation invariant) plus the negligible coordinate rounding.
@@ -856,6 +855,35 @@ abstract class AbstractPnPPinholeCameraEstimator extends PointCorrespondencePinh
         // add centroid (it will be used for the metric transformation
         // estimation)
         controlWorldPoints.add(centroid);
+    }
+
+    /**
+     * Decomposes the covariance matrix of the 3D points with a tight convergence
+     * tolerance ({@code SVD_EPS_FACTOR * Math.ulp(1.0)}), so that its smallest
+     * singular value is resolved finely enough for the default planar threshold.
+     * If the decomposition does not converge within the maximum number of
+     * iterations with that tolerance, it is retried once with the default
+     * tolerance ({@link SingularValueDecomposer#EPS}), so that the planar check
+     * never fails where it used to succeed (planar detection then becomes as
+     * coarse as before the tolerance was tightened).
+     *
+     * @param decomposer decomposer whose input matrix is the covariance matrix
+     *                   of the 3D points.
+     * @return convergence tolerance actually used by the decomposition.
+     * @throws AlgebraException if the decomposition fails even with the default
+     *                          tolerance.
+     */
+    static double decomposeCovariance(final SingularValueDecomposer decomposer) throws AlgebraException {
+        final var eps = SVD_EPS_FACTOR * Math.ulp(1.0);
+        decomposer.setEps(eps);
+        try {
+            decomposer.decompose();
+            return eps;
+        } catch (final NoConvergenceException e) {
+            decomposer.setEps(SingularValueDecomposer.EPS);
+            decomposer.decompose();
+            return SingularValueDecomposer.EPS;
+        }
     }
 
     /**
