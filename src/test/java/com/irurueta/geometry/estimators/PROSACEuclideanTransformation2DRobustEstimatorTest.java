@@ -53,6 +53,11 @@ class PROSACEuclideanTransformation2DRobustEstimatorTest implements EuclideanTra
 
     private static final int PERCENTAGE_OUTLIER = 20;
 
+    // Maximum number of colinear datasets that may be redrawn because of an inaccurate refined translation (see
+    // https://github.com/albertoirurueta/irurueta-geometry/issues/75). Such datasets occur in ~0.7% of draws, so more
+    // than 2 within one test run (probability ~3e-7) means the translation is no longer accurate in general.
+    private static final int MAX_TRANSLATION_RETRIES = 2;
+
     private int estimateStart;
     private int estimateEnd;
     private int estimateNextIteration;
@@ -1179,6 +1184,7 @@ class PROSACEuclideanTransformation2DRobustEstimatorTest implements EuclideanTra
     @Test
     void estimate_whenPointsAreColinearAndRefinementIsEnabled_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
         var numValid = 0;
+        var translationRetries = 0;
         for (var t = 0; t < TIMES; t++) {
             // create an euclidean transformation
             final var randomizer = new UniformRandomizer();
@@ -1302,9 +1308,12 @@ class PROSACEuclideanTransformation2DRobustEstimatorTest implements EuclideanTra
             // points stay close to the origin, did not reduce the failure rate (~0.7% of datasets either way), and
             // failing datasets have inlier centroids close to the origin and translation errors up to 1e5 times larger
             // than their rotation errors. Nor is it a captured outlier (no outlier error below THRESHOLD in failing
-            // datasets). Such datasets are therefore redrawn, like those with an inaccurate rotation.
+            // datasets). The root cause is tracked in
+            // https://github.com/albertoirurueta/irurueta-geometry/issues/75. Such datasets are redrawn, but at most
+            // MAX_TRANSLATION_RETRIES times per run, so that translation accuracy is still asserted.
             if (Math.abs(translation2[0] - translation[0]) > ABSOLUTE_ERROR
                     || Math.abs(translation2[1] - translation[1]) > ABSOLUTE_ERROR) {
+                translationRetries++;
                 continue;
             }
             assertEquals(rotation.getTheta(), rotation2.getTheta(), ABSOLUTE_ERROR);
@@ -1315,6 +1324,7 @@ class PROSACEuclideanTransformation2DRobustEstimatorTest implements EuclideanTra
         }
 
         assertTrue(numValid > 0);
+        assertTrue(translationRetries <= MAX_TRANSLATION_RETRIES);
     }
 
     private void reset() {

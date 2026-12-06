@@ -764,7 +764,8 @@ class PROMedSLineCorrespondenceAffineTransformation2DRobustEstimatorTest
             a.multiplyByScalar(1.0 / norm);
             decomposer.setInputMatrix(a);
             decomposer.decompose();
-        } while (decomposer.getConditionNumber() > MAX_CONDITION_NUMBER);
+            // negated comparison so that a NaN condition number (degenerate draw) is also redrawn
+        } while (!(decomposer.getConditionNumber() <= MAX_CONDITION_NUMBER));
         return a;
     }
 

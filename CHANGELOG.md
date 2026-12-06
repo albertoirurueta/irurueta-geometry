@@ -69,9 +69,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   from the consensus threshold, so an outlier landing near it can no longer be captured by a slightly wrong model and
   fail the tests intermittently (#70).
 - Measured the `estimate_*` tests of the 29 sibling 2D transformation robust estimator test classes of #70 for
-  intermittent failures and fixed the three flaky ones by conditioning their test data or tolerances rather than by
+  intermittent failures. Four were flaky; three are fixed by conditioning their test data or tolerances rather than by
   separating outliers: `PROSACEuclideanTransformation2DRobustEstimatorTest` now also retries colinear draws whose
-  translation is inaccurate (as it already did for the rotation),
+  translation is inaccurate (as it already did for the rotation, at most twice per run; root cause tracked in #75),
   `PROMedSLineCorrespondenceAffineTransformation2DRobustEstimatorTest` rejects ill-conditioned random affine
   transformations and uses a tighter stop threshold, and
   `PROMedSPointCorrespondenceProjectiveTransformation2DRobustEstimatorTest` uses a tighter stop threshold for its
