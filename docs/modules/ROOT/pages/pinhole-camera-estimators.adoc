@@ -160,6 +160,12 @@ For planar point configurations the reprojection error cannot distinguish a came
 plane, so UPnP (like EPnP) then selects the solution with most points in front of the camera (also considering the
 reflected counterpart of each candidate); general configurations keep the solution with the smallest reprojection
 error.
++
+Whether the 3D points are planar is decided from the singular values of their covariance matrix: the points are
+planar when the smallest one is smaller than the largest one divided by `getPlanarThreshold()` (default `1e13`), or
+lies within the numerical noise of the SVD (computed with a tolerance of a few `Math.ulp(1.0)`) plus the rounding of
+the coordinates. Larger thresholds make planar detection stricter; `setPlanarConfigurationAllowed(false)` always uses
+the general configuration.
 
 Both are still wrapped by the standard five robust algorithms
 (`{RANSAC|LMedS|MSAC|PROSAC|PROMedS}EPnPPointCorrespondencePinholeCameraRobustEstimator` and the `UPnP`

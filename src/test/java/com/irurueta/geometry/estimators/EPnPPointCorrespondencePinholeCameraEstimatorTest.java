@@ -16,6 +16,10 @@
 package com.irurueta.geometry.estimators;
 
 import com.irurueta.algebra.AlgebraException;
+import com.irurueta.algebra.DecomposerException;
+import com.irurueta.algebra.Matrix;
+import com.irurueta.algebra.NoConvergenceException;
+import com.irurueta.algebra.SingularValueDecomposer;
 import com.irurueta.geometry.*;
 import com.irurueta.statistics.GaussianRandomizer;
 import com.irurueta.statistics.UniformRandomizer;
@@ -1361,6 +1365,54 @@ class EPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
     }
 
     @Test
+    void estimate_whenCloudIsSlightlyNonPlanar_isDetectedAsGeneral() throws GeometryException, LockedException,
+            NotReadyException {
+        // out of plane variance of about 7e-13 relative to s[0]: above the SVD noise (about 1e-14) but
+        // below the old noise floor (1e-11), hence general with the default threshold (1e13)
+        for (final var shift : new double[]{0.0, 1e3}) {
+            final var estimator = createPlanarityEstimator(shift, 1.0, 1e-6, true);
+            assertEquals(1e13, estimator.getPlanarThreshold(), 0.0);
+            estimator.estimate();
+            assertFalse(estimator.isPlanar());
+        }
+    }
+
+    @Test
+    void setPlanarThreshold_whenTightenedBeyondOldNoiseFloor_rejectsCloudPreviouslyPlanar() throws GeometryException,
+            LockedException, AlgebraException {
+        for (final var shift : new double[]{0.0, 1e3}) {
+            // out of plane variance of about 7e-13 relative to s[0]: planar with the old floor (1e-11)
+            final var estimator = createPlanarityEstimator(shift, 1.0, 1e-6, true);
+
+            estimator.setPlanarThreshold(1e11);
+            estimator.computeWorldControlPointsAndPointConfiguration();
+            assertTrue(estimator.isPlanar());
+
+            estimator.setPlanarThreshold(1e13);
+            estimator.computeWorldControlPointsAndPointConfiguration();
+            assertFalse(estimator.isPlanar());
+
+            estimator.setPlanarThreshold(1e14);
+            estimator.computeWorldControlPointsAndPointConfiguration();
+            assertFalse(estimator.isPlanar());
+
+            // out of plane variance of about 3.2e-14 relative to s[0] (geometric middle of 1e-14 and 1e-13):
+            // planar for 1e13 but not for 1e14. The ratio is checked first, so that a change of the seeded
+            // data fails here, clearly, instead of flipping the classification below
+            final var thinner = createPlanarityEstimator(shift, 1.0, 2.25e-7, true);
+            final var ratio = relativeOutOfPlaneVariance(thinner);
+            assertTrue(ratio > 2e-14 && ratio < 5e-14, "unexpected s2 / s0 ratio: " + ratio);
+            thinner.setPlanarThreshold(1e13);
+            thinner.computeWorldControlPointsAndPointConfiguration();
+            assertTrue(thinner.isPlanar());
+
+            thinner.setPlanarThreshold(1e14);
+            thinner.computeWorldControlPointsAndPointConfiguration();
+            assertFalse(thinner.isPlanar());
+        }
+    }
+
+    @Test
     void computeWorldControlPointsAndPointConfiguration_whenPointsFarFromOrigin_isPlanarOnlyForFlatPoints() throws GeometryException,
             LockedException, AlgebraException {
         // the noise floor must not grow with the distance to the origin: clearly 3D clouds with
@@ -1917,6 +1969,39 @@ class EPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
         assertTrue(numValid > 0);
     }
 
+    @Test
+    void decomposeCovariance_whenTightToleranceConverges_returnsTightTolerance() throws AlgebraException {
+        final var decomposer = new SingularValueDecomposer(createCovariance());
+
+        final var eps = AbstractPnPPinholeCameraEstimator.decomposeCovariance(decomposer);
+
+        assertEquals(4.0 * Math.ulp(1.0), eps, 0.0);
+        assertEquals(eps, decomposer.getEps(), 0.0);
+        assertTrue(decomposer.isDecompositionAvailable());
+    }
+
+    @Test
+    void decomposeCovariance_whenTightToleranceDoesNotConverge_retriesWithDefaultTolerance() throws AlgebraException {
+        final var decomposer = new TightToleranceFailingDecomposer(createCovariance(), false);
+
+        final var eps = AbstractPnPPinholeCameraEstimator.decomposeCovariance(decomposer);
+
+        assertEquals(SingularValueDecomposer.EPS, eps, 0.0);
+        assertEquals(SingularValueDecomposer.EPS, decomposer.getEps(), 0.0);
+        assertEquals(2, decomposer.attempts);
+        assertTrue(decomposer.isDecompositionAvailable());
+    }
+
+    @Test
+    void decomposeCovariance_whenDefaultToleranceDoesNotConvergeEither_throwsNoConvergenceException()
+            throws AlgebraException {
+        final var decomposer = new TightToleranceFailingDecomposer(createCovariance(), true);
+
+        assertThrows(NoConvergenceException.class,
+                () -> AbstractPnPPinholeCameraEstimator.decomposeCovariance(decomposer));
+        assertEquals(2, decomposer.attempts);
+    }
+
     private void reset() {
         estimateStart = estimateEnd = estimationProgressChange = 0;
     }
@@ -1951,6 +2036,26 @@ class EPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
         assertTrue(estimator.isLocked());
     }
 
+    private static double relativeOutOfPlaneVariance(final EPnPPointCorrespondencePinholeCameraEstimator estimator)
+            throws AlgebraException, GeometryException {
+        final var points = estimator.getPoints3D();
+        final var centroid = Point3D.centroid(points);
+        final var covariance = new com.irurueta.algebra.Matrix(3, 3);
+        for (final var point : points) {
+            final var d = new double[]{point.getInhomX() - centroid.getInhomX(),
+                    point.getInhomY() - centroid.getInhomY(), point.getInhomZ() - centroid.getInhomZ()};
+            for (var i = 0; i < 3; i++) {
+                for (var j = 0; j < 3; j++) {
+                    covariance.setElementAt(i, j, covariance.getElementAt(i, j) + d[i] * d[j] / points.size());
+                }
+            }
+        }
+        final var decomposer = new com.irurueta.algebra.SingularValueDecomposer(covariance);
+        AbstractPnPPinholeCameraEstimator.decomposeCovariance(decomposer);
+        final var singularValues = decomposer.getSingularValues();
+        return singularValues[2] / singularValues[0];
+    }
+
     private static EPnPPointCorrespondencePinholeCameraEstimator createPlanarityEstimator(
             final double shift, final double spread, final double outOfPlane, final boolean planarAllowed)
             throws LockedException, GeometryException {
@@ -1974,6 +2079,16 @@ class EPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
         return estimator;
     }
 
+    private static Matrix createCovariance() throws AlgebraException {
+        final var covariance = new Matrix(3, 3);
+        covariance.setElementAt(0, 0, 4.0);
+        covariance.setElementAt(1, 1, 2.0);
+        covariance.setElementAt(2, 2, 1.0);
+        covariance.setElementAt(0, 1, 0.5);
+        covariance.setElementAt(1, 0, 0.5);
+        return covariance;
+    }
+
     private static void cross(final double[] a, final double[] b, final double[] result) {
         result[0] = a[1] * b[2] - a[2] * b[1];
         result[1] = a[2] * b[0] - a[0] * b[2];
@@ -1982,5 +2097,31 @@ class EPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
         result[0] /= norm;
         result[1] /= norm;
         result[2] /= norm;
+    }
+
+    /**
+     * Decomposer that fails to converge whenever its tolerance is tighter than the default one (or always, when
+     * configured so), to exercise the retry of {@link AbstractPnPPinholeCameraEstimator#decomposeCovariance}.
+     */
+    private static final class TightToleranceFailingDecomposer extends SingularValueDecomposer {
+
+        private final boolean alwaysFail;
+
+        private int attempts;
+
+        private TightToleranceFailingDecomposer(final Matrix inputMatrix, final boolean alwaysFail) {
+            super(inputMatrix);
+            this.alwaysFail = alwaysFail;
+        }
+
+        @Override
+        public void decompose() throws com.irurueta.algebra.NotReadyException, com.irurueta.algebra.LockedException,
+                DecomposerException {
+            attempts++;
+            if (alwaysFail || getEps() < SingularValueDecomposer.EPS) {
+                throw new NoConvergenceException();
+            }
+            super.decompose();
+        }
     }
 }

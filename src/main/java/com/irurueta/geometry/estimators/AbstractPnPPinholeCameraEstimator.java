@@ -55,12 +55,26 @@ abstract class AbstractPnPPinholeCameraEstimator extends PointCorrespondencePinh
     static final int PLANAR_NUM_CONTROL_POINTS = 3;
 
     /**
-     * Factor applied to the convergence tolerance of {@link SingularValueDecomposer}
-     * ({@link SingularValueDecomposer#EPS}) and to the largest singular value of the covariance
-     * matrix of the 3D points to obtain the numerical noise of its smallest singular value.
-     * The decomposer only resolves singular values up to about {@code EPS * s0}: on exactly
+     * Multiple of {@code Math.ulp(1.0)} used as convergence tolerance of the
+     * {@link SingularValueDecomposer} when decomposing the covariance matrix of the 3D points
+     * (instead of its default {@link SingularValueDecomposer#EPS}, which is too coarse to
+     * resolve the default planar threshold). Measured on 48,000 exactly planar scenes (shifts
+     * 0 to 1e6, spreads 0.01 to 100) plus 189,000 general and degenerate matrices: with this
+     * value the decomposition converged in every case (0 failures).
+     */
+    private static final double SVD_EPS_FACTOR = 4.0;
+
+    /**
+     * Factor applied to the configured convergence tolerance of the
+     * {@link SingularValueDecomposer} ({@code SVD_EPS_FACTOR * Math.ulp(1.0)}) and to the
+     * largest singular value of the covariance matrix of the 3D points to obtain the numerical
+     * noise of its smallest singular value.
+     * The decomposer only resolves singular values up to about {@code eps * s0}: on exactly
      * planar scenes, at any distance from the origin, the smallest singular value was measured
-     * up to about {@code 1.25 * EPS * s0}, so this factor leaves a margin of about 8.
+     * up to about {@code 1.2 * eps * s0} (pure SVD noise), so this factor leaves a margin of
+     * about 8. The overall maximum of {@code s2 / s0} measured on exactly planar scenes
+     * (dominated by coordinate rounding) was 1.5e-14, below the default planar threshold
+     * (1e13 means 1e-13).
      */
     private static final double SVD_NOISE_FACTOR = 10.0;
 
@@ -151,13 +165,21 @@ abstract class AbstractPnPPinholeCameraEstimator extends PointCorrespondencePinh
      * Points are considered to be laying in a plane when the smallest singular
      * value of their covariance matrix has a value much smaller than the
      * largest one as many times as this value.
-     * Because the SVD used to compute those singular values only resolves them
-     * up to a relative accuracy of about {@link SingularValueDecomposer#EPS},
-     * points are also considered planar when the smallest singular value is
-     * within that numerical noise floor (plus the rounding noise of the
-     * coordinates). Hence, thresholds larger than about
-     * {@code 1 / (10 * SingularValueDecomposer.EPS)} cannot make planar
-     * detection stricter: use {@link #setPlanarConfigurationAllowed(boolean)}
+     * The SVD used to compute those singular values is configured with a
+     * tolerance of a few units of machine epsilon, so its numerical noise
+     * floor is several orders of magnitude below the default threshold.
+     * Points are also considered planar when the smallest singular value is
+     * within that noise floor (plus the rounding noise of the coordinates),
+     * so exactly planar points are always detected as planar, and larger
+     * thresholds make planar detection stricter, down to that noise floor
+     * (about {@code 1e-14} relative to the largest singular value for the
+     * default tolerance). The rounding noise of the coordinates grows with
+     * {@code (Math.ulp(1.0) * scale)^2}, where {@code scale} is the largest
+     * absolute coordinate, so for points far from the origin compared with
+     * their spread the floor is higher (e.g. about {@code 1.6e-13} relative
+     * to the largest singular value for points 1e6 away from the origin with a
+     * spread of 0.01), and thresholds beyond its inverse have no further
+     * effect. Use {@link #setPlanarConfigurationAllowed(boolean)}
      * to always use the general configuration instead.
      */
     private double planarThreshold = INITIAL_PLANAR_THRESHOLD;
@@ -263,13 +285,21 @@ abstract class AbstractPnPPinholeCameraEstimator extends PointCorrespondencePinh
      * Points are considered to be laying in a plane when the smallest singular
      * value of their covariance matrix has a value much smaller than the
      * largest one as many times as this value.
-     * Because the SVD used to compute those singular values only resolves them
-     * up to a relative accuracy of about {@link SingularValueDecomposer#EPS},
-     * points are also considered planar when the smallest singular value is
-     * within that numerical noise floor (plus the rounding noise of the
-     * coordinates). Hence, thresholds larger than about
-     * {@code 1 / (10 * SingularValueDecomposer.EPS)} cannot make planar
-     * detection stricter: use {@link #setPlanarConfigurationAllowed(boolean)}
+     * The SVD used to compute those singular values is configured with a
+     * tolerance of a few units of machine epsilon, so its numerical noise
+     * floor is several orders of magnitude below the default threshold.
+     * Points are also considered planar when the smallest singular value is
+     * within that noise floor (plus the rounding noise of the coordinates),
+     * so exactly planar points are always detected as planar, and larger
+     * thresholds make planar detection stricter, down to that noise floor
+     * (about {@code 1e-14} relative to the largest singular value for the
+     * default tolerance). The rounding noise of the coordinates grows with
+     * {@code (Math.ulp(1.0) * scale)^2}, where {@code scale} is the largest
+     * absolute coordinate, so for points far from the origin compared with
+     * their spread the floor is higher (e.g. about {@code 1.6e-13} relative
+     * to the largest singular value for points 1e6 away from the origin with a
+     * spread of 0.01), and thresholds beyond its inverse have no further
+     * effect. Use {@link #setPlanarConfigurationAllowed(boolean)}
      * to always use the general configuration instead.
      *
      * @return threshold to determine whether 3D matched points are in a planar
@@ -285,13 +315,21 @@ abstract class AbstractPnPPinholeCameraEstimator extends PointCorrespondencePinh
      * Points are considered to be laying in a plane when the smallest singular
      * value of their covariance matrix has a value much smaller than the
      * largest one as many times as this value.
-     * Because the SVD used to compute those singular values only resolves them
-     * up to a relative accuracy of about {@link SingularValueDecomposer#EPS},
-     * points are also considered planar when the smallest singular value is
-     * within that numerical noise floor (plus the rounding noise of the
-     * coordinates). Hence, thresholds larger than about
-     * {@code 1 / (10 * SingularValueDecomposer.EPS)} cannot make planar
-     * detection stricter: use {@link #setPlanarConfigurationAllowed(boolean)}
+     * The SVD used to compute those singular values is configured with a
+     * tolerance of a few units of machine epsilon, so its numerical noise
+     * floor is several orders of magnitude below the default threshold.
+     * Points are also considered planar when the smallest singular value is
+     * within that noise floor (plus the rounding noise of the coordinates),
+     * so exactly planar points are always detected as planar, and larger
+     * thresholds make planar detection stricter, down to that noise floor
+     * (about {@code 1e-14} relative to the largest singular value for the
+     * default tolerance). The rounding noise of the coordinates grows with
+     * {@code (Math.ulp(1.0) * scale)^2}, where {@code scale} is the largest
+     * absolute coordinate, so for points far from the origin compared with
+     * their spread the floor is higher (e.g. about {@code 1.6e-13} relative
+     * to the largest singular value for points 1e6 away from the origin with a
+     * spread of 0.01), and thresholds beyond its inverse have no further
+     * effect. Use {@link #setPlanarConfigurationAllowed(boolean)}
      * to always use the general configuration instead.
      *
      * @param planarThreshold threshold to determine whether 3D matched points
@@ -785,7 +823,7 @@ abstract class AbstractPnPPinholeCameraEstimator extends PointCorrespondencePinh
         covar.setElementAt(2, 2, c33);
 
         final var decomposer = new SingularValueDecomposer(covar);
-        decomposer.decompose();
+        final var eps = decomposeCovariance(decomposer);
 
         final var singularValues = decomposer.getSingularValues();
         final var v = decomposer.getV();
@@ -793,13 +831,14 @@ abstract class AbstractPnPPinholeCameraEstimator extends PointCorrespondencePinh
         // planar check
         int numControl;
         // Even for exactly planar points the smallest singular value is not zero: the SVD only converges
-        // up to a tolerance of SingularValueDecomposer.EPS (1e-12) relative to the largest singular
-        // value, which is coarser than the default planar threshold (1e13), and coordinates carry a
-        // rounding error of about eps * scale. Hence the ratio criterion is combined with a noise floor
-        // that is relative to s0 (and translation invariant) plus the negligible coordinate rounding.
+        // up to the tolerance actually used (eps = SVD_EPS_FACTOR * ulp(1.0), or the default
+        // SingularValueDecomposer.EPS if the decomposition had to be retried) relative to the largest singular
+        // value, and coordinates carry a rounding error of about ulp(1.0) * scale.
+        // Hence the ratio criterion is combined with a noise floor that is relative to s0
+        // (and translation invariant) plus the negligible coordinate rounding.
         final var s0 = Math.abs(singularValues[0]);
         final var coordinateNoise = Math.ulp(1.0) * scale;
-        final var noiseFloor = SVD_NOISE_FACTOR * SingularValueDecomposer.EPS * s0
+        final var noiseFloor = SVD_NOISE_FACTOR * eps * s0
                 + COORDINATE_NOISE_FACTOR * coordinateNoise * coordinateNoise;
         if (!planarConfigurationAllowed
                 || Math.abs(singularValues[2]) > Math.max(s0 / planarThreshold, noiseFloor)) {
@@ -834,6 +873,35 @@ abstract class AbstractPnPPinholeCameraEstimator extends PointCorrespondencePinh
         // add centroid (it will be used for the metric transformation
         // estimation)
         controlWorldPoints.add(centroid);
+    }
+
+    /**
+     * Decomposes the covariance matrix of the 3D points with a tight convergence
+     * tolerance ({@code SVD_EPS_FACTOR * Math.ulp(1.0)}), so that its smallest
+     * singular value is resolved finely enough for the default planar threshold.
+     * If the decomposition does not converge within the maximum number of
+     * iterations with that tolerance, it is retried once with the default
+     * tolerance ({@link SingularValueDecomposer#EPS}), so that the planar check
+     * never fails where it used to succeed (planar detection then becomes as
+     * coarse as before the tolerance was tightened).
+     *
+     * @param decomposer decomposer whose input matrix is the covariance matrix
+     *                   of the 3D points.
+     * @return convergence tolerance actually used by the decomposition.
+     * @throws AlgebraException if the decomposition fails even with the default
+     *                          tolerance.
+     */
+    static double decomposeCovariance(final SingularValueDecomposer decomposer) throws AlgebraException {
+        final var eps = SVD_EPS_FACTOR * Math.ulp(1.0);
+        decomposer.setEps(eps);
+        try {
+            decomposer.decompose();
+            return eps;
+        } catch (final NoConvergenceException e) {
+            decomposer.setEps(SingularValueDecomposer.EPS);
+            decomposer.decompose();
+            return SingularValueDecomposer.EPS;
+        }
     }
 
     /**

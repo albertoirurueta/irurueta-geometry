@@ -1793,6 +1793,54 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
     }
 
     @Test
+    void estimate_whenCloudIsSlightlyNonPlanar_isDetectedAsGeneral() throws GeometryException, LockedException,
+            NotReadyException {
+        // out of plane variance of about 7e-13 relative to s[0]: above the SVD noise (about 1e-14) but
+        // below the old noise floor (1e-11), hence general with the default threshold (1e13)
+        for (final var shift : new double[]{0.0, 1e3}) {
+            final var estimator = createPlanarityEstimator(shift, 1.0, 1e-6, true);
+            assertEquals(1e13, estimator.getPlanarThreshold(), 0.0);
+            estimator.estimate();
+            assertFalse(estimator.isPlanar());
+        }
+    }
+
+    @Test
+    void setPlanarThreshold_whenTightenedBeyondOldNoiseFloor_rejectsCloudPreviouslyPlanar() throws GeometryException,
+            LockedException, AlgebraException {
+        for (final var shift : new double[]{0.0, 1e3}) {
+            // out of plane variance of about 7e-13 relative to s[0]: planar with the old floor (1e-11)
+            final var estimator = createPlanarityEstimator(shift, 1.0, 1e-6, true);
+
+            estimator.setPlanarThreshold(1e11);
+            estimator.computeWorldControlPointsAndPointConfiguration();
+            assertTrue(estimator.isPlanar());
+
+            estimator.setPlanarThreshold(1e13);
+            estimator.computeWorldControlPointsAndPointConfiguration();
+            assertFalse(estimator.isPlanar());
+
+            estimator.setPlanarThreshold(1e14);
+            estimator.computeWorldControlPointsAndPointConfiguration();
+            assertFalse(estimator.isPlanar());
+
+            // out of plane variance of about 3.2e-14 relative to s[0] (geometric middle of 1e-14 and 1e-13):
+            // planar for 1e13 but not for 1e14. The ratio is checked first, so that a change of the seeded
+            // data fails here, clearly, instead of flipping the classification below
+            final var thinner = createPlanarityEstimator(shift, 1.0, 2.25e-7, true);
+            final var ratio = relativeOutOfPlaneVariance(thinner);
+            assertTrue(ratio > 2e-14 && ratio < 5e-14, "unexpected s2 / s0 ratio: " + ratio);
+            thinner.setPlanarThreshold(1e13);
+            thinner.computeWorldControlPointsAndPointConfiguration();
+            assertTrue(thinner.isPlanar());
+
+            thinner.setPlanarThreshold(1e14);
+            thinner.computeWorldControlPointsAndPointConfiguration();
+            assertFalse(thinner.isPlanar());
+        }
+    }
+
+    @Test
     void computeWorldControlPointsAndPointConfiguration_whenPointsFarFromOrigin_isPlanarOnlyForFlatPoints() throws GeometryException,
             LockedException, AlgebraException {
         // the noise floor must not grow with the distance to the origin: clearly 3D clouds with
@@ -1892,6 +1940,26 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
         assertThrows(LockedException.class, () -> estimator.setMinMaxSuggestionWeight(1.0, 1.0));
         assertThrows(LockedException.class, () -> estimator.setSuggestionWeightStep(0.2));
         assertTrue(estimator.isLocked());
+    }
+
+    private static double relativeOutOfPlaneVariance(final UPnPPointCorrespondencePinholeCameraEstimator estimator)
+            throws AlgebraException, GeometryException {
+        final var points = estimator.getPoints3D();
+        final var centroid = Point3D.centroid(points);
+        final var covariance = new com.irurueta.algebra.Matrix(3, 3);
+        for (final var point : points) {
+            final var d = new double[]{point.getInhomX() - centroid.getInhomX(),
+                    point.getInhomY() - centroid.getInhomY(), point.getInhomZ() - centroid.getInhomZ()};
+            for (var i = 0; i < 3; i++) {
+                for (var j = 0; j < 3; j++) {
+                    covariance.setElementAt(i, j, covariance.getElementAt(i, j) + d[i] * d[j] / points.size());
+                }
+            }
+        }
+        final var decomposer = new com.irurueta.algebra.SingularValueDecomposer(covariance);
+        AbstractPnPPinholeCameraEstimator.decomposeCovariance(decomposer);
+        final var singularValues = decomposer.getSingularValues();
+        return singularValues[2] / singularValues[0];
     }
 
     private static UPnPPointCorrespondencePinholeCameraEstimator createPlanarityEstimator(
