@@ -47,6 +47,14 @@ class PROMedSPointCorrespondenceProjectiveTransformation2DRobustEstimatorTest
 
     private static final double THRESHOLD = 1e-6;
 
+    // Stop threshold of the estimator for the non-refined estimation. PROMedS stops as soon as the median residual of a
+    // minimal-sample model drops below its stop threshold, and that model is returned unrefined. With 1e-6 the returned
+    // model could still be slightly off: a standalone harness (100000 datasets) gave deviations with median 8e-10 but
+    // p99 2.8e-6 and max 9.5e-6 (observed failure 1.0456e-5 vs ABSOLUTE_ERROR), independently of the condition number of
+    // the random transformation. With 1e-12 PROMedS only stops early on an essentially exact model (max deviation
+    // 2.5e-10 over 100000 datasets). ABSOLUTE_ERROR is still used for the assertions.
+    private static final double STOP_THRESHOLD = 1e-12;
+
     private static final double STD_ERROR = 100.0;
 
     private static final double MIN_SCORE_ERROR = -0.3;
@@ -610,7 +618,7 @@ class PROMedSPointCorrespondenceProjectiveTransformation2DRobustEstimatorTest
         final var estimator = new PROMedSPointCorrespondenceProjectiveTransformation2DRobustEstimator(this,
                 inputPoints, outputPointsWithError, qualityScores);
 
-        estimator.setStopThreshold(THRESHOLD);
+        estimator.setStopThreshold(STOP_THRESHOLD);
         estimator.setResultRefined(false);
         estimator.setCovarianceKept(false);
 
