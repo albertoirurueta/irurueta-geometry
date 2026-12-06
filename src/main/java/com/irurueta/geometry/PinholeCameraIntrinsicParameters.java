@@ -544,8 +544,8 @@ public class PinholeCameraIntrinsicParameters implements Serializable, Cloneable
             return false;
         }
 
-        // check that provided matrix is upper triangular and that lower right element is 1.0
-        return Utils.isUpperTriangular(m, threshold) && Math.abs(m.getElementAt(2, 2)) - 1.0 <= threshold;
+        // check that provided matrix is upper triangular and that lower right element is within threshold of 1.0
+        return Utils.isUpperTriangular(m, threshold) && Math.abs(m.getElementAt(2, 2) - 1.0) <= threshold;
     }
 
     /**

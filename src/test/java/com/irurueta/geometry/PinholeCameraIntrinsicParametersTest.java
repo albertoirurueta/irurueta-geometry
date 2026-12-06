@@ -20,6 +20,8 @@ import com.irurueta.algebra.Matrix;
 import com.irurueta.algebra.WrongSizeException;
 import com.irurueta.statistics.UniformRandomizer;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 
@@ -442,6 +444,27 @@ class PinholeCameraIntrinsicParametersTest {
         kMatrix.setElementAt(2, 0, 1e-6);
 
         assertFalse(PinholeCameraIntrinsicParameters.isValidMatrix(kMatrix, 1e-7));
+    }
+
+    @ParameterizedTest
+    @ValueSource(doubles = {0.5, 0.0, -1.0})
+    void isValidMatrix_whenLowerRightElementIsNotOne_returnsFalse(final double value) throws WrongSizeException {
+        final var kMatrix = Matrix.identity(INTRINSIC_ROWS, INTRINSIC_COLS);
+        kMatrix.setElementAt(2, 2, value);
+
+        assertFalse(PinholeCameraIntrinsicParameters.isValidMatrix(kMatrix));
+        assertFalse(PinholeCameraIntrinsicParameters.isValidMatrix(kMatrix, ABSOLUTE_ERROR));
+    }
+
+    @Test
+    void isValidMatrix_whenLowerRightElementWithinThreshold_returnsTrue() throws WrongSizeException {
+        for (final var delta : new double[]{1e-6, -1e-6}) {
+            final var kMatrix = Matrix.identity(INTRINSIC_ROWS, INTRINSIC_COLS);
+            kMatrix.setElementAt(2, 2, 1.0 + delta);
+
+            assertTrue(PinholeCameraIntrinsicParameters.isValidMatrix(kMatrix, 1e-5));
+            assertFalse(PinholeCameraIntrinsicParameters.isValidMatrix(kMatrix, 1e-7));
+        }
     }
 
     @Test
