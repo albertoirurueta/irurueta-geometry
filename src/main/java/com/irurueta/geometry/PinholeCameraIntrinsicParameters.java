@@ -16,6 +16,7 @@
 package com.irurueta.geometry;
 
 import com.irurueta.algebra.Matrix;
+import com.irurueta.algebra.Utils;
 import com.irurueta.algebra.WrongSizeException;
 
 import java.io.Serializable;
@@ -543,20 +544,8 @@ public class PinholeCameraIntrinsicParameters implements Serializable, Cloneable
             return false;
         }
 
-        // the Algebra library provides no triangular-matrix check yet, so it is done element by element
-        // (GitHub issue #44).
-
-        // check that provided matrix is upper triangular
-        for (var u = 0; u < INTRINSIC_MATRIX_ROWS; u++) {
-            for (var v = 0; v < u; v++) {
-                if (Math.abs(m.getElementAt(u, v)) > threshold) {
-                    return false;
-                }
-            }
-        }
-
-        // check that lower right element is 1.0
-        return Math.abs(m.getElementAt(2, 2)) - 1.0 <= threshold;
+        // check that provided matrix is upper triangular and that lower right element is 1.0
+        return Utils.isUpperTriangular(m, threshold) && Math.abs(m.getElementAt(2, 2)) - 1.0 <= threshold;
     }
 
     /**
