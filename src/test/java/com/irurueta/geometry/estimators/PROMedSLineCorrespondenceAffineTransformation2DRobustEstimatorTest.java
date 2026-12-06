@@ -41,7 +41,16 @@ class PROMedSLineCorrespondenceAffineTransformation2DRobustEstimatorTest
 
     private static final int MAX_LINES = 1000;
 
-    private static final double THRESHOLD = 1e-6;
+    // Stop threshold of the estimator. The line residual is 1 - |cos| between normalised coefficient vectors, which
+    // grows quadratically with the angle between the estimated and the exact line, so a 1e-6 stop threshold accepted
+    // slightly wrong models (line deviations up to ~4e-4, far above ABSOLUTE_ERROR). A much smaller stop threshold only
+    // lets PROMedS stop early on an essentially exact model. ABSOLUTE_ERROR is still used for the assertions.
+    private static final double STOP_THRESHOLD = 1e-12;
+
+    // Maximum condition number of the linear part of the random affine transformation. All observed failures had a
+    // condition number >= 192, where a minimal-sample solve amplifies rounding errors; ill-conditioned transformations
+    // are redrawn. With both this bound and STOP_THRESHOLD a standalone harness had 0 failures in 5M datasets.
+    private static final double MAX_CONDITION_NUMBER = 100.0;
 
     private static final double STD_ERROR = 100.0;
 
@@ -549,15 +558,7 @@ class PROMedSLineCorrespondenceAffineTransformation2DRobustEstimatorTest
             AlgebraException {
         for (var t = 0; t < TIMES; t++) {
             // create an affine transformation
-            Matrix a;
-            do {
-                // ensure A matrix is invertible
-                a = Matrix.createWithUniformRandomValues(AffineTransformation2D.INHOM_COORDS,
-                        AffineTransformation2D.INHOM_COORDS, -1.0, 1.0);
-                final var norm = Utils.normF(a);
-                // normalize T to increase accuracy
-                a.multiplyByScalar(1.0 / norm);
-            } while (Utils.rank(a) < AffineTransformation2D.INHOM_COORDS);
+            final var a = createWellConditionedLinearPart();
 
             final var translation = new double[AffineTransformation2D.INHOM_COORDS];
             final var randomizer = new UniformRandomizer();
@@ -604,7 +605,7 @@ class PROMedSLineCorrespondenceAffineTransformation2DRobustEstimatorTest
             final var estimator = new PROMedSLineCorrespondenceAffineTransformation2DRobustEstimator(this,
                     inputLines, outputLinesWithError, qualityScores);
 
-            estimator.setStopThreshold(THRESHOLD);
+            estimator.setStopThreshold(STOP_THRESHOLD);
             estimator.setResultRefined(false);
             estimator.setCovarianceKept(false);
 
@@ -645,15 +646,7 @@ class PROMedSLineCorrespondenceAffineTransformation2DRobustEstimatorTest
             AlgebraException {
         for (var t = 0; t < TIMES; t++) {
             // create an affine transformation
-            Matrix a;
-            do {
-                // ensure A matrix is invertible
-                a = Matrix.createWithUniformRandomValues(AffineTransformation2D.INHOM_COORDS,
-                        AffineTransformation2D.INHOM_COORDS, -1.0, 1.0);
-                final var norm = Utils.normF(a);
-                // normalize T to increase accuracy
-                a.multiplyByScalar(1.0 / norm);
-            } while (Utils.rank(a) < AffineTransformation2D.INHOM_COORDS);
+            final var a = createWellConditionedLinearPart();
 
             final var translation = new double[AffineTransformation2D.INHOM_COORDS];
             final var randomizer = new UniformRandomizer();
@@ -699,7 +692,7 @@ class PROMedSLineCorrespondenceAffineTransformation2DRobustEstimatorTest
             final var estimator = new PROMedSLineCorrespondenceAffineTransformation2DRobustEstimator(this,
                     inputLines, outputLinesWithError, qualityScores);
 
-            estimator.setStopThreshold(THRESHOLD);
+            estimator.setStopThreshold(STOP_THRESHOLD);
             estimator.setResultRefined(true);
             estimator.setCovarianceKept(true);
 
@@ -749,6 +742,31 @@ class PROMedSLineCorrespondenceAffineTransformation2DRobustEstimatorTest
 
     private void reset() {
         estimateStart = estimateEnd = estimateNextIteration = estimateProgressChange = 0;
+    }
+
+    /**
+     * Creates a random, normalized and well-conditioned linear part of an affine transformation. Matrices whose
+     * condition number is above {@link #MAX_CONDITION_NUMBER} (singular ones included) are rejected and redrawn, since
+     * the rounding error of a minimal-sample solve on such transformations can exceed the test tolerance.
+     *
+     * @return a random 2x2 matrix with unit Frobenius norm and condition number not greater than
+     * {@link #MAX_CONDITION_NUMBER}.
+     * @throws AlgebraException if the matrix cannot be created or decomposed.
+     */
+    private static Matrix createWellConditionedLinearPart() throws AlgebraException {
+        final var decomposer = new SingularValueDecomposer();
+        Matrix a;
+        do {
+            a = Matrix.createWithUniformRandomValues(AffineTransformation2D.INHOM_COORDS,
+                    AffineTransformation2D.INHOM_COORDS, -1.0, 1.0);
+            final var norm = Utils.normF(a);
+            // normalize A to increase accuracy
+            a.multiplyByScalar(1.0 / norm);
+            decomposer.setInputMatrix(a);
+            decomposer.decompose();
+            // negated comparison so that a NaN condition number (degenerate draw) is also redrawn
+        } while (!(decomposer.getConditionNumber() <= MAX_CONDITION_NUMBER));
+        return a;
     }
 
     private static void checkLocked(final PROMedSLineCorrespondenceAffineTransformation2DRobustEstimator estimator) {
