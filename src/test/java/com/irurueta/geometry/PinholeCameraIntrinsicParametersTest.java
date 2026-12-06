@@ -429,6 +429,36 @@ class PinholeCameraIntrinsicParametersTest {
     }
 
     @Test
+    void isValidMatrix_whenElementBelowDiagonalWithinThreshold_returnsTrue() throws WrongSizeException {
+        final var kMatrix = Matrix.identity(INTRINSIC_ROWS, INTRINSIC_COLS);
+        kMatrix.setElementAt(2, 0, 1e-6);
+
+        assertTrue(PinholeCameraIntrinsicParameters.isValidMatrix(kMatrix, 1e-5));
+    }
+
+    @Test
+    void isValidMatrix_whenElementBelowDiagonalAboveThreshold_returnsFalse() throws WrongSizeException {
+        final var kMatrix = Matrix.identity(INTRINSIC_ROWS, INTRINSIC_COLS);
+        kMatrix.setElementAt(2, 0, 1e-6);
+
+        assertFalse(PinholeCameraIntrinsicParameters.isValidMatrix(kMatrix, 1e-7));
+    }
+
+    @Test
+    void isValidMatrix_whenMatrixIsNot3x3_returnsFalse() throws WrongSizeException {
+        final var kMatrix = Matrix.identity(4, 4);
+
+        assertFalse(PinholeCameraIntrinsicParameters.isValidMatrix(kMatrix, ABSOLUTE_ERROR));
+    }
+
+    @Test
+    void isValidMatrix_whenThresholdIsNegative_throwsIllegalArgumentException() throws WrongSizeException {
+        final var kMatrix = Matrix.identity(INTRINSIC_ROWS, INTRINSIC_COLS);
+
+        assertThrows(IllegalArgumentException.class, () -> PinholeCameraIntrinsicParameters.isValidMatrix(kMatrix, -1.0));
+    }
+
+    @Test
     void create_whenValid_returnsExpectedIntrinsicParameters() {
         // For nexus 5
         var focalLength = 3.97; // mm
