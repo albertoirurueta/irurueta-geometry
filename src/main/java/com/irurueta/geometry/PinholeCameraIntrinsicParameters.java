@@ -83,6 +83,7 @@ public class PinholeCameraIntrinsicParameters implements Serializable, Cloneable
      * Provided matrix must be 3x3 and upper triangular.
      * Note: this constructor will attempt to normalize provided matrix, hence
      * its values might change after calling this constructor.
+     * A rejected matrix is left unchanged.
      *
      * @param internalMatrix Provided 3x3 and upper triangular matrix
      * @throws InvalidPinholeCameraIntrinsicParametersException thrown if
@@ -99,6 +100,7 @@ public class PinholeCameraIntrinsicParameters implements Serializable, Cloneable
      * Provided matrix must be 3x3 and upper triangular up to provided threshold
      * Note: this constructor will attempt to normalize provided matrix, hence
      * its values might change after calling this constructor.
+     * A rejected matrix is left unchanged.
      *
      * @param internalMatrix Provided 3x3 and upper triangular matrix.
      * @param threshold      Threshold to determine whether provided matrix is upper
@@ -172,6 +174,7 @@ public class PinholeCameraIntrinsicParameters implements Serializable, Cloneable
      * Sets internal matrix of this instance.
      * Note: this method will attempt to normalize provided matrix, hence its
      * values might change after calling this method.
+     * A rejected matrix is left unchanged.
      *
      * @param internalMatrix Matrix to be set as the internal matrix of this
      *                       instance. This matrix needs to be 3x3 and upper triangular.
@@ -188,6 +191,7 @@ public class PinholeCameraIntrinsicParameters implements Serializable, Cloneable
      * determine whether it is upper triangular.
      * Note: this method will attempt to normalize provided matrix, hence its
      * values might change after calling this method.
+     * A rejected matrix is left unchanged.
      *
      * @param internalMatrix Matrix to be set as the internal matrix of this
      *                       instance. This matrix needs to be 3x3 and upper triangular.
@@ -201,17 +205,26 @@ public class PinholeCameraIntrinsicParameters implements Serializable, Cloneable
     public final void setInternalMatrix(final Matrix internalMatrix, final double threshold)
             throws InvalidPinholeCameraIntrinsicParametersException {
 
-        // normalizes provided matrix to ensure that element 3,3 is 1
-        normalize(internalMatrix);
+        if (threshold < 0) {
+            throw new IllegalArgumentException();
+        }
 
-        // check that provided matrix is upper-triangular and that lower right
-        // element is 1.0 (using provided threshold as a measure of error
-        // tolerance)
-        final var valid = isValidMatrix(internalMatrix, threshold);
-        if (!valid) {
+        if (internalMatrix.getRows() != INTRINSIC_MATRIX_ROWS
+                || internalMatrix.getColumns() != INTRINSIC_MATRIX_COLS) {
             throw new InvalidPinholeCameraIntrinsicParametersException();
         }
 
+        // validate a normalized copy (element 3,3 equal to 1) so that provided
+        // matrix is left untouched when it is rejected (e.g. when its element
+        // 3,3 is zero and normalization would fill it with infinities or NaN)
+        final var normalized = new Matrix(internalMatrix);
+        normalize(normalized);
+        if (!isValidMatrix(normalized, threshold)) {
+            throw new InvalidPinholeCameraIntrinsicParametersException();
+        }
+
+        // provided matrix is valid: normalize it in place, as documented
+        normalize(internalMatrix);
         this.internalMatrix = internalMatrix;
     }
 
