@@ -290,3 +290,5 @@ public class KdExample {
 * xref:points-lines-planes.adoc[] -- the `Point2D`/`Point3D` types indexed by a `KDTree`.
 * xref:triangles-polygons.adoc[] -- polygons and triangles are a different kind of composite entity, not indexed by
   `KDTree` in this library.
+* xref:voronoi-diagrams.adoc[] -- `VoronoiDiagram2D`/`3D` clip their cells with a `Box2D`/`Box3D` and find the nearest site with a
+  `KDTree2D`/`KDTree3D`.

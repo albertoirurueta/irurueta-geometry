@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 520" font-family="'Segoe UI', Helvetica, Arial, sans-serif">
+  <rect x="0" y="0" width="720" height="520" fill="#ffffff"/>
+  <text x="360" y="26" text-anchor="middle" font-size="17" font-weight="600" fill="#111827">Unbounded cells: rays, and clipping with a Box2D</text>
+  <rect x="20" y="44" width="680" height="430" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+  <defs><clipPath id="v"><rect x="20" y="44" width="680" height="430"/></clipPath><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker></defs>
+  <line x1="327.67" y1="316.90" x2="286.17" y2="275.41" stroke="#94a3b8" stroke-width="1.6"/>
+  <line x1="385.21" y1="304.12" x2="327.67" y2="316.90" stroke="#94a3b8" stroke-width="1.6"/>
+  <line x1="444.02" y1="268.61" x2="386.54" y2="301.46" stroke="#94a3b8" stroke-width="1.6"/>
+  <line x1="386.54" y1="301.46" x2="385.21" y2="304.12" stroke="#94a3b8" stroke-width="1.6"/>
+  <line x1="434.79" y1="203.99" x2="444.02" y2="268.61" stroke="#94a3b8" stroke-width="1.6"/>
+  <line x1="363.16" y1="195.04" x2="434.79" y2="203.99" stroke="#94a3b8" stroke-width="1.6"/>
+  <line x1="297.37" y1="225.03" x2="354.69" y2="205.92" stroke="#94a3b8" stroke-width="1.6"/>
+  <line x1="354.69" y1="205.92" x2="363.16" y2="195.04" stroke="#94a3b8" stroke-width="1.6"/>
+  <line x1="286.17" y1="275.41" x2="297.37" y2="225.03" stroke="#94a3b8" stroke-width="1.6"/>
+  <line x1="386.54" y1="301.46" x2="354.69" y2="205.92" stroke="#94a3b8" stroke-width="1.6"/>
+  <polygon points="264.46,349.23 315.55,349.23 327.67,316.90 286.17,275.41 264.46,283.55" fill="#e0f2fe" fill-opacity="0.75" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="315.55,349.23 407.77,349.23 385.21,304.12 327.67,316.90" fill="#dcfce7" fill-opacity="0.75" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="407.77,349.23 455.54,349.23 455.54,272.93 444.02,268.61 386.54,301.46 385.21,304.12" fill="#fef3c7" fill-opacity="0.75" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="455.54,272.93 455.54,186.21 434.79,203.99 444.02,268.61" fill="#fce7f3" fill-opacity="0.75" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="455.54,186.21 455.54,179.38 361.59,179.38 363.16,195.04 434.79,203.99" fill="#ede9fe" fill-opacity="0.75" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="361.59,179.38 264.46,179.38 264.46,196.82 297.37,225.03 354.69,205.92 363.16,195.04" fill="#ffedd5" fill-opacity="0.75" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="264.46,196.82 264.46,283.55 286.17,275.41 297.37,225.03" fill="#ccfbf1" fill-opacity="0.75" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="286.17,275.41 327.67,316.90 385.21,304.12 386.54,301.46 354.69,205.92 297.37,225.03" fill="#f1f5f9" fill-opacity="0.75" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="363.16,195.04 354.69,205.92 386.54,301.46 444.02,268.61 434.79,203.99" fill="#fee2e2" fill-opacity="0.75" stroke="#2563eb" stroke-width="1.8"/>
+  <line x1="327.67" y1="316.90" x2="305.31" y2="376.54" stroke="#dc2626" stroke-width="2" marker-end="url(#ar)"/>
+  <line x1="286.17" y1="275.41" x2="226.54" y2="297.77" stroke="#dc2626" stroke-width="2" marker-end="url(#ar)"/>
+  <line x1="385.21" y1="304.12" x2="413.70" y2="361.08" stroke="#dc2626" stroke-width="2" marker-end="url(#ar)"/>
+  <line x1="444.02" y1="268.61" x2="503.66" y2="290.98" stroke="#dc2626" stroke-width="2" marker-end="url(#ar)"/>
+  <line x1="434.79" y1="203.99" x2="483.15" y2="162.54" stroke="#dc2626" stroke-width="2" marker-end="url(#ar)"/>
+  <line x1="363.16" y1="195.04" x2="356.82" y2="131.66" stroke="#dc2626" stroke-width="2" marker-end="url(#ar)"/>
+  <line x1="297.37" y1="225.03" x2="249.01" y2="183.58" stroke="#dc2626" stroke-width="2" marker-end="url(#ar)"/>
+  <rect x="264.46" y="179.38" width="191.08" height="169.85" fill="none" stroke="#111827" stroke-width="1.4" stroke-dasharray="7 4"/>
+  <circle cx="275.08" cy="328.00" r="4" fill="#111827"/>
+  <text x="282.08" y="321.00" font-size="13" fill="#111827">p<tspan baseline-shift="sub" font-size="10">0</tspan></text>
+  <circle cx="360.00" cy="359.85" r="4" fill="#111827"/>
+  <text x="367.00" y="352.85" font-size="13" fill="#111827">p<tspan baseline-shift="sub" font-size="10">1</tspan></text>
+  <circle cx="444.92" cy="317.38" r="4" fill="#111827"/>
+  <text x="451.92" y="310.38" font-size="13" fill="#111827">p<tspan baseline-shift="sub" font-size="10">2</tspan></text>
+  <circle cx="476.77" cy="232.46" r="4" fill="#111827"/>
+  <text x="483.77" y="225.46" font-size="13" fill="#111827">p<tspan baseline-shift="sub" font-size="10">3</tspan></text>
+  <circle cx="413.08" cy="158.15" r="4" fill="#111827"/>
+  <text x="420.08" y="151.15" font-size="13" fill="#111827">p<tspan baseline-shift="sub" font-size="10">4</tspan></text>
+  <circle cx="306.92" cy="168.77" r="4" fill="#111827"/>
+  <text x="313.92" y="161.77" font-size="13" fill="#111827">p<tspan baseline-shift="sub" font-size="10">5</tspan></text>
+  <circle cx="243.23" cy="243.08" r="4" fill="#111827"/>
+  <text x="250.23" y="236.08" font-size="13" fill="#111827">p<tspan baseline-shift="sub" font-size="10">6</tspan></text>
+  <circle cx="338.77" cy="264.31" r="4" fill="#111827"/>
+  <text x="345.77" y="257.31" font-size="13" fill="#111827">p<tspan baseline-shift="sub" font-size="10">7</tspan></text>
+  <circle cx="402.46" cy="243.08" r="4" fill="#111827"/>
+  <text x="409.46" y="236.08" font-size="13" fill="#111827">p<tspan baseline-shift="sub" font-size="10">8</tspan></text>
+  <line x1="40" y1="490" x2="66" y2="490" stroke="#dc2626" stroke-width="2" marker-end="url(#ar)"/><text x="76" y="494" font-size="12.5" fill="#334155">ray (dual to a hull edge), direction = outward normal</text>
+  <rect x="400" y="484" width="22" height="12" fill="none" stroke="#111827" stroke-dasharray="4 3"/><text x="430" y="494" font-size="12.5" fill="#334155">clipping box</text>
+  <text x="360" y="512" text-anchor="middle" font-size="12.5" fill="#334155">Coloured polygons: getClippedCells(box). Cells entirely outside the box would be null</text>
+</svg>

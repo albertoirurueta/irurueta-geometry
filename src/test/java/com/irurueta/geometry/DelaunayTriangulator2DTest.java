@@ -333,6 +333,71 @@ class DelaunayTriangulator2DTest {
         assertThrows(TriangulatorException.class, () -> triangulator.triangulatePolygon(withNaN, null));
     }
 
+    @Test
+    void triangulateForVoronoi_whenRandomPoints_matchesTriangulateIndices() throws TriangulatorException {
+        final var random = new Random(99L);
+        final var points = new ArrayList<Point2D>();
+        for (var i = 0; i < 30; i++) {
+            points.add(new InhomogeneousPoint2D(random.nextDouble() * 10.0, random.nextDouble() * 10.0));
+        }
+        final var triangulator = new DelaunayTriangulator2D();
+        final var indices = new ArrayList<int[]>();
+        triangulator.triangulate(points, indices);
+
+        final var result = triangulator.triangulateForVoronoi(points);
+
+        assertEquals(indices.size(), result.triangles().size());
+        for (var i = 0; i < indices.size(); i++) {
+            assertArrayEquals(indices.get(i), result.triangles().get(i));
+        }
+        assertEquals(points.size(), result.uniqueToOriginal().size());
+        for (var i = 0; i < points.size(); i++) {
+            assertEquals(i, result.uniqueToOriginal().get(i));
+        }
+        for (final var tri : result.triangles()) {
+            assertTrue(Triangle2D.signedArea(new Triangle2D(points.get(tri[0]), points.get(tri[1]),
+                    points.get(tri[2]))) > 0.0);
+        }
+    }
+
+    @Test
+    void triangulateForVoronoi_whenDuplicatePoints_mergesDuplicatesIntoFirstOccurrence()
+            throws TriangulatorException {
+        final var points = new ArrayList<Point2D>();
+        points.add(new InhomogeneousPoint2D(0.0, 0.0));
+        points.add(new InhomogeneousPoint2D(1.0, 0.0));
+        points.add(new InhomogeneousPoint2D(0.0, 0.0));
+        points.add(new InhomogeneousPoint2D(0.0, 1.0));
+        points.add(new InhomogeneousPoint2D(1.0, 0.0));
+
+        final var result = new DelaunayTriangulator2D().triangulateForVoronoi(points);
+
+        assertEquals(List.of(0, 1, 3), result.uniqueToOriginal());
+        assertEquals(1, result.triangles().size());
+        final var tri = result.triangles().get(0);
+        for (final var index : tri) {
+            assertTrue(result.uniqueToOriginal().contains(index));
+        }
+    }
+
+    @Test
+    void triangulateForVoronoi_whenColinearPoints_throwsTriangulatorException() {
+        final var triangulator = new DelaunayTriangulator2D();
+        final var points = List.<Point2D>of(new InhomogeneousPoint2D(0.0, 0.0),
+                new InhomogeneousPoint2D(1.0, 1.0), new InhomogeneousPoint2D(2.0, 2.0));
+
+        assertThrows(TriangulatorException.class, () -> triangulator.triangulateForVoronoi(points));
+    }
+
+    @Test
+    void triangulateForVoronoi_whenTooFewPoints_throwsTriangulatorException() {
+        final var triangulator = new DelaunayTriangulator2D();
+        final var points = List.<Point2D>of(new InhomogeneousPoint2D(0.0, 0.0),
+                new InhomogeneousPoint2D(1.0, 1.0));
+
+        assertThrows(TriangulatorException.class, () -> triangulator.triangulateForVoronoi(points));
+    }
+
     private static List<Point2D> buildRegularPolygon(final int sides, final double radius, final double phase) {
         final var result = new ArrayList<Point2D>();
         for (var i = 0; i < sides; i++) {

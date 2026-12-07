@@ -110,6 +110,22 @@ public class DelaunayTriangulator2D extends Triangulator2D {
     @Override
     public List<Triangle2D> triangulate(final List<Point2D> vertices, final List<int[]> indices)
             throws TriangulatorException {
+        return buildTriangles(vertices, triangulateForVoronoi(vertices).triangles(), indices);
+    }
+
+    /**
+     * Triangulates a set of points exposing the repaired triangulation together with the mapping between merged
+     * (unique) points and original points. This is the code path shared by
+     * {@link #triangulate(List, List)} and the Voronoi diagram code.
+     * Duplicated points are merged (duplicate points map to the first occurrence), degenerate triangles are
+     * discarded and thin hull triangles are restored and flipped to be Delaunay.
+     *
+     * @param vertices List of points.
+     * @return counter-clockwise triangles in original point indices and unique to original index mapping.
+     * @throws TriangulatorException Raised if triangulation cannot be done (less than {@link #MIN_VERTICES}
+     *                               points, colinear or coincident points, or non-finite points).
+     */
+    Triangulation2D triangulateForVoronoi(final List<Point2D> vertices) throws TriangulatorException {
         final var n = vertices.size();
         final var coordinates = readCoordinates(vertices);
         final var x = coordinates[0];
@@ -154,7 +170,7 @@ public class DelaunayTriangulator2D extends Triangulator2D {
         fillHullPockets(tris, x, y, minArea);
         ConstrainedDelaunayTriangulator2D.flip(tris, Set.of(), x, y, minArea);
 
-        return buildTriangles(vertices, tris, indices);
+        return new Triangulation2D(tris, uniqueToOriginal);
     }
 
     /**

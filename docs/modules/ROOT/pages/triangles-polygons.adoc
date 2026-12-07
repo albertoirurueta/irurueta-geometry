@@ -384,6 +384,12 @@ available in 2D and 3D through `Triangulator2D.create(method)`/`Triangulator3D.c
 |Concave polygons where triangle quality matters.
 |===
 
+NOTE: `DelaunayTriangulator3D` is a *projected surface* triangulation: it fits a plane to a (nearly) planar 3D point set
+(<<planar-projection>>), triangulates in that plane and returns triangles. It is not a volumetric Delaunay
+tetrahedralization. For the Delaunay decomposition of the convex hull of a 3D point cloud into tetrahedra use
+`DelaunayTetrahedralizer3D`, and for the dual Voronoi diagrams of 2D and 3D point sets (built on the Delaunay
+triangulation described here) see xref:voronoi-diagrams.adoc[].
+
 WARNING: *`Polygon2D`/`Polygon3D` call the point-set overload.* `Polygon.triangulate()` (and therefore `getTriangles()`,
 `isInside`) calls `triangulator.triangulate(vertices)`, the `List` overload, not `triangulate(Polygon)`. With
 `DELAUNAY_TRIANGULATOR` this means the vertices are treated as an unordered point set and the convex hull is covered, even
@@ -635,11 +641,14 @@ are derived above from first principles. See the xref:reference.adoc#bibliograph
 * `VanGoghTriangulator2D`, `VanGoghTriangulator3D`
 * `DelaunayTriangulator2D`, `DelaunayTriangulator3D`, `ConstrainedDelaunayTriangulator2D`, `ConstrainedDelaunayTriangulator3D`
 * `DelaunayEngine`, `PlanarProjection`, `ProjectedTriangulation` (package-private helpers)
+* `DelaunayTetrahedralizer3D` (volumetric 3D Delaunay, see xref:voronoi-diagrams.adoc[]), `VoronoiDiagram2D`, `VoronoiDiagram3D`
 
 == Related pages
 
 * xref:notation.adoc[] -- symbols and the section template used here.
 * xref:points-lines-planes.adoc[] -- the `Point2D`/`Point3D` vertices triangles/polygons are built from.
 * xref:point-line-plane-estimators.adoc[] -- the SVD best-fit plane used by `PlanarProjection.fitPlane`.
+* xref:voronoi-diagrams.adoc[] -- Voronoi diagrams, the dual of the Delaunay triangulation, and the 3D Delaunay
+  tetrahedralization.
 * xref:boxes-kdtrees.adoc[] -- `Box2D`/`Box3D`, used for spatial indexing of point sets rather than polygons.
 * xref:pinhole-camera.adoc[] -- projecting 3D triangles/polygons into the image.

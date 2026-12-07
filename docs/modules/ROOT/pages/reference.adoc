@@ -52,7 +52,7 @@ These reports are generated during the build.
 Bibliographic references discovered in the library's own javadoc, or supplied as standard external context
 where the javadoc cites none, while writing the geometric-entity pages (xref:transformations.adoc[],
 xref:rotations.adoc[], xref:points-lines-planes.adoc[], xref:conics-quadrics.adoc[],
-xref:triangles-polygons.adoc[], xref:pinhole-camera.adoc[] and xref:boxes-kdtrees.adoc[]) and the estimator
+xref:triangles-polygons.adoc[], xref:voronoi-diagrams.adoc[], xref:pinhole-camera.adoc[] and xref:boxes-kdtrees.adoc[]) and the estimator
 pages (xref:estimators.adoc[], xref:point-line-plane-estimators.adoc[], xref:conic-quadric-estimators.adoc[],
 xref:transformation-estimators.adoc[] and xref:pinhole-camera-estimators.adoc[]). The three books
 below (Hartley & Zisserman, the author's own PhD thesis, and Numerical Recipes) were supplied directly by the
@@ -202,7 +202,8 @@ DLT-style solve, and the camera DLT solve, respectively.
 |§11 "Eigensystems" (PDF p.587); §15.5 "Nonlinear Models", Levenberg-Marquardt (PDF p.823); §21.1 "Points and Boxes"
 (PDF p.1123); §21.3 "Triangles in Two and Three Dimensions" (PDF p.1135); §21.4 "Lines, Line Segments, and
 Polygons" (PDF p.1141); §21.5 "Spheres and Rotations" (PDF p.1152); §21.6 "Triangulation and Delaunay
-Triangulation" (PDF p.1155).
+Triangulation" (PDF p.1155); §21.7 "Applications of Delaunay Triangulation" (PDF p.1165), whose §21.7.2 "Voronoi Diagrams"
+is detailed in <<bib-nr-voronoi>>.
 |===
 
 [[bib-orourke]]
@@ -217,8 +218,9 @@ Triangulation" (PDF p.1155).
   Applications_, 3rd edition, Springer, Berlin, Heidelberg, 2008. ISBN 978-3-540-77973-5.
   https://doi.org/10.1007/978-3-540-77974-2[DOI 10.1007/978-3-540-77974-2]. +
   Bibliographic details checked against the book's own front matter and its Crossref record. Reference for polygon
-  triangulation (ch. 3), k-d trees and range searching (ch. 5) and Delaunay triangulations (ch. 9). Not cited in the
-  library's javadoc.
+  triangulation (ch. 3), k-d trees and range searching (ch. 5), Voronoi diagrams (ch. 7: "Voronoi Diagrams", starting on
+  printed p. 147; Observation 7.1 and Theorems 7.2-7.4, pp. 149-150, read in the book's PDF for
+  xref:voronoi-diagrams.adoc[]) and Delaunay triangulations (ch. 9). Not cited in the library's javadoc.
 
 [[bib-szeliski]]
 * Richard Szeliski, _Computer Vision: Algorithms and Applications_, Texts in Computer Science, Springer,
@@ -353,13 +355,15 @@ Triangulation" (PDF p.1155).
 [[bib-bowyer]]
 * Adrian Bowyer, "Computing Dirichlet tessellations", _The Computer Journal_, 24(2), 1981, pp. 162-166.
   https://doi.org/10.1093/comjnl/24.2.162[DOI 10.1093/comjnl/24.2.162]. +
-  Bibliographic details verified against the Crossref record (the paper itself was not consulted).
+  Bibliographic details verified against the Crossref record (the paper itself was not consulted). Used by:
+  xref:voronoi-diagrams.adoc[] (the Bowyer-Watson insertion of `DelaunayEngine3D`; bibliographic details only).
 
 [[bib-watson]]
 * David F. Watson, "Computing the n-dimensional Delaunay tessellation with application to Voronoi polytopes",
   _The Computer Journal_, 24(2), 1981, pp. 167-172. https://doi.org/10.1093/comjnl/24.2.167[DOI 10.1093/comjnl/24.2.167]. +
   Bibliographic details verified against the Crossref record (the paper itself was not consulted). Together with
-  <<bib-bowyer>>, the incremental insertion algorithm known as Bowyer-Watson.
+  <<bib-bowyer>>, the incremental insertion algorithm known as Bowyer-Watson. Used by: xref:voronoi-diagrams.adoc[]
+  (the algorithm of `DelaunayEngine3D`; bibliographic details only).
 
 [[bib-chew-cdt]]
 * L. Paul Chew, "Constrained Delaunay triangulations", _Algorithmica_, 4(1-4), 1989, pp. 97-108.
@@ -371,7 +375,8 @@ Triangulation" (PDF p.1155).
   predicates", _Discrete & Computational Geometry_, 18(3), 1997, pp. 305-363.
   https://doi.org/10.1007/PL00009321[DOI 10.1007/PL00009321]. +
   Bibliographic details verified against the Crossref record (the paper itself was not consulted). Reference for
-  robust in-circle and orientation predicates.
+  robust in-circle and orientation predicates. Used by: xref:voronoi-diagrams.adoc[] (mentioned as the robust
+  alternative to the plain `orient3D`/in-sphere determinants; bibliographic details only).
 
 [[bib-bentley-kdtree]]
 * Jon Louis Bentley, "Multidimensional binary search trees used for associative searching", _Communications of the
@@ -454,6 +459,15 @@ Triangulation" (PDF p.1155).
 * W. H. Press, S. A. Teukolsky, W. T. Vetterling and B. P. Flannery, _Numerical Recipes: The Art of Scientific
   Computing_, 3rd ed., Cambridge University Press, 2007, section on Delaunay triangulation (`delaunay.h`). Cited in
   `DelaunayTriangulator2D` javadoc; the algorithm is ported to Java. Used by: xref:triangles-polygons.adoc[].
+
+[[bib-nr-voronoi]]
+* W. H. Press, S. A. Teukolsky, W. T. Vetterling and B. P. Flannery, _Numerical Recipes: The Art of Scientific
+  Computing_, 3rd ed., Cambridge University Press, 2007, section 21.7.2 "Voronoi Diagrams" (`voronoi.h`; printed
+  pp. 1142-1146, PDF pp. 1166-1170), with eq. 21.6.1 (printed p. 1132) for the triangle and edge counts. Read in the
+  repository owner's copy of the book: the facts about Voronoi edges and vertices (p. 1143), the proof of Figures 21.7.2
+  and 21.7.3 (p. 1144), the counting argument (p. 1145) and the `Voronoi` constructor that circumnavigates each site
+  (pp. 1145-1146). Cited in the `VoronoiDiagram2D` javadoc; the algorithm is ported to Java. Used by:
+  xref:voronoi-diagrams.adoc[].
 
 [[bib-mei-ear-clipping]]
 * G. Mei, J. C. Tipper and N. Xu, "Ear-clipping Based Algorithms of Generating High-quality Polygon
