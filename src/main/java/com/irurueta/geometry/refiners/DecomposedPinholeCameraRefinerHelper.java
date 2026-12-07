@@ -41,8 +41,10 @@ import java.util.function.Supplier;
  * Refiners only differ in the kind of samples they use, which is abstracted by
  * {@link PowellResidual} and {@link SampleResidual}.
  * <p>
- * See PinholeCameraRefiner for the cost function. The mathematical details are explained in the
- * documentation page pinhole-camera-estimators.adoc.
+ * See PinholeCameraRefiner for the cost function. The mathematical details are explained in the documentation
+ * page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/pinhole-camera-estimators.html">Pinhole
+ * Camera Estimators</a>.
  */
 final class DecomposedPinholeCameraRefinerHelper {
 

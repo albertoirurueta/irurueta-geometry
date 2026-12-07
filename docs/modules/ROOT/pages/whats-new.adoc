@@ -8,7 +8,9 @@ NOTE: This documentation was generated with the assistance of AI. Please report 
 
 * 📝 Documentation now explains the algorithms in depth: step-by-step derivations, equations and figures for the
   geometric primitives, transformations, camera model and robust estimators, a new Notation page, and literature
-  references in the Javadoc.
+  references in the Javadoc that link to the published pages.
+* 📝 The documentation site is now published under a stable `latest` path instead of the version number, so links to
+  its pages keep working after a release.
 * ✨ `Triangle2D` can now compute its circumscribed and inscribed circles, returned as `Circle` instances.
 * ✨ `Conic` can now compute the closest point of the conic to a 2D point and the shortest distance from a 2D point
   to the conic (`getClosestPoint`, `closestPoint`, `getShortestDistance`). Degenerate conics or conics without real

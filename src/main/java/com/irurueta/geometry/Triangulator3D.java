@@ -22,10 +22,11 @@ import java.util.List;
  * polygons into triangles, which are the simplest geometric figure.
  * Criteria for triangulation depends on each triangulator implementation.
  * <p>
- * Implementations are ear clipping (VanGoghTriangulator3D), Delaunay (DelaunayTriangulator3D) and
- * boundary preserving near-Delaunay (ConstrainedDelaunayTriangulator3D) triangulation of polygons
- * projected onto a plane. The mathematical details are explained in the documentation page
- * triangles-polygons.adoc.
+ * Implementations are ear clipping (VanGoghTriangulator3D), Delaunay (DelaunayTriangulator3D) and boundary
+ * preserving near-Delaunay (ConstrainedDelaunayTriangulator3D) triangulation of polygons projected onto a
+ * plane. The mathematical details are explained in the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/triangles-polygons.html">Triangles
+ * and Polygons</a>.
  */
 public abstract class Triangulator3D {
 

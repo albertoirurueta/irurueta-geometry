@@ -67,8 +67,8 @@ turns clockwise, and stem:[A_s=0] when the three points are colinear. `getArea()
 `areVerticesColinear(threshold)` is stem:[\lvert A_s\rvert\le\text{threshold}] (default `1e-9`, an absolute area in squared
 coordinate units, hence not scale invariant).
 
-NOTE: The Javadoc of `Triangle2D.getSignedArea()` contains one sentence that says "clockwise is positive"; the code
-(and the static `signedArea` Javadoc) follows the convention above, which is the one used on this page.
+NOTE: The code and the Javadoc of `Triangle2D.getSignedArea()` and of the static `signedArea` follow the convention above
+(counterclockwise is positive), which is the one used on this page.
 
 [#triangle-inside]
 === Point in triangle: the area-sum test
@@ -217,12 +217,12 @@ positive for counterclockwise vertices and negative for clockwise ones, exactly 
 stem:[n=3]. It is exact for any simple polygon, convex or concave.
 
 WARNING: *Code versus literature.* `Polygon2D.getSignedArea()` does not evaluate the shoelace sum above. It
-evaluates stem:[\sum_i x_i\,(y_{i+1}-y_i)] (no factor stem:[\tfrac12]; the Javadoc comment still says "half the sum").
+evaluates stem:[\sum_i x_i\,(y_{i+1}-y_i)] (no factor stem:[\tfrac12], as its Javadoc states).
 That sum equals stem:[A_s-\tfrac12\sum_i\Delta x_i\,\Delta y_i], so it coincides with the area only when the polygon
 has symmetries that make the correction vanish, as for the regular polygons and axis-aligned rectangles used in the
 unit tests. For the triangle stem:[(0,0),(2,0),(0,2)] (area 2) it returns `4.0`, and for the quadrilateral
-stem:[(1,0),(3,1),(0,2),(-1,1)] (area 4) it returns `5.0` (both measured against the current build). This page documents the
-mathematics; the behavior should be reported as a separate issue and is not changed by this documentation task.
+stem:[(1,0),(3,1),(0,2),(-1,1)] (area 4) it returns `5.0` (both measured against the current build). This is a known limitation of
+the current version; compute the shoelace sum above when the exact area is needed.
 `getArea()` is the absolute value of that sum and `areVerticesClockwise()` its sign test, so they inherit the problem.
 The triangulators do not use `getSignedArea()` (the constrained one computes the shoelace sum itself).
 

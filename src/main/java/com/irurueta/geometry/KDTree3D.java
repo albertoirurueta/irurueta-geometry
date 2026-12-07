@@ -23,9 +23,10 @@ import java.util.Collection;
  * Once a K-D tree is built for a collection of points, it can later be used to efficiently do certain operations
  * such as point location, nearest points searches, etc.
  * <p>
- * See KDTree for the algorithm and its references (Press et al., Numerical Recipes, 3rd ed., section
- * 21.2, and Bentley, 1975). The mathematical details are explained in the documentation page
- * boxes-kdtrees.adoc.
+ * See KDTree for the algorithm and its references (Press et al., Numerical Recipes, 3rd ed., section 21.2,
+ * and Bentley, 1975). The mathematical details are explained in the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/boxes-kdtrees.html">Boxes
+ * and KD-Trees</a>.
  */
 public class KDTree3D extends KDTree<Point3D> {
 

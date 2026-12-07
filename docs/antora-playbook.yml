@@ -1,6 +1,11 @@
 site:
   title: Irurueta Geometry
   start_page: irurueta-geometry::index.adoc
+# Publish the component under a stable 'latest' segment (/irurueta-geometry/latest/<page>.html) instead of
+# its version number, so links from outside the site (e.g. the Javadoc) survive releases. Only the current
+# version is ever deployed to GitHub Pages, so versioned URLs did not survive a release anyway.
+urls:
+  latest_version_segment: latest
 content:
   sources:
     - url: ..

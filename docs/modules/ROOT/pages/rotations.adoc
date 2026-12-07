@@ -303,9 +303,8 @@ quaternion, algorithm 2.1).
   interpolation takes the shorter arc (angle stem:[\theta_0\le\pi/2] between the 4-vectors, i.e. a rotation of at most
   stem:[\pi]).
 
-It throws `IllegalArgumentException` when stem:[t\notin[0,1\]]. Note that the Javadoc of these methods calls the operation a
-"linear interpolation"; the implementation is the spherical one described here, and the chord (lerp) of the figure is
-*not* what is computed. The interpolation uses `acos` of the dot product, which is less accurate than an `atan2` form
+It throws `IllegalArgumentException` when stem:[t\notin[0,1\]]. The implementation is the spherical interpolation described here (as the Javadoc of these methods states), and the
+chord (lerp) of the figure is *not* what is computed. The interpolation uses `acos` of the dot product, which is less accurate than an `atan2` form
 when the two quaternions are very close (Szeliski makes the same remark about preferring an arctangent).
 
 [#jacobians]

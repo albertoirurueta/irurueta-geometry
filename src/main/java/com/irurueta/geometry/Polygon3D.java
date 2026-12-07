@@ -22,9 +22,12 @@ import java.util.List;
 /**
  * This class defines a polygon in 3D space.
  * <p>
- * The normal of a polygon is computed with Newell's method, as described in the OpenFlipper
- * Triangulator documentation (see reference.adoc, bib-openflipper-newell). The mathematical details
- * are explained in the documentation page triangles-polygons.adoc.
+ * The normal of a polygon is computed with Newell's method, as described in the OpenFlipper Triangulator
+ * documentation (see
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html">Reference</a>,
+ * bib-openflipper-newell). The mathematical details are explained in the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/triangles-polygons.html">Triangles
+ * and Polygons</a>.
  */
 @SuppressWarnings("DuplicatedCode")
 public class Polygon3D implements Serializable {

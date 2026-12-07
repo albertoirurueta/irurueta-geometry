@@ -23,10 +23,12 @@ import java.io.Serializable;
  * 2D points describe points in a 2D space such as images. They can be
  * implemented either as homogeneous or inhomogeneous points.
  * <p>
- * Points are represented in homogeneous coordinates (up to a non-zero scale) as explained in Hartley,
- * R. and Zisserman, A. (2003), Multiple View Geometry in Computer Vision, 2nd ed., Cambridge
- * University Press, chapter 2. The mathematical derivations are explained in the documentation page
- * points-lines-planes.adoc (see also reference.adoc, bib-hartley-zisserman).
+ * Points are represented in homogeneous coordinates (up to a non-zero scale) as explained in Hartley, R. and
+ * Zisserman, A. (2003), Multiple View Geometry in Computer Vision, 2nd ed., Cambridge University Press,
+ * chapter 2. The mathematical derivations are explained in the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/points-lines-planes.html">Points,
+ * Lines and Planes</a> (see also the bibliography entry
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-hartley-zisserman">bib-hartley-zisserman</a>).
  */
 public abstract class Point2D implements Serializable, Point<Point2D> {
 

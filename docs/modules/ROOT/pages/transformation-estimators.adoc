@@ -183,7 +183,7 @@ rank-deficient samples in weak mode and for nearly planar noisy data. In a Monte
 (random rotations; 3 non-colinear points in 3D, 2 points in 2D, weak mode) `EuclideanTransformation3DEstimator`
 returned a transformation that does not map the inputs onto the outputs in 143 of 200 trials and
 `EuclideanTransformation2DEstimator` in 78 of 200, while `MetricTransformation3D/2DEstimator` were exact in all of
-them. This page documents the algorithm; the discrepancy is reported separately, not changed here.
+them. This is a known limitation of the current version.
 ====
 
 === Numerical considerations
@@ -958,8 +958,9 @@ page are listed, with the sections used:
 * The Javadoc of `MetricTransformation3DEstimator` cites a
   http://stackoverflow.com/questions/13432805/finding-translation-and-scale-on-two-sets-of-points-to-get-least-square-error-in[StackOverflow
   answer] for the least-squares scale/rotation/translation derivation; reported because the library's own source cites it, not independently verified.
-* No book, paper or web source is cited in `AffineTransformation2D/3D`, `ProjectiveTransformation2D/3D` or their robust-estimator subclasses for the
-  minimal-sample constructions; the Hartley &amp; Zisserman material above is external context that matches the verified algorithms.
+* The class Javadoc of `AffineTransformation2D/3D` and `ProjectiveTransformation2D/3D` cites Hartley &amp; Zisserman for the
+  transformation hierarchy, but no source is cited for the minimal-sample constructions inlined in their robust-estimator
+  subclasses; the Hartley &amp; Zisserman material above is external context that matches the verified algorithms.
 * The `irurueta-numerical` sources (`LevenbergMarquardtMultiDimensionFitter`, `GradientEstimator`, 1.7.1) and `irurueta-algebra`
   (`SingularValueDecomposer`, 1.5.0) were read for the behavior described in the refinement section and in the notes on rank thresholds.
 

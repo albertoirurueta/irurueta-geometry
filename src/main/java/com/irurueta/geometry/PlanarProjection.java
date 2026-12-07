@@ -35,8 +35,9 @@ import java.util.List;
  * components and no matrix algebra from irurueta-algebra is needed.
  * Instances of this class are not thread-safe.
  * <p>
- * The mathematical details are explained in the documentation page triangles-polygons.adoc (Newell
- * normal and planar projection).
+ * The mathematical details are explained in the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/triangles-polygons.html">Triangles
+ * and Polygons</a> (Newell normal and planar projection).
  */
 class PlanarProjection {
 

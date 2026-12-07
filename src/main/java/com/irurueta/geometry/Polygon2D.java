@@ -22,11 +22,13 @@ import java.util.List;
 /**
  * This class defines a polygon in 2D space.
  * <p>
- * The signed area is evaluated as the sum over the edges of x_i * (y_(i+1) - y_i) without the factor
- * 1/2 of the shoelace formula, hence it does not coincide in general with the exact (shoelace) area of
- * the polygon. See the documentation page triangles-polygons.adoc, which explains the difference and
- * the shoelace formula, and de Berg, M., Cheong, O., van Kreveld, M. and Overmars, M. (2008),
- * Computational Geometry: Algorithms and Applications, 3rd ed., Springer, chapter 3.
+ * The signed area is evaluated as the sum over the edges of x_i * (y_(i+1) - y_i) without the factor 1/2 of
+ * the shoelace formula, hence it does not coincide in general with the exact (shoelace) area of the polygon.
+ * See the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/triangles-polygons.html">Triangles
+ * and Polygons</a>, which explains the difference and the shoelace formula, and de Berg, M., Cheong, O., van
+ * Kreveld, M. and Overmars, M. (2008), Computational Geometry: Algorithms and Applications, 3rd ed.,
+ * Springer, chapter 3.
  */
 @SuppressWarnings("DuplicatedCode")
 public class Polygon2D implements Serializable {

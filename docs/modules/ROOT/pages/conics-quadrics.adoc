@@ -171,8 +171,8 @@ Behaviors to be aware of, all checked against the current code:
   sign, so the angle stem:[\operatorname{atan2}(C-A-\tau,B)] does. For a conic whose quadratic part is negative definite
   (stem:[a+c<0]), the returned rotation is 90&#176; off (it points along the *minor* axis). An SVD null vector, such
   as the one returned by the five-point `Conic` constructor, has an arbitrary sign, so flip it so that stem:[a+c>0] before
-  calling `setFromConic` (see <<conic-from-points-example,the example below>>). This is a code-versus-mathematics
-  disagreement reported for a separate issue; this page documents the behavior and does not change it.
+  calling `setFromConic` (see <<conic-from-points-example,the example below>>). This is a known code-versus-mathematics
+  disagreement in the current version; this page documents the behavior as it is.
 
 [#conic-from-points-example]
 [source,java]
@@ -899,8 +899,8 @@ the inline comments of the source). Three consequences, all checked numerically 
   the section or its points (adding stem:[z] back with the formula above), not its radii.
 * *Planes with stem:[\Pi_3=0] are not supported*: the division produces `NaN` coefficients (the plane
   stem:[x=1/2] cut with the unit sphere gives an all-`NaN` conic) and no exception. The cure is to permute the
-  coordinate axes, or to build stem:[\mathbf{M}] as below. This limitation of the current code is reported for a
-  separate issue; this page does not change it.
+  coordinate axes, or to build stem:[\mathbf{M}] as below. This is a known limitation of the current
+  version.
 * Tangency shows up as a singular result, but only up to rounding: for the plane stem:[z=1] the matrix is exactly
   singular and `getDualConic()` throws `DualConicNotAvailableException`, while for the oblique tangent plane
   stem:[x+y+z=\sqrt3] it is singular only to rounding and the dual is returned. Compare the determinant (or the

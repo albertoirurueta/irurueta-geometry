@@ -23,8 +23,9 @@ import java.io.Serializable;
 /**
  * This class defines a circle.
  * <p>
- * A circle is a particular case of conic (see Conic and the documentation page conics-quadrics.adoc).
- * Wikipedia: https://en.wikipedia.org/wiki/Conic_section
+ * A circle is a particular case of conic (see Conic and the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/conics-quadrics.html">Conics
+ * and Quadrics</a>). Wikipedia: https://en.wikipedia.org/wiki/Conic_section
  */
 public class Circle implements Serializable {
 

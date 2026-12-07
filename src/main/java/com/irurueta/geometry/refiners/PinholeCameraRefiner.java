@@ -38,13 +38,14 @@ import java.util.List;
  * Typically, a refiner is used by a robust estimator, however it can also be
  * useful in some other situations.
  * <p>
- * The cost is the reprojection error of the inliers (see Hartley and Zisserman, Multiple View Geometry
- * in Computer Vision, 2nd ed., Cambridge University Press, 2003, chapter 7, Gold Standard error) plus
- * optional soft constraints that pull skewness, focal lengths, aspect ratio, principal point, rotation
- * and center towards suggested values. Decomposed refiners minimize it with Powell's method
- * (PowellMultiOptimizer), and non-decomposed refiners with Levenberg-Marquardt. The mathematical
- * details and known limitations are explained in the documentation page
- * pinhole-camera-estimators.adoc.
+ * The cost is the reprojection error of the inliers (see Hartley and Zisserman, Multiple View Geometry in
+ * Computer Vision, 2nd ed., Cambridge University Press, 2003, chapter 7, Gold Standard error) plus optional
+ * soft constraints that pull skewness, focal lengths, aspect ratio, principal point, rotation and center
+ * towards suggested values. Decomposed refiners minimize it with Powell's method (PowellMultiOptimizer), and
+ * non-decomposed refiners with Levenberg-Marquardt. The mathematical details and known limitations are
+ * explained in the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/pinhole-camera-estimators.html">Pinhole
+ * Camera Estimators</a>.
  *
  * @param <S1> type of matched samples in 1st set.
  * @param <S2> type of matched samples in 2nd set.

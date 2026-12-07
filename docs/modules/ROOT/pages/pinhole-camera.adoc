@@ -812,7 +812,7 @@ camera of the examples below and a sphere of radius 1 at a distance of 7 found a
 stem:[\mathbf{P}\mathbf{Q}^{*}\mathbf{P}^{\mathsf T}]; the exception was swallowed and `project(DualQuadric)` returned an all-zero dual conic
 (consequently `project(Quadric)` then failed with a `CameraException`). Since the library gives no way to pass a tolerance here, use
 a camera whose entries are of order 1 (for example, work in normalized image coordinates, stem:[\mathbf{K}^{-1}\mathbf{x}]) when projecting quadrics, and check the
-result is not the zero matrix. This is reported separately and not fixed here (documentation only).
+result is not the zero matrix. This is a known limitation of the current version.
 
 == Camera matrices, the geometry strata and the absolute conic
 

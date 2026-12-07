@@ -32,8 +32,9 @@ import com.irurueta.algebra.Utils;
  * Instances of this class are not thread-safe: they are meant to be used from a single
  * thread for performance reasons.
  * <p>
- * The mathematical details are explained in the documentation page point-line-plane-estimators.adoc
- * (gauge fixing).
+ * The mathematical details are explained in the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/point-line-plane-estimators.html">Point,
+ * Line and Plane Estimators</a> (gauge fixing).
  */
 final class HomogeneousPointGauge {
 

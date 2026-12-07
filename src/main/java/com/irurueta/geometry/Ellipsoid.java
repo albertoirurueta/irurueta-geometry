@@ -24,7 +24,8 @@ import java.util.Arrays;
  * This class defines an ellipsoid.
  * <p>
  * An ellipsoid is a particular case of quadric (see Quadric and the documentation page
- * conics-quadrics.adoc). Wikipedia: https://en.wikipedia.org/wiki/Quadric
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/conics-quadrics.html">Conics
+ * and Quadrics</a>). Wikipedia: https://en.wikipedia.org/wiki/Quadric
  */
 public class Ellipsoid implements Serializable {
 

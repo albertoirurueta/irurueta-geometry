@@ -31,11 +31,11 @@ import java.util.ArrayList;
  * Metric transformations include transformations related to rotations,
  * translations and scale.
  * <p>
- * A metric (similarity) transformation is a Euclidean transformation with an isotropic scale,
- * preserving angles and ratios of lengths, see Hartley and Zisserman, Multiple View Geometry in
- * Computer Vision, 2nd ed., Cambridge University Press, 2003, section 2.4 (hierarchy of 2D
- * transformations and its invariants). The mathematical details are explained in the documentation
- * page transformations.adoc.
+ * A metric (similarity) transformation is a Euclidean transformation with an isotropic scale, preserving
+ * angles and ratios of lengths, see Hartley and Zisserman, Multiple View Geometry in Computer Vision, 2nd
+ * ed., Cambridge University Press, 2003, section 2.4 (hierarchy of 2D transformations and its invariants).
+ * The mathematical details are explained in the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html">Transformations</a>.
  */
 public class MetricTransformation2D extends EuclideanTransformation2D implements Serializable {
 

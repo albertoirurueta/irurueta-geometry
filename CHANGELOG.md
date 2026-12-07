@@ -94,7 +94,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Documentation
 
 - Documented the algorithms in depth: derivations, equations and figures across the Antora pages, a new Notation
-  page, and literature references in the Javadoc (#46).
+  page, and literature references in the Javadoc that link to the published pages (#46).
+- The documentation site is now published under a stable `latest` path
+  (`https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/`) instead of the version number, so
+  links to its pages survive releases (#46).
 
 ## [1.6.2] - 2026-11-24
 

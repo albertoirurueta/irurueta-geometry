@@ -22,8 +22,10 @@ package com.irurueta.geometry;
  * containing maximum coordinate values.
  * This class is used internally by KD trees and quad trees.
  * <p>
- * The distance from a point to a box is the Euclidean norm of the per-axis excess outside of the box
- * (zero inside). The mathematical details are explained in the documentation page boxes-kdtrees.adoc.
+ * The distance from a point to a box is the Euclidean norm of the per-axis excess outside of the box (zero
+ * inside). The mathematical details are explained in the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/boxes-kdtrees.html">Boxes
+ * and KD-Trees</a>.
  */
 public class Box3D extends Box<Point3D> {
 

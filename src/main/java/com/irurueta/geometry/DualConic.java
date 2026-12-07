@@ -25,11 +25,13 @@ import java.io.Serializable;
 /**
  * This class contains implementation of a dual conic.
  * <p>
- * The dual conic C* (the adjoint, or the inverse up to scale, of the point conic C) is defined by the
- * lines tangent to the conic: l^T C* l = 0, see Hartley, R. and Zisserman, A. (2003), Multiple View
- * Geometry in Computer Vision, 2nd ed., Cambridge University Press, chapter 2. Wikipedia:
- * https://en.wikipedia.org/wiki/Conic_section . The mathematical details are explained in the
- * documentation page conics-quadrics.adoc.
+ * The dual conic C* (the adjoint, or the inverse up to scale, of the point conic C) is defined by the lines
+ * tangent to the conic: l^T C* l = 0, see Hartley, R. and Zisserman, A. (2003), Multiple View Geometry in
+ * Computer Vision, 2nd ed., Cambridge University Press, chapter 2. Wikipedia:
+ * https://en.wikipedia.org/wiki/Conic_section . The mathematical details are explained in the documentation
+ * page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/conics-quadrics.html">Conics
+ * and Quadrics</a>.
  */
 @SuppressWarnings("DuplicatedCode")
 public class DualConic extends BaseConic implements Serializable {

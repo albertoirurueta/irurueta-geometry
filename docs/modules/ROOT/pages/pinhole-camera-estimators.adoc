@@ -270,8 +270,8 @@ stem:[[1,100\]], weights stem:[10^6] for six points and stem:[10^{-3}] for the r
 same camera to about stem:[10^{-10}]; permuting the order of the same correspondences with equal weights moves the
 normalized stem:[P_{11}] from 84.08 to 85.04 (true value 84.06, LMSE DLT 84.05). In other words, the weights act only as a
 *selection criterion* (keep the best `maxPoints`), and the result depends on the order of the input lists. This disagrees
-with the weighted normal equations above and is reported as a separate issue (see the end of the page); the page
-describes the behavior of the code.
+with the weighted normal equations above and is a known limitation of the current version (see the end of the page);
+the page describes the behavior of the code.
 
 *Complexity.* stem:[O(n)] to accumulate stem:[12\times12] matrices plus a constant-size SVD. Squaring the system
 (forming stem:[\mathbf{A}^{\mathsf T}\mathbf{A}]) squares the condition number, unlike the SVD of stem:[\mathbf{A}] used by
@@ -453,7 +453,7 @@ stem:[(\beta_1^2,\beta_1\beta_2,\beta_2^2,\beta_1^2f^2,\beta_1\beta_2f^2,\beta_2
 combinations of three of them are tried (`generalSolution2`; not for planar scenes). The *skewness
 caveat*: in the first row the code multiplies stem:[y_j] by `skewness` as written above; dividing the exact equation by
 stem:[f] would require stem:[s/f]. For the default zero skewness this is irrelevant, for a non-zero value the equation is
-only exact if `skewness` is the skew already divided by the focal length (to be checked and filed as an issue).
+only exact if `skewness` is the skew already divided by the focal length (not verified).
 
 The result is a camera with intrinsics stem:[(f,f,c_x,c_y,s)]. Observation (scratch experiment, 20 noisy trials,
 0.3 pixels of noise, true stem:[f=800]): for non-planar points the estimated focal length ranged from 765 to 832
@@ -670,9 +670,8 @@ Full citations are in the xref:reference.adoc#bibliography[bibliography]. In det
 [#reproduce]
 == Observations about the code (for maintainers)
 
-These were obtained while checking the page against the code (scratch programs, not part of the repository) and
-differ from what the literature, or the Javadoc, suggests; they are reported as candidates for separate issues and no
-behavior was changed here:
+These known limitations of the current version were found by running small programs against the library, and differ
+from what the literature, or the Javadoc, suggests:
 
 . `WeightedPointCorrespondencePinholeCameraEstimator` and `WeightedLinePlaneCorrespondencePinholeCameraEstimator`: the
   weights are cancelled by the row normalization and the result depends on the order of the correspondences (see

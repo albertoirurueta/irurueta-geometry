@@ -25,11 +25,12 @@ import java.io.Serializable;
 /**
  * This class contains implementation of a dual quadric.
  * <p>
- * The dual quadric Q* (the adjoint, or the inverse up to scale, of the point quadric Q) is defined by
- * the planes tangent to the quadric: pi^T Q* pi = 0, see Hartley, R. and Zisserman, A. (2003),
- * Multiple View Geometry in Computer Vision, 2nd ed., Cambridge University Press, chapter 3.
- * Wikipedia: https://en.wikipedia.org/wiki/Quadric . The mathematical details are explained in the
- * documentation page conics-quadrics.adoc.
+ * The dual quadric Q* (the adjoint, or the inverse up to scale, of the point quadric Q) is defined by the
+ * planes tangent to the quadric: pi^T Q* pi = 0, see Hartley, R. and Zisserman, A. (2003), Multiple View
+ * Geometry in Computer Vision, 2nd ed., Cambridge University Press, chapter 3. Wikipedia:
+ * https://en.wikipedia.org/wiki/Quadric . The mathematical details are explained in the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/conics-quadrics.html">Conics
+ * and Quadrics</a>.
  */
 @SuppressWarnings("DuplicatedCode")
 public class DualQuadric extends BaseQuadric implements Serializable {
