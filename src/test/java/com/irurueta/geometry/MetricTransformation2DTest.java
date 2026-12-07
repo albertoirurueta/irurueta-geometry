@@ -50,6 +50,17 @@ class MetricTransformation2DTest {
     private static final double MIN_SCALE2 = 0.5;
     private static final double MAX_SCALE2 = 2.0;
 
+    private static final double LINE_ABSOLUTE_ERROR = 1e-6;
+
+    private static final double NEAR_PI_ANGLE = Math.PI - 1e-3;
+
+    private static final double TRIANGLE_X1 = -50.0;
+    private static final double TRIANGLE_Y1 = -30.0;
+    private static final double TRIANGLE_X2 = 60.0;
+    private static final double TRIANGLE_Y2 = -20.0;
+    private static final double TRIANGLE_X3 = 10.0;
+    private static final double TRIANGLE_Y3 = 70.0;
+
     @Test
     void constructor_whenAllOverloads_setsExpectedValues() throws CoincidentPointsException {
 
@@ -1538,6 +1549,151 @@ class MetricTransformation2DTest {
         assertEquals(scale, transformation2.getScale(), ABSOLUTE_ERROR);
     }
 
+    /**
+     * Checks that the transformation is recovered from 3 corresponding lines
+     * and that provided lines are not modified.
+     *
+     * @throws AlgebraException         never thrown.
+     * @throws CoincidentLinesException never thrown.
+     */
+    @Test
+    void setTransformationFromLines_whenValidLines_setsExpectedTransformation() throws AlgebraException,
+            CoincidentLinesException {
+        final var transformation = createRandomTransformation();
+        final var inputLines = createTriangleLines();
+        final var outputLines = transformLines(transformation, inputLines);
+
+        final var inputCopies = copyLines(inputLines);
+        final var outputCopies = copyLines(outputLines);
+
+        final var transformation2 = new MetricTransformation2D();
+        transformation2.setTransformationFromLines(inputLines[0], inputLines[1], inputLines[2], outputLines[0],
+                outputLines[1], outputLines[2]);
+
+        // check correctness
+        assertEquals(transformation.getRotation().getTheta(), transformation2.getRotation().getTheta(),
+                LINE_ABSOLUTE_ERROR);
+        assertArrayEquals(transformation.getTranslation(), transformation2.getTranslation(), LINE_ABSOLUTE_ERROR);
+        assertEquals(transformation.getScale(), transformation2.getScale(), LINE_ABSOLUTE_ERROR);
+
+        // check that provided lines have not been modified
+        assertLinesUnchanged(inputCopies, inputLines);
+        assertLinesUnchanged(outputCopies, outputLines);
+    }
+
+    /**
+     * Checks that the constructor from lines recovers the same transformation
+     * as the setter and does not modify provided lines.
+     *
+     * @throws AlgebraException         never thrown.
+     * @throws CoincidentLinesException never thrown.
+     */
+    @Test
+    void constructor_whenValidLines_matchesSetTransformationFromLines() throws AlgebraException,
+            CoincidentLinesException {
+        final var transformation = createRandomTransformation();
+        final var inputLines = createTriangleLines();
+        final var outputLines = transformLines(transformation, inputLines);
+
+        final var inputCopies = copyLines(inputLines);
+        final var outputCopies = copyLines(outputLines);
+
+        final var transformation2 = new MetricTransformation2D(inputLines[0], inputLines[1], inputLines[2],
+                outputLines[0], outputLines[1], outputLines[2]);
+
+        final var transformation3 = new MetricTransformation2D();
+        transformation3.setTransformationFromLines(inputLines[0], inputLines[1], inputLines[2], outputLines[0],
+                outputLines[1], outputLines[2]);
+
+        // check correctness
+        assertEquals(transformation.getRotation().getTheta(), transformation2.getRotation().getTheta(),
+                LINE_ABSOLUTE_ERROR);
+        assertArrayEquals(transformation.getTranslation(), transformation2.getTranslation(), LINE_ABSOLUTE_ERROR);
+        assertEquals(transformation.getScale(), transformation2.getScale(), LINE_ABSOLUTE_ERROR);
+
+        // check that constructor and setter agree
+        assertEquals(transformation3.getRotation().getTheta(), transformation2.getRotation().getTheta(),
+                ABSOLUTE_ERROR);
+        assertArrayEquals(transformation3.getTranslation(), transformation2.getTranslation(), ABSOLUTE_ERROR);
+        assertEquals(transformation3.getScale(), transformation2.getScale(), ABSOLUTE_ERROR);
+
+        // check that provided lines have not been modified
+        assertLinesUnchanged(inputCopies, inputLines);
+        assertLinesUnchanged(outputCopies, outputLines);
+    }
+
+    /**
+     * Checks that the transformation is recovered when output lines have
+     * flipped signs and the rotation is close to pi.
+     *
+     * @throws AlgebraException         never thrown.
+     * @throws CoincidentLinesException never thrown.
+     */
+    @Test
+    void setTransformationFromLines_whenFlippedOutputLinesAndRotationNearPi_setsExpectedTransformation()
+            throws AlgebraException, CoincidentLinesException {
+        final var randomizer = new UniformRandomizer();
+        final var translation = new double[EuclideanTransformation2D.NUM_TRANSLATION_COORDS];
+        randomizer.fill(translation, MIN_TRANSLATION2, MAX_TRANSLATION2);
+        final var scale = randomizer.nextDouble(MIN_SCALE2, MAX_SCALE2);
+        final var transformation = new MetricTransformation2D(new Rotation2D(NEAR_PI_ANGLE), translation, scale);
+
+        final var inputLines = createTriangleLines();
+        final var outputLines = transformLines(transformation, inputLines);
+        for (final var line : outputLines) {
+            line.setParameters(-line.getA(), -line.getB(), -line.getC());
+        }
+
+        final var transformation2 = new MetricTransformation2D();
+        transformation2.setTransformationFromLines(inputLines[0], inputLines[1], inputLines[2], outputLines[0],
+                outputLines[1], outputLines[2]);
+
+        // check correctness (angles compared modulo 2*pi)
+        final var angleDiff = transformation2.getRotation().getTheta() - NEAR_PI_ANGLE;
+        assertEquals(0.0, Math.sin(angleDiff), LINE_ABSOLUTE_ERROR);
+        assertEquals(1.0, Math.cos(angleDiff), LINE_ABSOLUTE_ERROR);
+        assertArrayEquals(translation, transformation2.getTranslation(), LINE_ABSOLUTE_ERROR);
+        assertEquals(scale, transformation2.getScale(), LINE_ABSOLUTE_ERROR);
+    }
+
+    /**
+     * Checks that parallel lines are rejected as degenerate by the setter.
+     */
+    @Test
+    void setTransformationFromLines_whenParallelLines_throwsCoincidentLinesException() {
+        final var transformation = new MetricTransformation2D();
+        final var inputLine1 = new Line2D(1.0, 2.0, 3.0);
+        final var inputLine2 = new Line2D(2.0, 4.0, -1.0);
+        final var inputLine3 = new Line2D(-1.0, -2.0, 7.0);
+        final var outputLine1 = new Line2D(2.0, -1.0, 3.0);
+        final var outputLine2 = new Line2D(2.0, -1.0, 5.0);
+        final var outputLine3 = new Line2D(-2.0, 1.0, 2.0);
+
+        assertThrows(CoincidentLinesException.class, () -> transformation.setTransformationFromLines(inputLine1,
+                inputLine2, inputLine3, outputLine1, outputLine2, outputLine3));
+    }
+
+    /**
+     * Checks that lines concurrent at a single point are rejected as
+     * degenerate by the constructor, because the scale cannot be observed.
+     *
+     * @throws AlgebraException never thrown.
+     */
+    @Test
+    void constructor_whenConcurrentLines_throwsCoincidentLinesException() throws AlgebraException {
+        final var transformation = createRandomTransformation();
+        final var point = new InhomogeneousPoint2D(TRIANGLE_X1, TRIANGLE_Y1);
+        final var inputLines = new Line2D[]{
+                new Line2D(point, new double[]{1.0, 0.0}),
+                new Line2D(point, new double[]{0.0, 1.0}),
+                new Line2D(point, new double[]{1.0, 1.0})
+        };
+        final var outputLines = transformLines(transformation, inputLines);
+
+        assertThrows(CoincidentLinesException.class, () -> new MetricTransformation2D(inputLines[0],
+                inputLines[1], inputLines[2], outputLines[0], outputLines[1], outputLines[2]));
+    }
+
     @Test
     void serialize_whenDeserialized_returnsEqualInstance() throws IOException, ClassNotFoundException {
         final var randomizer = new UniformRandomizer();
@@ -1566,6 +1722,83 @@ class MetricTransformation2DTest {
         assertArrayEquals(transformation1.getTranslation(), transformation2.getTranslation(), 0.0);
         assertNotSame(transformation1.getTranslation(), transformation2.getTranslation());
         assertEquals(transformation1.getScale(), transformation2.getScale(), 0.0);
+    }
+
+    /**
+     * Creates a random metric transformation.
+     *
+     * @return a random metric transformation.
+     */
+    private static MetricTransformation2D createRandomTransformation() {
+        final var randomizer = new UniformRandomizer();
+        final var theta = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES2, MAX_ANGLE_DEGREES2));
+        final var rotation = new Rotation2D(theta);
+
+        final var translation = new double[EuclideanTransformation2D.NUM_TRANSLATION_COORDS];
+        randomizer.fill(translation, MIN_TRANSLATION2, MAX_TRANSLATION2);
+        final var scale = randomizer.nextDouble(MIN_SCALE2, MAX_SCALE2);
+
+        return new MetricTransformation2D(rotation, translation, scale);
+    }
+
+    /**
+     * Creates the 3 lines containing the sides of a well-conditioned triangle.
+     *
+     * @return the 3 lines.
+     */
+    private static Line2D[] createTriangleLines() {
+        final var point1 = new InhomogeneousPoint2D(TRIANGLE_X1, TRIANGLE_Y1);
+        final var point2 = new InhomogeneousPoint2D(TRIANGLE_X2, TRIANGLE_Y2);
+        final var point3 = new InhomogeneousPoint2D(TRIANGLE_X3, TRIANGLE_Y3);
+        return new Line2D[]{new Line2D(point1, point2), new Line2D(point2, point3), new Line2D(point3, point1)};
+    }
+
+    /**
+     * Transforms provided lines into new instances, leaving the input lines
+     * untouched.
+     *
+     * @param transformation transformation to apply.
+     * @param lines          lines to be transformed.
+     * @return transformed lines.
+     * @throws AlgebraException if transformation cannot be applied.
+     */
+    private static Line2D[] transformLines(final MetricTransformation2D transformation, final Line2D[] lines)
+            throws AlgebraException {
+        final var copies = copyLines(lines);
+        final var result = new Line2D[lines.length];
+        for (var i = 0; i < lines.length; i++) {
+            result[i] = transformation.transformAndReturnNew(copies[i]);
+        }
+        return result;
+    }
+
+    /**
+     * Copies provided lines.
+     *
+     * @param lines lines to be copied.
+     * @return copies of provided lines.
+     */
+    private static Line2D[] copyLines(final Line2D[] lines) {
+        final var result = new Line2D[lines.length];
+        for (var i = 0; i < lines.length; i++) {
+            result[i] = new Line2D(lines[i].getA(), lines[i].getB(), lines[i].getC());
+        }
+        return result;
+    }
+
+    /**
+     * Asserts that provided lines have exactly the same parameters as the
+     * expected ones.
+     *
+     * @param expected expected lines.
+     * @param actual   lines to be checked.
+     */
+    private static void assertLinesUnchanged(final Line2D[] expected, final Line2D[] actual) {
+        for (var i = 0; i < expected.length; i++) {
+            assertEquals(expected[i].getA(), actual[i].getA(), 0.0);
+            assertEquals(expected[i].getB(), actual[i].getB(), 0.0);
+            assertEquals(expected[i].getC(), actual[i].getC(), 0.0);
+        }
     }
 
     private static void transformPoint(

@@ -70,6 +70,11 @@ class MetricTransformation3DTest {
 
     private static final int TIMES = 50;
 
+    /**
+     * Absolute error used when comparing transformations estimated from planes.
+     */
+    private static final double PLANES_ABSOLUTE_ERROR = 1e-6;
+
     @Test
     void constructor_whenAllOverloads_setsExpectedValues() throws RotationException, CoincidentPointsException {
         // Test empty constructor
@@ -2391,6 +2396,157 @@ class MetricTransformation3DTest {
         assertEquals(scale, transformation2.getScale(), ABSOLUTE_ERROR);
     }
 
+    /**
+     * Checks that the constructor taking 4 plane correspondences recovers the
+     * transformation that generated the output planes.
+     *
+     * @throws CoincidentPlanesException never thrown for generic random planes.
+     */
+    @Test
+    void constructor_whenFourPlanes_setsExpectedTransformation() throws CoincidentPlanesException {
+        final var randomizer = new UniformRandomizer();
+        for (var t = 0; t < TIMES; t++) {
+            final var transformation = createRandomTransformation(randomizer);
+
+            final var inputPlanes = createRandomPlanes(randomizer);
+            final var outputPlanes = transformPlanes(inputPlanes, transformation);
+
+            final var estimated = new MetricTransformation3D(inputPlanes[0], inputPlanes[1], inputPlanes[2],
+                    inputPlanes[3], outputPlanes[0], outputPlanes[1], outputPlanes[2], outputPlanes[3]);
+
+            assertTransformationEquals(transformation, estimated);
+        }
+    }
+
+    /**
+     * Checks that the constructor taking 4 plane correspondences raises a
+     * {@link CoincidentPlanesException} when all planes pass through the same
+     * point, since then the scale cannot be observed.
+     */
+    @Test
+    void constructor_whenPlanesPassThroughSamePoint_throwsCoincidentPlanesException() {
+        final var randomizer = new UniformRandomizer();
+        final var transformation = createRandomTransformation(randomizer);
+
+        // all planes pass through the origin
+        final var inputPlanes = new Plane[4];
+        for (var i = 0; i < inputPlanes.length; i++) {
+            inputPlanes[i] = new Plane(randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE), 0.0);
+        }
+        final var outputPlanes = transformPlanes(inputPlanes, transformation);
+
+        assertThrows(CoincidentPlanesException.class, () -> new MetricTransformation3D(inputPlanes[0],
+                inputPlanes[1], inputPlanes[2], inputPlanes[3], outputPlanes[0], outputPlanes[1], outputPlanes[2],
+                outputPlanes[3]));
+    }
+
+    /**
+     * Checks that setting the transformation from 4 plane correspondences
+     * (some output planes having flipped sign and arbitrary homogeneous
+     * scale) recovers the transformation and matches the constructor result.
+     *
+     * @throws CoincidentPlanesException never thrown for generic random planes.
+     */
+    @Test
+    void setTransformationFromPlanes_whenValidPlanes_setsExpectedTransformation() throws CoincidentPlanesException {
+        final var randomizer = new UniformRandomizer();
+        for (var t = 0; t < TIMES; t++) {
+            final var transformation = createRandomTransformation(randomizer);
+
+            final var inputPlanes = createRandomPlanes(randomizer);
+            final var outputPlanes = transformPlanes(inputPlanes, transformation);
+
+            // flip sign of some output planes and change their homogeneous scale
+            for (var i = 0; i < outputPlanes.length; i++) {
+                final var factor = (i % 2 == 0 ? -1.0 : 1.0) * randomizer.nextDouble(MIN_SCALE2, MAX_SCALE2);
+                final var params = outputPlanes[i].asArray();
+                ArrayUtils.multiplyByScalar(params, factor, params);
+                outputPlanes[i] = new Plane(params);
+            }
+
+            final var estimated = new MetricTransformation3D();
+            estimated.setTransformationFromPlanes(inputPlanes[0], inputPlanes[1], inputPlanes[2], inputPlanes[3],
+                    outputPlanes[0], outputPlanes[1], outputPlanes[2], outputPlanes[3]);
+
+            assertTransformationEquals(transformation, estimated);
+
+            final var fromConstructor = new MetricTransformation3D(inputPlanes[0], inputPlanes[1], inputPlanes[2],
+                    inputPlanes[3], outputPlanes[0], outputPlanes[1], outputPlanes[2], outputPlanes[3]);
+
+            assertTransformationEquals(fromConstructor, estimated);
+        }
+    }
+
+    /**
+     * Checks that setting the transformation from 4 planes whose normals do not
+     * span 3D space raises a {@link CoincidentPlanesException}.
+     */
+    @Test
+    void setTransformationFromPlanes_whenNormalsDoNotSpanSpace_throwsCoincidentPlanesException() {
+        final var randomizer = new UniformRandomizer();
+        final var transformation = createRandomTransformation(randomizer);
+
+        // all normals are perpendicular to the z axis
+        final var inputPlanes = new Plane[4];
+        for (var i = 0; i < inputPlanes.length; i++) {
+            inputPlanes[i] = new Plane(randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE), 0.0,
+                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
+        }
+        final var outputPlanes = transformPlanes(inputPlanes, transformation);
+
+        final var estimated = new MetricTransformation3D();
+        assertThrows(CoincidentPlanesException.class, () -> estimated.setTransformationFromPlanes(inputPlanes[0],
+                inputPlanes[1], inputPlanes[2], inputPlanes[3], outputPlanes[0], outputPlanes[1], outputPlanes[2],
+                outputPlanes[3]));
+    }
+
+    /**
+     * Checks that setting the transformation from planes does not modify the
+     * provided input and output planes.
+     *
+     * @throws CoincidentPlanesException never thrown for generic random planes.
+     */
+    @Test
+    void setTransformationFromPlanes_whenValidPlanes_doesNotModifyProvidedPlanes() throws CoincidentPlanesException {
+        final var randomizer = new UniformRandomizer();
+        final var transformation = createRandomTransformation(randomizer);
+
+        final var inputPlanes = createRandomPlanes(randomizer);
+        final var outputPlanes = transformPlanes(inputPlanes, transformation);
+        // use non-normalized output planes with flipped sign
+        for (var i = 0; i < outputPlanes.length; i++) {
+            final var params = outputPlanes[i].asArray();
+            ArrayUtils.multiplyByScalar(params, -MAX_RANDOM_VALUE, params);
+            outputPlanes[i] = new Plane(params);
+        }
+
+        final var inputParams = new double[inputPlanes.length][];
+        final var outputParams = new double[outputPlanes.length][];
+        final var inputNormalized = new boolean[inputPlanes.length];
+        final var outputNormalized = new boolean[outputPlanes.length];
+        for (var i = 0; i < inputPlanes.length; i++) {
+            inputParams[i] = inputPlanes[i].asArray();
+            outputParams[i] = outputPlanes[i].asArray();
+            inputNormalized[i] = inputPlanes[i].isNormalized();
+            outputNormalized[i] = outputPlanes[i].isNormalized();
+        }
+
+        final var estimated = new MetricTransformation3D();
+        estimated.setTransformationFromPlanes(inputPlanes[0], inputPlanes[1], inputPlanes[2], inputPlanes[3],
+                outputPlanes[0], outputPlanes[1], outputPlanes[2], outputPlanes[3]);
+
+        for (var i = 0; i < inputPlanes.length; i++) {
+            assertArrayEquals(inputParams[i], inputPlanes[i].asArray(), 0.0);
+            assertArrayEquals(outputParams[i], outputPlanes[i].asArray(), 0.0);
+            assertEquals(inputNormalized[i], inputPlanes[i].isNormalized());
+            assertEquals(outputNormalized[i], outputPlanes[i].isNormalized());
+        }
+        assertTransformationEquals(transformation, estimated);
+    }
+
     @Test
     void serialize_whenDeserialized_returnsEqualInstance() throws IOException, ClassNotFoundException {
         final var randomizer = new UniformRandomizer();
@@ -2512,5 +2668,74 @@ class MetricTransformation3DTest {
         transformPlane(inputPlane2, outputPlane2, transformation);
 
         outputLine.setPlanes(outputPlane1, outputPlane2);
+    }
+
+    /**
+     * Creates a random metric transformation with positive scale.
+     *
+     * @param randomizer randomizer.
+     * @return a random metric transformation.
+     */
+    private static MetricTransformation3D createRandomTransformation(final UniformRandomizer randomizer) {
+        final var roll = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
+        final var pitch = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES2, MAX_ANGLE_DEGREES2));
+        final var yaw = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
+        final var q = new Quaternion(roll, pitch, yaw);
+        q.normalize();
+
+        final var translation = new double[EuclideanTransformation3D.NUM_TRANSLATION_COORDS];
+        randomizer.fill(translation, MIN_TRANSLATION2, MAX_TRANSLATION2);
+        final var scale = randomizer.nextDouble(MIN_SCALE2, MAX_SCALE2);
+
+        return new MetricTransformation3D(q, translation, scale);
+    }
+
+    /**
+     * Creates 4 generic random planes.
+     *
+     * @param randomizer randomizer.
+     * @return array of 4 random planes.
+     */
+    private static Plane[] createRandomPlanes(final UniformRandomizer randomizer) {
+        final var planes = new Plane[4];
+        for (var i = 0; i < planes.length; i++) {
+            planes[i] = new Plane(randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
+        }
+        return planes;
+    }
+
+    /**
+     * Transforms provided planes into new instances.
+     *
+     * @param inputPlanes    planes to be transformed.
+     * @param transformation transformation to apply.
+     * @return transformed planes.
+     */
+    private static Plane[] transformPlanes(final Plane[] inputPlanes, final MetricTransformation3D transformation) {
+        final var outputPlanes = new Plane[inputPlanes.length];
+        for (var i = 0; i < inputPlanes.length; i++) {
+            outputPlanes[i] = new Plane();
+            transformation.transform(inputPlanes[i], outputPlanes[i]);
+        }
+        return outputPlanes;
+    }
+
+    /**
+     * Asserts that two metric transformations are equal up to
+     * {@link #PLANES_ABSOLUTE_ERROR}.
+     *
+     * @param expected expected transformation.
+     * @param actual   actual transformation.
+     */
+    private static void assertTransformationEquals(
+            final MetricTransformation3D expected, final MetricTransformation3D actual) {
+        final var expectedRotation = expected.getRotation().asInhomogeneousMatrix();
+        final var actualRotation = actual.getRotation().asInhomogeneousMatrix();
+        assertTrue(expectedRotation.equals(actualRotation, PLANES_ABSOLUTE_ERROR));
+        assertArrayEquals(expected.getTranslation(), actual.getTranslation(), PLANES_ABSOLUTE_ERROR);
+        assertEquals(expected.getScale(), actual.getScale(), PLANES_ABSOLUTE_ERROR);
     }
 }

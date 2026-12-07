@@ -437,6 +437,61 @@ xref:attachment$irurueta-phd-thesis.pdf#page=36[PHD eq. 1.120] typed out in Java
 linear part -- the exact matrix that appeared as stem:[\mathbf{A}=\sigma \mathbf{R}] in the necessity proof of
 &#167;Invariants above.
 
+[#from-correspondences]
+== Building a metric transformation from correspondences
+
+Besides rotation/translation/scale, `MetricTransformation2D`/`3D` can be built from a minimal set of
+correspondences, either with a constructor or by overwriting an existing instance with a `setTransformationFrom...`
+method:
+
+[cols="2,3,2",options="header"]
+|===
+|Class |Constructor / setter |Throws when degenerate
+
+|`MetricTransformation2D`
+|`MetricTransformation2D(Point2D x 3 input, Point2D x 3 output)`, `setTransformationFromPoints(...)`
+|`CoincidentPointsException`
+
+|`MetricTransformation2D`
+|`MetricTransformation2D(Line2D inputLine1, inputLine2, inputLine3, Line2D outputLine1, outputLine2, outputLine3)`,
+`setTransformationFromLines(...)` (same 6 arguments)
+|`CoincidentLinesException`
+
+|`MetricTransformation3D`
+|`MetricTransformation3D(Point3D x 4 input, Point3D x 4 output)`, `setTransformationFromPoints(...)`
+|`CoincidentPointsException`
+
+|`MetricTransformation3D`
+|`MetricTransformation3D(Plane inputPlane1, ..., inputPlane4, Plane outputPlane1, ..., outputPlane4)`,
+`setTransformationFromPlanes(...)` (same 8 arguments)
+|`CoincidentPlanesException`
+|===
+
+The line and plane variants delegate to `LineCorrespondenceMetricTransformation2DEstimator` and
+`PlaneCorrespondenceMetricTransformation3DEstimator` (see
+xref:transformation-estimators.adoc#metric-lines-planes[Transformation Estimators] for the algorithm). Exactly 3
+lines or 4 planes are needed: 2 lines (or 3 planes) always meet in a single point, so the scale cannot be
+observed. The sign of each output line or plane does not matter, because lines and planes are homogeneous.
+Degenerate configurations throw the exception in the table. In 2D: all lines parallel, all lines passing
+through one common point, duplicated lines, or a line at infinity. In 3D: plane normals that do not span 3D space,
+or planes that all pass through one point.
+
+Unlike `AffineTransformation2D.setTransformationFromLines` and `AffineTransformation3D.setTransformationFromPlanes`,
+which normalize the lines or planes you pass in place, the metric variants work on normalized copies and never
+modify the caller's `Line2D`/`Plane` instances.
+
+[source,java]
+----
+// lines given as a*x + b*y + c = 0; output lines may have any sign
+MetricTransformation2D metric2D = new MetricTransformation2D(
+        inputLine1, inputLine2, inputLine3, outputLine1, outputLine2, outputLine3);
+
+// overwrite an existing 3D transformation from 4 plane correspondences
+MetricTransformation3D metric3D = new MetricTransformation3D();
+metric3D.setTransformationFromPlanes(inputPlane1, inputPlane2, inputPlane3, inputPlane4,
+        outputPlane1, outputPlane2, outputPlane3, outputPlane4);
+----
+
 == References
 
 The core `Transformation*` classes carry no external bibliographic citations in their javadoc -- the
