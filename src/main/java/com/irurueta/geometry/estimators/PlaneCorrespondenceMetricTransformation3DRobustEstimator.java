@@ -943,7 +943,9 @@ public abstract class PlaneCorrespondenceMetricTransformation3DRobustEstimator {
      * This method returns a refined solution or the same provided solution
      * if refinement is not requested or has failed.
      * If refinement is enabled, and it is requested to keep covariance, this
-     * method will also keep covariance of refined transformation.
+     * method will also keep covariance of refined transformation. If
+     * refinement fails, or covariance is not kept, covariance is reset to null,
+     * so that a covariance of a previous estimation is never reported.
      *
      * @param transformation transformation estimated by a robust estimator
      *                       without refinement.
@@ -957,17 +959,19 @@ public abstract class PlaneCorrespondenceMetricTransformation3DRobustEstimator {
 
             try {
                 final var result = new MetricTransformation3D();
-                // refiner copies the initial estimation into result and returns false when refinement fails
                 final var improved = refiner.refine(result);
 
-                if (keepCovariance) {
-                    // keep covariance
-                    covariance = refiner.getCovariance();
-                }
+                // keep covariance (when the error does not decrease, the fitted
+                // parameters are those of the returned transformation, since
+                // Levenberg-Marquardt never accepts a step increasing the error)
+                covariance = keepCovariance ? refiner.getCovariance() : null;
 
                 return improved ? result : transformation;
             } catch (final LockedException | NotReadyException | RefinerException | RuntimeException ignore) {
-                // refinement failed, so we return input value
+                // refinement failed, so we return input value, which has no
+                // covariance (and any covariance of a previous estimation must
+                // not be reported for it)
+                covariance = null;
                 return transformation;
             }
         } else {

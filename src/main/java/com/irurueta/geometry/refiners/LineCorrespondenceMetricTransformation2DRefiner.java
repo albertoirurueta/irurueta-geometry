@@ -45,8 +45,8 @@ import java.util.List;
  * the algebraic residual {@code 1 - |l' · T(l)|} on normalized lines (the same
  * residual used by {@link LineCorrespondenceAffineTransformation2DRefiner}).
  * Provided lines are never modified: refinement works on normalized copies.
- * If refinement fails numerically, the provided result is set to the initial
- * estimation and no improvement is reported.
+ * If refinement fails numerically, a {@link RefinerException} is thrown, as
+ * done by the other refiners of this package.
  * Typically, a refiner is used by a robust estimator, however it can also be
  * useful in some other situations.
  * Instances of this class are not thread-safe: they are meant to be configured
@@ -191,14 +191,12 @@ public class LineCorrespondenceMetricTransformation2DRefiner extends
     /**
      * Refines provided initial estimation.
      *
-     * @return refined estimation, or a copy of the initial estimation if
-     * refinement failed.
+     * @return refined estimation.
      * @throws NotReadyException if not enough input data has been provided.
      * @throws LockedException   if refiner is locked because refinement is
      *                           already in progress.
-     * @throws RefinerException  never thrown by this implementation (numerical
-     *                           failures fall back to the initial estimation), kept
-     *                           for API compatibility.
+     * @throws RefinerException  if refinement fails for some reason (e.g. unable
+     *                           to converge to a result or a numerical failure).
      */
     @Override
     public MetricTransformation2D refine() throws NotReadyException, LockedException, RefinerException {
@@ -211,20 +209,15 @@ public class LineCorrespondenceMetricTransformation2DRefiner extends
      * Refines provided initial estimation.
      * This method always sets a value into provided result instance regardless
      * of the fact that error has actually improved in LMSE terms or not.
-     * If refinement fails for any reason (fitting failure or any unchecked
-     * exception), result is set to the initial estimation and false is
-     * returned.
      *
      * @param result instance where refined estimation will be stored.
      * @return true if result improves (error decreases) in LMSE terms respect
-     * to initial estimation, false if no improvement has been achieved or
-     * refinement failed.
+     * to initial estimation, false if no improvement has been achieved.
      * @throws NotReadyException if not enough input data has been provided.
      * @throws LockedException   if refiner is locked because refinement is
      *                           already in progress.
-     * @throws RefinerException  never thrown by this implementation (numerical
-     *                           failures fall back to the initial estimation), kept
-     *                           for API compatibility.
+     * @throws RefinerException  if refinement fails for some reason (e.g. unable
+     *                           to converge to a result or a numerical failure).
      */
     @Override
     public boolean refine(final MetricTransformation2D result) throws NotReadyException, LockedException,
@@ -243,36 +236,19 @@ public class LineCorrespondenceMetricTransformation2DRefiner extends
                 listener.onRefineStart(this, initialEstimation);
             }
 
-            var errorDecreased = false;
-            try {
-                errorDecreased = internalRefine(result);
-            } catch (final WrongSizeException | FittingException | com.irurueta.numerical.NotReadyException
-                           | RuntimeException e) {
-                // refinement failed, so we return input value
-                copy(initialEstimation, result);
-            }
+            final var errorDecreased = internalRefine(result);
 
             if (listener != null) {
                 listener.onRefineEnd(this, initialEstimation, result, errorDecreased);
             }
 
             return errorDecreased;
+        } catch (final WrongSizeException | FittingException | com.irurueta.numerical.NotReadyException
+                       | RuntimeException e) {
+            throw new RefinerException(e);
         } finally {
             locked = false;
         }
-    }
-
-    /**
-     * Copies the parameters of a metric transformation into another one.
-     *
-     * @param source      transformation to copy from.
-     * @param destination transformation where data is copied to.
-     */
-    private static void copy(final MetricTransformation2D source, final MetricTransformation2D destination) {
-        destination.setScale(source.getScale());
-        destination.getRotation().setTheta(source.getRotation().getTheta());
-        System.arraycopy(source.getTranslation(), 0, destination.getTranslation(), 0,
-                EuclideanTransformation2D.NUM_TRANSLATION_COORDS);
     }
 
     /**

@@ -367,13 +367,12 @@ class LineCorrespondenceMetricTransformation2DRefinerTest implements RefinerList
 
     /**
      * Checks that when refinement fails with an unchecked exception (a null
-     * inlier line), result falls back to the initial estimation, no
-     * improvement is reported and the refiner is unlocked.
-     *
-     * @throws Exception if refinement fails unexpectedly.
+     * inlier line), a RefinerException is thrown (as done by the other
+     * refiners), the refine end event is not notified and the refiner is
+     * unlocked.
      */
     @Test
-    void refine_whenRuntimeExceptionOccurs_returnsFalseAndResultIsInitialEstimation() throws Exception {
+    void refine_whenRuntimeExceptionOccurs_throwsRefinerException() {
         final var data = createData();
         final var inputLines = new ArrayList<>(data.inputLines());
         inputLines.set(FAILING_SAMPLE_INDEX, null);
@@ -384,15 +383,12 @@ class LineCorrespondenceMetricTransformation2DRefinerTest implements RefinerList
         reset();
 
         final var result = new MetricTransformation2D();
-        final var improved = refiner.refine(result);
+        assertThrows(RefinerException.class, () -> refiner.refine(result));
 
-        assertFalse(improved);
-        assertFalse(lastErrorDecreased);
         assertEquals(1, refineStart);
-        assertEquals(1, refineEnd);
+        assertEquals(0, refineEnd);
         assertFalse(refiner.isLocked());
         assertNull(refiner.getCovariance());
-        assertTrue(data.initialEstimation().asMatrix().equals(result.asMatrix(), 0.0));
     }
 
     /**

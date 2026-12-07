@@ -403,13 +403,29 @@ class PlaneCorrespondenceMetricTransformation3DRefinerTest
         final var data = createData(new Random(SEED), false);
         final var refiner = createRefiner(data, true);
 
-        final var improved = refiner.refine(new MetricTransformation3D());
+        final var result = new MetricTransformation3D();
+        final var improved = refiner.refine(result);
 
         assertTrue(improved);
         final var covariance = refiner.getCovariance();
         assertNotNull(covariance);
         assertEquals(NUM_PARAMS, covariance.getRows());
         assertEquals(NUM_PARAMS, covariance.getColumns());
+
+        // covariance has been propagated through quaternion normalization, so
+        // it has no variance along the (unobservable) quaternion norm
+        final var q = result.getRotation().toQuaternion();
+        q.normalize();
+        final var unitQuaternion = new double[]{q.getA(), q.getB(), q.getC(), q.getD()};
+        var normVariance = 0.0;
+        var maxVariance = 0.0;
+        for (var i = 0; i < unitQuaternion.length; i++) {
+            maxVariance = Math.max(maxVariance, Math.abs(covariance.getElementAt(i + 1, i + 1)));
+            for (var j = 0; j < unitQuaternion.length; j++) {
+                normVariance += unitQuaternion[i] * covariance.getElementAt(i + 1, j + 1) * unitQuaternion[j];
+            }
+        }
+        assertEquals(0.0, normVariance, ABSOLUTE_ERROR * Math.max(1.0, maxVariance));
     }
 
     /**
@@ -461,16 +477,12 @@ class PlaneCorrespondenceMetricTransformation3DRefinerTest
 
     /**
      * Checks that when refinement fails because of an unchecked exception
-     * (a null inlier plane), the initial estimation is returned, no
-     * improvement is reported and the refiner is unlocked.
-     *
-     * @throws LockedException   never happens.
-     * @throws NotReadyException never happens.
-     * @throws RefinerException  never happens.
+     * (a null inlier plane), a RefinerException is thrown (as done by the
+     * other refiners), the refine end event is not notified and the refiner
+     * is unlocked.
      */
     @Test
-    void refine_whenRuntimeExceptionOccurs_fallsBackToInitialEstimation()
-            throws LockedException, NotReadyException, RefinerException {
+    void refine_whenRuntimeExceptionOccurs_throwsRefinerException() {
         final var data = createData(new Random(SEED), false);
         data.outputPlanes().set(0, null);
         final var refiner = createRefiner(data, true);
@@ -478,15 +490,10 @@ class PlaneCorrespondenceMetricTransformation3DRefinerTest
         final var result = new MetricTransformation3D();
         reset();
 
-        final var improved = refiner.refine(result);
+        assertThrows(RefinerException.class, () -> refiner.refine(result));
 
-        assertFalse(improved);
-        assertTrue(data.initialEstimation().asMatrix().equals(result.asMatrix(), ABSOLUTE_ERROR));
-        assertNotSame(data.initialEstimation().getRotation(), result.getRotation());
-        assertNotSame(data.initialEstimation().getTranslation(), result.getTranslation());
         assertEquals(1, refineStart);
-        assertEquals(1, refineEnd);
-        assertFalse(lastErrorDecreased);
+        assertEquals(0, refineEnd);
         assertFalse(refiner.isLocked());
         assertNull(refiner.getCovariance());
     }

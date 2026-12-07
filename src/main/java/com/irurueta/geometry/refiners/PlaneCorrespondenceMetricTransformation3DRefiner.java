@@ -44,12 +44,14 @@ import java.util.List;
  * {@code (tx, ty, tz)} is the translation, and minimizes the algebraic residual
  * {@code 1 - |outputPlane · T(inputPlane)|} computed on normalized planes (the
  * same residual used by {@link PlaneCorrespondenceAffineTransformation3DRefiner}).
+ * When covariance is kept, it is expressed over the same 8 parameters, but it
+ * is propagated through the quaternion normalization, so that it has no
+ * variance along the (unobservable) quaternion norm and its rank is at most 7.
  * Provided planes are never modified: residuals are computed on normalized
  * copies.
  * If refinement fails for any reason (e.g. the fitter does not converge or a
- * numerical failure occurs), the initial estimation is copied into the result
- * and no improvement is reported, so that a numerical failure never escapes
- * {@link #refine(MetricTransformation3D)}.
+ * numerical failure occurs), a {@link RefinerException} is thrown, as done by
+ * the other refiners of this package.
  * Typically, a refiner is used by a robust estimator, however it can also be
  * useful in some other situations.
  * Instances of this class are not thread-safe: they are meant to be configured
@@ -201,10 +203,8 @@ public class PlaneCorrespondenceMetricTransformation3DRefiner extends
      * @throws NotReadyException if not enough input data has been provided.
      * @throws LockedException   if refiner is locked because refinement is
      *                           already in progress.
-     * @throws RefinerException  never thrown by this implementation, since
-     *                           refinement failures fall back to the initial
-     *                           estimation; declared to honour the
-     *                           {@link Refiner} contract.
+     * @throws RefinerException  if refinement fails for some reason (e.g. unable
+     *                           to converge to a result or a numerical failure).
      */
     @Override
     public MetricTransformation3D refine() throws NotReadyException, LockedException, RefinerException {
@@ -217,21 +217,15 @@ public class PlaneCorrespondenceMetricTransformation3DRefiner extends
      * Refines provided initial estimation.
      * This method always sets a value into provided result instance regardless
      * of the fact that error has actually improved in LMSE terms or not.
-     * If refinement fails for any reason (including unchecked numerical
-     * failures), the initial estimation is copied into provided result and
-     * false is returned.
      *
      * @param result instance where refined estimation will be stored.
      * @return true if result improves (error decreases) in LMSE terms respect
-     * to initial estimation, false if no improvement has been achieved or
-     * refinement failed.
+     * to initial estimation, false if no improvement has been achieved.
      * @throws NotReadyException if not enough input data has been provided.
      * @throws LockedException   if refiner is locked because refinement is
      *                           already in progress.
-     * @throws RefinerException  never thrown by this implementation, since
-     *                           refinement failures fall back to the initial
-     *                           estimation; declared to honour the
-     *                           {@link Refiner} contract.
+     * @throws RefinerException  if refinement fails for some reason (e.g. unable
+     *                           to converge to a result or a numerical failure).
      */
     @Override
     public boolean refine(final MetricTransformation3D result) throws NotReadyException, LockedException,
@@ -250,21 +244,16 @@ public class PlaneCorrespondenceMetricTransformation3DRefiner extends
         }
 
         try {
-            boolean errorDecreased;
-            try {
-                errorDecreased = internalRefine(result);
-            } catch (final WrongSizeException | FittingException | com.irurueta.numerical.NotReadyException
-                           | RuntimeException e) {
-                // refinement failed, so we return input value
-                copyInitialEstimation(result);
-                errorDecreased = false;
-            }
+            final var errorDecreased = internalRefine(result);
 
             if (listener != null) {
                 listener.onRefineEnd(this, initialEstimation, result, errorDecreased);
             }
 
             return errorDecreased;
+        } catch (final WrongSizeException | FittingException | com.irurueta.numerical.NotReadyException
+                       | RuntimeException e) {
+            throw new RefinerException(e);
         } finally {
             locked = false;
         }
@@ -384,8 +373,9 @@ public class PlaneCorrespondenceMetricTransformation3DRefiner extends
         setTransformationParams(params, result);
 
         if (keepCovariance) {
-            // keep covariance
-            covariance = fitter.getCovar();
+            // keep covariance of the parameters actually stored into result
+            // (with normalized quaternion)
+            covariance = propagateCovariance(fitter.getCovar(), params);
         }
 
         final var finalTotalResidual = totalResidual(result);
@@ -393,17 +383,43 @@ public class PlaneCorrespondenceMetricTransformation3DRefiner extends
     }
 
     /**
-     * Copies initial estimation into provided result.
-     * Rotation and translation are copied so that result does not share any
-     * mutable state with the initial estimation.
+     * Propagates the covariance of the fitted parameters
+     * {@code [s, qa, qb, qc, qd, tx, ty, tz]} through the quaternion
+     * normalization {@code q -> q / |q|} applied when parameters are stored
+     * into a transformation.
+     * Since residuals are invariant to the quaternion norm, the fitted
+     * covariance has an undefined variance along that direction. Propagating
+     * it with the Jacobian of the normalization {@code (I - q̂*q̂^T) / |q|}
+     * removes that direction, so that the returned covariance describes the
+     * parameters of the stored transformation (scale, unit quaternion and
+     * translation), with rank at most 7 (the degrees of freedom of a metric
+     * transformation).
      *
-     * @param result instance where initial estimation will be copied.
+     * @param covariance covariance of fitted parameters.
+     * @param params     fitted parameters.
+     * @return propagated covariance.
+     * @throws WrongSizeException never thrown (sizes are always consistent).
      */
-    private void copyInitialEstimation(final MetricTransformation3D result) {
-        result.setScale(initialEstimation.getScale());
-        result.setRotation(initialEstimation.getRotation().toQuaternion());
-        System.arraycopy(initialEstimation.getTranslation(), 0, result.getTranslation(), 0,
-                EuclideanTransformation3D.NUM_TRANSLATION_COORDS);
+    private static Matrix propagateCovariance(final Matrix covariance, final double[] params)
+            throws WrongSizeException {
+        final var jacobian = Matrix.identity(N_PARAMS, N_PARAMS);
+
+        var sqrNorm = 0.0;
+        for (var i = 1; i <= Quaternion.N_PARAMS; i++) {
+            sqrNorm += params[i] * params[i];
+        }
+        final var norm = Math.sqrt(sqrNorm);
+
+        for (var i = 1; i <= Quaternion.N_PARAMS; i++) {
+            for (var j = 1; j <= Quaternion.N_PARAMS; j++) {
+                final var delta = i == j ? 1.0 : 0.0;
+                jacobian.setElementAt(i, j, (delta - params[i] * params[j] / sqrNorm) / norm);
+            }
+        }
+
+        final var result = jacobian.multiplyAndReturnNew(covariance);
+        result.multiply(jacobian.transposeAndReturnNew());
+        return result;
     }
 
     /**

@@ -562,6 +562,12 @@ class RANSACPlaneCorrespondenceMetricTransformation3DRobustEstimatorTest
             assertNotNull(covariance);
             assertEquals(NUM_PARAMS, covariance.getRows());
             assertEquals(NUM_PARAMS, covariance.getColumns());
+
+            // a later estimation that does not keep covariance must not
+            // report the covariance of the previous one
+            estimator.setCovarianceKept(false);
+            estimator.estimate();
+            assertNull(estimator.getCovariance());
         }
     }
 

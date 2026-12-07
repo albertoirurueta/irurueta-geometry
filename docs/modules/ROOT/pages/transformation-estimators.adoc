@@ -283,9 +283,11 @@ scaled to unit norm as homogeneous vectors. `DEFAULT_THRESHOLD` (RANSAC, MSAC, P
 this algebraic residual separates inliers from outliers poorly.
 
 When `refineResult` is set (the default), `attemptRefine` polishes the result over the inliers with the matching
-refiner, which minimizes the same algebraic residual. Both refiners return `false` and copy the initial estimation
-into the result when refinement fails, and `attemptRefine` also catches unchecked exceptions, so a numerical failure
-never escapes `estimate()`.
+refiner, which minimizes the same algebraic residual. Like every other refiner, both throw `RefinerException` when
+refinement fails; `attemptRefine` catches it (and unchecked exceptions), returns the unrefined estimate and clears the
+covariance, so a numerical failure never escapes `estimate()`. The plane refiner fits `[s, qa, qb, qc, qd, tx, ty, tz]`
+and propagates the kept covariance through the quaternion normalization, so it has no variance along the
+unobservable quaternion norm (rank at most 7).
 
 [#affine]
 == Affine transformations: the closed form is duplicated, not shared
