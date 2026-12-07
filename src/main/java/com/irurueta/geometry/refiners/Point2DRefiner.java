@@ -30,6 +30,10 @@ import java.util.List;
  * LMSE terms.
  * Typically, a refiner is used by a robust estimator, however it can also be
  * useful in some other situations.
+ * <p>
+ * See Refiner for the refinement algorithm. The mathematical details are explained in the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/point-line-plane-estimators.html">Point,
+ * Line and Plane Estimators</a>.
  *
  * @param <T> an implementation of a 2D point.
  */

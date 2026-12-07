@@ -40,6 +40,6 @@
     <rect x="560" y="216" width="150" height="18" rx="3" fill="#ffffff" opacity="0.92"/>
     <text x="565" y="230" font-size="12.5" fill="#d97706" font-weight="600">ear (clipped first)</text>
     <text x="655" y="408" text-anchor="middle" font-size="12.5" fill="#334155">isEar(triangle): no vertex inside, locally convex</text>
-    <text x="655" y="426" text-anchor="middle" font-size="12.5" fill="#334155">(clockwise) &#8594; the tip vertex is then cut</text>
+    <text x="655" y="426" text-anchor="middle" font-size="12.5" fill="#334155">(same orientation as the polygon) &#8594; the tip vertex is cut</text>
   </g>
 </svg>

@@ -23,6 +23,12 @@ import java.io.Serializable;
 /**
  * This class defines additional parameters that can be defined on affine
  * 2D transformations.
+ * <p>
+ * These parameters are the entries of the upper triangular factor K obtained when the linear part of an
+ * affine transformation is decomposed as A = K * Q (RQ decomposition, where Q is orthogonal), see Hartley and
+ * Zisserman, Multiple View Geometry in Computer Vision, 2nd ed., Cambridge University Press, 2003, appendix
+ * A4.1.1. The mathematical details are explained in the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html">Transformations</a>.
  */
 public class AffineParameters2D implements Serializable {
 

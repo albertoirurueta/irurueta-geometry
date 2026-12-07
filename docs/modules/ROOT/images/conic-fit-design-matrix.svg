@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 330" font-family="'Segoe UI', Helvetica, Arial, sans-serif">
+  <rect x="0" y="0" width="700" height="330" fill="#ffffff"/>
+  <text x="350" y="28" text-anchor="middle" font-size="17" font-weight="600" fill="#111827">Fitting a conic to five points: a null-space problem</text>
+
+  <!-- points -->
+  <text x="80" y="62" text-anchor="middle" font-size="14" font-weight="600" fill="#111827">5 points</text>
+  <ellipse cx="80" cy="150" rx="55" ry="38" fill="none" stroke="#2563eb" stroke-width="2" stroke-dasharray="5 4"/>
+  <circle cx="25" cy="150" r="5" fill="#dc2626"/>
+  <circle cx="135" cy="150" r="5" fill="#dc2626"/>
+  <circle cx="80" cy="112" r="5" fill="#dc2626"/>
+  <circle cx="48" cy="180" r="5" fill="#dc2626"/>
+  <circle cx="112" cy="180" r="5" fill="#dc2626"/>
+  <text x="80" y="230" text-anchor="middle" font-size="12.5" fill="#334155">each m_i = (x, y, w)</text>
+  <text x="80" y="248" text-anchor="middle" font-size="12.5" fill="#334155">normalised to unit norm</text>
+
+  <line x1="150" y1="150" x2="195" y2="150" stroke="#334155" stroke-width="2"/>
+  <polygon points="195,144 207,150 195,156" fill="#334155"/>
+
+  <!-- matrix -->
+  <text x="365" y="62" text-anchor="middle" font-size="14" font-weight="600" fill="#111827">A (5 x 6), one row per point</text>
+  <rect x="215" y="76" width="300" height="140" rx="6" fill="#f8fafc" stroke="#2563eb" stroke-width="2"/>
+  <text x="365" y="100" text-anchor="middle" font-size="13" font-family="monospace" fill="#1e3a8a">x^2   2xy   y^2   2xw   2yw   w^2</text>
+  <line x1="225" y1="108" x2="505" y2="108" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="365" y="128" text-anchor="middle" font-size="13" font-family="monospace" fill="#334155">... row of m_1 (unit norm) ...</text>
+  <text x="365" y="148" text-anchor="middle" font-size="13" font-family="monospace" fill="#334155">... row of m_2 ...</text>
+  <text x="365" y="168" text-anchor="middle" font-size="13" font-family="monospace" fill="#334155">... row of m_3 ...</text>
+  <text x="365" y="188" text-anchor="middle" font-size="13" font-family="monospace" fill="#334155">... row of m_4 ...</text>
+  <text x="365" y="208" text-anchor="middle" font-size="13" font-family="monospace" fill="#334155">... row of m_5 ...</text>
+  <text x="365" y="236" text-anchor="middle" font-size="12.5" fill="#334155">each row normalised by its Frobenius norm</text>
+  <text x="365" y="254" text-anchor="middle" font-size="12.5" fill="#334155">rank &lt; 5 : CoincidentPointsException</text>
+
+  <line x1="525" y1="150" x2="560" y2="150" stroke="#334155" stroke-width="2"/>
+  <polygon points="560,144 572,150 560,156" fill="#334155"/>
+
+  <!-- result -->
+  <text x="632" y="62" text-anchor="middle" font-size="14" font-weight="600" fill="#111827">SVD</text>
+  <rect x="580" y="90" width="104" height="100" rx="6" fill="#f0fdf4" stroke="#16a34a" stroke-width="2"/>
+  <text x="632" y="118" text-anchor="middle" font-size="13" fill="#166534">A = U S V^T</text>
+  <text x="632" y="140" text-anchor="middle" font-size="13" fill="#166534">c = last column</text>
+  <text x="632" y="158" text-anchor="middle" font-size="13" fill="#166534">of V</text>
+  <text x="632" y="180" text-anchor="middle" font-size="12" fill="#334155">A c = 0</text>
+  <text x="632" y="218" text-anchor="middle" font-size="12.5" fill="#334155">c = (a, b, c, d, e, f)</text>
+
+  <text x="350" y="304" text-anchor="middle" font-size="12.5" fill="#334155">Six unknown coefficients, one linear equation per point, scale free: five points leave a one-dimensional null space.</text>
+</svg>

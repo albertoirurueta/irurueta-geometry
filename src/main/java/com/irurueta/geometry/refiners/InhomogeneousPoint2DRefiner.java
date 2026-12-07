@@ -36,6 +36,8 @@ import java.util.List;
  * LMSE terms.
  * Typically, a refiner is used by a robust estimator, however it can also be
  * useful in some other situations.
+ * <p>
+ * Points are parametrized by their Cartesian coordinates, so points at infinity cannot be represented.
  */
 @SuppressWarnings("DuplicatedCode")
 public class InhomogeneousPoint2DRefiner extends Point2DRefiner<InhomogeneousPoint2D> {

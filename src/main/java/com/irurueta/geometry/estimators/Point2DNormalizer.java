@@ -31,6 +31,14 @@ import java.util.List;
  * This implementation uses point inhomogeneous coordinates, hence, it should
  * not be used for points located at or close to infinity (i.e. very large
  * inhomogeneous values).
+ * <p>
+ * This class normalizes 2D points to improve numerical conditioning. In this library it is a bounding box
+ * normalization (the box of the inhomogeneous points is centered at the origin and each axis is scaled
+ * separately), which differs from the isotropic normalization of the DLT of Hartley and Zisserman, Multiple
+ * View Geometry in Computer Vision, 2nd ed., Cambridge University Press, 2003, section 4.4. No estimator of
+ * this library uses it. The documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformation-estimators.html">Transformation
+ * Estimators</a> explains the differences.
  */
 public class Point2DNormalizer {
 

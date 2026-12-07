@@ -28,6 +28,8 @@ import java.util.List;
  * LMSE terms.
  * Typically, a refiner is used by a robust estimator, however it can also be
  * useful in some other situations.
+ * <p>
+ * See Refiner for the refinement algorithm and its references.
  *
  * @param <T>  type of instance to be refined.
  * @param <S1> type of matched samples in 1st set.

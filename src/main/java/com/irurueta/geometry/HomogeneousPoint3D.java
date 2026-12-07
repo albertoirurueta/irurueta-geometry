@@ -29,6 +29,13 @@ import java.util.Objects;
  * Inhomogeneous 3D points can be transformed into homogeneous 3D points by
  * setting the w coordinate to one (w=1, not at infinity) as follows:
  * Inhomogeneous 3D point (x,y,z) -&lt; Homogeneous 3D point (x,y,z,1).
+ * <p>
+ * Homogeneous coordinates are defined up to a non-zero scale, see Hartley, R. and Zisserman, A. (2003),
+ * Multiple View Geometry in Computer Vision, 2nd ed., Cambridge University Press, chapter 3. The mathematical
+ * derivations are explained in the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/points-lines-planes.html">Points,
+ * Lines and Planes</a> (see also the bibliography entry
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-hartley-zisserman">bib-hartley-zisserman</a>).
  */
 public class HomogeneousPoint3D extends Point3D implements Serializable {
 

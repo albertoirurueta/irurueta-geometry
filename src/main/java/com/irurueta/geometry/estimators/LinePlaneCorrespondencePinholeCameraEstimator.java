@@ -28,6 +28,12 @@ import java.util.List;
 /**
  * This file contains abstract implementation for pinhole camera estimators
  * based on line/plane correspondences.
+ * <p>
+ * At least 4 line and plane correspondences are required (see Hartley and Zisserman, Multiple View Geometry
+ * in Computer Vision, 2nd ed., Cambridge University Press, 2003, chapter 7). The mathematical details are
+ * explained in the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/pinhole-camera-estimators.html">Pinhole
+ * Camera Estimators</a>.
  */
 public abstract class LinePlaneCorrespondencePinholeCameraEstimator extends PinholeCameraEstimator {
 

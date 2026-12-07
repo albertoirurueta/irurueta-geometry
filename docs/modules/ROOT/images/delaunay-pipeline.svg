@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 400" font-family="'Segoe UI', Helvetica, Arial, sans-serif">
+  <rect x="0" y="0" width="900" height="400" fill="#ffffff"/>
+  <text x="450" y="26" text-anchor="middle" font-size="17" font-weight="600" fill="#111827">Incremental Delaunay insertion: connect, test the opposite edge, flip</text>
+  <g>
+    <rect x="20" y="50" width="280" height="330" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+    <polygon points="55,200 265,200 160,75" fill="#e0f2fe" fill-opacity="0.6" stroke="#2563eb" stroke-width="2.5"/>
+    <polygon points="55,200 265,200 165,255" fill="none" stroke="#2563eb" stroke-width="2.5"/>
+    <line x1="165" y1="125" x2="55" y2="200" stroke="#dc2626" stroke-width="1.8"/>
+    <line x1="165" y1="125" x2="265" y2="200" stroke="#dc2626" stroke-width="1.8"/>
+    <line x1="165" y1="125" x2="160" y2="75" stroke="#dc2626" stroke-width="1.8"/>
+    <circle cx="55" cy="200" r="4" fill="#111827"/>
+    <text x="35" y="214" font-size="13" fill="#111827">Q</text>
+    <circle cx="265" cy="200" r="4" fill="#111827"/>
+    <text x="273" y="214" font-size="13" fill="#111827">R</text>
+    <circle cx="160" cy="75" r="4" fill="#111827"/>
+    <text x="168" y="69" font-size="13" fill="#111827">S</text>
+    <circle cx="165" cy="125" r="4" fill="#111827"/>
+    <text x="173" y="119" font-size="13" fill="#111827" font-weight="600">P</text>
+    <circle cx="165" cy="255" r="4" fill="#111827"/>
+    <text x="173" y="269" font-size="13" fill="#111827">T</text>
+    <text x="160" y="356" text-anchor="middle" font-size="12" fill="#334155">1. Locate the triangle that contains P</text>
+    <text x="160" y="373" text-anchor="middle" font-size="12" fill="#334155">and connect P to its three vertices</text>
+  </g>
+  <g>
+    <rect x="310" y="50" width="280" height="330" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+    <polygon points="345,200 555,200 450,75" fill="#e0f2fe" fill-opacity="0.6" stroke="#2563eb" stroke-width="2.5"/>
+    <polygon points="345,200 555,200 455,255" fill="none" stroke="#2563eb" stroke-width="2.5"/>
+    <line x1="455" y1="125" x2="345" y2="200" stroke="#dc2626" stroke-width="1.8"/>
+    <line x1="455" y1="125" x2="555" y2="200" stroke="#dc2626" stroke-width="1.8"/>
+    <line x1="455" y1="125" x2="450" y2="75" stroke="#dc2626" stroke-width="1.8"/>
+    <circle cx="450" cy="235.833" r="110.946" fill="none" stroke="#d97706" stroke-width="1.6" stroke-dasharray="6 4"/>
+    <line x1="345" y1="200" x2="555" y2="200" stroke="#dc2626" stroke-width="3.5"/>
+    <circle cx="345" cy="200" r="4" fill="#111827"/>
+    <text x="325" y="214" font-size="13" fill="#111827">Q</text>
+    <circle cx="555" cy="200" r="4" fill="#111827"/>
+    <text x="563" y="214" font-size="13" fill="#111827">R</text>
+    <circle cx="450" cy="75" r="4" fill="#111827"/>
+    <text x="458" y="69" font-size="13" fill="#111827">S</text>
+    <circle cx="455" cy="125" r="4" fill="#111827"/>
+    <text x="463" y="119" font-size="13" fill="#111827" font-weight="600">P</text>
+    <circle cx="455" cy="255" r="4" fill="#111827"/>
+    <text x="463" y="269" font-size="13" fill="#111827">T</text>
+    <text x="450" y="356" text-anchor="middle" font-size="12" fill="#334155">2. QR is the edge opposite P: T lies inside</text>
+    <text x="450" y="373" text-anchor="middle" font-size="12" fill="#334155">the circle through P, Q, R, so QR is illegal</text>
+  </g>
+  <g>
+    <rect x="600" y="50" width="280" height="330" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+    <polygon points="635,200 745,255 845,200 740,75" fill="#e0f2fe" fill-opacity="0.6" stroke="#2563eb" stroke-width="2.5"/>
+    <line x1="745" y1="125" x2="740" y2="75" stroke="#dc2626" stroke-width="1.8"/>
+    <line x1="745" y1="125" x2="635" y2="200" stroke="#dc2626" stroke-width="1.8"/>
+    <line x1="745" y1="125" x2="845" y2="200" stroke="#dc2626" stroke-width="1.8"/>
+    <line x1="745" y1="125" x2="745" y2="255" stroke="#16a34a" stroke-width="3.5"/>
+    <circle cx="635" cy="200" r="4" fill="#111827"/>
+    <text x="615" y="214" font-size="13" fill="#111827">Q</text>
+    <circle cx="845" cy="200" r="4" fill="#111827"/>
+    <text x="853" y="214" font-size="13" fill="#111827">R</text>
+    <circle cx="740" cy="75" r="4" fill="#111827"/>
+    <text x="748" y="69" font-size="13" fill="#111827">S</text>
+    <circle cx="745" cy="125" r="4" fill="#111827"/>
+    <text x="753" y="119" font-size="13" fill="#111827" font-weight="600">P</text>
+    <circle cx="745" cy="255" r="4" fill="#111827"/>
+    <text x="753" y="269" font-size="13" fill="#111827">T</text>
+    <text x="740" y="356" text-anchor="middle" font-size="12" fill="#334155">3. Flip QR to PT; the new edges opposite P</text>
+    <text x="740" y="373" text-anchor="middle" font-size="12" fill="#334155">(QT and TR) are tested next</text>
+  </g>
+</svg>

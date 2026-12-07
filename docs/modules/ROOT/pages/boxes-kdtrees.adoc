@@ -1,82 +1,292 @@
 = Boxes and KD-Trees
-:description: Box2D/Box3D axis-aligned bounding boxes and the KDTree/KDTree2D/KDTree3D spatial index for efficient nearest-neighbor and range searches, including construction and branch-and-bound search.
-:keywords: KDTree, KD-tree, Box2D, Box3D, nearest neighbor search, spatial index, branch and bound, range search, bounding box
+:description: Box2D/Box3D axis-aligned bounding boxes and the KDTree/KDTree2D/KDTree3D spatial index: point-to-box distance derivation, median-split construction, nearest-neighbor and radius search with branch-and-bound pruning, correctness proof and complexity.
+:keywords: KDTree, KD-tree, Box2D, Box3D, nearest neighbor search, spatial index, branch and bound, range search, bounding box, point-to-box distance, quickselect
 
 NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
 
 `Box2D`/`Box3D` are axis-aligned bounding boxes; `KDTree`/`KDTree2D`/`KDTree3D` use them as the node type of a
-k-d tree for efficient nearest-neighbor and range searches over a point set. Both live in the flat
-`com.irurueta.geometry` package -- there is no dedicated spatial-indexing subpackage.
-
-image::kdtree-boxes.svg[KDTree recursive axis-aligned box partitioning of a 2D point set]
+k-d tree for efficient nearest-neighbor and radius searches over a point set. Both live in the flat
+`com.irurueta.geometry` package: there is no dedicated spatial-indexing subpackage. The symbols follow
+xref:notation.adoc[].
 
 == Box
 
-The generic abstract `Box<P extends Point<P>>` stores just a low corner `lo` and a high corner `hi` (both of
-type `P`). Its one substantial piece of logic is point-to-box distance:
+[#box]
+The generic abstract `Box<P extends Point<P>>` stores a low corner `lo` and a high corner `hi` (both of type
+`P`). It offers getters and setters for both corners, `setBounds(lo, hi)` and one piece of logic: point-to-box
+distance. There is no containment test in `Box`; the distance is its only geometric query. The class does not
+check that `lo` is componentwise below `hi`: the formulas below assume it.
 
-* `getSqrDistance(point)` -- zero if the point is inside the box; otherwise the sum, per dimension, of the
-  squared excess beyond `lo`/`hi` on that axis (the standard axis-aligned-box point distance):
-+
+=== Distance from a point to a box
+
+*Problem.* Given an axis-aligned box stem:[B = \prod_{i=1}^{n}[\mathbf{lo}_i, \mathbf{hi}_i\]] and a point
+stem:[\mathbf{p}], find stem:[d(\mathbf{p}, B) = \min_{\mathbf{x} \in B} \|\mathbf{p} - \mathbf{x}\|].
+
+*Derivation.* The squared norm separates by coordinate and the box is a Cartesian product, so the minimization
+separates too:
+
 [stem]
 ++++
-d^2(\mathbf{p}, B) = \sum_{i=1}^{n} \max\bigl(0,\ \mathbf{lo}_i - \mathbf{p}_i,\ \mathbf{p}_i - \mathbf{hi}_i\bigr)^2
+d^2(\mathbf{p}, B) = \sum_{i=1}^{n} \min_{x_i \in [\mathbf{lo}_i,\, \mathbf{hi}_i]} (p_i - x_i)^2 .
 ++++
-* `getDistance(point)` -- stem:[d(\mathbf{p}, B) = \sqrt{d^2(\mathbf{p}, B)}].
 
-`Box2D` and `Box3D` add dimension-specific constructors (a no-arg unit box centered at the origin, construction
-from two corner points, or `setBounds(...)` from raw coordinates); `Box2D` additionally converts to/from the
-library's `Rectangle` class.
+Each one-dimensional term is minimized by clamping: the best stem:[x_i] is stem:[p_i] if it lies in the interval,
+stem:[\mathbf{lo}_i] if stem:[p_i < \mathbf{lo}_i] and stem:[\mathbf{hi}_i] if stem:[p_i > \mathbf{hi}_i]. The
+minimum is the squared excess of stem:[p_i] beyond the interval:
+
+[stem]
+++++
+d^2(\mathbf{p}, B) = \sum_{i=1}^{n} \max\bigl(0,\ \mathbf{lo}_i - p_i,\ p_i - \mathbf{hi}_i\bigr)^2 .
+++++
+
+When stem:[\mathbf{lo}_i \le \mathbf{hi}_i] at most one of the two excesses is positive on each axis, which is why
+the code adds `sqr(p - lo)` if `p < lo` and `sqr(p - hi)` if `p > hi` as two independent `if` statements.
+
+*Where it lives in code.* `getSqrDistance(point)` returns stem:[d^2] (zero for points inside or on the boundary)
+and `getDistance(point)` its square root. Both read the inhomogeneous coordinates of the query point for every
+dimension, so they work in 2D and 3D alike. Cost: stem:[O(n)] per call, with no allocation.
+
+`Box2D` and `Box3D` add dimension-specific constructors: the no-argument constructor builds the unit box
+centered at the origin (stem:[[-0.5, 0.5\]] per axis), another one takes the two corner points, and
+`setBounds(...)` accepts raw coordinates. `Box2D` also converts from and to the library's `Rectangle`
+(`fromRectangle`/`toRectangle`): `lo` is the bottom-left corner and `hi` the top-right one, so `lo` holds the
+rectangle's bottom `y` and `hi` its top `y`.
 
 == KDTree
 
-`KDTree<P>` (abstract; `KDTree2D`/`KDTree3D` are thin dimension-specific subclasses) stores the whole tree as a
-**flat array of nodes** (`BoxNode<P>[] boxes`), each of which **is itself a `Box<P>`** --
-`KDTree.BoxNode` extends `Box<P>` directly, adding parent/child indices (`mom`, `dau1`, `dau2`) and the range
-of point indices (`ptLo`, `ptHi`) that fall inside that node.
+`KDTree<P>` (abstract; `KDTree2D` and `KDTree3D` only fix the point type, the dimension and how points are
+created and copied) stores the whole tree as a *flat array of nodes* (`BoxNode<P>[] boxes`). Each node *is
+itself a `Box<P>`*: `KDTree.BoxNode` extends `Box<P>`, adding the indices of its mother and daughters (`mom`,
+`dau1`, `dau2`) and the range `ptLo..ptHi` of the entries of an internal permutation of the points (`ptIndx`)
+that fall inside it. The corners of a `BoxNode` are read-only: `setLo`, `setHi` and `setBounds` throw
+`IllegalArgumentException`.
+
+The implementation is a port of the k-d tree of xref:reference.adoc#bib-numerical-recipes[Numerical Recipes]
+(3rd edition, section 21.2): same principles, same names (`mom`, `dau1`, `dau2`, `ptLo`, `ptHi`, `selecti`,
+`siftDown`), same box-count formula and same control flow in the constructor, `nearest`, `nnearest` and
+`locatenear`. Numerical Recipes attributes the data structure to Bentley (xref:reference.adoc#bib-bentley-kdtree[],
+1975); this page cites that paper only through Numerical Recipes. The tree needs at least `MIN_PTS = 3` points
+(`IllegalArgumentException` otherwise) and keeps references to the points it is given, so do not modify them
+after building the tree.
+
+=== Problem and design
+
+*Problem.* Given a static set of stem:[N] points in stem:[\mathbb{R}^n] (stem:[n = 2, 3]), answer many proximity
+queries (nearest neighbor, stem:[k] nearest neighbors, points within a radius) faster than scanning all
+stem:[N] points, which costs stem:[O(N)] per query.
+
+*Idea.* Partition space recursively with axis-aligned cuts, and use the geometry of the cells to discard whole
+groups of points at once. The defining rules, as implemented, are:
+
+* a box is partitioned into two daughter boxes by a cut perpendicular to one coordinate axis;
+* the axes are used cyclically (`(dim + 1) % getDimensions()`);
+* the cut goes through the *median point* along the current axis, so both daughters get (almost) the same
+  number of points whatever the distribution of the points;
+* a box holding one or two points is not split any further (a leaf).
+
+image::kdtree-boxes.svg[KDTree recursive axis-aligned box partitioning of a 2D point set]
 
 === Construction
 
-. Start with one root `BoxNode` covering the whole space (`lo`/`hi` set to &#177;a large sentinel value) and
-  containing every point.
-. Maintain an explicit task stack of "(box, split dimension)" pairs still to be split -- the tree is built
-  iteratively, not recursively.
-. For each task, find the **median** point along the current split dimension using an in-place, quickselect-style
-  partition (`selecti`), then create two child boxes: one keeping the parent's `lo` but clamping `hi` at the
-  median coordinate, the other keeping the parent's `hi` but clamping `lo` at the same median value.
-. The split dimension **cycles round-robin** at each level (`(dim + 1) % numDimensions`); the split *position*
-  is always the median point's coordinate, not the geometric midpoint of the box -- this is the "median-of-points"
-  k-d tree variant, which keeps the tree balanced regardless of point distribution.
-. Recurse (via the task stack) until a box holds a small number of points (a handful), at which point it
-  becomes a leaf.
+. The root `BoxNode` covers all space (`lo` and `hi` are set to stem:[\mp]`Double.MAX_VALUE`; Numerical Recipes
+  uses stem:[\pm 10^{99}]) and holds all the points, whose indices start as the identity permutation `ptIndx`.
+. An explicit stack of pairs (box, split dimension) still to be split (`taskmom`, `taskdim`, 50 entries) drives
+  the construction: it is iterative and depth first, and the stack never holds much more entries than the depth
+  of the tree, about stem:[\log_2 N], so 50 entries are enough for any practical number of points.
+. For a pair whose box has stem:[np] points `ptLo..ptHi`, let stem:[kk = \lfloor (np-1)/2 \rfloor]. The in-place
+  quickselect `selecti` permutes the `ptIndx` entries of the range so that the coordinate of entry stem:[kk] on
+  the split axis is not smaller than those of the entries before it and not larger than those after it. That
+  coordinate is the cut value.
+. Two daughters are created. The first keeps the mother's `lo`, clamps `hi` on the split axis at the cut value
+  and receives the first stem:[kk+1] entries, `ptLo..ptLo+kk`. The second clamps `lo` at the same value, keeps
+  the mother's `hi` and receives the remaining stem:[np-kk-1] entries. The median point therefore belongs to the
+  first daughter, which gets stem:[\lceil np/2 \rceil] points. Both daughters touch the cut, since boxes are
+  closed, and points tied with the median on the cut may lie in either of them.
+. A daughter is pushed on the stack only if it holds at least three points (`kk > 1` for the first one,
+  `np - kk > 3` for the second); otherwise it is a leaf, so leaves hold one or two points. At the end the reverse
+  permutation `rPtIndx` (point to position) is filled.
 
-=== Searching: branch-and-bound pruning
+Every cut halves the point count, so the depth is about stem:[\lceil\log_2 N\rceil]. Leaves of one or two points
+keep the number of boxes below stem:[2N]: with `m` the smallest power of two strictly greater than stem:[N], the
+array has `min(2N - m/2, m) - 1` nodes (three nodes for stem:[N = 3]: the root and two daughters). Quickselect
+takes stem:[O(np)] expected time, so each level costs stem:[O(N)] and construction takes stem:[O(N \log N)]
+expected time and stem:[O(N)] memory. This agrees with the stem:[O(N \log N)] construction time and stem:[O(N)]
+storage that xref:reference.adoc#bib-de-berg[de Berg et al.] prove for their kd-tree (section 5.2, Lemma 5.3),
+where presorted lists replace the selection. Their tree stores one point per leaf and uses the same convention
+that the median point goes to the first (left) subset, with the median of stem:[n] values defined as the
+stem:[\lceil n/2\rceil]-th smallest.
 
-`nearestPoint`/`nearestIndex` (1-NN), `nNearest` (k-NN, using a bounded max-heap), and `locateNear` (radius/range
-search) all follow the same pattern:
+=== Invariants
 
-. Descend directly to the leaf box most likely to contain the query point, using the split dimension/position
-  stored at each internal node.
-. Scan that leaf's points to get an initial candidate answer.
-. Walk the rest of the tree with an explicit task stack, and at each node call **`Box.getDistance(point)`** --
-  if that box-to-point distance cannot possibly improve on the current best answer, the entire subtree is
-  skipped without visiting any of its points.
+Two facts hold after construction, by induction on the depth:
 
-This is the standard k-d tree branch-and-bound search, and it is exactly why `Box` is reused as the tree node
-type: the same axis-aligned-box distance computation used for simple containment queries is also the pruning
-test for nearest-neighbor and range search.
+. *Containment.* Every point of the range `ptLo..ptHi` of a box lies in that closed box. It is trivial for the
+  root. If it holds for a mother, `selecti` guarantees that the points of the first daughter have a split
+  coordinate stem:[\le] the cut value and those of the second stem:[\ge] it, while the other coordinates are
+  unchanged, so each daughter's box contains its points.
+. *Partition.* The ranges of the two daughters partition the range of the mother, so the leaves together hold
+  every point exactly once.
+
+The search routines rely on exactly these two properties.
+
+=== Locating a box
+
+`locateBoxIndex(pt)` and `locateBox(pt)` start at the root and, with the split axis cycling with the depth, go to
+the first daughter if the coordinate of `pt` is stem:[\le] the `hi` of that daughter on the axis, and to the
+second otherwise, until a leaf is reached: stem:[O(\log N)] time. The query point does not need to belong to the
+set. Because of ties on a cut, the leaf found this way for a stored point is not always the leaf that stores it;
+the private `locate(index)` used by the index-based searches follows the stored ranges instead.
+
+=== Nearest neighbor: branch and bound
+
+`nearestIndex` and `nearestPoint` (1-NN) work in two stages:
+
+. *Initial candidate.* Descend to the leaf of the query point stem:[\mathbf{q}] and scan its one or two points;
+  the best distance found, stem:[d], is an upper bound of the answer.
+. *Pruning traversal.* Pop boxes from an explicit stack that starts at the root. For each box stem:[B] compute
+  stem:[d(\mathbf{q}, B)] with `Box.getDistance`. If it is stem:[< d], push both daughters (or, in a leaf, test its
+  points and shrink stem:[d] whenever one is strictly closer); otherwise discard the whole subtree.
+
+image::kdtree-search-pruning.svg[Pruning of a KDTree nearest-neighbor search: boxes farther than the best distance so far are never opened]
+
+*Proof of correctness.* Let stem:[\mathbf{p}] be a point stored under a discarded box stem:[B], that is, with
+stem:[d(\mathbf{q}, B) \ge d]. By the containment invariant stem:[\mathbf{p} \in B], and by the definition of the
+box distance as a minimum over the box,
+
+[stem]
+++++
+\|\mathbf{q} - \mathbf{p}\| \ \ge\ d(\mathbf{q}, B) \ \ge\ d .
+++++
+
+So no discarded point is strictly closer than the current best, and the best never gets worse. Every box that is
+not discarded is opened (each at most once, since the tree has no cycles) and the points of the leaves reached are
+all tested, so every point is either tested or lies under a discarded box. Hence the final candidate is at minimum
+distance from stem:[\mathbf{q}] (the first one found in case of ties, because an update requires a strictly
+smaller distance). The first stage only makes stem:[d] small early; it does not affect correctness.
+
+*Complexity.* Locating the starting leaf is stem:[O(\log N)]. Numerical Recipes states that, since the starting
+bound is already close, most boxes are rejected and on average only about stem:[O(\log N)] boxes are opened, so a
+query costs stem:[O(\log N)] on average; this page did not re-derive that average. The worst case is bounded by
+the number of boxes, stem:[O(N)].
+
+=== k nearest neighbors
+
+`nNearest(index, nn, dn, n)` returns the `n` stored points nearest to the *stored* point with the given index (the
+point itself is excluded: `distance(i, i)` returns `Double.MAX_VALUE`). `nn` and `dn` must have length `n` and
+`0 <= n <= N - 1`, otherwise `IllegalArgumentException` is thrown. The best `n` candidates are kept in a *max-heap*
+stored in `dn` (`siftDown`), so `dn[0]` is the largest of the current `n` distances and is the pruning bound: a
+candidate is compared with one value instead of `n`. The heap is initialized with the points of the closest
+ancestor of the point's leaf that holds more than `n` points, which is why that box is skipped later in the
+traversal. Pruning is the same test as in 1-NN with stem:[d = \mathtt{dn}[0\]]. On return the results are in heap
+order, not sorted by distance. Numerical Recipes gives stem:[O(\log n \log N)] for the heap-based search.
+
+[WARNING]
+====
+The overloads that take a *point* (`nNearest(P pt, int[] nn, double[] dn, int n)` and the one returning points)
+are implemented as `nNearest(nearestIndex(pt), ...)`. They return the neighbors of the stored point nearest to
+`pt` (excluding that point), not the `n` stored points nearest to `pt`. Numerical Recipes has no such overload, so
+this is not a disagreement with the literature, but it can surprise a reader of the Javadoc wording. Use
+`nearestIndex` for a single neighbor, or the index overloads when the query is a stored point.
+====
+
+=== Points within a radius
+
+`locateNear(pt, r, list, nmax)` fills `list` with up to `nmax` indices (or points) of stored points at distance
+stem:[\le r] from `pt` and returns their number. It throws `IllegalArgumentException` if `r < 0`, `nmax <= 0` or
+`list.length < nmax`. First it descends while the interval stem:[[\mathrm{pt}_i - r, \mathrm{pt}_i + r\]] on the
+current axis fits in one daughter (`coord + r <= hi` of the first, or `coord - r >= lo` of the second), to start
+from the smallest box that may contain the whole ball; then the same stack traversal discards every box with
+stem:[d(\mathbf{pt}, B) > r]. The proof above applies unchanged with the fixed bound stem:[r] instead of the
+shrinking stem:[d]. The result is *truncated*: the traversal stops as soon as `nmax` points are found, so it is
+not the full set of points in the ball when more than `nmax` exist.
+
+xref:reference.adoc#bib-de-berg[de Berg et al.] show that a rectangular range query on their kd-tree costs
+stem:[O(\sqrt{N} + k)] in the plane and stem:[O(N^{1-1/n} + k)] in stem:[n] dimensions, with stem:[k] the number
+of reported points (section 5.2, Lemma 5.4 and Theorem 5.5). Their traversal works for any range shape, but the
+bound is proved there for rectangles and for their one-point-per-leaf tree.
+
+=== Where it lives in code
+
+[cols="1,3"]
+|===
+|Class |Role
+
+|`Box`, `Box2D`, `Box3D`
+|Box corners and `getSqrDistance`/`getDistance` (`Box2D` also converts from/to `Rectangle`)
+
+|`KDTree`
+|Construction (`selecti` quickselect), `locateBox`, `nearestIndex`/`nearestPoint`, `nNearest`, `locateNear`
+
+|`KDTree.BoxNode`
+|Tree node: a `Box` plus `mom`, `dau1`, `dau2`, `ptLo`, `ptHi` (read-only corners)
+
+|`KDTree2D`, `KDTree3D`
+|Fix the point type (`Point2D`/`Point3D`), the dimension and the creation of sentinel and copied points
+|===
+
+=== Example
+
+[source,java]
+----
+import com.irurueta.geometry.Box2D;
+import com.irurueta.geometry.InhomogeneousPoint2D;
+import com.irurueta.geometry.KDTree2D;
+import com.irurueta.geometry.Point2D;
+
+import java.util.ArrayList;
+
+public class KdExample {
+    public static void main(String[] args) {
+        final var points = new ArrayList<Point2D>();
+        points.add(new InhomogeneousPoint2D(1.0, 1.0));
+        points.add(new InhomogeneousPoint2D(2.0, 4.0));
+        points.add(new InhomogeneousPoint2D(3.0, 2.0));
+        points.add(new InhomogeneousPoint2D(5.0, 5.0));
+        points.add(new InhomogeneousPoint2D(6.0, 1.0));
+        points.add(new InhomogeneousPoint2D(7.0, 3.0));
+        points.add(new InhomogeneousPoint2D(8.0, 6.0));
+
+        final var tree = new KDTree2D(points);
+
+        // nearest neighbor of an arbitrary query point
+        final var query = new InhomogeneousPoint2D(4.5, 4.0);
+        final var index = tree.nearestIndex(query);
+        System.out.println("nearest index = " + index);          // 3, the point (5, 5)
+
+        // the 3 nearest neighbors of the stored point with index 2 (the point itself is excluded)
+        final var nn = new int[3];
+        final var dn = new double[3];
+        tree.nNearest(2, nn, dn, 3);                              // heap order, not sorted
+
+        // at most 10 points within radius 2.5 of the query
+        final var found = new int[10];
+        final var count = tree.locateNear(query, 2.5, found, found.length);
+        System.out.println("found " + count + " points");        // 3
+
+        // distance from a point to a box: sqrt(3^2 + 4^2) = 5
+        final var box = new Box2D(new InhomogeneousPoint2D(0.0, 0.0), new InhomogeneousPoint2D(2.0, 1.0));
+        System.out.println(box.getDistance(new InhomogeneousPoint2D(5.0, 5.0)));
+    }
+}
+----
 
 == References
 
-No book, paper, or URL is cited anywhere in `Box.java`, `Box2D.java`, `Box3D.java`, or `KDTree*.java`. That
-said, the internal structure and naming of `KDTree` (`mom`/`dau1`/`dau2`, `ptIndx`/`rPtIndx`,
-`taskmom`/`taskdim`, `selecti`, `siftDown`, the sentinel `BIG`) closely mirrors the well-known k-d tree
-implementation described in xref:reference.adoc#bib-numerical-recipes[Press et al., _Numerical Recipes: The Art
-of Scientific Computing_] -- see the xref:reference.adoc#bibliography[full bibliography] for the full citation.
-This attribution is an inference from the code's structure, not a citation present in the source.
+* xref:reference.adoc#bib-numerical-recipes[Press et al., _Numerical Recipes_], 3rd edition, section 21.2 "KD Trees
+  and Nearest-Neighbor Finding" (data structure, `selecti`, nearest-neighbor search, `nnearest`, `locatenear`, box-count
+  formula and complexity statements). The code of `KDTree` is a port of it.
+* xref:reference.adoc#bib-de-berg[de Berg et al., _Computational Geometry_], 3rd edition, section 5.2 "Kd-Trees"
+  (median-split construction, construction time and storage, range-query bounds).
+* xref:reference.adoc#bib-bentley-kdtree[Bentley (1975)], the original k-d tree paper, cited through Numerical Recipes
+  only.
+
+== Key classes
+
+`Box`, `Box2D`, `Box3D`, `KDTree`, `KDTree.BoxNode`, `KDTree2D`, `KDTree3D`.
 
 == Related pages
 
+* xref:notation.adoc[] -- symbols used in the derivations.
 * xref:points-lines-planes.adoc[] -- the `Point2D`/`Point3D` types indexed by a `KDTree`.
-* xref:triangles-polygons.adoc[] -- polygons/triangles are a different kind of composite entity, not indexed
-  by `KDTree` in this library.
+* xref:triangles-polygons.adoc[] -- polygons and triangles are a different kind of composite entity, not indexed by
+  `KDTree` in this library.

@@ -1,0 +1,235 @@
+= Notation and conventions
+:description: Mathematical notation used across the irurueta-geometry documentation (vectors, matrices, homogeneous coordinates, equality up to scale, skew-symmetric matrices, pseudo-inverse, SVD), the mapping from library classes to symbols, and the section template followed by every algorithm page.
+:keywords: notation, homogeneous coordinates, skew-symmetric matrix, singular value decomposition, pseudo-inverse, projective geometry, algorithm documentation template
+
+NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
+
+The algorithm pages of this documentation explain, from a mathematical point of view, what the library computes.
+This page fixes the symbols they share, so an equation reads the same on every page, and describes the layout every
+algorithm section follows. The symbols are the ones already used in xref:transformations.adoc[],
+xref:conics-quadrics.adoc[] and xref:pinhole-camera.adoc[]; when a page needs a different symbol it says so locally.
+
+[#vectors-matrices]
+== Vectors and matrices
+
+[cols="1,3",options="header"]
+|===
+|Symbol |Meaning
+
+|stem:[\mathbf{a}, \mathbf{x}, \mathbf{l}, \mathbf{p}, \mathbf{m}]
+|Bold lower case: column vectors. Entries are written stem:[a_i] (or stem:[x, y, z, w] for coordinates). A row vector is written as the transpose stem:[\mathbf{a}^{\mathsf T}].
+
+|stem:[\mathbf{A}, \mathbf{H}, \mathbf{P}, \mathbf{K}, \mathbf{R}]
+|Bold upper case: matrices. Entries are stem:[A_{ij}] (row stem:[i], column stem:[j]). stem:[\mathbf{I}_n] is the stem:[n\times n] identity and stem:[\mathbf{0}] a zero vector or matrix of the size implied by the context.
+
+|stem:[a, \lambda, \sigma, f]
+|Plain (or Greek) lower case: scalars.
+
+|stem:[\mathbf{A}^{\mathsf T}]
+|Transpose. stem:[\mathbf{A}^{-1}] is the inverse and stem:[\mathbf{A}^{-\mathsf T}=(\mathbf{A}^{-1})^{\mathsf T}=(\mathbf{A}^{\mathsf T})^{-1}] the inverse transpose, which appears whenever a covector (line, plane, conic, quadric) is transformed.
+
+|stem:[\mathbf{A}^{+}]
+|Moore-Penrose pseudo-inverse. For stem:[\mathbf{A}] of full column rank, stem:[\mathbf{A}^{+}=(\mathbf{A}^{\mathsf T}\mathbf{A})^{-1}\mathbf{A}^{\mathsf T}]; for full row rank, stem:[\mathbf{A}^{+}=\mathbf{A}^{\mathsf T}(\mathbf{A}\mathbf{A}^{\mathsf T})^{-1}]. In general it is computed from the SVD (see <<svd>>).
+
+|stem:[\|\cdot\|]
+|Euclidean norm of a vector, stem:[\|\mathbf{a}\|=\sqrt{\mathbf{a}^{\mathsf T}\mathbf{a}}]; for a matrix, stem:[\|\mathbf{A}\|_F] is the Frobenius norm.
+
+|stem:[\det \mathbf{A}], stem:[\operatorname{tr}\mathbf{A}]
+|Determinant and trace.
+
+|stem:[\operatorname{diag}(a_1,\dots,a_n)]
+|Diagonal matrix with the given entries.
+
+|stem:[\mathbf{A}=[\mathbf{M}\mid\mathbf{p}\]]
+|Block matrix: stem:[\mathbf{p}] appended as an extra column to stem:[\mathbf{M}]. A camera is written stem:[\mathbf{P}=[\mathbf{M}_P\mid\mathbf{p}_4\]].
+|===
+
+[#homogeneous]
+== Homogeneous and inhomogeneous coordinates
+
+A point of the plane with Cartesian (inhomogeneous) coordinates stem:[(x,y)] is represented by any non-zero
+multiple of the homogeneous vector stem:[\mathbf{x}=(x,y,1)^{\mathsf T}]; conversely stem:[(x_1,x_2,x_3)^{\mathsf T}]
+with stem:[x_3\neq 0] represents stem:[(x_1/x_3,\,x_2/x_3)]. In space, a point is stem:[\mathbf{X}=(X,Y,Z,W)^{\mathsf T}]
+and represents stem:[(X/W,\,Y/W,\,Z/W)] when stem:[W\neq 0]. Vectors with last coordinate stem:[0] are points at infinity
+(directions). The library mirrors this with `HomogeneousPoint2D`/`HomogeneousPoint3D` and
+`InhomogeneousPoint2D`/`InhomogeneousPoint3D`; see xref:points-lines-planes.adoc[].
+
+Equality of homogeneous objects is *equality up to a non-zero scale factor*:
+
+[stem]
+++++
+\mathbf{x}\simeq\mathbf{y}\quad\Longleftrightarrow\quad \exists\,\lambda\neq 0:\ \mathbf{x}=\lambda\,\mathbf{y}.
+++++
+
+The same symbol is used for lines, planes, conics, quadrics, transformation matrices and cameras, which are all
+defined only up to scale. Plain stem:[=] between two homogeneous objects therefore always means "for the stated
+representatives", and an algorithm that must return a specific representative says so (for instance normalizing the last
+coordinate to one, or the norm of the vector to one).
+
+[#covectors]
+=== Points are vectors, lines and planes are covectors
+
+Incidence is written as a vanishing inner product: a point stem:[\mathbf{x}] lies on a line stem:[\mathbf{l}] when
+stem:[\mathbf{l}^{\mathsf T}\mathbf{x}=0], and a point stem:[\mathbf{X}] lies on a plane stem:[\boldsymbol{\pi}] when
+stem:[\boldsymbol{\pi}^{\mathsf T}\mathbf{X}=0]. Lines in the plane use stem:[\mathbf{l}], planes in space use
+stem:[\boldsymbol{\pi}] (stem:[\boldsymbol{\Pi}_\infty] and stem:[\mathbf{l}_\infty] for the plane and line at infinity).
+If points transform as stem:[\mathbf{x}'=\mathbf{H}\mathbf{x}], then lines and planes transform with the inverse transpose,
+stem:[\mathbf{l}'=\mathbf{H}^{-\mathsf T}\mathbf{l}], so that incidence is preserved.
+
+[#skew]
+== The skew-symmetric matrix and the cross product
+
+For stem:[\mathbf{a}=(a_1,a_2,a_3)^{\mathsf T}] the skew-symmetric matrix stem:[[\mathbf{a}\]_\times] is defined by
+stem:[[\mathbf{a}\]_\times\mathbf{b}=\mathbf{a}\times\mathbf{b}] for every stem:[\mathbf{b}]:
+
+[stem]
+++++
+[\mathbf{a}]_\times=\begin{bmatrix}0&-a_3&a_2\\a_3&0&-a_1\\-a_2&a_1&0\end{bmatrix},\qquad
+[\mathbf{a}]_\times^{\mathsf T}=-[\mathbf{a}]_\times,\qquad [\mathbf{a}]_\times\mathbf{a}=\mathbf{0}.
+++++
+
+It turns the two basic constructions of the projective plane into linear algebra: the line through two points
+stem:[\mathbf{x}_1,\mathbf{x}_2] is stem:[\mathbf{l}\simeq\mathbf{x}_1\times\mathbf{x}_2], and the point where two lines meet is
+stem:[\mathbf{x}\simeq\mathbf{l}_1\times\mathbf{l}_2] (derived in xref:points-lines-planes.adoc[]).
+
+[#stacking]
+== Stacked systems and `vec`
+
+Estimation problems collect one block of equations per measurement and *stack* them into a single matrix: if sample
+stem:[i] contributes the rows stem:[\mathbf{A}_i], the design matrix is
+
+[stem]
+++++
+\mathbf{A}=\begin{bmatrix}\mathbf{A}_1\\ \vdots\\ \mathbf{A}_n\end{bmatrix},
+++++
+
+and the unknown is a vector stem:[\mathbf{h}] with stem:[\mathbf{A}\mathbf{h}=\mathbf{0}] (or only approximately zero when the
+data is noisy). When the unknown is naturally a matrix (a homography, a camera, a conic), stem:[\mathbf{h}] is its
+*row-major* vectorization: stem:[\operatorname{vec}(\mathbf{H})=(H_{11},H_{12},H_{13},H_{21},\dots,H_{33})^{\mathsf T}], the
+order used, for example, by `DLTPointCorrespondencePinholeCameraEstimator` when it lays out the twelve unknowns of a camera.
+stem:[\operatorname{vec}] therefore always means row-major on these pages; the column-major vectorization of the matrix-calculus literature is never used here. If a derivation needs
+it, the page states so explicitly.
+
+[#svd]
+== Singular value decomposition
+
+Every real stem:[m\times n] matrix stem:[\mathbf{A}] factors as
+
+[stem]
+++++
+\mathbf{A}=\mathbf{U}\,\mathbf{\Sigma}\,\mathbf{V}^{\mathsf T},
+++++
+
+with stem:[\mathbf{U}] (stem:[m\times m]) and stem:[\mathbf{V}] (stem:[n\times n]) orthogonal and stem:[\mathbf{\Sigma}] diagonal with
+non-negative *singular values* stem:[\sigma_1\ge\sigma_2\ge\dots\ge 0]. The columns of stem:[\mathbf{V}] are the *right singular
+vectors*. The phrase "*the right singular vector of the smallest singular value*" used throughout the estimator pages
+means the column of stem:[\mathbf{V}] associated with stem:[\sigma_{\min}]; it is the unit vector stem:[\mathbf{h}] that minimizes
+stem:[\|\mathbf{A}\mathbf{h}\|] subject to stem:[\|\mathbf{h}\|=1] (it is the exact null vector when stem:[\sigma_{\min}=0],
+i.e. when the data is noise free). The pseudo-inverse is stem:[\mathbf{A}^{+}=\mathbf{V}\,\mathbf{\Sigma}^{+}\mathbf{U}^{\mathsf T}], where
+stem:[\mathbf{\Sigma}^{+}] inverts the non-negligible singular values and leaves the others at zero. The decomposition is computed
+with `SingularValueDecomposer` of the `irurueta-algebra` dependency.
+
+[#library-symbols]
+== From library classes to symbols
+
+[cols="2,1,3",options="header"]
+|===
+|Library class |Symbol |Notes
+
+|`Point2D`, `Point3D`
+|stem:[\mathbf{x}], stem:[\mathbf{X}] (also stem:[\mathbf{p}], stem:[\mathbf{m}])
+|Homogeneous coordinates; stem:[\mathbf{p}] and stem:[\mathbf{m}] are also used where the source (thesis) uses them.
+
+|`Line2D`
+|stem:[\mathbf{l}]
+|Homogeneous line coefficients stem:[(a,b,c)] with stem:[\mathbf{l}^{\mathsf T}\mathbf{x}=0].
+
+|`Plane`
+|stem:[\boldsymbol{\pi}]
+|Homogeneous plane coefficients stem:[(a,b,c,d)] with stem:[\boldsymbol{\pi}^{\mathsf T}\mathbf{X}=0].
+
+|`Conic`
+|stem:[\mathbf{C}]
+|Symmetric stem:[3\times 3] matrix with stem:[\mathbf{x}^{\mathsf T}\mathbf{C}\mathbf{x}=0].
+
+|`DualConic`
+|stem:[\mathbf{C}^{*}]
+|Lines tangent to the conic, stem:[\mathbf{l}^{\mathsf T}\mathbf{C}^{*}\mathbf{l}=0]; stem:[\mathbf{C}^{*}\simeq\mathbf{C}^{-1}] for a non-degenerate conic.
+
+|`Quadric`
+|stem:[\mathbf{Q}]
+|Symmetric stem:[4\times 4] matrix with stem:[\mathbf{X}^{\mathsf T}\mathbf{Q}\mathbf{X}=0].
+
+|`DualQuadric`
+|stem:[\mathbf{Q}^{*}]
+|Planes tangent to the quadric; stem:[\mathbf{Q}^{*}\simeq\mathbf{Q}^{-1}] for a non-degenerate quadric.
+
+|`Transformation2D`, `Transformation3D`
+|stem:[\mathbf{T}] (also stem:[\mathbf{H}] for a homography)
+|stem:[3\times 3] / stem:[4\times 4] matrix acting as stem:[\mathbf{x}'=\mathbf{T}\mathbf{x}]; see xref:transformations.adoc[].
+
+|`PinholeCamera`
+|stem:[\mathbf{P}=[\mathbf{M}_P\mid\mathbf{p}_4\]=\mathbf{K}[\mathbf{R}\mid-\mathbf{R}\mathbf{C}\]]
+|stem:[3\times 4] camera matrix; stem:[\mathbf{C}] (a vector here, not a conic) is the camera center.
+
+|`PinholeCameraIntrinsicParameters`
+|stem:[\mathbf{K}]
+|Upper-triangular calibration matrix.
+
+|`Rotation2D`, `Rotation3D`, `MatrixRotation3D`
+|stem:[\mathbf{R}]
+|Orthogonal matrix with stem:[\det\mathbf{R}=1].
+
+|`Quaternion`
+|stem:[\mathbf{q}]
+|Unit quaternion; see xref:rotations.adoc[].
+
+|`Matrix` (irurueta-algebra)
+|stem:[\mathbf{A}]
+|Dense real matrix, the type used for every design matrix.
+|===
+
+The symbol stem:[\mathbf{C}] is overloaded in the source literature: it is the conic on the conic pages and the camera
+center on the camera pages. Each page uses a single meaning and says which one in its first paragraph. The absolute conic and
+the dual absolute quadric are stem:[\boldsymbol{\Omega}_\infty] and stem:[\mathbf{Q}^{*}_\infty].
+
+[#section-template]
+== Template of an algorithm section
+
+Every algorithm in the documentation is explained with the same sequence of subsections, so that readers can find the
+same information in the same place. A subsection that does not apply to an algorithm is omitted, not left empty.
+
+. *Problem statement* -- what is given (points, lines, planes, correspondences) and what is computed, in one paragraph and
+one equation.
+. *Degrees of freedom and minimal sample* -- how many independent unknowns the model has, how many measurements each
+correspondence contributes, hence the minimal number of correspondences. This is the sample size the robust estimators draw.
+. *Derivation* -- the equations that lead to the algorithm, with the proof of every non-obvious step.
+. *Degenerate configurations* -- the inputs for which the solution is not unique or does not exist (colinear points, coplanar
+points, repeated entities...), each one mapped to the exception or fallback the code uses.
+. *Numerical considerations* -- normalization, conditioning, tolerances and thresholds, and what the code does when the
+decomposition is rank deficient.
+. *Complexity* -- the cost in the number of samples stem:[n], in big-O terms.
+. *Where it lives in code* -- the classes and methods that implement it. Statements about library behavior in this and
+the other subsections have been checked against the source and tests of the named classes.
+. *Example* -- a short Java snippet that uses the public API (or another irurueta dependency) and compiles against it.
+. *References* -- the sources, as `xref:reference.adoc#bib-...[]` links to the xref:reference.adoc#bibliography[Bibliography].
+
+Each page also ends with the sections `== References`, `== Key classes` and `== Related pages`.
+
+[#reading-proofs]
+== How to read the proofs
+
+A proof marked as such is written out in full, so the page can be checked without the source at hand. Where a result is
+only *cited* (for instance a classical theorem), the page names the reference and, where it was consulted, the chapter, section
+and page. Statements about what the library does are not proofs: they describe the implementation and are checked
+against the source of the named class. When the code and the literature disagree (a different normalization, an extra
+safeguard, a simplification), the page documents what the code does and flags the difference explicitly.
+
+[#related-pages]
+== Related pages
+
+* xref:points-lines-planes.adoc[] -- homogeneous coordinates, join and meet, duality.
+* xref:transformations.adoc[] -- how every entity transforms.
+* xref:conics-quadrics.adoc[] -- conics, quadrics and their duals.
+* xref:pinhole-camera.adoc[] -- the camera matrix and its decomposition.
+* xref:reference.adoc#bibliography[Bibliography] -- the sources cited throughout.

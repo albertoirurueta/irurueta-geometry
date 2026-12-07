@@ -26,6 +26,17 @@ import java.io.Serializable;
 /**
  * Abstract class representing a rotation in 3D space.
  * Subclasses of this class will implement the interface of this class.
+ * <p>
+ * Subclasses represent a 3D rotation as a rotation matrix (MatrixRotation3D), an axis and angle
+ * (AxisRotation3D) or a unit quaternion (Quaternion). The conversion between axis and angle and rotation
+ * matrix follows Rodrigues' rotation formula, see Diebel, J. (2006), Representing attitude: Euler angles,
+ * unit quaternions, and rotation vectors, and Sola, J. (2017), Quaternion kinematics for the error-state
+ * Kalman filter (arXiv:1711.02508). The mathematical details are explained in the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/rotations.html">Rotations</a>
+ * (see also the bibliography entries
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-diebel">bib-diebel</a>
+ * and
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-sola-arxiv">bib-sola-arxiv</a>).
  */
 @SuppressWarnings("DuplicatedCode")
 public abstract class Rotation3D implements Serializable {

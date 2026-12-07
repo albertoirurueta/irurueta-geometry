@@ -42,6 +42,20 @@ import java.util.List;
  * parallel lines converge into vanishing points.
  * Pinhole cameras cannot be used for orthographic projections (where
  * parallelism between lines is preserved and there are no vanishing points).
+ * <p>
+ * The camera is a 3x4 homogeneous projection matrix P. Its left 3x3 block is decomposed by an RQ
+ * decomposition into the intrinsic parameters K and a rotation R, and the camera center is the null space of
+ * P, see Hartley and Zisserman, Multiple View Geometry in Computer Vision, 2nd ed., Cambridge University
+ * Press, 2003, chapter 6 (camera models, depth and decomposition, sections 6.1 and 6.2), chapter 8
+ * (back-projection of points, lines, conics and quadrics, and the image of the absolute conic) and chapter 21
+ * (cheirality), and appendix A4.1.1 (RQ decomposition). See also chapter 2 of the PhD thesis of the author
+ * (<a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/_attachments/irurueta-phd-thesis.pdf">irurueta-phd-thesis.pdf</a>,
+ * sections 2.2 to 2.8). The mathematical details are explained in the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/pinhole-camera.html">Pinhole
+ * Camera</a> (see also the bibliography entries
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-hartley-zisserman">bib-hartley-zisserman</a>
+ * and
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-phd-report">bib-phd-report</a>).
  */
 @SuppressWarnings("DuplicatedCode")
 public class PinholeCamera extends Camera implements Serializable {

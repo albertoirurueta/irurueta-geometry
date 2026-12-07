@@ -31,6 +31,10 @@ import com.irurueta.algebra.Utils;
  * estimation), which the fitter completes before evaluating the extra sample.
  * Instances of this class are not thread-safe: they are meant to be used from a single
  * thread for performance reasons.
+ * <p>
+ * The mathematical details are explained in the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/point-line-plane-estimators.html">Point,
+ * Line and Plane Estimators</a> (gauge fixing).
  */
 final class HomogeneousPointGauge {
 

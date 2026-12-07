@@ -22,6 +22,12 @@ import com.irurueta.geometry.Quaternion;
 
 /**
  * This class defines the interface for an estimator for pinhole cameras.
+ * <p>
+ * Available algorithms are DLT, weighted DLT, EPnP and UPnP, see Hartley and Zisserman, Multiple View
+ * Geometry in Computer Vision, 2nd ed., Cambridge University Press, 2003, chapter 7 for the DLT. The
+ * mathematical details are explained in the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/pinhole-camera-estimators.html">Pinhole
+ * Camera Estimators</a>.
  */
 public abstract class PinholeCameraEstimator {
 

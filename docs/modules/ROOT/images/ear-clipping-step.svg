@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 400" font-family="'Segoe UI', Helvetica, Arial, sans-serif">
+  <rect x="0" y="0" width="900" height="400" fill="#ffffff"/>
+  <text x="450" y="26" text-anchor="middle" font-size="17" font-weight="600" fill="#111827">Ear test during the Van Gogh scan (counterclockwise polygon)</text>
+  <g>
+    <rect x="20" y="50" width="280" height="330" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+    <polygon points="60,320 268,320 268,128 164,272 60,128" fill="none" stroke="#2563eb" stroke-width="2.5"/>
+    <polygon points="60,320 268,320 268,128" fill="#fecaca" fill-opacity="0.7" stroke="#dc2626" stroke-width="2"/>
+    <circle cx="60" cy="320" r="4" fill="#111827"/>
+    <text x="38" y="336" font-size="13" fill="#111827">v0</text>
+    <circle cx="268" cy="320" r="4" fill="#111827"/>
+    <text x="274" y="336" font-size="13" fill="#111827" font-weight="600">v1</text>
+    <circle cx="268" cy="128" r="4" fill="#111827"/>
+    <text x="274" y="122" font-size="13" fill="#111827">v2</text>
+    <circle cx="164" cy="272" r="4" fill="#111827"/>
+    <text x="172" y="264" font-size="13" fill="#111827">v3</text>
+    <circle cx="60" cy="128" r="4" fill="#111827"/>
+    <text x="38" y="122" font-size="13" fill="#111827">v4</text>
+    <text x="160" y="345" text-anchor="middle" font-size="13" fill="#111827">candidate at v1</text>
+    <text x="160" y="365" text-anchor="middle" font-size="12.5" fill="#dc2626">rejected: v3 lies inside</text>
+  </g>
+  <g>
+    <rect x="310" y="50" width="280" height="330" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+    <polygon points="350,320 558,320 558,128 454,272 350,128" fill="none" stroke="#2563eb" stroke-width="2.5"/>
+    <polygon points="558,128 454,272 350,128" fill="#fecaca" fill-opacity="0.7" stroke="#dc2626" stroke-width="2"/>
+    <circle cx="350" cy="320" r="4" fill="#111827"/>
+    <text x="328" y="336" font-size="13" fill="#111827">v0</text>
+    <circle cx="558" cy="320" r="4" fill="#111827"/>
+    <text x="564" y="336" font-size="13" fill="#111827">v1</text>
+    <circle cx="558" cy="128" r="4" fill="#111827"/>
+    <text x="564" y="122" font-size="13" fill="#111827">v2</text>
+    <circle cx="454" cy="272" r="4" fill="#111827"/>
+    <text x="462" y="264" font-size="13" fill="#111827" font-weight="600">v3</text>
+    <circle cx="350" cy="128" r="4" fill="#111827"/>
+    <text x="328" y="122" font-size="13" fill="#111827">v4</text>
+    <text x="450" y="345" text-anchor="middle" font-size="13" fill="#111827">candidate at v3</text>
+    <text x="450" y="365" text-anchor="middle" font-size="12.5" fill="#dc2626">rejected: v3 is reflex (clockwise)</text>
+  </g>
+  <g>
+    <rect x="600" y="50" width="280" height="330" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+    <polygon points="640,320 848,320 848,128 744,272 640,128" fill="none" stroke="#2563eb" stroke-width="2.5"/>
+    <polygon points="848,320 848,128 744,272" fill="#bbf7d0" fill-opacity="0.7" stroke="#16a34a" stroke-width="2"/>
+    <circle cx="640" cy="320" r="4" fill="#111827"/>
+    <text x="618" y="336" font-size="13" fill="#111827">v0</text>
+    <circle cx="848" cy="320" r="4" fill="#111827"/>
+    <text x="854" y="336" font-size="13" fill="#111827">v1</text>
+    <circle cx="848" cy="128" r="4" fill="#111827"/>
+    <text x="854" y="122" font-size="13" fill="#111827" font-weight="600">v2</text>
+    <circle cx="744" cy="272" r="4" fill="#111827"/>
+    <text x="752" y="264" font-size="13" fill="#111827">v3</text>
+    <circle cx="640" cy="128" r="4" fill="#111827"/>
+    <text x="618" y="122" font-size="13" fill="#111827">v4</text>
+    <text x="740" y="345" text-anchor="middle" font-size="13" fill="#111827">candidate at v2</text>
+    <text x="740" y="365" text-anchor="middle" font-size="12.5" fill="#16a34a">ear: convex and empty, clipped</text>
+  </g>
+</svg>

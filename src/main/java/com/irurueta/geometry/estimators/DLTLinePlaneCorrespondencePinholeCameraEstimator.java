@@ -26,6 +26,14 @@ import java.util.List;
 /**
  * This class implements an algorithm to estimate pinhole camera using the DLT
  * algorithm and point correspondences.
+ * <p>
+ * This is the direct linear transformation (DLT) applied to plane to line correspondences (the dual of the
+ * point case, see Hartley and Zisserman, Multiple View Geometry in Computer Vision, 2nd ed., Cambridge
+ * University Press, 2003, chapter 7), which gives linear equations in the 12 entries of the camera matrix
+ * whose solution is the right singular vector of the smallest singular value. The mathematical details are
+ * explained in the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/pinhole-camera-estimators.html">Pinhole
+ * Camera Estimators</a>.
  */
 @SuppressWarnings("DuplicatedCode")
 public class DLTLinePlaneCorrespondencePinholeCameraEstimator extends LinePlaneCorrespondencePinholeCameraEstimator {

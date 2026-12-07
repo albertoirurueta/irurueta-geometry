@@ -30,6 +30,12 @@ import java.util.Arrays;
  * This class performs projective transformations on 2D space.
  * Projective transformations include any possible transformation that can be
  * applied to 2D points.
+ * <p>
+ * A projective transformation (homography) is represented by a non-singular homogeneous matrix defined up to
+ * scale, and it is the most general transformation of the hierarchy, see Hartley and Zisserman, Multiple View
+ * Geometry in Computer Vision, 2nd ed., Cambridge University Press, 2003, section 2.4 (hierarchy of 2D
+ * transformations and its invariants). The mathematical details are explained in the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html">Transformations</a>.
  */
 @SuppressWarnings("DuplicatedCode")
 public class ProjectiveTransformation2D extends Transformation2D implements Serializable {

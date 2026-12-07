@@ -26,6 +26,16 @@ import com.irurueta.geometry.estimators.NotReadyException;
  * Typically, a refiner is used by a robust estimator, however it can also be
  * useful in some other situations.
  * This is a base abstract class to be used by any refiner implementation.
+ * <p>
+ * Refinement minimizes the sum of squared residuals of the inliers with the Levenberg-Marquardt fitter
+ * (LevenbergMarquardtMultiDimensionFitter) of irurueta-numerical, starting from the initial estimation. For
+ * transformation and camera refiners the residual is a transfer or reprojection error where the first set of
+ * samples is considered exact, which is not the Gold Standard algorithm of Hartley and Zisserman, Multiple
+ * View Geometry in Computer Vision, 2nd ed., Cambridge University Press, 2003, chapter 4 (no subsidiary
+ * points are estimated). The mathematical details are explained in the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformation-estimators.html">Transformation
+ * Estimators</a> (see also the bibliography entry
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-hartley-zisserman">bib-hartley-zisserman</a>).
  *
  * @param <T> type of instance to be refined.
  */

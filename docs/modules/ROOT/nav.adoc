@@ -1,6 +1,7 @@
 * xref:index.adoc[]
 * xref:whats-new.adoc[]
 * xref:installation.adoc[]
+* xref:notation.adoc[]
 * Geometric entities
 ** xref:transformations.adoc[]
 ** xref:rotations.adoc[]

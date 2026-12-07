@@ -178,11 +178,11 @@ public class Triangle2D implements Serializable {
 
     /**
      * Returns area of provided triangle with sign. If vertices are defined
-     * clockwise area is positive, otherwise returned area is negative.
+     * counterclockwise area is positive, otherwise returned area is negative.
      *
      * @param triangle Triangle to be evaluated.
      * @return Area of triangle with sign. Positive sign indicates that vertices
-     * are clockwise, negative sign indicates that vertices are counterclockwise.
+     * are counterclockwise, negative sign indicates that vertices are clockwise.
      */
     public static double signedArea(final Triangle2D triangle) {
         return signedArea(triangle.getVertex1(), triangle.getVertex2(), triangle.getVertex3());
@@ -225,11 +225,11 @@ public class Triangle2D implements Serializable {
 
     /**
      * Returns area of this triangle with sign. If vertices are defined
-     * clockwise area is positive, otherwise returned area is negative.
+     * counterclockwise area is positive, otherwise returned area is negative.
      *
      * @return Area of this triangle with sign. Positive sign indicates that
-     * vertices are clockwise, negative sign indicates that vertices are
-     * counterclockwise.
+     * vertices are counterclockwise, negative sign indicates that vertices are
+     * clockwise.
      */
     public double getSignedArea() {
         return signedArea(vertex1, vertex2, vertex3);

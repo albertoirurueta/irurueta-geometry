@@ -22,6 +22,10 @@ import java.io.Serializable;
 
 /**
  * This class defines a sphere.
+ * <p>
+ * A sphere is a particular case of quadric (see Quadric and the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/conics-quadrics.html">Conics
+ * and Quadrics</a>). Wikipedia: https://en.wikipedia.org/wiki/Quadric
  */
 @SuppressWarnings("WeakerAccess")
 public class Sphere implements Serializable {

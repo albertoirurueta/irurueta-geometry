@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 430" font-family="'Segoe UI', Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/></marker>
+  </defs>
+  <rect x="0" y="0" width="900" height="430" fill="#ffffff"/>
+  <text x="450" y="26" text-anchor="middle" font-size="17" font-weight="600" fill="#111827">Normalized DLT (Hartley &amp; Zisserman Algorithm 4.2) versus what the library does</text>
+  <text x="30" y="58" font-size="13" font-weight="600" fill="#1d4ed8">Textbook normalized DLT</text>
+  <rect x="30" y="72" width="195" height="62" rx="6" fill="#eff6ff" stroke="#93c5fd"/>
+  <text x="127" y="97" text-anchor="middle" font-size="13" font-weight="600" fill="#1e293b">pixels x&#7522;, x&#8242;&#7522;</text>
+  <text x="127" y="118" text-anchor="middle" font-size="11" fill="#475569">entries of A span 1 &#8230; 10&#8308;</text>
+  <rect x="235" y="72" width="195" height="62" rx="6" fill="#f0fdf4" stroke="#86efac"/>
+  <text x="332" y="97" text-anchor="middle" font-size="13" font-weight="600" fill="#1e293b">T, T&#8242; (similarity)</text>
+  <text x="332" y="118" text-anchor="middle" font-size="11" fill="#475569">centroid &#8594; 0, mean distance &#8594; &#8730;2</text>
+  <rect x="440" y="72" width="195" height="62" rx="6" fill="#fefce8" stroke="#fde047"/>
+  <text x="537" y="97" text-anchor="middle" font-size="13" font-weight="600" fill="#1e293b">DLT on x&#770;&#7522; = T x&#7522;</text>
+  <text x="537" y="118" text-anchor="middle" font-size="11" fill="#475569">SVD of A, h = last column of V</text>
+  <rect x="645" y="72" width="195" height="62" rx="6" fill="#f5f3ff" stroke="#c4b5fd"/>
+  <text x="742" y="97" text-anchor="middle" font-size="13" font-weight="600" fill="#1e293b">H = T&#8242;&#8315;&#185; H&#771; T</text>
+  <text x="742" y="118" text-anchor="middle" font-size="11" fill="#475569">denormalize to pixel frame</text>
+  <line x1="225" y1="103" x2="235" y2="103" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="430" y1="103" x2="440" y2="103" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="635" y1="103" x2="645" y2="103" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrow)"/>
+  <rect x="30" y="160" width="410" height="235" rx="6" fill="#f8fafc" stroke="#cbd5e1"/>
+  <text x="235" y="182" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1e293b">Why: entries of A (point (100,100,1), log bars)</text>
+  <text x="50" y="227" font-size="12" fill="#334155">x x&#8242;, x y&#8242;, y x&#8242;, y y&#8242;</text>
+  <rect x="210" y="215" width="170" height="16" fill="#60a5fa"/>
+  <text x="385" y="228" font-size="12" fill="#334155">&#8776; 10&#8308;</text>
+  <text x="50" y="261" font-size="12" fill="#334155">x w&#8242;, y w&#8242;, w x&#8242;, w y&#8242;</text>
+  <rect x="210" y="249" width="85" height="16" fill="#60a5fa"/>
+  <text x="300" y="262" font-size="12" fill="#334155">&#8776; 10&#178;</text>
+  <text x="50" y="295" font-size="12" fill="#334155">w w&#8242;</text>
+  <rect x="210" y="283" width="8" height="16" fill="#60a5fa"/>
+  <text x="223" y="296" font-size="12" fill="#334155">= 1</text>
+  <text x="50" y="330" font-size="11" fill="#64748b">The smallest-singular-value solution perturbs A as little as possible in the</text>
+  <text x="50" y="346" font-size="11" fill="#64748b">Frobenius norm: changing w w&#8242; by 100 moves the point enormously, changing</text>
+  <text x="50" y="362" font-size="11" fill="#64748b">x x&#8242; by 100 barely does. After normalization all entries are O(1).</text>
+  <rect x="460" y="160" width="410" height="235" rx="6" fill="#f8fafc" stroke="#cbd5e1"/>
+  <text x="665" y="182" text-anchor="middle" font-size="13" font-weight="600" fill="#1e293b">In irurueta-geometry</text>
+  <rect x="475" y="206" width="380" height="52" rx="4" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="485" y="226" font-size="12" font-weight="600" fill="#1d4ed8" font-family="monospace">ProjectiveTransformation2D(&#8230;4 points&#8230;)</text>
+  <text x="485" y="246" font-size="11" fill="#475569">unit-norm homogeneous points; every row of A divided by its norm; no T, T&#8242;</text>
+  <rect x="475" y="266" width="380" height="52" rx="4" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="485" y="286" font-size="12" font-weight="600" fill="#1d4ed8" font-family="monospace">Point2DNormalizer</text>
+  <text x="485" y="306" font-size="11" fill="#475569">bounding box &#8594; [&#8722;0.5, 0.5]&#178; (anisotropic); not used by any estimator</text>
+  <rect x="475" y="326" width="380" height="52" rx="4" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="485" y="346" font-size="12" font-weight="600" fill="#1d4ed8" font-family="monospace">robust estimators</text>
+  <text x="485" y="366" font-size="11" fill="#475569">minimal samples only (4 points); optional LM refinement afterwards</text>
+  <text x="450" y="418" text-anchor="middle" font-size="11" fill="#64748b">Row scaling and unit-norm points change the conditioning of each equation, but they do not apply the similarity T of Algorithm 4.2.</text>
+</svg>

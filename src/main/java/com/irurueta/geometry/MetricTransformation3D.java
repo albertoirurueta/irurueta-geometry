@@ -31,6 +31,12 @@ import java.util.List;
  * This class performs metric transformations on 3D space.
  * Metric transformations include transformations related to rotations,
  * translations and scale.
+ * <p>
+ * A metric (similarity) transformation is a Euclidean transformation with an isotropic scale, preserving
+ * angles and ratios of lengths, see Hartley and Zisserman, Multiple View Geometry in Computer Vision, 2nd
+ * ed., Cambridge University Press, 2003, sections 3.4 to 3.7 (hierarchy of 3D transformations and its
+ * invariants). The mathematical details are explained in the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html">Transformations</a>.
  */
 @SuppressWarnings("DuplicatedCode")
 public class MetricTransformation3D extends EuclideanTransformation3D implements Serializable {

@@ -29,6 +29,14 @@ import java.util.List;
 /**
  * This class implements pinhole camera estimator using a weighted algorithm and
  * point correspondences.
+ * <p>
+ * This is the DLT of the line and plane correspondences where each equation is multiplied by the weight of
+ * its correspondence (and then divided by its own norm), which differs from the weighted normal equations of
+ * Hartley and Zisserman, Multiple View Geometry in Computer Vision, 2nd ed., Cambridge University Press,
+ * 2003, appendix A5.2. The documentation page explains the differences. The mathematical details are
+ * explained in the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/pinhole-camera-estimators.html">Pinhole
+ * Camera Estimators</a>.
  */
 @SuppressWarnings("DuplicatedCode")
 public class WeightedLinePlaneCorrespondencePinholeCameraEstimator extends

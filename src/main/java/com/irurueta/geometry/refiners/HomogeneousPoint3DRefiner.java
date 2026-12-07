@@ -36,6 +36,9 @@ import java.util.List;
  * LMSE terms.
  * Typically, a refiner is used by a robust estimator, however it can also be
  * useful in some other situations.
+ * <p>
+ * Points are parametrized by their homogeneous coordinates (which can represent points at infinity),
+ * and a gauge constraint keeps them at unit norm (see HomogeneousPointGauge).
  */
 @SuppressWarnings("DuplicatedCode")
 public class HomogeneousPoint3DRefiner extends Point3DRefiner<HomogeneousPoint3D> {

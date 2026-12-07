@@ -1,99 +1,527 @@
 = Rotations
-:description: 2D and 3D rotation representations in irurueta-geometry: MatrixRotation3D, AxisRotation3D and Quaternion, Rodrigues' formula, Euler angles, gimbal lock and SLERP interpolation.
-:keywords: Rotation3D, Quaternion, AxisRotation3D, MatrixRotation3D, Rodrigues formula, Euler angles, gimbal lock, SLERP, rotation matrix
+:description: 2D and 3D rotation representations in irurueta-geometry (Rotation2D, MatrixRotation3D, AxisRotation3D, Quaternion): derivation of Rodrigues' formula, quaternion algebra, matrix-to-quaternion and axis-angle conversions, Euler angles and gimbal lock, spherical interpolation (slerp) and the Jacobians the library provides.
+:keywords: Rotation3D, Quaternion, AxisRotation3D, MatrixRotation3D, Rotation2D, Rodrigues formula, Euler angles, roll pitch yaw, gimbal lock, SLERP, rotation matrix, rotation vector, Jacobian
 
 NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
 
 Rotations are the orientation-only part of a rigid motion. `irurueta-geometry` provides a single 2D
 representation (`Rotation2D`, one angle) and three interchangeable 3D representations
-(`MatrixRotation3D`, `AxisRotation3D`, `Quaternion`), all implementing the abstract `Rotation3D`.
+(`MatrixRotation3D`, `AxisRotation3D`, `Quaternion`), all implementing the abstract `Rotation3D`. This page explains,
+from a mathematical point of view, what each representation stores, how they convert into one another, how rotations
+are composed and interpolated, and which numerical corner cases the code handles (and which it does not). It follows
+the symbols of xref:notation.adoc[] and the section template described there.
 
+[#conventions]
+== Conventions used by the library
+
+* Rotations are *active* (they move points) and act on column vectors: stem:[\mathbf{x}'=\mathbf{R}\mathbf{x}]. Angles
+  are in radians and positive angles are counter-clockwise when looking from the positive end of the axis towards the
+  origin (right-hand rule).
+* The composition of two rotations is the matrix product. `combine(a, b)` and `a.combine(b)` compute
+  stem:[\mathbf{R}_a\mathbf{R}_b], so *the argument `b` acts first* and `a` second (verified for the three
+  representations in `MatrixRotation3D.combine`, `Quaternion.combine`, `AxisRotation3D.combine`, which multiply
+  the receiver on the left).
+* `Quaternion` stores the scalar part *first*: stem:[\mathbf{q}=(a,b,c,d)=a+b\,i+c\,j+d\,k]. Hartley & Zisserman write
+  the scalar part last (appendix A4.3.3, p.585), so a quaternion copied from that book must be reordered.
+* `Rotation3D.create()` returns a `Quaternion` (`Rotation3D.DEFAULT_TYPE`).
+
+[#rotation-2d]
 == 2D rotations
 
-`Rotation2D` stores a single angle `theta` (radians) and can convert to/from a 2&#215;2 (inhomogeneous) or
-3&#215;3 (homogeneous) orthonormal matrix. Composing two rotations is simply adding angles; there is no
-axis/quaternion equivalent in 2D since the rotation axis (out of plane) is always the same.
+[#rotation-2d-problem]
+=== Definition and derivation
 
-== 3D rotations: three representations of the same group
-
-image::rotation-axis-angle.svg[3D rotation represented as axis + angle, with the equivalent quaternion and Rodrigues-matrix formulas]
-
-[cols="1,2,2",options="header"]
-|===
-|Class |Internal representation |Notes
-
-|`MatrixRotation3D`
-|3&#215;3 orthonormal matrix, determinant +1
-|Direct matrix multiplication to rotate/compose; supports two Euler-angle parameterizations (`alpha/beta/gamma`
-and aerospace `roll/pitch/yaw`) plus an explicit `hasGimbalLock()` check.
-
-|`AxisRotation3D`
-|unit axis `(x,y,z)` + angle `theta` (Rodrigues form)
-|Matrix built from Rodrigues' rotation formula; explicitly handles the identity (&#952;=0) and 180&#176;
-singularities when recovering axis/angle from a matrix.
-
-|`Quaternion`
-|4 components `(a,b,c,d)` in basis `(1,i,j,k)`, unit norm for a valid rotation
-|`a` encodes the half-angle cosine, `(b,c,d)` the axis scaled by the half-angle sine; supports SLERP
-interpolation; conversion from a matrix uses Shepperd's method (branch selection by matrix trace to avoid
-dividing by a near-zero term).
-|===
-
-`Rotation3D.create()` defaults to `Rotation3DType.QUATERNION`. Every representation can convert to every other
-one (`toMatrixRotation()`, `toAxisRotation()`, `toQuaternion()`), and `combine`/`combineAndReturnNew` will
-convert its argument to the receiver's own representation first if the runtime types differ.
-
-=== Rodrigues' rotation formula and the quaternion form
-
-For a unit axis latexmath:[u] and angle latexmath:[\theta]:
+A rotation of the plane by an angle stem:[\theta] maps the unit vectors stem:[\mathbf{e}_1=(1,0)^{\mathsf T}] and
+stem:[\mathbf{e}_2=(0,1)^{\mathsf T}] to stem:[(\cos\theta,\sin\theta)^{\mathsf T}] and
+stem:[(-\sin\theta,\cos\theta)^{\mathsf T}]. Because the map is linear, those images are the columns of
 
 [stem]
 ++++
-\mathbf{R} = \mathbf{I} + \sin\theta\,[\mathbf{u}]_\times + (1-\cos\theta)\,[\mathbf{u}]_\times^2 \qquad
-\mathbf{q} = \left(\cos\tfrac{\theta}{2},\ \sin\tfrac{\theta}{2}\,\mathbf{u}\right)
+\mathbf{R}(\theta)=\begin{bmatrix}\cos\theta & -\sin\theta\\ \sin\theta & \cos\theta\end{bmatrix},\qquad
+\mathbf{R}(\theta)^{\mathsf T}\mathbf{R}(\theta)=\mathbf{I},\quad \det\mathbf{R}(\theta)=\cos^2\theta+\sin^2\theta=1 .
 ++++
 
-where the stem:[[\mathbf{u}\]_\times] notation above is the skew-symmetric cross-product matrix built from the
-axis stem:[\mathbf{u}]. `AxisRotation3D` builds `R` directly from this formula; `Quaternion.setFromAxisAndRotation`
-builds `q` the same way.
+Two consequences are used by the code: stem:[\mathbf{R}(\theta_1)\mathbf{R}(\theta_2)=\mathbf{R}(\theta_1+\theta_2)]
+(by the angle-sum identities) and stem:[\mathbf{R}(\theta)^{-1}=\mathbf{R}(-\theta)=\mathbf{R}(\theta)^{\mathsf T}].
+Since stem:[\mathbf{R}^{-\mathsf T}=\mathbf{R}], a line stem:[\mathbf{l}] transforms with the same matrix as a point
+(stem:[\mathbf{l}'=\mathbf{R}^{-\mathsf T}\mathbf{l}=\mathbf{R}\mathbf{l}] after the proof in
+xref:transformations.adoc#transform-rules[the transformation page], using the homogeneous 3&#215;3 form).
 
-== Numerical subtleties the code explicitly guards against
+[#rotation-2d-code]
+=== Where it lives in code
 
-* **Gimbal lock** (`MatrixRotation3D.hasGimbalLock()`) -- when the pitch angle approaches &#177;90&#176;, roll
-  and yaw become coupled and the aerospace Euler decomposition is undefined; the library detects this via a
-  threshold on the matrix element that would otherwise blow up, and documents that the returned yaw is an
-  arbitrary (but consistent) 0.0 in that case.
-* **Sign ambiguity recovering an angle from a matrix** -- `MatrixRotation3D.getRotationAngle()` computes
-  `acos(...)`, which cannot distinguish `+theta` from `-theta`; the method tries both and keeps whichever
-  reproduces the original matrix with less numerical error.
-* **SLERP double-cover and degeneracy** -- `Quaternion.slerp` normalizes both inputs first, returns the first
-  quaternion unchanged when the two are (anti)parallel (to avoid dividing by `sin(theta0) &#8776; 0`), and
-  flips the sign of the second quaternion when the dot product is negative so the interpolation always takes
-  the shorter arc (since `q` and `-q` represent the same rotation).
-* **Small-angle rotation vectors** -- `Quaternion.rotationVectorToQuaternion` switches to a first/second-order
-  Taylor approximation below a small-norm threshold, avoiding the `sin(x)/x` division blowing up near zero.
+`Rotation2D` stores only `theta`. `inverseRotation()` negates it, and `combine(...)` simply adds the two angles, with
+no wrapping to stem:[(-\pi,\pi\]]. `asInhomogeneousMatrix()` and `asHomogeneousMatrix()` build the 2&#215;2 and 3&#215;3
+matrices above, `rotate(Point2D, ...)` multiplies the (normalised) homogeneous point by the 3&#215;3 matrix, and
+`rotate(Line2D, ...)` does the same for lines. Constructors from a matrix validate it with `isValidRotationMatrix` and
+recover the angle with `atan2`.
 
+NOTE: because the angle is not wrapped, `Rotation2D.equals(other, threshold)` compares `|theta1 - theta2|` directly: two
+rotations by `0` and `2*pi` represent the same rotation but are *not* equal for the default threshold
+(checked in the examples below). Normalise the angles yourself before comparing.
+
+[#rotation-3d]
+== 3D rotations
+
+[#rotation-3d-matrix]
+=== Rotation matrices
+
+A 3D rotation is a linear map that preserves lengths and orientation, i.e. a matrix stem:[\mathbf{R}] with
+stem:[\mathbf{R}^{\mathsf T}\mathbf{R}=\mathbf{I}] and stem:[\det\mathbf{R}=+1] (the group stem:[SO(3)]). Its inverse is
+its transpose, it has 3 degrees of freedom (9 entries minus 6 orthogonality constraints), and the product of two
+rotations is a rotation. Unlike in 2D, the product is *not commutative*:
+
+image::rotation-composition.svg[Three coordinate frames: the identity, the result of Rz(90) times Rx(90), and the result of Rx(90) times Rz(90), which differ]
+
+`MatrixRotation3D` stores the 3&#215;3 matrix directly. Its validity check (`Rotation3D.isValidRotationMatrix`,
+default threshold `DEFAULT_VALID_THRESHOLD = 1e-12`) tests orthogonality and
+`|abs(det) - 1| < threshold`, i.e. it checks the *absolute value* of the determinant. A reflection such as
+stem:[\operatorname{diag}(-1,1,1)] is therefore accepted as a "rotation matrix" (see the example below), contrary to what
+the Javadoc says ("determinant equal to 1"). The code documents what it does; callers that can receive improper
+matrices must check the sign of the determinant themselves.
+
+[#rodrigues]
+=== Axis and angle: Rodrigues' formula
+
+Euler's rotation theorem states that every 3D rotation fixes an axis. Let stem:[\mathbf{u}] be the unit axis and
+stem:[\theta] the angle. Decompose a vector as stem:[\mathbf{v}=\mathbf{v}_\parallel+\mathbf{v}_\perp] with
+stem:[\mathbf{v}_\parallel=(\mathbf{u}^{\mathsf T}\mathbf{v})\mathbf{u}] and
+stem:[\mathbf{v}_\perp=\mathbf{v}-\mathbf{v}_\parallel]. The component along the axis is unchanged. The perpendicular
+component lies in the plane orthogonal to the axis, where stem:[\mathbf{v}_\perp] and
+stem:[\mathbf{u}\times\mathbf{v}=\mathbf{u}\times\mathbf{v}_\perp] are orthogonal and of equal length, so the planar
+rotation of the previous section gives
+stem:[\mathbf{v}'_\perp=\cos\theta\,\mathbf{v}_\perp+\sin\theta\,\mathbf{u}\times\mathbf{v}]. Adding the two components,
+
+[stem]
+++++
+\mathbf{v}'=\cos\theta\,\mathbf{v}+\sin\theta\,\mathbf{u}\times\mathbf{v}+(1-\cos\theta)(\mathbf{u}^{\mathsf T}\mathbf{v})\,\mathbf{u}.
+++++
+
+Using the skew-symmetric matrix stem:[[\mathbf{u}\]_\times] (so that stem:[[\mathbf{u}\]_\times\mathbf{v}=\mathbf{u}\times\mathbf{v}])
+and the identity stem:[[\mathbf{u}\]_\times^2=\mathbf{u}\mathbf{u}^{\mathsf T}-\mathbf{I}] for a unit vector, this is
+*Rodrigues' formula*
+
+[stem]
+++++
+\mathbf{R}(\mathbf{u},\theta)=\mathbf{I}+\sin\theta\,[\mathbf{u}]_\times+(1-\cos\theta)\,[\mathbf{u}]_\times^2
+=\cos\theta\,\mathbf{I}+\sin\theta\,[\mathbf{u}]_\times+(1-\cos\theta)\,\mathbf{u}\mathbf{u}^{\mathsf T}.
+++++
+
+It appears as eq. (A4.12) of xref:reference.adoc#bib-hartley-zisserman[Hartley & Zisserman] (appendix A4.3, p.585) and as
+eq. (2.34) of xref:reference.adoc#bib-szeliski[Szeliski] (&#167;2.1.4, p.38). `AxisRotation3D.asInhomogeneousMatrix`
+and `MatrixRotation3D.setAxisAndRotation` build exactly these nine entries (the second form of the formula).
+The *rotation vector* stem:[\boldsymbol{\omega}=\theta\mathbf{u}] is the minimal 3-parameter form of the same rotation.
+
+[#axis-from-matrix]
+=== Recovering axis and angle from a matrix
+
+Taking the trace and the antisymmetric part of Rodrigues' formula (the term
+stem:[\mathbf{u}\mathbf{u}^{\mathsf T}] is symmetric, so it does not contribute to the antisymmetric part):
+
+[stem]
+++++
+\operatorname{tr}\mathbf{R}=1+2\cos\theta,\qquad
+\mathbf{R}-\mathbf{R}^{\mathsf T}=2\sin\theta\,[\mathbf{u}]_\times,\qquad
+\mathbf{R}+\mathbf{R}^{\mathsf T}=2\cos\theta\,\mathbf{I}+2(1-\cos\theta)\,\mathbf{u}\mathbf{u}^{\mathsf T}.
+++++
+
+The two classes recover the axis in different ways:
+
+* `AxisRotation3D.fromInhomogeneousMatrix` computes stem:[\cos\theta] from the trace and stem:[2\sin\theta] from the
+  norm of the antisymmetric part, takes the angle with `atan2` (accurate near 0 and stem:[\pi], where `acos` is not),
+  and obtains the axis from the antisymmetric part when stem:[\cos\theta\ge 0]. When stem:[\cos\theta<0] the
+  antisymmetric part vanishes towards stem:[\pi], so the axis is taken from the symmetric part
+  stem:[\mathbf{u}\mathbf{u}^{\mathsf T}=(\mathbf{R}+\mathbf{R}^{\mathsf T}-2\cos\theta\,\mathbf{I})/(2(1-\cos\theta))]
+  using its largest diagonal entry (stem:[u_i^2]) as pivot, and the sign is fixed so that the axis agrees with the
+  antisymmetric part. The identity returns the axis stem:[(0,0,1)] with angle 0.
+* `MatrixRotation3D.rotationAxis` uses the fact that the axis is fixed by the rotation:
+  stem:[(\mathbf{R}-\mathbf{I})\mathbf{u}=\mathbf{0}], so stem:[\mathbf{u}] is the null space of
+  stem:[\mathbf{R}-\mathbf{I}], taken as the right singular vector of the smallest singular value
+  (`SingularValueDecomposer`, see the SVD convention in xref:notation.adoc[]). The sign of that vector is arbitrary, so
+  `getRotationAngle()` projects the antisymmetric part onto the axis to obtain stem:[\sin\theta] and returns
+  `atan2(sin, cos)`, which makes the angle sign consistent with whichever axis sign the SVD returned. (Earlier
+  versions of this page described a try-both-signs strategy based on `acos`; the code now uses `atan2`.)
+
+[#quaternions]
+=== Unit quaternions
+
+A quaternion is a number stem:[\mathbf{q}=a+b\,i+c\,j+d\,k] with stem:[i^2=j^2=k^2=ijk=-1]. Write it as a scalar and a
+vector part stem:[\mathbf{q}=(a,\mathbf{s})]. The Hamilton product, implemented in `Quaternion.product`, is
+
+[stem]
+++++
+(a_1,\mathbf{s}_1)(a_2,\mathbf{s}_2)=\bigl(a_1a_2-\mathbf{s}_1^{\mathsf T}\mathbf{s}_2,\;
+a_1\mathbf{s}_2+a_2\mathbf{s}_1+\mathbf{s}_1\times\mathbf{s}_2\bigr),
+++++
+
+which is associative but not commutative (the cross product changes sign when the factors are swapped). The conjugate is
+stem:[\bar{\mathbf{q}}=(a,-\mathbf{s})], and stem:[\mathbf{q}\bar{\mathbf{q}}=\|\mathbf{q}\|^2], so
+stem:[\mathbf{q}^{-1}=\bar{\mathbf{q}}/\|\mathbf{q}\|^2]; `Quaternion.inverse` divides the conjugate by the squared
+norm, hence it is correct even for non-unit quaternions, while `conjugate` does not divide.
+
+*Rotation of a vector.* Given a unit quaternion stem:[\mathbf{q}=(a,\mathbf{s})], embed a vector
+stem:[\mathbf{v}] as the pure quaternion stem:[(0,\mathbf{v})]. Expanding the two products of
+stem:[\mathbf{q}(0,\mathbf{v})\bar{\mathbf{q}}] with the formula above gives a pure quaternion whose vector part is
+
+[stem]
+++++
+\mathbf{v}'=(a^2-\|\mathbf{s}\|^2)\,\mathbf{v}+2(\mathbf{s}^{\mathsf T}\mathbf{v})\,\mathbf{s}+2a\,\mathbf{s}\times\mathbf{v}.
+++++
+
+Now choose stem:[a=\cos\tfrac{\theta}{2}] and stem:[\mathbf{s}=\sin\tfrac{\theta}{2}\,\mathbf{u}]. With
+stem:[a^2-\|\mathbf{s}\|^2=\cos\theta], stem:[2\sin^2\tfrac{\theta}{2}=1-\cos\theta] and
+stem:[2\sin\tfrac{\theta}{2}\cos\tfrac{\theta}{2}=\sin\theta], the expression becomes exactly the vector form of
+Rodrigues' formula above. Hence
+
+[stem]
+++++
+\mathbf{q}=\Bigl(\cos\tfrac{\theta}{2},\ \sin\tfrac{\theta}{2}\,\mathbf{u}\Bigr)\ \longleftrightarrow\ \mathbf{R}(\mathbf{u},\theta),
+\qquad \mathbf{R}(\mathbf{q})=\begin{bmatrix}
+a^2+b^2-c^2-d^2 & 2(bc-ad) & 2(bd+ac)\\
+2(bc+ad) & a^2-b^2+c^2-d^2 & 2(cd-ab)\\
+2(bd-ac) & 2(cd+ab) & a^2-b^2-c^2+d^2
+\end{bmatrix}
+++++
+
+(the matrix is what `Quaternion.toMatrixRotation` fills, with stem:[\mathbf{q}=(a,b,c,d)]; the same relation is
+eq. (2.40)-(2.41) of xref:reference.adoc#bib-szeliski[Szeliski] with scalar-last ordering). Three facts follow:
+
+. stem:[\mathbf{q}] and stem:[-\mathbf{q}] give the same matrix, so unit quaternions are a *double cover* of
+  stem:[SO(3)]. `Quaternion.toAxisAndRotationAngle` returns an angle in stem:[[0,2\pi\]] through
+  stem:[\theta=2\,\operatorname{atan2}(\|\mathbf{s}\|,a)].
+. Composition is the quaternion product: stem:[\mathbf{R}(\mathbf{q}_1\mathbf{q}_2)=\mathbf{R}(\mathbf{q}_1)\mathbf{R}(\mathbf{q}_2)],
+  which is why `Quaternion.combine` calls `product`. A product costs 16 multiplications against 27 for a 3&#215;3
+  matrix product, and the result stays a rotation after a renormalisation of 4 numbers instead of an
+  orthogonalisation of 9.
+. The product is bilinear, so it is a matrix-vector product in each factor. The left-multiplication matrix of
+  stem:[\mathbf{q}] (`quaternionMatrix`/`toQuaternionMatrix`, whose product reproduces the quaternion product) is the
+  Jacobian of stem:[\mathbf{q}\mathbf{p}] with respect to stem:[\mathbf{p}], and the right-multiplication matrix of
+  stem:[\mathbf{p}] is the Jacobian with respect to stem:[\mathbf{q}]; these are the two 4&#215;4 matrices returned by
+  `Quaternion.product(q1, q2, result, jacobianQ1, jacobianQ2)`.
+
+[#matrix-to-quaternion]
+=== From a matrix to a quaternion
+
+The diagonal and off-diagonal entries of stem:[\mathbf{R}(\mathbf{q})] above give four relations that can be inverted:
+
+[stem]
+++++
+1+\operatorname{tr}\mathbf{R}=4a^2,\qquad 1+R_{11}-R_{22}-R_{33}=4b^2,\qquad
+R_{32}-R_{23}=4ab,\qquad R_{12}+R_{21}=4bc,\ \dots
+++++
+
+(rows and columns numbered from 1 here). Dividing the off-diagonal relations by the largest of
+stem:[a,b,c,d] is the numerically sound way to recover the other three, because the divisor is then as far from zero as
+possible. `Quaternion.matrixRotationToQuaternion` follows this idea but with a simpler rule: if
+stem:[1+\operatorname{tr}\mathbf{R}>10^{-8}] (`TRACE_THRESHOLD`) it takes the "stem:[a] pivot", with divisor
+stem:[s=2\sqrt{1+\operatorname{tr}\mathbf{R}}]; otherwise it chooses the largest of the three diagonal entries and
+uses the corresponding stem:[b], stem:[c] or stem:[d] pivot. Earlier pages and the Javadoc attribute the method to
+xref:reference.adoc#bib-shepperd[Shepperd] and to the `R2q.m` function of
+xref:reference.adoc#bib-sola-slamtb[Solà's SLAM toolbox]; those references were not re-read for this page.
+
+NOTE: *Code behaviour to be aware of.* The textbook "largest pivot" rule would compare the four candidates
+stem:[1+\operatorname{tr}\mathbf{R}], stem:[1+2R_{11}-\operatorname{tr}\mathbf{R}], ... and use the largest. This
+implementation only abandons the trace pivot when stem:[1+\operatorname{tr}\mathbf{R}\le 10^{-8}]. For rotations by an
+angle close to stem:[\pi] (where stem:[1+\operatorname{tr}\mathbf{R}=2+2\cos\theta] is small but above the
+threshold) the divisor stem:[s] is small and the errors of the off-diagonal differences are amplified by stem:[1/s]
+(up to about stem:[5\cdot 10^3] when stem:[1+\operatorname{tr}\mathbf{R}] is just above stem:[10^{-8}]). This is the reasoning
+behind the threshold and is not a defect in typical use, but it is not the maximum-pivot rule.
+`Quaternion.matrixRotationToQuaternion` returns either sign of stem:[\mathbf{q}] (double cover).
+
+[#euler]
+=== Euler angles, roll-pitch-yaw and gimbal lock
+
+A rotation can also be written as three successive rotations about coordinate axes. The library uses two conventions,
+both verified numerically against products of the elementary rotation matrices:
+
+[cols="1,2,2",options="header"]
+|===
+|Where |Convention |Matrix
+
+|`MatrixRotation3D.setRollPitchYaw`, `getRollAngle`/`getPitchAngle`/`getYawAngle`, `Quaternion.setFromEulerAngles`/`toEulerAngles`
+|roll stem:[\phi] about x, pitch stem:[\vartheta] about y, yaw stem:[\psi] about z, composed as
+stem:[\mathbf{R}=\mathbf{R}_z(\psi)\mathbf{R}_y(\vartheta)\mathbf{R}_x(\phi)] (roll acts first)
+|stem:[\begin{bmatrix}c_\vartheta c_\psi & s_\phi s_\vartheta c_\psi-c_\phi s_\psi & c_\phi s_\vartheta c_\psi+s_\phi s_\psi\\ c_\vartheta s_\psi & s_\phi s_\vartheta s_\psi+c_\phi c_\psi & c_\phi s_\vartheta s_\psi-s_\phi c_\psi\\ -s_\vartheta & s_\phi c_\vartheta & c_\phi c_\vartheta\end{bmatrix}]
+
+|`MatrixRotation3D.setEulerAngles`, `getAlphaEulerAngle`/`getBetaEulerAngle`/`getGammaEulerAngle`
+|stem:[\mathbf{R}=\mathbf{R}_z(\gamma)\mathbf{R}_x(\beta)\mathbf{R}_y(\alpha)]
+|third row stem:[(-s_\alpha c_\beta,\ s_\beta,\ c_\alpha c_\beta)], with alpha stem:[=\operatorname{atan2}(-R_{31},R_{33})], beta stem:[=\operatorname{asin}R_{32}], gamma stem:[=\operatorname{atan2}(-R_{12},R_{22})]
+|===
+
+(stem:[c_x,s_x] abbreviate stem:[\cos x,\sin x]; the first row of the table is the "aerospace" convention of the
+reference cited in the Javadoc, James Diebel's xref:reference.adoc#bib-diebel[technical note], whose formulas were not
+re-derived from the original for this page.)
+
+*Extraction.* From the roll-pitch-yaw matrix, stem:[R_{31}=-\sin\vartheta], so the pitch is
+stem:[\vartheta=-\operatorname{asin}R_{31}\in[-\pi/2,\pi/2]] (`getPitchAngle`); then, dividing by
+stem:[\cos\vartheta], roll stem:[=\operatorname{atan2}(R_{32},R_{33})] and yaw stem:[=\operatorname{atan2}(R_{21},R_{11})].
+The pitch stem:[\pi-\vartheta] has the same sine, which yields a *second solution* (`getPitchAngle2`,
+`getRollAngle2`, `getYawAngle2`) that describes the same rotation (checked numerically).
+
+*Gimbal lock.* When stem:[\cos\vartheta=0] the four entries used for roll and yaw vanish, and only stem:[\phi\mp\psi] (the sum
+or difference of roll and yaw) is determined: a degree of freedom is lost and the decomposition is not unique.
+`MatrixRotation3D.hasGimbalLock()` detects it when `abs(abs(R31) - 1) < GIMBAL_THRESHOLD = 1e-6`. In that case both
+pitch solutions coincide, roll is obtained from the first row and yaw is returned as the arbitrary but consistent value
+`0.0`.
+
+NOTE: `Quaternion.toEulerAngles` computes roll, pitch and yaw directly from the quaternion entries (pitch
+stem:[=\operatorname{asin}(2(ac-bd))]) with no gimbal-lock branch and no clamping of the `asin` argument. At exactly
+stem:[\vartheta=\pm\pi/2] it still returns finite values, but roll and yaw are then individually meaningless; if
+rounding pushes the argument beyond stem:[\pm 1] the result would be `NaN`. Use `MatrixRotation3D` when gimbal lock matters.
+
+[#interpolation]
+== Spherical interpolation (slerp)
+
+To move smoothly from stem:[\mathbf{q}_1] to stem:[\mathbf{q}_2] one follows the shortest great-circle arc of the unit
+sphere, with constant angular speed:
+
+image::quaternion-slerp.svg[Two unit quaternions on a circle, the slerp arc between them, the lerp chord and the antipodal quaternion]
+
+Let stem:[\cos\theta_0=\mathbf{q}_1^{\mathsf T}\mathbf{q}_2] (dot product of the 4-vectors). Define
+stem:[\mathbf{e}_1=\mathbf{q}_1] and stem:[\mathbf{e}_2=(\mathbf{q}_2-\cos\theta_0\,\mathbf{q}_1)/\sin\theta_0], an orthonormal pair
+spanning the plane of the arc. Then stem:[\mathbf{q}_2=\cos\theta_0\mathbf{e}_1+\sin\theta_0\mathbf{e}_2] and
+
+[stem]
+++++
+\mathbf{q}(t)=\frac{\sin((1-t)\theta_0)}{\sin\theta_0}\,\mathbf{q}_1+\frac{\sin(t\theta_0)}{\sin\theta_0}\,\mathbf{q}_2
+=\cos(t\theta_0)\,\mathbf{e}_1+\sin(t\theta_0)\,\mathbf{e}_2 ,
+++++
+
+where the second equality uses stem:[\sin((1-t)\theta_0)=\sin\theta_0\cos t\theta_0-\cos\theta_0\sin t\theta_0].
+Hence stem:[\mathbf{q}(t)] has unit norm for every stem:[t], stem:[\mathbf{q}(0)=\mathbf{q}_1],
+stem:[\mathbf{q}(1)=\mathbf{q}_2], and the angle between stem:[\mathbf{q}(t)] and stem:[\mathbf{q}_1] is stem:[t\theta_0]
+(constant speed). This is the second of the formulas given by
+xref:reference.adoc#bib-szeliski[Szeliski] (eq. 2.45, &#167;2.1.4, p.41; he also gives an equivalent form based on the quotient
+quaternion, algorithm 2.1).
+
+`Quaternion.slerp` (static and instance forms, `slerpAndReturnNew`) implements this formula with three guards:
+
+. it normalises both inputs *in place* before use (the arguments are modified if they were not unit quaternions);
+. if stem:[|\cos\theta_0|\ge 1] (equal or opposite quaternions, i.e. the same rotation) it returns stem:[\mathbf{q}_1]
+  to avoid dividing by stem:[\sin\theta_0=0];
+. if stem:[\cos\theta_0<0] it replaces stem:[\mathbf{q}_2] by stem:[-\mathbf{q}_2], which is the same rotation, so the
+  interpolation takes the shorter arc (angle stem:[\theta_0\le\pi/2] between the 4-vectors, i.e. a rotation of at most
+  stem:[\pi]).
+
+It throws `IllegalArgumentException` when stem:[t\notin[0,1\]]. The implementation is the spherical interpolation described here (as the Javadoc of these methods states), and the
+chord (lerp) of the figure is *not* what is computed. The interpolation uses `acos` of the dot product, which is less accurate than an `atan2` form
+when the two quaternions are very close (Szeliski makes the same remark about preferring an arctangent).
+
+[#jacobians]
+== Jacobians and rotation vectors
+
+`Quaternion` and `RotationUtils` expose analytic Jacobians that estimators and filters need, following the formulas of
+Joan Solà (xref:reference.adoc#bib-sola-arxiv[_Quaternion kinematics for the error-state Kalman filter_] and the
+xref:reference.adoc#bib-sola-slamtb[SLAM toolbox] functions cited in the Javadoc; again, those documents were not
+re-read for this page, so the table below only records what the code computes):
+
+[cols="2,3",options="header"]
+|===
+|Method |Jacobian
+
+|`setFromAxisAndRotation(..., jacobianOfTheta, jacobianOfAxis)`
+|stem:[\partial\mathbf{q}/\partial\theta] (4&#215;1) and stem:[\partial\mathbf{q}/\partial\mathbf{u}] (4&#215;3)
+
+|`product(q1, q2, r, jq1, jq2)`
+|stem:[\partial(\mathbf{q}_1\mathbf{q}_2)/\partial\mathbf{q}_1] and stem:[\partial/\partial\mathbf{q}_2] (4&#215;4 each)
+
+|`normalize(jacobian)`
+|stem:[\partial(\mathbf{q}/\|\mathbf{q}\|)/\partial\mathbf{q}=(\mathbf{I}-\hat{\mathbf{q}}\hat{\mathbf{q}}^{\mathsf T})/\|\mathbf{q}\|] (4&#215;4; for instance the (1,1) entry is stem:[(b^2+c^2+d^2)/\|\mathbf{q}\|^3], as in the code)
+
+|`toMatrixRotation(m, jacobian)`
+|stem:[\partial\operatorname{vec}(\mathbf{R})/\partial\mathbf{q}] (9&#215;4)
+
+|`rotate(q, p, result, jacobianPoint, jacobianQuaternion)`
+|stem:[\partial\mathbf{v}'/\partial\mathbf{v}=\mathbf{R}(\mathbf{q})] (3&#215;3) and stem:[\partial\mathbf{v}'/\partial\mathbf{q}] (3&#215;4)
+
+|`setFromEulerAngles(..., jacobian)`, `toEulerAngles(angles, jacobian)`
+|4&#215;3 and 3&#215;4, respectively
+
+|`toAxisAndRotationAngle(axis, jacobianAngle, jacobianAxis)`, `toRotationVector`, `rotationVectorToQuaternion(..., jacobian)`
+|1&#215;4, 3&#215;4, 3&#215;4, 4&#215;3 (see the Javadoc of each method)
+|===
+
+*Rotation vectors.* `rotationVectorToQuaternion` converts stem:[\boldsymbol{\omega}=\theta\mathbf{u}] to the quaternion above. If
+stem:[\|\boldsymbol{\omega}\|\le 10^{-7}] (`AXIS_NORM_THRESHOLD`) the angle and axis are set to zero (identity quaternion).
+When a Jacobian is requested and stem:[\|\boldsymbol{\omega}\|<10^{-6}] (`LARGE_AXIS_NORM_THRESHOLD`), a first-order
+approximation stem:[\mathbf{q}\approx(1-\|\boldsymbol{\omega}\|^2/8,\ \boldsymbol{\omega}/2)] and its constant Jacobian are used to avoid the
+stem:[\sin x/x] limit; the plain conversion without Jacobian does not use that approximation.
+
+*Kinematics and covariance.* If stem:[\boldsymbol{\omega}] is the angular rate expressed in the body frame, the quaternion
+changes as stem:[\dot{\mathbf{q}}=\tfrac12\,\mathbf{q}\,(0,\boldsymbol{\omega})]. `RotationUtils.angularRatesToSkew` returns the 4&#215;4 matrix
+stem:[\boldsymbol{\Omega}(\boldsymbol{\omega})] such that stem:[\boldsymbol{\Omega}(\boldsymbol{\omega})\mathbf{q}=\mathbf{q}\,(0,\boldsymbol{\omega})]
+(checked numerically against `Quaternion.product`), and `quaternionToPiMatrix` returns the 4&#215;3 matrix stem:[\boldsymbol{\Pi}(\mathbf{q})]
+with stem:[\boldsymbol{\Omega}(\boldsymbol{\omega})\mathbf{q}=\boldsymbol{\Pi}(\mathbf{q})\boldsymbol{\omega}] (also checked), so
+stem:[\dot{\mathbf{q}}=\tfrac12\boldsymbol{\Pi}(\mathbf{q})\boldsymbol{\omega}]. `RotationUtils.quaternionToEulerGaussian` propagates a quaternion covariance
+stem:[\mathbf{Q}] to Euler angles with the first-order rule stem:[\mathbf{E}=\mathbf{J}\mathbf{Q}\mathbf{J}^{\mathsf T}], where
+stem:[\mathbf{J}] is the 3&#215;4 Jacobian of `toEulerAngles`. `RotationUtils.cameraBodyToCameraSensorRotation` is the fixed
+rotation `eulerToMatrixRotation(-pi/2, 0, -pi/2)` between a body frame and a camera sensor frame.
+
+[#numerical]
+== Numerical considerations and degenerate cases
+
+* *Gimbal lock* (see above): `MatrixRotation3D.hasGimbalLock()`, with yaw reported as `0.0`; `Quaternion.toEulerAngles` has no such
+  guard.
+* *Identity and half turns.* `AxisRotation3D.fromInhomogeneousMatrix` has explicit branches for stem:[\theta=0] (arbitrary
+  axis) and for stem:[\theta\ge\pi/2] (axis from the symmetric part). `Quaternion.toAxisAndRotationAngle` returns the
+  axis stem:[(0,0,1)] when the vector part is exactly zero.
+* *Angle from a matrix.* `MatrixRotation3D.getRotationAngle()` and `AxisRotation3D.fromInhomogeneousMatrix` use `atan2`,
+  not `acos`.
+* *Orthogonality drift.* A `MatrixRotation3D` built by repeated products slowly loses orthogonality; the library
+  never re-orthogonalises it. Quaternions are renormalised with `normalize()`, which is skipped when the instance already
+  knows it is normalised (`isNormalized()`).
+* *Axis normalisation.* `AxisRotation3D.asInhomogeneousMatrix` normalises the stored axis in place when its norm exceeds
+  `AxisRotation3D.EPS = 1e-12`. The constructors and `setAxisAndRotation` do not normalise it.
+* *`AxisRotation3D.setAxis`.* Its Javadoc says it preserves the rotation angle, but the code assigns the norm of the
+  provided vector to `theta` (a vector of norm 2 sets the angle to 2). Treat `setAxis` as "set the rotation vector" until
+  this is clarified; use `setAxisAndRotation` to set axis and angle independently.
+
+[#complexity]
+== Complexity
+
+All conversions are constant-time operations on 3&#215;3 or 4-element data. `MatrixRotation3D.rotationAxis` runs a 3&#215;3 SVD,
+which is the most expensive conversion (still constant cost, but much larger than the closed-form quaternion or axis-angle
+conversions).
+
+[#rotations-code]
+== Where it lives in code
+
+[cols="1,3",options="header"]
+|===
+|Class |Role
+
+|`Rotation2D`
+|angle, matrix forms, rotation of points and lines, composition by adding angles
+
+|`Rotation3D`
+|abstract base: conversions between representations, rotation of points and planes, `create(...)` factories, `equals` up to a threshold
+
+|`MatrixRotation3D`
+|3&#215;3 matrix, both Euler conventions, gimbal-lock detection, axis by SVD
+
+|`AxisRotation3D`
+|unit axis plus angle, Rodrigues matrix, closed-form conversion from a matrix
+
+|`Quaternion`
+|scalar-first quaternion, product, conjugate/inverse, slerp, Jacobians, rotation vectors
+
+|`RotationUtils`
+|helpers for angular rates, Pi matrices, rotation by a quaternion without building the matrix, Euler Gaussian propagation
+|===
+
+[#rotations-example]
+== Example
+
+The following code was compiled against the library classes and run to check the values in the comments.
+
+[source,java]
+----
+// 90 degrees about z as a quaternion (scalar first: a, b, c, d); 90 degrees about x as a matrix
+final var qz = new Quaternion(new double[]{0.0, 0.0, 1.0}, Math.PI / 2.0);
+final var rx = new MatrixRotation3D(new double[]{1.0, 0.0, 0.0}, Math.PI / 2.0);
+
+// combine(a, b) multiplies a * b: b acts first, then a (the argument is converted to a Quaternion)
+final var combined = qz.combineAndReturnNew(rx);
+final var p = combined.rotate(new InhomogeneousPoint3D(0.0, 1.0, 0.0));
+// (p.getInhomX(), p.getInhomY(), p.getInhomZ()) is approximately (0, 0, 1)
+
+// conversions between representations
+final var matrix = qz.toMatrixRotation();
+final var axisAngle = qz.toAxisRotation();
+// axisAngle.getRotationAngle() is approximately pi / 2
+final var back = new Quaternion(matrix); // matrix -> quaternion; a and d are approximately 0.7071
+
+// roll, pitch, yaw: R = Rz(yaw) * Ry(pitch) * Rx(roll)
+final var q = new Quaternion();
+q.setFromEulerAngles(0.1, 0.2, 0.3);
+final var angles = q.toEulerAngles(); // {0.1, 0.2, 0.3} up to rounding
+
+// spherical interpolation between the identity and qz
+final var half = Quaternion.slerpAndReturnNew(new Quaternion(), qz, 0.5);
+// half.getRotationAngle() is approximately pi / 4
+
+// rotation vector (axis * angle) to quaternion
+final var fromVector = new Quaternion();
+Quaternion.rotationVectorToQuaternion(new double[]{0.0, 0.0, Math.PI / 2.0}, fromVector);
+
+// 3x4 Jacobian of the rotated point with respect to the quaternion
+final var jacobian = new Matrix(3, 4);
+qz.rotate(new InhomogeneousPoint3D(1.0, 0.0, 0.0), new InhomogeneousPoint3D(), null, jacobian);
+
+// improper matrices pass the validity check because only abs(det) is tested
+final var reflection = new Matrix(3, 3);
+reflection.setElementAt(0, 0, -1.0);
+reflection.setElementAt(1, 1, 1.0);
+reflection.setElementAt(2, 2, 1.0);
+final var accepted = Rotation3D.isValidRotationMatrix(reflection); // true
+
+// 2D: 0 and 2*pi are the same rotation but are not equal for the default threshold
+final var same = new Rotation2D(0.0).equals(new Rotation2D(2.0 * Math.PI)); // false
+----
+
+(`Matrix` is `com.irurueta.algebra.Matrix`; the other classes are in `com.irurueta.geometry`.)
+
+[#rotations-references]
 == References
 
-Unlike the transformation classes, the rotation classes are unusually well-annotated with external references
-in their javadoc. Full citations are collected in the xref:reference.adoc#bibliography[bibliography]; in
-summary:
+Full citations are in the xref:reference.adoc#bibliography[bibliography]. The sources actually consulted for this page:
 
-* `AxisRotation3D` is explicitly based on Martin Baker's axis-angle rotation code --
+* xref:reference.adoc#bib-hartley-zisserman[Hartley & Zisserman, _Multiple View Geometry in Computer Vision_, 2nd ed.],
+  appendix A4.3 "Representations of rotation matrices" (pp.583-585): rotation vector and Rodrigues' formula
+  (A4.9, A4.12) and unit quaternions (A4.3.3, scalar-last ordering, double cover).
+* xref:reference.adoc#bib-szeliski[Szeliski, _Computer Vision: Algorithms and Applications_], &#167;2.1.4 "3D rotations"
+  (pp.37-41): the derivation of Rodrigues' formula (2.33-2.34), unit quaternions (2.39-2.42), slerp (algorithm 2.1,
+  eq. 2.44-2.45).
+* The classes themselves and their tests (`QuaternionTest`, `MatrixRotation3DTest`, `AxisRotation3DTest`, `Rotation2DTest`)
+  for every statement about library behaviour.
+
+Cited by the Javadoc of the rotation classes and kept here for completeness (not re-read for this page):
+
+* `AxisRotation3D` is based on Martin Baker's axis-angle rotation code --
   xref:reference.adoc#bib-baker-euclideanspace[euclideanspace.com].
-* The roll/pitch/yaw Euler-angle methods on `MatrixRotation3D` cite James Diebel's widely used technical note --
-  xref:reference.adoc#bib-diebel[_Representing Attitude: Euler Angles, Unit Quaternions, and Rotation
-  Vectors_].
-* `Quaternion`, `RotationUtils` and the Euler-angle conversions repeatedly cite MATLAB functions
-  (`au2q.m`, `qProd.m`, `e2R.m`, `q2au.m`, `R2q.m`, `w2omega.m`, ...) from
-  xref:reference.adoc#bib-sola-slamtb[Joan Sol&#224;'s SLAM toolbox]; the formal, citable write-up of the same
-  material is xref:reference.adoc#bib-sola-arxiv[Sol&#224;, _Quaternion kinematics for the error-state Kalman
-  filter_].
-* `Quaternion.matrixRotationToQuaternion` implements xref:reference.adoc#bib-shepperd[Shepperd's method] for
-  recovering a quaternion from a rotation matrix.
+* The roll/pitch/yaw Euler-angle methods on `MatrixRotation3D` cite James Diebel's technical note --
+  xref:reference.adoc#bib-diebel[_Representing Attitude: Euler Angles, Unit Quaternions, and Rotation Vectors_].
+* `Quaternion`, `RotationUtils` and the Euler-angle conversions cite MATLAB functions (`au2q.m`, `qProd.m`, `e2R.m`,
+  `q2au.m`, `R2q.m`, `w2omega.m`, ...) from xref:reference.adoc#bib-sola-slamtb[Joan Sol&#224;'s SLAM toolbox]; the formal write-up
+  of the same material is xref:reference.adoc#bib-sola-arxiv[Sol&#224;, _Quaternion kinematics for the error-state Kalman filter_].
+* `Quaternion.matrixRotationToQuaternion` is attributed to xref:reference.adoc#bib-shepperd[Shepperd's method].
+
+[#key-classes]
+== Key classes
+
+[cols="1,3",options="header"]
+|===
+|Class |Links
+
+|`Rotation2D`
+|https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/Rotation2D.java[Source] +
+https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/Rotation2D.html[Javadoc]
+
+|`Rotation3D`
+|https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/Rotation3D.java[Source] +
+https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/Rotation3D.html[Javadoc]
+
+|`MatrixRotation3D`
+|https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/MatrixRotation3D.java[Source] +
+https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/MatrixRotation3D.html[Javadoc]
+
+|`AxisRotation3D`
+|https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/AxisRotation3D.java[Source] +
+https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/AxisRotation3D.html[Javadoc]
+
+|`Quaternion`
+|https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/Quaternion.java[Source] +
+https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/Quaternion.html[Javadoc]
+
+|`RotationUtils`
+|https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/RotationUtils.java[Source] +
+https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/RotationUtils.html[Javadoc]
+|===
 
 == Related pages
 
-* xref:transformations.adoc[] -- Euclidean and metric transformations embed a `Rotation2D`/`Rotation3D`.
+* xref:notation.adoc[] -- symbols and the section template used on this page.
+* xref:transformations.adoc[] -- Euclidean and metric transformations embed a `Rotation2D`/`Rotation3D`; rotations of
+  points, lines, planes, conics and cameras follow the general transform rules.
 * xref:pinhole-camera.adoc[] -- camera orientation is stored as a `Rotation3D` (`MatrixRotation3D` after RQ
   decomposition of the camera matrix).

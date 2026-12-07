@@ -8,7 +8,8 @@ A **transformation** maps geometric entities (points, lines, planes, conics, qua
 entities of the same kind. `irurueta-geometry` organizes transformations into a **stratified hierarchy** of
 increasing generality -- Euclidean, metric, affine and projective -- each one a special case of the next. This
 page explains that hierarchy, what each family preserves, and how the library actually implements it in
-`com.irurueta.geometry.Transformation2D` / `Transformation3D` and their subclasses.
+`com.irurueta.geometry.Transformation2D` / `Transformation3D` and their subclasses. Symbols follow
+xref:notation.adoc[].
 
 == The hierarchy
 
@@ -106,41 +107,106 @@ RQ decomposition (`getRotation()`, `getParameters()` / `AffineParameters2D`/`3D`
 stem:[\mathbf{p}' = \mathbf{T}\,\mathbf{p}] directly, with no separate translation step.
 |===
 
+[#composition-inverse]
+== Composition and inverse
+
+In homogeneous coordinates every family of the hierarchy is a set of matrices closed under multiplication and
+inversion (a group), so composing and inverting transformations is matrix algebra. Write the Euclidean, metric,
+affine and projective matrices in block form (2D: 3&#215;3, 3D: 4&#215;4):
+
+[stem]
+++++
+\mathbf{T}_E=\begin{bmatrix}\mathbf{R}&\mathbf{t}\\\mathbf{0}^{\mathsf T}&1\end{bmatrix},\quad
+\mathbf{T}_M=\begin{bmatrix}s\mathbf{R}&\mathbf{t}\\\mathbf{0}^{\mathsf T}&1\end{bmatrix},\quad
+\mathbf{T}_A=\begin{bmatrix}\mathbf{A}&\mathbf{t}\\\mathbf{0}^{\mathsf T}&1\end{bmatrix},\quad
+\mathbf{T}_P=\mathbf{H}\ \text{(any invertible matrix, up to scale)}.
+++++
+
+*Composition.* The block product gives, for the first (stem:[\mathbf{T}_1]) and second (stem:[\mathbf{T}_2]) factors,
+
+[stem]
+++++
+\begin{bmatrix}\mathbf{A}_1&\mathbf{t}_1\\\mathbf{0}^{\mathsf T}&1\end{bmatrix}
+\begin{bmatrix}\mathbf{A}_2&\mathbf{t}_2\\\mathbf{0}^{\mathsf T}&1\end{bmatrix}=
+\begin{bmatrix}\mathbf{A}_1\mathbf{A}_2&\mathbf{A}_1\mathbf{t}_2+\mathbf{t}_1\\\mathbf{0}^{\mathsf T}&1\end{bmatrix},
+++++
+
+with stem:[\mathbf{A}_i=\mathbf{R}_i] (Euclidean) or stem:[\mathbf{A}_i=s_i\mathbf{R}_i] (metric). The last row stays
+stem:[(\mathbf{0}^{\mathsf T},1)], the linear part stays orthogonal (resp. a scaled orthogonal matrix, with scale
+stem:[s_1s_2]) when both are, so each family is closed under composition. The `combine` methods implement exactly these
+formulas (the comment in each private `combine` shows the block product), with the *argument acting first*:
+`t1.combine(t2)` stores stem:[\mathbf{T}_1\mathbf{T}_2], so a point is transformed by `t2` and then by `t1`
+(checked: `t1.combineAndReturnNew(t2).transform(p)` equals `t1.transform(t2.transform(p))`). For the projective family the
+code simply multiplies the two (normalised) matrices; `MetricTransformation3D.combine(EuclideanTransformation3D)` first
+upgrades the argument with `toMetric()`.
+
+*Inverse.* Solving stem:[\mathbf{x}'=\mathbf{A}\mathbf{x}+\mathbf{t}] for stem:[\mathbf{x}] gives
+stem:[\mathbf{x}=\mathbf{A}^{-1}\mathbf{x}'-\mathbf{A}^{-1}\mathbf{t}], i.e.
+
+[stem]
+++++
+\mathbf{T}_E^{-1}=\begin{bmatrix}\mathbf{R}^{\mathsf T}&-\mathbf{R}^{\mathsf T}\mathbf{t}\\\mathbf{0}^{\mathsf T}&1\end{bmatrix},\qquad
+\mathbf{T}_M^{-1}=\begin{bmatrix}s^{-1}\mathbf{R}^{\mathsf T}&-s^{-1}\mathbf{R}^{\mathsf T}\mathbf{t}\\\mathbf{0}^{\mathsf T}&1\end{bmatrix},\qquad
+\mathbf{T}_A^{-1}=\begin{bmatrix}\mathbf{A}^{-1}&-\mathbf{A}^{-1}\mathbf{t}\\\mathbf{0}^{\mathsf T}&1\end{bmatrix}.
+++++
+
+The code follows these formulas: the Euclidean inverse uses the inverse rotation (`Rotation.inverseRotationAndReturnNew()`),
+the metric one additionally stores the scale stem:[1/s] and scales the translation, and the affine one calls
+`Utils.inverse(A)` from `irurueta-algebra`. The Euclidean and metric inverses cannot fail (`inverse()` declares no
+exception, `scale` is assumed non-zero), whereas the affine and projective ones declare `AlgebraException` for singular
+matrices. `inverse()` works in place; `inverseAndReturnNew()` returns a `Transformation2D`/`Transformation3D`.
+
+[#transform-rules]
 == How other geometric entities transform
 
 Because points, lines/planes and conics/quadrics play different roles in projective duality, they don't all
-transform the same way. Given a transformation matrix `T` (2D: 3&#215;3, 3D: 4&#215;4) and its application to a
-point `p' = T&#183;p`, the library implements:
+transform the same way. Let stem:[\mathbf{T}] be the transformation matrix (2D: 3&#215;3, 3D: 4&#215;4) with
+stem:[\mathbf{x}'=\mathbf{T}\mathbf{x}] for homogeneous points. The rules below are derived from incidence, as in
+xref:reference.adoc#bib-hartley-zisserman[Hartley & Zisserman] &#167;2.3.1 (eq. 2.6, results 2.13 and 2.14, pp.36-37)
+and &#167;3.2 (eq. 3.6, 3.16 and 3.17, pp.68-74):
 
-[cols="1,2",options="header"]
+[cols="1,2,3",options="header"]
 |===
-|Entity |Transform rule
+|Entity |Rule |Why
 
 |Point2D / Point3D
-|stem:[\mathbf{p}' = \mathbf{T}\,\mathbf{p}] (direct forward map)
+|stem:[\mathbf{x}'=\mathbf{T}\mathbf{x}]
+|definition
 
 |Line2D / Plane
-|stem:[\mathbf{l}' = \mathbf{T}^{-\mathsf T}\,\mathbf{l}] (inverse-transpose -- lines/planes are covectors)
+|stem:[\mathbf{l}'=\mathbf{T}^{-\mathsf T}\mathbf{l}]
+|stem:[\mathbf{l}^{\mathsf T}\mathbf{x}=\mathbf{l}^{\mathsf T}\mathbf{T}^{-1}\mathbf{T}\mathbf{x}=(\mathbf{T}^{-\mathsf T}\mathbf{l})^{\mathsf T}\mathbf{x}'=0]
 
 |Conic / Quadric
-|stem:[\mathbf{C}' = \mathbf{T}^{-\mathsf T}\,\mathbf{C}\,\mathbf{T}^{-1}] (inverse-transpose on both sides)
+|stem:[\mathbf{C}'=\mathbf{T}^{-\mathsf T}\mathbf{C}\mathbf{T}^{-1}]
+|stem:[\mathbf{x}^{\mathsf T}\mathbf{C}\mathbf{x}=(\mathbf{T}^{-1}\mathbf{x}')^{\mathsf T}\mathbf{C}(\mathbf{T}^{-1}\mathbf{x}')=\mathbf{x}'^{\mathsf T}\mathbf{T}^{-\mathsf T}\mathbf{C}\mathbf{T}^{-1}\mathbf{x}'=0]
 
 |DualConic / DualQuadric
-|stem:[\mathbf{C}'^{-1} = \mathbf{T}\,\mathbf{C}^{-1}\,\mathbf{T}^{\mathsf T}] (forward on both sides -- duals transform contragradiently to their primal)
+|stem:[\mathbf{C}^{*\prime}=\mathbf{T}\mathbf{C}^*\mathbf{T}^{\mathsf T}]
+|tangent lines satisfy stem:[\mathbf{l}^{\mathsf T}\mathbf{C}^*\mathbf{l}=0]; with stem:[\mathbf{l}=\mathbf{T}^{\mathsf T}\mathbf{l}'] this is stem:[\mathbf{l}'^{\mathsf T}(\mathbf{T}\mathbf{C}^*\mathbf{T}^{\mathsf T})\mathbf{l}'=0]
 
 |PinholeCamera
-|camera matrix stem:[\mathbf{P}' = \mathbf{P}\,\mathbf{T}^{-1}]
+|stem:[\mathbf{P}'=\mathbf{P}\mathbf{T}^{-1}]
+|stem:[\mathbf{x}=\mathbf{P}\mathbf{X}=\mathbf{P}\mathbf{T}^{-1}(\mathbf{T}\mathbf{X})]: the same image of the moved point
 
 |Polygon / Triangle
-|vertices transformed individually (each vertex is just a point)
+|vertices transformed individually
+|each vertex is just a point
 
 |Line3D
-|derived by transforming the two planes that define it
+|its two planes are transformed
+|`Transformation3D.transform(Line3D, ...)` transforms `getPlane1()` and `getPlane2()` and rebuilds the line (declares `CoincidentPlanesException` when the result degenerates)
 |===
 
-The inverse-transpose rule for lines/planes/conics/quadrics is the standard projective-duality argument, and it
-appears as an inline comment repeated across every subclass's `transform(Conic, ...)` /
-`transform(Line2D, ...)` method, e.g.:
+(stem:[\mathbf{C}^*] is the inverse of stem:[\mathbf{C}] up to scale when the latter is invertible; the rule for the dual
+does not need the inverse to exist.) The inverse-transpose appears because lines, planes and conics are *covariant*
+entities: they are linear functionals on points, and a functional composed with stem:[\mathbf{T}^{-1}] is what keeps
+its value on the moved point. For a rotation stem:[\mathbf{R}^{-\mathsf T}=\mathbf{R}], so a line or plane is rotated with
+the same matrix as a point (`Rotation2D.rotate(Line2D, ...)`, `Rotation3D.rotate(Plane, ...)` multiply by
+stem:[\mathbf{R}]); for a metric transformation the rule gives stem:[(1/s)\mathbf{R}] on the normal part, i.e. the same
+rotation up to scale.
+
+The inverse-transpose rule appears as an inline comment repeated across every subclass's `transform(...)` method, e.g.:
 
 [source]
 ----
@@ -150,9 +216,33 @@ appears as an inline comment repeated across every subclass's `transform(Conic, 
 // Hence: transformedConic = T^-1' * conic * T^-1
 ----
 
-All of these transform methods normalize the input, invert `T` once, and re-normalize before multiplying --
-this is a numerical-stability pattern repeated identically across the Euclidean/Metric/Affine/Projective
-implementations of every entity above.
+The implementation normalises its operands before multiplying, to keep the entries well scaled: the entity
+being transformed (`normalize()`), the matrix (the helper `TransformationMatrixHelper` divides it by its Frobenius norm; the projective class normalises
+itself with `normalize()`) and the result, which for quadrics and dual
+quadrics is rescaled by its Frobenius norm so that it is symmetric within tolerance (`NonSymmetricMatrixException` is
+declared otherwise). Planes, quadrics and cameras invert the transformation (`inverseAndReturnNew()`), while points and
+dual quadrics do not need the inverse.
+
+[#affine-rq]
+== The affine part: rotation and parameters
+
+`AffineTransformation2D`/`3D` stores the linear part stem:[\mathbf{A}] and exposes `getRotation()`, `getParameters()` and
+`setRotation(...)`. They use the *RQ decomposition* stem:[\mathbf{A}=\mathbf{K}\mathbf{Q}], with stem:[\mathbf{K}] upper
+triangular and stem:[\mathbf{Q}] orthogonal (`com.irurueta.algebra.RQDecomposer`, computed through a QR decomposition of
+a flipped, transposed copy of the matrix; see xref:reference.adoc#bib-hartley-zisserman[Hartley & Zisserman] appendix A4.1.1, pp.579-580, for
+the Givens-rotation construction). `AffineParameters2D`/`3D` holds the entries of stem:[\mathbf{K}] (scale in x, y, z and
+the skewness terms above the diagonal), and `getRotation()` returns stem:[\mathbf{Q}]. The rebuild
+stem:[\mathbf{A}=\mathbf{K}\mathbf{Q}] was checked numerically.
+
+Two behaviours worth knowing (observed, not guaranteed by the decomposer's Javadoc, which only promises a triangular and
+an orthogonal factor):
+
+* If stem:[\det\mathbf{A}<0] (the map contains a reflection) the orthogonal factor has stem:[\det\mathbf{Q}=-1] and the
+  triangular factor still had a positive diagonal in the examples tried. H&Z's algorithm A4.1 returns a proper rotation,
+  so with this implementation the reflection ends up in stem:[\mathbf{Q}].
+* `getRotation()` wraps stem:[\mathbf{Q}] in a `MatrixRotation3D`, whose validity check accepts stem:[|\det|=1] (see
+  xref:rotations.adoc#rotation-3d-matrix[the rotation page]), so an improper stem:[\mathbf{Q}] is returned as a "rotation" and no
+  `null` is returned for it. The `null` return of `getRotation()` only happens when the matrix is rejected by that check.
 
 == Invariants: what fixes what
 
@@ -427,15 +517,60 @@ AffineTransformation3D affine = metric.toAffine();
 ProjectiveTransformation3D projective = affine.toProjective();
 ----
 
-`AffineTransformation3D.toProjective()` (`AffineTransformation3D.java:1018-1020`) builds
+`AffineTransformation3D.toProjective()` builds
 `new ProjectiveTransformation3D(a, translation)`, which is precisely the block form
 stem:[\begin{bmatrix} \mathbf{A} & \mathbf{t} \\ \mathbf{0}^{\mathsf T} & 1\end{bmatrix}] used throughout the proofs above --
 seeing that constructor call is seeing
 xref:attachment$irurueta-phd-thesis.pdf#page=36[PHD eq. 1.120] typed out in Java. Similarly,
-`MetricTransformation3D.toAffine()` (`MetricTransformation3D.java:272-274`) builds
+`MetricTransformation3D.toAffine()` builds
 `new AffineTransformation3D(scale, getRotation(), getTranslation())`, embedding stem:[\sigma \mathbf{R}] as the
 linear part -- the exact matrix that appeared as stem:[\mathbf{A}=\sigma \mathbf{R}] in the necessity proof of
 &#167;Invariants above.
+
+[#transformations-example]
+== Example: composition, inverse and transforming entities
+
+The following code was compiled against the library and run; the comments give the values obtained.
+
+[source,java]
+----
+// t1.combine(t2) stores T1 * T2: t2 is applied first, then t1
+final var t1 = new EuclideanTransformation3D(
+        new AxisRotation3D(0.0, 0.0, 1.0, Math.PI / 2.0), new double[]{1.0, 0.0, 0.0});
+final var t2 = new EuclideanTransformation3D(
+        new AxisRotation3D(1.0, 0.0, 0.0, Math.PI / 2.0), new double[]{0.0, 2.0, 0.0});
+final var t12 = t1.combineAndReturnNew(t2);
+final var p = new InhomogeneousPoint3D(1.0, 2.0, 3.0);
+final var viaCombined = t12.transformAndReturnNew(p);
+final var viaTwoSteps = t1.transformAndReturnNew(t2.transformAndReturnNew(p));
+// both are approximately (2, 1, 2)
+
+// inverse: T^-1 (T p) = p
+final var back = t1.inverseAndReturnNew().transformAndReturnNew(t1.transformAndReturnNew(p)); // approximately (1, 2, 3)
+
+// a general homography keeps incidence: planes use the inverse transpose, points use the matrix
+final var m = new Matrix(4, 4); // com.irurueta.algebra.Matrix; fill with an invertible matrix
+// ... m.setElementAt(i, j, value) ...
+final var homography = new ProjectiveTransformation3D(m);
+final var plane = new Plane(new InhomogeneousPoint3D(0.0, 0.0, 0.0), new InhomogeneousPoint3D(1.0, 0.0, 0.0),
+        new InhomogeneousPoint3D(0.0, 1.0, 1.0));
+final var onPlane = new InhomogeneousPoint3D(0.7, 1.0, 1.0);
+final var distance = homography.transformAndReturnNew(plane)
+        .signedDistance(homography.transformAndReturnNew(onPlane)); // approximately 0
+
+// a camera moves with P' = P T^-1: the moved camera projects the moved point onto the same pixel
+final var camera = new PinholeCamera(new PinholeCameraIntrinsicParameters(500.0, 500.0, 320.0, 240.0, 0.0),
+        new MatrixRotation3D(0.1, 0.2, 0.3), new InhomogeneousPoint3D(1.0, 2.0, 3.0));
+final var world = new InhomogeneousPoint3D(0.5, 0.4, 5.0);
+final var pixel = camera.project(world);
+final var movedPixel = t1.transformAndReturnNew(camera).project(t1.transformAndReturnNew(world));
+
+// RQ decomposition of the linear part of an affine transformation: A = K * Q
+final var affine = new AffineTransformation3D(a, new double[]{1.0, 2.0, 3.0}); // a: 3x3 Matrix
+final var parameters = affine.getParameters(); // K: scales and skewness
+final var rotation = affine.getRotation();     // Q
+final var rebuilt = parameters.asMatrix().multiplyAndReturnNew(rotation.asInhomogeneousMatrix()); // equals a
+----
 
 [#from-correspondences]
 == Building a metric transformation from correspondences
@@ -527,6 +662,10 @@ bibliography] for full citations):
   1.109-1.116)] for the general point/plane/(dual) quadric transform rules this page's transform-rule table
   implements.
 
+* xref:reference.adoc#bib-hartley-zisserman[Hartley & Zisserman] appendix A4.1.1 (pp.579-580) for the RQ decomposition
+  with Givens rotations, and appendix A4.3 (pp.583-585) for the rotation representations used by the Euclidean and metric
+  classes (see xref:rotations.adoc[]). The composition and inverse formulas of <<composition-inverse>> are derived here from the block form of the matrices.
+
 [#key-classes]
 == Key classes
 
@@ -587,3 +726,5 @@ https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/iruruet
   relates to camera self-calibration.
 * xref:rotations.adoc[] -- the `Rotation2D`/`Rotation3D` classes used internally by Euclidean and metric
   transformations.
+* xref:notation.adoc[] -- symbols and the section template used on this page.
+* xref:transformation-estimators.adoc[] -- how these transformations are estimated from correspondences.

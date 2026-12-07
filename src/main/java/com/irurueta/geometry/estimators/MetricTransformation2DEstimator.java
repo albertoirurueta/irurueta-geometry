@@ -34,6 +34,15 @@ import java.util.List;
  * estimation.
  * If more points are provided an LMSE (Least Mean Squared Error) solution will
  * be found.
+ * <p>
+ * This is a closed form estimation of rotation, scale and translation from point correspondences, in the
+ * spirit of the orthogonal Procrustes solution of Kabsch (1976) and Umeyama (1991). The mathematical details
+ * are explained in the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformation-estimators.html">Transformation
+ * Estimators</a> (see also the bibliography entries
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-kabsch">bib-kabsch</a>
+ * and
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-umeyama">bib-umeyama</a>).
  */
 @SuppressWarnings("DuplicatedCode")
 public class MetricTransformation2DEstimator {

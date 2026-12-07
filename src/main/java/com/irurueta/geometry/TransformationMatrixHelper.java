@@ -25,6 +25,12 @@ import com.irurueta.algebra.WrongSizeException;
  * Package-private helper containing matrix computations shared by 2D and 3D
  * transformation classes (affine, euclidean and projective), which only differ
  * in the dimension of the matrices being used.
+ * <p>
+ * The transformation of points, planes and quadrics by a homogeneous matrix H follows the rules x' = H x, pi'
+ * = H^-T pi and Q' = H^-T Q H^-1, see Hartley and Zisserman, Multiple View Geometry in Computer Vision, 2nd
+ * ed., Cambridge University Press, 2003, sections 3.2.1 and 3.2.3. The mathematical details are explained in
+ * the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html">Transformations</a>.
  */
 final class TransformationMatrixHelper {
 

@@ -23,6 +23,18 @@ import java.util.Collection;
  * Implementation of a k-D tree in an arbitrary dimension.
  * Once a K-D tree is built for a collection of points, it can later be used to efficiently do certain operations
  * such as point location, nearest points searches, etc.
+ * <p>
+ * This is a port of the k-d tree of Press et al., Numerical Recipes, 3rd ed., Cambridge University Press,
+ * 2007, section 21.2, where the data structure is attributed to Bentley, J. L. (1975), Multidimensional
+ * binary search trees used for associative searching, Communications of the ACM 18(9), pp. 509-517. Nodes are
+ * split at the median point along the current axis, and nearest neighbor searches use branch-and-bound
+ * pruning with the distance to the box of each node. The mathematical details are explained in the
+ * documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/boxes-kdtrees.html">Boxes
+ * and KD-Trees</a> (see also the bibliography entries
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-numerical-recipes">bib-numerical-recipes</a>
+ * and
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-bentley-kdtree">bib-bentley-kdtree</a>).
  *
  * @param <P> type of point.
  */

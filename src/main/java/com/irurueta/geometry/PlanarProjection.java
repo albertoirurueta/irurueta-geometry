@@ -34,6 +34,10 @@ import java.util.List;
  * The basis is built with a plain cross product, since it only requires a few arithmetic operations on 3
  * components and no matrix algebra from irurueta-algebra is needed.
  * Instances of this class are not thread-safe.
+ * <p>
+ * The mathematical details are explained in the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/triangles-polygons.html">Triangles
+ * and Polygons</a> (Newell normal and planar projection).
  */
 class PlanarProjection {
 

@@ -34,6 +34,13 @@ import java.util.Arrays;
  * This class is not intended to be used on points located at infinity or
  * at very large coordinates, since numerical instabilities may occur. For
  * those cases use a ProjectiveTransformation3D instead.
+ * <p>
+ * An affine transformation maps a point p to A * p + t, and its linear part A can be decomposed by an RQ
+ * decomposition into a triangular and an orthogonal factor (see AffineParameters3D), see Hartley and
+ * Zisserman, Multiple View Geometry in Computer Vision, 2nd ed., Cambridge University Press, 2003, sections
+ * 3.4 to 3.7 (hierarchy of 3D transformations and its invariants). The mathematical details are explained in
+ * the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html">Transformations</a>.
  */
 @SuppressWarnings("DuplicatedCode")
 public class AffineTransformation3D extends Transformation3D implements Serializable {

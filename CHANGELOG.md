@@ -91,6 +91,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   coordinate residuals (x and y), which are smooth at the solution, instead of the unsigned point distance, and uses a
   tighter fitter tolerance, so Levenberg-Marquardt no longer stops early (#75).
 
+### Documentation
+
+- Documented the algorithms in depth: derivations, equations and figures across the Antora pages, a new Notation
+  page, and literature references in the Javadoc that link to the published pages (#46).
+- The documentation site is now published under a stable `latest` path
+  (`https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/`) instead of the version number, so
+  links to its pages survive releases (#46).
+
 ## [1.6.2] - 2026-11-24
 
 ### Changed

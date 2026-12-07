@@ -30,6 +30,15 @@ import java.util.Objects;
  * m: slope of the line. Defined as m = -A/B
  * b: interception point of this line. Defined as b = -c/B
  * angle of the line with respect to the x-axis = Math.atan(slope).
+ * <p>
+ * Lines in the projective plane are handled as homogeneous 3-vectors (A, B, C) that are incident to a point x
+ * when l^T x = 0, so the line through two points and the point where two lines meet are cross products, see
+ * Hartley, R. and Zisserman, A. (2003), Multiple View Geometry in Computer Vision, 2nd ed., Cambridge
+ * University Press, chapter 2 (section 2.2.1). The mathematical derivations are explained in the
+ * documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/points-lines-planes.html">Points,
+ * Lines and Planes</a> (see also the bibliography entry
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-hartley-zisserman">bib-hartley-zisserman</a>).
  */
 public class Line2D implements Serializable {
 

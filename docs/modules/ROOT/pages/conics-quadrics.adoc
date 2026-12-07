@@ -1,6 +1,6 @@
 = Conics and Quadrics
-:description: Conic/Quadric second-degree curves and surfaces, their DualConic/DualQuadric envelopes, Circle/Ellipse/Sphere/Ellipsoid specializations, tangent lines/planes, point-to-conic and point-to-quadric distance, line-conic intersection, and the absolute conic/dual absolute quadric.
-:keywords: Conic, Quadric, closest point, point to quadric distance, line-conic intersection, DualConic, DualQuadric, Circle, Ellipse, Sphere, Ellipsoid, tangent line, absolute conic, dual absolute quadric, projective geometry
+:description: Conic/Quadric second-degree curves and surfaces, their classification, DualConic/DualQuadric envelopes, Circle/Ellipse/Sphere/Ellipsoid specializations and shape extraction, tangent and polar lines/planes, point-to-conic and point-to-quadric distance, line-conic and plane-quadric intersection and tangency, and the absolute conic/dual absolute quadric.
+:keywords: Conic, Quadric, conic classification, ellipse parameters, polar line, plane-quadric intersection, tangency, closest point, point to quadric distance, line-conic intersection, DualConic, DualQuadric, Circle, Ellipse, Sphere, Ellipsoid, tangent line, absolute conic, dual absolute quadric, projective geometry
 
 NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
 
@@ -57,6 +57,143 @@ they do not extend `Conic`. They convert via `toConic()` / `setFromConic(Conic)`
 the conic type above (`Circle` requires `CIRCLE_CONIC_TYPE`; `Ellipse` accepts `ELLIPSE_CONIC_TYPE` or
 `CIRCLE_CONIC_TYPE`, since every circle is also an ellipse).
 
+[#conic-classification]
+=== Classification: what the two determinants say
+
+image::conic-classification.svg[Classification of a conic by the determinant of its 3x3 matrix and the determinant of its 2x2 quadratic part: ellipse, parabola, hyperbola and their degenerate versions]
+
+Split the matrix of a conic as stem:[\mathbf{C}=\begin{bmatrix}\mathbf{A}&\mathbf{g}\\\mathbf{g}^{\mathsf T}&f\end{bmatrix}]
+with stem:[\mathbf{A}=\begin{bmatrix}a&b\\b&c\end{bmatrix}] and stem:[\mathbf{g}=(d,e)^{\mathsf T}], and define the two
+invariants stem:[\delta=\det\mathbf{A}=ac-b^2] and stem:[\Delta=\det\mathbf{C}]. Multiplying the equation by
+stem:[s] multiplies stem:[\delta] by stem:[s^2] and stem:[\Delta] by stem:[s^3], so the sign of stem:[\delta] is a property
+of the curve, while the sign of stem:[\Delta] is only meaningful together with the sign of stem:[a+c].
+
+*Claim.* The type of the real curve follows from stem:[\delta], stem:[\Delta] and stem:[\operatorname{tr}\mathbf{A}=a+c]
+as in the table below.
+
+*Proof.* A rotation of the plane diagonalises the quadratic part, stem:[\mathbf{A}=\operatorname{diag}(\lambda_1,\lambda_2)],
+without changing stem:[\delta] or stem:[\Delta] (both are determinants of congruences by matrices of determinant 1).
+
+* If stem:[\delta\neq 0], stem:[\mathbf{A}] is invertible and the translation to the center
+  stem:[\mathbf{x}_c=-\mathbf{A}^{-1}\mathbf{g}] removes the linear terms:
+  stem:[\lambda_1x'^2+\lambda_2y'^2+k=0] with stem:[k=f-\mathbf{g}^{\mathsf T}\mathbf{A}^{-1}\mathbf{g}]. By the Schur
+  complement stem:[\Delta=\delta\,k], that is, stem:[k=\Delta/\delta]. If stem:[\delta>0] the eigenvalues have the same
+  sign and the curve is an ellipse when stem:[k] has the opposite sign, a single point when stem:[k=0] and empty (an
+  imaginary ellipse) when stem:[k] has the same sign. If stem:[\delta<0] the eigenvalues have opposite signs and the
+  curve is a hyperbola for stem:[k\neq 0] and two intersecting lines for stem:[k=0]. The hyperbola is rectangular when
+  its asymptotes are perpendicular, which for stem:[\lambda_1=-\lambda_2] means stem:[a+c=\lambda_1+\lambda_2=0].
+* If stem:[\delta=0], stem:[\lambda_2=0] (say) and the equation is
+  stem:[\lambda_1x'^2+2g_1'x'+2g_2'y'+f=0] in the rotated frame, where stem:[\Delta=-\lambda_1g_2'^2]. For
+  stem:[\Delta\neq 0], that is stem:[g_2'\neq 0], the equation is stem:[y'=\text{quadratic in }x'], a parabola. For
+  stem:[\Delta=0], stem:[g_2'=0] and completing the square gives
+  stem:[\lambda_1(x'+g_1'/\lambda_1)^2=\text{const}]: two parallel lines, one double line or no real points depending on the
+  sign of the constant. stem:[\blacksquare]
+
+[cols="1,1,3",options="header"]
+|===
+|stem:[\delta] |stem:[\Delta] |Curve
+
+|stem:[>0] |stem:[\Delta(a+c)<0] |ellipse (circle when stem:[a=c], stem:[b=0])
+|stem:[>0] |stem:[\Delta=0] |single real point
+|stem:[>0] |stem:[\Delta(a+c)>0] |no real point (imaginary ellipse, e.g. stem:[x^2+y^2+1=0])
+|stem:[=0] |stem:[\neq 0] |parabola
+|stem:[=0] |stem:[=0] |two parallel lines, one double line or no real point
+|stem:[<0] |stem:[\neq 0] |hyperbola (rectangular when stem:[a+c=0])
+|stem:[<0] |stem:[=0] |two intersecting lines
+|===
+
+The same table, in terms of the discriminant stem:[B^2-4AC] of the polynomial form with stem:[B=2b], is the one of the
+PhD report (&#167;1.2.5, eq. 1.27 and its following list, printed p. 7 /
+xref:attachment$irurueta-phd-thesis.pdf#page=19[PDF p. 19]), which makes the same remark about degenerate conics
+(its example is stem:[x^2+y^2+10=0]); the report does not discuss stem:[\Delta].
+
+*What `getConicType()` does.* `Conic.getConicType()` evaluates only the stem:[\delta] column (it computes
+stem:[b^2-ac=-\delta]) and never stem:[\Delta]:
+
+* stem:[b^2-ac<0] gives `CIRCLE_CONIC_TYPE` when stem:[|a-c|] and stem:[|b|] are both within
+  `DEFAULT_LOCUS_THRESHOLD` (stem:[10^{-12}]) times stem:[\max(|a|,|c|)], and `ELLIPSE_CONIC_TYPE` otherwise;
+* stem:[b^2-ac=0] gives `PARABOLA_CONIC_TYPE`, and stem:[b^2-ac>0] gives `HYPERBOLA_CONIC_TYPE`, or
+  `RECTANGULAR_HYPERBOLA_CONIC_TYPE` when stem:[a+c=0];
+* the parabola and rectangular-hyperbola tests are *exact floating point comparisons*, with no tolerance: a conic computed
+  numerically (for example with five points) is practically never reported as a parabola.
+
+Consequently the type says nothing about degeneracy. Checked against the current code: stem:[x^2+y^2+1=0] (no real
+points) and stem:[x^2+y^2=0] (one point) are both reported as `CIRCLE_CONIC_TYPE`, and a conic made of two parallel
+lines fitted from five points is reported as `HYPERBOLA_CONIC_TYPE` because rounding makes stem:[b^2-ac] slightly
+positive instead of zero. When degeneracy matters, test stem:[\det\mathbf{C}], or the rank of `asMatrix()` with an
+SVD, against a tolerance: `getDualConic()` throws `DualConicNotAvailableException` only for a matrix that is singular
+in floating point, which a fitted degenerate conic usually is not.
+
+[#ellipse-parameters]
+=== From the conic matrix to the shape of an ellipse
+
+`Ellipse.setFromConic(Conic)` (also the `Ellipse(Conic)` constructor) recovers the center, the semi-axes and the
+rotation from the matrix. With the notation above, but with stem:[B=2b], stem:[D=2d], stem:[E=2e] the coefficients of
+the polynomial stem:[Ax^2+Bxy+Cy^2+Dx+Ey+F=0] (the class works with these, hence the doubling of the off-diagonal
+entries in the code), the construction is the proof of the classification in reverse:
+
+. *Center.* The gradient vanishes at the center, stem:[2Ax+By+D=0] and stem:[Bx+2Cy+E=0], which gives
+  stem:[x_c=(2CD-BE)/(B^2-4AC)] and stem:[y_c=(2AE-BD)/(B^2-4AC)], the formulas of `Ellipse.setParameters`.
+. *Reduced constant.* After translating to the center the equation is stem:[\mathbf{x}'^{\mathsf T}\mathbf{A}\mathbf{x}'+k=0],
+  with stem:[k=\Delta/\delta]. Writing the determinants with the polynomial coefficients,
+  stem:[\delta=-(B^2-4AC)/4] and stem:[\Delta=-(AE^2+CD^2-BDE+(B^2-4AC)F)/4], so
+  stem:[k=(AE^2+CD^2-BDE+(B^2-4AC)F)/(B^2-4AC)]. The code names the numerator stem:[t_1].
+. *Semi-axes.* In the principal frame the curve is stem:[\lambda_1x''^2+\lambda_2y''^2=-k], so the semi-axes are
+  stem:[\sqrt{-k/\lambda_i}], where stem:[\lambda_{1,2}=\tfrac12\bigl(A+C\mp\tau\bigr)] are the eigenvalues of
+  stem:[\mathbf{A}] and stem:[\tau=\sqrt{(A-C)^2+B^2}]. Using stem:[(A+C-\tau)(A+C+\tau)=4AC-B^2], this is the closed
+  form of the code:
+
+[stem]
+++++
+s_{\text{major}}=\frac{-\sqrt{2\,t_1\,(A+C+\tau)}}{B^2-4AC},\qquad
+s_{\text{minor}}=\frac{-\sqrt{2\,t_1\,(A+C-\tau)}}{B^2-4AC}
+++++
+
+. *Rotation.* The major axis is the eigenvector of the smallest eigenvalue stem:[\lambda_1], proportional to
+  stem:[(B,\;C-A-\tau)^{\mathsf T}] (from stem:[(A-\lambda_1)v_x+\tfrac B2 v_y=0]), so
+  stem:[\alpha=\operatorname{atan2}(C-A-\tau,\,B)], except that stem:[\alpha=0] is used when stem:[B] is zero and
+  stem:[A<C].
+
+No eigen-decomposition routine is called: the stem:[2\times 2] case is solved in closed form (the same is done by the
+closest-point code of `Conic`, <<distance-to-conic>>); the class Javadoc of `Ellipse` cites
+xref:reference.adoc#bib-wikipedia-ellipse[Wikipedia, "Ellipse"] as the source of its formulas (that page was not
+re-read for this section: the derivation above was done from scratch and checked against the code and numerically).
+Behaviors to be aware of, all checked against the current code:
+
+* `setFromConic` normalises its *argument* (`conic.normalize()` divides it by its Frobenius norm); this is harmless
+  because a conic is defined up to scale.
+* Only the type is checked (`ELLIPSE_CONIC_TYPE` or `CIRCLE_CONIC_TYPE`, otherwise `IllegalArgumentException`). The
+  determinant stem:[\Delta] is not examined, so an imaginary ellipse yields `NaN` semi-axes
+  (stem:[t_1] has the wrong sign under the square root) and a single-point conic yields zero semi-axes.
+* The axis angle is only defined modulo stem:[\pi]; a round trip `new Ellipse(ellipse.toConic())` may return an angle
+  stem:[\pi] away from the original one, with the semi-major axis vector pointing the other way.
+* *Sign dependence.* The semi-axes do not depend on the sign of the conic, but stem:[\tau] is positive whichever the
+  sign, so the angle stem:[\operatorname{atan2}(C-A-\tau,B)] does. For a conic whose quadratic part is negative definite
+  (stem:[a+c<0]), the returned rotation is 90&#176; off (it points along the *minor* axis). An SVD null vector, such
+  as the one returned by the five-point `Conic` constructor, has an arbitrary sign, so flip it so that stem:[a+c>0] before
+  calling `setFromConic` (see <<conic-from-points-example,the example below>>). This is a known code-versus-mathematics
+  disagreement in the current version; this page documents the behavior as it is.
+
+[#conic-from-points-example]
+[source,java]
+----
+// five points on an ellipse -> conic (null space of a 5x6 matrix) -> shape parameters
+final var conic = new Conic(p1, p2, p3, p4, p5);
+
+// the sign of the conic is arbitrary: make the quadratic part positive definite
+final var sign = conic.getA() + conic.getC() < 0.0 ? -1.0 : 1.0;
+final var ellipse = new Ellipse(new Conic(sign * conic.getA(), sign * conic.getB(), sign * conic.getC(),
+        sign * conic.getD(), sign * conic.getE(), sign * conic.getF()));
+
+final var center = ellipse.getCenter();
+final var semiMajor = ellipse.getSemiMajorAxis();    // 3.0 for the ellipse used in the check
+final var semiMinor = ellipse.getSemiMinorAxis();    // 1.5
+final var angle = ellipse.getRotationAngle();        // direction of the major axis, modulo pi
+
+final var tangent = conic.getTangentLineAt(p1);      // l = C m
+final var tangentsOk = conic.getDualConic().isLocus(tangent); // true: l^T C* l = 0
+----
+
 == Quadrics
 
 image::quadrics.svg[Sphere and ellipsoid as specializations of the general quadric surface]
@@ -84,9 +221,41 @@ independent parametric classes rather than `Quadric` subclasses:
   `Sphere`. Recovering an arbitrary ellipsoid's parameters from a general `Quadric` is not implemented.
 * `Ellipsoid.getSurface()` uses Knud Thomsen's well-known closed-form approximation (exponent stem:[p \approx 1.6075]), since the exact ellipsoid surface area has no elementary closed form.
 
-`Quadric.intersectWith(Plane)` computes the `Conic` obtained by slicing a quadric with a plane, by substituting
-the plane equation into the quadric equation -- the algebra is carried out step by step in inline comments in
-the source.
+`Quadric.intersectWith(Plane)` computes the `Conic` obtained by slicing a quadric with a plane; the derivation, its
+limitations and the tangency condition are in <<plane-quadric-intersection>>.
+
+[#quadric-classification]
+=== Classifying a quadric
+
+The classification of a quadric is the 3D version of <<conic-classification>>. Write
+stem:[\mathbf{Q}=\begin{bmatrix}\mathbf{A}&\mathbf{g}\\\mathbf{g}^{\mathsf T}&j\end{bmatrix}] with stem:[\mathbf{A}] the
+symmetric stem:[3\times 3] block, rotate to the principal axes of stem:[\mathbf{A}] (eigenvalues
+stem:[\lambda_1,\lambda_2,\lambda_3]) and, when stem:[\mathbf{A}] is invertible, translate to the center
+stem:[-\mathbf{A}^{-1}\mathbf{g}]. The equation becomes stem:[\sum_i\lambda_ix_i^2+k=0] with
+stem:[k=\det\mathbf{Q}/\det\mathbf{A}] (Schur complement). Dividing by stem:[-k] when stem:[k\neq 0], the number of
+positive coefficients decides the surface:
+
+[cols="2,1,3",options="header"]
+|===
+|Case |Positive coefficients |Surface
+
+|stem:[\operatorname{rank}\mathbf{A}=3], stem:[k\neq 0] |3 |ellipsoid (sphere when stem:[\lambda_1=\lambda_2=\lambda_3])
+| |2 |hyperboloid of one sheet
+| |1 |hyperboloid of two sheets
+| |0 |no real point (imaginary ellipsoid)
+|stem:[\operatorname{rank}\mathbf{A}=3], stem:[k=0] |mixed signs |cone (a single point if all stem:[\lambda_i] have the same sign)
+|stem:[\operatorname{rank}\mathbf{A}=2], linear term along the null direction of stem:[\mathbf{A}] non-zero |same signs / opposite signs |elliptic / hyperbolic paraboloid
+|stem:[\operatorname{rank}\mathbf{A}=2], that linear term zero |same signs / opposite signs |elliptic / hyperbolic cylinder (or a line, or two planes, when the remaining constant vanishes)
+|stem:[\operatorname{rank}\mathbf{A}=1] ||parabolic cylinder, or pairs of parallel planes
+|===
+
+This is the standard result obtained by the same completion of squares used for conics; the report lists the standard
+forms in its tables 1.2 and 1.3 (see above). The library does not implement a classifier (there is no `QuadricType`).
+The only classification-like code lives in two places: `Sphere.setFromQuadric` accepts a quadric only when
+stem:[a=b=c\neq 0] and stem:[d=e=f=0] hold *exactly* (floating point equality, no tolerance, so a fitted quadric will
+practically never be accepted); and the closest-point algorithm of `Quadric` computes the eigen-decomposition of
+stem:[\mathbf{A}] itself and decides between the central and the paraboloid/cylinder cases with the thresholds in
+<<distance-to-quadric>>, treating the types it supports uniformly.
 
 == Duality: DualConic and DualQuadric
 
@@ -154,7 +323,7 @@ stem:[\mathbf{l} = \mathbf{C}\,\mathbf{m}]
 pp. 10-11 / xref:attachment$irurueta-phd-thesis.pdf#page=22[PDF pp. 22-23]; the identical result appears as
 Result 2.7 in
 xref:reference.adoc#bib-hartley-zisserman[Hartley & Zisserman], chapter 2, p. 31). `Conic.getTangentLineAt`/
-`tangentLineAt` (`Conic.java:420-460`) implement precisely this product:
+`tangentLineAt` implement precisely this product:
 
 [source,java]
 ----
@@ -162,18 +331,53 @@ Line2D tangent = conic.getTangentLineAt(point); // l = C·m
 ----
 
 The same argument, one dimension up, uses three coplanar points instead of two collinear ones (PHD
-&#167;1.3.6.1 "Plane-quadric intersections", eq. 1.92-1.100, printed pp. 17-18 /
-xref:attachment$irurueta-phd-thesis.pdf#page=29[PDF pp. 29-30] -- it is
-literally the same proof technique applied to a plane cutting a quadric instead of a line cutting a conic) and
+&#167;1.3.6.1 "Plane-quadric intersections", eq. 1.93-1.101, printed pp. 17-18 /
+xref:attachment$irurueta-phd-thesis.pdf#page=29[PDF pp. 29-31] -- it is
+literally the same proof technique applied to a plane cutting a quadric instead of a line cutting a conic; the tangency
+argument is &#167;1.3.6.2, eq. 1.102-1.105, PDF p. 31) and
 gives the tangent plane at a locus point stem:[\mathbf{M}] as:
 
 stem:[\boldsymbol{\Pi} = \mathbf{Q}\,\mathbf{M}]
 
-implemented by `Quadric.getTangentPlaneAt`/`tangentPlaneAt` (`Quadric.java:516-560`):
+implemented by `Quadric.getTangentPlaneAt`/`tangentPlaneAt`:
 
 [source,java]
 ----
 Plane tangentPlane = quadric.getTangentPlaneAt(point); // Π = Q·M
+----
+
+[#polar]
+=== Polar lines and polar planes
+
+The product stem:[\mathbf{l}=\mathbf{C}\mathbf{x}] is defined for *any* point stem:[\mathbf{x}]; when stem:[\mathbf{x}] is
+on the conic it is the tangent line, otherwise it is called the *polar line* of stem:[\mathbf{x}] and stem:[\mathbf{x}]
+is the *pole* of the line. The relation explains the tangent lines drawn from an exterior point:
+
+*Claim.* The polar line stem:[\mathbf{C}\mathbf{x}] of a point stem:[\mathbf{x}] meets the conic at the points of
+contact of the two tangent lines through stem:[\mathbf{x}].
+
+*Proof.* Let stem:[\mathbf{y}] be a point of the conic. Its tangent line is stem:[\mathbf{C}\mathbf{y}], and it contains
+stem:[\mathbf{x}] if and only if stem:[\mathbf{x}^{\mathsf T}\mathbf{C}\mathbf{y}=0]. By the symmetry of stem:[\mathbf{C}],
+stem:[\mathbf{x}^{\mathsf T}\mathbf{C}\mathbf{y}=(\mathbf{C}\mathbf{x})^{\mathsf T}\mathbf{y}], so the condition says that
+stem:[\mathbf{y}] lies on the line stem:[\mathbf{C}\mathbf{x}]. stem:[\blacksquare]
+
+This is the proof of xref:reference.adoc#bib-hartley-zisserman[Hartley & Zisserman], &#167;2.8.1 "The pole-polar
+relationship" (p. 58, Fig. 2.19). The same argument one dimension up (the tangent plane at a quadric point
+stem:[\mathbf{Y}] is stem:[\mathbf{Q}\mathbf{Y}] and contains stem:[\mathbf{X}] iff
+stem:[\mathbf{X}^{\mathsf T}\mathbf{Q}\mathbf{Y}=0]) shows that the polar plane stem:[\mathbf{Q}\mathbf{X}] of an exterior
+point meets the quadric in the curve of contact of the tangent cone from stem:[\mathbf{X}]; that 3D statement is derived
+here, it was not checked in the books consulted. The library has no polar method: `getTangentLineAt` and
+`getTangentPlaneAt` require a locus point (`NotLocusException` otherwise), so a polar is computed as the
+matrix-vector product. For the unit circle and the exterior point stem:[(2,0)], the polar is stem:[x=1/2], and
+`Conic.getIntersections` returns its two contact points stem:[(1/2,\pm\sqrt3/2)] (checked in the scratch example):
+
+[source,java]
+----
+final var circle = new Conic(1.0, 0.0, 1.0, 0.0, 0.0, -1.0);              // x^2 + y^2 = 1
+final var x = Matrix.newFromArray(new double[]{2.0, 0.0, 1.0}, true);     // exterior point (2, 0)
+final var polar = circle.asMatrix().multiplyAndReturnNew(x);              // l = C x = (2, 0, -1)
+final var polarLine = new Line2D(polar.getElementAt(0, 0), polar.getElementAt(1, 0), polar.getElementAt(2, 0));
+final var contacts = circle.getIntersections(polarLine);                  // (1/2, -sqrt(3)/2) and (1/2, sqrt(3)/2)
 ----
 
 === The dual is the inverse: C&#42; = C&#8315;&#185; and Q&#42; = Q&#8315;&#185;
@@ -195,7 +399,7 @@ stem:[\mathbf{C}^{*} = \mathbf{C}^{-1}]
 printed p. 11 / xref:attachment$irurueta-phd-thesis.pdf#page=23[PDF p. 23]; the same derivation from the
 tangent-line result is given in
 xref:reference.adoc#bib-hartley-zisserman[Hartley & Zisserman], chapter 2, p. 31). `Conic.getDualConic`/
-`dualConic` (`Conic.java:236-269`) and the mirror `DualConic.getConic`/`conic` (`DualConic.java:246-277`)
+`dualConic` and the mirror `DualConic.getConic`/`conic`
 compute exactly this matrix inverse (symmetrizing the result against numerical round-off), throwing
 `DualConicNotAvailableException`/`ConicNotAvailableException` when the matrix is singular:
 
@@ -205,18 +409,32 @@ DualConic dual = conic.getDualConic(); // C* = C⁻¹
 ----
 
 The identical algebra, one dimension up, gives stem:[\mathbf{Q}^{*}=\mathbf{Q}^{-1}] for quadrics, implemented by
-`Quadric.getDualQuadric`/`dualQuadric` (`Quadric.java:262-299`) and `DualQuadric.getQuadric`/`quadric`
-(`DualQuadric.java:272-307`).
+`Quadric.getDualQuadric`/`dualQuadric` and `DualQuadric.getQuadric`/`quadric`.
+
+The previous derivation shows that tangent lines satisfy stem:[\mathbf{l}^{\mathsf T}\mathbf{C}^{*}\mathbf{l}=0]. The
+converse (for a non-singular conic or quadric, every line, respectively plane, that satisfies the dual equation is
+tangent) is the tangency criterion proved in <<plane-quadric-intersection>>, which is why
+`DualConic.isLocus(Line2D)` and `DualQuadric.isLocus(Plane)` answer "is this line (plane) tangent?".
 
 === Transforming conics, quadrics, and their duals
 
-Under a point homography stem:[\mathbf{m}'=\mathbf{H}\mathbf{m}], lines transform contragradiently, stem:[\mathbf{l}'=\mathbf{H}^{-\mathsf T}\mathbf{l}].
-Substituting stem:[\mathbf{m}=\mathbf{H}^{-1}\mathbf{m}'] into stem:[S(\mathbf{m})=0] and demanding that the transformed conic
-stem:[\mathbf{C}'] reproduce the same locus in the new coordinates forces (up to scale):
+Under a point homography stem:[\mathbf{m}'=\mathbf{H}\mathbf{m}] (stem:[\mathbf{H}] invertible), a point stem:[\mathbf{m}] is on
+the conic when stem:[\mathbf{m}^{\mathsf T}\mathbf{C}\mathbf{m}=0]. Substituting stem:[\mathbf{m}=\mathbf{H}^{-1}\mathbf{m}']:
+
+[stem]
+++++
+\mathbf{m}^{\mathsf T}\mathbf{C}\,\mathbf{m}
+=\left(\mathbf{H}^{-1}\mathbf{m}'\right)^{\mathsf T}\mathbf{C}\,\mathbf{H}^{-1}\mathbf{m}'
+=\mathbf{m}'^{\mathsf T}\left(\mathbf{H}^{-\mathsf T}\mathbf{C}\,\mathbf{H}^{-1}\right)\mathbf{m}'=0
+++++
+
+so the image points satisfy the conic equation of the matrix stem:[\mathbf{H}^{-\mathsf T}\mathbf{C}\mathbf{H}^{-1}], which is
+symmetric and defined up to scale like any conic matrix. Lines transform contragradiently, stem:[\mathbf{l}'=\mathbf{H}^{-\mathsf T}\mathbf{l}]
+(incidence stem:[\mathbf{l}^{\mathsf T}\mathbf{m}=0] must be preserved), and the transformed conic is therefore:
 
 stem:[\mathbf{C}' = \mathbf{H}^{-\mathsf T}\,\mathbf{C}\,\mathbf{H}^{-1}]
 
-and the parallel argument on lines gives the dual rule stem:[\mathbf{C}^{*\prime} = \mathbf{H}\,\mathbf{C}^{*}\,\mathbf{H}^{\mathsf T}].
+The parallel argument on lines, substituting stem:[\mathbf{l}=\mathbf{H}^{\mathsf T}\mathbf{l}'] into stem:[\mathbf{l}^{\mathsf T}\mathbf{C}^{*}\mathbf{l}=0], gives the dual rule stem:[\mathbf{C}^{*\prime} = \mathbf{H}\,\mathbf{C}^{*}\,\mathbf{H}^{\mathsf T}].
 Substituting the first rule into a plain inversion shows that transformation and duality commute:
 
 [stem]
@@ -312,6 +530,28 @@ Replacing them into the conic equation and clearing denominators gives a polynom
 \sum_{k=0}^{4} c_k\,\lambda^k = 0
 ++++
 
+Written out, clearing the denominators means multiplying the equation by
+stem:[(1+\lambda\mu_1)^2(1+\lambda\mu_2)^2]:
+
+[stem]
+++++
+\begin{aligned}
+&\mu_1(q_1-\lambda h_1)^2(1+\lambda\mu_2)^2+\mu_2(q_2-\lambda h_2)^2(1+\lambda\mu_1)^2\\
+&\quad+2h_1(q_1-\lambda h_1)(1+\lambda\mu_1)(1+\lambda\mu_2)^2+2h_2(q_2-\lambda h_2)(1+\lambda\mu_2)(1+\lambda\mu_1)^2\\
+&\quad+f\,(1+\lambda\mu_1)^2(1+\lambda\mu_2)^2=0
+\end{aligned}
+++++
+
+Every term has degree at most 4 in stem:[\lambda], which is why the degree is 4 and not more. The coefficient of
+stem:[\lambda^4] is stem:[\mu_1\mu_2\,(f\mu_1\mu_2-\mu_2h_1^2-\mu_1h_2^2)=(\mu_1\mu_2)^2\,k] with
+stem:[k=f-\mathbf{g}^{\mathsf T}\mathbf{A}^{-1}\mathbf{g}], that is stem:[\delta\,\Delta] (see <<conic-classification>>). So the
+degree really is 4 only for a non-degenerate conic that is not a parabola: for a parabola
+(stem:[\mu_2=0]) it drops, and for a degenerate conic (stem:[k=0]) it drops too, and in both cases the code works in
+a different canonical frame (the vertex of the parabola) and rejects the degenerate ones with
+`DegenerateConicException`. This is a derivation done for this page (the polynomial is built term by term in
+`Conic`, with helper functions for the products), checked against the source; the library multiplies the polynomials
+with its own small array routines instead of the `Polynomial` class of `irurueta-numerical` (which `Quadric` does use).
+
 image::conic-normals.svg[An ellipse and the four normals through a point P: the closest point, the farthest point and two saddle points]
 
 Each real root stem:[\lambda] yields one candidate point (a point of the conic whose normal passes through
@@ -337,6 +577,19 @@ Newton iterations. Special and degenerate cases:
   parallel lines), xref:reference.adoc#bib-wikipedia-conic-section[Wikipedia, "Conic section"]. They, and conics with
   no real points (imaginary ellipse), have no well defined closest point and throw the checked
   `DegenerateConicException`. Negative thresholds or a point at infinity throw `IllegalArgumentException`.
+
+.Internal tolerances of the conic closest-point code (current values of private constants)
+[cols="2,1,4",options="header"]
+|===
+|Constant |Value |Role
+
+|`POLE_THRESHOLD` |stem:[10^{-10}] |smallest absolute value of a denominator stem:[1+\lambda\mu_i] treated as non-zero
+|`HARD_CASE_THRESHOLD` |stem:[10^{-6}] |relative size below which a component of the right-hand side vanishes (hard case); deliberately loose, because the roots are then double and only accurate to about stem:[\sqrt{\varepsilon}], so the closed-form hard-case candidates are always evaluated too
+|`RESIDUAL_THRESHOLD` |stem:[10^{-6}] |maximum relative residual of the conic equation for a candidate to be accepted as a point of the conic
+|`PARABOLA_THRESHOLD` |stem:[10^{-9}] |ratio of the smallest to the largest absolute eigenvalue of stem:[\mathbf{A}] below which the conic is handled as a parabola
+|`MAX_NEWTON_STEPS` |100 |Newton polishing of the roots of the polynomial (a step is only kept if it reduces the value of the polynomial)
+|`MAX_PROJECTION_STEPS`, `MAX_PROJECTION_DISPLACEMENT` |10, stem:[10^{-3}] |Newton projection onto the conic of a candidate that fails the residual check, limited to that relative displacement
+|===
 
 The query point is never modified.
 
@@ -382,7 +635,7 @@ stem:[\nabla F = 2(\mathbf{A}\mathbf{x}+\mathbf{g})], so with a Lagrange multipl
 (\mathbf{I}+\lambda\mathbf{A})\,\mathbf{x} = \mathbf{p} - \lambda\,\mathbf{g}
 ++++
 
-The symmetric block is diagonalised with the Jacobi eigenvalue algorithm,
+The symmetric block is diagonalised with the cyclic Jacobi eigenvalue algorithm, implemented inside `Quadric` because `irurueta-algebra` 1.5.0 offers no eigen-decomposition of symmetric matrices and its SVD loses the signs of the eigenvalues (two eigenvalues of equal magnitude and opposite sign, as in stem:[x^2-y^2+z^2=1], would get mixed),
 stem:[\mathbf{A}=\mathbf{R}\,\mathrm{diag}(\mu_1,\mu_2,\mu_3)\,\mathbf{R}^{\mathsf T}]. In the rotated frame, with
 stem:[\mathbf{q}=\mathbf{R}^{\mathsf T}\mathbf{p}] and stem:[\mathbf{h}=\mathbf{R}^{\mathsf T}\mathbf{g}], the system
 decouples:
@@ -440,6 +693,30 @@ Special and degenerate cases:
   numerical failures throw the checked `DegenerateQuadricException`. Eigenvalues are only treated as zero (cylinders
   and paraboloids) when they are below stem:[10^{-13}] times the largest one, so elongated ellipsoids and
   hyperboloids with semi-axes ratios up to about stem:[10^{6}] are handled as such. Negative thresholds or a point at infinity throw `IllegalArgumentException`.
+
+The multiplier polynomial has degree 6 because every term of the quadric equation has degree at most 6 after
+multiplying by stem:[\prod_i(1+\lambda\mu_i)^2]: a term stem:[\mu_i(q_i-\lambda h_i)^2] gets degree
+stem:[2+4=6] from the two other squared factors, and the terms stem:[2h_i(q_i-\lambda h_i)(1+\lambda\mu_i)] and
+stem:[j] get degree stem:[2+4] and stem:[6] likewise. As for conics the leading coefficients are products of the
+eigenvalues, which can be tiny for elongated quadrics; hence the very small `POLYNOMIAL_TRIM_THRESHOLD`.
+
+.Internal tolerances of the quadric closest-point code (current values of private constants)
+[cols="2,1,4",options="header"]
+|===
+|Constant |Value |Role
+
+|`POLE_THRESHOLD` |stem:[10^{-10}] |smallest absolute value of a denominator stem:[1+\lambda\mu_i] treated as non-zero
+|`HARD_CASE_THRESHOLD` |stem:[10^{-9}] |size of a component of the query point along a principal axis, relative to the point in the canonical frame, below which it is a hard case
+|`RESIDUAL_THRESHOLD` |stem:[10^{-6}] |maximum relative residual of the quadric equation for a candidate to be accepted
+|`NULL_EIGENVALUE_THRESHOLD` |stem:[10^{-13}] |relative to the largest absolute eigenvalue, below which an eigenvalue is zero (paraboloids and cylinders); only slightly above the rounding error of the eigen-decomposition, so axis ratios up to about stem:[10^6] stay ellipsoids or hyperboloids
+|`MIN_DEGENERACY_THRESHOLD` |stem:[10^{-13}] |floor for the user threshold of the degeneracy tests, which are always affected by rounding
+|`REPEATED_EIGENVALUE_THRESHOLD` |stem:[10^{-12}] |relative gap below which two eigenvalues are merged (quadrics of revolution, spheres); independent of the user threshold because merging changes the quadric
+|`POLYNOMIAL_TRIM_THRESHOLD` |stem:[10^{-60}] |relative size below which leading coefficients of the polynomial are discarded as rounding artifacts
+|`IMAGINARY_ROOT_THRESHOLD` |stem:[10^{-6}] |relative imaginary part below which a complex root is taken as real
+|`POLISH_ITERATIONS`, `NEWTON_ITERATIONS` |3, 10 |Newton steps polishing roots and refining candidates on the Lagrange system
+|`TOUCHING_ROOT_THRESHOLD` |stem:[10^{-12}] |relative value of the polynomial at a critical point below which it is a multiple root (real-root isolation fallback)
+|`MAX_JACOBI_SWEEPS`, `JACOBI_THRESHOLD` |50, stem:[10^{-32}] |sweeps and relative off-diagonal size that stop the Jacobi eigenvalue iteration
+|===
 
 The query point is never modified. The results were validated against an independent bisection solver built from
 Eberly's formulas (closest points agree to stem:[3\cdot 10^{-14}]) and a randomized stress check over 60000
@@ -558,6 +835,132 @@ two intersection points, which the repository bibliography lists from Hartley & 
 property of the result. That book was not consulted directly while writing this section: only the paraphrase in
 xref:reference.adoc#bibliography[the bibliography] was.
 
+[#plane-quadric-intersection]
+=== Intersection of a plane with a quadric, and tangency
+
+image::quadric-plane-intersection.svg[A secant plane cutting a quadric in a conic, and a tangent plane touching it in a single point]
+
+*The section is a conic.* Let stem:[\boldsymbol{\Pi}] be a plane and stem:[\mathbf{M}] a stem:[4\times 3] matrix whose
+columns are three independent points of the plane, so that stem:[\boldsymbol{\Pi}^{\mathsf T}\mathbf{M}=\mathbf{0}].
+Every point of the plane is stem:[\mathbf{X}=\mathbf{M}\mathbf{u}] for a unique stem:[\mathbf{u}\in\mathbb{R}^3] (a
+homogeneous coordinate vector in the plane), and the quadric equation becomes
+
+[stem]
+++++
+\mathbf{X}^{\mathsf T}\mathbf{Q}\,\mathbf{X}=\mathbf{u}^{\mathsf T}\bigl(\mathbf{M}^{\mathsf T}\mathbf{Q}\,\mathbf{M}\bigr)\mathbf{u}=0,
+\qquad \mathbf{C}_{\Pi}=\mathbf{M}^{\mathsf T}\mathbf{Q}\,\mathbf{M}
+++++
+
+a quadratic form in stem:[\mathbf{u}] with a symmetric stem:[3\times 3] matrix: a conic. The report proves the same
+fact by expanding stem:[S(\mathbf{M}+\lambda\mathbf{M}'+\mu\mathbf{M}'')] for three points of the plane
+(xref:reference.adoc#bib-phd-report[PHD], &#167;1.3.6.1, eq. 1.93-1.101, PDF pp. 29-31); the expansion is exactly the
+entries of stem:[\mathbf{M}^{\mathsf T}\mathbf{Q}\mathbf{M}] (stem:[S(\mathbf{M})], stem:[S(\mathbf{M},\mathbf{M}')], ...).
+
+*Tangency criterion.* Take stem:[\mathbf{Q}] non-singular and complete stem:[\mathbf{M}] to an invertible matrix
+stem:[\mathbf{T}=[\mathbf{M}\mid\mathbf{v}\]] with stem:[\boldsymbol{\Pi}^{\mathsf T}\mathbf{v}=1] (possible because
+stem:[\boldsymbol{\Pi}\neq\mathbf{0}]). Then stem:[\boldsymbol{\Pi}^{\mathsf T}\mathbf{T}=\mathbf{e}_4^{\mathsf T}], so
+
+[stem]
+++++
+\boldsymbol{\Pi}^{\mathsf T}\mathbf{Q}^{-1}\boldsymbol{\Pi}
+=\mathbf{e}_4^{\mathsf T}\bigl(\mathbf{T}^{\mathsf T}\mathbf{Q}\,\mathbf{T}\bigr)^{-1}\mathbf{e}_4
+=\frac{\det\bigl(\mathbf{M}^{\mathsf T}\mathbf{Q}\,\mathbf{M}\bigr)}{\det\bigl(\mathbf{T}^{\mathsf T}\mathbf{Q}\,\mathbf{T}\bigr)}
+=\frac{\det\mathbf{C}_{\Pi}}{(\det\mathbf{T})^2\det\mathbf{Q}}
+++++
+
+because the last diagonal entry of the inverse of a matrix is the cofactor of that entry (the determinant of its
+leading stem:[3\times 3] block, here stem:[\mathbf{M}^{\mathsf T}\mathbf{Q}\mathbf{M}]) divided by the determinant.
+Therefore stem:[\boldsymbol{\Pi}^{\mathsf T}\mathbf{Q}^{*}\boldsymbol{\Pi}=0] if and only if the section is a *degenerate*
+conic, which is what tangency means (the plane touches the quadric at a point, or, at a hyperbolic point, cuts it in two
+lines). The same proof with stem:[2\times 2] and stem:[3\times 3] matrices proves the line-conic criterion: a line is
+tangent to the conic stem:[\mathbf{C}] if and only if stem:[\mathbf{l}^{\mathsf T}\mathbf{C}^{*}\mathbf{l}=0], the
+vanishing of the discriminant of <<line-conic-intersection>>. This is the converse promised in the dual section, and it
+is what `DualConic.isLocus(Line2D)` and `DualQuadric.isLocus(Plane)` evaluate. The proof is derived for this page; the
+report derives the necessity (tangent planes satisfy the dual equation, &#167;1.3.6.2-1.3.6.3).
+
+*What `Quadric.intersectWith` computes.* The method isolates stem:[z] in the plane equation,
+stem:[z=-(\Pi_1x+\Pi_2y+\Pi_4w)/\Pi_3], and substitutes it in the quadric equation. That is the matrix
+stem:[\mathbf{C}_{\Pi}=\mathbf{M}^{\mathsf T}\mathbf{Q}\mathbf{M}] with
+
+[stem]
+++++
+\mathbf{M}=\begin{bmatrix}1&0&0\\0&1&0\\-\Pi_1/\Pi_3&-\Pi_2/\Pi_3&-\Pi_4/\Pi_3\\0&0&1\end{bmatrix},
+\qquad \mathbf{u}=(x,y,w)^{\mathsf T}
+++++
+
+so that, for instance, stem:[a_C=a_Q-2\Pi_1f_Q/\Pi_3+c_Q\Pi_1^2/\Pi_3^2] (the six coefficients are spelled out in
+the inline comments of the source). Three consequences, all checked numerically against the current code:
+
+* *The result is the projection of the section onto the xy plane*, not the section in the metric of the plane: its
+  points stem:[(x,y,w)] are those of the section with the stem:[z] coordinate dropped. For the unit sphere and the plane
+  stem:[x+y+z=1/2], the section is a circle of radius stem:[0.9574] but the returned conic is an ellipse with
+  semi-axes stem:[0.9574] and stem:[0.5528=0.9574/\sqrt3], centered at stem:[(1/6,1/6)]. The Javadoc remark that the
+  result is "expressed on original quadric coordinates" should be read in this sense. Use it to obtain the *type* of
+  the section or its points (adding stem:[z] back with the formula above), not its radii.
+* *Planes with stem:[\Pi_3=0] are not supported*: the division produces `NaN` coefficients (the plane
+  stem:[x=1/2] cut with the unit sphere gives an all-`NaN` conic) and no exception. The cure is to permute the
+  coordinate axes, or to build stem:[\mathbf{M}] as below. This is a known limitation of the current
+  version.
+* Tangency shows up as a singular result, but only up to rounding: for the plane stem:[z=1] the matrix is exactly
+  singular and `getDualConic()` throws `DualConicNotAvailableException`, while for the oblique tangent plane
+  stem:[x+y+z=\sqrt3] it is singular only to rounding and the dual is returned. Compare the determinant (or the
+  smallest singular value) with a tolerance instead of relying on the exception.
+
+To obtain the section in metric coordinates of the plane, and for any plane, build stem:[\mathbf{M}] from an orthonormal
+frame stem:[(\mathbf{o};\mathbf{t}_1,\mathbf{t}_2)] of the plane, with columns stem:[(\mathbf{t}_1;0)],
+stem:[(\mathbf{t}_2;0)] and stem:[(\mathbf{o};1)]. Then stem:[\mathbf{u}=(s,t,1)] are Cartesian coordinates in the
+plane and a circle stays a circle:
+
+[source,java]
+----
+static Conic sectionInPlaneCoordinates(final Quadric quadric, final Plane plane) throws Exception {
+    final var n = new double[]{plane.getA(), plane.getB(), plane.getC()};
+    final var norm = Math.sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+    for (var i = 0; i < 3; i++) {
+        n[i] /= norm;
+    }
+    final var d = plane.getD() / norm;                        // plane: n.x + d = 0
+    final var o = new double[]{-d * n[0], -d * n[1], -d * n[2]}; // closest point of the plane to the origin
+
+    var k = 0;                                                // axis least aligned with n
+    for (var i = 1; i < 3; i++) {
+        if (Math.abs(n[i]) < Math.abs(n[k])) {
+            k = i;
+        }
+    }
+    final var e = new double[3];
+    e[k] = 1.0;
+    final var t1 = normalize(cross(n, e));                    // helpers: cross product and normalisation
+    final var t2 = cross(n, t1);
+
+    final var m = new Matrix(4, 3);                           // columns (t1; 0), (t2; 0), (o; 1)
+    for (var i = 0; i < 3; i++) {
+        m.setElementAt(i, 0, t1[i]);
+        m.setElementAt(i, 1, t2[i]);
+        m.setElementAt(i, 2, o[i]);
+    }
+    m.setElementAt(3, 2, 1.0);
+
+    final var c = m.transposeAndReturnNew().multiplyAndReturnNew(quadric.asMatrix()).multiplyAndReturnNew(m);
+    return new Conic(c);                                      // M^T Q M
+}
+----
+
+For the unit sphere, this function returns a conic equivalent to stem:[s^2+t^2=0.75] for the plane stem:[z=1/2] and for
+stem:[x=1/2] (the second one `intersectWith` cannot handle), and to a circle of radius stem:[0.9574] for
+stem:[x+y+z=1/2]. A tangent plane (stem:[z=1]) gives a singular matrix.
+
+[source,java]
+----
+final var sphere = new Quadric(1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0);   // x^2 + y^2 + z^2 = 1
+final var plane = new Plane(0.0, 0.0, 1.0, -0.5);                                    // z = 1/2
+final var section = sphere.intersectWith(plane);                                     // circle of radius 0.866
+
+final var dualQuadric = sphere.getDualQuadric();
+final var secant = dualQuadric.isLocus(plane);                                       // false
+final var tangent = dualQuadric.isLocus(new Plane(0.0, 0.0, 1.0, -1.0));             // true: z = 1 touches the sphere
+----
+
 [#references]
 == References
 
@@ -594,6 +997,14 @@ Full citations are in the xref:reference.adoc#bibliography[bibliography]; in det
   of Line2D with Conic results in two points". See
   xref:reference.adoc#bib-phd-report[Irurueta's PhD thesis] for the full citation.
 * `Ellipse.java` cites its formulas directly from xref:reference.adoc#bib-wikipedia-ellipse[Wikipedia -- Ellipse].
+* The classification of conics (<<conic-classification>>) and of quadrics (<<quadric-classification>>), the extraction
+  of the ellipse parameters (<<ellipse-parameters>>), the tangency criterion and the plane-quadric section
+  (<<plane-quadric-intersection>>) are derived in this page from first principles and checked against the code and
+  numerically (the scratch programs compile against `target/classes`); the sources consulted are the report
+  (&#167;1.2.5, &#167;1.3.6.1-1.3.6.3, printed pp. 6-8 and 17-19) and, for the pole-polar relationship (<<polar>>),
+  xref:reference.adoc#bib-hartley-zisserman[Hartley & Zisserman], &#167;2.8.1 (p. 58). The sections of the books
+  listed in the bibliography for conics and quadrics that were not opened (quadric polarity, classification tables of
+  the book) are not cited.
 * The xref:reference.adoc#bib-thomsen-ellipsoid[Thomsen ellipsoid-surface-area approximation] used by
   `Ellipsoid.getSurface()` is not cited in the source either.
 * Apart from the sources above for the closest point methods, no other book, author, or paper is cited directly in
@@ -634,10 +1045,21 @@ https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/iruruet
 |`Plane`
 |https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/Plane.java[Source] +
 https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/Plane.html[Javadoc]
+
+|`Ellipse`
+|https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/Ellipse.java[Source] +
+https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/Ellipse.html[Javadoc]
+
+|`DualQuadric`
+|https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/DualQuadric.java[Source] +
+https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/DualQuadric.html[Javadoc]
 |===
 
 == Related pages
 
 * xref:points-lines-planes.adoc[] -- points, lines and planes are the primitives conics/quadrics are built from.
 * xref:transformations.adoc[] -- how conics/quadrics transform under Euclidean/metric/affine/projective maps.
+* xref:conic-quadric-estimators.adoc[] -- fitting a circle, sphere, conic or quadric to points, lines or planes (the
+  design matrix and its null space).
+* xref:notation.adoc[] -- symbols and conventions used in the derivations.
 * xref:pinhole-camera.adoc[] -- the absolute conic and camera self-calibration.

@@ -21,6 +21,13 @@ import java.util.List;
 
 /**
  * This class defines a triangle in the 3D space.
+ * <p>
+ * The mathematical details (area, circumcircle and incircle) are explained in the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/triangles-polygons.html">Triangles
+ * and Polygons</a> (see also the bibliography entries
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-wikipedia-circumcircle">bib-wikipedia-circumcircle</a>
+ * and
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-wikipedia-incircle">bib-wikipedia-incircle</a>).
  */
 @SuppressWarnings("DuplicatedCode")
 public class Triangle3D implements Serializable {
