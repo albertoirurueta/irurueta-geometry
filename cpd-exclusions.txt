@@ -33,6 +33,7 @@ com.irurueta.geometry.Circle,com.irurueta.geometry.Ellipse
 com.irurueta.geometry.Conic,com.irurueta.geometry.DualConic
 com.irurueta.geometry.Conic,com.irurueta.geometry.DualConic,com.irurueta.geometry.Ellipse
 com.irurueta.geometry.Conic,com.irurueta.geometry.Ellipse
+com.irurueta.geometry.DelaunayEngine,com.irurueta.geometry.DelaunayEngine3D
 com.irurueta.geometry.DualConic,com.irurueta.geometry.Ellipse
 com.irurueta.geometry.DualQuadric,com.irurueta.geometry.Quadric
 com.irurueta.geometry.Ellipse
@@ -492,3 +493,6 @@ com.irurueta.geometry.estimators.PROSACLineCorrespondenceMetricTransformation2DR
 com.irurueta.geometry.estimators.PROSACMetricTransformation2DRobustEstimator,com.irurueta.geometry.estimators.RANSACLineCorrespondenceMetricTransformation2DRobustEstimator
 com.irurueta.geometry.estimators.RANSACLineCorrespondenceAffineTransformation2DRobustEstimator,com.irurueta.geometry.estimators.RANSACLineCorrespondenceMetricTransformation2DRobustEstimator,com.irurueta.geometry.estimators.RANSACLineCorrespondenceProjectiveTransformation2DRobustEstimator
 com.irurueta.geometry.estimators.RANSACLineCorrespondenceMetricTransformation2DRobustEstimator,com.irurueta.geometry.estimators.RANSACMetricTransformation2DRobustEstimator
+com.irurueta.geometry.Quadric,com.irurueta.geometry.VoronoiDiagram3D
+com.irurueta.geometry.VoronoiCell2D,com.irurueta.geometry.VoronoiCell3D
+com.irurueta.geometry.VoronoiDiagram2D,com.irurueta.geometry.VoronoiDiagram3D

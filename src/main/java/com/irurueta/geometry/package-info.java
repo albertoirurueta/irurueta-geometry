@@ -18,5 +18,9 @@
  * This package contains classes to work with basic geometric entities such as
  * 2D or 3D points, lines, planes, 2D or 3D triangles or polygons, circles,
  * spheres, rotations, transformations etc.
+ * <p>
+ * It also contains triangulators of point sets and polygons (including Delaunay triangulations of 2D and 3D point
+ * sets, used to build Voronoi diagrams) and the exceptions raised when they cannot be computed.
+ * </p>
  */
 package com.irurueta.geometry;

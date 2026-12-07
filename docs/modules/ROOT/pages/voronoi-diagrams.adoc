@@ -1,0 +1,593 @@
+= Voronoi Diagrams
+:description: VoronoiDiagram2D/VoronoiDiagram3D explained mathematically: Voronoi cells as intersections of bisector half-spaces, duality with the Delaunay triangulation and tetrahedralization, circumcentres as Voronoi vertices, circumnavigation of a site, rays and Box2D/Box3D clipping for unbounded cells, Bowyer-Watson tetrahedralization with the orient3D and in-sphere determinants, the coplanar fallback, tolerances and worked Java examples.
+:keywords: Voronoi diagram, Voronoi cell, Delaunay duality, VoronoiDiagram2D, VoronoiDiagram3D, DelaunayTetrahedralizer3D, bisector, circumcentre, Bowyer-Watson, in-sphere predicate, orientation predicate, unbounded cell, clipping, nearest site, computational geometry
+
+NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
+
+The Voronoi diagram of a set of points (the *sites*) partitions the space into one *cell* per site: the points that are
+closer to that site than to any other. `VoronoiDiagram2D` (with `VoronoiCell2D` and `VoronoiEdge2D`) and
+`VoronoiDiagram3D` (with `VoronoiCell3D` and `VoronoiFace3D`) build it, and `DelaunayTetrahedralizer3D` provides the 3D
+Delaunay tetrahedralization the 3D diagram is derived from. All of them live in the flat `com.irurueta.geometry`
+package. Symbols follow xref:notation.adoc[]; points are used in inhomogeneous (Cartesian) coordinates, as the classes
+do internally (`getInhomX()`, `getInhomY()`, `getInhomZ()`).
+
+The 2D diagram ports the `Voronoi` structure of Numerical Recipes, 3rd ed., section 21.7.2 (see
+xref:reference.adoc#bib-nr-voronoi[Numerical Recipes]) on top of the existing Delaunay triangulation of
+xref:triangles-polygons.adoc#delaunay[Triangles and Polygons]. Numerical Recipes has no 3D code, so the 3D diagram and
+its Bowyer-Watson tetrahedralization are new designs that generalize the 2D ones; the differences are listed in
+<<nr-differences>> and <<voronoi-3d>>.
+
+image::voronoi-2d.svg[Voronoi diagram of nine sites with its cells clipped to a box showing vertices and edges]
+
+[#definition]
+== Definition: an intersection of half-spaces
+
+Let stem:[\mathbf{p}_1,\dots,\mathbf{p}_n] be distinct sites in stem:[\mathbb{R}^d] (stem:[d=2] or stem:[3]). The
+Voronoi cell of stem:[\mathbf{p}] is
+
+[stem]
+++++
+V(\mathbf{p})=\bigcap_{\mathbf{q}\ne\mathbf{p}}\{\mathbf{x}:\lVert \mathbf{x}-\mathbf{p}\rVert\le\lVert \mathbf{x}-\mathbf{q}\rVert\}
+++++
+
+(the library treats cells as closed sets: points on a boundary belong to both cells; de Berg et al. use open
+half-planes). Each set in the intersection is a half-space bounded by the *bisector* of stem:[\mathbf{p}] and
+stem:[\mathbf{q}], the locus of points equidistant from both. Squaring both distances and cancelling the common
+stem:[\lVert\mathbf{x}\rVert^2] gives
+
+[stem]
+++++
+\lVert \mathbf{x}-\mathbf{p}\rVert^2\le\lVert \mathbf{x}-\mathbf{q}\rVert^2
+\iff 2(\mathbf{q}-\mathbf{p})^{\mathsf T}\mathbf{x}\le\lVert\mathbf{q}\rVert^2-\lVert\mathbf{p}\rVert^2
+\iff (\mathbf{q}-\mathbf{p})^{\mathsf T}\left(\mathbf{x}-\tfrac{\mathbf{p}+\mathbf{q}}{2}\right)\le 0
+++++
+
+which is the half-space of the points on the side of stem:[\mathbf{p}] of the hyperplane through the midpoint
+stem:[(\mathbf{p}+\mathbf{q})/2] with normal stem:[\mathbf{q}-\mathbf{p}]. Therefore every cell is an intersection of
+at most stem:[n-1] half-spaces: a (possibly unbounded) convex polygon in 2D or convex polyhedron in 3D (de Berg et al.,
+Observation 7.1, p. 149, for the plane). `VoronoiCell2D.isInside` and `VoronoiCell3D.isInside` use exactly this
+definition: a point belongs to the cell if its signed distance to the bisector of every *neighbour* is not below
+`-threshold`, with
+
+[stem]
+++++
+\operatorname{dist}(\mathbf{x},\text{bisector})=\dfrac{\lVert\mathbf{m}\rVert^2-2\,(\mathbf{x}-\mathbf{p})^{\mathsf T}\mathbf{m}}{2\lVert\mathbf{m}\rVert},\qquad \mathbf{m}=\mathbf{q}-\mathbf{p}
+++++
+
+positive on the side of the site. Only the neighbours (the sites that contribute a boundary, see <<duality>>) need to be
+tested, not all stem:[n-1] sites.
+
+[#duality]
+== Duality with the Delaunay triangulation
+
+Computing the intersection of stem:[n-1] half-planes for each of the stem:[n] sites would be wasteful. The key fact is
+that the Voronoi diagram and the Delaunay triangulation of the same sites are *dual*: knowing one gives the other. For
+the plane, Numerical Recipes (p. 1143) lists:
+
+* every edge of the boundary of the cell of stem:[\mathbf{p}] lies on the bisector of a Delaunay edge that connects to
+  stem:[\mathbf{p}];
+* every Delaunay edge corresponds to exactly one Voronoi edge, and vice versa;
+* the Voronoi vertices are exactly the circumcentres of the Delaunay triangles.
+
+Its argument (Figures 21.7.2 and 21.7.3, pp. 1143-1144) is worth restating. Around a site stem:[O], let the Delaunay
+edges stem:[OA], stem:[OB], stem:[OC] be consecutive and let stem:[X] be the circumcentre of stem:[AOC] (the meeting
+point of the bisectors of stem:[OA] and stem:[OC]). The triangulation is Delaunay, so stem:[B] lies inside the
+circumcircle of stem:[AOC]; the bisector of stem:[OB] therefore "cuts off the corner" at stem:[X] and contributes an
+edge. Conversely, any other site stem:[P] lies outside the circumcircle of the Delaunay triangle stem:[OAB], so its
+bisector cannot cut that corner: no site other than the Delaunay neighbours contributes an edge. De Berg et al. reach
+the same description through the largest empty circle: a point is a Voronoi vertex if and only if the largest empty
+circle centred at it has three or more sites on its boundary (Theorem 7.4, p. 150). In 3D the argument is the same with
+circles replaced by spheres (this generalization is not in a consulted source): a Voronoi vertex is equidistant from
+four sites with an empty sphere, that is, the circumcentre of a Delaunay tetrahedron.
+
+[cols="1,1,1",options="header"]
+|===
+|Delaunay (dual) |Voronoi in 2D |Voronoi in 3D
+
+|site
+|cell (`VoronoiCell2D`)
+|cell (`VoronoiCell3D`)
+
+|triangle (2D) / tetrahedron (3D)
+|vertex: circumcentre
+|vertex: circumcentre
+
+|edge
+|edge (`VoronoiEdge2D`), on its bisector
+|face (`VoronoiFace3D`), on its bisector plane
+
+|triangle (face of a tetrahedron)
+|-
+|edge (not stored as an object)
+|===
+
+image::voronoi-delaunay-duality.svg[Delaunay triangulation of nine sites drawn over their Voronoi diagram plus an empty circumcircle whose centre is a Voronoi vertex]
+
+[#counts]
+=== Counting vertices, edges and cells in 2D
+
+With stem:[N] sites of which stem:[n] lie on the convex hull, the Delaunay triangulation has stem:[T=2N-n-2] triangles and
+stem:[L=3N-n-3] edges (Numerical Recipes, eq. 21.6.1, p. 1132; the proof by counting angles and half-lines is given
+there). By duality the Voronoi diagram has stem:[T] vertices, stem:[L] edges and stem:[N] cells, of which exactly
+the stem:[n] hull cells are unbounded; the average number of edges of a cell does not exceed six (Numerical Recipes,
+p. 1145; de Berg et al., Theorem 7.3, p. 150, give the related bounds stem:[2n-5] vertices and stem:[3n-6] edges, where
+their edge count includes the unbounded ones). These counts hold in general position. When several sites are cocircular
+the circumcentres of several triangles coincide, so the library reports fewer vertices and edges (see <<degenerate>>).
+For example, the nine sites of a stem:[3\times 3] grid give stem:[T=2\cdot 9-8-2=8] triangles but only 4 Voronoi
+vertices (the centres of the four unit squares) and 12 edges instead of stem:[L=16]; the five sites of the first
+<<examples,example below>> (a square and its centre) are not degenerate and give stem:[T=4] vertices and stem:[L=8]
+edges.
+
+[#algorithm-2d]
+== The 2D algorithm: circumnavigating each site
+
+`VoronoiDiagram2D` follows the construction of Numerical Recipes (pp. 1145-1146): triangulate the sites; for each site
+find one triangle that has it as a vertex; then walk around the site counterclockwise from triangle to triangle, looking
+up the neighbouring triangle through the common edge in a table of directed edges. Each triangle's circumcentre is a
+Voronoi vertex, and consecutive circumcentres around the site are the end points of a Voronoi edge of its cell. The walk
+closes when it returns to the first triangle, so the vertices of the cell come out in counterclockwise order.
+
+[mermaid]
+....
+flowchart TD
+    A["sites: validate, merge duplicates"] --> B{"at least 3 distinct sites and not colinear?"}
+    B -->|no| L["colinear or 2 sites: bisector lines, no vertices"]
+    B -->|yes| C["repaired Delaunay triangulation: DelaunayTriangulator2D"]
+    C --> D["circumcentre of each triangle = Voronoi vertex"]
+    D --> E["merge vertices closer than tolerance, drop zero-length edges"]
+    E --> F["directed-edge map of the final triangles"]
+    F --> G["for each site: circumnavigate its triangles counterclockwise"]
+    G --> H{"hull edge reached while walking?"}
+    H -->|no| I["bounded cell: closed cycle of vertices"]
+    H -->|yes| J["unbounded cell: open chain closed by two rays"]
+    I --> K["VoronoiCell2D + VoronoiEdge2D (each edge stored once)"]
+    J --> K
+    L --> K
+....
+
+The circumcentre of a triangle is computed with the `Triangle2D`/`Circle` code of
+xref:triangles-polygons.adoc#triangle-circles[Triangles and Polygons].
+
+[#nr-differences]
+=== Differences from Numerical Recipes
+
+[cols="1,2,2",options="header"]
+|===
+|Aspect |Numerical Recipes (`voronoi.h`) |This library
+
+|Input triangulation
+|The raw output of the `Delaunay` structure, which the book warns can be "not quite" Delaunay along the hull because the
+super-triangle is at a finite distance (p. 1135).
+|The *repaired* triangulation of `DelaunayTriangulator2D` (hull pockets filled, final flip pass), built through a
+package-private method that exposes the repaired triangles and the duplicate mapping. The diagram is never built from
+the raw engine output.
+
+|Edge storage
+|Each edge is stored twice, once for each of the two sites it surrounds (`Voredge` with `nearpt`).
+|Each edge is stored *once* (`VoronoiEdge2D`) with its left and right sites and shared by the two cells.
+
+|Unbounded cells
+|Closed by segments at a distance of order `bigscale` times the size of the bounding box (stored once, since there is
+no site on their other side; book, p. 1146).
+|Explicit *rays* that extend from their vertex along the outward normal of the dual hull edge (the stored direction is the direction of travel, see <<unbounded>>), plus clipping with a `Box2D` on request.
+No arbitrary closing distance exists.
+
+|Cyclic order around a site
+|A hash of directed edges (`linehash`) retained from the Delaunay construction.
+|A map of the directed edges of the *final* (repaired) triangle list, rebuilt for the diagram.
+
+|Cocircular sites
+|Not discussed: coincident circumcentres give zero-length segments.
+|Vertices closer than a relative tolerance are merged and zero-length edges dropped (<<degenerate>>).
+
+|Colinear sites, 2 sites
+|Not handled (the triangulation does not exist).
+|Explicit: parallel bisector lines, no vertices. De Berg et al. state that colinear sites give stem:[n-1] parallel lines
+(Theorem 7.2, p. 149).
+
+|Duplicated sites
+|Not discussed.
+|Allowed: all duplicates share the cell of the first occurrence.
+|===
+
+[#unbounded]
+== Unbounded cells, rays and clipping
+
+The cell of a site on the boundary of the convex hull (including sites colinear with hull vertices) is unbounded: it
+extends to infinity because the bisector of two consecutive hull sites is the carrier of an edge with no vertex at its
+other end. Such an edge is a ray, `VoronoiEdge2D.isRay()`, and an edge between two vertices is a segment,
+`isBounded()`. Edges are oriented so that, travelling from the start to the end (or along the direction), the left site
+is at the left. Consequently a ray either *leaves* its anchor vertex along `getDirectionX()/getDirectionY()` (when
+`getStart()` is not null) or *arrives* at it *from infinity* (`getStart()` is null; the ray then extends from the anchor
+in the direction opposite to the stored one). In both cases the extension is the outward normal of the dual hull
+edge.
+`VoronoiEdge2D.getLine()` returns the `Line2D` carrying the edge, the perpendicular bisector of its two sites. An
+unbounded cell also exposes its two boundary rays directly: `VoronoiCell2D.getStartRayDirection()` and
+`getEndRayDirection()` give the unit directions, pointing to infinity, of the rays leaving its first and last vertex
+(both are `null` for bounded cells and for the strip-shaped cells of colinear sites).
+
+`VoronoiCell2D.getArea()` of an unbounded cell is `Double.POSITIVE_INFINITY`, and `toPolygon()` throws
+`VoronoiException`. To obtain a finite polygon, intersect the cell with a box:
+
+* `VoronoiCell2D.clip(Box2D)` starts from the four corners of the box and clips the polygon successively by the
+  half-plane of each neighbour of the site (the half-planes of <<definition>>). Because the box and the half-planes are
+  convex, the result is a convex counterclockwise polygon, or `null` when the intersection is empty or has zero area.
+* `VoronoiDiagram2D.getClippedCells(Box2D)` does so for every site (duplicates share the polygon of their first
+  occurrence), and `getClippedCell(int, Box2D)` for a single one. Since the cells partition the plane, the polygons
+  tile the box.
+
+image::voronoi-unbounded-clipping.svg[Nine sites with the rays of the unbounded cells drawn as arrows and the cells clipped to a dashed box]
+
+NOTE: `VoronoiCell2D.getArea()` applies the shoelace formula (see xref:triangles-polygons.adoc#polygon-area[Polygon area])
+directly to the vertices of the cell. Compute areas with it rather than with `toPolygon().getArea()`: the area of a
+`Polygon2D` has a known pre-existing inaccuracy for non-axis-aligned polygons that is independent of the Voronoi classes.
+
+[#tetrahedralization]
+== The 3D Delaunay tetrahedralization
+
+`DelaunayTetrahedralizer3D.tetrahedralize(points)` decomposes the convex hull of the points into tetrahedra whose
+circumscribed spheres contain no other point: the 3D analogue of the Delaunay triangulation (the empty-circumcircle
+property is replaced by the empty-circumsphere one). It must not be confused with `DelaunayTriangulator3D`, which is a
+*projected surface* triangulation of a nearly planar cloud (see xref:triangles-polygons.adoc#planar-projection[Projecting to 2D])
+and returns triangles, not a volumetric decomposition. The result, `Tetrahedralization`, holds the positively oriented
+`int[4]` tetrahedra, for each tetrahedron the neighbour opposite to each of its four vertices (`-1` on the hull), and
+the index of the first occurrence of each distinct point (duplicates are merged).
+
+[#bowyer-watson]
+=== Bowyer-Watson insertion
+
+The package-private `DelaunayEngine3D` implements the incremental algorithm usually credited to Bowyer and Watson
+(xref:reference.adoc#bib-bowyer[Bowyer 1981] and xref:reference.adoc#bib-watson[Watson 1981], bibliographic details only;
+those papers were not consulted and the description below is the one of this code):
+
+. A *super-tetrahedron* scaled by `BIG_SCALE` (1000) times the size of the bounding box encloses all points.
+. Points are inserted one at a time in a pseudo-random order (fixed seed, so results are deterministic).
+. For a new point, the tetrahedron that contains it is located with a *visibility walk* that starts at the last created
+  tetrahedron and moves through the face adjacency towards the point.
+. The *cavity* is the connected set of tetrahedra whose circumsphere strictly contains the point. It is collected by a
+  breadth-first search over the face adjacency, starting at the containing tetrahedron. Adjacency is stored explicitly
+  (four neighbour ids per tetrahedron), so no hashing of faces is needed.
+. The cavity is star-shaped with respect to the new point, so it is re-triangulated by connecting the point to every face of
+  the cavity boundary, and the new tetrahedra are linked to each other and to the outside.
+
+The 2D engine instead restores the Delaunay property by flipping edges after inserting a point into a triangle
+(xref:triangles-polygons.adoc#insertion[randomized incremental insertion]); the 3D engine uses the cavity
+formulation above. Points that cannot be inserted robustly (duplicates, or points whose
+cavity is not star-shaped because they are cospherical or coplanar with existing tetrahedra) are displaced ("fuzzed") by a
+relative amount `FUZZ` (1e-6) up to `FUZZ_ATTEMPTS` (5) times, as the 2D engine does, before failing with
+`TriangulatorException`.
+
+[#predicates]
+=== The orientation and in-sphere predicates
+
+Two determinants decide every step. For points stem:[\mathbf{a},\mathbf{b},\mathbf{c},\mathbf{d}] the orientation
+predicate is
+
+[stem]
+++++
+\operatorname{orient3D}(\mathbf{a},\mathbf{b},\mathbf{c},\mathbf{d})=(\mathbf{a}-\mathbf{d})^{\mathsf T}\bigl((\mathbf{b}-\mathbf{d})\times(\mathbf{c}-\mathbf{d})\bigr)=\det\begin{pmatrix}\mathbf{a}-\mathbf{d}&\mathbf{b}-\mathbf{d}&\mathbf{c}-\mathbf{d}\end{pmatrix}
+++++
+
+six times the signed volume of the tetrahedron. It is positive when stem:[\mathbf{d}] is on the negative side of the plane
+through stem:[\mathbf{a},\mathbf{b},\mathbf{c}] oriented by stem:[(\mathbf{b}-\mathbf{a})\times(\mathbf{c}-\mathbf{a})],
+zero when the four points are coplanar, and changes sign when two points are swapped; the code keeps every tetrahedron
+*positively oriented* by this convention (for instance stem:[\mathbf{a}=(1,0,0)], stem:[\mathbf{b}=(0,1,0)],
+stem:[\mathbf{c}=(0,0,1)], stem:[\mathbf{d}=\mathbf{0}] give stem:[+1]).
+
+The in-sphere predicate is derived like the in-circle determinant of xref:triangles-polygons.adoc#incircle[Triangles and
+Polygons], one dimension up. A point stem:[\mathbf{p}] lies on the sphere through stem:[\mathbf{a},\mathbf{b},\mathbf{c},\mathbf{d}]
+exactly when the points stem:[(x,y,z,x^2+y^2+z^2)] lifted to the paraboloid are coplanar in stem:[\mathbb{R}^4], that is,
+when the stem:[5\times5] determinant of the rows stem:[(x,y,z,x^2+y^2+z^2,1)] of the five points vanishes. Subtracting the
+row of the query point stem:[\mathbf{e}] from the other four (a translation that reduces cancellation) and expanding along the
+last column leaves
+
+[stem]
+++++
+\operatorname{inSphere}(\mathbf{a},\mathbf{b},\mathbf{c},\mathbf{d};\mathbf{e})=\det\begin{pmatrix}
+a_x-e_x & a_y-e_y & a_z-e_z & \lVert\mathbf{a}-\mathbf{e}\rVert^2\\
+b_x-e_x & b_y-e_y & b_z-e_z & \lVert\mathbf{b}-\mathbf{e}\rVert^2\\
+c_x-e_x & c_y-e_y & c_z-e_z & \lVert\mathbf{c}-\mathbf{e}\rVert^2\\
+d_x-e_x & d_y-e_y & d_z-e_z & \lVert\mathbf{d}-\mathbf{e}\rVert^2
+\end{pmatrix}
+++++
+
+For a *positively oriented* tetrahedron the value is positive when stem:[\mathbf{e}] is strictly inside the circumsphere,
+negative when outside and zero on it. Check the sign at the centre stem:[\mathbf{o}] of the sphere: there all four lifts
+equal the squared radius stem:[r^2], so the determinant is stem:[r^2] times the determinant of the rows
+stem:[(a_x-o_x,\;a_y-o_y,\;a_z-o_z,\;1)]; subtracting the last row from the others and expanding along the last column
+shows that this equals `orient3D`, which is positive. The sign cannot change while stem:[\mathbf{e}] moves inside the
+sphere because the determinant only vanishes on the sphere. For a negatively oriented tetrahedron the signs are reversed.
+Both predicates are evaluated in `double` arithmetic with a tolerance, not with adaptive exact arithmetic (see
+xref:reference.adoc#bib-shewchuk[Shewchuk] for what robust predicates would involve; the paper was not consulted).
+
+[#hull-repair]
+=== Hull repair
+
+As in 2D, the finite super-tetrahedron can miss thin tetrahedra along the hull, whose circumsphere would contain a vertex of the
+super-tetrahedron. `DelaunayTetrahedralizer3D` restores them: every face of the boundary of the computed region that is not a
+face of the convex hull is completed with the Delaunay tetrahedron on its outer side (gift wrapping: the outer point
+whose circumsphere with that face is empty), until the boundary is exactly the convex hull. Hence the union of the
+tetrahedra always equals the convex hull. For cospherical points, which admit several Delaunay tetrahedralizations, one of
+them is returned; degenerate (zero-volume) tetrahedra that fuzzing can create are discarded.
+
+[#euler]
+=== Euler relation
+
+The union of the tetrahedra is a topological ball, so with stem:[V] vertices (the distinct points), stem:[E] edges, stem:[F]
+triangular faces and stem:[T] tetrahedra its Euler characteristic is
+
+[stem]
+++++
+V-E+F-T=1
+++++
+
+(for the plane, the same count gives the stem:[T] and stem:[L] formulas of <<counts>>). The unit tests of
+`DelaunayTetrahedralizer3D` check this relation, that the volumes of the tetrahedra add up to the volume of the convex hull,
+and the empty-circumsphere property of every tetrahedron.
+
+[#voronoi-3d]
+== The 3D Voronoi diagram
+
+`VoronoiDiagram3D` generalizes the design of the 2D diagram; none of it comes from Numerical Recipes.
+
+* *Vertices.* The circumcentre stem:[\mathbf{o}] of a tetrahedron with first vertex stem:[\mathbf{a}]
+  satisfies stem:[\lVert\mathbf{o}-\mathbf{a}\rVert=\lVert\mathbf{o}-\mathbf{q}_i\rVert] for the other three vertices
+  stem:[\mathbf{q}_i]. Writing stem:[\mathbf{x}=\mathbf{o}-\mathbf{a}] and stem:[\mathbf{d}_i=\mathbf{q}_i-\mathbf{a}] and cancelling
+  stem:[\lVert\mathbf{x}\rVert^2] gives the linear system stem:[2\,\mathbf{d}_i^{\mathsf T}\mathbf{x}=\lVert\mathbf{d}_i\rVert^2],
+  stem:[i=1,2,3] (then stem:[\mathbf{o}=\mathbf{a}+\mathbf{x}]), that the class solves with `Matrix` and `Utils.solve` of `irurueta-algebra` (a degenerate tetrahedron
+  makes it singular and raises `VoronoiException`).
+* *Faces.* Each Delaunay edge stem:[\mathbf{p}\mathbf{q}] is dual to a face on the bisector plane of the two sites
+  (`VoronoiFace3D.getBisector()`). Its vertices are the circumcentres of the tetrahedra around that edge, ordered
+  cyclically by walking from tetrahedron to tetrahedron through the faces that contain the edge (the adjacency stored
+  by the tetrahedralization). For an edge in the interior the tetrahedra form a closed cycle and the face is a bounded
+  convex polygon. For an edge on the hull they form an open fan: the face is an open polyline of circumcentres plus two
+  explicit rays that leave its first and last vertex along the outward normals of the dual hull triangles, so unbounded
+  faces are rays, not segments closed at a big distance. Each face is stored once, with a left and right site; its vertices
+  are counterclockwise when seen from the right site.
+* *Cells.* A cell collects the faces of its site, the neighbour on the other side of each face, and its vertices. Sites
+  whose shared face has zero area (the diagonal sites of a cubic grid only touch along an edge or at a point) are not
+  neighbours. `getVolume()` sums signed tetrahedra built from the faces, `getSurface()` the face areas, and `isInside`
+  uses the bisector half-spaces of <<definition>> over the neighbours. As in 2D, the cell of a site on the boundary of the hull is
+  unbounded and its `getVolume()` and `getSurface()` return `Double.POSITIVE_INFINITY`.
+* *Clipping.* `VoronoiCell3D.clip(Box3D)` starts from the six faces of the box polyhedron and clips it by the bisector
+  half-space of each neighbour, returning the faces of the resulting convex polyhedron as `Polygon3D`
+  (or `null` if the intersection is empty or has zero volume). `VoronoiDiagram3D.getClippedCells(Box3D)` does so for
+  every site. Clipping depends only on the neighbours, not on the topology of the unclipped faces.
+* *Nearest site.* `findNearestSiteIndex` uses a `KDTree3D` of the distinct sites (see xref:boxes-kdtrees.adoc[]) and returns
+  the first occurrence of the closest site, which is the site whose cell contains the query point.
+
+image::voronoi-3d-cell.svg[Cell of the centre of a cube: an octahedron with six vertices and eight faces]
+
+[mermaid]
+....
+flowchart TD
+    A["VoronoiDiagram3D(sites)"] --> B["validate, merge duplicates"]
+    B --> C{"4 or more distinct sites?"}
+    C -->|no| P["coplanar fallback"]
+    C -->|yes| D["DelaunayTetrahedralizer3D.tetrahedralize"]
+    D -->|CoplanarPointsException| P
+    D --> E["circumcentres of the tetrahedra = Voronoi vertices, merged by tolerance"]
+    E --> F["for each Delaunay edge: cycle (or fan) of tetrahedra gives a face"]
+    F --> G["cells: faces, neighbours, volume, surface"]
+    P --> H["VoronoiDiagram2D of the sites in their plane, extruded along its normal"]
+    H --> G
+....
+
+[#coplanar]
+== Coplanar sites: the extruded 2D diagram
+
+A tetrahedralization needs four non-coplanar points. When all the distinct sites are coplanar (this includes colinear sites
+and having only 2 or 3 distinct sites), `VoronoiDiagram3D` does not fail: it builds the `VoronoiDiagram2D` of the sites
+expressed in their plane and extrudes it along the plane normal. The 3D diagram of coplanar sites is indeed that: every
+point of space is closest to the site whose 2D cell contains its projection onto the plane. Consequently
+
+* cells are infinite prisms: unbounded, with `getVolume()`/`getSurface()` equal to `Double.POSITIVE_INFINITY`;
+* faces are the extrusion, in both senses of the normal, of a segment, ray or line of the 2D diagram
+  (`VoronoiFace3D.getExtrusionDirection()`), so they are always unbounded;
+* the Voronoi vertices are the 2D vertices lifted to the plane, which represent the axes of the prisms;
+* `isPlanar()` returns `true`, `getDelaunayTetrahedra()` is empty, and `getClippedCells(Box3D)` still returns finite polyhedra.
+
+The plane is built from the sites themselves, not by least squares: its origin is the first distinct site, its first axis
+points to the site farthest from it, and its second axis is the in-plane direction perpendicular to the first one that
+points to the site farthest from that line (for colinear sites any plane through the line is valid, and one is chosen).
+Fewer than 2 distinct sites, points at infinity or non-finite coordinates raise `VoronoiException`.
+
+[#degenerate]
+== Degenerate cases and tolerances
+
+[cols="2,3",options="header"]
+|===
+|Case |Behavior
+
+|Duplicated sites
+|Allowed in both diagrams (and merged by `DelaunayTetrahedralizer3D`): duplicates share the cell of the first occurrence;
+`getNumSites()` counts all of them and `getNumDistinctSites()` the distinct ones.
+
+|Invalid input
+|`null` lists or elements raise `IllegalArgumentException`. Fewer than 2 distinct sites, points at infinity and
+non-finite coordinates raise `VoronoiException` (a checked `GeometryException`). `DelaunayTetrahedralizer3D` raises
+`TriangulatorException` for fewer than 4 points or invalid points and `CoplanarPointsException` for coplanar points.
+
+|Colinear sites, 2 distinct sites (2D)
+|No Voronoi vertices; all cells unbounded; edges are full lines (the perpendicular bisectors of consecutive sites).
+`areSitesColinear()` is `true`.
+
+|Cocircular (2D) / cospherical (3D) sites
+|Several triangles/tetrahedra share a circumcentre. Vertices closer than `1e-9` times the size of the bounding box of the
+sites are merged, zero-length edges and zero-area faces are dropped, so the counts of <<counts>> are reduced. In 3D the
+eight corners of a cube have six tetrahedra with the same circumcentre: one Voronoi vertex.
+
+|Degenerate triangles/tetrahedra
+|Dropped by tolerances relative to the size of the data (`1e-12` for the tetrahedra determinants); the finite
+super-triangle/super-tetrahedron is repaired afterwards (<<hull-repair>>).
+
+|Clipping
+|Tolerances relative to the size of the box (`1e-12` in 3D) decide when clipped vertices coincide and when a clipped
+polygon or polyhedron is degenerate (then `null`).
+
+|`isInside`
+|Accepts points up to `DEFAULT_THRESHOLD` (`1e-9`, a distance) outside the boundary, to absorb rounding errors.
+|===
+
+[#complexity]
+== Complexity
+
+For the plane, Numerical Recipes states the Delaunay triangulation can be built in stem:[O(N\log N)] time (p. 1146); the
+circumnavigation then visits each triangle three times (once per vertex) with a constant-time table lookup. This page does
+not prove a bound for the repair and flip pass this library adds around that engine, or for the 3D engine, whose cost
+depends on the number of tetrahedra in each cavity. As general background (not taken from a consulted source) the size of
+a 3D Voronoi diagram can be quadratic in the number of sites in the worst case, although it is close to linear for
+points that are not adversarially placed, and the 2D diagram is always linear (stem:[T=2N-n-2], <<counts>>). The queries are
+stem:[O(k)] in the number stem:[k] of neighbours of a cell (`isInside`, `clip`); `findNearestSiteIndex` queries a `KDTree`.
+
+[#examples]
+== Worked examples
+
+All printed values below come from running the code.
+
+*2D.* Four sites at the corners of a square and one at its centre:
+
+[source,java]
+----
+final var sites = new ArrayList<Point2D>(List.of(
+        new InhomogeneousPoint2D(0.0, 0.0), new InhomogeneousPoint2D(4.0, 0.0),
+        new InhomogeneousPoint2D(4.0, 4.0), new InhomogeneousPoint2D(0.0, 4.0),
+        new InhomogeneousPoint2D(2.0, 2.0)));
+final var diagram = new VoronoiDiagram2D(sites);
+
+// N = 5 sites, n = 4 on the hull: T = 2N - n - 2 = 4 vertices, L = 3N - n - 3 = 8 edges
+diagram.getDelaunayTriangles().size();   // 4 (dual Delaunay triangles)
+diagram.getVertices().size();    // 4: (2,0), (4,2), (0,2), (2,4)
+diagram.getEdges().size();       // 8
+
+final var centre = diagram.getCell(4);
+centre.isBounded();              // true
+centre.getArea();                // 8.0 (the square with corners (2,0), (4,2), (2,4), (0,2))
+centre.getNeighbors();           // [1, 2, 3, 0]
+
+final var corner = diagram.getCell(0);
+corner.isBounded();              // false: a hull site
+corner.getArea();                // Infinity
+
+// finite polygons: clip every cell with a box
+final var box = new Box2D(new InhomogeneousPoint2D(-2.0, -2.0), new InhomogeneousPoint2D(6.0, 6.0));
+final var clipped = diagram.getClippedCells(box);  // vertices of the polygons: 5, 5, 5, 5, 4
+
+// the site whose cell contains a point
+diagram.findNearestSiteIndex(new InhomogeneousPoint2D(3.5, 0.4));  // 1
+diagram.findNearestSiteIndex(new InhomogeneousPoint2D(1.9, 2.2));  // 4
+
+// edges between hull sites are rays; for those, getStart() == null means "comes from infinity"
+for (final var edge : diagram.getEdges()) {
+    if (edge.isRay()) {
+        System.out.println("L" + edge.getLeftSite() + " R" + edge.getRightSite()
+                + " anchor=" + edge.getAnchor().getInhomX() + "," + edge.getAnchor().getInhomY()
+                + " fromInfinity=" + (edge.getStart() == null));
+    }
+}
+// L0 R1 anchor=2.0,0.0 fromInfinity=true
+// L0 R3 anchor=0.0,2.0 fromInfinity=false
+// L1 R2 anchor=4.0,2.0 fromInfinity=true
+// L2 R3 anchor=2.0,4.0 fromInfinity=true
+----
+
+*3D.* The eight corners of a cube of side 2 and its centre:
+
+[source,java]
+----
+final var cube = new ArrayList<Point3D>();
+for (var x = 0; x < 2; x++) {
+    for (var y = 0; y < 2; y++) {
+        for (var z = 0; z < 2; z++) {
+            cube.add(new InhomogeneousPoint3D(2.0 * x, 2.0 * y, 2.0 * z));
+        }
+    }
+}
+cube.add(new InhomogeneousPoint3D(1.0, 1.0, 1.0));  // index 8
+final var diagram = new VoronoiDiagram3D(cube);
+
+diagram.isPlanar();                       // false
+diagram.getDelaunayTetrahedra().size();           // 12
+diagram.getVertices().size();             // 6: the cospherical vertices were merged
+
+// the cell of the centre is an octahedron: 6 vertices, 8 triangular faces
+final var centre = diagram.getCell(8);
+centre.isBounded();                       // true
+centre.getFaces().size();                 // 8
+centre.getVertices().size();              // 6: (1,1,-0.5), (2.5,1,1), (1,2.5,1), (1,-0.5,1), (-0.5,1,1), (1,1,2.5)
+centre.getVolume();                       // 4.5 = 4/3 * 1.5^3
+centre.getSurface();                      // 15.588457268119896 = 8 * sqrt(3)/4 * (1.5 * sqrt(2))^2
+
+diagram.getCell(0).isBounded();           // false: a corner of the cube
+diagram.getCell(0).getVolume();           // Infinity
+
+// a box that contains the whole octahedron leaves it unchanged; corner cells become finite polyhedra
+final var box = new Box3D(new InhomogeneousPoint3D(-1.0, -1.0, -1.0), new InhomogeneousPoint3D(3.0, 3.0, 3.0));
+diagram.getCell(8).clip(box).size();      // 8 faces
+diagram.getCell(0).clip(box).size();      // 7 faces
+
+diagram.findNearestSiteIndex(new InhomogeneousPoint3D(1.1, 0.9, 1.2));   // 8
+diagram.findNearestSiteIndex(new InhomogeneousPoint3D(2.4, -0.3, 0.1));  // 4, the corner (2, 0, 0)
+
+// the underlying tetrahedralization (12 tetrahedra, 9 distinct points)
+final var tetrahedralization = new DelaunayTetrahedralizer3D().tetrahedralize(cube);
+tetrahedralization.tetrahedra().size();      // 12
+tetrahedralization.uniqueToOriginal().size();  // 9
+
+// coplanar sites fall back to the extruded 2D diagram
+final var flat = new ArrayList<Point3D>(List.of(
+        new InhomogeneousPoint3D(0.0, 0.0, 0.0), new InhomogeneousPoint3D(2.0, 0.0, 0.0),
+        new InhomogeneousPoint3D(2.0, 2.0, 0.0), new InhomogeneousPoint3D(0.0, 2.0, 0.0)));
+final var planar = new VoronoiDiagram3D(flat);
+planar.isPlanar();                        // true
+planar.getVertices().size();              // 1: about (1, 1, 0) (0.9999999999999998 in floating point)
+planar.getFaces().size();                 // 4
+planar.getCell(0).getVolume();            // Infinity (an infinite prism)
+// DelaunayTetrahedralizer3D.tetrahedralize(flat) throws CoplanarPointsException
+----
+
+Only the cell of the *centre* of the cube is bounded: the corners lie on the hull, so their cells are unbounded, and
+`getVolume()` of those cells is `Double.POSITIVE_INFINITY` while `clip` returns the finite part inside the box.
+
+[#thread-safety]
+== Thread safety
+
+Instances of `VoronoiDiagram2D`, `VoronoiDiagram3D` and `DelaunayTetrahedralizer3D` are not thread-safe: the library is
+meant to be used from a single thread for performance reasons. Cells, edges and faces are immutable once built, but they
+are not meant to be shared between threads while the diagram is being built.
+
+== References
+
+* xref:reference.adoc#bib-nr-voronoi[Numerical Recipes, 3rd ed., section 21.7.2] (printed pp. 1142-1146; `voronoi.h`):
+  the facts about Delaunay edges, Voronoi edges and vertices, Figures 21.7.2-21.7.3 and the circumnavigation code. Read for
+  this page, together with eq. 21.6.1 (p. 1132) in xref:reference.adoc#bib-numerical-recipes[Numerical Recipes] for the
+  counts.
+* xref:reference.adoc#bib-de-berg[de Berg et al., _Computational Geometry_, 3rd ed.], chapter 7: Observation 7.1,
+  Theorems 7.2-7.4 (pp. 149-150): cells as intersections of half-planes, colinear sites, vertex and edge bounds and the
+  largest empty circle. Only pp. 147-151 were read for this page; the sweep line algorithm of the rest of the chapter is
+  not used by the library.
+* xref:reference.adoc#bib-bowyer[Bowyer] and xref:reference.adoc#bib-watson[Watson] (Bowyer-Watson insertion) and
+  xref:reference.adoc#bib-shewchuk[Shewchuk] (robust predicates): bibliographic details checked, papers *not
+  consulted*, and therefore not cited for any statement.
+
+Not consulted, and therefore not cited for any statement: the literature on 3D Voronoi diagrams and on their complexity
+(including Aurenhammer's survey of Voronoi diagrams), the algorithms for exact predicates, and the original papers of
+Voronoi and Delone. The orientation and in-sphere determinants, the circumcentre system and the half-space description are
+derived above from first principles; the 3D facts are generalizations of the 2D argument and are tested in the unit
+tests rather than cited. See the xref:reference.adoc#bibliography[full bibliography].
+
+== Key classes
+
+* `VoronoiDiagram2D`, `VoronoiCell2D`, `VoronoiEdge2D`
+* `VoronoiDiagram3D`, `VoronoiCell3D`, `VoronoiFace3D`
+* `DelaunayTetrahedralizer3D` (and its nested record `Tetrahedralization`)
+* `VoronoiException`
+* `DelaunayTriangulator2D` (repaired triangulation used by the 2D diagram), `DelaunayEngine3D` (package-private helper)
+
+== Related pages
+
+* xref:notation.adoc[] -- symbols and the section template used here.
+* xref:triangles-polygons.adoc[] -- the Delaunay triangulation, the in-circle predicate and circumcircles this page builds
+  on.
+* xref:boxes-kdtrees.adoc[] -- `Box2D`/`Box3D` (clipping) and `KDTree2D`/`KDTree3D` (nearest site).
+* xref:points-lines-planes.adoc[] -- `Point2D`/`Point3D` and `Plane` (the bisector of a face).

@@ -8,6 +8,7 @@
 ** xref:points-lines-planes.adoc[]
 ** xref:conics-quadrics.adoc[]
 ** xref:triangles-polygons.adoc[]
+** xref:voronoi-diagrams.adoc[]
 ** xref:pinhole-camera.adoc[]
 ** xref:boxes-kdtrees.adoc[]
 * Estimators

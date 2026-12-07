@@ -11,4 +11,7 @@
 
 	<!-- False positive: equals is implemented while hashCode() is declared abstract in the same class -->
 	<suppress checks="EqualsHashCode" files="[\\/]Point(2D|3D)\.java"/>
+
+	<!-- The in-sphere predicate takes the 5 points as raw coordinates (15 doubles) to avoid allocations in the hot path -->
+	<suppress checks="ParameterNumber" files="[\\/]DelaunayEngine3D\.java"/>
 </suppressions>

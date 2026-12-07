@@ -11,6 +11,11 @@ NOTE: This documentation was generated with the assistance of AI. Please report 
   references in the Javadoc that link to the published pages.
 * 📝 The documentation site is now published under a stable `latest` path instead of the version number, so links to
   its pages keep working after a release.
+* ✨ Added Voronoi diagrams of point sets in 2D and 3D: `VoronoiDiagram2D` (with `VoronoiCell2D` and `VoronoiEdge2D`) and
+  `VoronoiDiagram3D` (with `VoronoiCell3D` and `VoronoiFace3D`), built on the Delaunay triangulation and on the new
+  volumetric Delaunay tetrahedralization `DelaunayTetrahedralizer3D`. Cells provide neighbours, area/volume, point
+  containment, nearest-site queries and clipping with a `Box2D`/`Box3D`; unbounded cells use explicit rays. Coplanar 3D
+  sites fall back to the extruded 2D diagram (`isPlanar()`), and invalid input raises the new `VoronoiException`.
 * ✨ `Triangle2D` can now compute its circumscribed and inscribed circles, returned as `Circle` instances.
 * ✨ `Conic` can now compute the closest point of the conic to a 2D point and the shortest distance from a 2D point
   to the conic (`getClosestPoint`, `closestPoint`, `getShortestDistance`). Degenerate conics or conics without real
