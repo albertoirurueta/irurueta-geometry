@@ -26,6 +26,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.BitSet;
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -54,6 +55,8 @@ class EuclideanTransformation2DRefinerTest implements RefinerListener<EuclideanT
     private static final double THRESHOLD = 1e-6;
 
     private static final int TIMES = 100;
+
+    private static final long[] COLINEAR_SEEDS = {2L, 4L, 5L, 6L, 7L};
 
     private int refineStart;
     private int refineEnd;
@@ -415,6 +418,74 @@ class EuclideanTransformation2DRefinerTest implements RefinerListener<EuclideanT
         }
     }
 
+    @Test
+    void refine_whenInliersAreColinear_returnsAccurateTranslation()
+            throws LockedException, NotReadyException, RefinerException {
+        for (final var seed : COLINEAR_SEEDS) {
+            final var refined = refineColinear(seed, true);
+
+            assertEquals(refined.expected.getRotation().getTheta(), refined.result.getRotation().getTheta(),
+                    ABSOLUTE_ERROR);
+            assertArrayEquals(refined.expected.getTranslation(), refined.result.getTranslation(), ABSOLUTE_ERROR);
+        }
+    }
+
+    @Test
+    void refine_whenCovarianceIsKept_returnsThreeByThreeCovariance()
+            throws LockedException, NotReadyException, RefinerException {
+        final var refined = refineColinear(COLINEAR_SEEDS[0], true);
+
+        final var covariance = refined.refiner.getCovariance();
+        assertNotNull(covariance);
+        assertEquals(3, covariance.getRows());
+        assertEquals(3, covariance.getColumns());
+    }
+
+    private static ColinearRefinement refineColinear(final long seed, final boolean keepCovariance)
+            throws LockedException, NotReadyException, RefinerException {
+        final var random = new Random(seed);
+
+        final var rotation = new Rotation2D((random.nextDouble() * 2.0 - 1.0) * Math.PI);
+        final var translation = new double[]{
+                (random.nextDouble() * 2.0 - 1.0) * MAX_RANDOM_VALUE,
+                (random.nextDouble() * 2.0 - 1.0) * MAX_RANDOM_VALUE};
+        final var transformation = new EuclideanTransformation2D(rotation, translation);
+
+        // inlier points lie on a line
+        final var nPoints = MIN_POINTS + random.nextInt(MAX_POINTS - MIN_POINTS);
+        final var lineAngle = random.nextDouble() * Math.PI;
+        final var cos = Math.cos(lineAngle);
+        final var sin = Math.sin(lineAngle);
+        final var x0 = (random.nextDouble() * 2.0 - 1.0) * MAX_RANDOM_VALUE;
+        final var y0 = (random.nextDouble() * 2.0 - 1.0) * MAX_RANDOM_VALUE;
+        final var inputPoints = new ArrayList<Point2D>();
+        final var outputPoints = new ArrayList<Point2D>();
+        for (var i = 0; i < nPoints; i++) {
+            final var s = (random.nextDouble() * 2.0 - 1.0) * MAX_RANDOM_VALUE;
+            final var inputPoint = new InhomogeneousPoint2D(x0 + s * cos, y0 + s * sin);
+            inputPoints.add(inputPoint);
+            outputPoints.add(transformation.transformAndReturnNew(inputPoint));
+        }
+
+        final var initialEstimation = new EuclideanTransformation2D(
+                new Rotation2D(rotation.getTheta() + PERTURBATION_RADIANS),
+                new double[]{translation[0] + PERTURBATION_TRANSLATION, translation[1] - PERTURBATION_TRANSLATION});
+
+        final var inliers = new BitSet(nPoints);
+        inliers.set(0, nPoints);
+        final var residuals = new double[nPoints];
+        for (var i = 0; i < nPoints; i++) {
+            residuals[i] = outputPoints.get(i).distanceTo(initialEstimation.transformAndReturnNew(inputPoints.get(i)));
+        }
+
+        final var refiner = new EuclideanTransformation2DRefiner(initialEstimation, keepCovariance, inliers,
+                residuals, nPoints, inputPoints, outputPoints, PERTURBATION_TRANSLATION);
+
+        final var result = new EuclideanTransformation2D();
+        refiner.refine(result);
+        return new ColinearRefinement(transformation, result, refiner);
+    }
+
     private static RANSACEuclideanTransformation2DRobustEstimator createRobustEstimator() throws LockedException {
         final var transformation = createTransformation();
 
@@ -490,5 +561,9 @@ class EuclideanTransformation2DRefinerTest implements RefinerListener<EuclideanT
         assertThrows(LockedException.class, () -> refiner.setSamples1(null));
         assertThrows(LockedException.class, () -> refiner.setSamples2(null));
         assertThrows(LockedException.class, () -> refiner.setRefinementStandardDeviation(0.0));
+    }
+
+    private record ColinearRefinement(EuclideanTransformation2D expected, EuclideanTransformation2D result,
+                                      EuclideanTransformation2DRefiner refiner) {
     }
 }

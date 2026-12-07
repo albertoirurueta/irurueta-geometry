@@ -78,6 +78,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   non-refined estimate. `MSACPointCorrespondenceAffineTransformation2DRobustEstimatorTest` is left unchanged: its
   non-refined estimate still fails in about 2 of every million datasets, which no tight tolerance can absorb. The other
   25 classes showed no failures (#71).
+- `EuclideanTransformation2DRefiner` no longer returns a wrong translation on colinear data: it now fits the signed
+  coordinate residuals (x and y) instead of the unsigned point distance, which is degenerate when the points lie on a
+  line (#75).
 
 ## [1.6.2] - 2026-11-24
 
