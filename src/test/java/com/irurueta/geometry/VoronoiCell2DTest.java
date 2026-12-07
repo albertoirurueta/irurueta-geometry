@@ -279,7 +279,7 @@ class VoronoiCell2DTest {
         return new VoronoiCell2D(SITE_INDEX, new InhomogeneousPoint2D(0.0, 0.0), true, List.of(0, 1, 2, 3),
                 List.of(point(-1.0, -1.0), point(1.0, -1.0), point(1.0, 1.0), point(-1.0, 1.0)),
                 List.of(10, 11, 12, 13), List.of(0, 1, 2, 3),
-                List.of(point(0.0, -2.0), point(2.0, 0.0), point(0.0, 2.0), point(-2.0, 0.0)));
+                List.of(point(0.0, -2.0), point(2.0, 0.0), point(0.0, 2.0), point(-2.0, 0.0)), null, null);
     }
 
     /**
@@ -290,7 +290,7 @@ class VoronoiCell2DTest {
      */
     private static VoronoiCell2D createHalfPlaneCell() {
         return new VoronoiCell2D(0, new InhomogeneousPoint2D(0.0, 0.0), false, List.of(), List.of(), List.of(0),
-                List.of(1), List.of(point(2.0, 0.0)));
+                List.of(1), List.of(point(2.0, 0.0)), null, null);
     }
 
     /**

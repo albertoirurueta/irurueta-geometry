@@ -198,6 +198,11 @@ Appendix 4 RQ decomposition (used by `RQDecomposer`) specializes.
 null-space technique behind `Conic`/`Quadric`'s minimal-sample solve, the affine/projective transformation
 DLT-style solve, and the camera DLT solve, respectively.
 
+|xref:voronoi-diagrams.adoc[]
+|§21.6 "Triangulation and Delaunay Triangulation", eq. 21.6.1 (vertex and edge counts, PDF p.1156); §21.7.2
+"Voronoi Diagrams" (printed pp.1142-1146, PDF pp.1166-1170) -- the 2D diagram ports `voronoi.h`; see
+<<bib-nr-voronoi>>.
+
 |Chapter map for the algorithm pages (PDF page numbers from the PDF's table of contents; printed page = PDF page - 24)
 |§11 "Eigensystems" (PDF p.587); §15.5 "Nonlinear Models", Levenberg-Marquardt (PDF p.823); §21.1 "Points and Boxes"
 (PDF p.1123); §21.3 "Triangles in Two and Three Dimensions" (PDF p.1135); §21.4 "Lines, Line Segments, and

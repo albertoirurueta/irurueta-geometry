@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Random;
@@ -40,6 +41,11 @@ class VoronoiDiagram3DTest {
     /**
      * Absolute error tolerated in the tests.
      */
+    /**
+     * Minimum excess distance of a site, over the nearest one, for a query to be required outside its cell.
+     */
+    private static final double PARTITION_MARGIN = 1e-3;
+
     private static final double ABSOLUTE_ERROR = 1e-9;
 
     /**
@@ -89,7 +95,7 @@ class VoronoiDiagram3DTest {
 
         assertFalse(diagram.isPlanar());
         assertFalse(diagram.getVertices().isEmpty());
-        assertEquals(diagram.getTetrahedra().size(), diagram.getVertices().size());
+        assertEquals(diagram.getDelaunayTetrahedra().size(), diagram.getVertices().size());
         for (final var vertex : diagram.getVertices()) {
             final var min = minDistance(sites, vertex);
             var closest = 0;
@@ -192,7 +198,52 @@ class VoronoiDiagram3DTest {
 
             assertEquals(minDistance(sites, query), sites.get(found).distanceTo(query), ABSOLUTE_ERROR);
             assertTrue(diagram.getCell(found).isInside(query, 1e-7));
+            // the query belongs only to the cell of its nearest site
+            final var min = minDistance(sites, query);
+            for (var i = 0; i < sites.size(); i++) {
+                if (sites.get(i).distanceTo(query) > min + PARTITION_MARGIN) {
+                    assertFalse(diagram.getCell(i).isInside(query, 1e-7));
+                }
+            }
         }
+    }
+
+    /**
+     * Checks the counts of the Voronoi complex against its Delaunay dual: one Voronoi vertex per tetrahedron, one
+     * face per Delaunay edge and one cell per site, satisfying the Euler relation of the tetrahedralization of a
+     * ball (sites - edges + triangles - tetrahedra = 1).
+     *
+     * @throws VoronoiException if the diagram cannot be built (never happens).
+     */
+    @Test
+    void constructor_whenRandomSites_satisfiesEulerRelations() throws VoronoiException {
+        final var sites = randomSites(NUM_SITES, SEED);
+        final var diagram = new VoronoiDiagram3D(sites);
+
+        final var tetrahedra = diagram.getDelaunayTetrahedra();
+        final var edges = new HashSet<List<Integer>>();
+        final var triangles = new HashSet<List<Integer>>();
+        for (final var tetrahedron : tetrahedra) {
+            for (var i = 0; i < 4; i++) {
+                for (var j = i + 1; j < 4; j++) {
+                    edges.add(List.of(Math.min(tetrahedron[i], tetrahedron[j]),
+                            Math.max(tetrahedron[i], tetrahedron[j])));
+                }
+                final var face = new ArrayList<Integer>(3);
+                for (var k = 0; k < 4; k++) {
+                    if (k != i) {
+                        face.add(tetrahedron[k]);
+                    }
+                }
+                Collections.sort(face);
+                triangles.add(face);
+            }
+        }
+
+        assertEquals(tetrahedra.size(), diagram.getVertices().size());
+        assertEquals(edges.size(), diagram.getFaces().size());
+        assertEquals(NUM_SITES, diagram.getCells().size());
+        assertEquals(1, NUM_SITES - edges.size() + triangles.size() - tetrahedra.size());
     }
 
     /**
@@ -378,7 +429,7 @@ class VoronoiDiagram3DTest {
         final var diagram2D = new VoronoiDiagram2D(sites2D);
 
         assertTrue(diagram.isPlanar());
-        assertTrue(diagram.getTetrahedra().isEmpty());
+        assertTrue(diagram.getDelaunayTetrahedra().isEmpty());
         assertEquals(diagram2D.getVertices().size(), diagram.getVertices().size());
         assertEquals(diagram2D.getEdges().size(), diagram.getFaces().size());
         for (final var face : diagram.getFaces()) {
@@ -643,11 +694,11 @@ class VoronoiDiagram3DTest {
 
         diagram.getSites().getFirst().setInhomogeneousCoordinates(-1.0, -1.0, -1.0);
         diagram.getVertices().getFirst().setInhomogeneousCoordinates(-1.0, -1.0, -1.0);
-        diagram.getTetrahedra().getFirst()[0] = -5;
+        diagram.getDelaunayTetrahedra().getFirst()[0] = -5;
 
         assertEquals(0.0, sites.getFirst().distanceTo(diagram.getSites().getFirst()), ABSOLUTE_ERROR);
         assertNotSame(diagram.getSites().getFirst(), diagram.getSites().getFirst());
-        assertTrue(diagram.getTetrahedra().getFirst()[0] >= 0);
+        assertTrue(diagram.getDelaunayTetrahedra().getFirst()[0] >= 0);
         assertEquals(NUM_SITES, diagram.getNumSites());
     }
 
@@ -708,8 +759,8 @@ class VoronoiDiagram3DTest {
             assertEquals(first.getFaces().get(i).getLeftSite(), second.getFaces().get(i).getLeftSite());
             assertEquals(first.getFaces().get(i).getRightSite(), second.getFaces().get(i).getRightSite());
         }
-        for (var i = 0; i < first.getTetrahedra().size(); i++) {
-            assertArrayEquals(first.getTetrahedra().get(i), second.getTetrahedra().get(i));
+        for (var i = 0; i < first.getDelaunayTetrahedra().size(); i++) {
+            assertArrayEquals(first.getDelaunayTetrahedra().get(i), second.getDelaunayTetrahedra().get(i));
         }
     }
 

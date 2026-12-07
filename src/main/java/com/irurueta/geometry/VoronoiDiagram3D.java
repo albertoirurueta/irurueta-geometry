@@ -89,6 +89,9 @@ public final class VoronoiDiagram3D {
 
     /**
      * Relative tolerance (to the size of the bounding box of the sites) below which Voronoi vertices are merged.
+     * It is looser than the {@code DelaunayTetrahedralizer3D.RELATIVE_TOLERANCE} (1e-12) used for degeneracy tests on purpose:
+     * circumcentres of co-spherical sites, such as those of regular grids, are computed from different tetrahedra and differ by round-off error that grows with the circumradius, so a 1e-12 tolerance
+     * would leave duplicated vertices and zero-length edges or zero-area faces.
      */
     private static final double MERGE_TOLERANCE = 1e-9;
 
@@ -329,7 +332,7 @@ public final class VoronoiDiagram3D {
      * @return copies of the positively oriented tetrahedra, each one containing four indices of the sites (first
      * occurrence of duplicates), or an empty list if sites are coplanar.
      */
-    public List<int[]> getTetrahedra() {
+    public List<int[]> getDelaunayTetrahedra() {
         final var result = new ArrayList<int[]>(tetrahedra.size());
         for (final var tetrahedron : tetrahedra) {
             result.add(tetrahedron.clone());
@@ -837,6 +840,9 @@ public final class VoronoiDiagram3D {
                 rhs[i] = dot(d, d);
             }
             final var solution = Utils.solve(m, rhs);
+            if (!Double.isFinite(solution[0]) || !Double.isFinite(solution[1]) || !Double.isFinite(solution[2])) {
+                throw new VoronoiException("circumcentre of a tetrahedron is not finite");
+            }
             return new InhomogeneousPoint3D(coordinates[0][tetrahedron[0]] + solution[0],
                     coordinates[1][tetrahedron[0]] + solution[1], coordinates[2][tetrahedron[0]] + solution[2]);
         } catch (final AlgebraException e) {
@@ -898,7 +904,8 @@ public final class VoronoiDiagram3D {
     }
 
     /**
-     * Dot product of two vectors.
+     * Dot product of two vectors. Written inline instead of using irurueta-algebra's
+     * {@code ArrayUtils.dotProduct} to avoid its length checks in the loops building the diagram.
      *
      * @param u first vector.
      * @param v second vector.
@@ -909,7 +916,9 @@ public final class VoronoiDiagram3D {
     }
 
     /**
-     * Cross product of two vectors.
+     * Cross product of two vectors. Written inline instead of using irurueta-algebra's
+     * {@code Utils.crossProduct}, which builds a skew-symmetric {@code Matrix} on every call and throws a checked
+     * {@code WrongSizeException}.
      *
      * @param u first vector.
      * @param v second vector.

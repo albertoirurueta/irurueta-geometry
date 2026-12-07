@@ -77,6 +77,9 @@ public final class VoronoiDiagram2D {
 
     /**
      * Relative tolerance (to the size of the bounding box of the sites) below which Voronoi vertices are merged.
+     * It is looser than the {@code DelaunayTriangulator2D.RELATIVE_TOLERANCE} (1e-12) used for degeneracy tests on purpose:
+     * circumcentres of co-circular sites, such as those of regular grids, are computed from different triangles and differ by round-off error that grows with the circumradius, so a 1e-12 tolerance
+     * would leave duplicated vertices and zero-length edges or zero-area faces.
      */
     private static final double MERGE_TOLERANCE = 1e-9;
 
@@ -293,7 +296,7 @@ public final class VoronoiDiagram2D {
      *
      * @return triangles. It is empty when all sites are colinear.
      */
-    public List<int[]> getTriangles() {
+    public List<int[]> getDelaunayTriangles() {
         final var result = new ArrayList<int[]>(triangles.size());
         for (final var triangle : triangles) {
             result.add(triangle.clone());
@@ -335,6 +338,31 @@ public final class VoronoiDiagram2D {
             }
         }
         return best;
+    }
+
+    /**
+     * Finds the site that is closest to a point, which is the site whose cell contains the point.
+     *
+     * @param point point to be checked.
+     * @return copy of the closest site.
+     * @throws IllegalArgumentException if the point is null or is located at infinity.
+     */
+    public Point2D findNearestSite(final Point2D point) {
+        return new InhomogeneousPoint2D(sites.get(findNearestSiteIndex(point)));
+    }
+
+    /**
+     * Clips the cell of a site with a box.
+     *
+     * @param siteIndex index of the site. Duplicated sites have the cell of their first occurrence.
+     * @param box       box to clip the cell with.
+     * @return polygon of the part of the cell inside the box, or null when the cell does not intersect the box (or
+     * the intersection has zero area).
+     * @throws IllegalArgumentException  if the box is null.
+     * @throws IndexOutOfBoundsException if the index is not valid.
+     */
+    public Polygon2D getClippedCell(final int siteIndex, final Box2D box) {
+        return cells.get(siteIndex).clip(box);
     }
 
     /**
@@ -420,7 +448,7 @@ public final class VoronoiDiagram2D {
                 neighborSites.add(sites.get(order.get(j + 1)));
             }
             cells.set(site, new VoronoiCell2D(site, sites.get(site), false, List.of(), List.of(), edgeIndices,
-                    neighbors, neighborSites));
+                    neighbors, neighborSites, null, null));
         }
         return new Parts(List.of(), edges, cells);
     }
@@ -682,8 +710,29 @@ public final class VoronoiDiagram2D {
         for (final var vertex : cellVertices) {
             cellVertexPoints.add(vertices.get(vertex));
         }
+        double[] startRay = null;
+        double[] endRay = null;
+        if (!chain.closed()) {
+            startRay = outwardNormal(sites.get(site), sites.get(links.getFirst().neighbor()));
+            endRay = outwardNormal(sites.get(links.getLast().neighbor()), sites.get(site));
+        }
         return new VoronoiCell2D(site, sites.get(site), chain.closed(), cellVertices, cellVertexPoints, edgeIndices,
-                neighbors, neighborSites);
+                neighbors, neighborSites, startRay, endRay);
+    }
+
+    /**
+     * Computes the outward unit normal of a counter-clockwise convex hull edge, which is the direction of the
+     * Voronoi ray dual to that edge.
+     *
+     * @param from start of the hull edge.
+     * @param to   end of the hull edge.
+     * @return unit normal pointing to the right of the edge (outside the hull).
+     */
+    private static double[] outwardNormal(final Point2D from, final Point2D to) {
+        final var dx = to.getInhomX() - from.getInhomX();
+        final var dy = to.getInhomY() - from.getInhomY();
+        final var norm = Math.hypot(dx, dy);
+        return new double[]{dy / norm, -dx / norm};
     }
 
     /**

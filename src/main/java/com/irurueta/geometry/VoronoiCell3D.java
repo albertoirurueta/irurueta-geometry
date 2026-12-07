@@ -604,7 +604,8 @@ public final class VoronoiCell3D {
     }
 
     /**
-     * Subtracts two vectors.
+     * Subtracts two vectors. Written inline instead of using irurueta-algebra's
+     * {@code ArrayUtils.subtractAndReturnNew} to avoid its length checks in the clipping loops.
      *
      * @param a first vector.
      * @param b second vector.

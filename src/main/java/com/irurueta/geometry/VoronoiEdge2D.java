@@ -281,4 +281,15 @@ public final class VoronoiEdge2D implements Serializable {
     public double getLength() {
         return length;
     }
+
+    /**
+     * Gets the line containing this edge, which is the perpendicular bisector of the left and right sites.
+     *
+     * @return line containing this edge.
+     */
+    public Line2D getLine() {
+        // Line2D takes the normal (a, b) of the line as its "director vector", which is the edge direction
+        // rotated 90 degrees, i.e. the direction joining both sites
+        return new Line2D(new InhomogeneousPoint2D(anchorX, anchorY), new double[]{-directionY, directionX});
+    }
 }

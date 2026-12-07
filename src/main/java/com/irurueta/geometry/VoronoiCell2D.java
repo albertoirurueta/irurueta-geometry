@@ -110,6 +110,16 @@ public final class VoronoiCell2D {
     private final List<Point2D> neighborSites;
 
     /**
+     * Unit direction of the ray leaving the first vertex to infinity, or null if there is no such ray.
+     */
+    private final double[] startRayDirection;
+
+    /**
+     * Unit direction of the ray leaving the last vertex to infinity, or null if there is no such ray.
+     */
+    private final double[] endRayDirection;
+
+    /**
      * Constructor.
      *
      * @param siteIndex     index of the site of this cell.
@@ -120,11 +130,14 @@ public final class VoronoiCell2D {
      * @param edgeIndices   indices of the edges of the boundary.
      * @param neighbors     indices of the neighbour sites (one for each edge).
      * @param neighborSites neighbour sites (one for each edge).
+     * @param startRayDirection unit direction of the ray leaving the first vertex to infinity, or null.
+     * @param endRayDirection   unit direction of the ray leaving the last vertex to infinity, or null.
      */
     VoronoiCell2D(final int siteIndex, final Point2D site, final boolean bounded,
                   final List<Integer> vertexIndices, final List<Point2D> vertices,
                   final List<Integer> edgeIndices, final List<Integer> neighbors,
-                  final List<Point2D> neighborSites) {
+                  final List<Point2D> neighborSites, final double[] startRayDirection,
+                  final double[] endRayDirection) {
         this.siteIndex = siteIndex;
         this.site = new InhomogeneousPoint2D(site);
         this.bounded = bounded;
@@ -133,6 +146,8 @@ public final class VoronoiCell2D {
         this.edgeIndices = List.copyOf(edgeIndices);
         this.neighbors = List.copyOf(neighbors);
         this.neighborSites = copyPoints(neighborSites);
+        this.startRayDirection = startRayDirection != null ? startRayDirection.clone() : null;
+        this.endRayDirection = endRayDirection != null ? endRayDirection.clone() : null;
     }
 
     /**
@@ -198,6 +213,29 @@ public final class VoronoiCell2D {
      */
     public List<Integer> getNeighbors() {
         return neighbors;
+    }
+
+    /**
+     * Gets the direction of the boundary ray that goes from infinity to the first vertex of this unbounded cell.
+     * The returned direction points from the first vertex towards infinity, along the outward normal of the convex
+     * hull edge joining the site and its first neighbour.
+     *
+     * @return copy of the unit direction, or null if the cell is bounded or the sites are colinear (in which case
+     * the cell has no vertices and its boundary is made of lines).
+     */
+    public double[] getStartRayDirection() {
+        return startRayDirection != null ? startRayDirection.clone() : null;
+    }
+
+    /**
+     * Gets the direction of the boundary ray that leaves the last vertex of this unbounded cell to infinity, along
+     * the outward normal of the convex hull edge joining its last neighbour and the site.
+     *
+     * @return copy of the unit direction, or null if the cell is bounded or the sites are colinear (in which case
+     * the cell has no vertices and its boundary is made of lines).
+     */
+    public double[] getEndRayDirection() {
+        return endRayDirection != null ? endRayDirection.clone() : null;
     }
 
     /**

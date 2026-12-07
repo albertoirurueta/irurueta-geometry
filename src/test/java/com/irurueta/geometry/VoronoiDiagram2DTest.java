@@ -43,6 +43,11 @@ class VoronoiDiagram2DTest {
     /**
      * Absolute error tolerated in the tests.
      */
+    /**
+     * Minimum excess distance of a site, over the nearest one, for a query to be required outside its cell.
+     */
+    private static final double PARTITION_MARGIN = 1e-3;
+
     private static final double ABSOLUTE_ERROR = 1e-9;
 
     /**
@@ -181,6 +186,130 @@ class VoronoiDiagram2DTest {
 
             assertEquals(bruteForceDistance(sites, query), sites.get(index).distanceTo(query), ABSOLUTE_ERROR);
             assertTrue(diagram.getCell(index).isInside(query));
+            // the query belongs only to the cell of its nearest site
+            final var min = bruteForceDistance(sites, query);
+            for (var j = 0; j < sites.size(); j++) {
+                if (sites.get(j).distanceTo(query) > min + PARTITION_MARGIN) {
+                    assertFalse(diagram.getCell(j).isInside(query));
+                }
+            }
+        }
+    }
+
+    /**
+     * Checks that a single clipped cell matches the corresponding element of all the clipped cells.
+     *
+     * @throws VoronoiException if the diagram cannot be built (never happens).
+     */
+    @Test
+    void getClippedCell_whenRandomSites_matchesGetClippedCells() throws VoronoiException {
+        final var diagram = new VoronoiDiagram2D(randomSites(NUM_SITES, SEED));
+        final var box = new Box2D(new InhomogeneousPoint2D(10.0, 10.0), new InhomogeneousPoint2D(90.0, 90.0));
+
+        final var all = diagram.getClippedCells(box);
+        for (var i = 0; i < NUM_SITES; i++) {
+            final var expected = all.get(i);
+            final var actual = diagram.getClippedCell(i, box);
+            if (expected == null) {
+                assertNull(actual);
+            } else {
+                assertNotNull(actual);
+                assertEquals(area(expected), area(actual), ABSOLUTE_ERROR);
+            }
+        }
+        assertThrows(IllegalArgumentException.class, () -> diagram.getClippedCell(0, null));
+        assertThrows(IndexOutOfBoundsException.class, () -> diagram.getClippedCell(NUM_SITES, box));
+    }
+
+    /**
+     * Checks that the nearest site is returned as a copy equal to the site at the nearest index, and that invalid
+     * points are rejected.
+     *
+     * @throws VoronoiException if the diagram cannot be built (never happens).
+     */
+    @Test
+    void findNearestSite_whenQuery_returnsCopyOfNearestSite() throws VoronoiException {
+        final var sites = randomSites(NUM_SITES, SEED);
+        final var diagram = new VoronoiDiagram2D(sites);
+        final var query = new InhomogeneousPoint2D(42.0, 17.0);
+
+        final var nearest = diagram.findNearestSite(query);
+
+        assertTrue(nearest.equals(sites.get(diagram.findNearestSiteIndex(query)), 0.0));
+        assertNotSame(nearest, diagram.findNearestSite(query));
+        assertThrows(IllegalArgumentException.class, () -> diagram.findNearestSite(null));
+    }
+
+    /**
+     * Checks that the line of each edge contains its finite points and is the bisector of both sites.
+     *
+     * @throws VoronoiException if the diagram cannot be built (never happens).
+     */
+    @Test
+    void getLine_whenRandomSites_isBisectorContainingEdge() throws VoronoiException {
+        final var sites = randomSites(NUM_SITES, SEED);
+        final var diagram = new VoronoiDiagram2D(sites);
+
+        for (final var edge : diagram.getEdges()) {
+            final var line = edge.getLine();
+            assertTrue(line.isLocus(edge.getAnchor(), ABSOLUTE_ERROR));
+            if (edge.getStart() != null) {
+                assertTrue(line.isLocus(edge.getStart(), ABSOLUTE_ERROR));
+            }
+            if (edge.getEnd() != null) {
+                assertTrue(line.isLocus(edge.getEnd(), ABSOLUTE_ERROR));
+            }
+            final var left = sites.get(edge.getLeftSite());
+            final var right = sites.get(edge.getRightSite());
+            final var middle = new InhomogeneousPoint2D(0.5 * (left.getInhomX() + right.getInhomX()),
+                    0.5 * (left.getInhomY() + right.getInhomY()));
+            assertTrue(line.isLocus(middle, ABSOLUTE_ERROR));
+        }
+    }
+
+    /**
+     * Checks that unbounded cells expose the directions of their boundary rays, which match the rays of their
+     * first and last edges, and that bounded cells and cells of colinear sites have none.
+     *
+     * @throws VoronoiException if the diagram cannot be built (never happens).
+     */
+    @Test
+    void getStartRayDirection_whenRandomSites_matchesBoundaryEdges() throws VoronoiException {
+        final var diagram = new VoronoiDiagram2D(randomSites(NUM_SITES, SEED));
+
+        var unbounded = 0;
+        for (final var cell : diagram.getCells()) {
+            final var start = cell.getStartRayDirection();
+            final var end = cell.getEndRayDirection();
+            if (cell.isBounded()) {
+                assertNull(start);
+                assertNull(end);
+                continue;
+            }
+            unbounded++;
+            assertEquals(1.0, Math.hypot(start[0], start[1]), ABSOLUTE_ERROR);
+            assertEquals(1.0, Math.hypot(end[0], end[1]), ABSOLUTE_ERROR);
+            final var first = diagram.getEdges().get(cell.getEdgeIndices().getFirst());
+            final var last = diagram.getEdges().get(cell.getEdgeIndices().getLast());
+            assertTrue(first.isRay());
+            assertTrue(last.isRay());
+            // a ray extends to infinity along its direction when it leaves a vertex, and against it otherwise
+            final var firstSign = first.getStart() != null ? 1.0 : -1.0;
+            final var lastSign = last.getStart() != null ? 1.0 : -1.0;
+            assertEquals(firstSign * first.getDirectionX(), start[0], ABSOLUTE_ERROR);
+            assertEquals(firstSign * first.getDirectionY(), start[1], ABSOLUTE_ERROR);
+            assertEquals(lastSign * last.getDirectionX(), end[0], ABSOLUTE_ERROR);
+            assertEquals(lastSign * last.getDirectionY(), end[1], ABSOLUTE_ERROR);
+            // copies are returned
+            start[0] = Double.NaN;
+            assertFalse(Double.isNaN(cell.getStartRayDirection()[0]));
+        }
+        assertTrue(unbounded > 0);
+
+        final var colinear = new VoronoiDiagram2D(colinearSites());
+        for (final var cell : colinear.getCells()) {
+            assertNull(cell.getStartRayDirection());
+            assertNull(cell.getEndRayDirection());
         }
     }
 
@@ -321,8 +450,8 @@ class VoronoiDiagram2DTest {
         }
 
         assertEquals(hull, unbounded);
-        assertEquals(2 * NUM_SITES - hull.size() - 2, diagram.getTriangles().size());
-        assertEquals(diagram.getTriangles().size(), diagram.getVertices().size());
+        assertEquals(2 * NUM_SITES - hull.size() - 2, diagram.getDelaunayTriangles().size());
+        assertEquals(diagram.getDelaunayTriangles().size(), diagram.getVertices().size());
         assertEquals(3 * NUM_SITES - hull.size() - 3, diagram.getEdges().size());
         assertTrue((double) totalEdges / NUM_SITES <= 6.0);
     }
@@ -432,7 +561,7 @@ class VoronoiDiagram2DTest {
 
         assertTrue(diagram.areSitesColinear());
         assertTrue(diagram.getVertices().isEmpty());
-        assertTrue(diagram.getTriangles().isEmpty());
+        assertTrue(diagram.getDelaunayTriangles().isEmpty());
         assertEquals(2, diagram.getEdges().size());
         final var anchors = new HashSet<Double>();
         for (final var edge : diagram.getEdges()) {
@@ -635,9 +764,9 @@ class VoronoiDiagram2DTest {
             assertEquals(first.getVertices().get(i).getInhomX(), second.getVertices().get(i).getInhomX());
             assertEquals(first.getVertices().get(i).getInhomY(), second.getVertices().get(i).getInhomY());
         }
-        assertEquals(first.getTriangles().size(), second.getTriangles().size());
-        for (var i = 0; i < first.getTriangles().size(); i++) {
-            assertArrayEquals(first.getTriangles().get(i), second.getTriangles().get(i));
+        assertEquals(first.getDelaunayTriangles().size(), second.getDelaunayTriangles().size());
+        for (var i = 0; i < first.getDelaunayTriangles().size(); i++) {
+            assertArrayEquals(first.getDelaunayTriangles().get(i), second.getDelaunayTriangles().get(i));
         }
         assertEquals(first.getEdges().size(), second.getEdges().size());
         for (var i = 0; i < first.getEdges().size(); i++) {
@@ -665,14 +794,14 @@ class VoronoiDiagram2DTest {
 
         diagram.getSites().get(0).setInhomogeneousCoordinates(-1000.0, -1000.0);
         diagram.getVertices().get(0).setInhomogeneousCoordinates(-1000.0, -1000.0);
-        final var triangle = diagram.getTriangles().get(0);
+        final var triangle = diagram.getDelaunayTriangles().get(0);
         final var original = triangle.clone();
         triangle[0] = -1;
 
         assertEquals(sites.get(0).getInhomX(), diagram.getSites().get(0).getInhomX(), 0.0);
         assertNotSame(diagram.getSites().get(0), diagram.getSites().get(0));
         assertTrue(diagram.getVertices().get(0).getInhomX() > -1000.0);
-        assertArrayEquals(original, diagram.getTriangles().get(0));
+        assertArrayEquals(original, diagram.getDelaunayTriangles().get(0));
         assertThrows(UnsupportedOperationException.class, () -> diagram.getCells().clear());
         assertThrows(UnsupportedOperationException.class, () -> diagram.getEdges().clear());
         assertNotNull(diagram.getCell(0).getSite());

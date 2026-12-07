@@ -201,6 +201,10 @@ is at the left. Consequently a ray either *leaves* its anchor vertex along `getD
 `getStart()` is not null) or *arrives* at it *from infinity* (`getStart()` is null; the ray then extends from the anchor
 in the direction opposite to the stored one). In both cases the extension is the outward normal of the dual hull
 edge.
+`VoronoiEdge2D.getLine()` returns the `Line2D` carrying the edge, the perpendicular bisector of its two sites. An
+unbounded cell also exposes its two boundary rays directly: `VoronoiCell2D.getStartRayDirection()` and
+`getEndRayDirection()` give the unit directions, pointing to infinity, of the rays leaving its first and last vertex
+(both are `null` for bounded cells and for the strip-shaped cells of colinear sites).
 
 `VoronoiCell2D.getArea()` of an unbounded cell is `Double.POSITIVE_INFINITY`, and `toPolygon()` throws
 `VoronoiException`. To obtain a finite polygon, intersect the cell with a box:
@@ -209,7 +213,8 @@ edge.
   half-plane of each neighbour of the site (the half-planes of <<definition>>). Because the box and the half-planes are
   convex, the result is a convex counterclockwise polygon, or `null` when the intersection is empty or has zero area.
 * `VoronoiDiagram2D.getClippedCells(Box2D)` does so for every site (duplicates share the polygon of their first
-  occurrence). Since the cells partition the plane, the polygons tile the box.
+  occurrence), and `getClippedCell(int, Box2D)` for a single one. Since the cells partition the plane, the polygons
+  tile the box.
 
 image::voronoi-unbounded-clipping.svg[Nine sites with the rays of the unbounded cells drawn as arrows and the cells clipped to a dashed box]
 
@@ -380,7 +385,7 @@ point of space is closest to the site whose 2D cell contains its projection onto
 * faces are the extrusion, in both senses of the normal, of a segment, ray or line of the 2D diagram
   (`VoronoiFace3D.getExtrusionDirection()`), so they are always unbounded;
 * the Voronoi vertices are the 2D vertices lifted to the plane, which represent the axes of the prisms;
-* `isPlanar()` returns `true`, `getTetrahedra()` is empty, and `getClippedCells(Box3D)` still returns finite polyhedra.
+* `isPlanar()` returns `true`, `getDelaunayTetrahedra()` is empty, and `getClippedCells(Box3D)` still returns finite polyhedra.
 
 The plane is built from the sites themselves, not by least squares: its origin is the first distinct site, its first axis
 points to the site farthest from it, and its second axis is the in-plane direction perpendicular to the first one that
@@ -451,7 +456,7 @@ final var sites = new ArrayList<Point2D>(List.of(
 final var diagram = new VoronoiDiagram2D(sites);
 
 // N = 5 sites, n = 4 on the hull: T = 2N - n - 2 = 4 vertices, L = 3N - n - 3 = 8 edges
-diagram.getTriangles().size();   // 4 (dual Delaunay triangles)
+diagram.getDelaunayTriangles().size();   // 4 (dual Delaunay triangles)
 diagram.getVertices().size();    // 4: (2,0), (4,2), (0,2), (2,4)
 diagram.getEdges().size();       // 8
 
@@ -502,7 +507,7 @@ cube.add(new InhomogeneousPoint3D(1.0, 1.0, 1.0));  // index 8
 final var diagram = new VoronoiDiagram3D(cube);
 
 diagram.isPlanar();                       // false
-diagram.getTetrahedra().size();           // 12
+diagram.getDelaunayTetrahedra().size();           // 12
 diagram.getVertices().size();             // 6: the cospherical vertices were merged
 
 // the cell of the centre is an octahedron: 6 vertices, 8 triangular faces
