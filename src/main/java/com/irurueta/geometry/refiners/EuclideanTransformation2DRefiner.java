@@ -22,8 +22,6 @@ import com.irurueta.geometry.EuclideanTransformation2D;
 import com.irurueta.geometry.Point2D;
 import com.irurueta.geometry.estimators.LockedException;
 import com.irurueta.geometry.estimators.NotReadyException;
-import com.irurueta.numerical.EvaluationException;
-import com.irurueta.numerical.GradientEstimator;
 import com.irurueta.numerical.fitting.FittingException;
 import com.irurueta.numerical.fitting.LevenbergMarquardtMultiDimensionFitter;
 import com.irurueta.numerical.fitting.LevenbergMarquardtMultiDimensionFunctionEvaluator;
@@ -39,10 +37,25 @@ import java.util.List;
  * LMSE terms.
  * Typically, a refiner is used by a robust estimator, however it can also be
  * useful in some other situations.
+ * Instances of this class are not thread-safe: they are meant to be configured and executed from a
+ * single thread for performance reasons.
  */
 @SuppressWarnings("DuplicatedCode")
 public class EuclideanTransformation2DRefiner extends
         PairMatchesAndInliersDataRefiner<EuclideanTransformation2D, Point2D, Point2D> {
+
+    /**
+     * Number of coordinates (x and y) of the signed differences fitted for each inlier.
+     */
+    private static final int COMPONENTS = 2;
+
+    /**
+     * Tolerance used by the Levenberg-Marquardt fitter to stop iterating.
+     * It is tighter than the fitter default (1e-3), which stops too early on colinear data, but not so tight that
+     * large or noisy inlier sets risk reaching the fitter's maximum number of iterations (which would make the
+     * refinement fail and the robust estimator fall back to its non-refined estimate).
+     */
+    private static final double FITTER_TOLERANCE = 1e-6;
 
     /**
      * Point to be reused when computing residuals.
@@ -201,13 +214,17 @@ public class EuclideanTransformation2DRefiner extends
             System.arraycopy(initialEstimation.getTranslation(), 0, initParams,
                     1, EuclideanTransformation2D.NUM_TRANSLATION_COORDS);
 
-            // output values to be fitted/optimized are the residuals of each inlier, whose
-            // ideal value is zero (the residuals of the initial estimation must not be used
-            // as target, otherwise the fit is already at its minimum and nothing is refined)
-            final var y = new double[numInliers];
-            // input values will contain 2 sets of 2D points to compute residuals
-            final var nDims = 2 * Point2D.POINT2D_HOMOGENEOUS_COORDINATES_LENGTH;
-            final var x = new Matrix(numInliers, nDims);
+            // The fitted outputs are the signed coordinate differences (x and y) between each transformed
+            // input point and its matched output point, whose ideal value is zero (the residuals of the
+            // initial estimation must not be used as target, otherwise the fit is already at its minimum
+            // and nothing is refined). Fitting signed differences (smooth, linear in the translation) instead
+            // of Euclidean distances (non-smooth at zero) lets Levenberg-Marquardt converge accurately, even
+            // when inlier points are colinear.
+            final var nOutputs = COMPONENTS * numInliers;
+            final var y = new double[nOutputs];
+            // input values contain 2 sets of 2D points plus the component (0 = x, 1 = y) of each output
+            final var nDims = 2 * Point2D.POINT2D_HOMOGENEOUS_COORDINATES_LENGTH + 1;
+            final var x = new Matrix(nOutputs, nDims);
             final var nSamples = inliers.length();
             var pos = 0;
             for (var i = 0; i < nSamples; i++) {
@@ -217,34 +234,22 @@ public class EuclideanTransformation2DRefiner extends
                     final var outputPoint = samples2.get(i);
                     inputPoint.normalize();
                     outputPoint.normalize();
-                    x.setElementAt(pos, 0, inputPoint.getHomX());
-                    x.setElementAt(pos, 1, inputPoint.getHomY());
-                    x.setElementAt(pos, 2, inputPoint.getHomW());
-                    x.setElementAt(pos, 3, outputPoint.getHomX());
-                    x.setElementAt(pos, 4, outputPoint.getHomY());
-                    x.setElementAt(pos, 5, outputPoint.getHomW());
-
-                    y[pos] = 0.0;
+                    for (var component = 0; component < COMPONENTS; component++) {
+                        final var row = COMPONENTS * pos + component;
+                        x.setElementAt(row, 0, inputPoint.getInhomX());
+                        x.setElementAt(row, 1, inputPoint.getInhomY());
+                        x.setElementAt(row, 2, 1.0);
+                        x.setElementAt(row, 3, outputPoint.getInhomX());
+                        x.setElementAt(row, 4, outputPoint.getInhomY());
+                        x.setElementAt(row, 5, 1.0);
+                        x.setElementAt(row, 6, component);
+                        // y[row] is already 0.0
+                    }
                     pos++;
                 }
             }
 
             final var evaluator = new LevenbergMarquardtMultiDimensionFunctionEvaluator() {
-
-                private final Point2D inputPoint = Point2D.create(CoordinatesType.HOMOGENEOUS_COORDINATES);
-
-                private final Point2D outputPoint = Point2D.create(CoordinatesType.HOMOGENEOUS_COORDINATES);
-
-                private final EuclideanTransformation2D transformation = new EuclideanTransformation2D();
-
-                private final GradientEstimator gradientEstimator = new GradientEstimator(params -> {
-                    // copy values
-                    transformation.getRotation().setTheta(params[0]);
-                    System.arraycopy(params, 1, transformation.getTranslation(), 0,
-                            EuclideanTransformation2D.NUM_TRANSLATION_COORDS);
-
-                    return residual(transformation, inputPoint, outputPoint);
-                });
 
                 @Override
                 public int getNumberOfDimensions() {
@@ -258,24 +263,37 @@ public class EuclideanTransformation2DRefiner extends
 
                 @Override
                 public double evaluate(final int i, final double[] point, final double[] params,
-                                       final double[] derivatives) throws EvaluationException {
-                    inputPoint.setHomogeneousCoordinates(point[0], point[1], point[2]);
-                    outputPoint.setHomogeneousCoordinates(point[3], point[4], point[5]);
+                                       final double[] derivatives) {
+                    // columns 0, 1 and 3, 4 hold inhomogeneous coordinates of input and output points
+                    // (columns 2 and 5 are w = 1)
+                    final var px = point[0];
+                    final var py = point[1];
+                    final var qx = point[3];
+                    final var qy = point[4];
+                    final var sin = Math.sin(params[0]);
+                    final var cos = Math.cos(params[0]);
 
-                    // copy values
-                    transformation.getRotation().setTheta(params[0]);
-                    System.arraycopy(params, 1, transformation.getTranslation(), 0,
-                            EuclideanTransformation2D.NUM_TRANSLATION_COORDS);
-
-                    final var y = residual(transformation, inputPoint, outputPoint);
-                    gradientEstimator.gradient(params, derivatives);
-
-                    return y;
+                    // derivatives of the signed difference respect to (theta, tx, ty)
+                    if (point[6] == 0.0) {
+                        derivatives[0] = -sin * px - cos * py;
+                        derivatives[1] = 1.0;
+                        derivatives[2] = 0.0;
+                        return cos * px - sin * py + params[1] - qx;
+                    } else {
+                        derivatives[0] = cos * px - sin * py;
+                        derivatives[1] = 0.0;
+                        derivatives[2] = 1.0;
+                        return sin * px + cos * py + params[2] - qy;
+                    }
                 }
             };
 
             final var fitter = new LevenbergMarquardtMultiDimensionFitter(evaluator, x, y,
                     getRefinementStandardDeviation());
+            // The default tolerance (1e-3) is an absolute/relative change of chi-square, which stops the
+            // iterations too early when residuals are tiny (e.g. colinear data), leaving the translation
+            // inaccurate. A tighter tolerance (FITTER_TOLERANCE) is used; dependency tolerance is not scaled by sigma.
+            fitter.setTol(FITTER_TOLERANCE);
 
             fitter.fit();
 
