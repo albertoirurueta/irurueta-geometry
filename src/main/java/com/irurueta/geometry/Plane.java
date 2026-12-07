@@ -27,6 +27,12 @@ import java.util.Objects;
  * Class defining a plane.
  * Planes can be expressed using the following expression:
  * A * x + B * y + C * z + D = 0
+ * <p>
+ * Planes are homogeneous 4-vectors (A, B, C, D) that are incident to a point X when pi^T X = 0; the
+ * join of three points and the meet of three planes follow the construction explained in Hartley, R.
+ * and Zisserman, A. (2003), Multiple View Geometry in Computer Vision, 2nd ed., Cambridge University
+ * Press, chapter 3. The mathematical derivations are explained in the documentation page
+ * points-lines-planes.adoc (see also reference.adoc, bib-hartley-zisserman).
  */
 @SuppressWarnings("DuplicatedCode")
 public class Plane implements Serializable {

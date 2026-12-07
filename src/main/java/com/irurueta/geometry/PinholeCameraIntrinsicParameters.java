@@ -29,6 +29,12 @@ import java.io.Serializable;
  * Intrinsic parameters are those such as horizontal/vertical focal length,
  * skewness of axes or principal point of an image (which is usually related
  * to lens/sensor slanting).
+ * <p>
+ * The intrinsic parameters are the entries of the upper triangular calibration matrix K (focal
+ * lengths, skewness and principal point) obtained by the RQ decomposition of the left 3x3 block of a
+ * camera matrix, see Hartley and Zisserman, Multiple View Geometry in Computer Vision, 2nd ed.,
+ * Cambridge University Press, 2003, section 6.1 and section 6.2.4. The mathematical details are
+ * explained in the documentation page pinhole-camera.adoc.
  */
 public class PinholeCameraIntrinsicParameters implements Serializable, Cloneable {
 

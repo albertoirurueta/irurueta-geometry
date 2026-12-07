@@ -1,6 +1,6 @@
 = Transformation Estimators
-:description: Robust estimation of Euclidean, metric, affine and projective transformations from point, line or plane correspondences using the Kabsch algorithm and DLT, with RANSAC/LMedS/MSAC/PROSAC/PROMedS variants.
-:keywords: EuclideanTransformation estimator, AffineTransformation estimator, ProjectiveTransformation estimator, Kabsch algorithm, DLT, homography estimation, RANSAC
+:description: How Euclidean, metric, affine and projective transformations are estimated from point, line or plane correspondences in irurueta-geometry: Kabsch/Procrustes derivation, affine and DLT linear systems with proofs, degeneracies, minimal samples, normalization, and Levenberg-Marquardt refinement.
+:keywords: EuclideanTransformation estimator, MetricTransformation estimator, AffineTransformation estimator, ProjectiveTransformation estimator, Kabsch algorithm, orthogonal Procrustes, DLT, homography estimation, Levenberg-Marquardt, transfer error, RANSAC
 
 NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
 
@@ -10,22 +10,27 @@ families described in xref:transformations.adoc[]: Euclidean, metric, affine and
 correspondences, build a candidate transformation from it, score the candidate against the rest of the data,
 and repeat -- with RANSAC, LMedS, MSAC, PROSAC and PROMedS differing only in the scoring rule
 (xref:estimators.adoc#ransac[], xref:estimators.adoc#lmeds[], xref:estimators.adoc#msac[],
-xref:estimators.adoc#prosac-promeds[]).
+xref:estimators.adoc#prosac-promeds[]). This page derives, from a mathematical point of view, the algorithm that
+produces each candidate (the *minimal solver*), the cost that the optional refinement minimizes afterwards, and
+what the code does on degenerate data. Symbols follow xref:notation.adoc[]; the page layout follows the algorithm
+template described there.
 
-What is genuinely specific to these four hierarchies is where they split into two architecturally different
-groups:
+[#overview]
+== Overview: where the minimal solver lives
+
+What is specific to these four hierarchies is where they split into two architecturally different groups:
 
 [cols="1,2,2",options="header"]
 |===
 |Family |Euclidean &amp; Metric |Affine &amp; Projective
 
 |Non-robust algorithm
-|a real, standalone, reusable `XxxEstimator` class
-|none -- closed form is inlined per robust subclass
+|a standalone, reusable `XxxEstimator` class (points; lines/planes for metric)
+|none: the solver is a constructor / `setTransformationFromXxx` method of the transformation class itself (`AffineTransformation2D`, `ProjectiveTransformation3D`, ...)
 
 |How the robust wrapper gets a hypothesis
-|**delegates**: constructs the non-robust estimator internally and calls `estimate()`
-|**duplicates**: rebuilds the same linear solve inline, once per robust subclass
+|`RobustListener` of the abstract robust class creates the non-robust estimator once and calls `estimate()` on every minimal sample
+|`RobustListener` of the abstract per-correspondence-type class (`PointCorrespondence...`, `LineCorrespondence...`, `PlaneCorrespondence...`) calls the transformation constructor on every minimal sample
 
 |Correspondence types
 |Euclidean: point only. Metric: point, *and* line (2D) / plane (3D) (<<metric-lines-planes>>)
@@ -34,102 +39,259 @@ groups:
 |Minimal sample size (2D / 3D)
 |points: 3 / 4 (weak minimum 2 / 3); metric lines/planes: 3 lines / 4 planes (no weak minimum)
 |3 / 4 (affine), 4 / 5 (projective) -- same count for the line/plane variant as the point one
+
+|Residual used to score a hypothesis
+|point: Euclidean distance between the transformed input point and the output point; line/plane: algebraic, stem:[1-\lvert \mathbf{l}'\cdot T(\mathbf{l})\rvert]
+|same
 |===
 
+The abstract robust classes of all four hierarchies keep the shared logic in one package-private `RobustListener`
+inner class that the five concrete subclasses (RANSAC, LMedS, MSAC, PROSAC, PROMedS) reuse, supplying only their
+thresholds and quality scores. The whole life of a hypothesis -- from the random sample to the optional
+Levenberg-Marquardt polish of the inliers -- is summarized below and detailed in the following sections.
+
+image::refinement-pipeline.svg[From a minimal sample to a refined transformation: closed-form hypothesis, residuals, scoring, Levenberg-Marquardt refinement of the inliers, and fallback to the unrefined estimate on failure]
+
 [#euclidean-metric]
-== Euclidean and metric: the robust wrapper reuses a real non-robust estimator
+== Euclidean and metric from points: Kabsch / orthogonal Procrustes
 
-`EuclideanTransformation2DEstimator` is the one non-robust algorithm on this page that is not just an inlined
-constructor call. Its javadoc states plainly: *"This estimator uses Kabsch algorithm on 2D. A minimum of 3
-non-coincident matched 2D input/output points is required for estimation. For some point configurations 2
-points are enough to find a valid solution. If more points are provided an LMSE (Least Mean Squared Error)
-solution will be found."* (`EuclideanTransformation2DEstimator.java:31-41`, citing
-https://en.wikipedia.org/wiki/Kabsch_algorithm[Wikipedia's Kabsch algorithm article]).
-`EuclideanTransformation3DEstimator` is the 3D analogue (minimum 4 points, weak minimum 3), citing the same
-Wikipedia article plus http://nghiaho.com/?page_id=671[nghiaho.com] (`EuclideanTransformation3DEstimator.java:31-43`).
-`MetricTransformation2DEstimator`/`3DEstimator` follow the identical shape (minimum 3/4 points, weak minimum
-2/3, LMSE when over-determined), with the 3D class explicitly citing a
-http://stackoverflow.com/questions/13432805/finding-translation-and-scale-on-two-sets-of-points-to-get-least-square-error-in[StackOverflow
-derivation] of least-squares scale/rotation/translation fitting (`MetricTransformation3DEstimator.java:36-39`).
+=== Problem statement
 
-The **Kabsch algorithm** (xref:reference.adoc#bib-kabsch[Kabsch, 1976]) finds the rotation latexmath:[R]
-minimizing the sum of squared distances between one point set and a rotated/translated copy of another:
+Given matched points stem:[\mathbf{p}_i \leftrightarrow \mathbf{q}_i] (stem:[i=1,\dots,n], dimension stem:[d=2] or
+stem:[3]), find the rotation stem:[\mathbf{R}\in SO(d)], the translation stem:[\mathbf{t}] and, for a metric
+(similarity) transformation, the scale stem:[s>0] that minimize the sum of squared distances
 
 [stem]
 ++++
-(\mathbf{R}, \mathbf{t}) = \operatorname*{arg\,min}_{\mathbf{R},\,\mathbf{t}} \sum_i \lVert \mathbf{q}_i - (\mathbf{R}\,\mathbf{p}_i + \mathbf{t}) \rVert^2, \qquad \mathbf{R}^{\mathsf T}\mathbf{R} = \mathbf{I},\ \det \mathbf{R} = 1
+E(s,\mathbf{R},\mathbf{t}) = \sum_{i=1}^{n} \lVert \mathbf{q}_i - (s\,\mathbf{R}\,\mathbf{p}_i + \mathbf{t}) \rVert^2, \qquad \mathbf{R}^{\mathsf T}\mathbf{R} = \mathbf{I},\ \det \mathbf{R} = 1
 ++++
 
-=== The Kabsch construction, step by step
+A Euclidean transformation is the special case stem:[s=1] (xref:transformations.adoc[]). The solution below is
+attributed to Kabsch (xref:reference.adoc#bib-kabsch[Kabsch, 1976]); the original paper was not consulted for this
+page, so the derivation is written out self-contained. The library cites the
+https://en.wikipedia.org/wiki/Kabsch_algorithm[Wikipedia Kabsch algorithm article] in the Javadoc of
+`EuclideanTransformation2D/3DEstimator`.
 
-Kabsch's own closed-form solution -- not itself in any of the three source PDFs, since it is a 1976
-crystallography paper the library only cites via Wikipedia, but built entirely from the SVD machinery this
-library already relies on elsewhere (xref:reference.adoc#bib-numerical-recipes[Numerical Recipes] &#167;2.6) --
-proceeds in four steps that a reader of `EuclideanTransformation2D/3DEstimator.java` will recognize directly:
+=== Degrees of freedom and minimal sample
 
-. **Center both point sets** on their centroids: stem:[\mathbf{\bar p}=\tfrac1n\sum_i \mathbf{p}_i], stem:[\mathbf{\bar q}=\tfrac1n\sum_i \mathbf{q}_i], stem:[\mathbf{p}_i'=\mathbf{p}_i-\mathbf{\bar p}], stem:[\mathbf{q}_i'=\mathbf{q}_i-\mathbf{\bar q}]. The translation is recovered
-at the very end as stem:[\mathbf{t}=\mathbf{\bar q}-\mathbf{R}\mathbf{\bar p}] -- rotation and translation are decoupled by this centering,
-which is exactly why the *rotation* problem below never mentions stem:[\mathbf{t}].
-. **Build the cross-covariance matrix** stem:[\mathbf{H}=\sum_i \mathbf{p}_i'\,\mathbf{q}_i'^{\mathsf T}] (a 2&#215;2 matrix in 2D, 3&#215;3
-in 3D) -- the only place the actual coordinates enter the computation.
-. **Take the SVD** stem:[\mathbf{H}=\mathbf{U}\boldsymbol{\Sigma} \mathbf{V}^{\mathsf T}].
-. **Recover the optimal rotation** stem:[\mathbf{R}=\mathbf{V}\,\mathbf{U}^{\mathsf T}], *unless* stem:[\det(\mathbf{V}\mathbf{U}^{\mathsf T})<0], in
-which case one singular value's sign is flipped first (`MetricTransformation2DEstimator.java`: `if
-(Utils.det(r) < 0.0) { ... }`, negating the last column of stem:[\mathbf{V}] and recomputing stem:[\mathbf{R}=\mathbf{V}\mathbf{U}^{\mathsf T}], rather than negating a column of stem:[\mathbf{R}], which is only equivalent when stem:[\mathbf{U}] is the identity). This check is not
-optional bookkeeping: without it, a reflection (stem:[\det \mathbf{R}=-1]) minimizes the same sum of squared
-distances just as well as a true rotation whenever the point configuration is close to planar/collinear, and
-the sign flip is precisely what keeps the result inside stem:[SO(n)] rather than the larger group
-stem:[O(n)] of all orthogonal matrices.
+A 2D metric transformation has 4 degrees of freedom (stem:[s], stem:[\theta], two translations; 3 when stem:[s=1])
+and a 3D one has 7 (stem:[s], three rotation parameters, three translations; 6 when stem:[s=1]). Counting
+equations (each point gives stem:[d]) suggests 2 points in 2D and 3 in 3D, but the count is not the whole story:
+the information about the rotation is carried by the *centered* points stem:[\mathbf{p}_i-\bar{\mathbf{p}}], and
+stem:[n] centered points span at most stem:[n-1] dimensions. The library therefore distinguishes (constants of
+`EuclideanTransformation2D/3DEstimator` and `MetricTransformation2D/3DEstimator`):
 
-`MetricTransformation2D/3DEstimator` solve the identical rotation problem, then recover a single extra unknown
--- a uniform scale -- directly from the same SVD, with no further decomposition
-(`MetricTransformation2DEstimator.java:432-436`):
+[cols="1,1,1,3",options="header"]
+|===
+|Dimension |`MINIMUM_SIZE` |`WEAK_MINIMUM_SIZE` |Meaning
+|2D |3 |2 |3 points give a full-rank stem:[2\times2] cross-covariance (generically). With 2 points it has rank 1: the rotation is still determined (the determinant constraint fixes the missing direction), but only if the estimator is created with `weakMinimumSizeAllowed = true`.
+|3D |4 |3 |4 non-coplanar points give a full-rank stem:[3\times3] cross-covariance. 3 non-colinear points have rank 2 and still determine a unique proper rotation; again only in weak mode.
+|===
+
+The default (`weakMinimumSizeAllowed = false`) demands full rank; the robust estimators forward
+both constants (`EuclideanTransformation2DRobustEstimator.MINIMUM_SIZE = EuclideanTransformation2DEstimator.MINIMUM_SIZE`)
+and call `getMinimumPoints()` of the non-robust estimator to size their samples.
+
+=== Derivation
+
+*Step 1: translation decouples.* For fixed stem:[s] and stem:[\mathbf{R}], stem:[E] is a convex quadratic in
+stem:[\mathbf{t}] and its gradient vanishes at stem:[\mathbf{t}=\bar{\mathbf{q}}-s\mathbf{R}\bar{\mathbf{p}}], with the
+centroids stem:[\bar{\mathbf{p}}=\tfrac1n\sum_i\mathbf{p}_i], stem:[\bar{\mathbf{q}}=\tfrac1n\sum_i\mathbf{q}_i]. Substituting, and writing
+stem:[\mathbf{p}'_i=\mathbf{p}_i-\bar{\mathbf{p}}], stem:[\mathbf{q}'_i=\mathbf{q}_i-\bar{\mathbf{q}}], the cost no longer depends on stem:[\mathbf{t}]:
 
 [stem]
 ++++
-s = \frac{\sum_i \mathbf{e}_i\,\boldsymbol{\sigma}_i}{\sum_i \lVert \mathbf{p}_i' \rVert^2}, \qquad t = \mathbf{\bar q} - s\,\mathbf{R}\,\mathbf{\bar p}
+E = \sum_i \lVert \mathbf{q}'_i - s\,\mathbf{R}\,\mathbf{p}'_i \rVert^2
+  = \sum_i \lVert \mathbf{q}'_i \rVert^2 \;-\; 2s \sum_i \mathbf{q}_i'^{\mathsf T}\mathbf{R}\,\mathbf{p}'_i \;+\; s^2 \sum_i \lVert \mathbf{p}'_i \rVert^2 ,
 ++++
 
-where stem:[\sigma_i] are stem:[\mathbf{H}]'s singular values and stem:[\mathbf{e}_i=\pm1] carries the same
-reflection sign-fix as the rotation step (the denominator, `inCov` in the source, is the input point set's own
-variance around its centroid). `EuclideanTransformation2D/3DEstimator` is the stem:[s=1] special case,
-consistent with xref:transformations.adoc[]'s statement that Euclidean is metric with scale fixed at 1 -- which
-is why every transformation on that page's Euclidean/metric rows (rotation plus translation, optionally plus
-scale) reduces to the same handful of linear-algebra primitives regardless of dimension.
+where stem:[\lVert\mathbf{R}\mathbf{p}'_i\rVert=\lVert\mathbf{p}'_i\rVert] was used.
 
-Because this non-robust estimator is a real, independently useful class, the robust wrapper does not
-reimplement anything: it *forwards* the minimal-sample-size constants from the non-robust class --
+*Step 2: the rotation maximizes a trace.* For any stem:[s>0] only the middle term depends on stem:[\mathbf{R}], so the
+optimal rotation maximizes stem:[\sum_i\mathbf{q}_i'^{\mathsf T}\mathbf{R}\,\mathbf{p}'_i=\operatorname{tr}(\mathbf{R}\mathbf{M})] with the
+*cross-covariance matrix* (in the code, the matrix `m`)
+
+[stem]
+++++
+\mathbf{M} = \sum_i \mathbf{p}'_i\,\mathbf{q}_i'^{\mathsf T} = \mathbf{U}\mathbf{\Sigma}\mathbf{V}^{\mathsf T}, \qquad \sigma_1\ge\dots\ge\sigma_d\ge0 .
+++++
+
+(This is the matrix called stem:[\mathbf{H}] in most Kabsch write-ups; it is renamed stem:[\mathbf{M}] here because
+xref:notation.adoc[] reserves stem:[\mathbf{H}] for homographies.) With the SVD,
+stem:[\operatorname{tr}(\mathbf{R}\mathbf{U}\mathbf{\Sigma}\mathbf{V}^{\mathsf T})=\operatorname{tr}(\mathbf{\Sigma}\,\mathbf{Z})] where
+stem:[\mathbf{Z}=\mathbf{V}^{\mathsf T}\mathbf{R}\mathbf{U}] is orthogonal. Its diagonal entries satisfy
+stem:[Z_{jj}\le 1], hence
+
+[stem]
+++++
+\operatorname{tr}(\mathbf{\Sigma}\mathbf{Z}) = \sum_j \sigma_j Z_{jj} \le \sum_j \sigma_j ,
+\qquad \text{with equality for } \mathbf{Z}=\mathbf{I}\ \Longleftrightarrow\ \mathbf{R}=\mathbf{V}\mathbf{U}^{\mathsf T}.
+++++
+
+This is the optimal *orthogonal* matrix. It is a rotation only if stem:[\det(\mathbf{V}\mathbf{U}^{\mathsf T})=+1]. If
+stem:[\det(\mathbf{V}\mathbf{U}^{\mathsf T})=-1] the best orthogonal matrix is a reflection, and the best *rotation* is
+(standard result, stated here without proof)
+
+[stem]
+++++
+\mathbf{R} = \mathbf{V}\,\operatorname{diag}\bigl(1,\dots,1,\det(\mathbf{V}\mathbf{U}^{\mathsf T})\bigr)\,\mathbf{U}^{\mathsf T}, \qquad
+\operatorname{tr}(\mathbf{\Sigma}\mathbf{Z}) = \sigma_1+\dots+\sigma_{d-1}-\sigma_d ,
+++++
+
+i.e. the sign of the direction of the *smallest* singular value is flipped, which is the cheapest way to restore
+stem:[\det\mathbf{R}=+1]. This is why the reflection fix of the code negates the last column of stem:[\mathbf{V}] (the
+singular values are sorted in descending order).
+
+*Step 3: scale.* With stem:[\mathbf{R}] fixed, stem:[E] is quadratic in stem:[s], minimized at
+
+[stem]
+++++
+s = \frac{\operatorname{tr}(\mathbf{R}\mathbf{M})}{\sum_i\lVert\mathbf{p}'_i\rVert^2} = \frac{\sum_j e_j\,\sigma_j}{\sum_i\lVert\mathbf{p}'_i\rVert^2},
+\qquad \mathbf{e}=(1,\dots,1,\det(\mathbf{V}\mathbf{U}^{\mathsf T})),
+++++
+
+and the translation is stem:[\mathbf{t}=\bar{\mathbf{q}}-s\,\mathbf{R}\,\bar{\mathbf{p}}]. The Euclidean case sets stem:[s=1].
+
+image::kabsch-procrustes.svg[Kabsch/Procrustes construction: matched points, centering on the centroids, cross-covariance SVD, rotation, scale and translation]
+
+=== Degenerate configurations and the exceptions thrown
+
+All four estimators throw `CoincidentPointsException` (checked) for the cases below.
+
+[cols="2,3",options="header"]
+|===
+|Configuration |What the code does
+|All input points coincide (stem:[\sum_i\lVert\mathbf{p}'_i\rVert^2=0])
+|Metric estimators: explicit `inCov == 0.0` check, exception. Euclidean estimators: stem:[\mathbf{M}=\mathbf{0}] has nullity stem:[d], so the nullity check below throws unless weak mode is on.
+|Cross-covariance rank deficient (`decomposer.getNullity() > 0`): colinear or coplanar (3D) points, or only the weak minimum number of points
+|Exception when `weakMinimumSizeAllowed` is false (default). In weak mode the nullity is *not* checked: rank stem:[d-1] is legitimate (see above), but rank stem:[\le d-2] (3 colinear points in 3D) leaves the rotation about the line arbitrary and the estimator silently returns one of the valid rotations.
+|Numerical failure (`AlgebraException`, `InvalidRotationMatrixException`)
+|Wrapped into `CoincidentPointsException`.
+|Fewer than `getMinimumPoints()` points, or lists of different sizes
+|`NotReadyException` from `estimate()`; `IllegalArgumentException` from `setPoints`.
+|===
+
+[WARNING]
+====
+*Code vs literature.* `MetricTransformation2D/3DEstimator` apply the reflection fix as derived above (negate the
+last column of stem:[\mathbf{V}] and recompute stem:[\mathbf{V}\mathbf{U}^{\mathsf T}]). `EuclideanTransformation2D/3DEstimator`
+instead negate the last column of the *rotation matrix* stem:[\mathbf{V}\mathbf{U}^{\mathsf T}] itself, which equals
+stem:[\mathbf{V}\mathbf{U}^{\mathsf T}\operatorname{diag}(1,\dots,-1)]; this differs from the optimal
+stem:[\mathbf{V}\operatorname{diag}(1,\dots,-1)\mathbf{U}^{\mathsf T}] unless stem:[\mathbf{U}] commutes with the sign matrix
+(for instance stem:[\mathbf{U}=\mathbf{I}], the only case the code comment of the metric estimators says is equivalent). The branch is taken exactly when stem:[\det(\mathbf{V}\mathbf{U}^{\mathsf T})<0], i.e. for
+rank-deficient samples in weak mode and for nearly planar noisy data. In a Monte Carlo check with exact data
+(random rotations; 3 non-colinear points in 3D, 2 points in 2D, weak mode) `EuclideanTransformation3DEstimator`
+returned a transformation that does not map the inputs onto the outputs in 143 of 200 trials and
+`EuclideanTransformation2DEstimator` in 78 of 200, while `MetricTransformation3D/2DEstimator` were exact in all of
+them. This page documents the algorithm; the discrepancy is reported separately, not changed here.
+====
+
+=== Numerical considerations
+
+Centering removes the translation from the problem, so the SVD is of a stem:[d\times d] matrix whose entries are
+sums of products of centered coordinates; no normalization of the data is necessary. The singular values are
+used in the scale formula directly: in the code stem:[\sum_j e_j\sigma_j] is `ArrayUtils.dotProduct(s, e)` and the
+denominator is `inCov`. Using the same centered quantities for the rotation and the scale gives the least-squares
+scale, not a ratio of norms of the two clouds. Rank and nullity tests (here and in the sections below) use the SVD's relative negligible-singular-value
+threshold of `irurueta-algebra`, stem:[0.5\sqrt{m+n+1}\,\sigma_1\,\varepsilon] with stem:[\varepsilon=10^{-12}] by default
+(`SingularValueDecomposer.EPS`), so a nearly degenerate sample is only rejected when its smallest singular
+value is that small relative to the largest.
+
+=== Complexity
+
+Building stem:[\mathbf{M}] is stem:[O(n\,d^2)]; the SVD of a stem:[d\times d] matrix is constant. A robust estimator
+therefore pays this once per minimal sample (stem:[n=d+1]) and stem:[O(n)] per scored hypothesis.
+
+=== Where it lives in the code
+
+`EuclideanTransformation2DEstimator`, `EuclideanTransformation3DEstimator`, `MetricTransformation2DEstimator`,
+`MetricTransformation3DEstimator` (`com.irurueta.geometry.estimators`). The 3D classes return a
+`MatrixRotation3D`, the 2D ones a `Rotation2D`; the SVD is `SingularValueDecomposer` of `irurueta-algebra`.
+
+=== Example
 
 [source,java]
 ----
-// EuclideanTransformation2DRobustEstimator.java:41,46
+// ground truth: scale 2.5, rotation of 0.7 rad about a unit axis, translation (3, -1, 0.5)
+final var axis = 1.0 / Math.sqrt(3.0);
+final var truth = new MetricTransformation3D(new MatrixRotation3D(axis, axis, axis, 0.7),
+        new double[]{3.0, -1.0, 0.5}, 2.5);
+
+final var random = new Random(0);
+final List<Point3D> input = new ArrayList<>();
+final List<Point3D> output = new ArrayList<>();
+for (var i = 0; i < 20; i++) {
+    final var p = new InhomogeneousPoint3D(random.nextGaussian(), random.nextGaussian(), random.nextGaussian());
+    input.add(p);
+    output.add(truth.transformAndReturnNew(p));
+}
+
+// closed-form least squares: centroids + SVD of the cross-covariance matrix
+final var estimator = new MetricTransformation3DEstimator(input, output, false);
+final var estimated = estimator.estimate();
+// estimated.getScale() = 2.5, estimated.getTranslation() = (3, -1, 0.5) up to rounding
+
+// robust version with 4 gross outliers among the outputs
+for (var i = 0; i < 4; i++) {
+    output.set(i, new InhomogeneousPoint3D(10.0 * random.nextGaussian(), 10.0 * random.nextGaussian(),
+            10.0 * random.nextGaussian()));
+}
+final var robust = new RANSACMetricTransformation3DRobustEstimator(input, output);
+robust.setThreshold(1e-3);
+final var result = robust.estimate();
+// robust.getInliersData().getNumInliers() = 16
+----
+
+Note that the axis passed to `MatrixRotation3D(axisX, axisY, axisZ, theta)` must be a unit vector.
+
+=== Robust wrappers
+
+Because the non-robust estimator is a real, reusable class, the robust wrapper reimplements nothing: it constructs
+one private estimator per `RobustListener` and delegates each minimal sample to it. The constants are forwarded,
+
+[source,java]
+----
+// EuclideanTransformation2DRobustEstimator
 public static final int MINIMUM_SIZE = EuclideanTransformation2DEstimator.MINIMUM_SIZE;         // 3
 public static final int WEAK_MINIMUM_SIZE = EuclideanTransformation2DEstimator.WEAK_MINIMUM_SIZE; // 2
 ----
 
--- and every concrete `{RANSAC|LMedS|MSAC|PROSAC|PROMedS}EuclideanTransformation2DRobustEstimator` literally
-constructs a private `EuclideanTransformation2DEstimator` and delegates the minimal-sample hypothesis to it:
+and the hypothesis generation and scoring of `RobustListener` are (abridged):
 
 [source,java]
 ----
-// RANSACEuclideanTransformation2DRobustEstimator.java:338-374 (abridged)
-private final EuclideanTransformation2DEstimator nonRobustEstimator =
-        new EuclideanTransformation2DEstimator(isWeakMinimumSizeAllowed());
-...
-public void estimatePreliminarSolutions(final int[] samplesIndices, final List<EuclideanTransformation2D> solutions) {
-    nonRobustEstimator.setPoints(subsetInputPoints, subsetOutputPoints);
-    solutions.add(nonRobustEstimator.estimate());
+// MetricTransformation3DRobustEstimator.RobustListener (shared by the five concrete estimators)
+public int getSubsetSize() {
+    return nonRobustEstimator.getMinimumPoints();
+}
+
+public void estimatePreliminarSolutions(final int[] samplesIndices, final List<MetricTransformation3D> solutions) {
+    subsetInputPoints.clear();
+    subsetOutputPoints.clear();
+    for (final var samplesIndex : samplesIndices) {
+        subsetInputPoints.add(inputPoints.get(samplesIndex));
+        subsetOutputPoints.add(outputPoints.get(samplesIndex));
+    }
+    try {
+        nonRobustEstimator.setPoints(subsetInputPoints, subsetOutputPoints);
+        solutions.add(nonRobustEstimator.estimate());
+    } catch (final Exception e) {
+        // degenerate sample: no solution is added
+    }
+}
+
+public double computeResidual(final MetricTransformation3D currentEstimation, final int i) {
+    currentEstimation.transform(inputPoints.get(i), testPoint);
+    return outputPoints.get(i).distanceTo(testPoint);   // geometric (Euclidean) distance
 }
 ----
 
-`MetricTransformation2D/3DRobustEstimator` follow the identical delegation pattern. This is the only place in
-`com.irurueta.geometry.estimators` where "compose, don't duplicate" holds across the non-robust/robust boundary
--- contrast with affine and projective transformations below, and with the inlined constructions in
-xref:point-line-plane-estimators.adoc[] and xref:conic-quadric-estimators.adoc[]. Euclidean transformations
-only have the point-correspondence variant. Metric transformations also have a line (2D) and plane (3D)
-correspondence flavor, described in <<metric-lines-planes,the next section>>, which delegates to its own
-non-robust estimator in the same way. 30 concrete robust subclasses total (5 algorithms &#215; {Euclidean2D,
-Euclidean3D, Metric2D, Metric3D, MetricLine2D, MetricPlane3D}).
+The default weak-minimum flag is `false`, the default method is `RobustEstimatorMethod.PROMEDS`
+(`DEFAULT_ROBUST_METHOD`) and the point-based thresholds default to `1.0` (RANSAC, MSAC, PROSAC) and `1.0` for the
+LMedS/PROMedS stop threshold. Euclidean transformations only have the point-correspondence variant. Metric
+transformations also have a line (2D) and plane (3D) correspondence flavor, described next, which delegates to its
+own non-robust estimator in the same way. 30 concrete robust subclasses in total (5 algorithms &#215;
+{Euclidean2D, Euclidean3D, Metric2D, Metric3D, MetricLine2D, MetricPlane3D}).
 
 [#metric-lines-planes]
 === Metric transformations from line and plane correspondences
@@ -290,246 +452,516 @@ and propagates the kept covariance through the quaternion normalization, so it h
 unobservable quaternion norm (rank at most 7).
 
 [#affine]
-== Affine transformations: the closed form is duplicated, not shared
+== Affine transformations from points, lines and planes
 
-`AffineTransformation2DRobustEstimator` has **no** standalone non-robust sibling. Its javadoc: *"algorithms to
-robustly find the best affine 2D transformation for collections of matching 2D points, or 2D lines"*
-(`AffineTransformation2DRobustEstimator.java:26-30`), with `MINIMUM_SIZE = 3`
-(`AffineTransformation2DRobustEstimator.java:40`) and two intermediate abstracts,
-`PointCorrespondenceAffineTransformation2DRobustEstimator` and
-`LineCorrespondenceAffineTransformation2DRobustEstimator`. `AffineTransformation3DRobustEstimator` is the
-3D analogue (`MINIMUM_SIZE = 4`, `AffineTransformation3DRobustEstimator.java:40`), with
-`PointCorrespondenceAffineTransformation3DRobustEstimator` and
-`PlaneCorrespondenceAffineTransformation3DRobustEstimator` (a 3D affine map's codimension-1 analogue of a 2D
-line is a plane).
+=== Problem statement
 
-=== Why 3 points in 2D, 4 in 3D
+An affine map is stem:[\mathbf{q}=\mathbf{A}\mathbf{p}+\mathbf{t}] with an invertible stem:[d\times d] matrix
+stem:[\mathbf{A}] (xref:transformations.adoc[]). Given matched points, lines (2D) or planes (3D), find
+stem:[(\mathbf{A},\mathbf{t})]. `AffineTransformation2DRobustEstimator` and `AffineTransformation3DRobustEstimator`
+have **no** standalone non-robust sibling: the minimal solver is the constructor (or `setTransformationFromPoints`,
+`setTransformationFromLines`, `setTransformationFromPlanes`) of `AffineTransformation2D/3D`, called by the
+`RobustListener` of `PointCorrespondenceAffineTransformation2/3DRobustEstimator`,
+`LineCorrespondenceAffineTransformation2DRobustEstimator` and `PlaneCorrespondenceAffineTransformation3DRobustEstimator`.
 
-A 2D affine map stem:[\mathbf{p}'=\mathbf{A}\mathbf{p}+\mathbf{t}] has 6 unknowns (a 2&#215;2 matrix plus a 2-vector), and each point
-correspondence contributes 2 equations (its stem:[\mathbf{x}'] and stem:[\mathbf{y}']) -- hence 3 points exactly pin
-down the 6 unknowns, with no scale ambiguity to divide out (unlike the homogeneous projective case below,
-affine parameters are already inhomogeneous). The 3D case is the same argument with a 3&#215;3 matrix plus a
-3-vector (12 unknowns, 3 equations per point) -- 4 points. A line correspondence in 2D contributes exactly the
-same 2 independent constraints as a point correspondence (a `Line2D` has 2 degrees of freedom, dual to a
-`Point2D`'s), which is exactly why the code needs no separate, larger `MINIMUM_SIZE` for the line-correspondence
-variant -- `LineCorrespondenceAffineTransformation2DRobustEstimator` inherits `MINIMUM_SIZE = 3` unchanged from
-`AffineTransformation2DRobustEstimator` (verified: it does not redeclare the constant), and likewise
-`PlaneCorrespondenceAffineTransformation3DRobustEstimator` inherits `MINIMUM_SIZE = 4`.
+=== Degrees of freedom and minimal sample
 
-=== The closed form: inlined once per robust subclass
+stem:[\mathbf{A}] and stem:[\mathbf{t}] have stem:[d^2+d] unknowns: 6 in 2D, 12 in 3D. A point correspondence gives
+stem:[d] independent equations, so 3 points in 2D and 4 in 3D (`MINIMUM_SIZE = 3` and `4` in
+`AffineTransformation2/3DRobustEstimator`, inherited unchanged by the line and plane variants). A line
+correspondence in 2D (a plane in 3D) also gives stem:[d] independent equations -- the dual counting argument of
+Hartley &amp; Zisserman (xref:reference.adoc#bib-hartley-zisserman[Hartley &amp; Zisserman], &#167;4.1.4, p. 92: in 2D each
+corresponding point or line gives two constraints, in 3D each corresponding point or plane gives three; "for a
+planar affine transformation (6 dof) only three corresponding points or lines are required") -- which is why no
+larger sample is needed.
 
-Unlike Euclidean/metric, there is no shared `AffineTransformation2DEstimator` class to delegate to -- each of
-the 5 concrete `{RANSAC|LMedS|MSAC|PROSAC|PROMedS}PointCorrespondenceAffineTransformation2DRobustEstimator`
-classes independently calls the same 3-point constructor:
+=== Derivation
+
+*Points.* Stack the unknowns as the stem:[d\times(d+1)] block stem:[[\mathbf{A}\mid\mathbf{t}\]]. For stem:[d+1]
+points the correspondences read
+
+[stem]
+++++
+\begin{bmatrix}\mathbf{A} & \mathbf{t}\end{bmatrix}
+\underbrace{\begin{bmatrix}\mathbf{p}_1 & \cdots & \mathbf{p}_{d+1}\\ 1 & \cdots & 1\end{bmatrix}}_{\mathbf{P}}
+= \begin{bmatrix}\mathbf{q}_1 & \cdots & \mathbf{q}_{d+1}\end{bmatrix}.
+++++
+
+stem:[\mathbf{P}] is stem:[(d+1)\times(d+1)] and its determinant is stem:[\pm d!] times the volume of the simplex
+stem:[\mathbf{p}_1\dots\mathbf{p}_{d+1}] (twice the signed area of the triangle in 2D). So the solution
+stem:[[\mathbf{A}\mid\mathbf{t}\]=\mathbf{Q}\mathbf{P}^{-1}] exists and is unique if and only if the input points are
+*not colinear* (2D) or *not coplanar* (3D). Nothing is required of the output points: if they are colinear (coplanar)
+the result is a singular stem:[\mathbf{A}], which is not an affine *transformation* in the sense of the hierarchy.
+
+*What the code actually solves.* The library does not invert stem:[\mathbf{P}]; it builds a homogeneous linear system
+and takes its null vector by SVD. With homogeneous points stem:[\mathbf{x}=(x_X,x_Y,x_W)] (input) and
+stem:[\mathbf{x}'=(x'_X,x'_Y,x'_W)] (output), the matrix stem:[\mathbf{M}=\left\lbrack\begin{smallmatrix}\mathbf{A}&\mathbf{t}\\ \mathbf{0}&1\end{smallmatrix}\right\rbrack]
+satisfies stem:[\mathbf{x}'\simeq\mathbf{M}\mathbf{x}], and since the last coordinate of stem:[\mathbf{M}\mathbf{x}] is
+stem:[x_W], eliminating the unknown scale of the equality gives one linear equation per output coordinate stem:[k]:
+
+[stem]
+++++
+x'_W\,\bigl(\mathbf{A}_{k\cdot}\,(x_X,x_Y)^{\mathsf T} + t_k\,x_W\bigr) \;-\; x'_k\,x_W\,\lambda = 0, \qquad k\in\{X,Y\},\quad \lambda=1 .
+++++
+
+The unknown vector is stem:[(\mathbf{A}_{1\cdot},\mathbf{A}_{2\cdot},t_1,t_2,\lambda)] (7 entries in 2D, 13 in 3D; `Matrix(6, 7)` and
+`Matrix(12, 13)` in the code) and the code takes the right singular vector of the smallest singular value,
+requires `decomposer.getRank() >= 6` (12 in 3D) and divides by the last component to impose stem:[\lambda=1]. Every
+point is first normalized to a unit homogeneous vector (`Point2D.normalize()`) and every row is divided by its own
+Euclidean norm; both are *row scalings* of an exactly solvable (minimal) system, so they do not change the
+solution, only the conditioning. In the minimal sample the system is square up to the homogeneous scale and the
+null vector coincides with stem:[\mathbf{Q}\mathbf{P}^{-1}]. For affine maps the algebraic error of this system equals the
+geometric one when stem:[x_W=x'_W=1] (xref:reference.adoc#bib-hartley-zisserman[Hartley &amp; Zisserman], &#167;4.2.4, pp. 95-96).
+
+*Lines (2D) and planes (3D).* Lines and planes transform with the inverse transpose
+(xref:notation.adoc#covectors[]): stem:[\mathbf{l}'\simeq\mathbf{M}^{-\mathsf T}\mathbf{l}] with
+
+[stem]
+++++
+\mathbf{M}^{-\mathsf T}=\begin{bmatrix}\mathbf{A}^{-\mathsf T} & \mathbf{0}\\ -\mathbf{t}^{\mathsf T}\mathbf{A}^{-\mathsf T} & 1\end{bmatrix}
+=\begin{bmatrix}\mathbf{B} & \mathbf{0}\\ \mathbf{w}^{\mathsf T} & 1\end{bmatrix},
+\qquad \mathbf{B}=\mathbf{A}^{-\mathsf T},\ \ \mathbf{w}=-\mathbf{A}^{-1}\mathbf{t} .
+++++
+
+This has the same shape as the point problem: for each line stem:[\mathbf{l}=(a,b,c)] eliminating the scale gives, for
+stem:[k=1,2], stem:[c'\,\mathbf{B}_{k\cdot}(a,b)^{\mathsf T} - l'_k\,(\mathbf{w}^{\mathsf T}(a,b)^{\mathsf T}+c\,\lambda)=0] -- linear in the unknowns
+stem:[(\mathbf{B},\mathbf{w},\lambda)]. The code solves this system for stem:[\mathbf{B}] and stem:[\mathbf{w}] and recovers
+stem:[\mathbf{A}=\mathbf{B}^{-\mathsf T}] (transpose, then `Utils.inverse`) and stem:[\mathbf{t}=-\mathbf{A}\mathbf{w}]; the 3D plane case is identical with
+stem:[\mathbf{B}] of size stem:[3\times3] (`Matrix(12, 13)`, 4 planes). Lines and planes are normalized
+(`Line2D.normalize()`, `Plane.normalize()`) before the system is built.
+
+=== Degenerate configurations and the exceptions thrown
+
+[cols="2,3",options="header"]
+|===
+|Configuration |What the code does
+|Points: 3 input points colinear (2D), 4 coplanar (3D)
+|stem:[\mathbf{P}] singular, the 6x7 (12x13) system has rank below 6 (12): `CoincidentPointsException`.
+|Lines: 3 concurrent input lines (2D), 4 planes through a common point (3D)
+|The dual of the colinear case (by the duality of xref:points-lines-planes.adoc[]): rank deficient system, `CoincidentLinesException` / `CoincidentPlanesException` (checked for 3 concurrent lines).
+|Output points colinear while the input points are not
+|No exception: the SVD succeeds and a *singular* stem:[\mathbf{A}] (rank 1) is returned (checked in a scratch test). In a robust estimator such a hypothesis scores poorly because it collapses the data.
+|Numerical failure (`AlgebraException`)
+|Wrapped into the corresponding `Coincident...Exception`.
+|===
+
+*Side effect.* The constructors normalize the points, lines or planes passed in *in place* (they remain equal as
+homogeneous objects, but `getHomX()`, `getA()`, ... change). The robust estimators therefore leave their own input lists
+normalized after estimation.
+
+*Lines in 3D.* `AffineTransformation3D.setTransformationFromLines(l1, l2, m1, m2)` (and the projective equivalent
+with 3 lines) simply calls the plane version with `getPlane1()`, `getPlane2()` of each line. The solved correspondence
+is therefore *plane to plane* (`l1.getPlane1() -> m1.getPlane1()`, ...), not line to line: a line is the
+intersection of infinitely many pairs of planes and the planes stored by `Line3D` of the output line are in general not
+the images of those of the input line. Lines built from transformed *planes* are recovered exactly, lines built from
+two transformed *points* are not (20 of 20 random trials failed in a scratch check). This is the documented
+behavior of the tests; there is no 3D-line robust estimator.
+
+=== Numerical considerations and complexity
+
+An SVD of a stem:[6\times7] (stem:[12\times13]) matrix per hypothesis: constant time, stem:[O(n)] per scored
+hypothesis. The only numerically delicate step is the division by the last null-vector component, which is
+well conditioned for finite output points (stem:[x'_W\neq0]). The line/plane variants additionally invert
+stem:[\mathbf{B}^{\mathsf T}], so a nearly singular stem:[\mathbf{B}] (nearly degenerate lines) loses accuracy.
+
+=== Where it lives in the code and residuals
+
+[cols="2,3",options="header"]
+|===
+|Class |Residual used for scoring (`computeResidual`)
+|`PointCorrespondenceAffineTransformation2/3DRobustEstimator`
+|Euclidean distance between the transformed input point and the measured output point (`outputPoint.distanceTo(testPoint)`); default thresholds `1.0`.
+|`LineCorrespondenceAffineTransformation2DRobustEstimator`, `PlaneCorrespondenceAffineTransformation3DRobustEstimator`
+|stem:[1-\lvert\mathbf{l}'\cdot T(\mathbf{l})\rvert] with both homogeneous vectors scaled to unit norm; `Double.MAX_VALUE` if the transformation cannot be applied to a line; default thresholds `1e-6`.
+|===
+
+As in the metric line case, the unit-norm line vector includes the offset coefficient, so lines far from the
+origin are separated poorly by this residual. 20 concrete robust subclasses in total (5 algorithms &#215; {Point2D,
+Line2D, Point3D, Plane3D}).
+
+=== Example
 
 [source,java]
 ----
-// RANSACPointCorrespondenceAffineTransformation2DRobustEstimator.java:278-294 (abridged)
-public void estimatePreliminarSolutions(final int[] samplesIndices, final List<AffineTransformation2D> solutions) {
-    final var inputPoint1 = inputPoints.get(samplesIndices[0]);
-    final var inputPoint2 = inputPoints.get(samplesIndices[1]);
-    final var inputPoint3 = inputPoints.get(samplesIndices[2]);
-    final var outputPoint1 = outputPoints.get(samplesIndices[0]);
-    final var outputPoint2 = outputPoints.get(samplesIndices[1]);
-    final var outputPoint3 = outputPoints.get(samplesIndices[2]);
-    try {
-        final var transformation = new AffineTransformation2D(
-                inputPoint1, inputPoint2, inputPoint3, outputPoint1, outputPoint2, outputPoint3);
-        solutions.add(transformation);
-    } catch (final CoincidentPointsException e) {
-        // if points are coincident, no solution is added
-    }
-}
+final var truth = new AffineTransformation2D(new Rotation2D(0.4), new double[]{5.0, -2.0});
 
-@Override
-public double computeResidual(final AffineTransformation2D currentEstimation, final int i) {
-    currentEstimation.transform(inputPoints.get(i), testPoint);
-    return outputPoints.get(i).distanceTo(testPoint); // true geometric (Euclidean) distance
+final Point2D p1 = new HomogeneousPoint2D(0.0, 0.0, 1.0);
+final Point2D p2 = new HomogeneousPoint2D(4.0, 0.0, 1.0);
+final Point2D p3 = new HomogeneousPoint2D(0.0, 3.0, 1.0);
+final var q1 = truth.transformAndReturnNew(p1);
+final var q2 = truth.transformAndReturnNew(p2);
+final var q3 = truth.transformAndReturnNew(p3);
+
+// minimal sample: solves the 6x7 homogeneous system by SVD
+final var estimated = new AffineTransformation2D(p1, p2, p3, q1, q2, q3);
+// estimated.getTranslation() = (5, -2) up to rounding
+// p2.isNormalized() is now true: the points were normalized in place
+
+// three colinear points do not determine an affine map
+try {
+    new AffineTransformation2D(new InhomogeneousPoint2D(0.0, 0.0), new InhomogeneousPoint2D(1.0, 0.0),
+            new InhomogeneousPoint2D(2.0, 0.0), new InhomogeneousPoint2D(0.0, 0.0),
+            new InhomogeneousPoint2D(1.0, 0.0), new InhomogeneousPoint2D(2.0, 0.0));
+} catch (final CoincidentPointsException e) {
+    // expected
 }
 ----
-
-The residual here is a genuine Euclidean distance between the transformed input point and the measured output
-point -- not an algebraic proxy like the conic/quadric residuals in xref:conic-quadric-estimators.adoc[] --
-because an affine transformation's output is already an ordinary inhomogeneous point, with no matrix
-normalization or scale ambiguity to complicate the comparison. The line-correspondence variant's residual
-combines the transformed line's angular and positional agreement with the target line rather than a single
-point distance (see `getResidual` in `RANSACLineCorrespondenceAffineTransformation2DRobustEstimator.java`).
-
-After a robust affine estimate is found, an optional LMSE polish over all detected inliers is available through
-a separate package: `attemptRefine` builds a `com.irurueta.geometry.refiners.PointCorrespondenceAffineTransformation2DRefiner`
-when the `refineResult` flag is set (`PointCorrespondenceAffineTransformation2DRobustEstimator.java:568-584`) --
-exactly the generic "LMSE re-estimation" step xref:estimators.adoc#shared-architecture[] describes, concretely
-instantiated for this hierarchy.
-
-20 concrete robust subclasses total (5 algorithms &#215; {Point2D, Line2D, Point3D, Plane3D}).
 
 [#projective]
-== Projective transformations (homographies): the same duplication pattern, grounded in the DLT algorithm
+== Projective transformations (homographies): the DLT
 
-`ProjectiveTransformation2DRobustEstimator` likewise has no non-robust sibling: *"algorithms to robustly find
-the best projective 2D transformation for collections of matching 2D points, or 2D lines"*
-(`ProjectiveTransformation2DRobustEstimator.java:26-30`), `MINIMUM_SIZE = 4`
-(`ProjectiveTransformation2DRobustEstimator.java:40`), with `PointCorrespondenceProjectiveTransformation2DRobustEstimator`
-and `LineCorrespondenceProjectiveTransformation2DRobustEstimator`. `ProjectiveTransformation3DRobustEstimator`
-is the 3D analogue, `MINIMUM_SIZE = 5` (`ProjectiveTransformation3DRobustEstimator.java:40`), with point and
-plane correspondence variants.
+=== Problem statement
 
-=== Why 4 points in 2D, 5 in 3D -- the classic DLT count
+Given stem:[\mathbf{x}_i\leftrightarrow\mathbf{x}'_i] (points of the plane) find the stem:[3\times3] matrix stem:[\mathbf{H}]
+(`ProjectiveTransformation2D`) with stem:[\mathbf{x}'_i\simeq\mathbf{H}\mathbf{x}_i]; in 3D the stem:[4\times4] matrix of
+`ProjectiveTransformation3D`. As for the affine case, the minimal solver is a constructor of the transformation
+class (`ProjectiveTransformation2D(p1..p4, q1..q4)`, `...(Line2D x 8)`, `ProjectiveTransformation3D(5 points / 5 planes / 3
+lines)`), called from `RobustListener`. The exposition follows the Direct Linear Transformation of
+xref:reference.adoc#bib-hartley-zisserman[Hartley &amp; Zisserman] &#167;4.1 (pp. 88-92).
 
-A 2D projective transformation (homography) latexmath:[H] has 9 homogeneous entries, hence 8 degrees of freedom
-once scale is divided out. Each point correspondence contributes only *2* independent equations, not 3, even
-though naively stem:[\mathbf{x}_i^{\prime}\times \mathbf{H}\mathbf{x}_i=0] looks like 3 equations -- xref:reference.adoc#bib-hartley-zisserman[Hartley
-& Zisserman] show that only 2 of the 3 rows are linearly independent (&#167;4.1, eq. 4.1-4.3, p.89): *"each
-point correspondence gives two equations in the entries of H"*. So 8 DOF over 2 equations per point gives
-exactly 4 points -- HZ's own words: *"it is necessary to specify four point correspondences in order to
-constrain H fully"* (p.88), and this is precisely `ProjectiveTransformation2DRobustEstimator.MINIMUM_SIZE = 4`.
-One dimension up, a 3D projective transformation has 15 DOF and each point correspondence still contributes
-only 3 independent equations (of the naive 4), giving stem:[15/3=5] points -- matching
-`ProjectiveTransformation3DRobustEstimator.MINIMUM_SIZE = 5`. As with the affine case, a line correspondence in
-2D (or a plane correspondence in 3D) contributes the same equation count as a point, so the minimal sample size
-is unchanged across correspondence types.
+=== Degrees of freedom and minimal sample
 
-=== The closed form: the DLT algorithm, one minimal sample at a time
+stem:[\mathbf{H}] has 9 entries, defined up to scale: 8 degrees of freedom. Each point correspondence gives two
+independent equations (see the derivation), so four correspondences are needed
+(HZ p. 88: "it is necessary to specify four point correspondences in order to constrain H fully") and
+`ProjectiveTransformation2DRobustEstimator.MINIMUM_SIZE = 4`. In 3D, stem:[\mathbf{H}] has 15 degrees of freedom and
+each point or plane gives three independent equations, so `ProjectiveTransformation3DRobustEstimator.MINIMUM_SIZE = 5`.
+Lines in 2D and planes in 3D give the same number of equations as points (HZ &#167;4.1.4), so the minimal size does
+not change with the correspondence type.
 
-HZ's Algorithm 4.1 (p.109) is the textbook version of exactly what
-`RANSACPointCorrespondenceProjectiveTransformation2DRobustEstimator`'s minimal-sample hook computes: stack the
-stem:[2\times9] constraint row from each of the 4 correspondences into an stem:[8\times9] matrix
-stem:[\mathbf{A}], and take stem:[\mathbf{h}] as the right singular vector of stem:[\mathbf{A}] with the smallest singular
-value (the null-space of stem:[\mathbf{A}] when the 4 points are in general position):
+=== Derivation
+
+*Equations from one point.* stem:[\mathbf{x}'\simeq\mathbf{H}\mathbf{x}] means stem:[\mathbf{x}'\times\mathbf{H}\mathbf{x}=\mathbf{0}].
+With the rows of stem:[\mathbf{H}] written as stem:[\mathbf{h}_k^{\mathsf T}] and stem:[\mathbf{x}'=(x',y',w')^{\mathsf T}],
 
 [stem]
 ++++
-\mathbf{A}\,\mathbf{h} = 0, \qquad \mathbf{h} = \text{last column of } \mathbf{V} \text{ in } \mathbf{A} = \mathbf{U} \mathbf{D} \mathbf{V}^{\mathsf T}
+\mathbf{x}'\times\mathbf{H}\mathbf{x}=
+\begin{pmatrix} y'\,\mathbf{h}_3^{\mathsf T}\mathbf{x}-w'\,\mathbf{h}_2^{\mathsf T}\mathbf{x}\\ w'\,\mathbf{h}_1^{\mathsf T}\mathbf{x}-x'\,\mathbf{h}_3^{\mathsf T}\mathbf{x}\\ x'\,\mathbf{h}_2^{\mathsf T}\mathbf{x}-y'\,\mathbf{h}_1^{\mathsf T}\mathbf{x}\end{pmatrix}=\mathbf{0},
 ++++
+
+three equations *linear* in the entries of stem:[\mathbf{H}]. They are linearly dependent: stem:[x'\cdot(\text{row }1)+y'\cdot(\text{row }2)=-w'\cdot(\text{row }3)],
+so for stem:[w'\neq0] the third row is redundant and each correspondence contributes two equations
+(HZ eq. 4.1-4.3, p. 89). The library keeps the first two rows -- in its ordering the equations
+stem:[w'\,\mathbf{h}_1^{\mathsf T}\mathbf{x}-x'\,\mathbf{h}_3^{\mathsf T}\mathbf{x}=0] and
+stem:[w'\,\mathbf{h}_2^{\mathsf T}\mathbf{x}-y'\,\mathbf{h}_3^{\mathsf T}\mathbf{x}=0] (up to sign), rows 2 and 1 of the display above -- giving
+the stem:[2\times9] block stem:[\mathbf{A}_i] with stem:[\mathbf{A}_i\mathbf{h}=\mathbf{0}], where stem:[\mathbf{h}=\operatorname{vec}(\mathbf{H})]
+is the row-major vectorization of xref:notation.adoc#stacking[].
+
+*Solving.* Four correspondences stack into an stem:[8\times9] matrix stem:[\mathbf{A}] (the code: `Matrix(8, 9)`) of rank 8 for
+points in general position, so stem:[\mathbf{h}] is its one-dimensional null space, normalized to stem:[\lVert\mathbf{h}\rVert=1]
+(the `normalized = true` flag of `ProjectiveTransformation2D`). In general, with noisy or redundant data one
+minimizes stem:[\lVert\mathbf{A}\mathbf{h}\rVert] subject to stem:[\lVert\mathbf{h}\rVert=1]; the proof (HZ Appendix A5.3, p. 592-593,
+Algorithm A5.4): with stem:[\mathbf{A}=\mathbf{U}\mathbf{D}\mathbf{V}^{\mathsf T}] and the orthogonal change of variable
+stem:[\mathbf{y}=\mathbf{V}^{\mathsf T}\mathbf{h}],
+
+[stem]
+++++
+\lVert \mathbf{A}\mathbf{h} \rVert = \lVert \mathbf{U}\mathbf{D}\mathbf{V}^{\mathsf T}\mathbf{h} \rVert = \lVert \mathbf{D}\mathbf{y} \rVert, \qquad \lVert \mathbf{y} \rVert = \lVert \mathbf{h} \rVert = 1,
+++++
+
+and because stem:[\mathbf{D}] is diagonal with descending entries, stem:[\lVert\mathbf{D}\mathbf{y}\rVert] is minimal for
+stem:[\mathbf{y}=(0,\dots,0,1)^{\mathsf T}], i.e. stem:[\mathbf{h}=\mathbf{V}\mathbf{y}] is the last column of stem:[\mathbf{V}]
+(equivalently the eigenvector of stem:[\mathbf{A}^{\mathsf T}\mathbf{A}] with the smallest eigenvalue). The library only ever applies
+this to minimal samples, where stem:[\sigma_{\min}=0] and the minimizer is the exact null vector; for stem:[n>4] points no
+class in this package solves the over-determined DLT (see the refinement section for what happens instead).
+
+*Lines (2D) and planes (3D).* Lines transform as stem:[\mathbf{l}'\simeq\mathbf{H}^{-\mathsf T}\mathbf{l}], which is linear in the
+entries of stem:[\mathbf{G}=\mathbf{H}^{-\mathsf T}] with the same cross-product structure (HZ &#167;4.1.4: "an identical development").
+`ProjectiveTransformation2D.setTransformationFromLines` solves for stem:[\mathbf{G}] (8x9 system, `CoincidentLinesException` when rank
+below 8) and returns stem:[\mathbf{H}=\mathbf{G}^{-\mathsf T}] (transpose then `Utils.inverse`, `normalized = false`); the 3D
+versions use a 15x16 system (`Matrix(15, 16)`, rank below 15 raises the exception). `ProjectiveTransformation3D.setTransformationFromLines`
+takes 3 lines and uses 5 of their 6 defining planes (both planes of the first two lines and the first plane of the third), with the same
+*plane-to-plane* caveat as for the affine 3D lines above.
+
+=== Degenerate configurations and the exceptions thrown
+
+HZ &#167;4.1.3 (p. 91-92) shows that if three of the four input points are colinear, then
+stem:[\mathbf{H}^*=\mathbf{x}'_4\mathbf{l}^{\mathsf T}] (with stem:[\mathbf{l}] the line through them) is a rank-1 solution of every
+equation; if the three corresponding output points are colinear too there is a further solution and a two-dimensional
+family of matrices, otherwise stem:[\mathbf{H}^*] is the only solution and no homography exists.
+
+[cols="2,3",options="header"]
+|===
+|Configuration |What the code does
+|3 colinear input points and 3 colinear output points
+|rank of stem:[\mathbf{A}] below 8: `CoincidentPointsException` (checked in a scratch test).
+|3 colinear input points, output points in general position
+|*No exception*: the unique null vector is stem:[\mathbf{H}^*] and a singular stem:[\mathbf{H}] (rank 1) is returned (checked). In a robust estimator its residuals are large, so the hypothesis is rejected by scoring.
+|An *output* point at infinity (stem:[w'=0] or numerically negligible)
+|Rows 1 and 2 degenerate to the same equation stem:[\mathbf{h}_3^{\mathsf T}\mathbf{x}=0] (the dependency of the third row on the other two needs stem:[w'\neq0]), and the solver returns a wrong matrix without an exception (30 of 30 random trials in a scratch check). An *input* point at infinity is handled correctly. Estimate the inverse transformation instead when the output contains points at infinity.
+|Rank below 8 for other reasons, numerical failure
+|`CoincidentPointsException` / `CoincidentLinesException` / `CoincidentPlanesException`.
+|===
+
+The same degeneracy holds dually for lines (three concurrent lines); the exact behavior of the line solvers in that case was only tested for the affine 2D solver.
+
+=== Normalization of the data
+
+The DLT minimizes the algebraic error stem:[\lVert\mathbf{A}\mathbf{h}\rVert=\sum_i d_{\text{alg}}(\mathbf{x}'_i,\mathbf{H}\mathbf{x}_i)^2], which is not
+invariant to the choice of coordinates: HZ Result 4.3 (p. 105-106) shows that for a similarity stem:[\mathbf{T}'] of the output image
+stem:[\lVert\tilde{\mathbf{A}}\tilde{\mathbf{h}}\rVert=s\lVert\mathbf{A}\mathbf{h}\rVert] for stem:[\tilde{\mathbf{H}}=\mathbf{T}'\mathbf{H}\mathbf{T}^{-1}], but the
+constraint stem:[\lVert\mathbf{h}\rVert=1] is not preserved, so the minimizers differ. Hartley's remedy (Algorithm 4.2, p. 109;
+xref:reference.adoc#bib-hartley-zisserman[Hartley &amp; Zisserman] &#167;4.4, pp. 104-109) is to first apply to the points of each image
+a similarity stem:[\mathbf{T}] that moves the centroid to the origin and scales the *average distance* to stem:[\sqrt2],
+
+[stem]
+++++
+\mathbf{T}=\begin{bmatrix} s & 0 & -s\,\bar x \\ 0 & s & -s\,\bar y \\ 0 & 0 & 1 \end{bmatrix},\qquad s=\frac{\sqrt2}{\tfrac1n\sum_i\lVert\mathbf{x}_i-\bar{\mathbf{x}}\rVert},
+++++
+
+solve for stem:[\tilde{\mathbf{H}}] from the normalized points and *denormalize* stem:[\mathbf{H}=\mathbf{T}'^{-1}\tilde{\mathbf{H}}\mathbf{T}].
+The reason (HZ p. 107-108) is conditioning, not rounding: for pixel data stem:[(100,100,1)] the products stem:[xx'] are of order
+stem:[10^4], stem:[xw'] of order stem:[10^2] and stem:[ww'=1], and the rank-8 approximation of stem:[\mathbf{A}] that the SVD implicitly
+makes changes all entries by comparable *absolute* amounts, which is a huge relative change to stem:[ww'] and a negligible
+one to stem:[xx']. HZ conclude: "Data normalization is an essential step in the DLT algorithm. It must not be considered optional."
+
+image::homography-dlt-normalization.svg[The normalized DLT of Hartley and Zisserman compared with the library's row and unit-vector scaling and the unused Point2DNormalizer]
+
+*What the library does instead.* None of the closed-form solvers on this page implements Algorithm 4.2:
+
+* The solvers above (`ProjectiveTransformation2D/3D` constructors) normalize each homogeneous point or line to *unit
+  norm* (`normalize()`, which also changes the object in place) and divide each equation row by its norm. These are per-object and
+  per-row scalings; no similarity stem:[\mathbf{T}] is applied and nothing is denormalized.
+* `Point2DNormalizer` / `Point3DNormalizer` compute a *different* normalization: the bounding box of the inhomogeneous points is
+  centered at the origin and each axis is scaled separately by `1 / width` and `1 / height` (`scaleX`, `scaleY`),
+  so the points land in stem:[[-0.5,0.5\]^2] (verified numerically: the minimum corner maps to stem:[(-0.5,-0.5)]); they throw
+  `NormalizerException` for degenerate extents, and their Javadoc warns not to use them for points near infinity. A search of
+  `src/main` shows that **no estimator or transformation class uses them**; they are standalone utilities
+  (their transformation and its inverse are available through `getTransformation()` and `getInverseTransformation()`).
+* This is mitigated, not removed, by the fact that the solvers only ever process a *minimal* sample: with exactly 4 points the system has an
+  exact one-dimensional null space and the result does not depend on which feasible normalization is used (HZ p. 108: for exact
+  data and exact arithmetic "the results will be independent of the normalizing transformation"); conditioning matters for the
+  accuracy of that null vector. The over-determined, noise-sensitive part of the pipeline is delegated to the refiner,
+  which minimizes a geometric rather than an algebraic error.
+
+=== Numerical considerations and complexity
+
+One SVD of an stem:[8\times9] (stem:[15\times16] in 3D) matrix per hypothesis; building stem:[\mathbf{A}] is constant. The
+SVD is of the full stem:[2n\times9] matrix only in the textbook algorithm; here it is always the minimal sample.
+Thresholds default to `1.0` (points: distance) and `1e-6` (lines, planes: algebraic).
+
+=== Example
 
 [source,java]
 ----
-// RANSACPointCorrespondenceProjectiveTransformation2DRobustEstimator.estimatePreliminarSolutions (abridged)
-final var transformation = new ProjectiveTransformation2D(
-        inputPoint1, inputPoint2, inputPoint3, inputPoint4,
-        outputPoint1, outputPoint2, outputPoint3, outputPoint4); // solves A·h=0 via SVD internally
-solutions.add(transformation);
+final var m = new Matrix(3, 3);
+m.fromArray(new double[]{0.9, 0.1, 30.0, -0.2, 1.1, -12.0, 1e-4, 2e-4, 1.0}, false);
+final var truth = new ProjectiveTransformation2D(m);
+
+final var random = new Random(1);
+final List<Point2D> input = new ArrayList<>();
+final List<Point2D> output = new ArrayList<>();
+for (var i = 0; i < 60; i++) {
+    final var p = new InhomogeneousPoint2D(640.0 * random.nextDouble(), 480.0 * random.nextDouble());
+    final var q = truth.transformAndReturnNew(p);
+    if (i % 5 == 0) {
+        // outlier
+        q.setInhomogeneousCoordinates(640.0 * random.nextDouble(), 480.0 * random.nextDouble());
+    } else {
+        // 0.3 pixel noise
+        q.setInhomogeneousCoordinates(q.getInhomX() + 0.3 * random.nextGaussian(),
+                q.getInhomY() + 0.3 * random.nextGaussian());
+    }
+    input.add(p);
+    output.add(q);
+}
+
+// 4-point minimal samples (DLT), RANSAC scoring and Levenberg-Marquardt refinement of the inliers
+final var estimator = new RANSACPointCorrespondenceProjectiveTransformation2DRobustEstimator(input, output);
+estimator.setThreshold(1.5);          // pixels
+estimator.setResultRefined(true);     // default
+estimator.setCovarianceKept(true);
+final var h = estimator.estimate();
+// estimator.getInliersData().getNumInliers() = 48 (the 12 outliers are rejected)
+// estimator.getCovariance() is the 9x9 covariance of the entries of H
+
+// Point2DNormalizer: bounding-box normalization (not the isotropic one of Hartley and Zisserman)
+final var normalizer = new Point2DNormalizer(input);
+normalizer.compute();
+final var t = normalizer.getTransformation();
+// t maps the minimum corner (getMinInhomX(), getMinInhomY()) to (-0.5, -0.5)
 ----
 
-=== Why the smallest singular vector solves it
-
-HZ's own justification (Appendix A5.3-A5.4, pp.592-593) for "take the last column of stem:[\mathbf{V}]" is a short,
-self-contained proof worth restating, since every homogeneous minimal-sample solve on this site
-(xref:point-line-plane-estimators.adoc[], xref:conic-quadric-estimators.adoc[], and this page) ultimately
-reduces to it. The problem is: find stem:[\mathbf{h}] minimizing stem:[\lVert \mathbf{A}\mathbf{h} \rVert] subject to
-stem:[\lVert \mathbf{h} \rVert = 1]. Writing stem:[\mathbf{A}=\mathbf{U}\mathbf{D}\mathbf{V}^{\mathsf T}] and substituting
-stem:[\mathbf{y}=\mathbf{V}^{\mathsf T}\mathbf{h}] (an orthogonal change of variables, so stem:[\lVert \mathbf{y} \rVert = \lVert \mathbf{h} \rVert]):
-
-[stem]
-++++
-\lVert \mathbf{A}\mathbf{h} \rVert = \lVert \mathbf{U}\mathbf{D}\mathbf{V}^{\mathsf T}\mathbf{h} \rVert = \lVert \mathbf{D}\mathbf{y} \rVert, \qquad \lVert \mathbf{y} \rVert = 1
-++++
-
-Because stem:[\mathbf{D}] is diagonal with entries in descending order, stem:[\lVert \mathbf{D}\mathbf{y} \rVert] is minimized
-by putting all of stem:[\mathbf{y}]'s unit "budget" on the coordinate multiplied by the *smallest* diagonal entry --
-i.e. stem:[\mathbf{y}=(0,\dots,0,1)^{\mathsf T}] -- so stem:[\mathbf{h}=\mathbf{V}\mathbf{y}] is simply the last column of stem:[\mathbf{V}]
-(HZ Algorithm A5.4, p.593). Equivalently, that last column is the eigenvector of stem:[\mathbf{A}^{\mathsf T}\mathbf{A}]
-with the smallest eigenvalue. This is the exact justification for every `new ProjectiveTransformation2D(p1..p4,
-q1..q4)`-style constructor's use of `SingularValueDecomposer` across this hierarchy, and for the identical
-pattern in `Conic`/`Quadric`/`DualConic`/`DualQuadric` (xref:conic-quadric-estimators.adoc[]).
-
-=== Normalizing the data before solving
-
-HZ's Algorithm 4.2 (p.109, motivated in &#167;4.4 "Transformation invariance and normalization", pp.104-108) does
-not hand the raw pixel coordinates to the SVD solve above -- it first applies a similarity transformation
-stem:[\mathbf{T}] to the points so that their centroid sits at the origin and their *average* distance from it is
-stem:[\sqrt2] (so the "average" normalized point is stem:[(1,1,1)^{\mathsf T}]):
-
-[stem]
-++++
-\mathbf{\hat x}_i = \mathbf{T}\,\mathbf{x}_i, \qquad \mathbf{T} = \begin{bmatrix} s & 0 & -s\,\bar x \\ 0 & s & -s\,\bar y \\ 0 & 0 & 1 \end{bmatrix},
-\qquad s = \frac{\sqrt2}{\frac1n\sum_i \lVert \mathbf{x}_i - \mathbf{\bar x} \rVert}
-++++
-
-solves for stem:[\mathbf{\hat H}] from the normalized points, then **denormalizes**
-stem:[\mathbf{H} = \mathbf{T}'^{-1}\,\mathbf{\hat H}\,\mathbf{T}] to recover the homography in the original coordinates (stem:[\mathbf{T}] for the
-input points, stem:[\mathbf{T}'] for the output points). HZ's own motivation (p.107-108) for this step: without
-normalization, raw image coordinates like stem:[(100,100,1)^{\mathsf T}] make the design matrix's entries
-span several orders of magnitude (products like stem:[xx'] land around stem:[10^4] while
-stem:[ww'] stays at stem:[1]), which inflates the equation system's condition number and, in the
-presence of noise, measurably worsens the SVD solution -- HZ states this in so many words: *"Data normalization
-is an essential step in the DLT algorithm. It must not be considered optional."*
-
-This is worth stating precisely rather than glossing over, because the library's own affine/projective robust
-estimators do **not** actually implement HZ's centroid-plus-average-distance scheme above. Two normalization
-mechanisms exist in this codebase, and neither is that one:
-
-* `Point2DNormalizer`/`Point3DNormalizer` (`com.irurueta.geometry.estimators`) *do* compute a per-axis,
-  bounding-box-based scale (`scaleX = 1.0 / width`, `scaleY = 1.0 / height`,
-  `Point2DNormalizer.java:299-300`) plus a centroid translation -- closer in spirit to HZ's goal than to its
-  exact prescription (anisotropic per-axis scale rather than one isotropic scale to a target average distance
-  of stem:[\sqrt2]) -- but a repository-wide search shows **no estimator class in this package actually
-  constructs one**; they exist as unused, self-contained utilities.
-* The `normalize()` calls this page's Kabsch-based estimators and `ProjectiveTransformation2D` itself expose
-  (and the ones xref:pinhole-camera-estimators.adoc[] describes on `DLTPointCorrespondencePinholeCameraEstimator`)
-  are a different, much narrower operation: `Point2D.normalize()`/`Point3D.normalize()`
-  (`HomogeneousPoint2D.java:512-521`) simply rescale one homogeneous coordinate vector
-  stem:[(x,y,w)\mapsto(x,y,w)/\sqrt{x^2+y^2+w^2}] to unit norm, independently per point -- a numerically
-  sensible step before stacking a point into a design matrix row, but not HZ's dataset-wide,
-  translate-then-isotropically-scale preconditioning transform stem:[\mathbf{T}] above. Neither mechanism
-  denormalizes the result the way Algorithm 4.2 does, because neither one changes the coordinate frame the
-  answer is expressed in -- only the numerical scale of the intermediate computation.
-
-3D projective (plane/point correspondence) and the line-correspondence 2D variant follow the identical
-SVD-null-space pattern one dimension up or with lines/planes substituted for points. 20 concrete robust
-subclasses total (5 algorithms &#215; {Point2D, Line2D, Point3D, Plane3D}).
-
 [#gold-standard]
-== From a linear estimate to the Gold Standard: two-stage refinement
+== Refinement: Levenberg-Marquardt on the transfer error
 
-Every closed-form solve on this page -- Kabsch, the affine linear system, the projective DLT -- minimizes an
-**algebraic** error (stem:[\lVert \mathbf{A}\mathbf{h} \rVert] or an analogous quadratic form), not the true
-**geometric** error a user actually cares about (the pixel distance between a transformed input point and its
-matched output point). HZ calls the procedure that *does* minimize geometric error directly the **Gold
-Standard algorithm** (&#167;4.3, Algorithm 4.3, p.114): use the cheap linear DLT solution purely as a starting
-point, then run an iterative non-linear minimizer -- Levenberg-Marquardt -- on the true reprojection-error cost
-function:
+=== Problem statement
+
+Every closed-form solver above minimizes (or solves exactly) an *algebraic* error on a minimal sample. Once a robust
+estimator has found the consensus set, its `attemptRefine` polishes the transformation over all inliers with a
+Levenberg-Marquardt (LM) fit implemented in `com.irurueta.geometry.refiners`. Given the initial transformation
+stem:[T(\cdot;\boldsymbol{\theta}_0)] and the inlier set stem:[\mathcal{I}], the refiner minimizes
 
 [stem]
 ++++
-\mathbf{\hat H} = \operatorname*{arg\,min}_{H} \sum_i d\bigl(\mathbf{x}_i',\,\mathbf{H}\mathbf{x}_i\bigr)^2
+E(\boldsymbol{\theta})=\frac1{\sigma^2}\sum_{i\in\mathcal{I}} r_i(\boldsymbol{\theta})^2,\qquad
+r_i(\boldsymbol{\theta})=d\bigl(\mathbf{x}'_i,\,T(\mathbf{x}_i;\boldsymbol{\theta})\bigr)\quad\text{(points)},
 ++++
 
-This is exactly the two-stage pattern this library exposes across every hierarchy on this site
-(xref:estimators.adoc#shared-architecture[]): a robust estimator's `estimatePreliminarSolutions` plays the role
-of HZ's cheap linear DLT step (run many times, on many random minimal samples, since it must be fast); once the
-best consensus set is found, `attemptRefine` -- backed by a `com.irurueta.geometry.refiners.*Refiner` class,
-e.g. `PointCorrespondenceAffineTransformation2DRefiner` -- plays the role of HZ's Levenberg-Marquardt geometric
-polish, run only *once*, on only the inliers. The `computeResidual` methods quoted throughout this page already
-use true geometric distance for *scoring* candidates (so RANSAC picks the consensus set a geometric criterion
-would also pick), even though the candidates themselves come from an algebraic-error minimizer -- the optional
-refinement step is what additionally moves the final transformation itself towards the geometric-error optimum,
-not just towards the inlier set a geometric criterion would select.
+i.e. the sum of squared *distances in the output space between each measured output point and the transformed input point*, with
+the input points treated as exact. In the terminology of Hartley &amp; Zisserman this is the cost for the *error in
+one image* (the *transfer error*, eq. 4.6, p. 94), which they describe as appropriate when one set of points is measured
+very accurately, e.g. a calibration pattern (xref:reference.adoc#bib-hartley-zisserman[Hartley &amp; Zisserman], &#167;4.2.2).
+For lines and planes the residual is the algebraic quantity stem:[1-\lvert\mathbf{l}'\cdot T(\mathbf{l})\rvert] of the
+unit-norm vectors, as in the robust estimators.
+
+[WARNING]
+====
+*Code vs literature.* The previous version of this page equated this step with the *Gold Standard algorithm* of Hartley &amp;
+Zisserman (Algorithm 4.3, p. 114). It is not: the Gold Standard minimizes the *reprojection error in both images* (eq. 4.8,
+p. 95) over the homography *and* a set of subsidiary points stem:[\hat{\mathbf{x}}_i] (stem:[2n+9] parameters, Algorithm 4.3 and the
+sparse LM of A6.3), and the alternative of the same algorithm is the Sampson approximation. The library never introduces
+subsidiary points and does not symmetrize the error (eq. 4.7), so the refined homography is the maximum-likelihood
+estimate only under the assumption that the *input* points are noise free and the output noise is isotropic Gaussian.
+The *pattern* of Algorithm 4.3 -- a cheap linear/minimal initial estimate followed by an iterative geometric
+polish -- is what the library follows.
+====
+
+=== Parametrization
+
+HZ (&#167;4.5, p. 110-111) note that over-parametrization is harmless for LM and often preferable to a minimal parametrization of
+a homogeneous object (the algorithm "notices" it need not move in the redundant direction). The library parametrizes each model
+directly by its natural entries:
+
+[cols="2,3,1",options="header"]
+|===
+|Refiner |Parameters stem:[\boldsymbol{\theta}] |Number
+|`EuclideanTransformation2DRefiner`
+|stem:[\theta], stem:[t_x], stem:[t_y]
+|3
+|`EuclideanTransformation3DRefiner`
+|unit quaternion stem:[(q_a,q_b,q_c,q_d)], stem:[\mathbf{t}] (the rotation is converted with `toQuaternion()` and normalized once before the fit)
+|7
+|`MetricTransformation2DRefiner` / `LineCorrespondenceMetricTransformation2DRefiner`
+|stem:[s], stem:[\theta], stem:[t_x], stem:[t_y]
+|4
+|`MetricTransformation3DRefiner` / `PlaneCorrespondenceMetricTransformation3DRefiner`
+|stem:[s], quaternion (4), stem:[\mathbf{t}]
+|8
+|`AffineTransformation2D/3DRefiner` (point, line, plane variants)
+|entries of stem:[\mathbf{A}] (row-major), stem:[\mathbf{t}]
+|6 / 12
+|`ProjectiveTransformation2D/3DRefiner` (point, line, plane variants)
+|all entries of stem:[\mathbf{T}] (the transformation is first `normalize()`d to unit norm)
+|9 / 16
+|===
+
+=== The cost function handed to the fitter
+
+`LevenbergMarquardtMultiDimensionFitter` of `irurueta-numerical` fits a model stem:[y=f(\mathbf{x};\boldsymbol{\theta})] to samples
+stem:[(\mathbf{x}_i,y_i)]. The refiners use the trick of fitting the *residual itself to zero*: the "input" of sample stem:[i] is the
+concatenation of the homogeneous input and output points, the model value is stem:[r_i(\boldsymbol{\theta})] and the target is
+stem:[y_i=0] (the comment in the source explains why the residuals of the initial estimation must not be used as targets: the fit would already
+be at its minimum and nothing would be refined). The fitter then minimizes stem:[\sum_i(y_i-r_i)^2/\sigma^2], i.e. the sum of
+squared distances. The Jacobian stem:[\partial r_i/\partial\boldsymbol{\theta}] is not derived analytically: `GradientEstimator` of
+`irurueta-numerical` computes it by a forward finite difference with step stem:[10^{-8}\,\lvert\theta_j\rvert] (`GradientEstimator.EPS`).
+The only exception is `EuclideanTransformation2DRefiner`, which fits the two *signed* coordinate differences of each inlier (two samples
+per inlier, selected by an extra input column) with analytic derivatives and a tighter convergence tolerance of `1e-6`: a distance is not
+smooth at zero, and with the default tolerance (`1e-3`) the iterations stopped too early on colinear data, leaving the translation inaccurate (see the
+comments of the class and issue #75).
+
+=== What the fitter does (irurueta-numerical)
+
+[NOTE]
+====
+`irurueta-numerical` 1.7.2 is the version declared in `pom.xml`, but only the *1.7.1* sources are available in the local Maven
+repository. The 1.7.2 class files were compared with 1.7.1 using `javap`: the fitter's algorithm moved into a package-private
+`LevenbergMarquardtSolver` (with `mrqcof` and `covsrt` methods of the same names) and the public defaults are identical; the description below
+follows the 1.7.1 source and was not re-verified line by line against 1.7.2.
+====
+
+The fitter follows the recipe of xref:reference.adoc#bib-numerical-recipes[Numerical Recipes] &#167;15.5.2 (3rd ed., pp. 801-802: eqs. 15.5.13-15.5.15, the starting value stem:[\lambda=0.001], the factor-10 updates, the stopping rule of "a few occurrences" of a negligible decrease of stem:[\chi^2], and stem:[\lambda=0] for the final covariance), whose damping scales the *diagonal* of the curvature matrix by stem:[1+\lambda]:
+
+[stem]
+++++
+\bigl(\mathbf{J}^{\mathsf T}\mathbf{W}\mathbf{J}+\lambda\,\operatorname{diag}(\mathbf{J}^{\mathsf T}\mathbf{W}\mathbf{J})\bigr)\,\boldsymbol{\delta}=\mathbf{J}^{\mathsf T}\mathbf{W}\,(\mathbf{y}-\mathbf{f}(\boldsymbol{\theta})),\qquad
+\mathbf{W}=\operatorname{diag}(1/\sigma^2),
+++++
+
+solved by Gauss-Jordan elimination. A step that decreases the chi-square is accepted and
+stem:[\lambda\leftarrow\lambda/10]; otherwise it is rejected and stem:[\lambda\leftarrow10\lambda] (the code starts at stem:[\lambda=10^{-3}]). Iteration stops after the change of chi-square stays below
+stem:[\max(\text{tol},\ \text{tol}\cdot\chi^2)] `ndone = 4` times (defaults `tol = 1e-3`, `itmax = 5000`); after the last pass the damping is set to
+zero to obtain the covariance. Exceeding `itmax` raises `FittingException("too many iterations")`. This is the
+method HZ recommend for small parameter counts (Appendix A6.2, p. 600-602); the same appendix states that for the transfer error "the LM algorithm works well" because it minimizes over the entries of
+stem:[\mathbf{H}] only (A6.3, p. 602). The chi-square used by the dependency is the weighted sum of squares *divided by the degrees of freedom*
+stem:[\text{ndat}-\text{ma}] (number of samples minus number of parameters).
+
+=== Standard deviation, covariance, failures
+
+* *Standard deviation* stem:[\sigma] (`getRefinementStandardDeviation()` of the robust estimator): the threshold for RANSAC, MSAC, PROSAC,
+  and stem:[\max(\text{estimated threshold},\ \text{stop threshold})] for LMedS and PROMedS, "to avoid setting a threshold too strict". It only scales the weights
+  and the convergence test (the tolerance of the fitter is not scaled by stem:[\sigma]).
+* *Covariance*: if `keepCovariance` is set, the refiner stores `fitter.getCovar()`. With the fitter's covariance adjustment enabled (default) this is
+  stem:[(\mathbf{J}^{\mathsf T}\mathbf{W}\mathbf{J})^{-1}] with stem:[\mathbf{W}=\operatorname{diag}(1/\sigma^2)] according to its Javadoc; the 1.7.1 source additionally divides each weight by
+  stem:[\text{ndat}-\text{ma}+1] (reported as a Javadoc/code mismatch of the dependency). It is the covariance of the *parameters*, so for
+  `ProjectiveTransformation*` it is a stem:[9\times9] (stem:[16\times16]) matrix that contains the unobservable scale direction of stem:[\mathbf{T}] (the cost does not change along it, so the matrix being inverted is
+  rank deficient there); interpret it as a local uncertainty of the parameters, not of the transformation itself.
+* *Improvement test*: `refine(result)` always writes `result` and returns `true` only if the total residual of the inliers decreased
+  (`finalTotalResidual < initialTotalResidual`). The robust estimator keeps the unrefined estimate when the result did not improve.
+* *Failure*: the refiners throw `RefinerException` (wrapping `FittingException`, `WrongSizeException`, `NotReadyException` of the dependency or any `RuntimeException`); `attemptRefine` of
+  every robust estimator catches `LockedException | NotReadyException | RefinerException | RuntimeException`, returns the unrefined transformation and discards
+  the covariance, so a numerical failure never escapes `estimate()`.
+
+[WARNING]
+====
+*Limitation found while documenting.* Each inlier contributes *one* scalar residual (the distance) to the fit, so the number of samples is
+`numInliers`, but the dependency divides the chi-square by `numInliers - numberOfParameters`. A scratch run of
+`PointCorrespondenceProjectiveTransformation2DRefiner` (9 parameters) on exact-plus-noise data gave: 4 and 6 inliers, `refine` returned
+`false` and left the estimate unchanged; 9 inliers, `RefinerException` ("too many iterations"); 10, 12 and 40 inliers, the error decreased from
+about 164, 186 and 625 to 0.43, 0.48 and 2.3 (summed distances). The refiners therefore need strictly more inliers than parameters
+(more than 9 for 2D homographies, 16 for 3D, 12 for 3D affine, 8 for 3D metric, ...), otherwise the robust estimator silently
+returns the unrefined hypothesis. `EuclideanTransformation2DRefiner` is not affected because it uses two samples per inlier.
+====
+
+=== Complexity
+
+Each LM iteration evaluates the residual and its finite-difference gradient for every inlier (stem:[p+1] residual evaluations for stem:[p] parameters), builds the
+stem:[p\times p] curvature matrix and solves it by Gauss-Jordan elimination, stem:[O(n\,p^2+p^3)] per iteration; the refiner runs once per robust estimation, only on the inliers.
+
+=== Where it lives in the code and an example
+
+`Refiner` (base: initial estimation, `keepCovariance`, `RefinerListener`), `InliersDataRefiner` (inliers `BitSet`, residuals, `numInliers`),
+`SamplesAndInliersDataRefiner`/`PairMatchesAndInliersDataRefiner` (matched samples) and the per-transformation refiners of the table above. A refiner can be used
+standalone:
+
+[source,java]
+----
+// inliers: BitSet with the indices of inlying correspondences; sigma: expected noise (output units)
+final var refiner = new PointCorrespondenceProjectiveTransformation2DRefiner(
+        initial, true, inliers, new double[input.size()], numInliers, input, output, sigma);
+final var refined = new ProjectiveTransformation2D();
+final var improved = refiner.refine(refined);   // true if the sum of distances decreased
+final var covariance = refiner.getCovariance(); // 9x9, because keepCovariance was true
+----
+
+The same two-stage pattern appears in every hierarchy of xref:estimators.adoc#shared-architecture[]: the closed-form solver of this page plays the role of the
+cheap initial estimate (run on many minimal samples), and `attemptRefine` the role of the geometric polish (run once, on the inliers).
 
 == References
 
-Full citations are in the xref:reference.adoc#bibliography[bibliography]. In detail:
+Full citations are in the xref:reference.adoc#bibliography[bibliography]. Only the sources that were actually consulted for this
+page are listed, with the sections used:
 
-* xref:reference.adoc#bib-kabsch[Kabsch, 1976] -- the optimal-rotation algorithm
-  `EuclideanTransformation2D/3DEstimator` implement, cited directly in the library's own javadoc via Wikipedia.
-* xref:reference.adoc#bib-hartley-zisserman[Hartley & Zisserman], &#167;4.1 "The Direct Linear Transformation
-  (DLT) algorithm" (pp. 88-92, Algorithm 4.1 p.109, Algorithm 4.2 p.109 with normalization) -- the exact
-  constraint-counting argument and SVD null-space solve `ProjectiveTransformation2D/3D`'s minimal-sample
-  constructors implement; &#167;4.4 "Transformation invariance and normalization" (pp.104-108) -- the isotropic
-  centroid/average-distance normalization Algorithm 4.2 prescribes (contrasted above with what this library
-  actually implements); &#167;4.3 "Statistical cost functions and Maximum Likelihood estimation" and Algorithm
-  4.3 "The Gold Standard algorithm" (p.114) -- the two-stage linear-then-Levenberg-Marquardt refinement pattern;
-  Appendix A5.3-A5.4 "Least-squares solution of homogeneous equations" (pp.592-593) -- the proof that the
-  smallest right singular vector minimizes stem:[\lVert \mathbf{A}\mathbf{h} \rVert] subject to stem:[\lVert \mathbf{h} \rVert=1].
-* xref:reference.adoc#bib-numerical-recipes[Numerical Recipes], &#167;2.6 "Singular Value Decomposition" (pp.
-  65-67) -- reused citation for the SVD null-space technique behind the affine/projective closed forms.
-* `MetricTransformation3DEstimator` cites a
+* xref:reference.adoc#bib-hartley-zisserman[Hartley &amp; Zisserman], *Multiple View Geometry in Computer Vision*, 2nd ed.:
+  &#167;4.1 "The Direct Linear Transformation (DLT) algorithm" (pp. 88-92: constraint counting, eqs. 4.1-4.3, Algorithm 4.1, &#167;4.1.3
+  degenerate configurations, &#167;4.1.4 lines and other entities); &#167;4.2 "Different cost functions" (pp. 93-97: algebraic distance, transfer
+  error eq. 4.6, symmetric transfer error eq. 4.7, reprojection error eq. 4.8, &#167;4.2.4 comparison for affine maps);
+  &#167;4.4 "Transformation invariance and normalization" (pp. 104-109, Result 4.3, Algorithm 4.2); &#167;4.5 "Iterative minimization
+  methods" (pp. 110-114, over-parametrization, Algorithm 4.3 "Gold Standard"); Appendix A5.3 and Algorithm A5.4 (pp. 592-593, least-squares
+  solution of homogeneous equations); Appendix A6.2-A6.3 (pp. 600-602, Levenberg-Marquardt).
+* xref:reference.adoc#bib-numerical-recipes[Numerical Recipes], 3rd ed., &#167;15.5.2 "Levenberg-Marquardt Method" (pp. 801-802) -- the damping and
+  stopping rules reproduced by the fitter of `irurueta-numerical`.
+* xref:reference.adoc#bib-kabsch[Kabsch, 1976] -- the optimal-rotation algorithm that `EuclideanTransformation2D/3DEstimator` implement, cited in
+  their Javadoc through Wikipedia; the original paper was *not* consulted, and the derivation above is self-contained.
+  The scale estimate follows the usual least-squares extension (Umeyama, xref:reference.adoc#bib-umeyama[1991], was not consulted either).
+* The Javadoc of `MetricTransformation3DEstimator` cites a
   http://stackoverflow.com/questions/13432805/finding-translation-and-scale-on-two-sets-of-points-to-get-least-square-error-in[StackOverflow
-  answer] directly in its javadoc for the least-squares scale/rotation/translation derivation; not independently
-  verified against any of the three source PDFs, reported here only because the library's own source cites it.
-* No book, paper or web source is cited directly in `AffineTransformation2D/3D`, `ProjectiveTransformation2D/3D`
-  or any of their robust-estimator subclasses for the minimal-sample construction itself; the HZ citation above
-  is supplied as external context that matches the verified algorithm, not a citation present in the source.
+  answer] for the least-squares scale/rotation/translation derivation; reported because the library's own source cites it, not independently verified.
+* No book, paper or web source is cited in `AffineTransformation2D/3D`, `ProjectiveTransformation2D/3D` or their robust-estimator subclasses for the
+  minimal-sample constructions; the Hartley &amp; Zisserman material above is external context that matches the verified algorithms.
+* The `irurueta-numerical` sources (`LevenbergMarquardtMultiDimensionFitter`, `GradientEstimator`, 1.7.1) and `irurueta-algebra`
+  (`SingularValueDecomposer`, 1.5.0) were read for the behavior described in the refinement section and in the notes on rank thresholds.
 
 [#key-classes]
 == Key classes
@@ -583,10 +1015,47 @@ https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/iruruet
 |`RANSACPointCorrespondenceProjectiveTransformation2DRobustEstimator`
 |https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/estimators/RANSACPointCorrespondenceProjectiveTransformation2DRobustEstimator.java[Source] +
 https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/estimators/RANSACPointCorrespondenceProjectiveTransformation2DRobustEstimator.html[Javadoc]
+
+|`EuclideanTransformation3DEstimator`
+|https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/estimators/EuclideanTransformation3DEstimator.java[Source] +
+https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/estimators/EuclideanTransformation3DEstimator.html[Javadoc]
+
+|`MetricTransformation2DEstimator`
+|https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/estimators/MetricTransformation2DEstimator.java[Source] +
+https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/estimators/MetricTransformation2DEstimator.html[Javadoc]
+
+|`MetricTransformation3DEstimator`
+|https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/estimators/MetricTransformation3DEstimator.java[Source] +
+https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/estimators/MetricTransformation3DEstimator.html[Javadoc]
+
+|`RANSACMetricTransformation3DRobustEstimator`
+|https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/estimators/RANSACMetricTransformation3DRobustEstimator.java[Source] +
+https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/estimators/RANSACMetricTransformation3DRobustEstimator.html[Javadoc]
+
+|`AffineTransformation3D`
+|https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/AffineTransformation3D.java[Source] +
+https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/AffineTransformation3D.html[Javadoc]
+
+|`ProjectiveTransformation3D`
+|https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/ProjectiveTransformation3D.java[Source] +
+https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/ProjectiveTransformation3D.html[Javadoc]
+
+|`Point2DNormalizer`
+|https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/estimators/Point2DNormalizer.java[Source] +
+https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/estimators/Point2DNormalizer.html[Javadoc]
+
+|`PointCorrespondenceProjectiveTransformation2DRefiner`
+|https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/refiners/PointCorrespondenceProjectiveTransformation2DRefiner.java[Source] +
+https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/refiners/PointCorrespondenceProjectiveTransformation2DRefiner.html[Javadoc]
+
+|`Refiner`
+|https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/refiners/Refiner.java[Source] +
+https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/refiners/Refiner.html[Javadoc]
 |===
 
 == Related pages
 
+* xref:notation.adoc[] -- the symbols and the algorithm-section template used on this page.
 * xref:estimators.adoc[] -- the general robust-estimation theory (RANSAC/LMedS/MSAC/PROSAC/PROMedS,
   non-robust-vs-robust, the shared `com.irurueta.numerical.robust` architecture) this page specializes.
 * xref:transformations.adoc[] -- the Euclidean/metric/affine/projective math itself: internal representations,

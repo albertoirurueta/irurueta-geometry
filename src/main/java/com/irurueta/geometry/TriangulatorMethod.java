@@ -17,6 +17,9 @@ package com.irurueta.geometry;
 
 /**
  * This enumeration defines triangulator methods.
+ * <p>
+ * The mathematical details of each method are explained in the documentation page
+ * triangles-polygons.adoc.
  */
 public enum TriangulatorMethod {
     /**

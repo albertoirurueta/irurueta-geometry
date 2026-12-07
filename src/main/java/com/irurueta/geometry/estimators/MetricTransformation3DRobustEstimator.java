@@ -36,6 +36,14 @@ import java.util.List;
  * for collections of matching 3D points.
  * Implementations of this class should be able to detect and discard outliers
  * in order to find the best solution.
+ * <p>
+ * Robust estimators of this hierarchy search for the best model among minimal samples picking the one
+ * with the most support. Subclasses implement RANSAC (Fischler and Bolles, Random sample consensus,
+ * Communications of the ACM 24(6), 1981), MSAC (Torr and Zisserman, MLESAC, Computer Vision and Image
+ * Understanding 78(1), 2000), PROSAC (Chum and Matas, Matching with PROSAC, CVPR 2005), LMedS (least
+ * median of squares) and PROMedS, by delegating to the robust estimators of irurueta-numerical. The
+ * mathematical details are explained in the documentation page estimators.adoc (see also
+ * reference.adoc, bib-fischler-bolles, bib-torr-zisserman-mlesac and bib-chum-matas-prosac).
  */
 @SuppressWarnings("DuplicatedCode")
 public abstract class MetricTransformation3DRobustEstimator {

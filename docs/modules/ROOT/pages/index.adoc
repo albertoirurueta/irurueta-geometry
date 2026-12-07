@@ -65,6 +65,8 @@ flowchart LR
 
 == Geometric entities in depth
 
+* xref:notation.adoc[] -- the symbols, conventions and section template shared by every algorithm page; read it
+  first if the equations are unfamiliar.
 * xref:transformations.adoc[] -- the Euclidean / metric / affine / projective hierarchy and how each family
   transforms points, lines, planes, conics and quadrics.
 * xref:rotations.adoc[] -- 2D rotations and the three interchangeable 3D representations (matrix, axis-angle,

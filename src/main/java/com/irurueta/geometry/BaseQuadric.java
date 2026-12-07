@@ -25,6 +25,11 @@ import java.io.Serializable;
  * Class defining the base interface of any possible quadric.
  * Appropriate subclasses should be used for each quadric type: pure quadrics
  * and dual quadrics.
+ * <p>
+ * Quadrics are represented by symmetric 4x4 matrices up to scale, see Hartley, R. and Zisserman, A.
+ * (2003), Multiple View Geometry in Computer Vision, 2nd ed., Cambridge University Press, chapter 3.
+ * Wikipedia: https://en.wikipedia.org/wiki/Quadric . The mathematical details are explained in the
+ * documentation page conics-quadrics.adoc.
  */
 public abstract class BaseQuadric implements Serializable {
     /**

@@ -23,6 +23,16 @@ import java.util.List;
  * This class defines a triangulator for 3D polygons. Triangulators divide
  * polygons into triangles, which are the simplest geometric figure.
  * This implementation uses Van Gogh or Ear Cutting algorithm for triangulation.
+ * <p>
+ * This is the classical ear clipping algorithm: a simple polygon with n vertices is split into n - 2
+ * triangles by repeatedly cutting an ear, a convex vertex whose triangle contains no other vertex of
+ * the polygon, which always exists by the two ears theorem, see de Berg, M., Cheong, O., van Kreveld,
+ * M. and Overmars, M. (2008), Computational Geometry: Algorithms and Applications, 3rd ed., Springer,
+ * chapter 3 and Mei, G., Tipper, J. C. and Xu, N., Ear-clipping Based Algorithms of Generating
+ * High-quality Polygon Triangulation (arXiv:1212.6038). The 3D version projects the polygon onto a
+ * plane before clipping ears (see PlanarProjection). The mathematical details are explained in the
+ * documentation page triangles-polygons.adoc (see also reference.adoc, bib-de-berg and
+ * bib-mei-ear-clipping).
  */
 public class VanGoghTriangulator3D extends Triangulator3D {
 

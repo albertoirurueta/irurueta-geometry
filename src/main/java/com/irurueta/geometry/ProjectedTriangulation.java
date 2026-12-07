@@ -23,6 +23,9 @@ import java.util.List;
  * Newell normal for ordered polygons, or best fitting an unordered point set), runs a 2D triangulator and maps the
  * resulting triangles back to the original 3D vertices.
  * Instances of this class are not thread-safe.
+ * <p>
+ * The mathematical details are explained in the documentation page triangles-polygons.adoc (Newell
+ * normal and planar projection).
  */
 final class ProjectedTriangulation {
 

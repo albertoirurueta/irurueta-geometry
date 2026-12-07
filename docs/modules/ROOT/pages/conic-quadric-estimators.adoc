@@ -1,6 +1,6 @@
 = Conic and Quadric Estimators
-:description: Robust RANSAC/LMedS/MSAC/PROSAC/PROMedS estimators for fitting a Circle, Sphere, Conic/DualConic or Quadric/DualQuadric to noisy points, lines or planes, including minimal sample sizes and residual formulas.
-:keywords: Circle estimator, Sphere estimator, Conic estimator, Quadric estimator, RANSAC, LMedS, MSAC, PROSAC, PROMedS, robust estimation
+:description: Robust RANSAC/LMedS/MSAC/PROSAC/PROMedS estimators for fitting a Circle, Sphere, Conic/DualConic or Quadric/DualQuadric to noisy points, lines or planes: design matrices, SVD null-space proof, minimal samples, degenerate configurations, numerical conditioning and residual formulas.
+:keywords: conic fitting, design matrix, null space, SVD, degenerate configuration, Circle estimator, Sphere estimator, Conic estimator, Quadric estimator, RANSAC, LMedS, MSAC, PROSAC, PROMedS, robust estimation
 
 NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
 
@@ -11,16 +11,15 @@ draw a **minimal sample**, build a candidate entity from it with a closed-form (
 score the candidate against the rest of the data, and repeat -- with RANSAC, LMedS, MSAC, PROSAC and PROMedS
 differing only in the scoring rule (xref:estimators.adoc#ransac[], xref:estimators.adoc#lmeds[],
 xref:estimators.adoc#msac[], xref:estimators.adoc#prosac-promeds[]). None of these four entities has a
-standalone, public non-robust `XxxEstimator` class -- unlike some of the other hierarchies in
-xref:estimators.adoc[], the minimal-sample closed form is inlined directly inside each concrete robust
-subclass's `estimatePreliminarSolutions`, calling straight into a constructor already documented in
-xref:conics-quadrics.adoc[] (`new Circle(p1,p2,p3)`, `new Conic(p1..p5)`, etc.).
+standalone, public non-robust `XxxEstimator` class: the minimal-sample closed form lives in the
+`estimatePreliminarSolutions` method of the `RobustListener` inner class of each abstract base
+(`CircleRobustEstimator`, `ConicRobustEstimator`, ...), shared by the five concrete subclasses, and calls straight into
+a constructor already documented in xref:conics-quadrics.adoc[] (`new Circle(p1,p2,p3)`, `new Conic(p1..p5)`, etc.).
 
-What is genuinely specific to these four hierarchies -- and the actual subject of this page -- is **why** the
-minimal sample has the size it does, **how** the closed-form construction behind each one actually solves for
-the entity's parameters, and **what** residual formula each robust estimator uses to score a candidate against
-the rest of the data. All three turn out to split the six classes into two families with a sharp difference in
-kind, not just degree:
+What is specific to these four hierarchies, and the subject of this page, is **why** the minimal sample has the size it
+does, **how** the closed-form construction solves for the entity's parameters (and why that solution is the right one),
+**when** it fails, and **what** residual each robust estimator uses to score a candidate. The six classes split into two
+families with a sharp difference in kind, not just degree:
 
 [cols="1,2,2",options="header"]
 |===
@@ -31,57 +30,191 @@ kind, not just degree:
 |5 / 5 / 9 / 9
 
 |Linear system solved
-|square, **inhomogeneous** (`A&#183;x=b`), direct solve
-|rectangular, **homogeneous** (`A&#183;x=0`), SVD null-space
+|square, **inhomogeneous** (stem:[\mathbf{A}\mathbf{x}=\mathbf{b}]), direct solve
+|rectangular, **homogeneous** (stem:[\mathbf{A}\mathbf{c}=\mathbf{0}]), SVD null space
 
 |Residual scored by the robust wrapper
 |**geometric** Euclidean distance to the boundary
-|**algebraic** residual latexmath:[\lvert m^{\mathsf T}Cm\rvert]
+|**algebraic** residual stem:[\lvert \mathbf{m}^{\mathsf T}\mathbf{C}\mathbf{m}\rvert]
 |===
 
 image::minimal-sample-dof.svg[Minimal sample size equals the degrees of freedom left after restricting a conic to a circle or a quadric to a sphere]
+
+[#design-matrix]
+== The design matrix: one linear equation per point
+
+A point stem:[\mathbf{m}=(x,y,w)^{\mathsf T}] lies on the conic stem:[\mathbf{C}] when
+stem:[\mathbf{m}^{\mathsf T}\mathbf{C}\mathbf{m}=0]. Expanding with the entries
+stem:[\mathbf{C}=\begin{bmatrix}a&b&d\\b&c&e\\d&e&f\end{bmatrix}] of `Conic` (the off-diagonal entries appear twice
+because of the symmetry):
+
+[stem]
+++++
+\mathbf{m}^{\mathsf T}\mathbf{C}\,\mathbf{m}=ax^2+2bxy+cy^2+2dxw+2eyw+fw^2
+=\underbrace{\begin{pmatrix}x^2 & 2xy & y^2 & 2xw & 2yw & w^2\end{pmatrix}}_{\mathbf{r}(\mathbf{m})^{\mathsf T}}
+\begin{pmatrix}a\\b\\c\\d\\e\\f\end{pmatrix}
+++++
+
+The incidence condition is therefore *linear in the six coefficients* stem:[\mathbf{c}=(a,b,c,d,e,f)^{\mathsf T}], and
+stacking one row stem:[\mathbf{r}(\mathbf{m}_i)^{\mathsf T}] per point gives the homogeneous system
+stem:[\mathbf{A}\mathbf{c}=\mathbf{0}] with stem:[\mathbf{A}\in\mathbb{R}^{n\times 6}]. This is the construction of
+xref:reference.adoc#bib-hartley-zisserman[Hartley & Zisserman], &#167;2.2.3, "Five points define a conic" (pp. 30-31),
+which writes the same row with stem:[b] standing for the full coefficient of stem:[xy] (the library's `Conic` stores the
+half coefficient, hence the factor 2 in the second column). The library's column order is exactly the one above:
+`Conic.setParametersFromPoints` writes `(x*x, 2*x*y, y*y, 2*x*w, 2*y*w, w*w)` and reads the coefficients back as
+`(a, b, c, d, e, f)`.
+
+For a quadric, with the entries
+stem:[a,b,c] on the diagonal of the upper-left block, stem:[d] the stem:[xy] entry, stem:[e] the stem:[yz] entry and
+stem:[f] the stem:[xz] entry (as in `BaseQuadric`, see xref:conics-quadrics.adoc[]), the row is
+
+[stem]
+++++
+\mathbf{r}(\mathbf{M})^{\mathsf T}=\begin{pmatrix}x^2 & y^2 & z^2 & 2xy & 2xz & 2yz & 2xw & 2yw & 2zw & w^2\end{pmatrix}
+\quad\text{for}\quad
+\mathbf{c}=(a,b,c,d,f,e,g,h,i,j)^{\mathsf T}
+++++
+
+(`Quadric.setParametersFromPoints` stores the fifth and sixth null-space components as `f` and `e`, so that `f` is
+the stem:[xz] coefficient and `e` the stem:[yz] one, consistently with the matrix). A dual conic (dual quadric) is
+handled by the same rows built from the line (plane) coefficients stem:[\mathbf{l}] (stem:[\boldsymbol{\Pi}]) instead of
+point coordinates, because stem:[\mathbf{l}^{\mathsf T}\mathbf{C}^{*}\mathbf{l}=0] has the same quadratic form.
+
+image::conic-fit-design-matrix.svg[Five points build a 5 by 6 design matrix whose null vector, found by SVD, holds the six coefficients of the conic]
+
+[#null-space]
+=== Why the null space of the SVD is the solution
+
+*Counting.* A symmetric stem:[3\times 3] matrix has 6 independent entries and the equation is homogeneous, so a conic has
+stem:[6-1=5] degrees of freedom; a quadric has stem:[10-1=9]. Each point gives one independent equation, so the
+*minimal sample* is the number of degrees of freedom: `ConicRobustEstimator.MINIMUM_SIZE=5`,
+`DualConicRobustEstimator.MINIMUM_SIZE=5`, `QuadricRobustEstimator.MINIMUM_SIZE=9`,
+`DualQuadricRobustEstimator.MINIMUM_SIZE=9`. If the stem:[n\times (n+1)] matrix stem:[\mathbf{A}] has rank stem:[n]
+(the *generic* case) the solution space is one-dimensional and the conic or quadric is unique up to scale. By the
+duality of xref:conics-quadrics.adoc[], five lines fix a dual conic and nine planes a dual quadric.
+
+*Claim.* Let stem:[\mathbf{A}=\mathbf{U}\mathbf{\Sigma}\mathbf{V}^{\mathsf T}] be an SVD with singular values in
+descending order. The unit vector minimizing stem:[\|\mathbf{A}\mathbf{c}\|] is the last column of stem:[\mathbf{V}],
+and the minimum is the smallest singular value; when stem:[\mathbf{A}] has a one-dimensional null space, that
+minimum is zero and the vector is the null vector.
+
+*Proof.* For stem:[\|\mathbf{c}\|=1] write stem:[\mathbf{c}=\mathbf{V}\mathbf{y}] with stem:[\|\mathbf{y}\|=1] (stem:[\mathbf{V}]
+is orthogonal). Then stem:[\|\mathbf{A}\mathbf{c}\|^2=\|\mathbf{U}\mathbf{\Sigma}\mathbf{y}\|^2=\sum_i\sigma_i^2y_i^2\ge\sigma_{\min}^2\sum_iy_i^2=\sigma_{\min}^2],
+with equality when all the weight of stem:[\mathbf{y}] is on the smallest singular value, that is, when
+stem:[\mathbf{c}] is the corresponding column of stem:[\mathbf{V}]. stem:[\blacksquare]
+
+This is the null-space technique used all over the library (see also xref:points-lines-planes.adoc[]); a reference for
+the SVD itself is xref:reference.adoc#bib-numerical-recipes[Numerical Recipes] &#167;2.6. The library implements it
+with `SingularValueDecomposer` and takes the last column of stem:[\mathbf{V}] (column 5 for conics, column 9 for
+quadrics). The sign of a singular vector is arbitrary, so *the fitted conic may be the negative of the one you expect*;
+this matters for `Ellipse.setFromConic`, see xref:conics-quadrics.adoc#ellipse-parameters[the ellipse parameters].
+
+*Conditioning.* Before building the rows the code normalises every point to unit norm
+(stem:[(x,y,w)/\sqrt{x^2+y^2+w^2}], `normalize()`) and then divides each row of stem:[\mathbf{A}] by its Frobenius norm.
+Row scaling does not change the null space of an exactly singular system, it only balances the rows. The
+library does *not* apply the isotropic normalisation of
+xref:reference.adoc#bib-hartley-eight-point[Hartley, 1997] (translate the points to their centroid and scale them to
+average distance stem:[\sqrt 2]; it is available as `Point2DNormalizer`/`Point3DNormalizer` in this package, see
+xref:transformation-estimators.adoc[]), and the rows contain squares of the coordinates, so the columns of
+stem:[\mathbf{A}] have very different sizes when the points are far from the origin compared to their spread.
+Checked numerically with five points of an ellipse with semi-axes 3 and 1.5, translated away from the origin:
+
+[cols="1,3",options="header"]
+|===
+|Offset of the center |Result of `new Conic(p1..p5)`
+
+|0 |semi-axes 3 and 1.5 recovered to six decimals
+|100 |semi-axes recovered to about stem:[4\cdot 10^{-5}]
+|1000 |a conic that is no longer classified as an ellipse (`new Ellipse(conic)` throws `IllegalArgumentException`)
+|10000 and more |`CoincidentPointsException` (the numerical rank drops below 5)
+|===
+
+The remedy is to translate the data to its centroid first and to map the result back with the transformation rule of
+xref:conics-quadrics.adoc[]: if stem:[\mathbf{m}_c=\mathbf{T}\mathbf{m}] with stem:[\mathbf{T}] the translation by
+stem:[-\mathbf{t}], the conic of the original points is stem:[\mathbf{C}=\mathbf{T}^{\mathsf T}\mathbf{C}_c\mathbf{T}]
+(`Conic.getConicType()` and `Ellipse(Conic)` then behave as for centered data):
+
+[source,java]
+----
+// p1..p5 far from the origin: center them, fit, and undo the translation
+final var t = Matrix.identity(3, 3);
+t.setElementAt(0, 2, -centroidX);
+t.setElementAt(1, 2, -centroidY);
+final var centered = new Conic(c1, c2, c3, c4, c5);                 // fitted to the centered points
+final var m = t.transposeAndReturnNew().multiplyAndReturnNew(centered.asMatrix()).multiplyAndReturnNew(t);
+final var conic = new Conic(m);                                    // C = T^T C_c T, in the original frame
+----
+
+(for points around stem:[(10^4,10^4)] this recovers the semi-axes and the center to the precision shown above for
+offset 0).
+
+[#degeneracies]
+=== When the system is rank deficient
+
+If stem:[\operatorname{rank}\mathbf{A}<n] the null space has dimension two or more and the solution is not unique; the
+constructors detect it with the numerical rank of the SVD and throw `CoincidentPointsException` (conics, quadrics),
+`CoincidentLinesException` (dual conics) or `CoincidentPlanesException` (dual quadrics). The robust estimators catch it
+and simply add no candidate for that sample. Cases, with the geometric reason and what was observed when running the
+current code:
+
+[cols="2,3,2",options="header"]
+|===
+|Configuration |Why |Observed
+
+|conic, two or more coincident points |two equal rows |`CoincidentPointsException`
+|conic, 4 or 5 collinear points |a conic meeting a line in 3 points contains it, so the conic is the line plus any line through the remaining point: a pencil, null space of dimension 2 |`CoincidentPointsException` for 4 collinear points plus one, and for 5 collinear points
+|conic, exactly 3 collinear points |the conic is the unique pair of lines (the line of the three and the line of the other two) |*no exception*: a singular (degenerate) conic is returned; check its determinant
+|dual conic, 4 concurrent lines |the dual of 4 collinear points |`CoincidentLinesException`
+|quadric, 9 coplanar points |every quadric that contains the whole plane (the plane times any other plane, a four-parameter family) satisfies all nine equations |`CoincidentPointsException`
+|quadric, 9 points on the intersection curve of two quadrics (for instance two circles on parallel planes lying on a sphere) |both quadrics, and their pencil, are in the null space |`CoincidentPointsException`
+|dual quadric, 9 planes through a common point |dual of 9 coplanar points |`CoincidentPlanesException`
+|circle, 3 collinear points; sphere, 4 coplanar points |singular square system (below) |`ColinearPointsException`, `CoplanarPointsException`
+|===
+
+Only exactly degenerate samples are rejected: a nearly collinear sample passes the rank test and gives an
+ill-conditioned (huge or very flat) conic, which the residual then discards when scoring against the other points.
 
 [#circle-sphere]
 == Circle and Sphere: a conic/quadric with its shape already fixed
 
 `CircleRobustEstimator`'s javadoc states it finds "the best circle that fits in a collection of 2D points";
-`SphereRobustEstimator` the analogous "the best sphere that fits in a collection of 3D points"
-(`CircleRobustEstimator.java:26-29`, `SphereRobustEstimator.java:26-29`). Both are, as
+`SphereRobustEstimator` the analogous "the best sphere that fits in a collection of 3D points". Both are, as
 xref:conics-quadrics.adoc[] notes, independent parametric classes rather than `Conic`/`Quadric` subclasses --
 but their *degrees of freedom* are still exactly a conic/quadric's degrees of freedom with the shape
-constrained: a circle is the conic stem:[ax^2+2bxy+cy^2+2dxw+2eyw+fw^2=0] with latexmath:[a=c],
+constrained: a circle is the conic stem:[ax^2+2bxy+cy^2+2dxw+2eyw+fw^2=0] with stem:[a=c],
 stem:[b=0] (`ConicType.CIRCLE_CONIC_TYPE`, see xref:conics-quadrics.adoc[]); a sphere is the quadric with
 stem:[a=b=c] and stem:[d=e=f=0].
 
 === Why 3 points, why 4 points
 
-A general conic has 6 homogeneous coefficients, i.e. 5 degrees of freedom once the overall scale is divided
-out -- which is exactly why `ConicRobustEstimator.MINIMUM_SIZE` is 5 (next section). Fixing `a=c` and `b=0`
+A general conic has 5 degrees of freedom, as shown above. Fixing stem:[a=c] and stem:[b=0]
 removes 2 of those degrees of freedom *and* removes the scale ambiguity at the same time: once stem:[a=c]
 is forced non-zero, the whole equation can be divided by it, leaving the non-homogeneous circle equation
 stem:[x^2+y^2+2dx+2ey+f=0] with exactly 3 free real numbers stem:[(d,e,f)] (equivalently: center
-stem:[(-d,-e)] and radius stem:[\sqrt{d^2+e^2-f}]). That is why
-`CircleRobustEstimator.MINIMUM_SIZE = 3` (`CircleRobustEstimator.java:36`): 3 points, 3 unknowns, one equation
-per point. The identical argument one dimension up -- a quadric's 10 homogeneous coefficients (9 DOF) reduced
-by the 5 constraints stem:[a=b=c], stem:[d=e=f=0] to the 4 free reals stem:[(g,h,i,j)] in
-stem:[x^2+y^2+z^2+2gx+2hy+2iz+j=0] -- is why `SphereRobustEstimator.MINIMUM_SIZE = 4`
-(`SphereRobustEstimator.java:36`).
+stem:[(-d,-e)] and radius stem:[\sqrt{d^2+e^2-f}]). That is why `CircleRobustEstimator.MINIMUM_SIZE = 3`:
+3 points, 3 unknowns, one equation per point. The identical argument one dimension up -- a quadric's 9 degrees of
+freedom reduced by the 5 constraints stem:[a=b=c], stem:[d=e=f=0] to the 4 free reals stem:[(g,h,i,j)] in
+stem:[x^2+y^2+z^2+2gx+2hy+2iz+j=0] -- is why `SphereRobustEstimator.MINIMUM_SIZE = 4`.
 
 === The closed-form construction: a direct, non-homogeneous linear solve
 
 Because fixing the shape also removes the scale ambiguity, the minimal-sample system is not the homogeneous
-`A&#183;x=0` this library solves elsewhere via SVD null-space (xref:points-lines-planes.adoc[],
-xref:conics-quadrics.adoc[]) -- it is an ordinary square, **inhomogeneous** system `A&#183;x=b` with a unique
-solution. `Circle.setParametersFromPoints` (`Circle.java:176-249`) builds, for each of the 3 points, the row
-stem:[(2x_iw_i,\ 2y_iw_i,\ w_i^2)] of `A` and the entry stem:[b_i=-x_i^2-y_i^2] (each row normalized
-first to improve conditioning), then solves the 3&#215;3 system directly with `Utils.solve(m, b)` -- no SVD,
-because there is nothing left to disambiguate. `Sphere.setParametersFromPoints` (`Sphere.java:181-276`) does
-the identical thing one dimension up with a 4&#215;4 system. Both robust estimators simply call the
-three-argument/four-argument constructor on the minimal sample and catch the degenerate case:
+stem:[\mathbf{A}\mathbf{c}=\mathbf{0}] above -- it is an ordinary square, **inhomogeneous** system
+stem:[\mathbf{A}\mathbf{x}=\mathbf{b}] with a unique solution. `Circle.setParametersFromPoints` builds, for each of the 3
+points, the row stem:[(2x_iw_i,\ 2y_iw_i,\ w_i^2)] of stem:[\mathbf{A}] and the entry stem:[b_i=-x_i^2-y_i^2]
+(each row normalized first to improve conditioning), then solves the stem:[3\times 3] system directly with
+`Utils.solve(m, b)` -- no SVD, because there is nothing left to disambiguate. `Sphere.setParametersFromPoints` does the
+identical thing one dimension up with a stem:[4\times 4] system. The system is singular exactly in the degenerate cases:
+for finite points (stem:[w=1]), stem:[\det\mathbf{A}=4\det\begin{bmatrix}x_i&y_i&1\end{bmatrix}_{i=1..3}=8\,\mathrm{Area}] of
+the triangle, which vanishes iff the points are collinear (no circle through them, or infinitely many "circles" of infinite
+radius); likewise the stem:[4\times 4] determinant is stem:[48] times the volume of the tetrahedron and vanishes iff the four
+points are coplanar. The constructors turn the singular matrix into `ColinearPointsException` (circle) and
+`CoplanarPointsException` (sphere). Both robust estimators simply call the three-argument/four-argument constructor
+on the minimal sample and catch the degenerate case:
 
 [source,java]
 ----
-// RANSACCircleRobustEstimator.estimatePreliminarSolutions (RANSACCircleRobustEstimator.java:179-190)
+// CircleRobustEstimator.RobustListener.estimatePreliminarSolutions
 try {
     final var circle = new Circle(point1, point2, point3); // solves A·x=b directly, x = (d,e,f)
     solutions.add(circle);
@@ -90,35 +223,32 @@ try {
 }
 ----
 
-`Sphere`'s constructor throws `CoplanarPointsException` in the equivalent degenerate case (4 coplanar points
-cannot pin down a unique sphere).
-
 === The residual: true geometric distance, not an algebraic proxy
 
 Unlike the other four hierarchies below, `CircleRobustEstimator.residual`/`SphereRobustEstimator.residual`
 score a candidate with the actual Euclidean distance from the point to the circle/sphere *boundary*, via
-`Circle.getDistance`/`Sphere.getDistance` (`CircleRobustEstimator.java:728-732`,
-`SphereRobustEstimator.java:723-727`):
+`Circle.getDistance`/`Sphere.getDistance`:
 
 [stem]
 ++++
-d(\textbf{point}) = \bigl|\, \lVert \textbf{point} - \textbf{center} \rVert - \text{radius} \,\bigr|
+d(\mathbf{p}) = \bigl|\, \lVert \mathbf{p} - \mathbf{c} \rVert - r \,\bigr|
 ++++
 
-(`Circle.signedDistance`/`Sphere.signedDistance`, `Circle.java:369-371`). This is possible only because a
-circle/sphere's inhomogeneous, scale-free parameterization already carries real physical units (the same
-units as the input points) -- there is no matrix to normalize and no arbitrary scale to divide out first, so
-the natural residual is just the point-to-boundary distance. That is also why both robust estimators default
-their inlier `threshold` to `1.0` (`RANSACCircleRobustEstimator.DEFAULT_THRESHOLD`,
-`RANSACSphereRobustEstimator.DEFAULT_THRESHOLD`, both `1.0`): one unit of distance, matching a "typical
-resolution of 1 pixel/voxel" per their own javadoc. Contrast this with the algebraic residual and
-correspondingly tiny default thresholds used by `Conic`/`DualConic`/`Quadric`/`DualQuadric` below.
+(`Circle.signedDistance`/`Sphere.signedDistance` return the signed version stem:[\lVert \mathbf{p}-\mathbf{c}\rVert-r]).
+This is possible only because a circle/sphere's inhomogeneous, scale-free parameterization already carries real physical
+units (the same units as the input points) -- there is no matrix to normalize and no arbitrary scale to divide out first,
+so the natural residual is just the point-to-boundary distance. That is also why both robust estimators default their
+inlier `threshold` to `1.0` (`RANSACCircleRobustEstimator.DEFAULT_THRESHOLD`,
+`RANSACSphereRobustEstimator.DEFAULT_THRESHOLD`, both `1.0`): one unit of distance, matching a "typical resolution of 1
+pixel/voxel" per their own javadoc. Contrast this with the algebraic residual and correspondingly tiny default
+thresholds used by `Conic`/`DualConic`/`Quadric`/`DualQuadric` below.
 
 [source,java]
 ----
-var estimator = new RANSACCircleRobustEstimator(points);
-estimator.setThreshold(1.0); // same units as the points; default is already 1.0
-Circle circle = estimator.estimate();
+final var estimator = new RANSACCircleRobustEstimator();
+estimator.setPoints(points);
+estimator.setThreshold(0.01);          // same units as the points; the default is 1.0
+final var circle = estimator.estimate();
 ----
 
 Both hierarchies expose the same five concrete robust subclasses named after the pattern established in
@@ -131,55 +261,38 @@ overloads exactly like every other hierarchy in this package.
 == Conic and DualConic: the full 5-point/5-line problem
 
 `ConicRobustEstimator` finds "the best conic that fits in a collection of 2D points"; `DualConicRobustEstimator`
-the dual statement, "the best dual conic that fits in a collection of 2D lines" (`ConicRobustEstimator.java:27-
-29`, `DualConicRobustEstimator.java:27-29`) -- mirroring the point/tangent-line duality xref:conics-quadrics.adoc[]
-establishes for `Conic`/`DualConic` in general.
+the dual statement, "the best dual conic that fits in a collection of 2D lines" -- mirroring the point/tangent-line
+duality xref:conics-quadrics.adoc[] establishes for `Conic`/`DualConic` in general.
 
-=== Why 5 points (or 5 lines)
-
-A conic stem:[ax^2+2bxy+cy^2+2dxw+2eyw+fw^2=0] has 6 homogeneous coefficients, hence 5 degrees of freedom
-once scale is factored out -- which is exactly `ConicRobustEstimator.MINIMUM_SIZE = 5`
-(`ConicRobustEstimator.java:39`). This is also worked out explicitly in
-xref:reference.adoc#bib-hartley-zisserman[Hartley & Zisserman] &#167;2.2, "Five points define a conic" (pp.
-30-31): each point places one linear constraint stem:[(x_i^2,x_iy_i,y_i^2,x_i,y_i,1)\cdot(a,b,c,d,e,f)^{\mathsf T}=0]
-on the 6-vector of coefficients, so 5 points give a 5&#215;6 homogeneous system whose 1-dimensional null-space
-is the conic, "determined uniquely (up to scale) by five points in general position" -- HZ's own words. By the
-point/tangent-line duality of the previous section, a dual conic (an envelope of tangent lines) is likewise
-fixed by 5 lines, hence `DualConicRobustEstimator.MINIMUM_SIZE = 5` (`DualConicRobustEstimator.java:39`).
-
-=== The closed-form construction: a homogeneous linear system, solved by SVD null-space
+=== The closed-form construction
 
 Unlike `Circle`/`Sphere`, a conic has no way to remove the scale ambiguity, so
-`Conic.setParametersFromPoints` (`Conic.java:313-409`) builds exactly the homogeneous 5&#215;6 system HZ
-describes -- for each point the row stem:[(x^2,\ 2xy,\ y^2,\ 2xw,\ 2yw,\ w^2)] (row-normalized for
-numerical accuracy) -- and finds its null-space via `SingularValueDecomposer`
-(`Conic.java:387-408`), the same general technique this library uses for every other homogeneous join/meet
-problem (xref:points-lines-planes.adoc[], xref:reference.adoc#bib-numerical-recipes[Numerical Recipes] &#167;2.6,
-"Singular Value Decomposition", pp. 65-67). If the decomposed rank is below 5, the 5 points are coincident or
-otherwise degenerate and `CoincidentPointsException` is thrown instead of a spurious solution
-(`Conic.java:390-391`). `DualConic.setParametersFromLines` (`DualConic.java:291-390`) is the line-dual mirror
-of the same 5&#215;6 SVD null-space computation. `RANSACConicRobustEstimator.estimatePreliminarSolutions`
-simply calls the 5-point constructor on the minimal sample:
+`Conic.setParametersFromPoints` builds exactly the homogeneous stem:[5\times 6] system of <<design-matrix>> (row-normalised
+for numerical accuracy) and takes the last column of stem:[\mathbf{V}] from `SingularValueDecomposer`, as proved in
+<<null-space>>. If the decomposed rank is below 5, the sample is degenerate (<<degeneracies>>) and
+`CoincidentPointsException` is thrown instead of a spurious solution. `DualConic.setParametersFromLines` is the
+line-dual mirror of the same computation (it normalises the lines to unit norm and uses stem:[(l_1^2, 2l_1l_2, l_2^2, 2l_1l_3, 2l_2l_3, l_3^2)] as rows). The estimator's listener simply calls the 5-point constructor on the minimal sample:
 
 [source,java]
 ----
-// RANSACConicRobustEstimator.estimatePreliminarSolutions (RANSACConicRobustEstimator.java:180-195)
+// ConicRobustEstimator.RobustListener.estimatePreliminarSolutions
 try {
-    final var conic = new Conic(point1, point2, point3, point4, point5); // SVD null-space of a 5x6 system
+    final var conic = new Conic(point1, point2, point3, point4, point5); // SVD null space of a 5x6 system
     solutions.add(conic);
 } catch (final CoincidentPointsException e) {
-    // if points are coincident/degenerate, no solution is added
+    // if points are coincident, no solution is added
 }
 ----
 
-`RANSACDualConicRobustEstimator` is the identical pattern with `new DualConic(line1..line5)` and
-`CoincidentLinesException`.
+`DualConicRobustEstimator` is the identical pattern with `new DualConic(line1..line5)` and
+`CoincidentLinesException`. The returned conic keeps the unit norm of the singular vector (its Frobenius norm is
+not 1) and an arbitrary sign; the estimator does not canonicalise either, because the residual below is insensitive to
+both.
 
 === The residual: algebraic, not geometric
 
-`ConicRobustEstimator.residual` (`ConicRobustEstimator.java:731-759`) and its dual counterpart
-`DualConicRobustEstimator.residual` (`DualConicRobustEstimator.java:730-758`) both score a candidate with the
-absolute value of the conic's own defining bilinear form -- an **algebraic** residual, not a true geometric
+`ConicRobustEstimator.residual` and its dual counterpart `DualConicRobustEstimator.residual` both score a candidate
+with the absolute value of the conic's own defining bilinear form -- an **algebraic** residual, not a true geometric
 distance to the curve:
 
 [stem]
@@ -187,23 +300,43 @@ distance to the curve:
 r(\mathbf{m}) = \bigl|\, \mathbf{m}^{\mathsf T} \mathbf{C}\, \mathbf{m} \,\bigr|, \qquad r(\mathbf{l}) = \bigl|\, \mathbf{l}^{\mathsf T} \mathbf{C}^{*}\, \mathbf{l} \,\bigr|
 ++++
 
-computed by normalizing stem:[\mathbf{C}]/latexmath:[\mathbf{C}^{*}] and the point/line first, then literally multiplying
-the three matrices (`ConicRobustEstimator.java:748-757`). This is the same quantity `Conic.isLocus`/
-`DualConic.isLocus` threshold against (xref:conics-quadrics.adoc[]) -- residual zero means exactly "on the
-locus" -- but it is *not* in the same units as a Euclidean distance, and it scales non-linearly with how far a
-point actually is from the curve. That mismatch in scale is directly visible in the library's own defaults:
-`RANSACCircleRobustEstimator.DEFAULT_THRESHOLD` is `1.0`, while
-`RANSACConicRobustEstimator.DEFAULT_THRESHOLD` is `1e-6`
-(`RANSACConicRobustEstimator.java:45`) and `RANSACDualConicRobustEstimator.DEFAULT_THRESHOLD` is `1e-7`
-(`RANSACDualConicRobustEstimator.java:44`) -- three to seven orders of magnitude smaller, because
-stem:[\mathbf{m}^{\mathsf T}\mathbf{C}\mathbf{m}] is a genuinely different (and much smaller, for normalized inputs near the locus)
-quantity than a pixel distance.
+computed after normalising stem:[\mathbf{C}] (`BaseConic.normalize()`: division by its Frobenius norm) and the point (to
+unit norm) or the line (to unit norm), and then literally multiplying the three matrices. For a finite point
+with Cartesian coordinates stem:[(x,y)] and stem:[F(x,y)=ax^2+2bxy+cy^2+2dx+2ey+f] this is
+
+[stem]
+++++
+r=\frac{|F(x,y)|}{\|\mathbf{C}\|_F\,(x^2+y^2+1)}
+++++
+
+This is the same quantity `Conic.isLocus`/`DualConic.isLocus` threshold against (xref:conics-quadrics.adoc[]), but it is
+*not* in the units of a distance, for three reasons visible in the formula and in a first-order expansion:
+
+. *Gradient factor.* Near the curve, stem:[F(\mathbf{x}+\boldsymbol{\delta})\approx\nabla F\cdot\boldsymbol{\delta}], so for a
+  point at distance stem:[\rho] from the curve stem:[|F|\approx\|\nabla F\|\,\rho]. The factor stem:[\|\nabla F\|] varies
+  along the curve: for the axis-aligned ellipse stem:[F=x^2/\alpha^2+y^2/\beta^2-1] it is stem:[2/\alpha] at the end of the
+  major axis and stem:[2/\beta] at the end of the minor one, so equally distant points get residuals that differ by the
+  axis ratio. Dividing stem:[|F|] by stem:[\|\nabla F\|] gives a first-order estimate of the geometric distance,
+  which the library does not use here.
+. *Scale and origin.* The factor stem:[1/(\|\mathbf{C}\|_F(x^2+y^2+1))] depends on the coordinate frame: the same data
+  translated far from the origin, or scaled, yields different residuals for the same geometric error.
+. *Units.* stem:[F] has units of length squared (stem:[\|\mathbf{C}\|_F] normalises the scale of the coefficients, not the
+  units of the data).
+
+That mismatch in scale is directly visible in the library's own defaults:
+`RANSACCircleRobustEstimator.DEFAULT_THRESHOLD` is `1.0`, while `RANSACConicRobustEstimator.DEFAULT_THRESHOLD` is `1e-6`
+and `RANSACDualConicRobustEstimator.DEFAULT_THRESHOLD` is `1e-7` -- orders of magnitude smaller, because
+stem:[\mathbf{m}^{\mathsf T}\mathbf{C}\mathbf{m}] is a genuinely different (and much smaller, for normalized inputs near the
+locus) quantity than a pixel distance. The threshold must therefore be tuned for the data (and kept in mind when
+centering or scaling it). With 200 points on the ellipse stem:[x^2/9+y^2/2.25=1], noise of standard deviation 0.001 and
+20 % uniform outliers in stem:[[-5,5\]^2], a threshold of `1e-4` recovers it (checked with the code below).
 
 [source,java]
 ----
-var estimator = new RANSACConicRobustEstimator(points);
-estimator.setThreshold(1e-6); // algebraic residual |m^T C m|, not a pixel distance
-Conic conic = estimator.estimate();
+final var estimator = new RANSACConicRobustEstimator(points);
+estimator.setThreshold(1e-4); // algebraic residual |m^T C m|, not a pixel distance
+final var conic = estimator.estimate();
+// conic.getConicType() == ELLIPSE_CONIC_TYPE; semi-major axis about 3 (ellipse with semi-axes 3 and 1.5)
 ----
 
 Both hierarchies again expose the standard five concrete subclasses -- `{RANSAC,LMedS,MSAC,PROSAC,
@@ -214,98 +347,100 @@ PROMedS}ConicRobustEstimator` and the `DualConic` equivalents, 10 classes total 
 == Quadric and DualQuadric: the same argument, one dimension up
 
 `QuadricRobustEstimator` finds "the best quadric that fits in a collection of 3D points";
-`DualQuadricRobustEstimator` "the best dual quadric that fits in a collection of 3D planes"
-(`QuadricRobustEstimator.java:27-29`, `DualQuadricRobustEstimator.java:29-31`) -- the point/tangent-plane
+`DualQuadricRobustEstimator` "the best dual quadric that fits in a collection of 3D planes" -- the point/tangent-plane
 duality of xref:conics-quadrics.adoc[] one dimension up from `Conic`/`DualConic`.
 
-=== Why 9 points (or 9 planes)
+=== Why 9 points (or 9 planes), and the construction
 
-A quadric stem:[ax^2+by^2+cz^2+2dxy+2exz+2fyz+2gxw+2hyw+2izw+jw^2=0] has 10 homogeneous coefficients,
-hence 9 degrees of freedom once scale is factored out -- exactly `QuadricRobustEstimator.MINIMUM_SIZE = 9`
-(`QuadricRobustEstimator.java:36`) and, by the same point/tangent-plane duality argument as conics,
-`DualQuadricRobustEstimator.MINIMUM_SIZE = 9` (`DualQuadricRobustEstimator.java:38`). This is the direct 3D
-analogue of HZ's "five points define a conic" argument above, generalized to a 9&#215;10 homogeneous system --
-the source PDFs used for this documentation pass do not contain an explicit "nine points define a quadric"
-passage the way HZ spells out the conic case, but the linear-algebra argument (one constraint row per point,
-minimal sample size = degrees of freedom) is identical and is the one the code itself implements.
+A quadric has 10 homogeneous coefficients, hence 9 degrees of freedom once scale is factored out -- exactly
+`QuadricRobustEstimator.MINIMUM_SIZE = 9` and, by the same point/tangent-plane duality argument as conics,
+`DualQuadricRobustEstimator.MINIMUM_SIZE = 9`. This is the direct 3D analogue of the conic counting argument above,
+generalised to a stem:[9\times 10] homogeneous system; the book consulted for the conic case
+(xref:reference.adoc#bib-hartley-zisserman[Hartley & Zisserman], &#167;2.2.3) states the construction for conics only, and
+the quadric case is the same linear-algebra argument (one constraint row per point, minimal sample size equal to the
+degrees of freedom), which is the one the code implements.
 
-=== The closed-form construction: the same SVD null-space pattern
-
-`Quadric.setParametersFromPoints` (`Quadric.java:317-506`) builds, for each of the 9 points, the row
-stem:[(x^2,\ y^2,\ z^2,\ 2xy,\ 2xz,\ 2yz,\ 2xw,\ 2yw,\ 2zw,\ w^2)] of a 9&#215;10 matrix (row-normalized),
-then takes its null-space via `SingularValueDecomposer`, exactly like `Conic` (`Quadric.java:478-502`),
-throwing `CoincidentPointsException` if the decomposed rank is below 9 (`Quadric.java:481-482`).
-`DualQuadric.setParametersFromPlanes` (`DualQuadric.java:325-513`) is the identical construction on plane
-coefficients instead of point coordinates. Both concrete RANSAC estimators are again thin wrappers around the
-9-argument constructor:
+`Quadric.setParametersFromPoints` builds, for each of the 9 points, the row of <<design-matrix>> (row-normalised), then
+takes the last column of stem:[\mathbf{V}] of its SVD exactly as `Conic` does, throwing `CoincidentPointsException` if the
+decomposed rank is below 9 (see <<degeneracies>> for the coplanar and "two quadrics" cases).
+`DualQuadric.setParametersFromPlanes` is the identical construction on plane coefficients instead of point coordinates.
+Both concrete RANSAC estimators go through the shared listener, a thin wrapper around the 9-argument constructor:
 
 [source,java]
 ----
-// RANSACQuadricRobustEstimator.estimatePreliminarSolutions (RANSACQuadricRobustEstimator.java:182-199)
+// QuadricRobustEstimator.RobustListener.estimatePreliminarSolutions
 try {
     final var quadric = new Quadric(point1, point2, point3, point4, point5, point6, point7, point8, point9);
-    solutions.add(quadric); // SVD null-space of a 9x10 system
+    solutions.add(quadric); // SVD null space of a 9x10 system
 } catch (final CoincidentPointsException e) {
-    // if points are coincident/degenerate, no solution is added
+    // if points are coincident or degenerate, no solution is added
 }
 ----
 
-`RANSACDualQuadricRobustEstimator` mirrors this with 9 `Plane` arguments and `CoincidentPlanesException`.
+`DualQuadricRobustEstimator` mirrors this with 9 `Plane` arguments and `CoincidentPlanesException`.
 
 === The residual: algebraic again
 
-`QuadricRobustEstimator.residual` (`QuadricRobustEstimator.java:737-762`) and
-`DualQuadricRobustEstimator.residual` (`DualQuadricRobustEstimator.java:735-760`) score exactly the same kind
-of algebraic quantity as the conic case, one dimension up:
+`QuadricRobustEstimator.residual` and `DualQuadricRobustEstimator.residual` score exactly the same kind of algebraic
+quantity as the conic case, one dimension up (matrix normalised by its Frobenius norm, point or plane to unit norm):
 
 [stem]
 ++++
 r(\mathbf{M}) = \bigl|\, \mathbf{M}^{\mathsf T} \mathbf{Q}\, \mathbf{M} \,\bigr|, \qquad r(\boldsymbol{\Pi}) = \bigl|\, \boldsymbol{\Pi}^{\mathsf T} \mathbf{Q}^{*}\, \boldsymbol{\Pi} \,\bigr|
 ++++
 
-and the same order-of-magnitude gap in default thresholds shows up again:
-`RANSACQuadricRobustEstimator.DEFAULT_THRESHOLD` is `1e-6` (`RANSACQuadricRobustEstimator.java:43`) and
-`RANSACDualQuadricRobustEstimator.DEFAULT_THRESHOLD` is `1e-7` (`RANSACDualQuadricRobustEstimator.java:44`) --
-both far smaller than the `1.0` used by the geometric-distance-based `Circle`/`Sphere` estimators, for exactly
-the same reason as the conic/dual-conic case above.
+and the three caveats of the conic case (gradient factor, dependence on the frame, units) apply unchanged. The same
+order-of-magnitude gap in default thresholds shows up again: `RANSACQuadricRobustEstimator.DEFAULT_THRESHOLD` is `1e-6` and
+`RANSACDualQuadricRobustEstimator.DEFAULT_THRESHOLD` is `1e-7` -- both far smaller than the `1.0` used by the
+geometric-distance-based `Circle`/`Sphere` estimators.
 
 [source,java]
 ----
-var estimator = new RANSACQuadricRobustEstimator(points);
+final var estimator = new RANSACQuadricRobustEstimator(points);
 estimator.setThreshold(1e-6); // algebraic residual |M^T Q M|
-Quadric quadric = estimator.estimate();
+final var quadric = estimator.estimate();
 ----
 
 Again 10 concrete subclasses total: `{RANSAC,LMedS,MSAC,PROSAC,PROMedS}QuadricRobustEstimator` and the
 `DualQuadric` equivalents, built through `QuadricRobustEstimator.create(...)`/
 `DualQuadricRobustEstimator.create(...)`.
 
+[#complexity]
+== Complexity
+
+Building a candidate costs one SVD of an stem:[n\times(n+1)] matrix with stem:[n=5] (conic) or stem:[n=9] (quadric),
+a constant; scoring a candidate costs stem:[O(N)] residual evaluations over the stem:[N] data items, each a small
+matrix product. The number of candidates drawn is governed by the robust estimator (see xref:estimators.adoc[]): the
+larger minimal sample of the quadric (9) makes the probability of drawing an outlier-free sample drop much faster than for
+a circle (3), which is why quadric fits need many more iterations at the same outlier ratio.
+
 == References
 
 Full citations are in the xref:reference.adoc#bibliography[bibliography]. In detail:
 
 * xref:reference.adoc#bib-hartley-zisserman[Hartley & Zisserman, _Multiple View Geometry in Computer Vision_,
-  2nd ed.], &#167;2.2 "Five points define a conic" (pp. 30-31) -- the explicit 5&#215;6 homogeneous linear
-  system and null-space argument for why a conic needs exactly 5 points, which
-  `Conic.setParametersFromPoints` implements (with a differently-ordered but equivalent row layout). Not
-  previously cited for this specific construction elsewhere in this documentation set.
-* xref:reference.adoc#bib-numerical-recipes[Numerical Recipes], &#167;2.6 "Singular Value Decomposition" (pp.
-  65-67) -- the general null-space-via-SVD technique behind `Conic`/`DualConic`/`Quadric`/`DualQuadric`'s
-  minimal-sample solve; already cited for the same technique (applied to points/lines/planes) in
-  xref:points-lines-planes.adoc[] and (applied to camera matrices) in xref:pinhole-camera.adoc[].
-* Alberto Irurueta's PhD thesis, xref:reference.adoc#bib-phd-report[Irurueta's PhD thesis], covers the *definitions* of conics,
-  dual conics, quadrics and dual quadrics in full (xref:attachment$irurueta-phd-thesis.pdf#page=18[&#167;1.2.5-1.2.7],
-  xref:attachment$irurueta-phd-thesis.pdf#page=27[&#167;1.3.5-1.3.7] -- see
-  xref:conics-quadrics.adoc[]), but its table of contents and the chapters themselves stop at duality and
-  transformation; they do **not** contain a section on fitting a conic/quadric from a minimal point sample. No
-  page of the thesis is cited above for that reason -- stretching the existing conics-quadrics citation to
-  cover estimation-from-samples would misrepresent what the thesis actually contains.
-* No book, paper or web source is cited directly in `Circle`, `Sphere`, `Conic`, `DualConic`, `Quadric`,
-  `DualQuadric` or any of their robust-estimator subclasses for the minimal-sample or residual code itself; the
-  citations above are supplied as standard external context that matches the algorithms verified in the source
-  (see xref:estimators.adoc#shared-architecture[] for how every hierarchy in this package, including these
-  four, shares its RANSAC/LMedS/MSAC/PROSAC/PROMedS iteration loop with a single implementation in
-  `com.irurueta.numerical.robust`).
+  2nd ed.], &#167;2.2.3 "Conics and dual conics", "Five points define a conic" (pp. 30-31) -- the explicit stem:[5\times 6]
+  homogeneous linear system and null-space argument for why a conic needs exactly 5 points, which
+  `Conic.setParametersFromPoints` implements (with a differently-ordered but equivalent row layout, and the half
+  coefficient of stem:[xy] used by this library).
+* xref:reference.adoc#bib-numerical-recipes[Numerical Recipes], &#167;2.6 "Singular Value Decomposition" -- the
+  general null-space-via-SVD technique behind `Conic`/`DualConic`/`Quadric`/`DualQuadric`'s minimal-sample solve; the
+  proof of the null-space property in <<null-space>> is elementary and given here.
+* xref:reference.adoc#bib-hartley-eight-point[Hartley, "In defense of the eight-point algorithm"] -- the isotropic
+  normalisation that these constructors do *not* apply (<<null-space>>, conditioning); it is mentioned for context and
+  its content was not re-read for this page.
+* Alberto Irurueta's PhD thesis, xref:reference.adoc#bib-phd-report[Irurueta's PhD thesis], covers the *definitions* of
+  conics, dual conics, quadrics and dual quadrics in full (xref:attachment$irurueta-phd-thesis.pdf#page=18[&#167;1.2.5-1.2.7],
+  xref:attachment$irurueta-phd-thesis.pdf#page=27[&#167;1.3.5-1.3.7] -- see xref:conics-quadrics.adoc[]), but not a section
+  on fitting a conic or quadric from a minimal point sample, so no page of the thesis is cited for the estimation.
+* No book, paper or web source is cited directly in `Circle`, `Sphere`, `Conic`, `DualConic`, `Quadric`, `DualQuadric` or
+  any of their robust-estimator subclasses for the minimal-sample or residual code itself; the citations above are
+  supplied as standard external context that matches the algorithms verified in the source (see
+  xref:estimators.adoc#shared-architecture[] for how every hierarchy in this package shares its
+  RANSAC/LMedS/MSAC/PROSAC/PROMedS iteration loop with a single implementation in `com.irurueta.numerical.robust`).
+* The degenerate-configuration table, the quadric degrees of freedom, the residual expansion and the numerical
+  conditioning experiment are derived or measured for this page and checked against the code (scratch programs
+  compiled against `target/classes`).
 
 [#key-classes]
 == Key classes
@@ -346,11 +481,12 @@ https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/iruruet
 * xref:estimators.adoc[] -- the general robust-estimation theory (RANSAC/LMedS/MSAC/PROSAC/PROMedS,
   non-robust-vs-robust, the shared `com.irurueta.numerical.robust` architecture) this page specializes.
 * xref:conics-quadrics.adoc[] -- the conic/dual-conic/quadric/dual-quadric math itself: the matrix
-  representation, tangent lines/planes, duality (stem:[\mathbf{C}^{*}=\mathbf{C}^{-1}]) and transformation rules that the
-  entities estimated here obey.
+  representation, classification, tangent lines/planes, duality (stem:[\mathbf{C}^{*}=\mathbf{C}^{-1}]) and
+  transformation rules that the entities estimated here obey.
+* xref:notation.adoc[] -- symbols and conventions used in the derivations.
 * xref:point-line-plane-estimators.adoc[] -- the point/line/plane robust-estimator hierarchies, the simplest
   instances of the same pattern.
 * xref:transformation-estimators.adoc[] -- robust estimation of the Euclidean/metric/affine/projective
-  transformations that conics and quadrics transform under.
+  transformations that conics and quadrics transform under, including the Hartley normalisation.
 * xref:pinhole-camera-estimators.adoc[] -- robust camera estimation, including self-calibration via the
   absolute conic/dual absolute quadric introduced in xref:conics-quadrics.adoc[].

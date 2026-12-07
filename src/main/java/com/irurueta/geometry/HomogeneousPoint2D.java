@@ -29,6 +29,11 @@ import java.util.Objects;
  * Inhomogeneous 2d points can be transformed into homogeneous 2d points by
  * setting the w coordinate to one (w=1, not at infinity) as follows:
  * Inhomogeneous 2d point (x,y) -&lt; Homogeneous 2d point (x,y,1).
+ * <p>
+ * Homogeneous coordinates are defined up to a non-zero scale, see Hartley, R. and Zisserman, A.
+ * (2003), Multiple View Geometry in Computer Vision, 2nd ed., Cambridge University Press, chapter 2.
+ * The mathematical derivations are explained in the documentation page points-lines-planes.adoc (see
+ * also reference.adoc, bib-hartley-zisserman).
  */
 public class HomogeneousPoint2D extends Point2D implements Serializable {
 

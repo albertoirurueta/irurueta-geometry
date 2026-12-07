@@ -31,6 +31,11 @@ import java.util.List;
  * inputs may yield overlapping or inverted projections.
  * Instances of this class are not thread-safe: they are meant to be configured and executed from a single thread
  * for performance reasons.
+ * <p>
+ * The 2D triangulation is the incremental Delaunay algorithm of Press et al., Numerical Recipes, 3rd
+ * ed., Cambridge University Press, 2007 (see DelaunayTriangulator2D). The mathematical details are
+ * explained in the documentation page triangles-polygons.adoc (see also reference.adoc,
+ * bib-nr-delaunay).
  */
 public class DelaunayTriangulator3D extends Triangulator3D {
 

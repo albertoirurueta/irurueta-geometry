@@ -28,6 +28,10 @@ import java.util.List;
  * computed from the vertices order, hence vertices should be provided in a meaningful (boundary) order.
  * Instances of this class are not thread-safe: they are meant to be configured and executed from a single thread
  * for performance reasons.
+ * <p>
+ * This is not a full constrained Delaunay triangulation: it is ear clipping followed by Lawson edge
+ * flips of interior diagonals only, and no Steiner points are added. See the documentation page
+ * triangles-polygons.adoc (see also reference.adoc, bib-mei-ear-clipping).
  */
 public class ConstrainedDelaunayTriangulator3D extends Triangulator3D {
 

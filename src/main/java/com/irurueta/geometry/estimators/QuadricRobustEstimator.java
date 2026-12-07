@@ -38,6 +38,14 @@ import java.util.List;
  * executed from a single thread for performance reasons. The {@code locked} flag only
  * prevents changing settings while an estimation started from that same thread is in
  * progress; it does not provide any cross-thread visibility or synchronization.
+ * <p>
+ * Robust estimators of this hierarchy search for the best model among minimal samples picking the one
+ * with the most support. Subclasses implement RANSAC (Fischler and Bolles, Random sample consensus,
+ * Communications of the ACM 24(6), 1981), MSAC (Torr and Zisserman, MLESAC, Computer Vision and Image
+ * Understanding 78(1), 2000), PROSAC (Chum and Matas, Matching with PROSAC, CVPR 2005), LMedS (least
+ * median of squares) and PROMedS, by delegating to the robust estimators of irurueta-numerical. The
+ * mathematical details are explained in the documentation page estimators.adoc (see also
+ * reference.adoc, bib-fischler-bolles, bib-torr-zisserman-mlesac and bib-chum-matas-prosac).
  */
 @SuppressWarnings("DuplicatedCode")
 public abstract class QuadricRobustEstimator {

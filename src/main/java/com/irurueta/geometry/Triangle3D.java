@@ -21,6 +21,10 @@ import java.util.List;
 
 /**
  * This class defines a triangle in the 3D space.
+ * <p>
+ * The mathematical details (area, circumcircle and incircle) are explained in the documentation page
+ * triangles-polygons.adoc (see also reference.adoc, bib-wikipedia-circumcircle and
+ * bib-wikipedia-incircle).
  */
 @SuppressWarnings("DuplicatedCode")
 public class Triangle3D implements Serializable {

@@ -20,6 +20,10 @@ import java.util.List;
 
 /**
  * A camera defines relations between 3D and 2D worlds.
+ * <p>
+ * Concrete implementations such as PinholeCamera follow the camera models of Hartley and Zisserman,
+ * Multiple View Geometry in Computer Vision, 2nd ed., Cambridge University Press, 2003, chapter 6. The
+ * mathematical details are explained in the documentation page pinhole-camera.adoc.
  */
 public abstract class Camera {
 

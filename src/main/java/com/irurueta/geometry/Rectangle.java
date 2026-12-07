@@ -24,6 +24,9 @@ import java.io.Serializable;
  * A rectangle is defined by two corners (top-left and bottom-right).
  * Notice that vertical coordinates are defined from bottom to top, hence,
  * top is a larger value than bottom.
+ * <p>
+ * See Box2D for the axis aligned box used by KDTree2D, which can be converted from and to this class.
+ * The mathematical details are explained in the documentation page boxes-kdtrees.adoc.
  */
 public class Rectangle implements Serializable {
 

@@ -2273,7 +2273,7 @@ public class Quaternion extends Rotation3D implements Serializable, Cloneable {
     }
 
     /**
-     * Computes a linear interpolation between this quaternion and provided quaternion using
+     * Computes a spherical linear interpolation (slerp) between this quaternion and provided quaternion using
      * provided value as the interpolation ratio.
      *
      * @param q quaternion to interpolate.
@@ -2292,7 +2292,7 @@ public class Quaternion extends Rotation3D implements Serializable, Cloneable {
     }
 
     /**
-     * Computes a linear interpolation between provided quaternions using provided value
+     * Computes a spherical linear interpolation (slerp) between provided quaternions using provided value
      * as the interpolation ratio.
      *
      * @param q1 1st quaternion to interpolate.
@@ -2312,7 +2312,7 @@ public class Quaternion extends Rotation3D implements Serializable, Cloneable {
     }
 
     /**
-     * Computes a linear interpolation between this quaternion and provided quaternion using
+     * Computes a spherical linear interpolation (slerp) between this quaternion and provided quaternion using
      * provided value as the interpolation ratio and stores the result into provided result
      * quaternion.
      *
@@ -2330,7 +2330,7 @@ public class Quaternion extends Rotation3D implements Serializable, Cloneable {
     }
 
     /**
-     * Computes a linear interpolation between provided quaternions using provided value
+     * Computes a spherical linear interpolation (slerp) between provided quaternions using provided value
      * as the interpolation ratio, and stores the result into provided result quaternion.
      *
      * @param q1     1st quaternion to interpolate.

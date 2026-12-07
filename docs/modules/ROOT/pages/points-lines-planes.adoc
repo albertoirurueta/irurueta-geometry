@@ -152,6 +152,240 @@ instances rather than needing a distinct dual type.
 (`Plane.java:860`, `Plane.java:873`) return/set `(a=0, b=0, c=0, d=1)`, `normalized=true` -- the plane dual to
 all points at infinity. The rest of this page is about that plane and its 2D counterpart, the line at infinity.
 
+[#join-meet]
+== Join and meet of points and lines in the plane
+
+image::line-join-meet.svg[Join of two points into a line, meet of two lines into a point, and the signed distance of a point to a line]
+
+*Problem.* Given two points stem:[\mathbf{m}_1,\mathbf{m}_2] of stem:[\mathbb{P}^2], find the line stem:[\mathbf{l}]
+through both (the *join*); dually, given two lines stem:[\mathbf{l}_1,\mathbf{l}_2], find the point stem:[\mathbf{x}]
+that lies on both (the *meet*).
+
+*Degrees of freedom and minimal sample.* A line has 2 degrees of freedom (3 homogeneous coefficients minus scale),
+and each point contributes one independent linear constraint, so 2 distinct points are the minimal sample.
+Dually a point has 2 degrees of freedom and 2 distinct lines are the minimal sample.
+
+*Derivation.* By the incidence relation stem:[\mathbf{l}^{\mathsf T}\mathbf{m}=0], the line through both points must
+satisfy
+
+[stem]
+++++
+\begin{bmatrix}\mathbf{m}_1^{\mathsf T}\\ \mathbf{m}_2^{\mathsf T}\end{bmatrix}\mathbf{l}=\mathbf{0}
+++++
+
+i.e. stem:[\mathbf{l}] lies in the right null-space of a stem:[2\times 3] matrix. If stem:[\mathbf{m}_1] and
+stem:[\mathbf{m}_2] are linearly independent (distinct points, since homogeneous points are defined up to scale), the
+matrix has rank 2 and a one-dimensional null-space, so stem:[\mathbf{l}] exists and is unique up to scale. The cross
+product gives it in closed form: the triple product
+stem:[\mathbf{m}_i^{\mathsf T}(\mathbf{m}_1\times\mathbf{m}_2)= \det(\mathbf{m}_i,\mathbf{m}_1,\mathbf{m}_2)] vanishes for stem:[i=1,2] because two of its columns coincide, hence
+
+[stem]
+++++
+\mathbf{l}=\mathbf{m}_1\times\mathbf{m}_2,\qquad \mathbf{x}=\mathbf{l}_1\times\mathbf{l}_2
+++++
+
+(xref:reference.adoc#bib-hartley-zisserman[HZ], §2.2.1, Results 2.2 and 2.4, pp. 27-28). The meet is the same
+computation on lines, by duality: stem:[\mathbf{l}_i^{\mathsf T}\mathbf{x}=0] for stem:[i=1,2] is again a stem:[2\times 3]
+null-space problem. Writing stem:[\mathbf{l}_i=(a_i,b_i,c_i)^{\mathsf T}], the last coordinate of the meet is
+
+[stem]
+++++
+w=a_1b_2-a_2b_1
+++++
+
+which vanishes exactly when the normals stem:[(a_1,b_1)] and stem:[(a_2,b_2)] are parallel: *parallel lines meet at a
+point at infinity* (a direction), as the page xref:#plane-and-line-at-infinity[on the line at infinity] explains. If
+the lines are also coincident, stem:[\mathbf{l}_1\times\mathbf{l}_2=\mathbf{0}] and the meet is undefined.
+
+*Degenerate configurations.*
+
+[cols="2,2,3",options="header"]
+|===
+|Input |Algebraic reason |What the code does
+
+|Join of two coincident points
+|rank of the stem:[2\times 3] matrix is 1
+|`Line2D(Point2D, Point2D, false)` and `setParametersFromPairOfPoints(a, b, false)` throw `CoincidentPointsException`; with `noThrow=true` (also the two-argument overload) the line is set from the last column of stem:[\mathbf{V}] anyway, so it is meaningless.
+
+|Meet of two coincident lines
+|rank of the stem:[2\times 3] matrix is 1
+|`Line2D.intersection`/`getIntersection` throw `NoIntersectionException`. Note that the code comment says "lines are parallel", but *distinct parallel lines have rank 2* and do not throw: they return a point whose homogeneous `w` is numerically zero.
+
+|Meet of two parallel lines
+|stem:[w=0]
+|a point at infinity (`getHomW()` of the order of stem:[10^{-16}], not exactly zero).
+|===
+
+*Numerical considerations.* The library does not evaluate the cross product: `Line2D.setParametersFromPairOfPoints`
+and `Line2D.intersection` stack the two normalized homogeneous vectors in a stem:[2\times 3] `Matrix`, compute its
+SVD with `SingularValueDecomposer` and take the last column of stem:[\mathbf{V}] (the right singular vector of the
+smallest singular value) as the null-space. Because stem:[\mathbf{V}] is orthogonal the result has unit norm, whereas
+the magnitude of stem:[\mathbf{m}_1\times\mathbf{m}_2] is stem:[\|\mathbf{m}_1\|\|\mathbf{m}_2\|\sin\theta] and shrinks
+when the inputs are nearly parallel; the rank decided by the decomposer is the numerical test for coincidence. The
+sign of the result is whatever sign the SVD returns, so *the orientation (and the sign of `signedDistance`) of lines
+built from points is arbitrary*. Inputs are normalized in place (see below), so these methods modify the
+homogeneous scale of the points and lines passed in (never the point they represent).
+
+*Complexity.* Constant: an SVD of a stem:[2\times 3] matrix.
+
+[#line-distance]
+=== Distance and closest point
+
+Let stem:[\mathbf{l}=(a,b,c)^{\mathsf T}], stem:[\mathbf{n}=(a,b)^{\mathsf T}] and let stem:[\mathbf{q}=(x,y,w)^{\mathsf T}]
+with stem:[w\neq 0] represent the inhomogeneous point stem:[\mathbf{q}_e=(x/w,\,y/w)^{\mathsf T}]. Every point of the line
+satisfies stem:[\mathbf{n}^{\mathsf T}\mathbf{p}_e+c=0], and stem:[\hat{\mathbf{n}}=\mathbf{n}/\|\mathbf{n}\|] is a unit
+normal. The foot of the perpendicular from stem:[\mathbf{q}_e] is stem:[\mathbf{q}'_e=\mathbf{q}_e-d\,\hat{\mathbf{n}}]
+for the signed distance stem:[d] that makes it satisfy the line equation:
+
+[stem]
+++++
+\mathbf{n}^{\mathsf T}(\mathbf{q}_e-d\,\hat{\mathbf{n}})+c=0
+\;\Longrightarrow\;
+d=\frac{\mathbf{n}^{\mathsf T}\mathbf{q}_e+c}{\|\mathbf{n}\|}=\frac{\mathbf{q}^{\mathsf T}\mathbf{l}}{w\sqrt{a^2+b^2}},
+\qquad
+\mathbf{q}'_e=\mathbf{q}_e-\frac{\mathbf{n}^{\mathsf T}\mathbf{q}_e+c}{\|\mathbf{n}\|^2}\,\mathbf{n}
+++++
+
+This is the formula of the thesis proof cited above, with the division by stem:[w] that makes it valid for
+unnormalized homogeneous points. `Line2D.signedDistance` computes exactly
+`(x*a + y*b + w*c) / (sqrt(a*a + b*b) * w)` after normalizing point and line, and
+`Line2D.getClosestPoint`/`closestPoint` move the point along stem:[\mathbf{n}] by
+`amount = -(x*a + y*b + w*c) / (w*(a*a + b*b))`, i.e. the stem:[\mathbf{q}'_e] above. The
+sign of stem:[d] tells on which side of the line (the side towards which stem:[\mathbf{n}] points) the point is. A
+point at infinity (stem:[w=0]) has no finite distance. If `isLocus(point, threshold)` already holds, the same point
+is returned (the default `Line2D.DEFAULT_LOCUS_THRESHOLD` is `1e-12`, applied to the dot product of the *unit-norm*
+point and line vectors, not to a metric distance); a negative threshold throws `IllegalArgumentException`.
+
+[#plane-algorithms]
+== Join and meet in space: planes, points and `Line3D`
+
+image::plane-three-intersection.svg[Three planes meeting in a point and two of them meeting in a line]
+
+*Plane from three points.* A plane has 3 degrees of freedom, so 3 points in general position are the minimal sample.
+Stacking stem:[\boldsymbol{\Pi}^{\mathsf T}\mathbf{X}_i=0] for stem:[i=1,2,3] gives
+
+[stem]
+++++
+\begin{bmatrix}\mathbf{X}_1^{\mathsf T}\\ \mathbf{X}_2^{\mathsf T}\\ \mathbf{X}_3^{\mathsf T}\end{bmatrix}\boldsymbol{\Pi}=\mathbf{0}
+++++
+
+a stem:[3\times 4] matrix of rank 3 when the points are not collinear, hence a one-dimensional right null-space
+(xref:reference.adoc#bib-hartley-zisserman[HZ], §3.2.1, eq. 3.3, pp. 66-67). If the rank is 2 the points are collinear
+and every plane of the pencil through that line is a solution. `Plane.setParametersFromThreePoints` (and the
+`Plane(Point3D, Point3D, Point3D)` constructor) take the last column of stem:[\mathbf{V}] and throw
+`ColinearPointsException` when the rank is below 3; `Plane.areColinearPoints` performs the same test. The result is
+unit-norm over the four coefficients and flagged as normalized.
+
+The other constructors are direct: a plane from a point stem:[\mathbf{p}] and a normal stem:[\mathbf{n}] has
+stem:[(a,b,c)=\mathbf{n}] and stem:[d=-\mathbf{n}^{\mathsf T}\mathbf{p}_e], with stem:[\mathbf{p}_e] the inhomogeneous
+point (`setParametersFromPointAndDirectorVector`, which divides by the homogeneous `w`); from a point and two in-plane
+vectors the normal is the cross product of the two vectors after normalizing them, and
+`ParallelVectorsException` is thrown if every component of that cross product is below `1e-12`
+(`setParametersFrom1PointAnd2Vectors`).
+
+*Three planes meet in a point.* Dually to the previous construction, stem:[\boldsymbol{\Pi}_i^{\mathsf T}\mathbf{X}=0]
+for stem:[i=1,2,3] is a stem:[3\times 4] system whose right null-space is the meet
+(xref:reference.adoc#bib-hartley-zisserman[HZ], §3.2.1, eq. 3.5, p. 67). `Plane.intersection(p2, p3, result)` and
+`Plane.getIntersection(p2, p3)` solve it by SVD and throw `NoIntersectionException` when the rank is below 3 (some
+plane is a combination of the others: a pencil of planes, or a repeated plane). Three planes whose normals are
+linearly dependent but which are *not* a pencil, such as stem:[x=1], stem:[y=2], stem:[x+y=5] (a triangular prism),
+still have rank 3: they meet at a point at infinity (here the direction stem:[(0,0,1,0)]), and the method returns it
+instead of throwing.
+
+*Signed distance and closest point of a plane* follow the same proof as in 2D with stem:[\mathbf{n}=(a,b,c)^{\mathsf T}]:
+
+[stem]
+++++
+d=\frac{\boldsymbol{\Pi}^{\mathsf T}\mathbf{X}}{W\sqrt{a^2+b^2+c^2}},\qquad
+\mathbf{X}'_e=\mathbf{X}_e-\frac{\mathbf{n}^{\mathsf T}\mathbf{X}_e+d_\Pi}{\|\mathbf{n}\|^2}\,\mathbf{n}
+++++
+
+(`Plane.signedDistance`, `Plane.getClosestPoint`/`closestPoint`; here stem:[d_\Pi] is the fourth plane coefficient
+and stem:[W] the homogeneous coordinate of the point). The same `DEFAULT_LOCUS_THRESHOLD` rule applies. Note that
+`normalize()` divides by the norm of all four coefficients, while the distance divides by the norm of the first
+three only, so the distance is metric regardless of how the plane was normalized.
+
+[#line3d-algorithms]
+=== `Line3D`: the meet of two planes
+
+A line of stem:[\mathbb{P}^3] has 4 degrees of freedom, so it is defined by 2 independent planes (or 2 distinct
+points); this is the null-space/span representation of
+xref:reference.adoc#bib-hartley-zisserman[HZ], §3.2.2, pp. 68-69, and it is what `Line3D` stores (`getPlane1()`,
+`getPlane2()`).
+
+* *Direction.* A direction stem:[\mathbf{v}] of the line satisfies
+stem:[\mathbf{n}_1^{\mathsf T}\mathbf{v}= \mathbf{n}_2^{\mathsf T}\mathbf{v}=0] (moving along the line keeps both plane equations satisfied), so
+stem:[\mathbf{v}=\mathbf{n}_1\times\mathbf{n}_2]; `Line3D.getDirection()` returns exactly this cross product of the
+planes' `getDirectorVector()`. It is *not* normalized to unit length (the normals of normalized planes are not unit
+vectors): normalize it before using it as a metric direction.
+* *Closest point.* If stem:[\mathbf{q}'] is the closest point of the line to stem:[\mathbf{q}], then
+stem:[\mathbf{q}-\mathbf{q}'\perp\mathbf{v}], so stem:[\mathbf{q}'] lies in the plane stem:[\boldsymbol{\Pi}_q]
+through stem:[\mathbf{q}] with normal stem:[\mathbf{v}], and also on stem:[\boldsymbol{\Pi}_1] and
+stem:[\boldsymbol{\Pi}_2]. `Line3D.closestPoint` builds stem:[\boldsymbol{\Pi}_q] with
+`new Plane(point, getDirection())` and meets the three planes, i.e. it reuses the three-planes meet above.
+`getDistance(Point3D)` is then `point.distanceTo(closestPoint)`.
+* *Intersection with a plane.* `Line3D.intersection(plane, result)` meets stem:[\boldsymbol{\Pi}_1], stem:[\boldsymbol{\Pi}_2]
+and the given plane. A line contained in the plane gives rank 2 and `NoIntersectionException`; a line parallel to the plane
+but not contained in it gives rank 3 and a *point at infinity*, not an exception.
+* *From two points.* `Line3D(Point3D, Point3D)`/`setPlanesFromPoints` use the inhomogeneous coordinates of the points,
+build the director vector stem:[\mathbf{v}=\mathbf{p}_2-\mathbf{p}_1] as a stem:[1\times 3] matrix, take the last two
+columns of the SVD stem:[\mathbf{V}] (an orthonormal basis of the plane stem:[\mathbf{v}^{\perp}]) as the normals of
+two planes through stem:[\mathbf{p}_1], and throw `CoincidentPointsException` when the rank is below 1.
+* *From two planes.* `Line3D(Plane, Plane)`/`setPlanes` throw `CoincidentPlanesException` if the two stem:[1\times 4]
+coefficient vectors are linearly dependent (`areCoincidentPlanes`: rank below 2).
+
+[WARNING]
+====
+Code versus geometry: `areCoincidentPlanes` documents "rank smaller than 2 means parallel", but rank 2 only fails for
+*proportional* coefficient vectors, i.e. identical planes. Two distinct parallel planes (for example stem:[x=1] and
+stem:[x=2]) have rank 2 and are *accepted*: they meet in a line at infinity, and `getDirection()` returns the zero
+vector. Callers that need a proper line should check the direction (or the planes) themselves.
+====
+
+[NOTE]
+====
+`ParallelPlanesException` and `CoplanarPointsException` exist in the package, but no code of the library throws them.
+====
+
+[#numerics-complexity]
+=== Numerical considerations and complexity
+
+Every join and meet in this page is the null-space of a matrix of at most stem:[3\times 4] entries, so its cost is
+constant. Points, lines and planes passed to `isLocus`, `signedDistance`, `closestPoint`, `intersection` and the
+constructors above are normalized *in place* (homogeneous coordinates divided by their norm, which does not change
+the geometric object), to improve accuracy. Instances are not thread-safe for the same reason: concurrent calls
+sharing a point or a line would race on that mutation.
+
+[#plp-example]
+=== Code example
+
+The example (compiled against the current API; the printed values are in the comments) joins points, meets lines and
+planes, and measures distances:
+
+[source,java]
+----
+// join of two points, meet of two lines
+final var l1 = new Line2D(new InhomogeneousPoint2D(0.0, 1.0), new InhomogeneousPoint2D(2.0, 3.0), false); // y = x + 1
+final var l2 = new Line2D(1.0, 1.0, -4.0);                       // x + y - 4 = 0
+final var m = l1.getIntersection(l2);                             // (1.5, 2.5)
+
+// signed distance and closest point
+final var q = new InhomogeneousPoint2D(3.0, 0.0);
+final var d = l1.signedDistance(q);                               // 2.828...  (= 2 * sqrt(2); sign depends on the line's orientation)
+final var foot = l1.getClosestPoint(q);                           // (1.0, 2.0)
+
+// three planes meet in a point
+final var x1 = new Plane(1, 0, 0, -1);                            // x = 1
+final var y2 = new Plane(0, 1, 0, -2);                            // y = 2
+final var z3 = new Plane(0, 0, 1, -3);                            // z = 3
+final var point = x1.getIntersection(y2, z3);                     // (1, 2, 3)
+
+// Line3D as the meet of two planes: the vertical line x = 1, y = 2
+final var line = new Line3D(x1, y2);
+final var distance = line.getDistance(new InhomogeneousPoint3D(4.0, 6.0, 7.0)); // 5.0
+final var hit = line.getIntersection(z3);                         // (1, 2, 3)
+----
+
 [#plane-and-line-at-infinity]
 == The plane at infinity and the line at infinity
 
@@ -314,8 +548,12 @@ and point/plane duality concretely through `DualConic`/`DualQuadric`.
   for why the plane at infinity is fixed by affine transformations.
 * xref:reference.adoc#bib-hartley-zisserman[Hartley & Zisserman, _Multiple View Geometry in Computer Vision_,
   2nd ed.] -- chapter 2 for the analogous 2D point-line duality and join/meet in stem:[\mathbb{P}^2];
-  §3.2.1-3.2.2 (pp. 66-70) for point-plane duality, the self-duality of lines in stem:[\mathbb{P}^3], and
-  the null-space/span line representation `Line3D` mirrors; §3.5, Result 3.7 (p. 80) for the plane at infinity
+  §2.2.1, Results 2.2 and 2.4 (pp. 27-28) for the cross-product join and meet used in <<join-meet>>;
+  §3.2.1-3.2.2 (pp. 66-70) for point-plane duality, the three-points-to-plane and three-planes-to-point null-space
+  constructions (eq. 3.3-3.5), the self-duality of lines in stem:[\mathbb{P}^3], and
+  the null-space/span line representation `Line3D` mirrors; appendix A5.3 (pp. 592-593, Algorithm A5.4) for the
+  right singular vector of the smallest singular value as the solution of stem:[\min\|\mathbf{A}\mathbf{x}\|]
+  subject to stem:[\|\mathbf{x}\|=1], which is why every join and meet here is an SVD null-space; §3.5, Result 3.7 (p. 80) for the plane at infinity
   and its invariance under exactly the affine group; §3.6, eq. 3.21-3.23 and Result 3.9 (pp. 81-82) for the
   absolute conic that lies on the plane at infinity (see xref:conics-quadrics.adoc[] and
   xref:transformations.adoc[]).
@@ -341,6 +579,10 @@ https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/iruruet
 |https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/Line2D.java[Source] +
 https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/Line2D.html[Javadoc]
 
+|`Line3D`
+|https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/Line3D.java[Source] +
+https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/Line3D.html[Javadoc]
+
 |`HomogeneousPoint2D`
 |https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/HomogeneousPoint2D.java[Source] +
 https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/HomogeneousPoint2D.html[Javadoc]
@@ -350,6 +592,9 @@ NOTE: The examples also use `com.irurueta.algebra.Matrix`, from the sibling http
 
 == Related pages
 
+* xref:point-line-plane-estimators.adoc[] -- least-squares fits of lines, planes and meeting points built on the
+  constructions of this page, and the robust estimators that use them as minimal solvers.
+* xref:notation.adoc[] -- the symbols used in the derivations.
 * xref:transformations.adoc[] -- the full projective/affine/metric/Euclidean stratification, the
   inverse-transpose transformation rule for lines and planes, and how the plane at infinity is upgraded to its
   canonical position.

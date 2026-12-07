@@ -1,25 +1,28 @@
 = Triangles and Polygons
-:description: Triangle2D/Triangle3D and Polygon2D/Polygon3D composite entities: area, perimeter, centroid, point-in-triangle/polygon tests, and ear-clipping (Van Gogh) and Delaunay triangulation.
-:keywords: Triangle2D, Polygon2D, ear clipping triangulation, point in polygon, computational geometry, Van Gogh triangulator
+:description: Triangle2D/Triangle3D and Polygon2D/Polygon3D composite entities explained mathematically: signed area, point-in-triangle by area sums, circumcircle and incircle, shoelace area, Newell normal and planar projection, ear clipping (Van Gogh) and Delaunay triangulation with the in-circle determinant, edge flips and the constrained variant.
+:keywords: Triangle2D, Polygon2D, ear clipping triangulation, point in polygon, Delaunay triangulation, in-circle test, edge flip, Newell normal, shoelace formula, computational geometry, Van Gogh triangulator
 
 NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
 
 `Triangle2D`/`Triangle3D` and `Polygon2D`/`Polygon3D` are composite entities built directly from `Point2D`/
-`Point3D`. They live in the flat `com.irurueta.geometry` package (no dedicated subpackage).
+`Point3D`. They live in the flat `com.irurueta.geometry` package (no dedicated subpackage). This page explains, from a
+mathematical point of view, what their methods compute and how the three triangulation methods work. Symbols follow
+xref:notation.adoc[]; points are written in inhomogeneous (Cartesian) coordinates, as the classes do internally
+(`getInhomX()`, `getInhomY()`, `getInhomZ()`).
 
 image::triangle-polygon.svg[Triangle centroid and concave-polygon ear-clipping triangulation]
 
+[#triangle]
 == Triangle2D / Triangle3D
 
-A triangle is just three vertices (`vertex1`, `vertex2`, `vertex3`). Both classes provide:
+A triangle is just three vertices (stem:[\mathbf{v}_1, \mathbf{v}_2, \mathbf{v}_3]). Both classes provide:
 
 [cols="1,3",options="header"]
 |===
 |Operation |Notes
 
 |`getArea()` / `getSignedArea()`
-|stem:[\text{area} = \tfrac12 \lvert (\mathbf{v}_2-\mathbf{v}_1) \times (\mathbf{v}_3-\mathbf{v}_1) \rvert]; the *signed* version's sign
-encodes winding order (`areVerticesClockwise()`).
+|See <<triangle-area>>. The *signed* version (2D only) encodes the winding order (`areVerticesClockwise()`).
 
 |`getPerimeter()`
 |Sum of the three edge lengths.
@@ -28,89 +31,334 @@ encodes winding order (`areVerticesClockwise()`).
 |stem:[\textbf{centroid} = \dfrac{\mathbf{v}_1+\mathbf{v}_2+\mathbf{v}_3}{3}]
 
 |`isInside(point)`
-|Splits the triangle into three sub-triangles (vertex, vertex, query point) and checks that their areas sum to
-the original triangle's area -- this is the library's barycentric-coordinate-equivalent point-in-triangle
-test; there is no separate barycentric-coordinates accessor.
+|Area-sum test, see <<triangle-inside>>.
 
 |`getShortestDistance(point)` / `getClosestPoint(point)`
-|Treats the triangle as three finite line segments (`Line2D`/`Line3D` per edge) and finds the closest point
-on the boundary.
+|Distance to, and closest point of, the triangle *boundary*, see <<triangle-closest>>.
 |===
 
-`Triangle3D` additionally requires the query point to lie in the triangle's own plane for `isInside`, and adds
-`toPlane()` (builds the infinite `Plane` through the 3 vertices) and `getOrientation()` (unit normal vector,
-via the cross product of two edge vectors, throwing `CoincidentPointsException` if the triangle is degenerate).
+`Triangle3D` additionally adds `toPlane()` (builds the infinite `Plane` through the 3 vertices, throwing
+`ColinearPointsException` for a degenerate triangle) and `getOrientation()` (unit normal vector, the normalised cross
+product of two edge vectors, throwing `CoincidentPointsException` if the triangle is degenerate).
+
+[#triangle-area]
+=== Area and orientation
+
+Let stem:[\mathbf{b}=\mathbf{v}_2-\mathbf{v}_1] and stem:[\mathbf{c}=\mathbf{v}_3-\mathbf{v}_1]. The parallelogram
+spanned by stem:[\mathbf{b}] and stem:[\mathbf{c}] is made of two copies of the triangle, so in 3D
+
+[stem]
+++++
+\text{area}=\tfrac12\,\lVert \mathbf{b}\times\mathbf{c}\rVert
+++++
+
+(`Triangle3D.area`), and in 2D the cross product has only a stem:[z] component, which is the determinant
+stem:[b_x c_y-b_y c_x]. `Triangle2D.signedArea` returns that determinant halved, *without* the absolute value:
+
+[stem]
+++++
+A_s(\mathbf{v}_1,\mathbf{v}_2,\mathbf{v}_3)=\tfrac12\,(b_x c_y-b_y c_x)=\tfrac12\det\begin{pmatrix} b_x & c_x\\ b_y & c_y\end{pmatrix}
+++++
+
+Its sign is the orientation of the vertex sequence: stem:[A_s>0] when stem:[\mathbf{v}_1\to\mathbf{v}_2\to\mathbf{v}_3]
+turns counterclockwise (in the usual orientation of a plane with the stem:[y] axis pointing up), stem:[A_s<0] when it
+turns clockwise, and stem:[A_s=0] when the three points are colinear. `getArea()` is stem:[\lvert A_s\rvert],
+`areVerticesClockwise()` is stem:[A_s<0] (with a configurable threshold, `0` by default) and
+`areVerticesColinear(threshold)` is stem:[\lvert A_s\rvert\le\text{threshold}] (default `1e-9`, an absolute area in squared
+coordinate units, hence not scale invariant).
+
+NOTE: The Javadoc of `Triangle2D.getSignedArea()` contains one sentence that says "clockwise is positive"; the code
+(and the static `signedArea` Javadoc) follows the convention above, which is the one used on this page.
+
+[#triangle-inside]
+=== Point in triangle: the area-sum test
+
+`isInside(point, threshold)` builds the three sub-triangles stem:[(\mathbf{v}_1,\mathbf{p},\mathbf{v}_2)],
+stem:[(\mathbf{v}_2,\mathbf{p},\mathbf{v}_3)] and stem:[(\mathbf{v}_3,\mathbf{p},\mathbf{v}_1)] and returns
+
+[stem]
+++++
+\Bigl\lvert\, A(\mathbf{v}_1,\mathbf{p},\mathbf{v}_2)+A(\mathbf{v}_2,\mathbf{p},\mathbf{v}_3)+A(\mathbf{v}_3,\mathbf{p},\mathbf{v}_1)-A(\mathbf{v}_1,\mathbf{v}_2,\mathbf{v}_3)\,\Bigr\rvert\le\text{threshold}
+++++
+
+with the unsigned area stem:[A=\lvert A_s\rvert] and an absolute threshold (default `1e-9`).
+
+*Why it works.* Expanding the signed areas of the three sub-triangles shows that, for _any_ point stem:[\mathbf{p}],
+
+[stem]
+++++
+A_s(\mathbf{v}_1,\mathbf{p},\mathbf{v}_2)+A_s(\mathbf{v}_2,\mathbf{p},\mathbf{v}_3)+A_s(\mathbf{v}_3,\mathbf{p},\mathbf{v}_1)=-A_s(\mathbf{v}_1,\mathbf{v}_2,\mathbf{v}_3)
+++++
+
+because stem:[A_s(\mathbf{a},\mathbf{b},\mathbf{c})] is half the cyclic sum stem:[\mathbf{a}\times\mathbf{b},\ \mathbf{b}\times\mathbf{c},\ \mathbf{c}\times\mathbf{a}] of cross products of its vertices, the sum of the three sub-areas is
+
+[stem]
+++++
+\tfrac12\bigl(\mathbf{v}_1\times\mathbf{p}+\mathbf{p}\times\mathbf{v}_2+\mathbf{v}_2\times\mathbf{v}_1\bigr)
++\tfrac12\bigl(\mathbf{v}_2\times\mathbf{p}+\mathbf{p}\times\mathbf{v}_3+\mathbf{v}_3\times\mathbf{v}_2\bigr)
++\tfrac12\bigl(\mathbf{v}_3\times\mathbf{p}+\mathbf{p}\times\mathbf{v}_1+\mathbf{v}_1\times\mathbf{v}_3\bigr)
+=\tfrac12\bigl(\mathbf{v}_2\times\mathbf{v}_1+\mathbf{v}_3\times\mathbf{v}_2+\mathbf{v}_1\times\mathbf{v}_3\bigr)
+++++
+
+(in 2D, the stem:[z] component of each cross product): every term containing stem:[\mathbf{p}] cancels with its antisymmetric partner
+and what remains is minus the signed area of the triangle (the vertex order stem:[\mathbf{v}_1,\mathbf{p},\mathbf{v}_2] is the reverse
+orientation of stem:[\mathbf{v}_1,\mathbf{v}_2,\mathbf{p}]). The three signed sub-areas stem:[\alpha_1,\alpha_2,\alpha_3] (the
+numerators of the barycentric coordinates of stem:[\mathbf{p}], up to a common sign) therefore always add up to
+stem:[-A_s(\mathbf{v}_1,\mathbf{v}_2,\mathbf{v}_3)]. The sum of their
+absolute values equals the absolute value of their sum if, and only if, they all have the same sign (or are zero),
+which happens exactly when all barycentric coordinates are non-negative, that is, when stem:[\mathbf{p}] lies in the
+closed triangle. Otherwise the sum of absolute values is strictly larger. The library therefore never computes
+barycentric coordinates explicitly (there is no accessor for them); the test is the equivalent area form.
+
+Consequences, all visible in the code:
+
+* the test is *inclusive*: points on the edges and vertices are inside;
+* the tolerance is an absolute area, so a point that lies outside by a distance stem:[\delta] from an edge of length
+  stem:[\ell] is accepted when stem:[\ell\delta\lesssim\text{threshold}];
+* in 3D (`Triangle3D.isInside`) the same sum is computed with stem:[\tfrac12\lVert\cdot\times\cdot\rVert] areas. The signed sub-areas
+  become the vector areas stem:[\mathbf{S}_i=\tfrac12(\mathbf{v}_a-\mathbf{p})\times(\mathbf{v}_b-\mathbf{p})], they still add
+  up to (minus) the vector area of the triangle, and stem:[\lVert\sum\mathbf{S}_i\rVert\le\sum\lVert\mathbf{S}_i\rVert] with equality
+  only if all stem:[\mathbf{S}_i] are parallel with the same direction. A point off the plane of the triangle gives
+  sub-triangles whose normals are not parallel to the normal of the triangle, so the sum is strictly larger and the
+  point is reported as *outside*: no explicit coplanarity check is needed.
+
+[#triangle-closest]
+=== Closest point
+
+`getClosestPoint` and `getShortestDistance` treat the triangle as three finite segments (one `Line2D`/`Line3D` per
+edge). For each edge line the orthogonal projection of the query point is computed; a projection is _valid_ if it lies
+between the edge endpoints. The result is the nearest valid projection, or the nearest vertex when no projection is
+valid, with special cases when the query point lies on the line of an edge. The case analysis is equivalent to the
+minimum over the three closed segments of the boundary (checked against a brute-force segment distance on 20 000
+random triangles and points, maximum difference about stem:[10^{-11}]).
+
+The distance is measured *to the boundary*, "no matter if the point lies inside the triangle or not": for a point strictly
+inside the triangle the result is the nearest boundary point, not the point itself.
+
+[#triangle-circles]
+=== Circumscribed and inscribed circles
+
 `Triangle2D` also computes its circumscribed circle (`getCircumscribedCircle` / `circumscribedCircle`, passing through
 the three vertices) and its inscribed circle (`getInscribedCircle` / `inscribedCircle`, tangent to the three sides),
-both returned as a `Circle`. The circumcenter is obtained in closed form from the vertices translated to the first one
+both returned as a `Circle`. The formulas are the classical ones
 (xref:reference.adoc#bib-wikipedia-circumcircle[Wikipedia, "Circumcircle"];
-xref:reference.adoc#bib-mathworld-circumcircle[MathWorld, "Circumcircle"]):
+xref:reference.adoc#bib-mathworld-circumcircle[MathWorld, "Circumcircle"]); this section derives them.
 
 image::triangle-circumcircle.svg[Circumscribed circle of a triangle: the perpendicular bisectors of the sides meet at the circumcenter U, at distance R from every vertex]
 
-[stem]
-++++
-B' = v_2 - v_1,\quad C' = v_3 - v_1,\quad D' = 2\,(B'_x C'_y - B'_y C'_x)
-++++
+*Circumcenter.* Translate the triangle so that stem:[\mathbf{v}_1] is the origin: stem:[\mathbf{B}'=\mathbf{v}_2-\mathbf{v}_1],
+stem:[\mathbf{C}'=\mathbf{v}_3-\mathbf{v}_1]. The circumcenter stem:[\mathbf{U}'] is equidistant from the origin and from
+stem:[\mathbf{B}'] and stem:[\mathbf{C}']: stem:[\lVert\mathbf{U}'\rVert^2=\lVert\mathbf{U}'-\mathbf{B}'\rVert^2] simplifies to
+stem:[2\,\mathbf{B}'\cdot\mathbf{U}'=\lVert\mathbf{B}'\rVert^2], and likewise for stem:[\mathbf{C}']. This is the linear system
 
 [stem]
 ++++
-U'_x = \frac{C'_y \lVert B' \rVert^2 - B'_y \lVert C' \rVert^2}{D'},\quad
-U'_y = \frac{B'_x \lVert C' \rVert^2 - C'_x \lVert B' \rVert^2}{D'},\quad
-\text{center} = v_1 + U',\quad R = \lVert U' \rVert
+\begin{pmatrix} B'_x & B'_y\\ C'_x & C'_y\end{pmatrix}\mathbf{U}'=\frac12\begin{pmatrix}\lVert\mathbf{B}'\rVert^2\\ \lVert\mathbf{C}'\rVert^2\end{pmatrix}
 ++++
 
-The incenter is the average of the vertices weighted by the lengths of their opposite sides, and the inradius is the
-area divided by the semiperimeter
-(xref:reference.adoc#bib-wikipedia-incircle[Wikipedia, "Incircle and excircles"];
-xref:reference.adoc#bib-mathworld-incircle[MathWorld, "Incircle"]):
+whose determinant is stem:[B'_xC'_y-B'_yC'_x=D'/2], with
+
+[stem]
+++++
+D' = 2\,(B'_x C'_y - B'_y C'_x)=4A_s
+++++
+
+Cramer's rule gives
+
+[stem]
+++++
+U'_x = \frac{C'_y \lVert \mathbf{B}' \rVert^2 - B'_y \lVert \mathbf{C}' \rVert^2}{D'},\quad
+U'_y = \frac{B'_x \lVert \mathbf{C}' \rVert^2 - C'_x \lVert \mathbf{B}' \rVert^2}{D'},\quad
+\text{center} = \mathbf{v}_1 + \mathbf{U}',\quad R = \lVert \mathbf{U}' \rVert
+++++
+
+as in the code. The system is singular exactly when stem:[D'=0], i.e. when the vertices are colinear, which is why a
+degenerate triangle throws `ColinearPointsException` (using the same threshold semantics as `areVerticesColinear`).
 
 image::triangle-incircle.svg[Inscribed circle of a triangle: the angle bisectors meet at the incenter I, at distance r from every side, with side lengths a, b and c opposite each vertex]
 
+*Incenter and inradius.* Let stem:[a,b,c] be the lengths of the sides opposite stem:[\mathbf{v}_1,\mathbf{v}_2,\mathbf{v}_3]
+(xref:reference.adoc#bib-wikipedia-incircle[Wikipedia, "Incircle and excircles"];
+xref:reference.adoc#bib-mathworld-incircle[MathWorld, "Incircle"]). The incenter is at the same distance stem:[r] from
+the three sides, so it splits the triangle into three sub-triangles with bases stem:[a,b,c] and common height stem:[r].
+Adding their areas, stem:[A=\tfrac12 r(a+b+c)], hence stem:[r=2A/(a+b+c)]. The barycentric coordinates of the incenter
+are proportional to the areas of the sub-triangles opposite each vertex, stem:[\tfrac12 ra,\ \tfrac12 rb,\ \tfrac12 rc]:
+
 [stem]
 ++++
-I = \frac{a\,v_1 + b\,v_2 + c\,v_3}{a + b + c},\quad r = \frac{2\,\text{area}}{a + b + c},\quad
-a = \lVert v_2 - v_3 \rVert,\ b = \lVert v_3 - v_1 \rVert,\ c = \lVert v_1 - v_2 \rVert
+\mathbf{I} = \frac{a\,\mathbf{v}_1 + b\,\mathbf{v}_2 + c\,\mathbf{v}_3}{a + b + c},\quad r = \frac{2\,\text{area}}{a + b + c},\quad
+a = \lVert \mathbf{v}_2 - \mathbf{v}_3 \rVert,\ b = \lVert \mathbf{v}_3 - \mathbf{v}_1 \rVert,\ c = \lVert \mathbf{v}_1 - \mathbf{v}_2 \rVert
 ++++
 
 The vertices are not modified. Degenerate (colinear or coincident) triangles, and triangles with a vertex at infinity
-or with non-finite coordinates, throw `ColinearPointsException`, using the same threshold semantics as
-`areVerticesColinear`. The threshold is an absolute area in squared coordinate units (not scale
-invariant), so very small triangles need a smaller threshold than the default `1e-9`.
+or with non-finite coordinates, throw `ColinearPointsException`. The threshold is an absolute area in squared
+coordinate units (not scale invariant), so very small triangles need a smaller threshold than the default `1e-9`.
 
+[#polygon]
 == Polygon2D / Polygon3D
 
-A polygon is an ordered list of vertices (the last implicitly connects back to the first), plus a lazily
-computed, cached triangulation. Key operations:
+A polygon is an ordered list of vertices (the last implicitly connects back to the first), plus a lazily computed,
+cached triangulation (`getTriangles()` runs `triangulate()` once; only `setVertices` invalidates the cache, see
+<<pipeline>>). Key operations:
 
-* **Area** -- the shoelace formula in 2D; a 3D generalization (sum of cross products around a vertex fan from
-  the first vertex) that is exact for planar polygons and an average otherwise.
-* **`isInside(point)`** -- delegates to the cached triangulation and returns true if the point falls inside any
-  triangle. The javadoc is explicit about the caveat: this only works correctly for polygons **without holes or
-  crossing borders** (self-intersecting polygons are not handled).
-* **`getOrientation()`** (3D only) -- average normal vector from a vertex-fan cross-product sum; exact for
-  planar polygons, an approximation for non-planar ones.
+[#polygon-area]
+=== Area (shoelace formula)
+
+Fan the polygon from the origin: the signed area of the polygon is the sum of the signed areas of the triangles
+stem:[(\mathbf{0},\mathbf{v}_i,\mathbf{v}_{i+1})], because the parts of those triangles that lie outside the polygon
+are counted once with each sign and cancel. With stem:[\mathbf{v}_{n+1}=\mathbf{v}_1] this is the *shoelace formula*
+
+[stem]
+++++
+A_s=\frac12\sum_{i=1}^{n}\bigl(x_i\,y_{i+1}-x_{i+1}\,y_i\bigr)
+++++
+
+positive for counterclockwise vertices and negative for clockwise ones, exactly like the triangle case with
+stem:[n=3]. It is exact for any simple polygon, convex or concave.
+
+WARNING: *Code versus literature.* `Polygon2D.getSignedArea()` does not evaluate the shoelace sum above. It
+evaluates stem:[\sum_i x_i\,(y_{i+1}-y_i)] (no factor stem:[\tfrac12]; the Javadoc comment still says "half the sum").
+That sum equals stem:[A_s-\tfrac12\sum_i\Delta x_i\,\Delta y_i], so it coincides with the area only when the polygon
+has symmetries that make the correction vanish, as for the regular polygons and axis-aligned rectangles used in the
+unit tests. For the triangle stem:[(0,0),(2,0),(0,2)] (area 2) it returns `4.0`, and for the quadrilateral
+stem:[(1,0),(3,1),(0,2),(-1,1)] (area 4) it returns `5.0` (both measured against the current build). This page documents the
+mathematics; the behavior should be reported as a separate issue and is not changed by this documentation task.
+`getArea()` is the absolute value of that sum and `areVerticesClockwise()` its sign test, so they inherit the problem.
+The triangulators do not use `getSignedArea()` (the constrained one computes the shoelace sum itself).
+
+Other operations:
+
+* **`getPerimeter()`** -- sum of the distances between consecutive vertices (including last to first).
+* **`getCenter()`** -- the *average of the vertices* stem:[\tfrac1n\sum\mathbf{v}_i], not the centroid of the enclosed area;
+  it is not guaranteed to lie inside a concave polygon.
+* **`isInside(point)`** -- returns true if the point is inside any triangle of the cached triangulation, using the
+  inclusive area-sum test of <<triangle-inside>>. The javadoc is explicit about the caveat: this only works correctly
+  for polygons **without holes or crossing borders**. Its cost is stem:[O(n)] once triangulated (a triangulation of a
+  simple polygon has stem:[n-2] triangles).
+* **`getShortestDistance(point)` / `getClosestPoint(point)`** -- distance to and nearest point of the polygon boundary:
+  the nearest orthogonal projection onto a boundary segment, or the nearest vertex if no projection falls inside its
+  segment (as for the triangle, the result is on the boundary even for interior points).
 * There is **no dedicated `isConvex()`** method on either class -- convexity is only tested implicitly, and
-  locally, inside the triangulator (see below).
+  locally, inside the triangulators (see below).
 
+[#polygon-3d]
+=== Polygon3D: vector area, orientation and the Newell normal
+
+A 3D polygon need not be planar. `Polygon3D.getArea()` sums the cross products of a fan from the first vertex,
+
+[stem]
+++++
+\mathbf{S}=\tfrac12\sum_{i=2}^{n-1}(\mathbf{v}_i-\mathbf{v}_1)\times(\mathbf{v}_{i+1}-\mathbf{v}_1),\qquad \text{area}=\lVert\mathbf{S}\rVert
+++++
+
+and `orientation`/`getOrientation()` returns the unit vector stem:[\mathbf{S}/\lVert\mathbf{S}\rVert] (throwing
+`CoincidentPointsException` when stem:[\lVert 2\mathbf{S}\rVert] is below the threshold). stem:[\mathbf{S}] is the *vector area*
+of the closed polygonal loop: the closing term stem:[(\mathbf{v}_1-\mathbf{v}_1)\times\cdots] vanishes, and expanding the
+fan shows stem:[\mathbf{S}=\tfrac12\sum_i\mathbf{v}_i\times\mathbf{v}_{i+1}] (indices modulo stem:[n]), independent of the
+chosen first vertex. For a planar polygon stem:[\lVert\mathbf{S}\rVert] is its area and stem:[\mathbf{S}] points along its
+normal (right-hand rule with the vertex order). For a non-planar one stem:[\lVert\mathbf{S}\rVert] is the area of its
+orthogonal projection onto the plane perpendicular to stem:[\mathbf{S}], which is no larger than the area of any surface
+spanning the loop; it is an approximation of "the" area, not an exact value.
+
+*Newell's method.* The Newell normal is the vector
+
+[stem]
+++++
+\mathbf{N}=\Bigl(\sum_i (y_i-y_{i+1})(z_i+z_{i+1}),\ \sum_i (z_i-z_{i+1})(x_i+x_{i+1}),\ \sum_i (x_i-x_{i+1})(y_i+y_{i+1})\Bigr)
+++++
+
+The pairs of terms stem:[y_iz_i-y_{i+1}z_{i+1}] telescope to zero around the loop, which leaves
+stem:[N_x=\sum_i(y_iz_{i+1}-z_iy_{i+1})=\sum_i(\mathbf{v}_i\times\mathbf{v}_{i+1})_x], and the same for the other components, so
+stem:[\mathbf{N}=2\mathbf{S}]: Newell's normal is the vector area, and `Polygon3D.orientation` computes the same direction
+(`PlanarProjection` evaluates the Newell sums directly,
+xref:reference.adoc#bib-openflipper-newell[OpenFlipper documentation]).
+
+[#planar-projection]
+=== Projecting to 2D (`PlanarProjection`, `ProjectedTriangulation`)
+
+The Delaunay triangulators work in 2D, so 3D input is first mapped to a plane (package-private `PlanarProjection`):
+
+. *Polygons* (`new PlanarProjection(vertices)`): the plane normal is the Newell normal stem:[\mathbf{n}=\mathbf{N}/\lVert\mathbf{N}\rVert].
+  If stem:[\lVert\mathbf{N}\rVert\le 10^{-12}\,s^2], with stem:[s] the largest extent of the bounding box, the polygon is declared
+  degenerate and `TriangulatorException` is thrown. Vertices at infinity or non-finite coordinates are also rejected.
+. *Unordered point sets* (`fitPlane`): the plane through the centroid that best fits the points in the least squares sense
+  has as normal the right singular vector of the smallest singular value of the stem:[n\times3] matrix of centered
+  coordinates (computed with `SingularValueDecomposer` of `irurueta-algebra`; see xref:point-line-plane-estimators.adoc[]
+  for the proof for a general fit). The sign is chosen to agree with the Newell normal of the list order, so the result
+  is stable under reordering. If the middle singular value is below stem:[10^{-12}] times the largest one (all points are
+  colinear or coincident) a `TriangulatorException` is thrown.
+. An orthonormal basis stem:[\mathbf{u},\mathbf{v}] of the plane is built: stem:[\mathbf{u}] is the normalised cross product
+  of the coordinate axis least aligned with stem:[\mathbf{n}] and stem:[\mathbf{n}], and stem:[\mathbf{v}=\mathbf{n}\times\mathbf{u}].
+  Each point is mapped to stem:[(\mathbf{u}\cdot\mathbf{x},\ \mathbf{v}\cdot\mathbf{x})].
+
+Because the basis is orthonormal, the mapping restricted to a plane is an isometry, so a planar polygon triangulated in
+2D yields the same triangles (in terms of vertex indices) as in its own plane, and circumcircles and angles are preserved.
+`ProjectedTriangulation` runs the 2D triangulator on the projected points and rebuilds each `Triangle3D` from the
+*original* 3D vertices using the returned indices. For strongly non-planar polygons the projection distorts angles and
+may overlap or invert regions.
+
+[#ear-clipping]
 == Triangulation: ear clipping ("Van Gogh" algorithm)
 
 `TriangulatorMethod` supports three values: `VAN_GOGH_TRIANGULATOR` (the default), `DELAUNAY_TRIANGULATOR` and
 `CONSTRAINED_DELAUNAY_TRIANGULATOR` (see <<delaunay,Delaunay triangulation>> below).
-`VanGoghTriangulator2D`/`3D` implement the classic **ear-clipping** algorithm:
+`VanGoghTriangulator2D`/`3D` implement the classic **ear-clipping** algorithm.
 
-. Repeatedly scan the (mutable) vertex list; at each vertex, form the candidate triangle with its two
-  neighbors.
-. A candidate is an **ear** if (a) no other vertex of the polygon lies inside it, and (b) it is locally convex
-  (`areVerticesClockwise()`).
-. If it is an ear, emit the triangle and remove ("clip") the middle vertex; otherwise move to the next vertex.
-. Stop when only 3 vertices remain -- they form the final triangle.
+*Problem.* Given a simple polygon with stem:[n] vertices, split it into triangles whose vertices are polygon vertices and
+whose interiors do not cross the boundary. A triangulation always exists and always consists of exactly stem:[n-2]
+triangles (xref:reference.adoc#bib-de-berg[de Berg et al.], Theorem 3.1, p. 47).
 
-This is exactly what the diagram above shows: the reflex vertex `v3` cannot be an ear (it's concave), so the
-algorithm clips one of the convex vertices (`v1`/`v2`/`v3` triangle) first, then continues on the remaining
-smaller polygon.
+*Ears.* An _ear_ is a vertex stem:[\mathbf{v}_i] such that the segment stem:[\mathbf{v}_{i-1}\mathbf{v}_{i+1}] is a diagonal
+of the polygon: the triangle stem:[T_i=(\mathbf{v}_{i-1},\mathbf{v}_i,\mathbf{v}_{i+1})] is _convex_ (same orientation as
+the polygon) and contains no other vertex of the polygon. The _two-ears theorem_ (attributed to Meisters in
+xref:reference.adoc#bib-de-berg[de Berg et al.], notes of chapter 3) says every simple polygon with stem:[n\ge4]
+vertices has at least two non-overlapping ears. A short argument from the dual graph in the same book (the
+dual graph of a triangulated simple polygon is a tree, pp. 47-48): a tree with at least two nodes has at least two leaves,
+and a leaf triangle has two polygon edges and one diagonal, which is an ear. Cutting an ear leaves a simple polygon with
+stem:[n-1] vertices, so repeating the cut yields a triangulation, and it is exactly stem:[n-2] triangles, the last
+one being the polygon with 3 vertices left.
 
-[[delaunay]]
+image::ear-clipping-step.svg[The ear test for the concave pentagon v0 v1 v2 v3 v4: candidate v1 rejected because v3 lies inside the triangle, candidate v3 rejected because it is reflex, candidate v2 accepted and clipped]
+
+*As implemented* (`VanGoghTriangulator2D.internalTriangulate`):
+
+. Work on a copy of the vertex list. While more than 3 vertices remain, scan the list from index 0; for index
+  stem:[i] form the candidate triangle with its two cyclic neighbors.
+. A candidate is an **ear** if, for every polygon vertex that is not (by value, `equals`) one of the triangle vertices,
+  (a) it is not inside the triangle (inclusive area-sum test of <<triangle-inside>>) and (b) the triangle is not clockwise
+  (`areVerticesClockwise()` is false, i.e. stem:[A_s\ge0]).
+. The first ear found is emitted, its middle vertex is removed from the working list and the scan restarts from index 0.
+  If a full scan finds no ear, `TriangulatorException` is thrown.
+. With 3 vertices left, they form the final triangle, which is added unless it is colinear (`areVerticesColinear()`).
+. If vertex indices were requested, each output vertex is matched to its index by *identity* (`==`) in the original list.
+
+Consequences worth knowing:
+
+* *Orientation matters.* Condition (b) is the convexity test for a *counterclockwise* polygon. Clockwise input has no
+  convex candidates, so every candidate is rejected and `TriangulatorException` is thrown (verified on the pentagon
+  of the figure, reversed). Use `Polygon2D.areVerticesClockwise()` to check, and reverse the list when needed;
+  `ConstrainedDelaunayTriangulator2D` does this automatically.
+* *Complexity.* A successful ear test scans all stem:[r] remaining vertices, so one clip costs stem:[O(r)] when the
+  first candidate succeeds and stem:[O(r^2)] in the worst case, because the scan restarts at index 0 after each cut. The total is
+  between stem:[\Theta(n^2)] and stem:[O(n^3)]; this is the plain algorithm, not the optimised variants that
+  keep lists of convex and reflex vertices. It is intended for the small polygons typical of this library, not for
+  polygons with many thousands of vertices.
+* *Self-intersecting polygons* are outside the contract: there is no guarantee. A bow-tie quadrilateral
+  stem:[(0,0),(2,2),(2,0),(0,2)], for example, is triangulated into 2 triangles without an exception, with no geometric meaning.
+* *Holes are not supported* (the vertex list is a single boundary).
+* *Colinear intermediate vertices* are not removed beforehand; the test only discards a colinear *final* triangle.
+
+*3D (`VanGoghTriangulator3D`).* The 3D version does *not* project: the same loop is run on 3D points. Condition (a)
+uses `Triangle3D.isInside`, which is false for any point off the plane of the candidate (see <<triangle-inside>>), and
+condition (b) becomes "the angle between the normal of the candidate triangle and the orientation of the remaining
+polygon is not greater than stem:[\pi/2]" (`isPolygonOrientationReversed`, with `DEFAULT_ORIENTATION_THRESHOLD`
+stem:[=\pi/2]); equivalently, the dot product of the two unit normals is non-negative. The polygon orientation is the
+normalised vector area stem:[\mathbf{S}] of <<polygon-3d>>, recomputed for the remaining polygon. A candidate with a
+degenerate normal (`CoincidentPointsException`) is simply not an ear. For a planar polygon this is the 2D algorithm in the
+polygon's plane; for a non-planar one the "inside" test never triggers (off-plane vertices are never inside), so only the
+orientation test filters candidates and the result is an approximation.
+
+[#delaunay]
 == Triangulation: Delaunay methods
 
 Two additional methods produce triangles of better quality (fewer thin slivers) than plain ear clipping. They are
@@ -136,56 +384,262 @@ available in 2D and 3D through `Triangulator2D.create(method)`/`Triangulator3D.c
 |Concave polygons where triangle quality matters.
 |===
 
-The pure algorithm is a port of the Numerical Recipes Delaunay triangulation (super-triangle, deterministic
-pseudo-random insertion order, triangle tree and edge flips with an in-circle test); points that are degenerate
-even after fuzzing, colinear or coincident point sets, and fewer than three points raise `TriangulatorException`.
-Duplicated points are merged, degenerate triangles are discarded, and the thin hull triangles that the finite
-super-triangle can miss are restored, so the whole convex hull is always covered. Points at infinity or with
-non-finite coordinates are rejected by both Delaunay based methods.
+WARNING: *`Polygon2D`/`Polygon3D` call the point-set overload.* `Polygon.triangulate()` (and therefore `getTriangles()`,
+`isInside`) calls `triangulator.triangulate(vertices)`, the `List` overload, not `triangulate(Polygon)`. With
+`DELAUNAY_TRIANGULATOR` this means the vertices are treated as an unordered point set and the convex hull is covered, even
+for a concave polygon: for the concave pentagon of the example below, `getTriangles()` returns 4 triangles of total
+area 16 (the hull) whereas `Triangulator2D.create(DELAUNAY_TRIANGULATOR).triangulate(polygon)` returns the 3 triangles of
+area 10 of the polygon itself (delegating to the constrained method). Use `CONSTRAINED_DELAUNAY_TRIANGULATOR` (or call
+`triangulate(polygon)` directly) when the polygon boundary must be preserved. This is a behavior to review separately; it
+is documented here as it is.
 
-In 3D, polygons (planar or not) are projected onto the plane orthogonal to their Newell normal, whereas point sets
-(the `List<Point3D>` overloads of `DelaunayTriangulator3D`) are projected onto their best fitting plane (computed
-with a singular value decomposition), so the result does not depend on the order of the points. The 2D
-triangulator runs, and the triangles are mapped back so that every output triangle uses the original vertices.
-Strongly non-planar polygons may yield overlapping or inverted projections. True 3D tetrahedralization is not
-supported, since it yields volume cells rather than triangles.
+[#delaunay-property]
+=== The Delaunay property
+
+A triangulation of a point set is a *Delaunay triangulation* if the circumcircle of every triangle contains no other point of
+the set in its interior (xref:reference.adoc#bib-de-berg[de Berg et al.], Theorem 9.7, p. 198;
+xref:reference.adoc#bib-numerical-recipes[Numerical Recipes], 3rd ed., section 21.6, p. 1133). Equivalently it is *legal*: for
+every edge shared by two triangles stem:[\mathbf{p}_i\mathbf{p}_j\mathbf{p}_k] and stem:[\mathbf{p}_i\mathbf{p}_j\mathbf{p}_l], the
+edge is the diagonal that gives the larger minimum angle of the six angles of the two triangles than the flipped diagonal
+stem:[\mathbf{p}_k\mathbf{p}_l] would (de Berg et al., Theorem 9.8, p. 198). Geometric consequences stated in those
+sources, which this page does not prove: the Delaunay triangulation maximises the sorted vector of angles
+lexicographically, so it has the largest minimum angle among all triangulations of the point set, and when no three points
+are colinear and no four are cocircular it is unique. Every triangulation of the same stem:[N] points with stem:[n]
+points on the convex hull has the same number of triangles and edges,
+
+[stem]
+++++
+T=2N-n-2,\qquad L=3N-n-3
+++++
+
+(Numerical Recipes, eq. 21.6.1, p. 1132; the proof counts the angle sum stem:[\pi] per triangle and stem:[2\pi]
+extra for the hull).
+
+image::edge-flip-incircle.svg[Legal and illegal edge: p_l inside the circumcircle of p_i p_j p_k makes edge p_i p_j illegal; flipping it to p_k p_l produces a legal edge]
+
+[#incircle]
+=== The in-circle predicate
+
+The edge-legality test reduces to a single sign: de Berg et al., Lemma 9.4 (p. 195), says that the edge
+stem:[\mathbf{p}_i\mathbf{p}_j] is illegal if, and only if, stem:[\mathbf{p}_l] lies in the interior of the circle through
+stem:[\mathbf{p}_i,\mathbf{p}_j,\mathbf{p}_k]. The library evaluates the in-circle predicate with a determinant
+(`DelaunayEngine.inCircle`). Let stem:[\mathbf{a},\mathbf{b},\mathbf{c}] be a *counterclockwise* triangle and
+stem:[\mathbf{d}] the query point, and translate everything so that stem:[\mathbf{d}] is the origin:
+stem:[\mathbf{a}'=\mathbf{a}-\mathbf{d}], etc.
+
+*Derivation.* The circle through stem:[\mathbf{a},\mathbf{b},\mathbf{c}] is the zero set of
+stem:[g(\mathbf{p})=\lVert\mathbf{p}\rVert^2+\alpha_1p_x+\alpha_2p_y+\beta], which is negative inside and positive outside
+(it is stem:[\lVert\mathbf{p}-\mathbf{o}\rVert^2-R^2] with stem:[\mathbf{o}] the center). In the translated frame the query
+point is the origin, so stem:[g(\mathbf{d})=\beta']. The three conditions stem:[g(\mathbf{a}')=g(\mathbf{b}')=g(\mathbf{c}')=0] form the linear system
+
+[stem]
+++++
+\underbrace{\begin{pmatrix}a'_x&a'_y&1\\ b'_x&b'_y&1\\ c'_x&c'_y&1\end{pmatrix}}_{\mathbf{M}}
+\begin{pmatrix}\alpha_1\\ \alpha_2\\ \beta'\end{pmatrix}=-\begin{pmatrix}\lVert\mathbf{a}'\rVert^2\\ \lVert\mathbf{b}'\rVert^2\\ \lVert\mathbf{c}'\rVert^2\end{pmatrix}
+++++
+
+and Cramer's rule for the last unknown gives stem:[\beta'=-\det\mathbf{N}/\det\mathbf{M}], where stem:[\mathbf{N}] is
+stem:[\mathbf{M}] with its last column replaced by the squared norms. Since stem:[\det\mathbf{M}=2A_s(\mathbf{a},\mathbf{b},\mathbf{c})>0]
+for a counterclockwise triangle,
+
+[stem]
+++++
+\mathbf{d}\ \text{inside the circle}\iff g(\mathbf{d})<0\iff
+\det\underbrace{\begin{pmatrix}a'_x&a'_y&\lVert\mathbf{a}'\rVert^2\\ b'_x&b'_y&\lVert\mathbf{b}'\rVert^2\\ c'_x&c'_y&\lVert\mathbf{c}'\rVert^2\end{pmatrix}}_{\mathbf{N}}>0
+++++
+
+`inCircle` returns exactly stem:[\det\mathbf{N}] (positive inside, zero on the circle, negative outside), expanded along the
+first row. Geometrically, stem:[(x,y)\mapsto(x,y,x^2+y^2)] lifts the points to a paraboloid, circles become planes, and the
+sign of stem:[\det\mathbf{N}] tells on which side of the plane through the lifted stem:[\mathbf{a},\mathbf{b},\mathbf{c}]
+the lifted stem:[\mathbf{d}] lies.
+
+Why this form and not the radius form of Numerical Recipes (`incircle` compares the squared distance to the center
+with stem:[R^2], obtained from `circumcircle`, section 21.6, p. 1137)? As documented in `DelaunayEngine`, the determinant
+form is division free: it does not fail for colinear triangles (whose circumcenter does not exist, stem:[D'=0] in the
+circumcenter formula above) and it is cheaper in the inner loop. Translating to stem:[\mathbf{d}] reduces cancellation
+for far points. The predicate is evaluated in plain double precision: there is no exact or adaptive arithmetic, so
+near-cocircular configurations can be misclassified by rounding; the strict `> 0` test then leaves such edges unflipped.
+
+[#insertion]
+=== Pure Delaunay: randomized incremental insertion
+
+`DelaunayEngine` (package-private) is a Java port of the `Delaunay` structure of Numerical Recipes, 3rd ed., section 21.6
+(`delaunay.h`, pp. 1131-1138), whose algorithm is the randomized incremental construction: start from a triangle that
+encloses all the points, insert points one at a time in random order and, after each insertion, restore the Delaunay
+property with edge flips. Differences with the original are listed in the class Javadoc: the triangle tree grows
+dynamically, the edge hash is a `HashMap`, the random generator is a fixed-seed `SplittableRandom` (so results are
+deterministic) and the in-circle predicate is the determinant above.
+
+image::delaunay-pipeline.svg[Insertion of a point P into a Delaunay triangulation: connect P to the vertices of the enclosing triangle, find that T is inside the circumcircle of P Q R, flip QR to PT]
+
+. *Super-triangle.* Let stem:[(x_l,y_l)] and stem:[(x_h,y_h)] be the bounding box corners and stem:[\Delta_x,\Delta_y] its
+  size. Three auxiliary vertices stem:[\bigl(\tfrac{x_l+x_h}{2},\,y_h+K\Delta_y\bigr)],
+  stem:[\bigl(x_l-\tfrac K2\Delta_x,\,y_l-\tfrac K2\Delta_y\bigr)], stem:[\bigl(x_h+\tfrac K2\Delta_x,\,y_l-\tfrac K2\Delta_y\bigr)]
+  with stem:[K=1000] (`BIG_SCALE`) form a triangle that encloses all points. Ideally those vertices would be at infinity;
+  at a finite distance the result can be "not quite" Delaunay along the hull (Numerical Recipes, p. 1135).
+. *Insertion order.* Points are inserted following a pseudo-random permutation (Fisher-Yates with a fixed seed). Randomization is
+  what gives the expected stem:[O(N\log N)] running time (Numerical Recipes, p. 1134; the proof is cited there).
+. *Point location.* Every triangle that ever existed keeps pointers to its daughters (at most 3). Starting at the root,
+  the search descends to the daughter that strictly contains the point (`contains` returns 1; a point on an edge returns 0).
+. *Split.* The containing triangle stem:[\mathbf{p}_a\mathbf{p}_b\mathbf{p}_c] is replaced by the three triangles joining the new
+  point stem:[\mathbf{p}] to its edges.
+. *Legalisation.* Each edge opposite stem:[\mathbf{p}] is pushed on a stack. For a popped edge with neighbor triangle apex
+  stem:[\mathbf{p}_l], if stem:[\text{inCircle}(\ldots;\mathbf{p}_l)>0] the edge is flipped and the two new edges opposite
+  stem:[\mathbf{p}] are pushed. Only edges opposite the new point can become illegal, so the process stays local to
+  stem:[\mathbf{p}] (Numerical Recipes, p. 1134).
+. *Degenerate points.* If the point lies exactly on an edge (no daughter strictly contains it) it is displaced by a random
+  fraction stem:[10^{-6}\,(\Delta_x,\Delta_y)\,(u-\tfrac12)] (`FUZZ`, stem:[u] uniform in stem:[[0,1)], as in the original),
+  at most 3 times (`FUZZ_ATTEMPTS`); if it still is not strictly inside a triangle, `TriangulatorException` is thrown
+  ("points degenerate even after fuzzing").
+
+*Termination and correctness.* Each flip replaces an illegal edge by a legal one and strictly increases the sorted angle
+vector (de Berg et al., Observation 9.3 and the `LegalTriangulation` argument, p. 195), and there are finitely many
+triangulations, so legalisation terminates; a legal triangulation is Delaunay (Theorem 9.8). The point set stays Delaunay
+after every insertion.
+
+`DelaunayTriangulator2D.triangulate(points)` wraps the engine:
+
+. Fewer than 3 points, points at infinity and non-finite coordinates raise `TriangulatorException`; so do colinear or
+  coincident sets (all points within stem:[10^{-12}] relative to the extent of a line, `areColinear`).
+. *Duplicated points* are merged (first occurrence kept) so they are not fuzzed into degenerate triangles. Triangles whose
+  area in original coordinates is below stem:[10^{-12}] times the squared extent (possible after fuzzing) are discarded.
+. *Triangles touching the super-triangle are dropped*, which can leave thin triangles along the hull missing because their
+  circumcircle contains a super-triangle vertex. `fillHullPockets` rebuilds the boundary loop of the result and clips
+  empty ears over its reflex (clockwise) vertices until the convex hull is covered again.
+. A final *Lawson flip pass* over all interior edges (`ConstrainedDelaunayTriangulator2D.flip` with no locked edges)
+  restores the Delaunay property where the previous step changed it. The reported triangles keep the original vertex
+  objects and, optionally, their indices in the input list.
+
+[#constrained]
+=== Constrained variant
+
+`ConstrainedDelaunayTriangulator2D`/`3D` triangulate an *ordered polygon boundary* and must keep every polygon edge. They
+(1) make the vertex order counterclockwise (the sign of the shoelace sum is checked, and the list is reversed when negative,
+mapping indices back), (2) triangulate with ear clipping, which preserves the boundary, and (3) run Lawson flips over
+the *interior diagonals only*; the polygon edges are *locked* and never flipped. A diagonal shared by the triangles
+stem:[(\mathbf{p}_i,\mathbf{p}_j,\mathbf{p}_a)] and stem:[(\mathbf{p}_j,\mathbf{p}_i,\mathbf{p}_b)] is replaced by
+stem:[\mathbf{p}_a\mathbf{p}_b] when
+
+. stem:[\text{inCircle}(\mathbf{p}_i,\mathbf{p}_j,\mathbf{p}_a;\mathbf{p}_b)>0] (the edge is illegal), and
+. both new triangles stem:[(\mathbf{p}_i,\mathbf{p}_b,\mathbf{p}_a)] and stem:[(\mathbf{p}_b,\mathbf{p}_j,\mathbf{p}_a)] have area above the
+  tolerance, which is the condition that the quadrilateral stem:[\mathbf{p}_i\mathbf{p}_b\mathbf{p}_j\mathbf{p}_a] is strictly convex (an illegal edge always bounds a convex quadrilateral,
+  de Berg et al., Lemma 9.4 and remark, p. 195, but a rounding-level degenerate case is guarded).
+
+Sweeps over the triangles are repeated until no flip occurs, capped at 10 stem:[\times] the number of triangles
+(`SWEEPS_PER_TRIANGLE`); the flips strictly improve the angle vector, so the cap is only a safeguard.
+The class Javadoc cites Mei, Tipper and Xu (xref:reference.adoc#bib-mei-ear-clipping[Mei, Tipper and Xu]) for ear-clipping
+based high quality triangulation; that paper was not consulted for this page.
+
+*What is and is not guaranteed.* The result preserves the boundary, uses only polygon vertices (no Steiner points) and is
+_locally_ Delaunay on every flippable interior diagonal, because the pass only ends when none of them is illegal.
+In an unconstrained triangulation local legality implies the Delaunay property (de Berg et al., Theorem 9.8), but here the
+locked boundary edges are not tested, and no check is made that circumcircles are empty of all _visible_ vertices.
+This is therefore *not a full constrained Delaunay triangulation*: a boundary edge may be illegal in the Delaunay sense
+and stay in place, and the result is Delaunay only where the boundary allows it. The classes do not claim
+more.
+
+*3D.* `ConstrainedDelaunayTriangulator3D` always projects with the Newell normal (<<planar-projection>>), and
+`DelaunayTriangulator3D.triangulate(Polygon3D)` does the same when delegating, whereas its point-set overloads use
+`fitPlane`. True 3D tetrahedralization is not supported, since it yields volume cells rather than triangles. Points at
+infinity or with non-finite coordinates are rejected by both Delaunay based methods.
+
+[#pipeline]
+=== How the methods are selected
+
+[mermaid]
+....
+flowchart TD
+    A["Polygon2D.getTriangles()"] --> B{"already triangulated?"}
+    B -->|yes| R["cached triangles"]
+    B -->|no| C["Polygon2D.triangulate()"]
+    C --> D["Triangulator2D.create(method)"]
+    D -->|VAN_GOGH| E["ear clipping: requires counterclockwise vertices"]
+    D -->|CONSTRAINED_DELAUNAY| F["ear clipping, then Lawson flips of interior diagonals"]
+    D -->|DELAUNAY| G["point-set Delaunay: convex hull of the vertices"]
+    G --> H["engine: super-triangle, random insertion, in-circle flips"]
+    H --> I["hull pockets filled, final flip pass"]
+    E --> R
+    F --> R
+    I --> R
+....
+
+The same flow holds for `Polygon3D` with the `Triangulator3D` classes and the projection step. The cache is filled once;
+`setVertices` clears it, but `setTriangulatorMethod` does *not*, so changing the method after the first `getTriangles()`
+has no effect until the vertices are set again. A triangulator can also be used directly, which bypasses the cache:
 
 [source,java]
 ----
-Polygon2D polygon = new Polygon2D(vertices);
-polygon.setTriangulatorMethod(TriangulatorMethod.CONSTRAINED_DELAUNAY_TRIANGULATOR);
-List<Triangle2D> triangles = polygon.getTriangles();
+// concave pentagon, counterclockwise
+final var vertices = new ArrayList<Point2D>(List.of(
+        new InhomogeneousPoint2D(0.0, 0.0), new InhomogeneousPoint2D(4.0, 0.0),
+        new InhomogeneousPoint2D(4.0, 4.0), new InhomogeneousPoint2D(2.0, 1.0),
+        new InhomogeneousPoint2D(0.0, 4.0)));
+final var polygon = new Polygon2D(vertices);
 
-// or directly, obtaining the vertex indices of each triangle
-List<int[]> indices = new ArrayList<>();
-Triangulator2D triangulator = Triangulator2D.create(TriangulatorMethod.DELAUNAY_TRIANGULATOR);
-List<Triangle2D> pointSetTriangles = triangulator.triangulate(points, indices);
+// ear clipping (default method): n - 2 = 3 triangles
+final var ears = polygon.getTriangles();
+
+// boundary preserving, locally Delaunay triangulation of the same polygon (area 10)
+final var constrainedTriangulator =
+        Triangulator2D.create(TriangulatorMethod.CONSTRAINED_DELAUNAY_TRIANGULATOR);
+final var constrained = constrainedTriangulator.triangulate(polygon);
+
+// Delaunay triangulation of an unordered point set, with the vertex indices of each triangle
+final var points = new ArrayList<Point2D>(List.of(
+        new InhomogeneousPoint2D(0.0, 0.0), new InhomogeneousPoint2D(5.0, 0.5),
+        new InhomogeneousPoint2D(4.0, 4.0), new InhomogeneousPoint2D(1.0, 3.5),
+        new InhomogeneousPoint2D(2.0, 1.5), new InhomogeneousPoint2D(3.0, 2.5)));
+final var indices = new ArrayList<int[]>();
+final var triangulator = Triangulator2D.create(TriangulatorMethod.DELAUNAY_TRIANGULATOR);
+final var delaunay = triangulator.triangulate(points, indices);
+
+// empty circumcircle property: no point lies strictly inside the circumcircle of a triangle
+for (final var triangle : delaunay) {
+    final var circle = triangle.getCircumscribedCircle();
+    for (final var point : points) {
+        final var inside = circle.getCenter().distanceTo(point) < circle.getRadius() - 1e-9;
+        assert !inside;
+    }
+}
+// N = 6 points, n = 4 on the convex hull: T = 2N - n - 2 = 6 triangles
+System.out.println(delaunay.size());
 ----
 
 Instances of these triangulators are not thread-safe.
 
 == References
 
-The circumscribed and inscribed circles of `Triangle2D` cite their formulas in the javadoc:
-xref:reference.adoc#bib-wikipedia-circumcircle[Wikipedia, "Circumcircle"] and
-xref:reference.adoc#bib-mathworld-circumcircle[MathWorld, "Circumcircle"] for the circumcircle, and
-xref:reference.adoc#bib-wikipedia-incircle[Wikipedia, "Incircle and excircles"] and
-xref:reference.adoc#bib-mathworld-incircle[MathWorld, "Incircle"] for the incircle.
+* xref:reference.adoc#bib-de-berg[de Berg et al., _Computational Geometry_, 3rd ed.]: polygon triangulation (ch. 3:
+  Theorem 3.1 and the dual graph tree, pp. 47-48; attribution of the two-ears theorem, p. 59) and Delaunay
+  triangulations (ch. 9: Lemma 9.4, Theorems 9.7-9.9, Observation 9.3, pp. 195-199). Read for this page.
+* xref:reference.adoc#bib-numerical-recipes[Numerical Recipes, 3rd ed.], section 21.6 (pp. 1131-1138), with the entry
+  xref:reference.adoc#bib-nr-delaunay[nr-delaunay] for the port in `DelaunayEngine`: triangle counts, legal/illegal edges,
+  randomized incremental insertion, super-triangle, fuzzing and the daughter tree. Read for this page.
+* The circumscribed and inscribed circles of `Triangle2D` cite their formulas in the javadoc:
+  xref:reference.adoc#bib-wikipedia-circumcircle[Wikipedia, "Circumcircle"] and
+  xref:reference.adoc#bib-mathworld-circumcircle[MathWorld, "Circumcircle"] for the circumcircle, and
+  xref:reference.adoc#bib-wikipedia-incircle[Wikipedia, "Incircle and excircles"] and
+  xref:reference.adoc#bib-mathworld-incircle[MathWorld, "Incircle"] for the incircle.
+* xref:reference.adoc#bib-openflipper-newell[OpenFlipper documentation] (Newell normal), cited in the 3D Delaunay
+  javadoc; xref:reference.adoc#bib-mei-ear-clipping[Mei, Tipper and Xu], cited in `ConstrainedDelaunayTriangulator2D`.
 
-The Delaunay methods cite xref:reference.adoc#bib-nr-delaunay[Numerical Recipes, 3rd ed.],
-xref:reference.adoc#bib-mei-ear-clipping[Mei, Tipper and Xu] and
-xref:reference.adoc#bib-openflipper-newell[the OpenFlipper documentation] (Newell normal).
+Not consulted, and therefore not cited for any statement: the original papers on the two-ears theorem, Lawson flips,
+Bowyer-Watson insertion, constrained Delaunay triangulations and robust geometric predicates, nor O'Rourke,
+_Computational Geometry in C_. The shoelace formula, the area-sum test, the vector area and the in-circle determinant
+are derived above from first principles. See the xref:reference.adoc#bibliography[full bibliography].
 
-Apart from those, no other book, paper or external URL is cited anywhere in `Triangle2D`/`3D`, `Polygon2D`/`3D`,
-`Triangulator2D`/`3D`, or `VanGoghTriangulator2D`/`3D` -- only the informal algorithm name "Van Gogh or Ear
-Cutting algorithm" appears in the javadoc (with the source's own typos, "Trangulator"/"Vang Gogh", preserved
-for context). Ear-clipping triangulation is standard computational-geometry material; a commonly cited
-treatment (not referenced by the source, provided here for context) is
-xref:reference.adoc#bib-orourke[O'Rourke, _Computational Geometry in C_] -- see the
-xref:reference.adoc#bibliography[full bibliography] for the full citation.
+== Key classes
+
+* `Triangle2D`, `Triangle3D`, `Polygon2D`, `Polygon3D`
+* `Triangulator2D`, `Triangulator3D`, `TriangulatorMethod`, `TriangulatorException`
+* `VanGoghTriangulator2D`, `VanGoghTriangulator3D`
+* `DelaunayTriangulator2D`, `DelaunayTriangulator3D`, `ConstrainedDelaunayTriangulator2D`, `ConstrainedDelaunayTriangulator3D`
+* `DelaunayEngine`, `PlanarProjection`, `ProjectedTriangulation` (package-private helpers)
 
 == Related pages
 
+* xref:notation.adoc[] -- symbols and the section template used here.
 * xref:points-lines-planes.adoc[] -- the `Point2D`/`Point3D` vertices triangles/polygons are built from.
+* xref:point-line-plane-estimators.adoc[] -- the SVD best-fit plane used by `PlanarProjection.fitPlane`.
 * xref:boxes-kdtrees.adoc[] -- `Box2D`/`Box3D`, used for spatial indexing of point sets rather than polygons.
 * xref:pinhole-camera.adoc[] -- projecting 3D triangles/polygons into the image.

@@ -25,6 +25,9 @@ import java.util.Objects;
 
 /**
  * This class defines the amount of rotation for 2D points or lines.
+ * <p>
+ * A 2D rotation is defined by a single angle theta, so inverting a rotation negates the angle and
+ * combining two rotations adds their angles. See the documentation page rotations.adoc.
  */
 @SuppressWarnings("DuplicatedCode")
 public class Rotation2D implements Serializable {

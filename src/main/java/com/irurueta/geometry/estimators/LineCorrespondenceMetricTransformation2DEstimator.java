@@ -51,6 +51,11 @@ import java.util.List;
  * Provided lines are never modified.
  * Instances of this class are not thread-safe: they are meant to be configured
  * and executed from a single thread for performance reasons.
+ * <p>
+ * The rotation is obtained by averaging doubled angles between the normals of corresponding lines
+ * (which does not depend on the unknown sign of the lines), and then scale and translation are
+ * obtained by solving a linear system. The mathematical details are explained in the documentation
+ * page transformation-estimators.adoc.
  */
 public class LineCorrespondenceMetricTransformation2DEstimator {
 

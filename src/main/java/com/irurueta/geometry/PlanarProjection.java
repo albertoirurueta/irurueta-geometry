@@ -34,6 +34,9 @@ import java.util.List;
  * The basis is built with a plain cross product, since it only requires a few arithmetic operations on 3
  * components and no matrix algebra from irurueta-algebra is needed.
  * Instances of this class are not thread-safe.
+ * <p>
+ * The mathematical details are explained in the documentation page triangles-polygons.adoc (Newell
+ * normal and planar projection).
  */
 class PlanarProjection {
 

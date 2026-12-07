@@ -25,6 +25,11 @@ import java.io.Serializable;
 /**
  * This class defines a lines in 3D space.
  * A line in 3D space is defined as the intersection of two non-parallel planes.
+ * <p>
+ * A 3D line is stored as the intersection (meet) of two planes, as described in Hartley, R. and
+ * Zisserman, A. (2003), Multiple View Geometry in Computer Vision, 2nd ed., Cambridge University
+ * Press, chapter 3 (section 3.2.2). The mathematical derivations are explained in the documentation
+ * page points-lines-planes.adoc (see also reference.adoc, bib-hartley-zisserman).
  */
 public class Line3D implements Serializable {
 

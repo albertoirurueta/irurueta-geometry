@@ -21,6 +21,9 @@ package com.irurueta.geometry;
  * A box is defined by two corners, low, containing minimum coordinate values, and high,
  * containing maximum coordinate values.
  * This class is used internally by KD trees and quad trees.
+ * <p>
+ * The distance from a point to a box is the Euclidean norm of the per-axis excess outside of the box
+ * (zero inside). The mathematical details are explained in the documentation page boxes-kdtrees.adoc.
  */
 public class Box2D extends Box<Point2D> {
 

@@ -59,6 +59,14 @@ below (Hartley & Zisserman, the author's own PhD thesis, and Numerical Recipes) 
 repository owner and read chapter-by-chapter to ground the pages above in real equations, proofs and page
 citations, rather than restating the theory from memory.
 
+// Anchors added for the algorithm-documentation pages (issue #46); pages and Javadoc cite exactly these:
+// books: bib-de-berg, bib-szeliski, bib-golub-van-loan, bib-nocedal-wright
+// papers: bib-hartley-eight-point, bib-umeyama, bib-rousseeuw-lms, bib-meisters, bib-lawson, bib-bowyer, bib-watson,
+//         bib-chew-cdt, bib-shewchuk, bib-bentley-kdtree, bib-friedman-bentley-finkel
+// web: bib-wikipedia-rodrigues, bib-wikipedia-shoelace, bib-wikipedia-delaunay, bib-wikipedia-polygon-triangulation,
+//      bib-wikipedia-kdtree, bib-wikipedia-levenberg-marquardt, bib-wikipedia-rq-decomposition
+// Existing anchors are unchanged; the thesis is bib-phd-report (chapters by section in its table).
+
 === Books
 
 [[bib-hartley-zisserman]]
@@ -111,6 +119,12 @@ line-correspondence extension via back-projection); &#167;7.2 "Geometric error" 
 Standard algorithm" (pp.180-182, Table 7.1); &#167;7.3 "Restricted camera estimation" (pp.184-186, the
 assumptions motivating EPnP/UPnP); Appendix A5.1-A5.2 "The pseudo-inverse" and A5.2.1 (pp.589-591, the weighted
 normal equations behind the Weighted estimators).
+
+|Chapter map for the algorithm pages (start pages checked in the book's table of contents and page headers)
+|Chapter 6 "Camera Models" (p.153); chapter 7 "Computation of the Camera Matrix P" (p.178); chapter 8 "More Single
+View Geometry" (p.195); §22.1 "Camera resectioning" degeneracies (p.533); Appendix 4 "Matrix Properties and
+Decompositions" (p.578); Appendix 5 "Least-squares Minimization" (p.588); Appendix 6 "Iterative Estimation Methods"
+(p.597). Pages of the sections actually used are given on each page that cites them.
 |===
 
 [[bib-phd-report]]
@@ -183,6 +197,12 @@ Appendix 4 RQ decomposition (used by `RQDecomposer`) specializes.
 |§2.6 "Singular Value Decomposition" (printed pp.65-67, PDF p.89) -- reused citation for the same SVD
 null-space technique behind `Conic`/`Quadric`'s minimal-sample solve, the affine/projective transformation
 DLT-style solve, and the camera DLT solve, respectively.
+
+|Chapter map for the algorithm pages (PDF page numbers from the PDF's table of contents; printed page = PDF page - 24)
+|§11 "Eigensystems" (PDF p.587); §15.5 "Nonlinear Models", Levenberg-Marquardt (PDF p.823); §21.1 "Points and Boxes"
+(PDF p.1123); §21.3 "Triangles in Two and Three Dimensions" (PDF p.1135); §21.4 "Lines, Line Segments, and
+Polygons" (PDF p.1141); §21.5 "Spheres and Rotations" (PDF p.1152); §21.6 "Triangulation and Delaunay
+Triangulation" (PDF p.1155).
 |===
 
 [[bib-orourke]]
@@ -191,6 +211,36 @@ DLT-style solve, and the camera DLT solve, respectively.
   http://www.science.smith.edu/~jorourke/books/compgeom.html[Author's book page]. +
   Not cited in the source; supplied as standard context for the ear-clipping ("Van Gogh") triangulation
   algorithm. Used by: xref:triangles-polygons.adoc[].
+
+[[bib-de-berg]]
+* Mark de Berg, Otfried Cheong, Marc van Kreveld and Mark Overmars, _Computational Geometry: Algorithms and
+  Applications_, 3rd edition, Springer, Berlin, Heidelberg, 2008. ISBN 978-3-540-77973-5.
+  https://doi.org/10.1007/978-3-540-77974-2[DOI 10.1007/978-3-540-77974-2]. +
+  Bibliographic details checked against the book's own front matter and its Crossref record. Reference for polygon
+  triangulation (ch. 3), k-d trees and range searching (ch. 5) and Delaunay triangulations (ch. 9). Not cited in the
+  library's javadoc.
+
+[[bib-szeliski]]
+* Richard Szeliski, _Computer Vision: Algorithms and Applications_, Texts in Computer Science, Springer,
+  London, 2011. https://doi.org/10.1007/978-1-84882-935-0[DOI 10.1007/978-1-84882-935-0]. +
+  Bibliographic details checked against the book's own front matter and its Crossref record (1st edition).
+  Reference for geometric primitives and transformations (ch. 2), 2D/3D alignment (ch. 6) and camera models. Not cited
+  in the library's javadoc.
+
+[[bib-golub-van-loan]]
+* Gene H. Golub and Charles F. Van Loan, _Matrix Computations_, 3rd edition, Johns Hopkins University Press,
+  Baltimore, 1996. ISBN 0-8018-5414-8. +
+  Bibliographic details checked against the Open Library catalogue record (the local copy is a scanned PDF without a
+  text layer). Reference for the singular value decomposition, total least squares and the orthogonal Procrustes
+  problem. Not cited in the library's javadoc.
+
+[[bib-nocedal-wright]]
+* Jorge Nocedal and Stephen J. Wright, _Numerical Optimization_, 2nd edition, Springer Series in Operations
+  Research and Financial Engineering, Springer, New York, 2006.
+  https://doi.org/10.1007/978-0-387-40065-5[DOI 10.1007/978-0-387-40065-5]. +
+  Bibliographic details checked against the book's own front matter and its Crossref record. Reference for equality
+  constrained optimization and Lagrange multipliers (ch. 12) and for nonlinear least squares and
+  Levenberg-Marquardt (ch. 10). Not cited in the library's javadoc.
 
 === Papers
 
@@ -268,6 +318,72 @@ DLT-style solve, and the camera DLT solve, respectively.
   `PROSACXxxRobustEstimator` class's quality-score-ordered sampling strategy. No equally-named published
   reference was found for this library's `PROMedS` variant; it is documented as the library's own LMedS
   analogue of the same ordering idea. Used by: xref:estimators.adoc[].
+
+[[bib-hartley-eight-point]]
+* Richard I. Hartley, "In defense of the eight-point algorithm", _IEEE Transactions on Pattern Analysis and Machine
+  Intelligence_, 19(6), 1997, pp. 580-593. https://doi.org/10.1109/34.601246[DOI 10.1109/34.601246]. +
+  Bibliographic details verified against the Crossref record. Source of the isotropic point normalization that
+  improves the conditioning of DLT-style linear systems; see also xref:reference.adoc#bib-hartley-zisserman[Hartley &
+  Zisserman] §4.4 (pp.104-109) for the book treatment.
+
+[[bib-umeyama]]
+* Shinji Umeyama, "Least-squares estimation of transformation parameters between two point patterns", _IEEE
+  Transactions on Pattern Analysis and Machine Intelligence_, 13(4), 1991, pp. 376-380.
+  https://doi.org/10.1109/34.88573[DOI 10.1109/34.88573]. +
+  Bibliographic details verified against the Crossref record. Extends the Kabsch solution (see <<bib-kabsch>>)
+  with a scale factor and a reflection correction.
+
+[[bib-rousseeuw-lms]]
+* Peter J. Rousseeuw, "Least median of squares regression", _Journal of the American Statistical Association_,
+  79(388), 1984, pp. 871-880. https://doi.org/10.1080/01621459.1984.10477105[DOI 10.1080/01621459.1984.10477105]. +
+  Bibliographic details verified against the Crossref record. The original LMedS paper.
+
+[[bib-meisters]]
+* Gary H. Meisters, "Polygons have ears", _The American Mathematical Monthly_, 82(6), 1975, pp. 648-651.
+  https://doi.org/10.1080/00029890.1975.11993898[DOI 10.1080/00029890.1975.11993898]. +
+  Bibliographic details verified against the Crossref record. The two-ears theorem behind ear-clipping
+  triangulation.
+
+[[bib-lawson]]
+* Charles L. Lawson, "Software for C1 surface interpolation", in _Mathematical Software_ (proceedings), Academic
+  Press, 1977, pp. 161-194. ISBN 978-0-12-587260-7. +
+  Bibliographic details verified against the Crossref record (the paper itself was not consulted). Introduces the
+  edge-flip (local optimization) procedure for Delaunay triangulations.
+
+[[bib-bowyer]]
+* Adrian Bowyer, "Computing Dirichlet tessellations", _The Computer Journal_, 24(2), 1981, pp. 162-166.
+  https://doi.org/10.1093/comjnl/24.2.162[DOI 10.1093/comjnl/24.2.162]. +
+  Bibliographic details verified against the Crossref record (the paper itself was not consulted).
+
+[[bib-watson]]
+* David F. Watson, "Computing the n-dimensional Delaunay tessellation with application to Voronoi polytopes",
+  _The Computer Journal_, 24(2), 1981, pp. 167-172. https://doi.org/10.1093/comjnl/24.2.167[DOI 10.1093/comjnl/24.2.167]. +
+  Bibliographic details verified against the Crossref record (the paper itself was not consulted). Together with
+  <<bib-bowyer>>, the incremental insertion algorithm known as Bowyer-Watson.
+
+[[bib-chew-cdt]]
+* L. Paul Chew, "Constrained Delaunay triangulations", _Algorithmica_, 4(1-4), 1989, pp. 97-108.
+  https://doi.org/10.1007/BF01553881[DOI 10.1007/BF01553881]. +
+  Bibliographic details verified against the Crossref record (the paper itself was not consulted).
+
+[[bib-shewchuk]]
+* Jonathan Richard Shewchuk, "Adaptive precision floating-point arithmetic and fast robust geometric
+  predicates", _Discrete & Computational Geometry_, 18(3), 1997, pp. 305-363.
+  https://doi.org/10.1007/PL00009321[DOI 10.1007/PL00009321]. +
+  Bibliographic details verified against the Crossref record (the paper itself was not consulted). Reference for
+  robust in-circle and orientation predicates.
+
+[[bib-bentley-kdtree]]
+* Jon Louis Bentley, "Multidimensional binary search trees used for associative searching", _Communications of the
+  ACM_, 18(9), 1975, pp. 509-517. https://doi.org/10.1145/361002.361007[DOI 10.1145/361002.361007]. +
+  Bibliographic details verified against the Crossref record. The original k-d tree paper.
+
+[[bib-friedman-bentley-finkel]]
+* Jerome H. Friedman, Jon Louis Bentley and Raphael Ari Finkel, "An algorithm for finding best matches in
+  logarithmic expected time", _ACM Transactions on Mathematical Software_, 3(3), 1977, pp. 209-226.
+  https://doi.org/10.1145/355744.355745[DOI 10.1145/355744.355745]. +
+  Bibliographic details verified against the Crossref record. Nearest-neighbor search in k-d trees with
+  logarithmic expected time.
 
 === Web resources and code
 
@@ -348,3 +464,32 @@ DLT-style solve, and the camera DLT solve, respectively.
 * OpenFlipper documentation, `Triangulator` (Newell method for polygon normals),
   https://graphics.rwth-aachen.de/software/openflipper/[graphics.rwth-aachen.de/software/openflipper]. Cited in
   the 3D Delaunay triangulators' javadoc. Used by: xref:triangles-polygons.adoc[].
+
+[[bib-wikipedia-rodrigues]]
+* Wikipedia, "Rodrigues' rotation formula", https://en.wikipedia.org/wiki/Rodrigues%27_rotation_formula[en.wikipedia.org/wiki/Rodrigues'_rotation_formula]
+  (URL checked to resolve).
+
+[[bib-wikipedia-shoelace]]
+* Wikipedia, "Shoelace formula", https://en.wikipedia.org/wiki/Shoelace_formula[en.wikipedia.org/wiki/Shoelace_formula]
+  (URL checked to resolve).
+
+[[bib-wikipedia-delaunay]]
+* Wikipedia, "Delaunay triangulation", https://en.wikipedia.org/wiki/Delaunay_triangulation[en.wikipedia.org/wiki/Delaunay_triangulation]
+  (URL checked to resolve).
+
+[[bib-wikipedia-polygon-triangulation]]
+* Wikipedia, "Polygon triangulation", https://en.wikipedia.org/wiki/Polygon_triangulation[en.wikipedia.org/wiki/Polygon_triangulation]
+  (URL checked to resolve).
+
+[[bib-wikipedia-kdtree]]
+* Wikipedia, "k-d tree", https://en.wikipedia.org/wiki/K-d_tree[en.wikipedia.org/wiki/K-d_tree]
+  (URL checked to resolve).
+
+[[bib-wikipedia-levenberg-marquardt]]
+* Wikipedia, "Levenberg-Marquardt algorithm", https://en.wikipedia.org/wiki/Levenberg%E2%80%93Marquardt_algorithm[en.wikipedia.org/wiki/Levenberg-Marquardt_algorithm]
+  (URL checked to resolve).
+
+[[bib-wikipedia-rq-decomposition]]
+* Wikipedia, "RQ decomposition",
+  https://en.wikipedia.org/wiki/RQ_decomposition[en.wikipedia.org/wiki/RQ_decomposition]
+  (URL checked to resolve).

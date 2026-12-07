@@ -27,6 +27,13 @@ import java.util.List;
  * inhomogeneous coordinates and their scale so that a metric transformation is
  * computed to transform points and normalize them.
  * Normalized points are useful in many algorithms.
+ * <p>
+ * This class normalizes 3D points to improve numerical conditioning. In this library it is a bounding
+ * box normalization (the box of the inhomogeneous points is centered at the origin and each axis is
+ * scaled separately), which differs from the isotropic normalization of the DLT of Hartley and
+ * Zisserman, Multiple View Geometry in Computer Vision, 2nd ed., Cambridge University Press, 2003,
+ * section 4.4. No estimator of this library uses it. The documentation page
+ * transformation-estimators.adoc explains the differences.
  */
 public class Point3DNormalizer {
     /**

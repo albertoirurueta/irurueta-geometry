@@ -1,6 +1,6 @@
 = Pinhole Camera Estimators
-:description: Camera estimation algorithms in irurueta-geometry: DLT, EPnP, UPnP and weighted point/line-plane correspondence estimators, and their RANSAC/LMedS/MSAC/PROSAC/PROMedS robust variants.
-:keywords: DLT camera estimation, EPnP, UPnP, PinholeCamera estimator, RANSAC, camera pose estimation, PnP problem
+:description: Camera estimation algorithms in irurueta-geometry explained mathematically: DLT from point and line/plane correspondences, weighted DLT, EPnP and UPnP (control points, barycentric coordinates, null-space linearization, planar ambiguity), robust RANSAC/LMedS/MSAC/PROSAC/PROMedS wrappers and the camera refiners.
+:keywords: DLT camera estimation, EPnP, UPnP, PnP problem, PinholeCamera estimator, camera resectioning, RANSAC, camera refiner, planar ambiguity, barycentric coordinates
 
 NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
 
@@ -8,332 +8,686 @@ NOTE: This documentation was generated with the assistance of AI. Please report 
 non-robust algorithm wrapped five ways, `PinholeCameraEstimatorType` names **six** distinct non-robust
 algorithms -- `DLT_POINT`, `WEIGHTED_POINT`, `DLT_LINE_PLANE`, `WEIGHTED_LINE_PLANE`, `EPNP`, `UPNP` -- and only
 **four** of them get the usual RANSAC/LMedS/MSAC/PROSAC/PROMedS robust treatment described in
-xref:estimators.adoc[]. This page covers what's specific to camera estimation; the camera model itself (the
-3&#215;4 matrix, decomposition into `K`/`R`/`C`, cheirality, back-projection) is already covered in depth by
-xref:pinhole-camera.adoc[] and is not repeated here.
+xref:estimators.adoc[]. This page derives each algorithm from the projection equation and documents what the code
+does, step by step. The camera model itself (the 3&#215;4 matrix, decomposition into stem:[\mathbf{K}],
+stem:[\mathbf{R}], stem:[\mathbf{C}], cheirality, back-projection) is covered by xref:pinhole-camera.adoc[]; symbols
+are those of xref:notation.adoc[].
 
-[cols="1,2,1",options="header"]
+[cols="1,2,1,1",options="header"]
 |===
-|Algorithm |What it needs |Robust wrapper?
+|Algorithm |What it needs |Minimal sample (`MIN_NUMBER_OF_...`) |Robust wrapper?
 
 |DLT, point correspondences
-|6+ 3D&#8596;2D point pairs
+|3D&#8596;2D point pairs
+|6 points (11 equations)
 |yes -- `DLTPointCorrespondencePinholeCameraRobustEstimator`
 
 |DLT, line/plane correspondences
-|6+ 3D plane &#8596; 2D line pairs
+|3D plane &#8596; 2D line pairs
+|4 pairs (3 equations each, 11 needed)
 |yes -- `DLTLinePlaneCorrespondencePinholeCameraRobustEstimator`
 
 |EPnP, point correspondences
-|6+ point pairs *and* known intrinsics
+|point pairs *and* known intrinsics
+|6 points
 |yes -- `EPnPPointCorrespondencePinholeCameraRobustEstimator`
 
 |UPnP, point correspondences
-|6+ point pairs, intrinsics **not** required
+|point pairs, focal length **not** required (skewness and principal point are inputs)
+|6 points
 |yes -- `UPnPPointCorrespondencePinholeCameraRobustEstimator`
 
 |Weighted, point correspondences
 |point pairs + a per-pair weight
+|6 points
 |**no robust wrapper**
 
 |Weighted, line/plane correspondences
-|line/plane pairs + a per-pair weight
+|plane/line pairs + a per-pair weight
+|4 pairs
 |**no robust wrapper**
 |===
 
-[#dlt]
-== DLT: the same SVD null-space pattern, one dimension up from a homography
+All the estimators share a common contract: `estimate()` throws `LockedException` while an estimation is running,
+`NotReadyException` when the input lists are missing or too short (`isReady()` is false), and
+`PinholeCameraEstimatorException` when the configuration is degenerate or the numerical solution fails. Setting lists
+of the wrong size throws `WrongListSizesException`. Instances are not thread-safe.
 
-`DLTPointCorrespondencePinholeCameraEstimator`'s algorithm is the camera-matrix analogue of
-xref:transformation-estimators.adoc#projective[the 2D homography DLT] described on the transformation-estimators
-page, and HZ presents it that way too: chapter 7 opens by remarking that estimating stem:[\mathbf{P}] "is evident"
-to be the same problem as chapter 4's homography estimation, "the only difference [being] the dimension of the
-problem" (&#167;7.1, p.178). Concretely, each 3D&#8596;2D point correspondence stem:[\mathbf{X}_i \leftrightarrow
-\mathbf{x}_i] gives the relation stem:[\mathbf{x}_i\times \mathbf{P}\mathbf{X}_i=0] (HZ eq. 7.1), of which only 2 of the 3 rows are
-independent, exactly as in the homography case (HZ eq. 7.2, p.179):
+[#dlt]
+== DLT from point correspondences
+
+=== Problem statement
+
+Given stem:[n] correspondences stem:[\mathbf{X}_i\leftrightarrow\mathbf{x}_i] between 3D points
+stem:[\mathbf{X}_i=(X_i,Y_i,Z_i,W_i)^{\mathsf T}] and image points stem:[\mathbf{x}_i=(x_i,y_i,w_i)^{\mathsf T}],
+find the stem:[3\times4] matrix stem:[\mathbf{P}] with stem:[\mathbf{x}_i\simeq\mathbf{P}\mathbf{X}_i]. This
+problem is known as resectioning. Hartley and Zisserman observe that it is the 3D analogue of the homography estimation
+of xref:transformation-estimators.adoc#projective[the projective transformation estimator] "the only difference being the
+dimension of the problem" (xref:reference.adoc#bib-hartley-zisserman[Hartley &amp; Zisserman] &#167;7.1, p.178).
+
+=== Degrees of freedom and minimal sample
+
+stem:[\mathbf{P}] has 12 entries and, ignoring the overall scale, 11 degrees of freedom. Each correspondence gives two
+independent equations, so 11 equations are needed: "5&#189; correspondences" in the words of Hartley and Zisserman
+(&#167;7.1 "Minimal solution", p.179), i.e. five points plus one coordinate of a sixth one. The thesis reaches the same
+bound, stem:[2M\ge11\Rightarrow M\ge5.5] (xref:reference.adoc#bib-phd-report[thesis] eq. 2.107, printed p.70). The library
+rounds up to whole points: `PointCorrespondencePinholeCameraEstimator.MIN_NUMBER_OF_POINT_CORRESPONDENCES = 6`, and
+`areValidLists` rejects shorter lists.
+
+=== Derivation
+
+From stem:[\mathbf{x}_i\simeq\mathbf{P}\mathbf{X}_i] with stem:[\mathbf{P}] written by rows
+stem:[\mathbf{p}^{1\mathsf T},\mathbf{p}^{2\mathsf T},\mathbf{p}^{3\mathsf T}], the projected homogeneous point is
+stem:[(\mathbf{p}^{1\mathsf T}\mathbf{X}_i,\ \mathbf{p}^{2\mathsf T}\mathbf{X}_i,\ \mathbf{p}^{3\mathsf T}\mathbf{X}_i)^{\mathsf T}]
+and it must be proportional to stem:[(x_i,y_i,w_i)^{\mathsf T}]. Eliminating the unknown proportionality gives, for the
+first two coordinates,
 
 [stem]
 ++++
-\begin{bmatrix} \mathbf 0^{\mathsf T} & -w_i \mathbf{X}_i^{\mathsf T} & y_i \mathbf{X}_i^{\mathsf T} \\
-w_i \mathbf{X}_i^{\mathsf T} & \mathbf 0^{\mathsf T} & -x_i \mathbf{X}_i^{\mathsf T} \end{bmatrix}
-\begin{bmatrix} \mathbf{P}^{1} \\ \mathbf{P}^{2} \\ \mathbf{P}^{3} \end{bmatrix} = \mathbf 0
+w_i\,\mathbf{p}^{1\mathsf T}\mathbf{X}_i - x_i\,\mathbf{p}^{3\mathsf T}\mathbf{X}_i = 0,\qquad
+w_i\,\mathbf{p}^{2\mathsf T}\mathbf{X}_i - y_i\,\mathbf{p}^{3\mathsf T}\mathbf{X}_i = 0
 ++++
 
-where stem:[\mathbf{P}^{1,2,3}] are the rows of stem:[\mathbf{P}] stacked into a 12-vector stem:[\mathbf{p}]. Stacking this
-stem:[2\times12] block for every correspondence gives the design matrix stem:[\mathbf{A}] whose null-space
-(smallest right singular vector, xref:transformation-estimators.adoc#projective[proof]) is stem:[\mathbf{p}]:
+(the third equation of the cross product stem:[\mathbf{x}_i\times\mathbf{P}\mathbf{X}_i=\mathbf{0}] is a linear
+combination of these two, which is why only two are kept). Writing the unknowns as the 12-vector
+stem:[\mathbf{p}=(\mathbf{p}^1;\mathbf{p}^2;\mathbf{p}^3)] (rows concatenated), each correspondence contributes the
+stem:[2\times12] block
+
+[stem]
+++++
+\mathbf{A}_i=\begin{bmatrix}
+w_i\mathbf{X}_i^{\mathsf T} & \mathbf{0}^{\mathsf T} & -x_i\mathbf{X}_i^{\mathsf T}\\
+\mathbf{0}^{\mathsf T} & w_i\mathbf{X}_i^{\mathsf T} & -y_i\mathbf{X}_i^{\mathsf T}
+\end{bmatrix},\qquad
+\mathbf{A}=\begin{bmatrix}\mathbf{A}_1\\ \vdots\\ \mathbf{A}_n\end{bmatrix},\qquad \mathbf{A}\mathbf{p}=\mathbf{0}.
+++++
+
+This is the layout of the thesis (eq. 2.105) and of the code. It differs from Hartley and Zisserman's eq. 7.2 only in
+which two of the three dependent rows are kept (they keep the first two rows of the cross product, which mix
+stem:[y_i] and stem:[x_i]); both choices span the same row space of equations.
+
+*Theorem (least-squares solution).* Among the unit vectors, stem:[\|\mathbf{A}\mathbf{p}\|] is minimal for the right
+singular vector of the smallest singular value of stem:[\mathbf{A}]. *Proof.* Let
+stem:[\mathbf{A}=\mathbf{U}\mathbf{\Sigma}\mathbf{V}^{\mathsf T}] and stem:[\mathbf{q}=\mathbf{V}^{\mathsf T}\mathbf{p}].
+Orthogonality of stem:[\mathbf{U}] and stem:[\mathbf{V}] gives stem:[\|\mathbf{A}\mathbf{p}\|^2=\sum_k\sigma_k^2q_k^2]
+and stem:[\|\mathbf{q}\|=1]. This sum is a convex combination of the stem:[\sigma_k^2], hence at least
+stem:[\sigma_{\min}^2], with equality for stem:[\mathbf{q}=\mathbf{e}_{\min}], i.e. stem:[\mathbf{p}] equals the last
+column of stem:[\mathbf{V}]. stem:[\square] (Hartley and Zisserman, algorithm A5.4, p.592; thesis &#167;2.5.1.1.)
+
+The same argument shows why exactly 11 independent rows give an exact solution: stem:[\mathbf{A}] then has rank 11 and
+a one-dimensional null space, spanned by stem:[\mathbf{p}].
+
+=== What the code does
+
+`DLTPointCorrespondencePinholeCameraEstimator.internalEstimate` fills stem:[\mathbf{A}] with the layout above, then
+divides every row by its Euclidean norm (so that all equations weigh the same regardless of the magnitude of the
+coordinates), decomposes it with `SingularValueDecomposer` and reshapes the last column of stem:[\mathbf{V}] into
+stem:[\mathbf{P}] (Frobenius norm 1). Two modes exist:
+
+* *Exact* (`isLMSESolutionAllowed() == false`, the default): the matrix is allocated with
+  `MIN_NUMBER_OF_EQUATIONS = 11` rows and the loop stops as soon as 11 rows are filled. That is the first five points
+  plus the first of the two rows of the sixth: precisely the "5&#189; points" of Hartley and Zisserman. All other
+  correspondences are ignored.
+* *LMSE* (`setLMSESolutionAllowed(true)`): all stem:[2n] rows are used and the SVD gives the algebraic least-squares
+  solution (thesis &#167;2.5.1.1, eq. 2.109-2.114: setting the smallest singular value to zero gives the closest rank-11
+  matrix in the least-squares sense).
+
+Point DLT (`points3D` and `points2D` are matching `List<Point3D>`/`List<Point2D>`; `PinholeCamera.decompose()` is explained in xref:pinhole-camera.adoc[]):
 
 [source,java]
 ----
-// DLTPointCorrespondencePinholeCameraEstimator.java (row layout matches HZ eq. 7.2 exactly)
-a.setElementAt(counter, 0, homImageW * homWorldX);   //  w'·X  in columns 0-3 (row "1")
-a.setElementAt(counter, 1, homImageW * homWorldY);
-a.setElementAt(counter, 2, homImageW * homWorldZ);
-a.setElementAt(counter, 3, homImageW * homWorldW);
-// columns 4-7 left at zero
-a.setElementAt(counter, 8, -homImageX * homWorldX);  // -x'·X  in columns 8-11
-...
-final var decomposer = new SingularValueDecomposer(a); // a: up to 2n x 12 design matrix
-decomposer.decompose();
-// P is the right singular vector for the smallest singular value, reshaped to 3x4
+final var estimator = new DLTPointCorrespondencePinholeCameraEstimator(points3D, points2D);
+estimator.setLMSESolutionAllowed(true); // use all correspondences (default: only the first 5.5 points)
+final var estimated = estimator.estimate();
+
+estimated.decompose();
+final var intrinsic = estimated.getIntrinsicParameters();
+System.out.println("fx = " + intrinsic.getHorizontalFocalLength()
+        + ", center x = " + estimated.getCameraCenter().getInhomX());
 ----
 
-=== The "5&#189; points" minimal count, exactly matched
+Line/plane DLT (`planes` and `lines` hold matching `Plane` and `Line2D` objects):
 
-HZ counts the minimal sample precisely: stem:[\mathbf{P}] has 12 entries but only 11 degrees of freedom once scale
-is factored out, and since each point gives 2 equations, *"at a minimum 5&#189; such correspondences are
-required"* (&#167;7.1, p.179) -- five full point correspondences plus a sixth point's stem:[x] (or
-stem:[y]) coordinate alone, for exactly 11 equations. The library's own
-`DLTPointCorrespondencePinholeCameraEstimator.MIN_NUMBER_OF_EQUATIONS = 11`
-(`DLTPointCorrespondencePinholeCameraEstimator.java:36`) implements this exactly: when LMSE is disabled, the
-design-matrix loop `break`s the instant 11 rows have been filled (`counter >= MIN_NUMBER_OF_EQUATIONS`, same
-file, verified in source), i.e. it uses all of the 6th correspondence's 2 equations only if a 7th point isn't
-available to replace it, functionally reaching HZ's "11 independent equations" bound with a same-or-simpler
-"6 whole points" rule instead of "5 points plus one coordinate" bookkeeping.
-`PointCorrespondencePinholeCameraEstimator.MIN_NUMBER_OF_POINT_CORRESPONDENCES = 6`
-(`PointCorrespondencePinholeCameraEstimator.java:46`) is exactly this rounded-up count, stem:[\lceil 11/2\rceil=6], and every robust wrapper on this page reuses it unchanged.
+[source,java]
+----
+// 4 line/plane correspondences are enough (3 equations each, 11 needed)
+final var estimator = new DLTLinePlaneCorrespondencePinholeCameraEstimator(planes, lines);
+final var estimated = estimator.estimate();
+----
 
-=== Line and plane correspondences: back-projection reused as a constraint
+=== Normalization (and how it differs from the literature)
 
-`DLTLinePlaneCorrespondencePinholeCameraEstimator` extends the same linear system to 2D line
-&#8596; 3D plane correspondences using exactly the back-projection identity xref:pinhole-camera.adoc[] already
-establishes, stem:[\boldsymbol{\Pi} = \mathbf{P}^{\mathsf T} \mathbf{l}] (the plane through the camera centre and an image line). HZ
-derives the same extension explicitly (&#167;7.1 "Line correspondences", p.180, eq. 7.3): if a 3D line is given
-by two points stem:[\mathbf{X}_0, \mathbf{X}_1] on it, then each must lie on the back-projected plane, so
-stem:[\mathbf{l}^{\mathsf T}\mathbf{P}\mathbf{X}_j=0] for stem:[j=0,1] -- *two* linear equations in the entries of stem:[\mathbf{P}]
-per line/plane correspondence, added into the same design matrix stem:[\mathbf{A}] alongside any point
-correspondences. This is the exact camera-estimation analogue of how xref:points-lines-planes.adoc[] and
-xref:conics-quadrics.adoc[] treat point/plane duality one dimension down, and it reuses
-`MIN_NUMBER_OF_EQUATIONS = 11` unchanged (`DLTLinePlaneCorrespondencePinholeCameraEstimator.java:36`).
+`estimate()` of the base class `PointCorrespondencePinholeCameraEstimator` normalizes the data before calling
+`internalEstimate` and undoes it afterwards, when `arePointCorrespondencesNormalized()` is true (the default,
+`DEFAULT_NORMALIZE_POINT_CORRESPONDENCES`). The 2D points are translated so that the centre of their bounding box is the
+origin and scaled by the inverse of the diagonal of that bounding box; the 3D points the same way with the 3D bounding
+box. With the normalizing transformations stem:[\mathbf{T}] (image) and stem:[\mathbf{U}] (space) the solution for the
+normalized data stem:[\tilde{\mathbf{P}}] is denormalized as
 
-Alberto Irurueta's PhD thesis independently derives the point-correspondence construction above, in
-xref:attachment$irurueta-phd-thesis.pdf#page=80[&#167;2.5.1 "The DLT algorithm for camera estimation" (printed
-pp.68-71)] and its LMSE extension for
-over-determined systems in xref:attachment$irurueta-phd-thesis.pdf#page=83[&#167;2.5.1.1 (pp.71-72)] -- both
-pre-date and match the code exactly, since the same
-author wrote the thesis chapter and the estimator class.
+[stem]
+++++
+\mathbf{P}=\mathbf{T}^{-1}\tilde{\mathbf{P}}\,\mathbf{U},\qquad\text{then}\quad \mathbf{P}\leftarrow\mathbf{P}/\|\mathbf{P}\|_F .
+++++
 
-=== What "normalize" actually means here
+The motivation is the one of the homography case (xref:transformation-estimators.adoc#projective[conditioning of
+stem:[\mathbf{A}]]). Hartley and Zisserman (&#167;7.1 "Data normalization", p.180) prescribe the centroid at the origin
+and an RMS distance of stem:[\sqrt2] (image) and stem:[\sqrt3] (space), and the thesis (eq. 2.116-2.118) uses the centroid
+and a scale stem:[s=\sqrt2/\text{mean distance}], while remarking that for typical image sizes the improvement is
+negligible. *The library uses neither:* it uses the bounding-box centre and diagonal. The goal is the same (coordinates
+of order one centred at the origin), and the result is mathematically unaffected because the algebraic error is
+transformation invariant up to the normalization (Hartley and Zisserman, p.184), but the exact constants
+differ from the cited sources. A degenerate input whose bounding box diagonal is below `EPS = 1e-8` (all points
+essentially equal) makes `estimate()` throw `PinholeCameraEstimatorException`.
 
-The estimator calls `point2D.normalize(); point3D.normalize();` before building each row
-(`DLTPointCorrespondencePinholeCameraEstimator.java:191-193`). It is worth being precise about what this does
-and does not do, since HZ's own chapter 7 (&#167;"Data normalization", p.180) prescribes something more
-elaborate: translate the image points so their centroid is at the origin and their *RMS* distance from it is
-stem:[\sqrt2] (as in the 2D case, xref:transformation-estimators.adoc#projective[detailed there]), and
-separately translate/scale the 3D points so their centroid is at the origin with RMS distance
-stem:[\sqrt3] -- then **denormalize** stem:[\mathbf{P}] afterwards. The library's `Point2D.normalize()`/
-`Point3D.normalize()` calls here do something much narrower: each rescales *one point's own* homogeneous
-coordinate vector to unit norm, stem:[(x,y,w)\mapsto(x,y,w)/\lVert(x,y,w)\rVert], independently of every
-other point -- a per-row numerical courtesy before it enters the design matrix, not HZ's dataset-wide
-centroid-and-RMS-distance preconditioning transform (xref:transformation-estimators.adoc#projective[the same
-gap already noted for the 2D homography estimators]). Neither this class nor
-`DLTLinePlaneCorrespondencePinholeCameraEstimator` implements HZ's full normalize-solve-denormalize pipeline.
+In addition, `internalEstimate` calls `normalize()` on every point (for homogeneous points it divides all components by the
+vector norm; this only changes the representation, is applied in place on the input points and is a no-op for
+inhomogeneous ones).
 
-[#epnp-upnp]
-== EPnP and UPnP: restricted camera estimation, calibrated vs. uncalibrated
+=== Degenerate configurations
 
-DLT solves for the *whole* camera matrix stem:[\mathbf{P}] with no assumption about its internal structure -- 11
-free parameters, no more, no less. HZ frames exactly the opposite case, where extra knowledge about the camera
-is available, as **restricted camera estimation** (&#167;7.3, p.184): *"If additional constraints apply to the
-matrix P, such as that the pixels are square, then a restricted camera matrix subject to these constraints may
-be estimated."* Its own list of "common assumptions" reads almost like a specification for this hierarchy's two
-remaining algorithms: *"(i) The skew s is zero. (ii) The pixels are square. (iii) The principal point is
-known. (iv) The complete camera calibration matrix K is known"* -- and HZ adds, of the most restrictive case,
-that *"the internal parameters can be computed directly, without necessitating estimating P"* (&#167;7.1,
-p.178, cross-referencing what was then chapter 8). EPnP and UPnP are exactly this idea, made concrete for
-`PinholeCamera`'s factorization stem:[\mathbf{P}=\mathbf{K}[\mathbf{R}\mid{-}\mathbf{R}\mathbf{C}]] (xref:pinhole-camera.adoc[]):
+If the singular value decomposition reports a nullity greater than one, the camera is not unique up to scale and
+`internalEstimate` throws `PinholeCameraEstimatorException`. Hartley and Zisserman (&#167;7.1, pp.179-180) identify the
+critical configurations: the camera and all points on a twisted cubic, or all points on the union of a plane and a line
+through the camera centre; data near these configurations (for instance a distant camera over a low-relief scene) yields
+poor estimates. Their rule of thumb for good conditioning (&#167;7.2, p.182) is at least five times as many equations as
+unknowns, i.e. about 28 points. Note that the exception is only raised for an exactly rank-deficient
+matrix; nearly degenerate data silently returns an inaccurate camera.
+
+=== Complexity
+
+Building stem:[\mathbf{A}] is stem:[O(n)]; the SVD of a stem:[2n\times12] matrix is stem:[O(n\cdot12^2)], linear in
+the number of correspondences. In exact mode the matrix is stem:[11\times12] and the cost is constant.
+
+[#dlt-line-plane]
+== DLT from plane/line correspondences
+
+Image lines back-project to planes through the camera centre: the line stem:[\mathbf{l}] has the back-projected plane
+stem:[\boldsymbol{\pi}\simeq\mathbf{P}^{\mathsf T}\mathbf{l}] (Hartley and Zisserman, result 8.2, quoted in &#167;7.1,
+p.180; see xref:pinhole-camera.adoc[]). `DLTLinePlaneCorrespondencePinholeCameraEstimator` estimates
+stem:[\mathbf{P}] from stem:[n] pairs stem:[\boldsymbol{\pi}_i\leftrightarrow\mathbf{l}_i] of a 3D plane and the image
+line that is its image. (This is not the formulation of Hartley and Zisserman's eq. 7.3, which constrains two points
+stem:[\mathbf{X}_0,\mathbf{X}_1] of a 3D line to satisfy stem:[\mathbf{l}^{\mathsf T}\mathbf{P}\mathbf{X}_j=0]; the
+library works with planes directly.)
+
+*Derivation.* Let stem:[\mathbf{q}_i=\mathbf{P}^{\mathsf T}\mathbf{l}_i\in\mathbb{R}^4]; its entry stem:[q_{ij}] is the
+dot product of stem:[\mathbf{l}_i] with the stem:[j]-th column of stem:[\mathbf{P}]. The condition
+stem:[\boldsymbol{\pi}_i\simeq\mathbf{q}_i] means that the two 4-vectors are parallel. Parallelism of two 4-vectors is
+three independent equations (not four, because the scale is free):
+
+[stem]
+++++
+\pi_{i,4}\,q_{ij}-\pi_{i,j}\,q_{i4}=0,\qquad j=1,2,3 .
+++++
+
+Each is linear in the entries of stem:[\mathbf{P}], because stem:[q_{ij}] is. With the unknowns ordered by columns,
+stem:[\mathbf{p}=(P_{11},P_{21},P_{31},P_{12},\dots,P_{34})], the three rows of stem:[\mathbf{A}_i] have the layout
+stem:[(-\pi_{i,4}\mathbf{l}_i^{\mathsf T},\ \mathbf{0},\ \mathbf{0},\ \pi_{i,j}\mathbf{l}_i^{\mathsf T})] with the first
+block placed at the columns of stem:[\mathbf{P}] number stem:[j] and the last one at the fourth column. As in the point
+case, stem:[\mathbf{p}] is the right singular vector of the smallest singular value of the stacked matrix.
+
+*Minimal sample.* There are stem:[3] equations per pair and stem:[11] unknowns, so stem:[\lceil11/3\rceil=4] pairs
+(`MIN_NUMBER_OF_LINE_PLANE_CORRESPONDENCES = 4`). As for points, `MIN_NUMBER_OF_EQUATIONS = 11` and, without LMSE, the loop
+stops after 11 rows (three full pairs plus two rows of the fourth). Every row is normalized to unit norm and each line and
+plane is normalized (in place) beforehand. A nullity greater than one throws `PinholeCameraEstimatorException`. Unlike the
+point estimator, *no dataset normalization or denormalization is applied* (only the per-row normalization), and the
+normalized result of the SVD is used directly. Verified experimentally: four exact pairs recover the camera to about
+stem:[10^{-9}] and five or more to about stem:[10^{-13}]; three pairs throw `WrongListSizesException`.
+
+[#weighted]
+== Weighted DLT (points and line/plane)
+
+`WeightedPointCorrespondencePinholeCameraEstimator` and `WeightedLinePlaneCorrespondencePinholeCameraEstimator` take
+an array of weights, one per correspondence ("the larger the value of a weight, the most significant the correspondence"
+says the Javadoc). The mathematical model such an estimator should follow is the weighted least-squares problem of
+Hartley and Zisserman (appendix A5.2, weighted normal equations A5.3, p.592),
+
+[stem]
+++++
+\min\|\mathbf{A}\mathbf{x}-\mathbf{b}\|_{\mathbf{C}}^2\ \Rightarrow\ (\mathbf{A}^{\mathsf T}\mathbf{C}\mathbf{A})\,\mathbf{x}=\mathbf{A}^{\mathsf T}\mathbf{C}\,\mathbf{b},
+++++
+
+with stem:[\mathbf{C}] diagonal (one weight per equation); for the homogeneous DLT system this means minimizing
+stem:[\mathbf{p}^{\mathsf T}\mathbf{A}^{\mathsf T}\mathbf{C}\mathbf{A}\,\mathbf{p}] over unit vectors, whose solution is
+the eigenvector of the smallest eigenvalue of stem:[\mathbf{A}^{\mathsf T}\mathbf{C}\mathbf{A}]. The code follows this
+shape (it accumulates a stem:[12\times12] matrix stem:[\sum\mathbf{A}_i^{\mathsf T}\mathbf{A}_i] and takes the smallest
+singular vector with `SingularValueDecomposer`), but *the weights have, in practice, no effect on the rows*:
+
+. *Selection.* `com.irurueta.numerical.robust.WeightSelection.selectWeights(weights, sortWeights, maxPoints)` marks the
+  correspondences to use: with `isSortWeightsEnabled()` (default `DEFAULT_SORT_WEIGHTS = true`) the `maxPoints` largest
+  weights (default `DEFAULT_MAX_POINTS = 50`, `DEFAULT_MAX_CORRESPONDENCES = 50` for lines/planes); otherwise the first
+  `maxPoints`. Correspondences with `|weight| < EPS = 1e-8` are skipped. Fewer than the minimum sample (6, or 4) selected
+  correspondences throws `PinholeCameraEstimatorException`.
+. *Rows.* Each row is first multiplied by its weight and then divided by its own norm, exactly as in the non-weighted
+  estimator. Since the norm scales linearly with the weight, the weight cancels (only its sign survives) and every
+  selected correspondence contributes a unit-norm row.
+. *Accumulation.* The normal matrix is accumulated with a running rescaling, stem:[\mathbf{S}\leftarrow\mathbf{S}+\mathbf{B}_k/\nu_{k-1}]
+  followed by stem:[\mathbf{S}\leftarrow\mathbf{S}/\|\mathbf{S}\|_F], where stem:[\mathbf{B}_k] is the contribution of the
+  stem:[k]-th selected correspondence and stem:[\nu_{k-1}] the norm before the previous normalization. Contributions are
+  therefore not equally weighted but depend on the *order* of the correspondences.
+
+Experiments with the compiled library (scratch classes, 30 and 20 noisy points): weights drawn uniformly in
+stem:[[1,100\]], weights stem:[10^6] for six points and stem:[10^{-3}] for the rest, and all-ones weights produce the
+same camera to about stem:[10^{-10}]; permuting the order of the same correspondences with equal weights moves the
+normalized stem:[P_{11}] from 84.08 to 85.04 (true value 84.06, LMSE DLT 84.05). In other words, the weights act only as a
+*selection criterion* (keep the best `maxPoints`), and the result depends on the order of the input lists. This disagrees
+with the weighted normal equations above and is reported as a separate issue (see the end of the page); the page
+describes the behavior of the code.
+
+*Complexity.* stem:[O(n)] to accumulate stem:[12\times12] matrices plus a constant-size SVD. Squaring the system
+(forming stem:[\mathbf{A}^{\mathsf T}\mathbf{A}]) squares the condition number, unlike the SVD of stem:[\mathbf{A}] used by
+the plain DLT.
+
+*Robust variants.* There are no `RANSACWeighted...` classes (the package has only the two non-robust weighted classes).
+The weighting is a deterministic way to trust some correspondences more, while the robust estimators decide
+by consensus which ones to trust (xref:estimators.adoc#non-robust-vs-robust[]); PROSAC and PROMedS accept
+`qualityScores` that bias the *sampling order* rather than the system rows.
+
+[#pnp]
+== Perspective-n-Point: EPnP and UPnP
+
+DLT solves for the whole matrix stem:[\mathbf{P}] (11 unknowns) with no assumption on its structure. Hartley and
+Zisserman call the case in which extra knowledge on the camera exists *restricted camera estimation* (&#167;7.3, p.184), with
+the common assumptions "(i) zero skew, (ii) square pixels, (iii) known principal point, (iv) known stem:[\mathbf{K}]".
+Perspective-n-Point (PnP) is the last case: stem:[\mathbf{K}] is known, only the pose
+stem:[(\mathbf{R},\mathbf{C})] (6 degrees of freedom) is unknown.
 
 image::restricted-camera-estimation.svg[Restricted camera estimation spectrum: DLT solves all 11 DOF of P, EPnP assumes K is fully known and solves only pose, UPnP assumes K is only partly known and additionally solves for focal length]
 
-* **`EPnPPointCorrespondencePinholeCameraEstimator`** requires the intrinsic parameters stem:[\mathbf{K}] to be
-  supplied in advance and solves only for pose (stem:[\mathbf{R}], stem:[\mathbf{C}]) -- *"an implementation following
-  the one proposed by Vincent Lepetit... on 'EPnP: An Accurate O(n) Solution to the PnP Problem'"*, already
-  cited on this site as xref:reference.adoc#bib-lepetit-epnp[Lepetit, Moreno-Noguer &amp; Fua].
-* **`UPnPPointCorrespondencePinholeCameraEstimator`** does not require stem:[\mathbf{K}] at all -- it additionally
-  solves for the focal length (assuming a unitary aspect ratio, zero skew, and a known/assumed principal point):
-  *"This class is an implementation following the one proposed by Adrian Penate-S&#225;nchez et al. on
-  'Exhaustive Linearization for Robust Camera Pose and Focal Length Estimation'"*
-  (`UPnPPointCorrespondencePinholeCameraEstimator.java`, which links directly to the paper PDF -- see
-  xref:reference.adoc#bib-penate-sanchez-upnp[Penate-S&#225;nchez et al.]).
-+
-For planar point configurations the reprojection error cannot distinguish a camera from its mirror image across the
-plane, so UPnP (like EPnP) then selects the solution with most points in front of the camera (also considering the
-reflected counterpart of each candidate); general configurations keep the solution with the smallest reprojection
-error.
-+
-Whether the 3D points are planar is decided from the singular values of their covariance matrix: the points are
-planar when the smallest one is smaller than the largest one divided by `getPlanarThreshold()` (default `1e13`), or
-lies within the numerical noise of the SVD (computed with a tolerance of a few `Math.ulp(1.0)`) plus the rounding of
-the coordinates. Larger thresholds make planar detection stricter; `setPlanarConfigurationAllowed(false)` always uses
-the general configuration.
+* *`EPnPPointCorrespondencePinholeCameraEstimator`* requires the intrinsic parameters (constructor argument or
+  `setIntrinsic`; without them `isReady()` is false) and solves for the pose. Its Javadoc states that it follows the
+  method of xref:reference.adoc#bib-lepetit-epnp[Lepetit, Moreno-Noguer &amp; Fua] "with some minor changes and
+  improvements".
+* *`UPnPPointCorrespondencePinholeCameraEstimator`* does not need the focal length (it estimates a single focal length
+  with unit aspect ratio). Its Javadoc states that it follows xref:reference.adoc#bib-penate-sanchez-upnp[Penate-Sanchez
+  et al.]. Skewness and principal point are *inputs* (setters, defaults `0.0`), not estimated.
 
-Both are still wrapped by the standard five robust algorithms
-(`{RANSAC|LMedS|MSAC|PROSAC|PROMedS}EPnPPointCorrespondencePinholeCameraRobustEstimator` and the `UPnP`
-equivalents), and both inherit the same `MIN_NUMBER_OF_POINT_CORRESPONDENCES = 6` minimal sample as DLT --
-even though EPnP's own formulation is usually stated as needing as few as 4 general (non-coplanar) points. This
-library standardizes all point-correspondence camera algorithms on the same minimal-sample size for
-consistency, rather than exploiting EPnP/UPnP's theoretically smaller minimum.
+The two papers were not consulted in detail while writing this page. The derivation below is original to this page: it
+is obtained from the projection equation and checked against the code; where the code differs from what a reader of
+the papers might expect it says so.
 
-[source,java]
-----
-var estimator = new RANSACEPnPPointCorrespondencePinholeCameraRobustEstimator(intrinsic, points3D, points2D);
-estimator.setThreshold(2.0); // reprojection error, in pixels
-PinholeCamera camera = estimator.estimate();
-----
+image::epnp-control-points.svg[EPnP: every 3D point is a fixed barycentric combination of 4 control points; the same weights hold in the camera frame, where the 12 unknown coordinates of the control points are the null space of a linear system]
 
-[#weighted]
-== Weighted estimation: a different, non-robust way to favor good correspondences
+[#pnp-derivation]
+=== Derivation (shared by EPnP and UPnP)
 
-`WeightedPointCorrespondencePinholeCameraEstimator` and `WeightedLinePlaneCorrespondencePinholeCameraEstimator`
-solve the same DLT-style linear system as above, but scale each correspondence's rows by an externally supplied
-per-sample `double[] weights` (larger weight, more influence on the fit) before the SVD solve, and use a
-`com.irurueta.numerical.robust.WeightSelection` helper to pick and sort only the top-N weighted correspondences
-rather than using all of them (`WeightedPointCorrespondencePinholeCameraEstimator.java:25,38-64`).
-
-This is precisely HZ's **weighted least-squares** normal-equation problem (Appendix A5.2.1, p.591): instead of
-minimizing the plain algebraic error stem:[\lVert \mathbf{A}\mathbf{p} \rVert] equally over every row, weighting minimizes
-it in a norm defined by a positive-definite matrix stem:[\mathbf{C}] (in the simplest, and this library's, case a
-diagonal matrix of per-correspondence weights):
+*Step 1: control points.* Let stem:[\bar{\mathbf{p}}] be the centroid of the 3D points and
+stem:[\mathbf{v}_1,\mathbf{v}_2,\mathbf{v}_3] the principal axes (right singular vectors of the covariance matrix,
+`computeWorldControlPointsAndPointConfiguration`). The control points are
 
 [stem]
 ++++
-\lVert \mathbf{A}\mathbf{p} - \mathbf{b} \rVert_C^2 = (\mathbf{A}\mathbf{p}-\mathbf{b})^{\mathsf T}\mathbf{C}(\mathbf{A}\mathbf{p}-\mathbf{b}), \qquad (\mathbf{A}^{\mathsf T}\mathbf{C}\mathbf{A})\,\mathbf{p} = \mathbf{A}^{\mathsf T}\mathbf{C}\mathbf{b}
+\mathbf{c}_j=\bar{\mathbf{p}}+k\,\mathbf{v}_j\ (j=1,2,3),\qquad \mathbf{c}_4=\bar{\mathbf{p}},\qquad k=\sqrt{\sigma_1/n},
 ++++
 
-so a row's weight enters the problem exactly as a diagonal entry of stem:[\mathbf{C}], scaling that row's
-contribution to the normal equations before they are solved -- concretely, in this library, by directly
-multiplying each correspondence's two design-matrix rows by (a monotonic function of) its weight before the SVD
-step, rather than forming stem:[\mathbf{A}^{\mathsf T}\mathbf{C}\mathbf{A}] explicitly. HZ's own Result A5.1 (p.591) is the special
-case stem:[\mathbf{C}=\mathbf{I}] (equal weights) reducing to the ordinary pseudo-inverse stem:[\mathbf{p}=\mathbf{A}^{+}\mathbf{b}], the same
-pseudo-inverse already cited on xref:pinhole-camera.adoc[] for `Camera.backProject(Point2D, Point3D)`.
+where stem:[\sigma_1] is the largest singular value of the covariance matrix (already divided by stem:[n]; the code divides
+by stem:[n] once more). The common scale stem:[k] only needs to give a well-conditioned tetrahedron: any non-degenerate
+choice yields the same exact barycentric coordinates and the same final camera.
 
-**Neither of these two algorithms has a robust wrapper** -- there is no `RANSACWeightedPointCorrespondence...`
-class anywhere in the package (verified: `ls src/main/java/com/irurueta/geometry/estimators/ | grep -i weighted`
-returns only the two non-robust classes above). This is intentional, not an oversight: weighting is a
-*deterministic* way to favor correspondences you already trust more (e.g. from a better feature-matching
-score), whereas RANSAC/LMedS/MSAC/PROSAC/PROMedS solve the *different* problem of not knowing in advance which
-correspondences to trust at all (xref:estimators.adoc#non-robust-vs-robust[]). The two ideas are not combined
-in this library; PROSAC/PROMedS's `qualityScores` mechanism (below) is the closest thing to "weighting" that
-does have a robust wrapper, and it biases *sampling order*, not the linear system's row scaling.
+*Step 2: barycentric coordinates.* Every point is written as an affine combination of the control points,
+
+[stem]
+++++
+\mathbf{p}_i=\sum_{j=1}^{4}\alpha_{ij}\,\mathbf{c}_j,\qquad\sum_{j}\alpha_{ij}=1 .
+++++
+
+Subtracting stem:[\mathbf{c}_4] gives stem:[\mathbf{p}_i-\mathbf{c}_4=\sum_{j=1}^3\alpha_{ij}(\mathbf{c}_j-\mathbf{c}_4)], a
+stem:[3\times3] linear system whose matrix has the columns stem:[\mathbf{c}_j-\mathbf{c}_4] (`computeBarycentricCoordinates`
+inverts it with `Utils.inverse`), and stem:[\alpha_{i4}=1-\alpha_{i1}-\alpha_{i2}-\alpha_{i3}]. The matrix is
+invertible when the control points are not coplanar.
+
+*Step 3: invariance.* Camera coordinates are a rigid motion plus (here also) a scale of world coordinates; affine
+combinations are preserved by affine maps, so the same weights hold for the control points expressed in camera
+coordinates stem:[\mathbf{c}^{c}_j]: stem:[\mathbf{p}^{c}_i=\sum_j\alpha_{ij}\mathbf{c}^{c}_j]. The unknowns of the
+problem are the 12 numbers stem:[\mathbf{x}=(\mathbf{c}^{c}_1;\dots;\mathbf{c}^{c}_4)].
+
+*Step 4: projection equations.* With stem:[\mathbf{K}] the intrinsic matrix (entries stem:[f_x,s,c_x,f_y,c_y]) the point
+stem:[\mathbf{p}^c=(X,Y,Z)^{\mathsf T}] projects to
+stem:[u=(f_xX+sY+c_xZ)/Z] and stem:[v=(f_yY+c_yZ)/Z]. Clearing the denominator,
+
+[stem]
+++++
+f_xX+sY+(c_x-u)Z=0,\qquad f_yY+(c_y-v)Z=0 .
+++++
+
+Substituting stem:[X,Y,Z] by the barycentric combination of the unknown control points gives two linear equations in
+stem:[\mathbf{x}] for every observed point stem:[(u_i,v_i)]:
+
+[stem]
+++++
+\sum_{j=1}^4\alpha_{ij}\bigl(f_x x_j+s\,y_j+(c_x-u_i)z_j\bigr)=0,\qquad
+\sum_{j=1}^4\alpha_{ij}\bigl(f_y y_j+(c_y-v_i)z_j\bigr)=0,
+++++
+
+that is, a stem:[2n\times12] system stem:[\mathbf{M}\mathbf{x}=\mathbf{0}] (EPnP's `buildM`; rows are normalized to unit
+norm and the `u`, `v` are the inhomogeneous coordinates of the image points, so points at infinity cannot be used).
+
+*Step 5: null space.* In the noise-free case stem:[\mathbf{x}] lies in the null space of stem:[\mathbf{M}], but the
+numerical null space can be several dimensional (it has dimension 1 for a well-posed problem, but noise and the limited
+information of few points enlarge the effective null space). `solveNullspace` computes the SVD of stem:[\mathbf{M}] and
+keeps the last 4 right singular vectors (12 columns in the general case), listed from the smallest singular value:
+
+[stem]
+++++
+\mathbf{x}=\beta_1\mathbf{w}_1+\beta_2\mathbf{w}_2+\beta_3\mathbf{w}_3\ (+\dots),
+++++
+
+and the unknown coefficients stem:[\beta_k] are fixed by the only metric information available: the distances between
+the control points must be preserved, stem:[\|\mathbf{c}^{c}_a-\mathbf{c}^{c}_b\|^2=\|\mathbf{c}_a-\mathbf{c}_b\|^2] for
+the 6 pairs of control points (the code's `rhos`).
+
+*Step 6: the linearization.* Expanding the distance constraint in terms of stem:[\beta_k] produces quadratic terms.
+The code treats the products as independent unknowns and solves the resulting linear system with `Utils.solve` (6
+equations):
+
+* stem:[N=1] (one vector): a single scale stem:[\beta]. The code does not solve the 6 equations for it: it hands the
+  vector to a `MetricTransformation3DEstimator` that finds the rigid motion *and* the scale between the world and camera
+  control points (`worldToCameraTransformationMetric`). Because the sign of an SVD vector is arbitrary, both
+  stem:[\mathbf{w}_1] and stem:[-\mathbf{w}_1] are tried (`generalSolution1`).
+* stem:[N=2] (if `isNullspaceDimension2Allowed()`, default true): unknowns
+  stem:[(\beta_1^2,\beta_1\beta_2,\beta_2^2)], 6 equations, 3 unknowns, solved in the least-squares sense; the square roots
+  give stem:[\beta_1,\beta_2] up to sign, and all 4 sign combinations are tried (`generalSolution2`).
+* stem:[N=3] (if `isNullspaceDimension3Allowed()`, default true, and only for non-planar configurations): unknowns the 6
+  products stem:[\beta_a\beta_b], 6 equations, solved exactly; the 8 sign combinations are tried (`generalSolution3`).
+
+The coordinates are then converted into a camera: the estimator fits the rigid motion with scale
+stem:[(\mathbf{R},\mathbf{t},s)] between control points in the world and camera frames and builds the camera with the
+given intrinsics, center stem:[\mathbf{C}=-\tfrac1s\mathbf{R}^{\mathsf T}\mathbf{t}] and rotation stem:[\mathbf{R}].
+
+*Step 7: selection.* Each candidate is scored by the sum (not the sum of squares) of the reprojection distances
+stem:[\sum_i\|\pi(\mathbf{P}\mathbf{X}_i)-\mathbf{x}_i\|] (`reprojectionError`), and the smallest wins
+(`pickBestSolution`). *There is no Gauss-Newton refinement stage in this implementation*: the returned camera is the best
+linearized candidate, optionally refined by the refiners below when suggestions are enabled. The original method's
+iterative refinement is therefore not part of this class; this is a design difference, not a bug.
+
+[#pnp-planar]
+=== Planar scenes and the mirror ambiguity
+
+If all 3D points lie on a plane, the covariance has a (numerically) zero smallest singular value, the control points
+become coplanar and the barycentric system above is singular. `AbstractPnPPinholeCameraEstimator` detects this
+(`isPlanar()`): the configuration is planar when `planarConfigurationAllowed` is true (default) and the smallest singular
+value stem:[s_3] of the covariance satisfies
+
+[stem]
+++++
+s_3\le\max\Bigl(\frac{s_1}{\theta},\ \text{noise floor}\Bigr),\qquad \theta=\texttt{getPlanarThreshold()}\ (\text{default }10^{13}),
+++++
+
+where the noise floor is stem:[10\,\varepsilon\,s_1+100\,(u\,m)^2], with stem:[\varepsilon=4\,u] the tolerance of the SVD, stem:[u=\texttt{Math.ulp(1.0)}] and stem:[m] the largest absolute coordinate (the constants are justified in the Javadoc of the class). In the planar case there are only 3 control points
+(2 axes plus the centroid), stem:[\mathbf{M}] is stem:[2n\times9], and the null space is 3 dimensional: the candidates
+are stem:[N=1] (both signs) and stem:[N=2] (4 sign combinations), never stem:[N=3]. For UPnP only stem:[N=1] exists in the
+planar case.
+
+image::pnp-planar-ambiguity.svg[A planar scene seen edge-on: the true camera in front of the plane and its mirror image behind it give the same projections of the plane points, so the reprojection error cannot tell them apart]
+
+The reprojection error of a planar scene is invariant under the reflection stem:[\mathbf{R}_\pi] across the plane (it fixes
+every point of the plane), so stem:[\mathbf{P}] and stem:[-\mathbf{P}\mathbf{R}_\pi] have the same error. The code
+(`pickBestPlanarSolution`) therefore evaluates cheirality: for each candidate, if a majority of points is not in front of the
+camera it substitutes its reflected counterpart `-P * R` (a `PinholeCamera` that is re-decomposed) when that puts a majority of
+points in front; among candidates it prefers those with a majority of points in front, and ties are broken by smallest
+reprojection error. `setPlanarConfigurationAllowed(false)` forces the general configuration. Planar configurations are
+still a weak spot in precision: see the observation on focal length below.
+
+[#upnp-focal]
+=== UPnP: the unknown focal length
+
+In UPnP stem:[f_x=f_y=f] is unknown. With stem:[\tilde z=Z/f] and stem:[(c_x,c_y,s)] known, the equations of Step 4
+divided by stem:[f] become
+
+[stem]
+++++
+\sum_{j}\alpha_{ij}\bigl(x_j+s\,y_j+(c_x-u_i)\tilde z_j\bigr)=0,\qquad
+\sum_{j}\alpha_{ij}\bigl(y_j+(c_y-v_i)\tilde z_j\bigr)=0 ,
+++++
+
+which is again a linear homogeneous system in stem:[\tilde{\mathbf{x}}=(x_j,y_j,\tilde z_j)_j] without any unknown
+(`buildM` of UPnP). The null-space vectors carry coordinates stem:[(x,y,z/f)] and the distance constraint becomes
+
+[stem]
+++++
+\beta^2\bigl(\Delta x^2+\Delta y^2\bigr)+\beta^2f^2\,\Delta\tilde z^2=\|\Delta\mathbf{c}\|^2 ,
+++++
+
+linear in the two unknowns stem:[\alpha_1=\beta^2] and stem:[\alpha_2=\beta^2f^2] (case stem:[N=1], 6 equations in the
+least-squares sense), from which stem:[f=\sqrt{\lvert\alpha_2/\alpha_1\rvert}]. For stem:[N=2] the six products
+stem:[(\beta_1^2,\beta_1\beta_2,\beta_2^2,\beta_1^2f^2,\beta_1\beta_2f^2,\beta_2^2f^2)] are solved from 6 equations and four
+combinations of three of them are tried (`generalSolution2`; not for planar scenes). The *skewness
+caveat*: in the first row the code multiplies stem:[y_j] by `skewness` as written above; dividing the exact equation by
+stem:[f] would require stem:[s/f]. For the default zero skewness this is irrelevant, for a non-zero value the equation is
+only exact if `skewness` is the skew already divided by the focal length (to be checked and filed as an issue).
+
+The result is a camera with intrinsics stem:[(f,f,c_x,c_y,s)]. Observation (scratch experiment, 20 noisy trials,
+0.3 pixels of noise, true stem:[f=800]): for non-planar points the estimated focal length ranged from 765 to 832
+(median 802); for a planar scene from 173 to 1300 (median 815). Estimating the focal length from a single planar view is
+poorly conditioned, as one would expect from the geometry; prefer EPnP with known intrinsics for planar targets.
+
+=== Complexity and degeneracies
+
+Both algorithms are linear in stem:[n]: building stem:[\mathbf{M}] and its SVD cost stem:[O(n\cdot12^2)], the distance
+constraints use a constant number of control points. Fewer than 6 correspondences or missing intrinsics (EPnP) make
+`isReady()` false; a numerical failure in every candidate raises `PinholeCameraEstimatorException`.
+
+EPnP with known intrinsics (`K`) and UPnP with unknown focal length on the same non-planar scene:
+
+[source,java]
+----
+// EPnP: intrinsic parameters are known, only the pose is estimated
+final var epnp = new EPnPPointCorrespondencePinholeCameraEstimator(K, points3D, points2D);
+final var epnpCamera = epnp.estimate();
+System.out.println("planar configuration detected: " + epnp.isPlanar()); // false here
+
+// UPnP: the focal length is estimated too; skewness and principal point are inputs
+final var upnp = new UPnPPointCorrespondencePinholeCameraEstimator(points3D, points2D);
+upnp.setHorizontalPrincipalPoint(320.0);
+upnp.setVerticalPrincipalPoint(240.0);
+final var upnpCamera = upnp.estimate();
+upnpCamera.decompose();
+System.out.println("estimated focal length: " + upnpCamera.getIntrinsicParameters().getHorizontalFocalLength());
+----
 
 [#robust-camera]
-== Robust camera estimation: RANSAC, independently re-derived
+== Robust camera estimation
 
-Section xref:attachment$irurueta-phd-thesis.pdf#page=87[&#167;2.5.2 "Robust camera estimation using RANSAC"] of
-Alberto Irurueta's PhD thesis (printed pp.75-77)
-works out the RANSAC iteration-count formula from first principles, independently of -- but arriving at the
-same result as -- xref:estimators.adoc#ransac[HZ's eq. 4.18]. Using stem:[p_i] for the probability a single
-correspondence is an inlier and stem:[s=6] for the minimal sample size, the probability that *all* points
-in one random sample are inliers is stem:[p_i^{s}], so the probability of finding at least one outlier-free
-sample within stem:[M] trials is stem:[1-(1-p_i^{s})^M]; setting this to a desired confidence
-stem:[c] and solving for stem:[M] gives (PHD
-xref:attachment$irurueta-phd-thesis.pdf#page=87[eq. 2.130-2.132]):
+All four robust families (`DLTPointCorrespondence...`, `DLTLinePlaneCorrespondence...`, `EPnPPointCorrespondence...`,
+`UPnPPointCorrespondence...`, each with the `RANSAC`, `LMedS`, `MSAC`, `PROSAC` and `PROMedS` prefixes, 20 classes) wrap the
+non-robust estimator inside the algorithms of `irurueta-numerical` described in xref:estimators.adoc[]: each
+iteration draws a minimal sample (6 points, or 4 line/plane pairs), runs the non-robust estimator with
+`setLMSESolutionAllowed(false)` (and `setPointCorrespondencesNormalized(isNormalizeSubsetPointCorrespondences())`, default
+true, for the DLT) and scores the candidate over all correspondences.
 
-[stem]
-++++
-M \geq \frac{\log(1-c)}{\log\bigl(1-p_i^{s}\bigr)}
-++++
-
-which is exactly xref:estimators.adoc#ransac[eq. 4.18] with stem:[p_i = 1-\epsilon] and
-stem:[N \leftrightarrow M] -- the same formula, derived independently by the same author who wrote this
-library's `RANSACDLTPointCorrespondencePinholeCameraRobustEstimator`. The thesis also notes explicitly (its own
-words) that *"although the DLT algorithm can be used with as many s points as we want (with a minimum of
-s=6)... in order to obtain the smallest possible number of iterations M... we will always choose the smallest
-possible value for s"* -- the same minimal-sample principle that motivates every hierarchy on this site.
-
-Every concrete `{RANSAC|LMedS|MSAC|PROSAC|PROMedS}DLTPointCorrespondencePinholeCameraRobustEstimator` scores a
-candidate camera by reprojecting each 3D point through it and measuring pixel distance to the observed 2D
-point -- a true geometric residual, exactly like the transformation estimators in
-xref:transformation-estimators.adoc[] and unlike the algebraic residuals in
-xref:conic-quadric-estimators.adoc[]:
-
-[source,java]
-----
-// RANSACDLTPointCorrespondencePinholeCameraRobustEstimator.java:333-343 (abridged)
-public double computeResidual(final PinholeCamera currentEstimation, final int i) {
-    currentEstimation.project(points3D.get(i), testPoint); // project 3D point through candidate camera
-    return testPoint.distanceTo(points2D.get(i));           // reprojection error, in pixel units
-}
-----
-
-The PhD thesis additionally folds in cheirality (xref:pinhole-camera.adoc[]) directly into the inlier test --
-its own xref:attachment$irurueta-phd-thesis.pdf#page=88[Algorithm 2.1] classifies a correspondence as an inlier
-only if its reprojection error is below threshold
-*and* the world point is in front of the camera. The library's `computeResidual` above does not itself check
-cheirality (it is a pure distance), but `PinholeCamera.getCheirality`/`getDepth` are available separately for a
-caller who wants that same combined test (xref:pinhole-camera.adoc[]).
-
-[#gold-standard]
-=== Algebraic error in the fit, geometric error in the score
-
-There is a subtlety worth making explicit, because it explains why `computeResidual` above and the DLT solve
-that produced the candidate are not minimizing the same quantity. HZ's DLT (both the 2D homography version and
-this chapter's camera version) minimizes the **algebraic** error stem:[\lVert \mathbf{A}\mathbf{p} \rVert] subject to
-stem:[\lVert \mathbf{p} \rVert=1]; the residual every robust wrapper on this page scores candidates with is the
-true **geometric** (reprojection) error stem:[d(\mathbf{x}_i, \mathbf{P}\mathbf{X}_i)]. HZ calls the procedure that minimizes
-geometric error directly, rather than as an afterthought, the **Gold Standard algorithm** (&#167;7.2, Algorithm
-7.1, p.181): use the DLT solution purely as a starting point, then run Levenberg-Marquardt on
+The thesis (&#167;2.5.2, printed pp.74-77) derives the RANSAC iteration count from first principles. With stem:[p_i] the
+probability that a correspondence is an inlier and stem:[s] the sample size (6), a sample is outlier free with probability
+stem:[p_i^s], so the probability that at least one of stem:[M] samples is outlier free is stem:[c=1-(1-p_i^s)^M] (eq. 2.130),
+and the number of iterations to reach confidence stem:[c] is
 
 [stem]
 ++++
-\mathbf{\hat P} = \operatorname*{arg\,min}_{\mathbf{P}} \sum_i d(\mathbf{x}_i,\,\mathbf{P}\mathbf{X}_i)^2
+M\ge\frac{\log(1-c)}{\log\bigl(1-p_i^{s}\bigr)}
 ++++
 
-HZ's own worked example (Table 7.1, p.182, calibrating against a 197-point checkerboard target) found the
-difference between the linear DLT result and the fully iterated Gold Standard result to be "insignificant" --
-about a thousandth of a pixel of residual -- for well-conditioned data with many correspondences, which is
-exactly why this library is content to let the cheap DLT/EPnP/UPnP solve generate *candidates* inside the
-RANSAC loop (where it must run many times, fast) and reserve full geometric optimization for
-`com.irurueta.geometry.refiners.PointCorrespondencePinholeCameraRefiner` (and its
-`LinePlaneCorrespondencePinholeCameraRefiner`/`Decomposed*`/`NonDecomposed*` siblings), invoked once via
-`attemptRefine` on only the winning consensus set
-(xref:transformation-estimators.adoc#gold-standard[the identical two-stage pattern already described for 2D/3D
-transformations]). Scoring candidates by geometric reprojection error, as `computeResidual` already does, means
-RANSAC selects the same consensus set a fully-refined Gold Standard fit would also select -- only the *final*
-polish of the winning camera itself is deferred to the optional refinement step.
+(eq. 2.132), the formula of xref:estimators.adoc#ransac[the RANSAC section]. The thesis notes that although the DLT accepts
+more than 6 points per sample, the smallest sample minimizes stem:[M]. Its Algorithm 2.1 marks a correspondence as an
+inlier only if the reprojection error is below the threshold *and* the point is in front of the camera.
 
-`PROSACDLTPointCorrespondencePinholeCameraRobustEstimator`/`PROMedSDLTPointCorrespondencePinholeCameraRobustEstimator`
-(and the EPnP/UPnP/line-plane equivalents) take an extra `double[] qualityScores` constructor argument, one
-entry per correspondence -- identical to every other PROSAC/PROMedS class in this package
-(xref:estimators.adoc#shared-architecture[]):
+*Residuals as implemented.*
+
+[cols="1,3",options="header"]
+|===
+|Family |Residual of the correspondence stem:[i] for a candidate stem:[\mathbf{P}]
+
+|DLT, EPnP, UPnP (points)
+|`currentEstimation.project(point3D, testPoint)` and `testPoint.distanceTo(point2D)`: the Euclidean *reprojection error in pixels*. Default threshold `DEFAULT_THRESHOLD = 1.0` (LMedS: `DEFAULT_STOP_THRESHOLD = 1.0`). The code does not check cheirality (the thesis' Algorithm 2.1 does); `PinholeCamera.isPointInFrontOfCamera` is available to the caller.
+
+|DLT line/plane
+|`singleBackprojectionResidual`: back-project the line to a plane, normalize both planes and take stem:[1-\lvert\hat{\boldsymbol{\pi}}_{\text{obs}}\cdot\hat{\boldsymbol{\pi}}_{\text{bp}}\rvert]. The residual is 0 for identical planes (the sign is ignored) and 1 for orthogonal ones. `DEFAULT_THRESHOLD = 1e-6`.
+|===
+
+The residual is a *geometric* error (reprojection distance), while the candidates produced by DLT/EPnP/UPnP minimize an
+algebraic or control-point-based error. Hartley and Zisserman call the procedure that minimizes the geometric error itself
+the Gold Standard algorithm (&#167;7.2, Algorithm 7.1, p.181): take the linear solution, minimize
+stem:[\sum_id(\mathbf{x}_i,\mathbf{P}\mathbf{X}_i)^2] with Levenberg-Marquardt and denormalize. For well-conditioned data the
+difference is small: their own calibration example (Table 7.1, p.182, 197 points) shows a residual difference of about a
+thousandth of a pixel ("insignificant"). Scoring by the geometric residual means RANSAC picks the same consensus
+set that a refined fit would pick.
+
+*Refinement in the robust estimators.* `PinholeCameraRobustEstimator` has `isResultRefined()` (default `true`),
+`isFastRefinementUsed()` (default `false`) and `isCovarianceKept()` (default `false`). After the consensus is found,
+`attemptRefine` runs a refiner on the inliers with a refinement standard deviation derived from the threshold. The thesis
+(Algorithm 2.1, &#167;2.5.2 end) refines the best camera by an LMSE solution on the inliers; *the code differs*: the default
+(`slow`) path uses the decomposed refiner described below, which -- as read in the source and confirmed by a direct call --
+returns without improvement unless at least one *suggestion* is enabled, so with default settings the camera returned is the
+unrefined best candidate. The `fast` path (`NonDecomposed...Refiner`) is used for line/plane estimators when
+`isFastRefinementUsed()` is true, and for point estimators only when additionally a suggestion is enabled.
+
+Robust EPnP with RANSAC:
 
 [source,java]
 ----
-// PROSACDLTPointCorrespondencePinholeCameraRobustEstimator.java:165
-public PROSACDLTPointCorrespondencePinholeCameraRobustEstimator(final double[] qualityScores) { ... }
+final var estimator = new RANSACEPnPPointCorrespondencePinholeCameraRobustEstimator(K, points3D, points2D);
+estimator.setThreshold(2.0);                     // reprojection error in pixels
+estimator.setComputeAndKeepInliersEnabled(true);
+final var estimated = estimator.estimate();
+System.out.println("inliers: " + estimator.getInliersData().getNumInliers() + " of " + points3D.size());
 ----
 
-20 concrete robust classes total (5 algorithms &#215; {DLT-point, DLT-line/plane, EPnP, UPnP}) -- the Weighted
-pair has no robust counterpart, as explained above.
+PROSAC and PROMedS additionally take `double[] qualityScores`, one per correspondence, as in every other robust
+family (xref:estimators.adoc#shared-architecture[]).
+
+[#refiners]
+== Camera refiners
+
+The classes of `com.irurueta.geometry.refiners` refine a camera given an initial estimation, the inlier set and the
+residuals of a robust estimation (the same objects `InliersData` provides):
+
+[cols="1,2",options="header"]
+|===
+|Class |Role
+
+|`PinholeCameraRefiner<S1,S2>`
+|abstract base: parametrization, suggestion residual
+
+|`PointCorrespondencePinholeCameraRefiner`, `LinePlaneCorrespondencePinholeCameraRefiner`
+|cost function for points (reprojection error) or planes/lines (back-projection residual)
+
+|`DecomposedPointCorrespondencePinholeCameraRefiner`, `DecomposedLinePlaneCorrespondencePinholeCameraRefiner`
+|Powell minimization over the decomposed parameters (via `DecomposedPinholeCameraRefinerHelper`)
+
+|`NonDecomposedPointCorrespondencePinholeCameraRefiner`, `NonDecomposedLinePlaneCorrespondencePinholeCameraRefiner`
+|Levenberg-Marquardt over the same parameters
+|===
+
+*Parametrization.* Both families optimize the same 12 parameters of the *decomposed* camera: skewness, horizontal and
+vertical focal length, horizontal and vertical principal point, the four components of the rotation quaternion and the
+three coordinates of the camera center. The quaternion is renormalized every time parameters are converted to a camera
+(`parametersToCamera`), so its norm is a redundant direction of the parameter space (4 numbers for 3 degrees of
+freedom). The names "decomposed" and "non-decomposed" refer to the optimizer, not to the parametrization.
+
+*Cost.* For point correspondences the cost is
+
+[stem]
+++++
+J(\boldsymbol{\theta})=\sum_{i\in\text{inliers}}d\bigl(\mathbf{x}_i,\mathbf{P}(\boldsymbol{\theta})\mathbf{X}_i\bigr)^2+w\,S(\boldsymbol{\theta}),
+++++
+
+the Gold Standard error of Hartley and Zisserman (Algorithm 7.1) plus a soft-constraint term stem:[S]; for line/plane
+correspondences the squared residual is stem:[(1-\lvert\hat{\boldsymbol{\pi}}\cdot\hat{\boldsymbol{\pi}}_{bp}\rvert)^2] as above.
+
+*Suggestions as soft constraints.* Every `setSuggest...Enabled(true)` adds to stem:[S] one squared deviation from a
+"suggested" value (`suggestionResidual`):
+
+[cols="1,2",options="header"]
+|===
+|Suggestion |Term added to stem:[S]
+
+|skewness |stem:[(s-s_0)^2]
+|horizontal / vertical focal length |stem:[(f_x-f_{x,0})^2] / stem:[(f_y-f_{y,0})^2]
+|aspect ratio |stem:[(f_y/f_x-r_0)^2] (default stem:[r_0=1])
+|principal point |squared Euclidean distance to the suggested point
+|rotation |sum of squared differences of the components of the two normalized quaternions (so stem:[\mathbf{q}] and stem:[-\mathbf{q}], which are the same rotation, are not identified)
+|center |squared Euclidean distance to the suggested center
+|===
+
+*Decomposed refiner (Powell).* `DecomposedPinholeCameraRefinerHelper.refinePowell` minimizes stem:[J] with
+`PowellMultiOptimizer` (a derivative-free method), repeating the minimization while it improves and increasing the weight
+stem:[w] on each pass: stem:[w] starts at `minSuggestionWeight` (0.1), grows by `suggestionWeightStep` (0.475) and stops at
+`maxSuggestionWeight` (2.0), i.e. the passes use stem:[w=0.1,\,0.575,\,1.05,\,1.525]. Pulling gradually
+toward the suggested values lets the camera stay near the data minimum if the suggestion is far from it. Robust estimators
+set the minimum and the maximum weight to the same value (the maximum of the non-robust estimator, 2.0), so they run a
+single pass with stem:[w=2]. *If no suggestion is
+enabled the refiner does not run Powell and returns `false`*; Levenberg-Marquardt (`LevenbergMarquardtMultiDimensionFitter`) is
+used here only to compute the covariance when `isCovarianceKept()` (`fitter.getCovar()`).
+
+*Non-decomposed refiner (Levenberg-Marquardt).* It fits the 12 parameters with `LevenbergMarquardtMultiDimensionFitter`
+(Nocedal-Wright ch. 10 / Numerical Recipes &#167;15.5 style least squares; see
+xref:reference.adoc#bib-nocedal-wright[Nocedal &amp; Wright] and xref:reference.adoc#bib-numerical-recipes[Numerical
+Recipes]), with the gradient estimated numerically by `GradientEstimator` and a suggestion weight of
+`DEFAULT_SUGGESTION_ERROR_WEIGHT = 2.0`. It accepts the result only if the total cost stem:[J] decreased. Observation: the
+fitted data vector is stem:[y_i=r_i^2+S_0] (the squared initial residuals) while the model evaluated for each sample is the
+non-squared distance stem:[d_i(\boldsymbol\theta)] plus the suggestion term, which is not the same problem as minimizing
+stem:[\sum d_i^2]. In 20 synthetic scenes (40 correspondences, 1 pixel of noise, RANSAC DLT initial camera) this refiner
+increased the sum of squared reprojection errors on the inliers in all 20 cases (by a factor of about 3 to 8) and
+returned `false`, which makes the robust estimators silently keep the unrefined camera; on other data it throws
+`RefinerException` (observed: `SingularMatrixException` from the fitter). The unit tests of the class tolerate both outcomes.
+This is reported at the end of the page as a candidate issue.
+
+Refining a camera with a suggestion (the Powell-based refiner recomputes the cost from the points; `residuals` is only needed for the covariance):
+
+[source,java]
+----
+final var inliers = new BitSet(points3D.size());
+inliers.set(0, points3D.size());                 // all correspondences are inliers
+final var residuals = new double[points3D.size()];
+final var refiner = new DecomposedPointCorrespondencePinholeCameraRefiner(initialCamera, false, inliers,
+        residuals, points3D.size(), points3D, points2D, 1.0);
+// without at least one suggestion this refiner leaves the camera untouched
+refiner.setSuggestSkewnessValueEnabled(true);
+refiner.setSuggestedSkewnessValue(0.0);
+final var refined = new PinholeCamera();
+final var improved = refiner.refine(refined);
+System.out.println("improved: " + improved);
+----
 
 == References
 
 Full citations are in the xref:reference.adoc#bibliography[bibliography]. In detail:
 
-* Alberto Irurueta's PhD thesis, xref:reference.adoc#bib-phd-report[Irurueta's PhD thesis],
-  xref:attachment$irurueta-phd-thesis.pdf#page=80[&#167;2.5.1 "The DLT algorithm for camera
-  estimation" (printed pp.68-71)] and xref:attachment$irurueta-phd-thesis.pdf#page=83[&#167;2.5.1.1 "LMSE
-  solution" (pp.71-72)] -- the exact DLT-for-cameras
-  construction `DLTPointCorrespondencePinholeCameraEstimator` implements;
-  xref:attachment$irurueta-phd-thesis.pdf#page=87[&#167;2.5.2 "Robust camera estimation
-  using RANSAC" (pp.75-77, eq. 2.125-2.132, its own "Algorithm 2.1")] -- an independently-derived RANSAC
-  iteration-count formula matching xref:reference.adoc#bib-hartley-zisserman[HZ]'s eq. 4.18, used above.
-* xref:reference.adoc#bib-hartley-zisserman[Hartley & Zisserman], chapter 7 "Computation of the Camera Matrix P"
-  in full: &#167;7.1 "Basic equations" (pp.178-180, eq. 7.1-7.3, the exact 2&#215;12 design-matrix row layout and
-  the "5&#189; points"/11-equations minimal count, and the line-correspondence extension via back-projection);
-  &#167;7.2 "Geometric error" and Algorithm 7.1 "The Gold Standard algorithm" (pp.180-182, Table 7.1); &#167;7.3
-  "Restricted camera estimation" (pp.184-186, the assumptions -- zero skew, square pixels, known principal
-  point, known K -- that motivate EPnP/UPnP); Appendix A5.1-A5.2 "The pseudo-inverse" and A5.2.1 "Linear
-  least-squares using normal equations" (pp.589-591, the weighted normal equations behind this page's Weighted
-  section); Appendix A5.3-A5.4 (pp.592-593, the smallest-singular-vector proof, reused from
-  xref:transformation-estimators.adoc#projective[the transformation-estimators page]).
-* xref:reference.adoc#bib-lepetit-epnp[Lepetit, Moreno-Noguer &amp; Fua] -- already cited on xref:pinhole-camera.adoc[]; reused here for EPnP's
-  robust-estimator family.
-* xref:reference.adoc#bib-penate-sanchez-upnp[Penate-S&#225;nchez et al.] -- verified directly against
-  `UPnPPointCorrespondencePinholeCameraEstimator.java`'s own javadoc, which links the paper's PDF.
-* xref:reference.adoc#bib-numerical-recipes[Numerical Recipes] &#167;2.6 -- reused citation for the SVD
-  null-space technique behind the DLT camera solve (already cited on xref:pinhole-camera.adoc[] and
-  xref:transformation-estimators.adoc[] for the same technique).
+* xref:reference.adoc#bib-phd-report[Irurueta's PhD thesis] (read directly):
+  xref:attachment$irurueta-phd-thesis.pdf#page=80[&#167;2.5.1 "The DLT algorithm for camera estimation" (printed pp.68-71,
+  eq. 2.97-2.107)] for the equations and the 5.5-point bound;
+  xref:attachment$irurueta-phd-thesis.pdf#page=83[&#167;2.5.1.1 "LMSE solution" (pp.71-72)];
+  &#167;2.5.1.2 (pp.72-74, point normalization, eq. 2.115-2.118);
+  xref:attachment$irurueta-phd-thesis.pdf#page=86[&#167;2.5.2 "Robust camera estimation using RANSAC"] (pp.74-77, eq. 2.125-2.132 and
+  Algorithm 2.1).
+* xref:reference.adoc#bib-hartley-zisserman[Hartley &amp; Zisserman] (read directly): chapter 7 &#167;7.1 "Basic equations"
+  (pp.178-180, eq. 7.1-7.3, minimal solution, degenerate configurations, normalization), &#167;7.2 Algorithm 7.1 and
+  Table 7.1 (pp.181-182), &#167;7.3 "Restricted camera estimation" (p.184); appendix A5.2 (pseudo-inverse and weighted normal
+  equations A5.3, p.592) and A5.3-A5.4 (smallest singular vector, algorithm A5.4, pp.592-593).
+* xref:reference.adoc#bib-lepetit-epnp[Lepetit, Moreno-Noguer &amp; Fua] and
+  xref:reference.adoc#bib-penate-sanchez-upnp[Penate-Sanchez et al.]: cited for attribution as in the class Javadoc; their
+  contents were not used for the derivation above.
+* xref:reference.adoc#bib-nocedal-wright[Nocedal &amp; Wright] and xref:reference.adoc#bib-numerical-recipes[Numerical
+  Recipes]: referenced for Levenberg-Marquardt only; not re-read for this page.
+
+[#reproduce]
+== Observations about the code (for maintainers)
+
+These were obtained while checking the page against the code (scratch programs, not part of the repository) and
+differ from what the literature, or the Javadoc, suggests; they are reported as candidates for separate issues and no
+behavior was changed here:
+
+. `WeightedPointCorrespondencePinholeCameraEstimator` and `WeightedLinePlaneCorrespondencePinholeCameraEstimator`: the
+  weights are cancelled by the row normalization and the result depends on the order of the correspondences (see
+  <<weighted>>).
+. `NonDecomposed*PinholeCameraRefiner`: the fitted data vector (squared residuals) does not match the model (non-squared
+  distance); the refiner increased the error in all trials (see <<refiners>>).
+. The decomposed refiners do nothing unless a suggestion is enabled, so the default robust estimators with
+  `isResultRefined() == true` do not refine.
+. `UPnPPointCorrespondencePinholeCameraEstimator`: skewness enters the first row without division by the focal length.
+. Dataset normalization of the point DLT uses the bounding box centre and diagonal rather than the centroid and RMS
+  distance of the literature.
+. Dependencies: no missing feature was found; `Utils.solve`, `Utils.inverse`, `SingularValueDecomposer`,
+  `LevenbergMarquardtMultiDimensionFitter` and `PowellMultiOptimizer` cover what is used. A weighted least-squares
+  routine in `irurueta-algebra` (solving stem:[\min\|\mathbf{A}\mathbf{p}\|_{\mathbf{C}}] directly) would simplify
+  fixing the weighted estimators.
 
 [#key-classes]
 == Key classes
@@ -352,17 +706,25 @@ https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/iruruet
 |https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/estimators/DLTPointCorrespondencePinholeCameraEstimator.java[Source] +
 https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/estimators/DLTPointCorrespondencePinholeCameraEstimator.html[Javadoc]
 
-|`RANSACDLTPointCorrespondencePinholeCameraRobustEstimator`
-|https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/estimators/RANSACDLTPointCorrespondencePinholeCameraRobustEstimator.java[Source] +
-https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/estimators/RANSACDLTPointCorrespondencePinholeCameraRobustEstimator.html[Javadoc]
+|`DLTLinePlaneCorrespondencePinholeCameraEstimator`
+|https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/estimators/DLTLinePlaneCorrespondencePinholeCameraEstimator.java[Source] +
+https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/estimators/DLTLinePlaneCorrespondencePinholeCameraEstimator.html[Javadoc]
 
-|`PROSACDLTPointCorrespondencePinholeCameraRobustEstimator`
-|https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/estimators/PROSACDLTPointCorrespondencePinholeCameraRobustEstimator.java[Source] +
-https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/estimators/PROSACDLTPointCorrespondencePinholeCameraRobustEstimator.html[Javadoc]
+|`EPnPPointCorrespondencePinholeCameraEstimator`
+|https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/estimators/EPnPPointCorrespondencePinholeCameraEstimator.java[Source] +
+https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/estimators/EPnPPointCorrespondencePinholeCameraEstimator.html[Javadoc]
+
+|`UPnPPointCorrespondencePinholeCameraEstimator`
+|https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/estimators/UPnPPointCorrespondencePinholeCameraEstimator.java[Source] +
+https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/estimators/UPnPPointCorrespondencePinholeCameraEstimator.html[Javadoc]
 
 |`RANSACEPnPPointCorrespondencePinholeCameraRobustEstimator`
 |https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/estimators/RANSACEPnPPointCorrespondencePinholeCameraRobustEstimator.java[Source] +
 https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/estimators/RANSACEPnPPointCorrespondencePinholeCameraRobustEstimator.html[Javadoc]
+
+|`DecomposedPointCorrespondencePinholeCameraRefiner`
+|https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/refiners/DecomposedPointCorrespondencePinholeCameraRefiner.java[Source] +
+https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/refiners/DecomposedPointCorrespondencePinholeCameraRefiner.html[Javadoc]
 |===
 
 == Related pages
@@ -371,7 +733,8 @@ https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/iruruet
   non-robust-vs-robust, the shared `com.irurueta.numerical.robust` architecture) this page specializes.
 * xref:pinhole-camera.adoc[] -- the camera model itself: the 3&#215;4 matrix, `K`/`R`/`C` decomposition,
   cheirality, back-projection.
-* xref:transformation-estimators.adoc[] -- the 2D/3D homography DLT algorithm this page's camera DLT
-  generalizes.
+* xref:transformation-estimators.adoc[] -- the 2D/3D homography DLT and refinement pages this page's camera DLT
+  generalizes (see also xref:transformation-estimators.adoc#gold-standard[the Gold Standard section]).
 * xref:point-line-plane-estimators.adoc[], xref:conic-quadric-estimators.adoc[] -- the simpler estimator
   hierarchies whose point/line/plane and conic/quadric entities a camera projects to and from.
+* xref:notation.adoc[] -- symbols and the section template used on this page.

@@ -1,6 +1,6 @@
 = Pinhole Camera
 :description: The PinholeCamera 3x4 projective matrix model: intrinsic parameters, RQ decomposition, camera center computation, cheirality, and projection/back-projection of points, lines, conics and quadrics.
-:keywords: PinholeCamera, camera model, intrinsic parameters, camera calibration, RQ decomposition, cheirality, projection, back-projection, absolute conic
+:keywords: depth, back-projection cone, PinholeCamera, camera model, intrinsic parameters, camera calibration, RQ decomposition, cheirality, projection, back-projection, absolute conic
 
 NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
 
@@ -109,6 +109,7 @@ recomputed the next time they are requested after any setter (`setInternalMatrix
 `setCameraRotation`, ...) invalidates the cache; `areIntrinsicParametersAvailable()`, `isCameraRotationAvailable()`
 and `isCameraCenterAvailable()` report whether a cached value already exists without forcing a decomposition.
 
+[#intrinsic-parameters]
 == Intrinsic parameters
 
 `PinholeCameraIntrinsicParameters` wraps a 3&#215;3 upper-triangular calibration matrix `K`:
@@ -185,22 +186,80 @@ small enough that this is both faster and better conditioned than `Utils.inverse
 Given only `P`, recovering `K` and `R` from the top-left 3&#215;3 block `Mp = K&#183;R` is exactly the problem an
 *RQ decomposition* solves: factor an arbitrary square matrix into an upper-triangular matrix times an orthogonal
 one, stem:[\mathbf{A} = \mathbf{R}\,\mathbf{Q}] (note the unfortunate name clash -- the "R" in "RQ" is unrelated to the camera's rotation
-matrix, which happens to be the "Q" here). RQ decomposition is not unique up to sign/scale, so the extra
-constraints that `K`'s diagonal be positive and `R` be a proper rotation (stem:[\det \mathbf{R}=1], not just orthogonal)
-pin down a unique answer, up to the camera matrix's own overall scale ambiguity
+matrix, which happens to be the "Q" here). The constraints that `K`'s diagonal be positive and that its bottom-right
+entry be 1 pin down a unique answer, up to the camera matrix's own overall scale
 (xref:reference.adoc#bib-phd-report[PHD] xref:attachment$irurueta-phd-thesis.pdf#page=76[&#167;2.3.6, eq.
-2.74-2.78]).
+2.74-2.78]; xref:reference.adoc#bib-hartley-zisserman[HZ] &#167;6.2.4, p.&#160;163).
 
-`com.irurueta.algebra.RQDecomposer` (in the sibling module `irurueta-algebra`) implements this with Givens
-rotations, following xref:reference.adoc#bib-hartley-zisserman[HZ]'s Algorithm A4.1: three successive rotations
-about the coordinate axes, each chosen to zero one below-diagonal entry of the matrix without disturbing the
-entries already cleared, leaving an upper-triangular `R` times a rotation `Q`
-(xref:reference.adoc#bib-hartley-zisserman[HZ] Appendix &#167;A4.1.1, p.&#160;579). This is the same family of
-factorizations as the more familiar QR decomposition via Householder reflections
-(xref:reference.adoc#bib-numerical-recipes[Numerical Recipes] &#167;2.10, pp.&#160;102-106) -- `RQDecomposer`
-internally wraps a `QRDecomposer` rather than reimplementing Givens rotations directly.
+image::rq-decomposition.svg[RQ decomposition of the left block of P: flip and QR, flip back, then fix signs and scale to obtain K and R]
 
-`PinholeCamera.computeIntrinsicsAndRotation()` uses it exactly like this:
+[#rq-existence]
+=== Existence and uniqueness
+
+*Problem.* Given an invertible stem:[\mathbf{M}\in\mathbb{R}^{3\times3}], find an upper-triangular stem:[\mathbf{K}'] and an
+orthogonal stem:[\mathbf{R}'] with stem:[\mathbf{M}=\mathbf{K}'\mathbf{R}'].
+
+*Existence.* Let stem:[\mathbf{J}] be the exchange (anti-diagonal identity) matrix, stem:[\mathbf{J}=\mathbf{J}^{\mathsf T}=\mathbf{J}^{-1}].
+Take the ordinary QR decomposition of the transposed matrix with its columns reversed,
+
+[stem]
+++++
+\mathbf{M}^{\mathsf T}\mathbf{J}=\mathbf{Q}_1\mathbf{R}_1,\qquad \mathbf{Q}_1^{\mathsf T}\mathbf{Q}_1=\mathbf{I},\quad \mathbf{R}_1\ \text{upper triangular.}
+++++
+
+Transposing and multiplying by stem:[\mathbf{J}] on the right gives
+
+[stem]
+++++
+\mathbf{M}=\mathbf{J}\mathbf{R}_1^{\mathsf T}\mathbf{Q}_1^{\mathsf T}
+=\underbrace{(\mathbf{J}\mathbf{R}_1^{\mathsf T}\mathbf{J})}_{\mathbf{K}'}\;\underbrace{(\mathbf{J}\mathbf{Q}_1^{\mathsf T})}_{\mathbf{R}'}.
+++++
+
+stem:[\mathbf{R}_1^{\mathsf T}] is lower triangular and conjugating a lower-triangular matrix with stem:[\mathbf{J}]
+(reversing both its rows and its columns) makes it upper triangular, so stem:[\mathbf{K}'] is upper triangular;
+stem:[\mathbf{R}'] is orthogonal as a product of orthogonal matrices. stem:[\blacksquare]
+
+*Uniqueness up to signs.* Let stem:[\mathbf{M}=\mathbf{K}'\mathbf{R}'=\mathbf{K}''\mathbf{R}''] be two such factorizations
+of an invertible stem:[\mathbf{M}]. Then stem:[\mathbf{K}''^{-1}\mathbf{K}'=\mathbf{R}''\mathbf{R}'^{\mathsf T}] is at the same time
+upper triangular (product of upper-triangular matrices) and orthogonal. The columns of an upper-triangular orthogonal
+matrix are orthonormal: the first column has a single non-zero entry, so it is stem:[\pm\mathbf{e}_1]; the second is
+orthogonal to it, hence has zeros in its first entry and a single non-zero entry, and so on. Therefore
+stem:[\mathbf{R}''\mathbf{R}'^{\mathsf T}=\mathbf{D}] is diagonal with entries stem:[\pm1], and
+
+[stem]
+++++
+\mathbf{K}''=\mathbf{K}'\mathbf{D},\qquad \mathbf{R}''=\mathbf{D}\mathbf{R}',\qquad \mathbf{D}=\operatorname{diag}(\pm1,\pm1,\pm1).
+++++
+
+Requiring a positive diagonal of stem:[\mathbf{K}] removes this freedom (every sign of stem:[\mathbf{D}] is determined by the
+sign of the corresponding diagonal entry of stem:[\mathbf{K}']). stem:[\blacksquare]
+
+[#rq-signs]
+=== From the factors to K and R
+
+A camera is only defined up to a non-zero scale, so the library normalizes it first
+(`normalize()` divides by the norm of the first three entries of the last row, a positive number, so the sign of
+stem:[\det\mathbf{M}] is preserved). Since stem:[\mathbf{K}'] is upper triangular, the last row of stem:[\mathbf{M}] is
+stem:[k'_{33}\,\mathbf{r}'^{\mathsf T}_3] with stem:[\mathbf{r}'_3] a unit vector, so the normalization makes
+stem:[|k'_{33}|=1]. The thesis writes the sign and scale correction as
+
+[stem]
+++++
+\mathbf{K}=\mathbf{K}'\,\mathbf{D},\qquad \mathbf{R}=\mathbf{D}^{-1}\mathbf{R}',\qquad
+\mathbf{D}=\operatorname{diag}\!\big(\operatorname{sign}(k'_{11}),\ \operatorname{sign}(k'_{22}),\ 1/k'_{33}\big)
+++++
+
+(xref:reference.adoc#bib-phd-report[PHD] xref:attachment$irurueta-phd-thesis.pdf#page=76[eq. 2.76-2.78]).
+Because stem:[\mathbf{D}\mathbf{D}^{-1}=\mathbf{I}] the product stem:[\mathbf{K}\mathbf{R}=\mathbf{K}'\mathbf{R}'=\mathbf{M}]
+is unchanged, stem:[\mathbf{K}] has a positive diagonal and stem:[k_{33}=1], exactly the form of the
+<<intrinsic-parameters,intrinsic matrix>> (focal lengths stem:[f_x, f_y>0], skew stem:[s], principal point
+stem:[(p_x,p_y)]).
+
+*Degrees of freedom.* stem:[\mathbf{K}] contributes 5 parameters, stem:[\mathbf{R}] 3 and the center stem:[\mathbf{C}] 3:
+stem:[5+3+3=11], the number of degrees of freedom of a 3&#215;4 matrix defined up to scale
+(stem:[12-1]).
+
+`PinholeCamera.computeIntrinsicsAndRotation()` follows this recipe:
 
 [source,java]
 ----
@@ -217,12 +276,36 @@ final var r = decomposer.getR();
 final var q = decomposer.getQ();
 ----
 
-The rest of the method (not reproduced in full) multiplies `r` and `q` by a suitable
-stem:[\operatorname{diag}(\pm1,\pm1,\lambda)] so that `r`'s diagonal ends up strictly positive and `q` ends up
-a proper rotation -- exactly the sign-fixing recipe of
-xref:reference.adoc#bib-phd-report[PHD] xref:attachment$irurueta-phd-thesis.pdf#page=76[eq. 2.76-2.78] -- before
-wrapping the results as
-`PinholeCameraIntrinsicParameters` and `MatrixRotation3D`.
+The rest of the method builds the diagonal matrix stem:[\mathbf{D}] above (the code divides every column by `r(2,2)`
+and flips the first two as needed, which is the same matrix because stem:[|k'_{33}|=1] after normalization) from the signs of `r(0,0)`, `r(1,1)`
+and the value `r(2,2)` (a value with magnitude below `EPS = 1e-12` is replaced by stem:[\pm1], so that a singular
+`Mp` never causes a division by zero), multiplies `r` by it on the right and `q` by its inverse on the left, and
+wraps the results as `PinholeCameraIntrinsicParameters` and `MatrixRotation3D`. Both objects are built with an
+infinite threshold, so no validity exception is thrown.
+
+[NOTE]
+====
+*What the code does that the literature glosses over.* Nothing in the recipe above makes
+stem:[\det\mathbf{R}=+1]: from stem:[\det\mathbf{M}=\det\mathbf{K}\cdot\det\mathbf{R}] and stem:[\det\mathbf{K}>0] it follows that
+stem:[\det\mathbf{R}=\operatorname{sign}(\det\mathbf{M})]. Decomposing `P` and `-P` gives the same `K` and camera center but
+rotations of determinant stem:[+1] and stem:[-1] (an orthogonal matrix that is a rotation composed with a reflection).
+This was checked with a scratch program: for a camera built from a known `K`, `R`, `C`, `decompose()` returned
+stem:[\det\mathbf{R}=1] and stem:[\det\mathbf{R}=-1] for stem:[\mathbf{P}] and stem:[-\mathbf{P}] respectively.
+Call `fixCameraSign()` (see <<cheirality,Cheirality, camera sign and depth>>) before `decompose()` when a proper
+rotation is required. A singular `Mp` (camera center at infinity) has no meaningful `K` and `R`: there the guard
+only avoids a division by zero.
+====
+
+*Where the algorithm lives.* `com.irurueta.algebra.RQDecomposer` (in the sibling module `irurueta-algebra`)
+implements exactly the construction of the existence proof: it reverses the order of the columns of the transposed input,
+delegates to a `QRDecomposer`, and flips the factors back (it was read in the `irurueta-algebra` 1.5.0 sources).
+This is mathematically equivalent to, but not the same algorithm as, the one printed in
+xref:reference.adoc#bib-hartley-zisserman[HZ] Algorithm A4.1, which clears the three below-diagonal entries with
+three Givens rotations (xref:reference.adoc#bib-hartley-zisserman[HZ] Appendix &#167;A4.1.1, p.&#160;579; QR via
+Householder matrices in &#167;A4.1.2, p.&#160;580). Two differences matter in practice: the Givens version returns a
+`Q` that is a proper rotation by construction, while the library's `Q` has no such guarantee (hence the sign
+discussion above); and neither fixes the signs of the diagonal of the triangular factor, which is why
+`PinholeCamera` applies the correction itself.
 
 == The camera center: three methods, one geometric fact
 
@@ -236,14 +319,45 @@ xref:attachment$irurueta-phd-thesis.pdf#page=67[Proof 2.1]; xref:reference.adoc#
 one-dimensional -- the camera always has a well-defined center, even when it lies at infinity (an "affine" or
 degenerate camera, stem:[\det(\mathbf{M}_P)=0]).
 
+*Proof that the null-space is the center, and when it is at infinity.* Write stem:[\mathbf{P}=[\mathbf{M}_P\mid\mathbf{p}_4\]]
+and a candidate stem:[\mathbf{C}=(\mathbf{c}^{\mathsf T},w)^{\mathsf T}]. Then
+
+[stem]
+++++
+\mathbf{P}\mathbf{C}=\mathbf{M}_P\,\mathbf{c}+w\,\mathbf{p}_4=\mathbf{0}.
+++++
+
+* If stem:[\mathbf{M}_P] is invertible (finite camera) the solution has stem:[w\neq0] (for stem:[w=0] the equation reads
+  stem:[\mathbf{M}_P\mathbf{c}=\mathbf{0}], forcing stem:[\mathbf{c}=\mathbf{0}]); taking stem:[w=1] gives
+  stem:[\mathbf{c}=-\mathbf{M}_P^{-1}\mathbf{p}_4], the closed form used by `computeCameraCenterFiniteCamera()` below. For
+  stem:[\mathbf{P}=\mathbf{K}\mathbf{R}[\mathbf{I}\mid-\mathbf{C}_{\mathrm{inh}}\]] this is stem:[\mathbf{c}=\mathbf{C}_{\mathrm{inh}}], the
+  usual camera position.
+* If stem:[\det\mathbf{M}_P=0] there is a stem:[\mathbf{c}\neq\mathbf{0}] with stem:[\mathbf{M}_P\mathbf{c}=\mathbf{0}], and
+  stem:[(\mathbf{c}^{\mathsf T},0)^{\mathsf T}] is a null vector of stem:[\mathbf{P}]: the center is a point at infinity
+  (a direction), which is the situation of an affine camera. So stem:[\det\mathbf{M}_P=0] if and only if the center lies on
+  the plane at infinity
+  (xref:reference.adoc#bib-hartley-zisserman[HZ] &#167;6.2.1 and &#167;6.3).
+
 That single geometric fact can be turned into a concrete number in three different ways, and `PinholeCamera` ships
 all three because they trade off cost against generality:
 
 image::camera-decomposition.svg[Camera decomposition: RQ-decomposing P's top-left block into K and R, and the three camera-center methods with their trade-offs]
 
 **`computeCameraCenterSVD()` (the default used by `decompose()`).** Any null-space is most robustly found via
-singular value decomposition: writing `P`'s SVD as stem:[\mathbf{P}=\mathbf{U}\,\mathbf{S}\,\mathbf{V}^{\mathsf T}], the column of `V`
-corresponding to `P`'s zero singular value is exactly the null-space vector
+singular value decomposition: writing `P`'s SVD as stem:[\mathbf{P}=\mathbf{U}\,\mathbf{S}\,\mathbf{V}^{\mathsf T}] with
+stem:[\mathbf{U}] (3&#215;3) and stem:[\mathbf{V}] (4&#215;4) orthogonal and stem:[\mathbf{S}] (3&#215;4) holding
+stem:[\sigma_1\ge\sigma_2\ge\sigma_3>0] on its diagonal and a zero fourth column, the fourth column
+stem:[\mathbf{v}_4] of `V` satisfies
+
+[stem]
+++++
+\mathbf{P}\mathbf{v}_4=\mathbf{U}\mathbf{S}\,(\mathbf{V}^{\mathsf T}\mathbf{v}_4)=\mathbf{U}\mathbf{S}\,\mathbf{e}_4=\mathbf{0},
+++++
+
+because stem:[\mathbf{V}^{\mathsf T}\mathbf{v}_4=\mathbf{e}_4] by orthonormality and the fourth column of
+stem:[\mathbf{S}] is zero. Since the rank is 3 the null-space is one-dimensional, so stem:[\mathbf{v}_4] spans it. The
+irurueta-algebra decomposer reorders the singular values from maximum to minimum, which is what makes "the last column of
+`V`" the right one. This is the null-space vector
 (xref:reference.adoc#bib-phd-report[PHD] xref:attachment$irurueta-phd-thesis.pdf#page=67[&#167;2.3.1.1];
 xref:reference.adoc#bib-hartley-zisserman[HZ] &#167;6.2.4,
 "Finding the camera centre", citing its own Appendix &#167;A4.4 for SVD; general SVD algorithm in
@@ -280,9 +394,22 @@ determinants of `P`'s four 3&#215;3 minors (each formed by dropping one column):
 X=\det[p_2,p_3,p_4],\quad Y=-\det[p_1,p_3,p_4],\quad Z=\det[p_1,p_2,p_4],\quad W=-\det[p_1,p_2,p_3]
 ++++
 
-This follows from the fact that the camera center lies on all three of the camera's row-planes (see below), so
-appending any other plane through it to a 3&#215;4 stack yields a rank-deficient, zero-determinant matrix; expanding
-that determinant by Laplace's formula reproduces exactly this cofactor expression
+*Proof.* Let stem:[\mathbf{p}^{(i)\mathsf T}] be the stem:[i]-th row of stem:[\mathbf{P}] and stem:[\mathbf{C}] the vector above.
+Expanding along its first row the 4&#215;4 determinant of the matrix that stacks stem:[\mathbf{p}^{(i)\mathsf T}] on top
+of stem:[\mathbf{P}],
+
+[stem]
+++++
+\det\begin{bmatrix}\mathbf{p}^{(i)\mathsf T}\\\mathbf{P}\end{bmatrix}
+=\sum_{j=1}^{4}(-1)^{1+j}\,P_{ij}\,\det\mathbf{P}_{\hat j}=\mathbf{p}^{(i)\mathsf T}\mathbf{C},
+++++
+
+where stem:[\mathbf{P}_{\hat j}] is stem:[\mathbf{P}] without column stem:[j] and the alternating signs are exactly those of the
+four coordinates above. The matrix on the left repeats row stem:[i], so its determinant is zero. Hence
+stem:[\mathbf{p}^{(i)\mathsf T}\mathbf{C}=0] for stem:[i=1,2,3], i.e. stem:[\mathbf{P}\mathbf{C}=\mathbf{0}] (the same fact as the center
+lying on the three row-planes, see below). stem:[\mathbf{C}\neq\mathbf{0}] because stem:[\mathbf{P}] has rank 3, so at least one of the
+four minors is non-zero (xref:reference.adoc#bib-hartley-zisserman[HZ] &#167;6.2.4, p.&#160;163).
+The thesis obtains the same cofactor expression by this Laplace expansion
 (xref:reference.adoc#bib-phd-report[PHD] xref:attachment$irurueta-phd-thesis.pdf#page=69[&#167;2.3.1.2, Proof
 2.2]). It is cheaper than SVD (four 3&#215;3
 determinants via `Utils.det`, instead of a full decomposition of the whole 3&#215;4 matrix) and, like the SVD
@@ -370,19 +497,55 @@ Several classic projective-camera facts fall directly out of `P`'s own columns a
   xref:attachment$irurueta-phd-thesis.pdf#page=74[&#167;2.3.4, eq. 2.60-2.63];
   xref:reference.adoc#bib-hartley-zisserman[HZ] &#167;6.2.1, stem:[\mathbf x_0=M\mathbf m^3]).
 * **Principal axis vector** -- `getPrincipalAxisArray()`/`principalAxisArray(double[])` return the first three
-  elements of `P`'s last row (the principal plane's director vector), scaled by
-  stem:[\det(M_P)] and re-normalized so that it always points towards the front of the camera regardless of
-  the matrix's own homogeneous scale -- see camera sign below (xref:reference.adoc#bib-phd-report[PHD]
+  elements of `P`'s last row (the principal plane's director vector), multiplied by the camera sign
+  stem:[\operatorname{sign}\det(M_P)] (unless the sign has already been fixed with `fixCameraSign()`) and
+  normalized to unit length, so that it always points towards the front of the camera regardless of
+  the matrix's own homogeneous scale -- see camera sign below (the thesis writes the unnormalized vector as
+  stem:[\det(M_P)\,\mathbf m_3]; the code only needs its sign) (xref:reference.adoc#bib-phd-report[PHD]
   xref:attachment$irurueta-phd-thesis.pdf#page=74[&#167;2.3.5, eq. 2.66-2.72]).
 
+[#camera-anatomy-proofs]
+=== Why the rows and columns of `P` have these meanings
+
+Each statement above is one line of algebra, and they all use the same two facts: a point is imaged by
+stem:[\mathbf{x}=\mathbf{P}\mathbf{X}], and (xref:reference.adoc#bib-hartley-zisserman[HZ] Result 8.2, p.&#160;197)
+the set of points that map to an image line stem:[\mathbf{l}] is the plane stem:[\mathbf{P}^{\mathsf T}\mathbf{l}].
+
+* *Columns.* stem:[\mathbf{P}\mathbf{e}_j=\mathbf{p}_j] for the first three unit vectors stem:[\mathbf{e}_j] (the points at infinity of
+  the world axes) and stem:[\mathbf{P}\mathbf{e}_4=\mathbf{p}_4] for the origin. More generally, a direction
+  stem:[\mathbf{d}] is imaged to stem:[\mathbf{M}_P\mathbf{d}=\mathbf{K}\mathbf{R}\mathbf{d}], a vanishing point that does not
+  depend on the camera center: translating the camera does not move the vanishing points.
+* *Rows.* The image line stem:[\mathbf{l}=(1,0,0)^{\mathsf T}] contains the image points with first coordinate zero, so its
+  back-projection is the plane stem:[\mathbf{P}^{\mathsf T}(1,0,0)^{\mathsf T}=\mathbf{p}^{(1)}], the first row of
+  stem:[\mathbf{P}] (the *vertical axis plane*, through the camera center and the image y-axis). In the same way
+  stem:[(0,1,0)^{\mathsf T}\mapsto\mathbf{p}^{(2)}] (the *horizontal axis plane*) and the line at infinity
+  stem:[(0,0,1)^{\mathsf T}\mapsto\mathbf{p}^{(3)}], the *principal plane*: the points that are imaged at infinity, that is,
+  the points at zero depth (see below). The camera center lies on the three planes because
+  stem:[\mathbf{p}^{(i)\mathsf T}\mathbf{C}=0] row by row.
+* *Principal point.* The direction stem:[\mathbf{d}=(\mathbf{m}_3^{\mathsf T},0)^{\mathsf T}] normal to the principal plane
+  is imaged to stem:[\mathbf{M}_P\mathbf{m}_3] (the code computes exactly this product). For stem:[\mathbf{P}=\mathbf{K}\mathbf{R}[\mathbf{I}\mid-\mathbf{C}\]]
+  the last row of stem:[\mathbf{M}_P=\mathbf{K}\mathbf{R}] is stem:[k_{33}\mathbf{r}_3^{\mathsf T}=\mathbf{r}_3^{\mathsf T}] (the third row of
+  stem:[\mathbf{R}]), so stem:[\mathbf{m}_3=\mathbf{r}_3] and
++
+[stem]
+++++
+\mathbf{M}_P\mathbf{m}_3=\mathbf{K}\mathbf{R}\mathbf{R}^{\mathsf T}\mathbf{e}_3=\mathbf{K}\mathbf{e}_3=(p_x,p_y,1)^{\mathsf T},
+++++
++
+which is the principal point stem:[(p_x,p_y)] of the calibration matrix (xref:reference.adoc#bib-hartley-zisserman[HZ] &#167;6.2.1).
+  This holds for the scale of stem:[\mathbf{P}] with stem:[k_{33}=1], but the point itself is scale-invariant as a
+  homogeneous vector.
+
+[#cheirality]
 == Cheirality, camera sign and depth
 
 Because `P` is only defined up to an arbitrary non-zero scale, stem:[\mathbf{P}] and stem:[-\mathbf{P}] describe the exact
 same camera geometry -- yet only one of the two sign choices consistently places 3D points "in front of" rather
 than "behind" the lens. Resolving that ambiguity is what *camera sign* and *cheirality* are for.
 
-`getCameraSign()` / `getCameraSign(double threshold)` return the sign of stem:[\det(\mathbf{M}_P)]. This works because
-scaling `P` by any stem:[k] scales stem:[\det(\mathbf{M}_P)] by latexmath:[k^3] and the third row of `Mp` by `k`,
+`getCameraSign()` / `getCameraSign(double threshold)` return stem:[+1] if stem:[\det(\mathbf{M}_P)] is greater than the
+threshold (`0` by default) and stem:[-1] otherwise (so a zero determinant is reported as stem:[-1]). This works because
+scaling `P` by any stem:[k] scales stem:[\det(\mathbf{M}_P)] by stem:[k^3] and the third row of `Mp` by `k`,
 so the vector stem:[v=\det(\mathbf{M}_P)\cdot\mathbf m_3] is invariant to stem:[k^4>0] regardless of the sign of
 `k` -- it always points toward the front of the camera
 (xref:reference.adoc#bib-phd-report[PHD] xref:attachment$irurueta-phd-thesis.pdf#page=74[&#167;2.3.5, eq.
@@ -401,7 +564,34 @@ axis:
 
 (xref:reference.adoc#bib-phd-report[PHD] xref:attachment$irurueta-phd-thesis.pdf#page=76[&#167;2.4.1, eq.
 2.79-2.82]; xref:reference.adoc#bib-hartley-zisserman[HZ]
-Result 6.1, eq. 6.15). In code this is exactly the dot product of `(point - cameraCenter)` with the already
+Result 6.1, eq. 6.15).
+
+*Derivation.* Let stem:[\mathbf{X}=(\mathbf{M}^{\mathsf T},W)^{\mathsf T}] be a homogeneous point,
+stem:[\mathbf{x}=\mathbf{P}\mathbf{X}=(x,y,w)^{\mathsf T}], and stem:[\mathbf{C}] the (inhomogeneous) camera center. The
+third row of stem:[\mathbf{P}] is stem:[(\mathbf{m}_3^{\mathsf T},p_{34})] and stem:[\mathbf{P}\,(\mathbf{C}^{\mathsf T},1)^{\mathsf T}=\mathbf{0}]
+gives stem:[p_{34}=-\mathbf{m}_3^{\mathsf T}\mathbf{C}], therefore
+
+[stem]
+++++
+w=\mathbf{m}_3^{\mathsf T}\mathbf{M}+p_{34}W=W\,\mathbf{m}_3^{\mathsf T}\Big(\tfrac{\mathbf{M}}{W}-\mathbf{C}\Big).
+++++
+
+With stem:[\mathbf{v}=\mathbf{m}_3/\lVert\mathbf{m}_3\rVert] the unit vector along the principal axis, the depth is the
+component of stem:[\mathbf{M}/W-\mathbf{C}] along stem:[\mathbf{v}], i.e. the thesis' stem:[\lVert\mathbf{M}-\mathbf{C}\rVert\cos\alpha]
+(eq. 2.79-2.81, the distance to the principal plane), and the previous identity gives
+
+[stem]
+++++
+\mathrm{depth}=\operatorname{sign}(\det\mathbf{M}_P)\,\frac{w}{W\,\lVert\mathbf{m}_3\rVert}.
+++++
+
+The factor stem:[\operatorname{sign}(\det\mathbf{M}_P)] undoes the sign ambiguity of stem:[\mathbf{P}] (see above), and
+replacing stem:[\mathbf{P}] by stem:[k\mathbf{P}] or stem:[\mathbf{X}] by stem:[k\mathbf{X}] leaves the value unchanged (HZ
+stress the same invariance). The depth is zero on the principal plane, and it is infinite for points at infinity
+(stem:[W=0]) when stem:[w\ne0]; it is undefined when both the center and the point are at infinity
+(xref:reference.adoc#bib-phd-report[PHD] xref:attachment$irurueta-phd-thesis.pdf#page=78[eq. 2.82 and the paragraph below it]).
+
+In code this is exactly the dot product of `(point - cameraCenter)` with the already
 sign-fixed, unit-length `principalAxisArray()`:
 
 [source,java]
@@ -421,12 +611,15 @@ public double getDepth(final Point3D point) throws CameraException {
 ----
 
 `getCheirality(Point3D point)` answers the cheaper yes/no question -- is the point in front of, or behind, the
-camera -- without computing an actual distance. It reduces to the sign of the last homogeneous coordinate of the
-projected point times the last homogeneous coordinate of the 3D point,
-stem:[\operatorname{sign}(\mathrm{depth})=\operatorname{sign}(w)\cdot\operatorname{sign}(W)]
+camera -- without computing an actual distance. From the derivation above, the sign of the depth is
+stem:[\operatorname{sign}(\det\mathbf{M}_P)\cdot\operatorname{sign}(w)\cdot\operatorname{sign}(W)]: no center, no norm and no
+division are needed, only the last row of stem:[\mathbf{P}] (the dot product that gives stem:[w]) and the last coordinate of the point
 (xref:reference.adoc#bib-phd-report[PHD] xref:attachment$irurueta-phd-thesis.pdf#page=78[&#167;2.4.2, eq.
-2.83-2.96]), corrected by the camera sign whenever it has
-not already been fixed:
+2.83-2.96]). The method returns the *product* stem:[W\,w] (positive for points in front, negative behind, zero on the
+principal plane or for points at infinity), multiplied by the camera sign whenever it has
+not already been fixed, so its sign agrees with the sign of `getDepth`, but its magnitude is not a distance. `isPointInFrontOfCamera`
+simply tests this value against a threshold (`0` by default). The method normalizes both the camera and
+(in place) the point passed in:
 
 [source,java]
 ----
@@ -464,9 +657,10 @@ xref:attachment$irurueta-phd-thesis.pdf#page=58[eq. 2.3])
 
 |`Line2D`
 |`Plane`
-|latexmath:[\boldsymbol{\Pi} = \mathbf{P}^{\mathsf T}\,\mathbf{l}] (transpose, not inverse -- back-projecting an image line gives the 3D plane
+|stem:[\boldsymbol{\Pi} = \mathbf{P}^{\mathsf T}\,\mathbf{l}] (transpose, not inverse -- back-projecting an image line gives the 3D plane
 through the camera center and that line; xref:reference.adoc#bib-phd-report[PHD]
-xref:attachment$irurueta-phd-thesis.pdf#page=95[&#167;2.7, eq. 2.152])
+xref:attachment$irurueta-phd-thesis.pdf#page=95[&#167;2.7, eq. 2.152]; xref:reference.adoc#bib-hartley-zisserman[HZ]
+Result 8.2, p.&#160;197)
 
 |`Point2D`
 |`Point3D` (ray)
@@ -477,13 +671,65 @@ xref:reference.adoc#bib-hartley-zisserman[HZ] &#167;6.2.2, eq. 6.13)
 
 |`Conic`
 |`Quadric`
-|stem:[\mathbf{Q} = \mathbf{P}^{\mathsf T}\,\mathbf{C}\,\mathbf{P}] (back-projection, sandwiched transpose -- see derivation below)
+|stem:[\mathbf{Q} = \mathbf{P}^{\mathsf T}\,\mathbf{C}\,\mathbf{P}] (back-projection, sandwiched transpose -- see derivation below; xref:reference.adoc#bib-hartley-zisserman[HZ]
+Result 8.6, p.&#160;199)
 
 |`DualQuadric`
 |`DualConic`
 |stem:[\mathbf{C}^{*} = \mathbf{P}\,\mathbf{Q}^{*}\,P^{\mathsf T}] (forward projection of the dual; xref:reference.adoc#bib-phd-report[PHD]
 xref:attachment$irurueta-phd-thesis.pdf#page=96[&#167;2.8, eq. 2.157]; xref:reference.adoc#bib-hartley-zisserman[HZ] Result 8.9, eq. 8.5)
 |===
+
+image::backprojection-cone.svg[Back-projection of an image point (a ray), an image line (a plane) and an image conic (a cone), all through the camera center]
+
+[#backproject-line]
+=== Back-projecting a line: a plane through the center
+
+A point stem:[\mathbf{X}] is imaged on the line stem:[\mathbf{l}] exactly when
+stem:[\mathbf{l}^{\mathsf T}(\mathbf{P}\mathbf{X})=(\mathbf{P}^{\mathsf T}\mathbf{l})^{\mathsf T}\mathbf{X}=0], that is, when stem:[\mathbf{X}] lies on the
+plane stem:[\boldsymbol{\Pi}=\mathbf{P}^{\mathsf T}\mathbf{l}] (xref:reference.adoc#bib-hartley-zisserman[HZ] Result 8.2, p.&#160;197;
+xref:reference.adoc#bib-phd-report[PHD] xref:attachment$irurueta-phd-thesis.pdf#page=95[eq. 2.151-2.152]). The plane contains the camera
+center: stem:[\boldsymbol{\Pi}^{\mathsf T}\mathbf{C}=\mathbf{l}^{\mathsf T}\mathbf{P}\mathbf{C}=0]. As an example, the line stem:[\mathbf{l}=(0,1,0)^{\mathsf T}] (image
+x-axis) back-projects to the second row of stem:[\mathbf{P}], the horizontal axis plane. `PinholeCamera.backProject(Line2D, Plane)`
+computes this product and normalizes the resulting plane. No inverse is involved, only the transpose: this is the
+contragradient behavior of covectors (lines, planes) described in xref:transformations.adoc[].
+
+[#backproject-point]
+=== Back-projecting a point: the ray of light
+
+*Problem.* Given an image point stem:[\mathbf{x}], find the 3D points stem:[\mathbf{X}] with stem:[\mathbf{P}\mathbf{X}\simeq\mathbf{x}].
+
+*Derivation.* For a camera of rank 3 (full row rank) the Moore-Penrose pseudo-inverse is
+stem:[\mathbf{P}^{+}=\mathbf{P}^{\mathsf T}(\mathbf{P}\mathbf{P}^{\mathsf T})^{-1}] and it is a right inverse,
+stem:[\mathbf{P}\mathbf{P}^{+}=\mathbf{I}_3]. Hence stem:[\mathbf{X}_0=\mathbf{P}^{+}\mathbf{x}] projects to
+stem:[\mathbf{x}] itself, and so does
+
+[stem]
+++++
+\mathbf{X}(\lambda)=\mathbf{P}^{+}\mathbf{x}+\lambda\,\mathbf{C},\qquad \mathbf{P}\mathbf{X}(\lambda)=\mathbf{x}+\lambda\,\mathbf{P}\mathbf{C}=\mathbf{x}.
+++++
+
+Conversely, if stem:[\mathbf{P}\mathbf{X}=\mu\mathbf{x}], then stem:[\mathbf{X}-\mu\mathbf{P}^{+}\mathbf{x}] lies in the
+null-space of stem:[\mathbf{P}], which is spanned by stem:[\mathbf{C}]; so the solutions are exactly the points of the line
+joining stem:[\mathbf{P}^{+}\mathbf{x}] and the camera center: a *ray of light* (xref:reference.adoc#bib-phd-report[PHD]
+xref:attachment$irurueta-phd-thesis.pdf#page=94[&#167;2.7, eq. 2.146-2.150];
+xref:reference.adoc#bib-hartley-zisserman[HZ] &#167;6.2.2, eq. 6.13, p.&#160;162). For a finite camera the point at infinity
+stem:[\mathbf{D}=((\mathbf{M}_P^{-1}\mathbf{x})^{\mathsf T},0)^{\mathsf T}] is another point of the ray (HZ eq. 6.14), which says that the ray
+direction is stem:[\mathbf{M}_P^{-1}\mathbf{x}=\mathbf{R}^{\mathsf T}\mathbf{K}^{-1}\mathbf{x}]: the calibrated image direction rotated
+to the world frame.
+
+*What is lost.* A point is determined by one parameter along this line, the *depth*, which the projection discards:
+a single image never fixes it (a second view of the same point is needed to recover it). Because stem:[\mathbf{P}^{+}=\mathbf{V}\mathbf{S}^{+}\mathbf{U}^{\mathsf T}]
+has its range in the span of the first three columns of stem:[\mathbf{V}], the vector stem:[\mathbf{P}^{+}\mathbf{x}] is orthogonal (in
+stem:[\mathbb{R}^4]) to stem:[\mathbf{C}]; `backProject(Point2D)` returns that vector (after scaling stem:[\mathbf{P}^{+}] to unit
+Frobenius norm) as a homogeneous point, so the returned point is *a* point of the ray and in general neither the
+camera center nor a point at a particular depth.
+
+*Degenerate configurations.* The formula needs stem:[\mathbf{P}] of rank 3. `CameraException` is declared because the
+underlying algebra calls can fail, but a merely rank-deficient matrix does *not* make the method throw: a scratch check
+with a rank-2 matrix returned the minimum-norm least-squares solution of the pseudo-inverse, which is not a valid
+back-projection. Validate the camera (for example check that its smallest singular value is not negligible) before
+back-projecting.
 
 === Deriving `Q = Pᵗ·C·P`, and how duality composes
 
@@ -513,10 +759,11 @@ stem:[\mathbf{x}^{\mathsf T}\mathbf{C}\mathbf{x}=0], then
 so stem:[\mathbf{Q}=\mathbf{P}^{\mathsf T}\mathbf{C}\mathbf{P}] is exactly the quadric locus of every 3D point whose *projection* lies on `C` --
 the cone of rays traced back through the conic. The source comment in `PinholeCamera.backProject(Conic, Quadric)`
 states this identity directly ("We need to compute: Q = P^T * C * P"), and one can check that the camera center
-itself always lies on this cone: stem:[\mathbf{C}_{\text{cam}}^{\mathsf T}\mathbf{Q}\mathbf{C}_{\text{cam}}=(\mathbf{P}\,\mathbf{C}_{\text{cam}})^{\mathsf
-T}\mathbf{C}(\mathbf{P}\,\mathbf{C}_{\text{cam}})=\mathbf 0^{\mathsf T}\mathbf{C}\,\mathbf 0=0], as expected of a cone whose vertex is the camera center
-(xref:reference.adoc#bib-hartley-zisserman[HZ] &#167;8.3, fig. 8.4, "the cone of rays"). The dual analogue --
-forward-projecting a dual quadric latexmath:[Q^{*}] into a dual conic stem:[\mathbf{C}^{*}=\mathbf{P}\mathbf{Q}^{*}\mathbf{P}^{\mathsf T}] -- is
+itself always lies on this cone:
+stem:[\mathbf{C}_{\text{cam}}^{\mathsf T}\mathbf{Q}\mathbf{C}_{\text{cam}}=(\mathbf{P}\,\mathbf{C}_{\text{cam}})^{\mathsf T}\mathbf{C}(\mathbf{P}\,\mathbf{C}_{\text{cam}})=\mathbf 0^{\mathsf T}\mathbf{C}\,\mathbf 0=0], as expected of a cone whose vertex is the camera center
+(xref:reference.adoc#bib-hartley-zisserman[HZ] &#167;8.1.3, Result 8.6 and the remark that the camera centre is the vertex of the degenerate
+quadric, p.&#160;199; the cone that is *tangent* to a quadric, which is a different object, is Result 8.10 in &#167;8.3). The dual analogue --
+forward-projecting a dual quadric stem:[Q^{*}] into a dual conic stem:[\mathbf{C}^{*}=\mathbf{P}\mathbf{Q}^{*}\mathbf{P}^{\mathsf T}] -- is
 HZ's Result 8.9 and PHD's xref:attachment$irurueta-phd-thesis.pdf#page=96[eq. 2.155-2.157], obtained the mirror
 way: a plane tangent to stem:[\mathbf{Q}^{*}] back-projects
 from a line tangent to stem:[\mathbf{C}^{*}], via the same stem:[\mathbf{\Pi}=\mathbf{P}^{\mathsf T}l] used for plain lines/planes
@@ -538,8 +785,34 @@ public void project(final Quadric quadric, final Conic result) throws CameraExce
 }
 ----
 
-and `Camera.backProject(DualConic)` is the exact mirror route (dual conic &#8594; conic &#8594;
+and `Camera.backProject(DualConic)` follows the mirror route (dual conic &#8594; conic &#8594;
 `backProject(Conic, Quadric)` &#8594; dual quadric).
+
+[WARNING]
+====
+*The mirror route is not mathematically meaningful.* The back-projected quadric stem:[\mathbf{Q}=\mathbf{P}^{\mathsf T}\mathbf{C}\mathbf{P}]
+is a cone of rank 3 (a 4&#215;4 matrix of the form stem:[\mathbf{P}^{\mathsf T}(\cdot)\mathbf{P}] with stem:[\mathbf{P}]
+of rank 3 cannot have rank 4), so it has no inverse and therefore no dual quadric: its "dual" is not defined.
+`Quadric.dualQuadric` inverts the matrix with `Utils.inverse` and, with rounding errors, the singular
+matrix is usually still "inverted". A scratch check with a circle seen by a realistic camera gave singular values
+of stem:[\mathbf{Q}] of the order stem:[(49,\ 4.2,\ 2\times10^{-2},\ 2\times10^{-16})] and a "dual quadric" whose Frobenius norm is about
+stem:[10^{16}]: numerical noise rather than a geometric object. Prefer `backProject(Conic)` (the cone), whose tangent planes are the planes
+stem:[\mathbf{P}^{\mathsf T}\mathbf{l}] of <<backproject-line,line back-projection>> for the lines stem:[\mathbf{l}] tangent to the conic.
+====
+
+[#projection-numerics]
+=== Numerical caveat of the sandwich products
+
+`project(DualQuadric, DualConic)` and `backProject(Conic, Quadric)` compute stem:[\mathbf{P}\mathbf{Q}^{*}\mathbf{P}^{\mathsf T}] and
+stem:[\mathbf{P}^{\mathsf T}\mathbf{C}\mathbf{P}] and hand the result to `setParameters(Matrix)`, which only accepts a symmetric
+matrix (absolute tolerance `1e-12`); the `NonSymmetricMatrixException` it may throw is caught and ignored as "never
+happens". In exact arithmetic the products are symmetric, but with pixel-scale cameras (entries of magnitude
+stem:[10^2]-stem:[10^3], so a product of magnitude about stem:[10^5]) the rounding error is far above `1e-12`. A scratch check with the
+camera of the examples below and a sphere of radius 1 at a distance of 7 found an asymmetry of about stem:[3\times10^{-11}] for
+stem:[\mathbf{P}\mathbf{Q}^{*}\mathbf{P}^{\mathsf T}]; the exception was swallowed and `project(DualQuadric)` returned an all-zero dual conic
+(consequently `project(Quadric)` then failed with a `CameraException`). Since the library gives no way to pass a tolerance here, use
+a camera whose entries are of order 1 (for example, work in normalized image coordinates, stem:[\mathbf{K}^{-1}\mathbf{x}]) when projecting quadrics, and check the
+result is not the zero matrix. This is reported separately and not fixed here (documentation only).
 
 == Camera matrices, the geometry strata and the absolute conic
 
@@ -555,7 +828,22 @@ stem:[\boldsymbol{\omega}_{\infty}^{*}\sim \mathbf{P}\,\mathbf{Q}_{\infty}^{*}\,
 stem:[\boldsymbol{\omega}_{\infty}^{*}\sim \mathbf{K}\,\mathbf{K}^{\mathsf T}] -- i.e. `K` is recoverable from stem:[\boldsymbol{\omega}_{\infty}^{*}]
 by Cholesky factorization (xref:reference.adoc#bib-phd-report[PHD]
 xref:attachment$irurueta-phd-thesis.pdf#page=96[&#167;2.8, eq. 2.158-2.160];
-xref:reference.adoc#bib-hartley-zisserman[HZ] &#167;8.5, Result 8.17, stem:[\boldsymbol{\omega}=(\mathbf{K}\mathbf{K}^{\mathsf T})^{-1}]). This
+xref:reference.adoc#bib-hartley-zisserman[HZ] &#167;8.5, Result 8.17, stem:[\boldsymbol{\omega}=(\mathbf{K}\mathbf{K}^{\mathsf T})^{-1}]). *Derivation.* In the metric frame the dual absolute quadric is
+stem:[\mathbf{Q}_{\infty}^{*}=\operatorname{diag}(1,1,1,0)] and stem:[\mathbf{P}=[\mathbf{K}\mathbf{R}\mid-\mathbf{K}\mathbf{R}\mathbf{C}\]], so
+
+[stem]
+++++
+\mathbf{P}\,\mathbf{Q}_{\infty}^{*}\,\mathbf{P}^{\mathsf T}=\mathbf{K}\mathbf{R}\,\mathbf{I}_3\,(\mathbf{K}\mathbf{R})^{\mathsf T}=\mathbf{K}\mathbf{R}\mathbf{R}^{\mathsf T}\mathbf{K}^{\mathsf T}=\mathbf{K}\mathbf{K}^{\mathsf T}:
+++++
+
+the fourth column of stem:[\mathbf{P}] is annihilated by the zero of stem:[\mathbf{Q}_{\infty}^{*}], and the rotation cancels, so the DIAC is
+independent of both orientation and camera position. The standard Cholesky factorization of a symmetric positive-definite matrix returns a *lower*-triangular factor
+stem:[\mathbf{L}] with stem:[\mathbf{A}=\mathbf{L}\mathbf{L}^{\mathsf T}], whereas stem:[\mathbf{K}] is upper triangular; the upper-triangular
+factor stem:[\mathbf{A}=\mathbf{U}\mathbf{U}^{\mathsf T}] is obtained as stem:[\mathbf{U}=\mathbf{J}\,\mathrm{chol}(\mathbf{J}\mathbf{A}\mathbf{J})\,\mathbf{J}] by reversing rows and
+columns with the exchange matrix stem:[\mathbf{J}] of the RQ construction, and it is unique with a positive diagonal.
+The image of the (point) absolute conic is the inverse, stem:[\boldsymbol{\omega}=(\mathbf{K}\mathbf{K}^{\mathsf T})^{-1}=\mathbf{K}^{-\mathsf T}\mathbf{K}^{-1}],
+and it is obtained by mapping the absolute conic stem:[\mathbf{I}] on the plane at infinity through the homography
+stem:[\mathbf{H}=\mathbf{K}\mathbf{R}] with stem:[\mathbf{C}'=\mathbf{H}^{-\mathsf T}\mathbf{C}\mathbf{H}^{-1}] (HZ Result 8.17, p.&#160;210). This
 is the theoretical basis for camera *self-calibration* and for recovering the metric stratum from a purely
 projective reconstruction.
 
@@ -579,6 +867,123 @@ xref:transformations.adoc[] for the stratification of 3D transformations.
   own rows and columns without any decomposition at all -- see "Vanishing points, axis planes and the principal
   point" above.
 
+[#examples]
+== Code examples
+
+Both examples were compiled and run against the classes of this repository (`target/classes`) with
+`irurueta-algebra` 1.5.0 and `irurueta-numerical` 1.7.2; the values in the comments are the ones printed (up to rounding
+at stem:[10^{-12}] relative).
+
+*Decompose a camera.* Build `P` from known `K`, `R` and `C`, pretend to receive it with an arbitrary scale and sign,
+make the sign canonical and recover the parameters (the `fixCameraSign()` call is what makes `R` a proper rotation, see
+<<rq-signs,the note on the RQ factors>>):
+
+[source,java]
+----
+import com.irurueta.geometry.InhomogeneousPoint3D;
+import com.irurueta.geometry.MatrixRotation3D;
+import com.irurueta.geometry.PinholeCamera;
+import com.irurueta.geometry.PinholeCameraIntrinsicParameters;
+import com.irurueta.geometry.Quaternion;
+
+public class DecomposeExample {
+    public static void main(final String[] args) throws Exception {
+        // ground truth: K, R and C
+        final var k = new PinholeCameraIntrinsicParameters(800.0, 780.0, 320.0, 240.0, 0.5);
+        final var q = new Quaternion(0.3, -0.5, 0.8, 0.4);
+        q.normalize();
+        final var rotation = new MatrixRotation3D(q);
+        final var center = new InhomogeneousPoint3D(1.0, 2.0, 3.0);
+
+        final var camera = new PinholeCamera(k, rotation, center);
+
+        // a camera matrix is only defined up to scale (and sign): pretend we received -P
+        final var p = camera.getInternalMatrix();
+        p.multiplyByScalar(-2.5);
+        final var received = new PinholeCamera(p);
+
+        // make the sign canonical (det M > 0) so that R is a proper rotation, then decompose
+        received.fixCameraSign();
+        received.decompose();
+
+        final var estimatedK = received.getIntrinsicParameters();
+        final var estimatedCenter = received.getCameraCenter();
+        System.out.println("fx = " + estimatedK.getHorizontalFocalLength());   // 800
+        System.out.println("fy = " + estimatedK.getVerticalFocalLength());     // 780
+        System.out.println("x0 = " + estimatedK.getHorizontalPrincipalPoint()); // 320
+        System.out.println("y0 = " + estimatedK.getVerticalPrincipalPoint());   // 240
+        System.out.println("s  = " + estimatedK.getSkewness());                  // 0.5
+        System.out.println("C  = (" + estimatedCenter.getInhomX() + ", " + estimatedCenter.getInhomY()
+                + ", " + estimatedCenter.getInhomZ() + ")");                       // (1, 2, 3)
+
+        final var r = received.getCameraRotation().asInhomogeneousMatrix();
+        System.out.println("det R = " + com.irurueta.algebra.Utils.det(r));         // +1
+    }
+}
+----
+
+*Project, measure depth and back-project.* The example projects a point, checks its depth and cheirality,
+back-projects the image point (a point of the ray), a line (a plane that contains the camera center) and a circle
+(a cone whose vertex is the camera center):
+
+[source,java]
+----
+import com.irurueta.algebra.Matrix;
+import com.irurueta.algebra.Utils;
+import com.irurueta.geometry.Circle;
+import com.irurueta.geometry.InhomogeneousPoint2D;
+import com.irurueta.geometry.InhomogeneousPoint3D;
+import com.irurueta.geometry.Line2D;
+import com.irurueta.geometry.MatrixRotation3D;
+import com.irurueta.geometry.PinholeCamera;
+import com.irurueta.geometry.PinholeCameraIntrinsicParameters;
+import com.irurueta.geometry.Quaternion;
+
+public class ProjectionExample {
+    public static void main(final String[] args) throws Exception {
+        final var k = new PinholeCameraIntrinsicParameters(800.0, 780.0, 320.0, 240.0, 0.0);
+        final var q = new Quaternion(0.3, -0.5, 0.8, 0.4);
+        q.normalize();
+        final var camera = new PinholeCamera(k, new MatrixRotation3D(q), new InhomogeneousPoint3D(1.0, 2.0, 3.0));
+        camera.fixCameraSign();
+        camera.decompose();
+
+        // forward projection, depth and cheirality of a point
+        final var point = new InhomogeneousPoint3D(1.5, 2.5, -8.0);
+        final var image = camera.project(point);
+        System.out.println("image = (" + image.getInhomX() + ", " + image.getInhomY() + ")");
+        System.out.println("depth = " + camera.getDepth(point));
+        System.out.println("cheirality > 0: " + (camera.getCheirality(point) > 0.0));
+
+        // back-projection of the image point: one point on the ray, the other one is the camera center
+        final var onRay = camera.backProject(image);
+        final var center = camera.getCameraCenter();
+        final var again = camera.project(onRay);
+        System.out.println("P * (P+ x) = (" + again.getInhomX() + ", " + again.getInhomY() + ")");
+        System.out.println("camera center is on the plane Pi = P^T l for any l through x: "
+                + camera.backProject(new Line2D(image, new InhomogeneousPoint2D(0.0, 0.0)))
+                .signedDistance(center));
+
+        // back-projection of a circle: a cone with vertex at the camera center
+        final var circle = new Circle(new InhomogeneousPoint2D(300.0, 250.0), 50.0);
+        final var cone = camera.backProject(circle.toConic());
+        final var c = new Matrix(4, 1);
+        center.normalize();
+        c.setElementAtIndex(0, center.getHomX());
+        c.setElementAtIndex(1, center.getHomY());
+        c.setElementAtIndex(2, center.getHomZ());
+        c.setElementAtIndex(3, center.getHomW());
+        final var qc = cone.asMatrix().multiplyAndReturnNew(c);
+        System.out.println("|Q C| / |Q| = " + Utils.normF(qc) / Utils.normF(cone.asMatrix()));
+    }
+}
+----
+
+Printed values: the point `(1.5, 2.5, -8)` is in front of this camera (depth about 5.94, positive cheirality),
+`P * (P+ x)` reproduces the image point to about stem:[10^{-10}] pixels, the signed distance of the camera center to the
+back-projected plane is about stem:[10^{-16}], and stem:[\lVert\mathbf{Q}\mathbf{C}\rVert/\lVert\mathbf{Q}\rVert\approx10^{-16}],
+which confirms that the camera center is the vertex of the cone.
+
 == References
 
 * Alberto Irurueta, _Fixed Scene 3D Reconstruction for Mobile Applications_, PhD thesis, chapter 2, "Camera
@@ -597,6 +1002,11 @@ xref:transformations.adoc[] for the stratification of 3D transformations.
   their relation to conics/quadrics and the DIAC
   (xref:attachment$irurueta-phd-thesis.pdf#page=95[&#167;2.8, pp.&#160;83-85]). See
   xref:reference.adoc#bib-phd-report[the bibliography entry] for the full citation.
+* Sections of xref:reference.adoc#bib-hartley-zisserman[Hartley & Zisserman] read for the proofs added to this page:
+  &#167;6.2.2-6.2.4 (pp.&#160;162-165: ray, depth, decomposition), &#167;8.1.1-8.1.3 (pp.&#160;195-199: planes, lines, conics),
+  &#167;8.3 (pp.&#160;201-202: Results 8.9 and 8.10), &#167;8.5 (p.&#160;210: Result 8.17), Appendix &#167;A4.1.1-A4.1.2
+  (pp.&#160;579-580). The thesis pages checked are &#167;2.3 (camera decomposition and center), &#167;2.3.6 (pp.&#160;64-65), &#167;2.4.1-2.4.2 (depth and
+  cheirality) and &#167;2.7-2.8 (back-projection, pp.&#160;82-84).
 * xref:reference.adoc#bib-hartley-zisserman[Hartley & Zisserman], _Multiple View Geometry in Computer Vision_,
   2nd edition -- chapter 6, "Camera Models": the projective/finite camera hierarchy, camera anatomy, centre,
   column/row vectors, principal point/axis (&#167;6.1-6.2, pp.&#160;153-165, Table 6.1 p.&#160;158), depth of
@@ -614,8 +1024,9 @@ xref:transformations.adoc[] for the stratification of 3D transformations.
   Art of Scientific Computing_, 3rd edition -- &#167;2.6, "Singular Value Decomposition" (pp.&#160;65-67), the
   general-purpose numerical machinery behind `Camera.backProject(Point2D, Point3D)`'s pseudo-inverse and
   `computeCameraCenterSVD()`'s null-space computation; &#167;2.10, "QR Decomposition" (pp.&#160;102-106), the
-  broader algorithm family that HZ's Appendix 4 specializes into the RQ decomposition
-  `com.irurueta.algebra.RQDecomposer` implements.
+  family of factorizations that `com.irurueta.algebra.QRDecomposer` (wrapped by `RQDecomposer`) belongs to. These
+  pages are cited as in the earlier version of this page; the pages of the 3rd edition were not re-read for
+  this revision.
 * xref:reference.adoc#bib-lepetit-epnp[Lepetit, Moreno-Noguer and Fua], "EPnP: An Accurate O(n) Solution to the
   PnP Problem" -- cited directly in `EPnPPointCorrespondencePinholeCameraEstimator` javadoc (the `estimators`
   package), used internally by some pinhole camera estimators.
@@ -636,6 +1047,10 @@ https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/iruruet
 |`PinholeCameraIntrinsicParameters`
 |https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/PinholeCameraIntrinsicParameters.java[Source] +
 https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/PinholeCameraIntrinsicParameters.html[Javadoc]
+
+|`Camera`
+|https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/Camera.java[Source] +
+https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/Camera.html[Javadoc]
 
 |`CameraException`
 |https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/CameraException.java[Source] +
@@ -672,3 +1087,6 @@ NOTE: The examples also use `com.irurueta.algebra.RQDecomposer`, `SingularValueD
   DIAC and back-projection formulas on this page.
 * xref:rotations.adoc[] -- the camera's orientation is stored as a `Rotation3D`.
 * xref:points-lines-planes.adoc[] -- the points, lines and planes being projected/back-projected.
+* xref:pinhole-camera-estimators.adoc[] -- how a `PinholeCamera` is estimated from point or line/plane correspondences,
+  the inverse problem of the decomposition and projection described here.
+* xref:notation.adoc[] -- the symbols used in the proofs of this page.

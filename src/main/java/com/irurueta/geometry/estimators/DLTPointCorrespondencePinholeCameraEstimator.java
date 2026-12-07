@@ -26,6 +26,14 @@ import java.util.List;
 /**
  * This class implements an algorithm to estimate pinhole cameras using the DLT
  * algorithm and point correspondences.
+ * <p>
+ * This is the direct linear transformation (DLT) of Hartley and Zisserman, Multiple View Geometry in
+ * Computer Vision, 2nd ed., Cambridge University Press, 2003, chapter 7 (section 7.1): each 3D to 2D
+ * point correspondence gives two linear equations in the 12 entries of the camera matrix, so the
+ * minimum is five and a half correspondences (rounded up to 6 points), and the solution is the right
+ * singular vector of the smallest singular value. The mathematical details are explained in the
+ * documentation page pinhole-camera-estimators.adoc. (see also reference.adoc, bib-hartley-zisserman
+ * and bib-phd-report).
  */
 @SuppressWarnings("DuplicatedCode")
 public class DLTPointCorrespondencePinholeCameraEstimator extends PointCorrespondencePinholeCameraEstimator {

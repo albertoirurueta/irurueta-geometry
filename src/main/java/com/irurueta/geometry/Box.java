@@ -20,6 +20,9 @@ import java.io.Serializable;
 
 /**
  * Abstract representation of a box for a point in an n-dimensional representation.
+ * <p>
+ * The distance from a point to a box is used by KDTree to prune branches during nearest neighbor
+ * searches. The mathematical details are explained in the documentation page boxes-kdtrees.adoc.
  *
  * @param <P> a point implementation.
  */

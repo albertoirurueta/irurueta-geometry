@@ -30,6 +30,12 @@ import java.util.Arrays;
  * This class performs projective transformations on 2D space.
  * Projective transformations include any possible transformation that can be
  * applied to 3D points.
+ * <p>
+ * A projective transformation (homography) is represented by a non-singular homogeneous matrix defined
+ * up to scale, and it is the most general transformation of the hierarchy, see Hartley and Zisserman,
+ * Multiple View Geometry in Computer Vision, 2nd ed., Cambridge University Press, 2003, sections 3.4
+ * to 3.7 (hierarchy of 3D transformations and its invariants). The mathematical details are explained
+ * in the documentation page transformations.adoc.
  */
 @SuppressWarnings("DuplicatedCode")
 public class ProjectiveTransformation3D extends Transformation3D implements Serializable {

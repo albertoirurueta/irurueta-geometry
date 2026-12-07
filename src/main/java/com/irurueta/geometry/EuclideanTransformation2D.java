@@ -30,6 +30,11 @@ import java.util.ArrayList;
  * Euclidean transformations include transformations related to rotations and
  * translations.
  * Scale cannot be modified on Euclidean scale.
+ * <p>
+ * A Euclidean transformation combines a rotation and a translation, preserving distances and angles,
+ * see Hartley and Zisserman, Multiple View Geometry in Computer Vision, 2nd ed., Cambridge University
+ * Press, 2003, section 2.4 (hierarchy of 2D transformations and its invariants). The mathematical
+ * details are explained in the documentation page transformations.adoc.
  */
 @SuppressWarnings("DuplicatedCode")
 public class EuclideanTransformation2D extends Transformation2D implements Serializable {

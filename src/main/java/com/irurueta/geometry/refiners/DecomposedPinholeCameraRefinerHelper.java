@@ -40,6 +40,9 @@ import java.util.function.Supplier;
  * pinhole camera refiners (point correspondences and line/plane correspondences).
  * Refiners only differ in the kind of samples they use, which is abstracted by
  * {@link PowellResidual} and {@link SampleResidual}.
+ * <p>
+ * See PinholeCameraRefiner for the cost function. The mathematical details are explained in the
+ * documentation page pinhole-camera-estimators.adoc.
  */
 final class DecomposedPinholeCameraRefinerHelper {
 

@@ -23,6 +23,11 @@ import java.util.Collection;
  * Abstract class defining the base interface that all 3D points should have.
  * 3D points describe points in a 3D space such as the Euclidean space. They can
  * be  implemented either as homogeneous or inhomogeneous points.
+ * <p>
+ * Points are represented in homogeneous coordinates (up to a non-zero scale) as explained in Hartley,
+ * R. and Zisserman, A. (2003), Multiple View Geometry in Computer Vision, 2nd ed., Cambridge
+ * University Press, chapter 3. The mathematical derivations are explained in the documentation page
+ * points-lines-planes.adoc (see also reference.adoc, bib-hartley-zisserman).
  */
 public abstract class Point3D implements Serializable, Point<Point3D> {
 

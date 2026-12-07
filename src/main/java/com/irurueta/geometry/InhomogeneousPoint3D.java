@@ -32,6 +32,11 @@ import java.util.Objects;
  * are better suited when working at far distances or for numerical purposes,
  * and their inhomogeneous counterparts are better suited when computing
  * Euclidean distances, etc.
+ * <p>
+ * Inhomogeneous (Euclidean) coordinates are the homogeneous ones divided by the last coordinate, see
+ * Hartley, R. and Zisserman, A. (2003), Multiple View Geometry in Computer Vision, 2nd ed., Cambridge
+ * University Press, chapter 3. The mathematical derivations are explained in the documentation page
+ * points-lines-planes.adoc (see also reference.adoc, bib-hartley-zisserman).
  */
 public class InhomogeneousPoint3D extends Point3D implements Serializable {
 

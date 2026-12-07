@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 470" font-family="'Segoe UI', Helvetica, Arial, sans-serif">
+  <rect x="0" y="0" width="900" height="470" fill="#ffffff"/>
+  <text x="450" y="26" text-anchor="middle" font-size="17" font-weight="600" fill="#111827">KDTree.nearestIndex: branch-and-bound pruning with Box.getDistance</text>
+
+  <!-- partition panel -->
+  <g>
+    <rect x="60" y="60" width="320" height="320" fill="none" stroke="#334155" stroke-width="2"/>
+    <!-- pruned half (left of the root split) -->
+    <rect x="60" y="60" width="150" height="320" fill="#9ca3af" fill-opacity="0.35"/>
+    <!-- splits -->
+    <line x1="210" y1="60" x2="210" y2="380" stroke="#dc2626" stroke-width="2.5"/>
+    <line x1="210" y1="200" x2="380" y2="200" stroke="#2563eb" stroke-width="2"/>
+    <line x1="310" y1="60" x2="310" y2="200" stroke="#16a34a" stroke-width="2"/>
+    <line x1="60" y1="240" x2="210" y2="240" stroke="#2563eb" stroke-width="2"/>
+    <!-- current best radius -->
+    <circle cx="280" cy="150" r="58.3" fill="#f59e0b" fill-opacity="0.18" stroke="#d97706" stroke-width="2" stroke-dasharray="6 4"/>
+    <!-- points -->
+    <g fill="#111827">
+      <circle cx="250" cy="100" r="4"/>
+      <circle cx="340" cy="160" r="4"/>
+      <circle cx="120" cy="100" r="4"/>
+      <circle cx="90" cy="180" r="4"/>
+      <circle cx="100" cy="300" r="4"/>
+      <circle cx="160" cy="340" r="4"/>
+      <circle cx="260" cy="260" r="4"/>
+      <circle cx="340" cy="320" r="4"/>
+    </g>
+    <text x="256" y="94" font-size="12.5" fill="#111827">best</text>
+    <!-- query -->
+    <circle cx="280" cy="150" r="5.5" fill="#dc2626"/>
+    <text x="288" y="146" font-size="14" font-weight="600" fill="#dc2626">q</text>
+    <line x1="280" y1="150" x2="250" y2="100" stroke="#d97706" stroke-width="1.5"/>
+    <text x="146" y="400" text-anchor="middle" font-size="12.5" fill="#334155">pruned</text>
+    <text x="220" y="425" text-anchor="middle" font-size="12.5" fill="#334155">dashed circle: radius d = distance to the best point so far</text>
+  </g>
+
+  <!-- explanation panel -->
+  <g font-size="14" fill="#111827">
+    <text x="440" y="82" font-size="15" font-weight="600">Search steps</text>
+    <text x="440" y="112">1. locateBoxIndex(q) descends to the leaf containing q;</text>
+    <text x="458" y="132">its 1 or 2 points give the first candidate (d).</text>
+    <text x="440" y="162">2. Traverse the tree from the root with an explicit stack.</text>
+    <text x="440" y="192">3. For each box B popped from the stack:</text>
+    <text x="458" y="212">- if B.getDistance(q) &#8805; d: skip the whole subtree</text>
+    <text x="458" y="232">  (every point in B is at least that far from q);</text>
+    <text x="458" y="252">- otherwise push both daughters, or, at a leaf,</text>
+    <text x="458" y="272">  test its points and shrink d when one is closer.</text>
+    <rect x="440" y="300" width="18" height="14" fill="#9ca3af" fill-opacity="0.35" stroke="#334155"/>
+    <text x="466" y="312">left half: box distance to q is larger than d, never opened</text>
+    <rect x="440" y="328" width="18" height="14" fill="#f59e0b" fill-opacity="0.18" stroke="#d97706" stroke-dasharray="4 3"/>
+    <text x="466" y="340">boxes meeting the circle are opened and their points checked</text>
+    <text x="440" y="372" fill="#334155" font-size="12.5">Split colours as in kdtree-boxes.svg: red root, blue and green deeper levels.</text>
+  </g>
+</svg>

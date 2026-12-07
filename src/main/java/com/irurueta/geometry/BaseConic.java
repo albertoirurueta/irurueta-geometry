@@ -25,6 +25,11 @@ import java.io.Serializable;
  * Class defining the base interface of any possible conic.
  * Appropriate subclasses should be used for each conic type: pure conics and
  * dual conics.
+ * <p>
+ * Conics are represented by symmetric 3x3 matrices up to scale, see Hartley, R. and Zisserman, A.
+ * (2003), Multiple View Geometry in Computer Vision, 2nd ed., Cambridge University Press, chapter 2.
+ * Wikipedia: https://en.wikipedia.org/wiki/Conic_section . The mathematical details are explained in
+ * the documentation page conics-quadrics.adoc.
  */
 public abstract class BaseConic implements Serializable {
     /**

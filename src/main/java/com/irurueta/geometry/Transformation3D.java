@@ -24,6 +24,12 @@ import java.util.List;
 /**
  * This class performs transformations on 3D space.
  * Transformations can be applied to any 3D geometric figure.
+ * <p>
+ * Transformations of the 3D space are organized in the hierarchy of projective, affine, metric
+ * (similarity) and Euclidean transformations, each one preserving more invariants than the previous
+ * one, see Hartley and Zisserman, Multiple View Geometry in Computer Vision, 2nd ed., Cambridge
+ * University Press, 2003, sections 3.4 to 3.7 (hierarchy of 3D transformations and its invariants).
+ * The mathematical details are explained in the documentation page transformations.adoc.
  */
 public abstract class Transformation3D {
 

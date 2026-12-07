@@ -1,266 +1,387 @@
 = Point, Line and Plane Estimators
-:description: Robust RANSAC/LMedS/MSAC/PROSAC/PROMedS estimators for fitting a Point2D/Point3D, Line2D or Plane to noisy lines, planes or points, and how they reuse the join/meet math and signed-distance residuals.
-:keywords: Point2D estimator, Point3D estimator, Line2D estimator, Plane estimator, RANSAC, robust estimation, join meet
+:description: Least-squares and robust (RANSAC/LMedS/MSAC/PROSAC/PROMedS) estimation of a Point2D/Point3D, Line2D or Plane from noisy lines, planes or points: SVD derivations, algebraic versus geometric residuals, degenerate samples and the Levenberg-Marquardt point refiners.
+:keywords: Point2D estimator, Point3D estimator, Line2D estimator, Plane estimator, least squares, SVD, total least squares, RANSAC, robust estimation, refiner, Levenberg-Marquardt, gauge
 
 NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
 
 `Point2D`/`Point3D`, `Line2D` and `Plane` are the three simplest estimator hierarchies in
 `com.irurueta.geometry.estimators`. Each one wraps a single closed-form linear-algebra construction -- the
-exact join/meet operations already derived on xref:points-lines-planes.adoc[] -- in the same family of five
+join/meet operations derived on xref:points-lines-planes.adoc#join-meet[Join and meet] -- in the same family of five
 robust variants that xref:estimators.adoc[] explains once, generically, for all twelve hierarchies in the
-library. This page does not re-derive either piece: it connects the two. For the join/meet cross products, the
-signed point-to-line distance and the 4&#215;4-determinant plane construction, see
-xref:points-lines-planes.adoc[]; for why five robust variants exist at all and the RANSAC/LMedS/MSAC equations
-behind them, see xref:estimators.adoc[] (particularly xref:estimators.adoc#non-robust-vs-robust[],
+library. This page does three things: it derives, from the incidence equations, the *least-squares* version of each
+problem (line or plane through _n_ points, point where _n_ lines or planes meet) and proves why the singular vector
+of the smallest singular value solves it; it states exactly what the robust estimators of this library compute
+(minimal sample, residual, degenerate samples, refinement); and it explains the Levenberg-Marquardt refiners of the
+two point hierarchies. Symbols are those of xref:notation.adoc[]. For why five robust variants exist at all, see
+xref:estimators.adoc[] (particularly xref:estimators.adoc#non-robust-vs-robust[],
 xref:estimators.adoc#ransac[], xref:estimators.adoc#lmeds[], xref:estimators.adoc#msac[] and
 xref:estimators.adoc#prosac-promeds[]).
 
-A structural quirk worth flagging up front: unlike `Line2D` and `Plane`, there is no non-robust
-`Point2DEstimator`/`Point3DEstimator` class at all -- `Point2DRobustEstimator`/`Point3DRobustEstimator` are
-abstract classes with *no* non-robust sibling, only the five robust wrappers. The minimal-sample closed form
-(line&#8745;line, or plane&#8745;plane&#8745;plane) is inlined directly inside each concrete
-`RANSACXxx`/`LMedSXxx`/... class instead of living in a standalone estimator, exactly as
-xref:estimators.adoc#non-robust-vs-robust[] describes for `PlaneEstimator` (which likewise does not exist as a
-public class).
+[#overview]
+== Summary of the four hierarchies
 
-== Point2D and Point3D: the point that best fits a pencil of lines or planes
-
-`Point2DRobustEstimator` and `Point3DRobustEstimator` solve the dual problem to the other two hierarchies
-below: instead of fitting a line/plane through points, they fit a *point* through lines/planes.
-`Point2DRobustEstimator`'s own class javadoc reads, verbatim: *"This is an abstract class for algorithms to
-robustly find the best 3D point that intersects in a collection of 2D lines."*
-
-That "3D point" is a real, verified copy-paste typo in the source (`Point2DRobustEstimator.java:34-37`) --
-the class is unambiguously about `Point2D` (its `estimate()` returns `Point2D`, its `MINIMUM_SIZE` counts
-`Line2D` instances, and `Point3DRobustEstimator`'s own javadoc immediately below it correctly says "3D point"
-for the actual 3D case). It is mentioned here because it is genuinely in the shipped javadoc, not because it
-changes anything about how the class behaves.
-
-[cols="1,1,2",options="header"]
+[cols="2,2,2,2,2",options="header"]
 |===
-|  |`Point2DRobustEstimator` |`Point3DRobustEstimator`
+|Class |Fits |Minimal sample (`MINIMUM_SIZE`) |Minimal solver |Residual (geometric)
 
-|Fits
-|the best 2D point that intersects a collection of `Line2D` (`Point2DRobustEstimator.java:34-38`)
-|the best 3D point that intersects a collection of `Plane` (`Point3DRobustEstimator.java:34-38`)
+|`Line2DRobustEstimator`
+|a `Line2D` through `Point2D` samples
+|2 points
+|`new Line2D(p1, p2, false)`
+|stem:[\lvert d\rvert], point-to-line distance
 
-|`MINIMUM_SIZE`
+|`PlaneRobustEstimator`
+|a `Plane` through `Point3D` samples
+|3 points
+|`new Plane(p1, p2, p3)`
+|stem:[\lvert d\rvert], point-to-plane distance
+
+|`Point2DRobustEstimator`
+|the `Point2D` where `Line2D` samples meet
 |2 lines
+|`line1.getIntersection(line2)`
+|stem:[\lvert d\rvert], point-to-line distance
+
+|`Point3DRobustEstimator`
+|the `Point3D` where `Plane` samples meet
 |3 planes
-
-|Closed-form construction
-|`line1.getIntersection(line2)` -- line&#8745;line meet
-|`plane1.getIntersection(plane2, plane3)` -- plane&#8745;plane&#8745;plane meet
-
-|Concrete subclasses
-|`{RANSAC\|LMedS\|MSAC\|PROSAC\|PROMedS}Point2DRobustEstimator`
-|`{RANSAC\|LMedS\|MSAC\|PROSAC\|PROMedS}Point3DRobustEstimator`
+|`plane1.getIntersection(plane2, plane3)`
+|stem:[\lvert d\rvert], point-to-plane distance
 |===
 
-The closed-form step is a direct call into the meet operation xref:points-lines-planes.adoc[] already covers
-under xref:points-lines-planes.adoc#shared-operations[Shared operations: incidence, join, meet]:
-`RANSACPoint2DRobustEstimator`'s
-`estimatePreliminarSolutions` draws 2 lines from the minimal sample and calls
-`line1.getIntersection(line2)` (`RANSACPoint2DRobustEstimator.java:254-264`, with the actual intersection at
-line 259); `RANSACPoint3DRobustEstimator` does the analogous 3-plane version,
-`plane1.getIntersection(plane2, plane3)` (`RANSACPoint3DRobustEstimator.java:254-265`). Both are the same
-SVD null-space computation used for `Line2D.intersection`/`Plane.intersection` -- the numerical generalization
-of the cross-product meet `m = l1 &#215; l2`.
+All residuals are `Math.abs(signedDistance(...))`, computed after normalizing both operands
+(`Line2DRobustEstimator.residual`, `PlaneRobustEstimator.residual`, `Point2DRobustEstimator.residual`,
+`Point3DRobustEstimator.residual`), i.e. the *geometric* (Euclidean) distance derived in
+xref:points-lines-planes.adoc#line-distance[Distance and closest point], not the algebraic value stem:[\mathbf{l}^{\mathsf T}\mathbf{x}].
+`DEFAULT_ROBUST_METHOD` of the four abstract classes is `PROMEDS`.
 
-The residual each robust wrapper scores a candidate point against is *not* a point-to-point distance -- it is
-the point's distance to each of the input lines/planes it was not built from, using exactly the signed distance
-formula already derived on xref:points-lines-planes.adoc[]. `Point2DRobustEstimator.residual(Point2D, Line2D)`
-(`Point2DRobustEstimator.java:866-871`) is:
+A structural quirk worth flagging up front: unlike `Line2D` and `Plane`, there is no non-robust
+`Point2DEstimator`/`Point3DEstimator`, and there is no non-robust `LineEstimator`/`PlaneEstimator` either. The four
+abstract classes have *only* the five robust wrappers, and the minimal solvers are inlined in the `RobustListener`
+inner class of each abstract class (`estimatePreliminarSolutions`), shared by the five wrappers, exactly as
+xref:estimators.adoc#non-robust-vs-robust[] describes. The library therefore has no `LineEstimator` that fits a line
+to _n_ points in the least-squares sense; the next section derives what such a fit would compute, and
+<<ls-example>> shows how to obtain it with `irurueta-algebra`.
+
+[#ls-background]
+== Least-squares fits: derivation
+
+[#ls-homogeneous]
+=== Minimizing stem:[\|\mathbf{A}\mathbf{x}\|] subject to stem:[\|\mathbf{x}\|=1]
+
+*Problem.* Each point lying on a line (or plane) gives one homogeneous linear equation in the unknown coefficient
+vector stem:[\mathbf{x}]. Stacking stem:[n] of them gives an stem:[n\times k] matrix stem:[\mathbf{A}] with more equations than unknowns
+(stem:[n\ge k]), and stem:[\mathbf{A}\mathbf{x}=\mathbf{0}] has no non-trivial solution when the data are noisy. Because stem:[\mathbf{x}]
+is only defined up to scale, the scale is fixed with stem:[\|\mathbf{x}\|=1] and the best compromise is
+
+[stem]
+++++
+\hat{\mathbf{x}}=\arg\min_{\|\mathbf{x}\|=1}\|\mathbf{A}\mathbf{x}\|
+++++
+
+*Proof that the minimizer is the right singular vector of the smallest singular value.* Let
+stem:[\mathbf{A}=\mathbf{U}\mathbf{\Sigma}\mathbf{V}^{\mathsf T}] be the SVD, with singular values
+stem:[\sigma_1\ge\dots\ge\sigma_k\ge 0] and stem:[\mathbf{V}=[\mathbf{v}_1,\dots,\mathbf{v}_k\]]. Orthogonal matrices
+preserve the Euclidean norm, so stem:[\|\mathbf{A}\mathbf{x}\|=\|\mathbf{\Sigma}\mathbf{V}^{\mathsf T}\mathbf{x}\|] and
+stem:[\|\mathbf{V}^{\mathsf T}\mathbf{x}\|=\|\mathbf{x}\|=1]. With stem:[\mathbf{y}=\mathbf{V}^{\mathsf T}\mathbf{x}]
+the problem becomes the minimization of stem:[\sum_i\sigma_i^2y_i^2] over stem:[\|\mathbf{y}\|=1], and since
+stem:[\sum_i\sigma_i^2y_i^2\ge\sigma_k^2\sum_iy_i^2=\sigma_k^2] with equality for stem:[\mathbf{y}=\mathbf{e}_k],
+the minimum is stem:[\sigma_k] attained at stem:[\mathbf{x}=\mathbf{v}_k], the last column of stem:[\mathbf{V}]
+(xref:reference.adoc#bib-hartley-zisserman[HZ], appendix A5.3, pp. 592-593, Algorithm A5.4, which also notes that
+stem:[\mathbf{v}_k] is the eigenvector of stem:[\mathbf{A}^{\mathsf T}\mathbf{A}] of the smallest eigenvalue). The solution is
+unique when stem:[\sigma_k<\sigma_{k-1}] and ambiguous (a whole subspace) when the smallest singular value is repeated.
+This is the same statement as "the null-space of a rank-deficient matrix", which is how
+xref:points-lines-planes.adoc#join-meet[join and meet] use it for exact data.
+
+[#ls-line-plane]
+=== Line through _n_ points, plane through _n_ points
+
+*Minimal sample.* 2 points (line) or 3 points (plane); with exactly that many, the fit is the join of
+xref:points-lines-planes.adoc#join-meet[Join and meet].
+
+*Algebraic fit.* For points stem:[\mathbf{m}_i=(x_i,y_i,1)^{\mathsf T}] the stacked system is
+stem:[\mathbf{A}=[\mathbf{m}_1,\dots,\mathbf{m}_n\]^{\mathsf T}] (stem:[n\times 3]) and the unknown is
+stem:[\mathbf{l}=(a,b,c)^{\mathsf T}]; the algebraic residual of each point is stem:[\mathbf{m}_i^{\mathsf T}\mathbf{l}],
+and the minimizer of stem:[\|\mathbf{A}\mathbf{l}\|] is the right singular vector above. Note that this minimizes
+stem:[\sum_i(ax_i+by_i+c)^2] with the *constraint stem:[a^2+b^2+c^2=1]*, whereas the true Euclidean distance of a point
+is stem:[(ax_i+by_i+c)/\sqrt{a^2+b^2}], so in general the algebraic fit is not the geometric one.
+
+*Geometric (orthogonal) fit.* Minimize the sum of squared distances stem:[\sum_i d_i^2] with
+stem:[d_i=\mathbf{n}^{\mathsf T}\mathbf{p}_i+c], stem:[\mathbf{n}=(a,b)^{\mathsf T}], stem:[\|\mathbf{n}\|=1]. The
+derivative with respect to stem:[c] vanishes when
+
+[stem]
+++++
+\sum_i(\mathbf{n}^{\mathsf T}\mathbf{p}_i+c)=0\;\Longrightarrow\; c=-\mathbf{n}^{\mathsf T}\bar{\mathbf{p}},\qquad
+\bar{\mathbf{p}}=\frac1n\sum_i\mathbf{p}_i
+++++
+
+so the best line *passes through the centroid* stem:[\bar{\mathbf{p}}]. Substituting,
+stem:[d_i=\mathbf{n}^{\mathsf T} \tilde{\mathbf{p}}_i] with stem:[\tilde{\mathbf{p}}_i=\mathbf{p}_i-\bar{\mathbf{p}}], hence with the centred data matrix
+stem:[\tilde{\mathbf{A}}=[\tilde{\mathbf{p}}_1,\dots,\tilde{\mathbf{p}}_n\]^{\mathsf T}] (stem:[n\times 2]) the cost is
+stem:[\|\tilde{\mathbf{A}}\mathbf{n}\|^2] with stem:[\|\mathbf{n}\|=1]: by the previous proof, stem:[\mathbf{n}] is the right
+singular vector of stem:[\tilde{\mathbf{A}}] of the smallest singular value (the minor axis of the point scatter), and the
+residual sum of squares equals stem:[\sigma_{\min}^2]. For a plane the same steps with stem:[\mathbf{p}_i\in\mathbb{R}^3] give
+stem:[\tilde{\mathbf{A}}] of size stem:[n\times 3], the plane normal as its smallest right singular vector and
+stem:[d=-\mathbf{n}^{\mathsf T}\bar{\mathbf{p}}]. This is *total least squares* (orthogonal regression); it treats
+stem:[x] and stem:[y] symmetrically, so unlike the ordinary regression stem:[y=kx+q] it also fits vertical lines.
+
+*When the algebraic fit equals the geometric one.* Centre the points at the origin. Then
+stem:[\sum_i\tilde x_i= \sum_i\tilde y_i=0], and for stem:[\tilde{\mathbf{m}}_i=(\tilde x_i,\tilde y_i,1)^{\mathsf T}]
+
+[stem]
+++++
+\mathbf{A}^{\mathsf T}\mathbf{A}=\begin{bmatrix}\tilde{\mathbf{A}}^{\mathsf T}\tilde{\mathbf{A}}&\mathbf{0}\\\mathbf{0}^{\mathsf T}&n\end{bmatrix}
+++++
+
+is block diagonal, so its eigenvectors are those of stem:[\tilde{\mathbf{A}}^{\mathsf T}\tilde{\mathbf{A}}] (extended with a zero
+third component, i.e. stem:[c=0]) and stem:[(0,0,1)^{\mathsf T}] with eigenvalue stem:[n]. If the smallest eigenvalue
+stem:[\sigma_{\min}^2] of stem:[\tilde{\mathbf{A}}^{\mathsf T}\tilde{\mathbf{A}}] is at most stem:[n] (the root-mean-square
+deviation along the minor axis is at most one unit), the smallest eigenvector of the whole matrix is the geometric
+solution. This always holds when the data are scaled so that the mean squared distance to the centroid is 2, because then
+stem:[\sigma_{\min}^2+\sigma_{\max}^2=2n] and hence stem:[\sigma_{\min}^2\le n]. So algebraic and geometric fits coincide for
+centred, suitably scaled data, which is the idea behind the Hartley normalization used by the transformation and camera
+estimators (see xref:transformation-estimators.adoc[]); for raw data far from the origin, or of very different scale, they
+differ. *Which one the robust estimators use:* they score with the geometric distance
+(see <<overview>>), so the model they report is the one that is consistent with the threshold in length units.
+
+[#ls-meet]
+=== Point where _n_ lines (or planes) meet
+
+*Minimal sample.* 2 lines in the plane, 3 planes in space.
+
+*Geometric fit.* Write each line with unit normal, stem:[\hat{\mathbf{n}}_i=\mathbf{n}_i/\|\mathbf{n}_i\|] and
+stem:[\hat c_i=c_i/\|\mathbf{n}_i\|] (so that stem:[d_i=\hat{\mathbf{n}}_i^{\mathsf T}\mathbf{x}+\hat c_i] is the
+distance of the inhomogeneous point stem:[\mathbf{x}]). The cost stem:[\sum_id_i^2] is quadratic in stem:[\mathbf{x}]; its
+gradient vanishes at the solution of the *normal equations*
+(xref:reference.adoc#bib-hartley-zisserman[HZ], appendix A5.2.1, eq. A5.2, p. 591)
+
+[stem]
+++++
+\Big(\sum_i\hat{\mathbf{n}}_i\hat{\mathbf{n}}_i^{\mathsf T}\Big)\mathbf{x}=-\sum_i\hat c_i\,\hat{\mathbf{n}}_i
+++++
+
+a stem:[2\times 2] (lines) or stem:[3\times 3] (planes) system, solvable if and only if the normals span the space, i.e.
+the lines are not all parallel (stem:[\sum\hat{\mathbf{n}}_i\hat{\mathbf{n}}_i^{\mathsf T}] is singular exactly in that case).
+The same equations come from stem:[\mathbf{x}\mapsto\mathbf{A}\mathbf{x}+\mathbf{b}] with stem:[\mathbf{A}] stacking
+stem:[\hat{\mathbf{n}}_i^{\mathsf T}] and stem:[\mathbf{b}] stacking stem:[\hat c_i].
+
+*Algebraic (homogeneous) fit.* Stacking stem:[\mathbf{l}_i^{\mathsf T}\mathbf{X}=0] gives stem:[\mathbf{A}=[\mathbf{l}_1,\dots,\mathbf{l}_n\]^{\mathsf T}]
+and the right singular vector of its smallest singular value, exactly as in <<ls-homogeneous>>. It handles points at
+infinity (stem:[w=0], parallel lines) naturally, but the constraint stem:[\|\mathbf{X}\|=1] on a homogeneous vector is not a
+metric one: the algebraic residual is stem:[\mathbf{l}_i^{\mathsf T}\mathbf{X}=w\,\|\mathbf{n}_i\|\,d_i], the distance scaled by the
+homogeneous coordinate stem:[w] of the candidate and by the norm of each line normal, so the lines should at least be
+normalized to unit stem:[\hat{\mathbf{n}}_i] before stacking.
+
+*Degenerate configurations (mapped to the library).* All lines parallel (no unique finite point; the minimal solver
+`getIntersection` returns a point at infinity, and two coincident lines make it throw `NoIntersectionException`, which the
+robust estimators catch and treat as "no candidate for this sample"); three planes sharing a pencil (rank below 3, also
+`NoIntersectionException`); three collinear points or two coincident points for the join (`ColinearPointsException` /
+`CoincidentPointsException`, caught the same way). Details in xref:points-lines-planes.adoc#join-meet[Join and meet].
+
+*Numerical considerations.* The SVD route works on stem:[\mathbf{A}] directly and still returns a minimizer when the problem is nearly rank
+deficient; forming the normal equations squares the condition number of stem:[\mathbf{A}], which is harmless for the
+small stem:[2\times 2] and stem:[3\times 3] systems of unit normals used here. *Complexity:* stem:[O(n)] to accumulate (or centre) the data plus a constant-size
+decomposition, since the matrices have at most 3 columns.
+
+[#robust]
+== What the robust estimators compute
+
+The closed-form step of each wrapper is the minimal solver of <<overview>>; the surrounding loop (sampling, scoring,
+thresholds) is the generic `irurueta-numerical` machinery of xref:estimators.adoc#shared-architecture[]. Specifically:
+
+* `Line2DRobustEstimator`: draws 2 points and builds `new Line2D(point1, point2, false)`. If the two points coincide
+the constructor throws `CoincidentPointsException`, the sample is discarded and no candidate is added.
+* `PlaneRobustEstimator`: draws 3 points and builds `new Plane(point1, point2, point3)`; collinear points throw
+`ColinearPointsException` and the sample is discarded.
+* `Point2DRobustEstimator`: draws 2 lines and calls `line1.getIntersection(line2)`; `NoIntersectionException` (coincident
+lines) discards the sample.
+* `Point3DRobustEstimator`: draws 3 planes and calls `plane1.getIntersection(plane2, plane3)`; `NoIntersectionException`
+(planes in a pencil) discards the sample.
+
+Candidates are scored with the geometric residual of <<overview>> against *every* input, not only the samples that
+built them: a candidate point's cost is how far it sits from each other line or plane, which is what lets the
+estimators reject outliers (xref:estimators.adoc#non-robust-vs-robust[]). Two quirks of the shipped Javadoc and API are
+worth knowing:
+
+* `Point2DRobustEstimator`'s class Javadoc says "best 3D point that intersects in a collection of 2D lines": a copy-paste
+typo; the class returns a `Point2D` and its `MINIMUM_SIZE` counts `Line2D` instances.
+* `Line2DRobustEstimator` and `PlaneRobustEstimator` return the best *minimal-sample* model directly; they perform *no*
+least-squares or other refinement over the inliers. Only the two point estimators refine (next section). To refine a
+line or a plane over its inliers use the SVD recipe of <<ls-line-plane>> (see <<ls-example>>).
 
 [source,java]
 ----
-protected double residual(final Point2D p, final Line2D line) {
-    p.normalize();
-    line.normalize();
-    return Math.abs(line.signedDistance(p));
-}
-----
-
-i.e. stem:[|d(\mathbf{m}, \mathbf{l})| = \left|\dfrac{\mathbf{m}^T \cdot \mathbf{l}}{\sqrt{l_1^2 + l_2^2}}\right|] -- the same
-`Line2D.signedDistance` formula xref:points-lines-planes.adoc[] derives from the PhD thesis's
-xref:attachment$irurueta-phd-thesis.pdf#page=17[Proof 1.1].
-`Point3DRobustEstimator.residual(Point3D, Plane)` (`Point3DRobustEstimator.java:865-870`) is the 3D analogue,
-`Math.abs(plane.signedDistance(p))`, using `Plane.signedDistance(Point3D)` (`Plane.java:515-525`) -- the same
-"dot product of homogeneous coordinates, normalized by the coefficient norm" pattern one dimension up, applied
-to stem:[\boldsymbol{\Pi}^T \cdot \mathbf{M} = 0] instead of stem:[\mathbf{m}^T \cdot \mathbf{l} = 0]. So a candidate 2D point's total cost
-is effectively how far it sits, on average or under a threshold, from *every* sampled line, not just the two it
-was built from -- exactly the outlier-rejection role xref:estimators.adoc#non-robust-vs-robust[] describes.
-
-[source,java]
-----
-// find the 2D point best explained by a set of (possibly noisy) 2D lines
+// the 2D point best explained by a set of (possibly noisy) 2D lines
 final var estimator = new RANSACPoint2DRobustEstimator(lines);
-estimator.setThreshold(1.0); // 1 pixel, RANSACPoint2DRobustEstimator.DEFAULT_THRESHOLD
-final var bestPoint = estimator.estimate();
+estimator.setThreshold(0.5);                      // distance units; DEFAULT_THRESHOLD is 1.0
+final var bestPoint = estimator.estimate();       // (1.0, 2.0) for the lines x = 1, y = 2, x + y = 3.1
 
 // the 3D dual: best 3D point explained by a set of 3D planes
 final var estimator3D = new RANSACPoint3DRobustEstimator(planes);
-estimator3D.setThreshold(1.0); // 1 "voxel", RANSACPoint3DRobustEstimator.DEFAULT_THRESHOLD
+estimator3D.setThreshold(0.1);
 final var bestPoint3D = estimator3D.estimate();
+
+// the 2D line best explained by a noisy set of 2D points, with outliers
+final var lineEstimator = new RANSACLine2DRobustEstimator(points);
+lineEstimator.setThreshold(0.05);
+final var bestLine = lineEstimator.estimate();
+
+// the 3D plane best explained by a noisy set of 3D points
+final var planeEstimator = new RANSACPlaneRobustEstimator(points3D);
+planeEstimator.setThreshold(0.05);
+final var bestPlane = planeEstimator.estimate();
 ----
 
-== Line2D: the line that best fits a set of points
+[#point-refiners]
+== Refinement of the point estimates
 
-`Line2DRobustEstimator`'s own javadoc is exactly the mirror image of the point case above -- and correctly
-worded, unlike `Point2DRobustEstimator`'s: *"This is an abstract class for algorithms to robustly find the
-best 2D line that passes through a collection of 2D points."*
+`Point2DRobustEstimator` and `Point3DRobustEstimator` carry `refineResult` (default `DEFAULT_REFINE_RESULT = true`),
+`refinementCoordinatesType` (default `INHOMOGENEOUS_COORDINATES`) and `keepCovariance` (default `false`). After the
+robust loop finds the best candidate and its inlier set, `attemptRefine` builds a `Point2DRefiner`/`Point3DRefiner` over
+the inlier lines or planes. The refiner minimizes the sum of squared geometric residuals of the inliers with
+`LevenbergMarquardtMultiDimensionFitter` from `irurueta-numerical`:
 
-`MINIMUM_SIZE` is 2 (`Line2DRobustEstimator.java:36`). The closed-form step is the join operation
-xref:points-lines-planes.adoc[] derives as the point-line duality's cross product,
-stem:[\mathbf{l} = \mathbf{m}_1 \times \mathbf{m}_2]: `RANSACLine2DRobustEstimator.estimatePreliminarSolutions`
-(`RANSACLine2DRobustEstimator.java:179-189`) draws two points from the minimal sample and constructs
+[stem]
+++++
+\hat{\mathbf{x}}=\arg\min_{\mathbf{x}}\sum_{i\in\text{inliers}}d_i(\mathbf{x})^2,\qquad d_i(\mathbf{x})=
+\frac{\mathbf{l}_i^{\mathsf T}\mathbf{x}}{w\sqrt{a_i^2+b_i^2}}
+++++
+
+* *Parametrisation.* `InhomogeneousPoint2DRefiner`/`InhomogeneousPoint3DRefiner` optimize the 2 (3) Cartesian
+coordinates, which cannot represent points at infinity. `HomogeneousPoint2DRefiner`/`HomogeneousPoint3DRefiner`
+optimize the 3 (4) homogeneous coordinates.
+* *Data layout.* The fitter is asked to fit the function "residual of an input line (or plane)" to a target of zero:
+the inputs `x` are the normalized coefficients of each inlier, the outputs `y` are all `0.0`, and the gradient of the
+residual with respect to the point coordinates comes from numerical differentiation (`GradientEstimator`). The
+residual used inside the fit is the absolute distance, which has the same square as the signed one.
+* *Gauge fixing.* A homogeneous point is defined up to scale, and the distance divides by `w`, so scaling the point
+changes no residual: the Jacobian has a zero column direction, the normal matrix of the fit is rank deficient and its
+covariance cannot be computed once residuals vanish. `HomogeneousPointGauge` removes the ambiguity by appending one extra
+sample whose residual is stem:[\omega(\|\mathbf{x}\|^2-1)] (gradient stem:[2\omega\mathbf{x}]), which pins the point at unit norm; the
+initial estimate is first scaled to unit norm. The weight stem:[\omega] is the root mean square of the residual gradients
+collected at the initial estimation, so that the constraint is of the same order as the data terms and the fit stays well
+conditioned.
+* *Standard deviation and covariance.* The fitter receives `refinementStandardDeviation`, which is the `threshold` for
+RANSAC/MSAC/PROSAC and the estimated threshold of the inliers data for LMedS/PROMedS. With `keepCovariance` the refiner keeps
+`fitter.getCovar()`, the covariance of the refined parameters, which in the fitter's documentation is the inverse of the
+Jacobian normal matrix weighted by stem:[1/\sigma^2] (checked on the `irurueta-numerical` 1.7.1 sources) -- it is only
+as meaningful as stem:[\sigma].
+* *Acceptance.* The refined point replaces the robust one only if its total residual, the *sum of absolute distances* over
+the inliers (`totalResidual`), is smaller than that of the initial estimate; otherwise the robust point is returned.
+Note that the fit minimizes squared distances but acceptance is decided on the sum of absolute ones, so in rare cases a
+better least-squares point can be rejected. Any `RefinerException`, `LockedException`, `NotReadyException` or unchecked
+exception during refinement is swallowed and the unrefined point is returned.
+
+*Complexity.* Per Levenberg-Marquardt iteration stem:[O(m)] for stem:[m] inliers (the Jacobian has stem:[m] rows and 2-4
+columns); the number of iterations is decided by the fitter.
+
+[#ls-example]
+== Code example
+
+The snippets below were compiled against the current API. `fitLine`, `fitPlane` and `meetPoint` are *not* library methods:
+they implement the derivations above with `Matrix`, `SingularValueDecomposer` and `Utils.solve` of `irurueta-algebra`.
 
 [source,java]
 ----
-final var line = new Line2D(point1, point2, false);
-----
+import com.irurueta.algebra.Matrix;
+import com.irurueta.algebra.SingularValueDecomposer;
+import com.irurueta.algebra.Utils;
+import com.irurueta.geometry.*;
+import java.util.List;
 
-(`RANSACLine2DRobustEstimator.java:184`). That three-argument constructor delegates to
-`setParametersFromPairOfPoints` (`Line2D.java:118-120` for the constructor, `Line2D.java:330` for the
-implementation), the same SVD null-space join xref:points-lines-planes.adoc[] describes under
-xref:points-lines-planes.adoc#shared-operations[Shared operations] -- the numerical,
-arbitrary-precision form of `l = m1 &#215; m2` that the third `noThrow` boolean argument guards against
-throwing a `CoincidentPointsException` when the two sampled points happen to coincide (the surrounding
-`try`/`catch` at `RANSACLine2DRobustEstimator.java:183-188` simply drops that sample and adds no candidate).
+/** Orthogonal least-squares line through n points: normal = last right singular vector of the centred data. */
+static Line2D fitLine(final List<Point2D> points) throws Exception {
+    final var n = points.size();
+    var cx = 0.0;
+    var cy = 0.0;
+    for (final var p : points) {
+        cx += p.getInhomX() / n;
+        cy += p.getInhomY() / n;
+    }
+    final var a = new Matrix(n, 2);                       // centred data
+    for (var i = 0; i < n; i++) {
+        a.setElementAt(i, 0, points.get(i).getInhomX() - cx);
+        a.setElementAt(i, 1, points.get(i).getInhomY() - cy);
+    }
+    final var svd = new SingularValueDecomposer(a);
+    svd.decompose();
+    final var v = svd.getV();                              // smallest singular value: last column
+    final var nx = v.getElementAt(0, 1);
+    final var ny = v.getElementAt(1, 1);
+    return new Line2D(nx, ny, -(nx * cx + ny * cy));       // passes through the centroid
+}
 
-The residual is the same signed point-to-line distance used above, just with the roles of point and line
-swapped: `Line2DRobustEstimator.residual(Line2D, Point2D)` (`Line2DRobustEstimator.java:722-727`) is
-
-[source,java]
-----
-protected double residual(final Line2D l, final Point2D point) {
-    l.normalize();
-    point.normalize();
-    return Math.abs(l.signedDistance(point));
+/** Point minimizing the sum of squared distances to n lines (normal equations). */
+static Point2D meetPoint(final List<Line2D> lines) throws Exception {
+    final var ata = new Matrix(2, 2);
+    final var atb = new double[2];
+    for (final var line : lines) {
+        final var norm = Math.hypot(line.getA(), line.getB());
+        final var nx = line.getA() / norm;
+        final var ny = line.getB() / norm;
+        final var c = line.getC() / norm;
+        ata.setElementAt(0, 0, ata.getElementAt(0, 0) + nx * nx);
+        ata.setElementAt(0, 1, ata.getElementAt(0, 1) + nx * ny);
+        ata.setElementAt(1, 0, ata.getElementAt(1, 0) + nx * ny);
+        ata.setElementAt(1, 1, ata.getElementAt(1, 1) + ny * ny);
+        atb[0] -= c * nx;
+        atb[1] -= c * ny;
+    }
+    final var x = Utils.solve(ata, atb);
+    return new InhomogeneousPoint2D(x[0], x[1]);
 }
 ----
 
--- literally `Line2D.signedDistance(Point2D)` (`Line2D.java:460`), the exact formula
-xref:points-lines-planes.adoc[] derives via
-xref:attachment$irurueta-phd-thesis.pdf#page=17[Proof 1.1] of the PhD thesis (projecting stem:[\mathbf{m} - \mathbf{m}'] onto
-the
-line's director vector). This is the cleanest instance of the pattern in this whole page: the non-robust
-algorithm (`l = m1 &#215; m2`) and the residual stem:[(`|\mathbf{m}^T \cdot \mathbf{l}| / \|(l_1,l_2)\|`)] are both operations
-xref:points-lines-planes.adoc[] already fully derives -- `Line2DRobustEstimator` and its five concrete
-subclasses contribute nothing mathematically new, only the sampling/scoring loop from
-xref:estimators.adoc#shared-architecture[].
+Fitting 50 points of stem:[y=0.5x+1] with Gaussian noise of 0.01 gives a slope of about 0.5006 and an intercept of about
+0.997; `meetPoint` for the lines stem:[x=1], stem:[y=2], stem:[x+y=3.1] gives stem:[(1.025,\,2.025)], which satisfies the
+normal equations (the residuals stem:[0.025], stem:[0.025] and stem:[-0.05/\sqrt2] have zero weighted sum). `fitPlane` is the
+same with a stem:[n\times 3] centred matrix, the last column of stem:[\mathbf{V}] (index 2) as the normal and
+stem:[d=-\mathbf{n}^{\mathsf T}\bar{\mathbf{p}}].
 
-[source,java]
-----
-// find the 2D line best explained by a noisy set of 2D points
-final var estimator = new RANSACLine2DRobustEstimator(points);
-estimator.setThreshold(1.0); // 1 pixel, RANSACLine2DRobustEstimator.DEFAULT_THRESHOLD
-final var bestLine = estimator.estimate();
-----
-
-== Plane: the plane that best fits a set of points
-
-`PlaneRobustEstimator`'s javadoc reads: *"This is an abstract class for algorithms to robustly find the best
-3D plane that passes through a collection of 3D points."*
-
-`MINIMUM_SIZE` is 3 (`PlaneRobustEstimator.java:36`). The closed form is the 3D join
-xref:points-lines-planes.adoc[] derives from the 4&#215;4-determinant/Laplace-expansion argument: any point
-coplanar with three others makes a 4&#215;4 coordinate matrix singular, and that matrix's null-space *is* the
-plane's homogeneous coefficients. `RANSACPlaneRobustEstimator.estimatePreliminarSolutions`
-(`RANSACPlaneRobustEstimator.java:179-190`) draws three points from the minimal sample and constructs
-
-[source,java]
-----
-final var plane = new Plane(point1, point2, point3);
-----
-
-(`RANSACPlaneRobustEstimator.java:185`), catching `ColinearPointsException` when the three sampled points
-happen to be collinear (no plane, so no candidate is added for that sample). This constructor is
-`Plane`'s "join" analogue to `Line2D.setParametersFromPairOfPoints` -- the same SVD null-space technique,
-one dimension up, that xref:points-lines-planes.adoc[] attributes to `Plane.setParametersFromThreePoints`
-under xref:points-lines-planes.adoc#shared-operations[Shared operations].
-
-The residual is the point-to-plane signed distance: `PlaneRobustEstimator.residual(Plane, Point3D)`
-(`PlaneRobustEstimator.java:722-727`) is
-
-[source,java]
-----
-protected double residual(final Plane plane, final Point3D point) {
-    plane.normalize();
-    point.normalize();
-    return Math.abs(plane.signedDistance(point));
-}
-----
-
-i.e. `Plane.signedDistance(Point3D)` (`Plane.java:515-525`), the 3D point-plane-duality analogue
-(stem:[\boldsymbol{\Pi}^T \cdot \mathbf{M} = 0]) of the 2D signed distance xref:points-lines-planes.adoc[] derives in full for
-the point-line case -- the library does not re-derive a separate proof for the plane case in the PhD thesis, but
-the formula (dot product of homogeneous coordinates over the coefficient vector's norm) is structurally
-identical.
-
-[source,java]
-----
-// find the 3D plane best explained by a noisy set of 3D points
-final var estimator = new RANSACPlaneRobustEstimator(points);
-estimator.setThreshold(1.0); // 1 "voxel", RANSACPlaneRobustEstimator.DEFAULT_THRESHOLD
-final var bestPlane = estimator.estimate();
-----
+image::least-squares-line-fit.svg[Orthogonal least-squares line fit: residuals perpendicular to the line, centroid on the line and the normal as the smallest singular vector]
 
 == Shared configuration and what the five variants buy you here
 
-All four abstract classes above (`Point2DRobustEstimator`, `Point3DRobustEstimator`, `Line2DRobustEstimator`,
-`PlaneRobustEstimator`) expose exactly the shared properties xref:estimators.adoc#shared-architecture[]'s table
+All four abstract classes above expose the shared properties that xref:estimators.adoc#shared-architecture[]'s table
 describes generically -- `MINIMUM_SIZE`, `confidence` (`DEFAULT_CONFIDENCE = 0.99`), `maxIterations`
 (`DEFAULT_MAX_ITERATIONS = 5000`), `progressDelta` and a listener -- and none of them implement any sampling or
 scoring logic themselves: every concrete `RANSACXxx`/`LMedSXxx`/`MSACXxx`/`PROSACXxx`/`PROMedSXxx` class hands
-its `estimatePreliminarSolutions`/`computeResidual` pair straight to
-`com.irurueta.numerical.robust`'s generic `RANSACRobustEstimator<T>`, `LMedSRobustEstimator<T>`, etc., exactly
-as xref:estimators.adoc#shared-architecture[] describes for all twelve hierarchies. `Point2DRobustEstimator` and
-`Point3DRobustEstimator` additionally carry a `refineResult`/`refinementCoordinatesType`/`keepCovariance` trio
-(defaulting to Levenberg-Marquardt refinement over the final inlier set, homogeneous or inhomogeneous) that
-`Line2DRobustEstimator` and `PlaneRobustEstimator` do not expose -- the latter two return their robust result
-directly with no separate refinement step.
+its `estimatePreliminarSolutions`/`computeResidual` pair to `com.irurueta.numerical.robust`'s generic
+`RANSACRobustEstimator<T>`, `LMedSRobustEstimator<T>`, etc., as xref:estimators.adoc#shared-architecture[] describes for all
+twelve hierarchies.
 
-What differs between the five variants is exactly what xref:estimators.adoc[] describes in the abstract, and
-it is worth making concrete for this specific line/point/plane fitting problem rather than repeating the
-formulas again:
+What differs between the five variants is what xref:estimators.adoc[] describes in the abstract; for this
+line/point/plane fitting problem:
 
-* **RANSAC/MSAC** need a `threshold` (`DEFAULT_THRESHOLD = 1.0` for every one of the ten concrete classes on
-  this page, documented as "1 pixel" for the 2D hierarchies and "1 voxel" for the 3D ones). Fitting a 2D line to
-  a real, noisy point cloud with, say, 1-pixel Gaussian localization error and a handful of gross mismatches,
-  a threshold around 1-2 pixels (xref:estimators.adoc#ransac[]'s stem:[t^2 = 3.84\sigma^2] for 1
-  degree of freedom) correctly separates inliers from outliers; setting it too tight starts rejecting genuine
-  inliers as noise pushes them just past the boundary, too loose lets outliers vote for a biased line.
-* **LMedS** needs no threshold at all -- useful exactly when that per-image-source pixel/voxel noise level is
-  unknown -- but only while under half the points are outliers; past that, the *median* residual is itself an
-  outlier's residual and `LMedSLine2DRobustEstimator`/`LMedSPlaneRobustEstimator` degrade, whereas
-  `RANSACLine2DRobustEstimator` with a well-chosen threshold keeps working.
-* **PROSAC/PROMedS** need a `double[] qualityScores`, one entry per line/point/plane (e.g.
-  `PROSACLine2DRobustEstimator(List<Point2D> points, double[] qualityScores)`), and simply try
-  high-quality-first minimal samples before falling back to RANSAC's/LMedS's own scoring -- for a line fit from
-  a feature tracker's point correspondences, feeding the tracker's own per-point confidence directly in as
-  `qualityScores` converges to the right line in far fewer of the `maxIterations` than uniform-random sampling
-  would need.
+* **RANSAC/MSAC/PROSAC** take a `threshold` (`DEFAULT_THRESHOLD = 1.0` in the RANSAC, MSAC and PROSAC classes of all four
+hierarchies; the units are those of the data -- pixels for 2D image data, the units of the scene for 3D data). A
+threshold around 1-2 pixels (xref:estimators.adoc#ransac[]'s stem:[t^2 = 3.84\sigma^2] for 1 degree of freedom) separates
+inliers from outliers for 1-pixel Gaussian noise; too tight rejects genuine inliers, too loose lets outliers bias the model.
+* **LMedS/PROMedS** have no inlier threshold: they score with the median of the residuals, so they are useful when the
+noise level is unknown, but only while fewer than half of the samples are outliers. They do have a
+`stopThreshold` (`DEFAULT_STOP_THRESHOLD = 1e-3`, `MIN_STOP_THRESHOLD = 0.0`) that ends the search early once the
+estimated threshold from the median is small enough.
+* **PROSAC/PROMedS** need a `double[] qualityScores`, one per line/point/plane (e.g.
+`PROSACLine2DRobustEstimator(List<Point2D> points, double[] qualityScores)`), and try high-quality samples first.
 
-The number of samples needed for a given confidence still follows xref:estimators.adoc#ransac[]'s eq. 4.18
-directly from `MINIMUM_SIZE`: at `s = 2` (`Line2D`, `Point2D`) a 99%-confidence RANSAC run needs far fewer trials
-for a given outlier ratio than the `s = 3` case (`Plane`, `Point3D`) or the larger-sample hierarchies on
-xref:conic-quadric-estimators.adoc[]/xref:pinhole-camera-estimators.adoc[] -- these three hierarchies are, sample
-efficiency-wise, the cheapest robust fits in the whole library.
+The number of samples needed for a given confidence follows xref:estimators.adoc#ransac[]'s eq. 4.18 from
+`MINIMUM_SIZE`: at stem:[s = 2] (`Line2D`, `Point2D`) a 99%-confidence RANSAC run needs far fewer trials for a given
+outlier ratio than for stem:[s = 3] (`Plane`, `Point3D`) or the larger-sample hierarchies on
+xref:conic-quadric-estimators.adoc[]/xref:pinhole-camera-estimators.adoc[].
 
 == References
 
-No new book or paper citation is introduced on this page. All of the mathematics is either already derived on
-xref:points-lines-planes.adoc[] (the join/meet cross products behind `line1.getIntersection(line2)`,
-`plane1.getIntersection(plane2, plane3)`, `new Line2D(point1, point2, false)`, `new Plane(point1, point2,
-point3)`, and the signed point-to-line distance behind every `residual()` method above, including its 3D
-point-to-plane analogue) or already derived on xref:estimators.adoc[] (the RANSAC/LMedS/MSAC/PROSAC/PROMedS
-scoring rules and sample-count formula, xref:reference.adoc#bib-hartley-zisserman[Hartley & Zisserman] chapter 4
-and xref:reference.adoc#bib-phd-report[Irurueta's PhD thesis]
-xref:attachment$irurueta-phd-thesis.pdf#page=80[&#167;2.5]). Everything specific to this page --
-`MINIMUM_SIZE` values, the exact `estimatePreliminarSolutions`/`computeResidual` code, the `Point2DRobustEstimator`
-javadoc typo, `DEFAULT_THRESHOLD` values -- is drawn directly from the library's own source rather than from any
-of the three source PDFs.
+* xref:reference.adoc#bib-hartley-zisserman[Hartley & Zisserman, _Multiple View Geometry in Computer Vision_, 2nd ed.]
+-- appendix A5.2.1 (eq. A5.2, p. 591) for the normal equations and appendix A5.3 (pp. 592-593, Algorithm A5.4) for the
+minimization of stem:[\|\mathbf{A}\mathbf{x}\|] subject to stem:[\|\mathbf{x}\|=1] by the last column of stem:[\mathbf{V}], both of which were
+read for this page. The derivations of the centred, orthogonal fit, the block-diagonal argument and the gauge
+discussion are worked out here from those results and from the library's source and are not quoted from a reference.
+* The robust-estimation theory (RANSAC/LMedS/MSAC/PROSAC/PROMedS) and its references are on xref:estimators.adoc[];
+the join/meet constructions and distance formulas are on xref:points-lines-planes.adoc[].
+* Everything specific to this page -- `MINIMUM_SIZE` values, solver and residual code, `DEFAULT_*` values, the
+`Point2DRobustEstimator` Javadoc typo, the refiner cost function, gauge and acceptance rule -- is drawn from the
+library's own source.
 
 [#key-classes]
 == Key classes
@@ -303,6 +424,14 @@ https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/iruruet
 |https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/estimators/RANSACPlaneRobustEstimator.java[Source] +
 https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/estimators/RANSACPlaneRobustEstimator.html[Javadoc]
 
+|`Point2DRefiner` / `HomogeneousPoint2DRefiner` / `InhomogeneousPoint2DRefiner`
+|https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/refiners/Point2DRefiner.java[Source] +
+https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/refiners/Point2DRefiner.html[Javadoc]
+
+|`Point3DRefiner` / `HomogeneousPoint3DRefiner` / `InhomogeneousPoint3DRefiner`
+|https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/refiners/Point3DRefiner.java[Source] +
+https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/refiners/Point3DRefiner.html[Javadoc]
+
 |`Line2D`
 |https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/Line2D.java[Source] +
 https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/Line2D.html[Javadoc]
@@ -312,11 +441,17 @@ https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/iruruet
 https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/Plane.html[Javadoc]
 |===
 
+NOTE: The least-squares example also uses `Matrix`, `SingularValueDecomposer` and `Utils` from the sibling
+https://github.com/albertoirurueta/irurueta-algebra[irurueta-algebra] library, and the refiners use
+`LevenbergMarquardtMultiDimensionFitter` from https://github.com/albertoirurueta/irurueta-numerical[irurueta-numerical];
+neither is part of this repository.
+
 == Related pages
 
 * xref:estimators.adoc[] -- the general robust-estimation theory (non-robust vs. robust, RANSAC/LMedS/MSAC/
   PROSAC/PROMedS equations, shared `com.irurueta.numerical.robust` architecture) this page builds on.
-* xref:points-lines-planes.adoc[] -- the point/line/plane entities themselves, their homogeneous
-  representations, and the join/meet/signed-distance math these estimators wrap.
+* xref:points-lines-planes.adoc[] -- the point/line/plane entities, their homogeneous representations, and the
+  join/meet/signed-distance math these estimators wrap.
+* xref:notation.adoc[] -- the symbols used in the derivations.
 * xref:conic-quadric-estimators.adoc[], xref:transformation-estimators.adoc[], xref:pinhole-camera-estimators.adoc[]
   -- the other three estimator hierarchy pages xref:estimators.adoc[] introduces.
