@@ -51,8 +51,11 @@ public class EuclideanTransformation2DRefiner extends
 
     /**
      * Tolerance used by the Levenberg-Marquardt fitter to stop iterating.
+     * It is tighter than the fitter default (1e-3), which stops too early on colinear data, but not so tight that
+     * large or noisy inlier sets risk reaching the fitter's maximum number of iterations (which would make the
+     * refinement fail and the robust estimator fall back to its non-refined estimate).
      */
-    private static final double FITTER_TOLERANCE = 1e-9;
+    private static final double FITTER_TOLERANCE = 1e-6;
 
     /**
      * Point to be reused when computing residuals.
@@ -289,7 +292,7 @@ public class EuclideanTransformation2DRefiner extends
                     getRefinementStandardDeviation());
             // The default tolerance (1e-3) is an absolute/relative change of chi-square, which stops the
             // iterations too early when residuals are tiny (e.g. colinear data), leaving the translation
-            // inaccurate. A much tighter tolerance is used; dependency tolerance is not scaled by sigma.
+            // inaccurate. A tighter tolerance (FITTER_TOLERANCE) is used; dependency tolerance is not scaled by sigma.
             fitter.setTol(FITTER_TOLERANCE);
 
             fitter.fit();

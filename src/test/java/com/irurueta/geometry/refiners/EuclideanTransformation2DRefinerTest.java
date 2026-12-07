@@ -441,6 +441,15 @@ class EuclideanTransformation2DRefinerTest implements RefinerListener<EuclideanT
         assertEquals(3, covariance.getColumns());
     }
 
+    @Test
+    void refine_whenCovarianceIsNotKept_returnsNullCovariance()
+            throws LockedException, NotReadyException, RefinerException {
+        final var refined = refineColinear(COLINEAR_SEEDS[0], false);
+
+        assertNull(refined.refiner.getCovariance());
+        assertArrayEquals(refined.expected.getTranslation(), refined.result.getTranslation(), ABSOLUTE_ERROR);
+    }
+
     private static ColinearRefinement refineColinear(final long seed, final boolean keepCovariance)
             throws LockedException, NotReadyException, RefinerException {
         final var random = new Random(seed);
