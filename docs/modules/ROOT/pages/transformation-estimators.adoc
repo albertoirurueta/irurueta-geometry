@@ -28,11 +28,11 @@ groups:
 |**duplicates**: rebuilds the same linear solve inline, once per robust subclass
 
 |Correspondence types
-|point only
+|Euclidean: point only. Metric: point, *and* line (2D) / plane (3D) (<<metric-lines-planes>>)
 |point, *and* line (2D) / plane (3D)
 
 |Minimal sample size (2D / 3D)
-|3 / 4 (weak minimum 2 / 3)
+|points: 3 / 4 (weak minimum 2 / 3); metric lines/planes: 3 lines / 4 planes (no weak minimum)
 |3 / 4 (affine), 4 / 5 (projective) -- same count for the line/plane variant as the point one
 |===
 
@@ -125,9 +125,169 @@ public void estimatePreliminarSolutions(final int[] samplesIndices, final List<E
 `MetricTransformation2D/3DRobustEstimator` follow the identical delegation pattern. This is the only place in
 `com.irurueta.geometry.estimators` where "compose, don't duplicate" holds across the non-robust/robust boundary
 -- contrast with affine and projective transformations below, and with the inlined constructions in
-xref:point-line-plane-estimators.adoc[] and xref:conic-quadric-estimators.adoc[]. Only the point-correspondence
-variant exists for Euclidean/metric transformations (no line/plane correspondence flavor). 20 concrete robust
-subclasses total (5 algorithms &#215; {Euclidean2D, Euclidean3D, Metric2D, Metric3D}).
+xref:point-line-plane-estimators.adoc[] and xref:conic-quadric-estimators.adoc[]. Euclidean transformations
+only have the point-correspondence variant. Metric transformations also have a line (2D) and plane (3D)
+correspondence flavor, described in <<metric-lines-planes,the next section>>, which delegates to its own
+non-robust estimator in the same way. 30 concrete robust subclasses total (5 algorithms &#215; {Euclidean2D,
+Euclidean3D, Metric2D, Metric3D, MetricLine2D, MetricPlane3D}).
+
+[#metric-lines-planes]
+=== Metric transformations from line and plane correspondences
+
+A metric (similarity) transformation can also be estimated from matched lines in 2D or matched planes in 3D.
+Each dimension has a closed-form non-robust estimator, a Levenberg-Marquardt refiner and an abstract robust
+estimator with five concrete subclasses:
+
+[cols="1,2,2",options="header"]
+|===
+|Role |2D (lines) |3D (planes)
+
+|Non-robust estimator (+ listener)
+|`LineCorrespondenceMetricTransformation2DEstimator` (`...EstimatorListener`)
+|`PlaneCorrespondenceMetricTransformation3DEstimator` (`...EstimatorListener`)
+
+|Refiner (`com.irurueta.geometry.refiners`)
+|`LineCorrespondenceMetricTransformation2DRefiner`, Levenberg-Marquardt over stem:[\lbrack s, \theta, t_x, t_y \rbrack]
+|`PlaneCorrespondenceMetricTransformation3DRefiner`, Levenberg-Marquardt over stem:[\lbrack s, q_a, q_b, q_c, q_d, t_x, t_y, t_z \rbrack] (rotation as a quaternion)
+
+|Abstract robust estimator (+ listener)
+|`LineCorrespondenceMetricTransformation2DRobustEstimator` (`...RobustEstimatorListener`)
+|`PlaneCorrespondenceMetricTransformation3DRobustEstimator` (`...RobustEstimatorListener`)
+
+|Concrete robust estimators
+|`{RANSAC\|LMedS\|MSAC\|PROSAC\|PROMedS}LineCorrespondenceMetricTransformation2DRobustEstimator`
+|`{RANSAC\|LMedS\|MSAC\|PROSAC\|PROMedS}PlaneCorrespondenceMetricTransformation3DRobustEstimator`
+|===
+
+The same transformations can be built directly from exactly 3 lines or 4 planes with the new constructors and
+`setTransformationFromLines`/`setTransformationFromPlanes` methods of `MetricTransformation2D`/`3D`
+(xref:transformations.adoc#from-correspondences[]), which call these non-robust estimators.
+
+==== How lines and planes transform under a similarity
+
+A metric transformation maps points as stem:[\mathbf{x}' = s\,\mathbf{R}\,\mathbf{x} + \mathbf{t}], with
+stem:[s > 0]. Write a line (2D) or plane (3D) normalized so its normal has unit length as
+stem:[\mathbf{n}\cdot\mathbf{x} + d = 0], with stem:[\lVert \mathbf{n} \rVert = 1]. Substituting
+stem:[\mathbf{x} = \mathbf{R}^{\mathsf T}(\mathbf{x}' - \mathbf{t})/s] and multiplying by stem:[s] gives
+stem:[(\mathbf{R}\mathbf{n})\cdot\mathbf{x}' + s\,d - (\mathbf{R}\mathbf{n})\cdot\mathbf{t} = 0], so the matched
+output line or plane stem:[(\mathbf{n}', d')] satisfies:
+
+[stem]
+++++
+\mathbf{n}' = \lambda\,\mathbf{R}\,\mathbf{n}, \qquad d' = \lambda\,\bigl(s\,d - (\mathbf{R}\,\mathbf{n})\cdot\mathbf{t}\bigr), \qquad \lambda = \pm 1
+++++
+
+The sign stem:[\lambda] is the homogeneous sign: stem:[(\mathbf{n}', d')] and stem:[(-\mathbf{n}', -d')] describe
+the same line or plane, so stem:[\lambda] is unknown for each correspondence and the estimators must resolve it.
+Both estimators work on normalized copies and never change the caller's `Line2D`/`Plane` instances.
+
+==== Minimum size and degeneracies
+
+[cols="1,1,1,3",options="header"]
+|===
+|Estimator |`MINIMUM_SIZE` |Weak minimum |Why fewer is not enough / degenerate configurations
+
+|`LineCorrespondenceMetricTransformation2DEstimator`
+|3 lines
+|none
+|2D similarity has 4 degrees of freedom and each line gives 2 equations, so 2 lines look sufficient. But 2
+lines always meet in one point (or are parallel), and any scaling about that point maps both lines onto
+themselves, so the scale cannot be observed. Parallel lines, lines that all pass through one point (including
+all passing through the origin), and rank-deficient systems are rejected with `CoincidentLinesException`.
+
+|`PlaneCorrespondenceMetricTransformation3DEstimator`
+|4 planes
+|none
+|3D similarity has 7 degrees of freedom and each plane gives 3 equations, so 3 planes look sufficient. But 3
+planes meet in one point (or along a line), and any scaling about it maps all of them onto themselves. The
+normals must span 3D space and the planes must not all pass through one point; otherwise
+`CoincidentPlanesException` is thrown.
+|===
+
+Both robust wrappers forward the constant (`MINIMUM_SIZE = LineCorrespondenceMetricTransformation2DEstimator.MINIMUM_SIZE`,
+and the plane equivalent) and have no `WEAK_MINIMUM_SIZE`, unlike the point-based metric estimators. With more
+than the minimum number of correspondences, both estimators return the LMSE solution.
+
+==== 2D: rotation from doubled angles, then linear least squares
+
+`LineCorrespondenceMetricTransformation2DEstimator` decouples rotation from scale and translation:
+
+. **Rotation.** For each correspondence, let stem:[\Delta_i] be the angle of stem:[\mathbf{n}'_i] minus the angle
+of stem:[\mathbf{n}_i]. Flipping the sign of a line adds stem:[\pi] to stem:[\Delta_i], which does not change
+stem:[2\Delta_i] modulo stem:[2\pi]. The estimator therefore averages doubled angles, which does not depend on
+the unknown signs:
++
+[stem]
+++++
+\theta = \tfrac12 \operatorname{atan2}\Bigl(\sum_i \sin 2\Delta_i,\ \sum_i \cos 2\Delta_i\Bigr)
+++++
++
+This gives stem:[\theta] only up to stem:[\pi].
+. **Orientation.** Each output line gets stem:[\lambda_i = \operatorname{sign}(\mathbf{n}'_i\cdot\mathbf{R}\,\mathbf{n}_i)].
+. **Scale and translation.** Each correspondence gives one linear equation in stem:[(s, t_x, t_y)]:
++
+[stem]
+++++
+\lambda_i\,d'_i = s\,d_i - (\mathbf{R}\,\mathbf{n}_i)\cdot\mathbf{t}
+++++
++
+The stacked system is solved by SVD, with the stem:[d_i] column scaled by its RMS value for conditioning. A
+non-zero nullity (all lines parallel or concurrent) raises `CoincidentLinesException`.
+. **Resolving the stem:[\pi] ambiguity.** Rotating by stem:[\pi] negates both stem:[\mathbf{R}\mathbf{n}_i] and
+stem:[\lambda_i], which negates stem:[s] and leaves stem:[\mathbf{t}] unchanged. If the solved scale is negative,
+the estimator adds stem:[\pi] to stem:[\theta] and flips the sign of stem:[s]. A remaining stem:[s \le 0] or a
+non-finite scale raises `CoincidentLinesException`.
+
+==== 3D: resolve signs, Kabsch on oriented normals, then linear least squares
+
+`PlaneCorrespondenceMetricTransformation3DEstimator` cannot average angles, so it resolves the signs from a pair
+of planes first:
+
+. **Rotation-independent linear system.** Because stem:[(\mathbf{R}\mathbf{n}_i)\cdot\mathbf{t} = \mathbf{n}_i\cdot(\mathbf{R}^{\mathsf T}\mathbf{t})],
+each correspondence gives stem:[\lambda_i\,d'_i = s\,d_i - \mathbf{n}_i\cdot(\mathbf{R}^{\mathsf T}\mathbf{t})]. The
+matrix stem:[\lbrack\, d_i,\ -\mathbf{n}_i^{\mathsf T} \,\rbrack] does not depend on stem:[\mathbf{R}], so it is decomposed once by
+SVD. If it is ill-conditioned (normals do not span 3D space, or all planes meet in one point), the estimator
+throws `CoincidentPlanesException`.
+. **Initial rotations.** It picks the first plane and the plane whose normal is least parallel to it (largest
+cross product). For each of the 4 sign combinations of their two output planes, Kabsch on that pair gives an
+initial rotation.
+. **Orientation and Kabsch.** For each initial rotation stem:[\mathbf{R}_0], every output plane is oriented with
+stem:[\lambda_i = \operatorname{sign}(\mathbf{n}'_i\cdot\mathbf{R}_0\,\mathbf{n}_i)]. The rotation is then
+recomputed from all oriented normals with Kabsch, using stem:[\mathbf{M} = \sum_i \lambda_i\,\mathbf{n}_i\,\mathbf{n}_i'^{\mathsf T} = \mathbf{U}\boldsymbol{\Sigma}\mathbf{V}^{\mathsf T}],
+stem:[\mathbf{R} = \mathbf{V}\mathbf{U}^{\mathsf T}], with the same reflection fix as the point estimators
+(negate the last column of stem:[\mathbf{V}] when stem:[\det \mathbf{R} < 0]).
+. **Scale, translation and selection.** The linear system gives stem:[s] and stem:[\mathbf{R}^{\mathsf T}\mathbf{t}],
+and then stem:[\mathbf{t} = \mathbf{R}(\mathbf{R}^{\mathsf T}\mathbf{t})]. Hypotheses with stem:[s \le 0] are
+discarded. Of the rest, the estimator keeps the one with the smallest residual, which is the squared normal
+misalignment plus the squared linear-system residual. If no hypothesis has a positive scale, it throws
+`CoincidentPlanesException`.
+
+Symmetric layouts where a non-identity rotation maps every input plane onto itself (the Javadoc's example is
+the planes stem:[x=0], stem:[x=1], stem:[y=0], stem:[z=0]) have several valid answers, and the estimator returns
+any one of them.
+
+==== Robust estimators and refiners
+
+The abstract robust estimators `LineCorrespondenceMetricTransformation2DRobustEstimator` and
+`PlaneCorrespondenceMetricTransformation3DRobustEstimator` do not extend the point-based
+`MetricTransformation2D/3DRobustEstimator`. They provide `create(...)` factories and default to
+`RobustEstimatorMethod.PROMEDS` (`DEFAULT_ROBUST_METHOD`). Like the point-based Euclidean/metric estimators,
+they delegate each minimal sample to the non-robust estimator above. Here the delegation lives once, in a
+package-private `RobustListener` inner class of the abstract base, which the five concrete subclasses reuse,
+supplying only their threshold or quality scores.
+
+The residual is algebraic, the same as in the affine line/plane families: stem:[1 - \lvert \mathbf{l}'\cdot T(\mathbf{l}) \rvert],
+where the measured output line or plane stem:[\mathbf{l}'] and the transformed input stem:[T(\mathbf{l})] are both
+scaled to unit norm as homogeneous vectors. `DEFAULT_THRESHOLD` (RANSAC, MSAC, PROSAC) and `DEFAULT_STOP_THRESHOLD`
+(LMedS, PROMedS) are `1e-6`. For lines or planes far from the origin the offset term dominates the unit-norm vector, so
+this algebraic residual separates inliers from outliers poorly.
+
+When `refineResult` is set (the default), `attemptRefine` polishes the result over the inliers with the matching
+refiner, which minimizes the same algebraic residual. Like every other refiner, both throw `RefinerException` when
+refinement fails; `attemptRefine` catches it (and unchecked exceptions), returns the unrefined estimate and clears the
+covariance, so a numerical failure never escapes `estimate()`. The plane refiner fits `[s, qa, qb, qc, qd, tx, ty, tz]`
+and propagates the kept covariance through the quaternion normalization, so it has no variance along the
+unobservable quaternion norm (rank at most 7).
 
 [#affine]
 == Affine transformations: the closed form is duplicated, not shared
@@ -391,6 +551,22 @@ https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/iruruet
 |`RANSACEuclideanTransformation2DRobustEstimator`
 |https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/estimators/RANSACEuclideanTransformation2DRobustEstimator.java[Source] +
 https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/estimators/RANSACEuclideanTransformation2DRobustEstimator.html[Javadoc]
+
+|`LineCorrespondenceMetricTransformation2DEstimator`
+|https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/estimators/LineCorrespondenceMetricTransformation2DEstimator.java[Source] +
+https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/estimators/LineCorrespondenceMetricTransformation2DEstimator.html[Javadoc]
+
+|`LineCorrespondenceMetricTransformation2DRobustEstimator`
+|https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/estimators/LineCorrespondenceMetricTransformation2DRobustEstimator.java[Source] +
+https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/estimators/LineCorrespondenceMetricTransformation2DRobustEstimator.html[Javadoc]
+
+|`PlaneCorrespondenceMetricTransformation3DEstimator`
+|https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/estimators/PlaneCorrespondenceMetricTransformation3DEstimator.java[Source] +
+https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/estimators/PlaneCorrespondenceMetricTransformation3DEstimator.html[Javadoc]
+
+|`PlaneCorrespondenceMetricTransformation3DRobustEstimator`
+|https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/estimators/PlaneCorrespondenceMetricTransformation3DRobustEstimator.java[Source] +
+https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/estimators/PlaneCorrespondenceMetricTransformation3DRobustEstimator.html[Javadoc]
 
 |`AffineTransformation2D`
 |https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/AffineTransformation2D.java[Source] +

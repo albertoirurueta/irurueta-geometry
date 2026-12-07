@@ -21,9 +21,11 @@ import com.irurueta.algebra.WrongSizeException;
 import com.irurueta.geometry.estimators.LockedException;
 import com.irurueta.geometry.estimators.MetricTransformation3DEstimator;
 import com.irurueta.geometry.estimators.NotReadyException;
+import com.irurueta.geometry.estimators.PlaneCorrespondenceMetricTransformation3DEstimator;
 
 import java.io.Serializable;
 import java.util.ArrayList;
+import java.util.List;
 
 /**
  * This class performs metric transformations on 3D space.
@@ -137,6 +139,43 @@ public class MetricTransformation3D extends EuclideanTransformation3D implements
             final Point3D outputPoint4) throws CoincidentPointsException {
         internalSetMetricTransformationFromPoints(inputPoint1, inputPoint2, inputPoint3, inputPoint4, outputPoint1,
                 outputPoint2, outputPoint3, outputPoint4);
+    }
+
+    /**
+     * Creates transformation by estimating its internal values using provided 4
+     * corresponding original and transformed planes.
+     * A minimum of 4 planes is required: three planes always meet at a single
+     * point (or along a line), so the scale of the transformation cannot be
+     * observed from them.
+     * Planes are degenerate when their normals do not span the whole 3D space
+     * (e.g. all of them parallel to the same direction) or when all of them pass
+     * through the same point.
+     * The sign of each output plane is irrelevant (planes are homogeneous), and
+     * provided planes are not modified.
+     *
+     * @param inputPlane1  1st input plane.
+     * @param inputPlane2  2nd input plane.
+     * @param inputPlane3  3rd input plane.
+     * @param inputPlane4  4th input plane.
+     * @param outputPlane1 1st transformed plane corresponding to 1st input
+     *                     plane.
+     * @param outputPlane2 2nd transformed plane corresponding to 2nd input
+     *                     plane.
+     * @param outputPlane3 3rd transformed plane corresponding to 3rd input
+     *                     plane.
+     * @param outputPlane4 4th transformed plane corresponding to 4th input
+     *                     plane.
+     * @throws CoincidentPlanesException raised if transformation cannot be
+     *                                   estimated for some reason (plane configuration degeneracy such as
+     *                                   normals not spanning 3D space or all planes passing through the same
+     *                                   point, or numerical instabilities).
+     */
+    public MetricTransformation3D(
+            final Plane inputPlane1, final Plane inputPlane2, final Plane inputPlane3, final Plane inputPlane4,
+            final Plane outputPlane1, final Plane outputPlane2, final Plane outputPlane3,
+            final Plane outputPlane4) throws CoincidentPlanesException {
+        internalSetMetricTransformationFromPlanes(inputPlane1, inputPlane2, inputPlane3, inputPlane4, outputPlane1,
+                outputPlane2, outputPlane3, outputPlane4);
     }
 
     /**
@@ -342,6 +381,43 @@ public class MetricTransformation3D extends EuclideanTransformation3D implements
     }
 
     /**
+     * Estimates this transformation internal parameters by using 4
+     * corresponding original and transformed planes.
+     * A minimum of 4 planes is required: three planes always meet at a single
+     * point (or along a line), so the scale of the transformation cannot be
+     * observed from them.
+     * Planes are degenerate when their normals do not span the whole 3D space
+     * (e.g. all of them parallel to the same direction) or when all of them pass
+     * through the same point.
+     * The sign of each output plane is irrelevant (planes are homogeneous), and
+     * provided planes are not modified.
+     *
+     * @param inputPlane1  1st input plane.
+     * @param inputPlane2  2nd input plane.
+     * @param inputPlane3  3rd input plane.
+     * @param inputPlane4  4th input plane.
+     * @param outputPlane1 1st transformed plane corresponding to 1st input
+     *                     plane.
+     * @param outputPlane2 2nd transformed plane corresponding to 2nd input
+     *                     plane.
+     * @param outputPlane3 3rd transformed plane corresponding to 3rd input
+     *                     plane.
+     * @param outputPlane4 4th transformed plane corresponding to 4th input
+     *                     plane.
+     * @throws CoincidentPlanesException raised if transformation cannot be
+     *                                   estimated for some reason (plane configuration degeneracy such as
+     *                                   normals not spanning 3D space or all planes passing through the same
+     *                                   point, or numerical instabilities).
+     */
+    public void setTransformationFromPlanes(
+            final Plane inputPlane1, final Plane inputPlane2, final Plane inputPlane3, final Plane inputPlane4,
+            final Plane outputPlane1, final Plane outputPlane2, final Plane outputPlane3,
+            final Plane outputPlane4) throws CoincidentPlanesException {
+        internalSetMetricTransformationFromPlanes(inputPlane1, inputPlane2, inputPlane3, inputPlane4, outputPlane1,
+                outputPlane2, outputPlane3, outputPlane4);
+    }
+
+    /**
      * Computes the inverse of this transformation and stores the result in
      * provided instance.
      *
@@ -430,6 +506,43 @@ public class MetricTransformation3D extends EuclideanTransformation3D implements
         outputPoints.add(outputPoint4);
 
         final var estimator = new MetricTransformation3DEstimator(inputPoints, outputPoints);
+
+        try {
+            estimator.estimate(this);
+        } catch (final LockedException | NotReadyException ignore) {
+            // never thrown
+        }
+    }
+
+    /**
+     * Estimates this transformation internal parameters by using 4
+     * corresponding original and transformed planes.
+     *
+     * @param inputPlane1  1st input plane.
+     * @param inputPlane2  2nd input plane.
+     * @param inputPlane3  3rd input plane.
+     * @param inputPlane4  4th input plane.
+     * @param outputPlane1 1st transformed plane corresponding to 1st input
+     *                     plane.
+     * @param outputPlane2 2nd transformed plane corresponding to 2nd input
+     *                     plane.
+     * @param outputPlane3 3rd transformed plane corresponding to 3rd input
+     *                     plane.
+     * @param outputPlane4 4th transformed plane corresponding to 4th input
+     *                     plane.
+     * @throws CoincidentPlanesException raised if transformation cannot be
+     *                                   estimated for some reason (plane configuration degeneracy such as
+     *                                   normals not spanning 3D space or all planes passing through the same
+     *                                   point, or numerical instabilities).
+     */
+    private void internalSetMetricTransformationFromPlanes(
+            final Plane inputPlane1, final Plane inputPlane2, final Plane inputPlane3, final Plane inputPlane4,
+            final Plane outputPlane1, final Plane outputPlane2, final Plane outputPlane3,
+            final Plane outputPlane4) throws CoincidentPlanesException {
+        final var inputPlanes = List.of(inputPlane1, inputPlane2, inputPlane3, inputPlane4);
+        final var outputPlanes = List.of(outputPlane1, outputPlane2, outputPlane3, outputPlane4);
+
+        final var estimator = new PlaneCorrespondenceMetricTransformation3DEstimator(inputPlanes, outputPlanes);
 
         try {
             estimator.estimate(this);

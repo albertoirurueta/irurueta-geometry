@@ -22,6 +22,14 @@ NOTE: This documentation was generated with the assistance of AI. Please report 
   triangulation of any simple polygon), in 2D and 3D (`DelaunayTriangulator2D`/`3D`,
   `ConstrainedDelaunayTriangulator2D`/`3D`), available through `Triangulator2D`/`3D.create` and
   `Polygon2D`/`3D.setTriangulatorMethod`. The default method is still `VAN_GOGH_TRIANGULATOR`.
+* ✨ Metric (similarity) transformations can now be estimated from line correspondences in 2D and plane
+  correspondences in 3D: closed-form `LineCorrespondenceMetricTransformation2DEstimator` (at least 3 lines) and
+  `PlaneCorrespondenceMetricTransformation3DEstimator` (at least 4 planes), Levenberg-Marquardt refiners
+  `LineCorrespondenceMetricTransformation2DRefiner`/`PlaneCorrespondenceMetricTransformation3DRefiner`, and robust
+  `LineCorrespondenceMetricTransformation2DRobustEstimator`/`PlaneCorrespondenceMetricTransformation3DRobustEstimator`
+  with RANSAC, LMedS, MSAC, PROSAC and PROMedS implementations. `MetricTransformation2D` gained a constructor from
+  3 + 3 lines and `setTransformationFromLines`, and `MetricTransformation3D` a constructor from 4 + 4 planes and
+  `setTransformationFromPlanes`. The caller's lines and planes are never modified.
 * 🐛 `UPnPPointCorrespondencePinholeCameraEstimator` no longer returns the mirrored camera for planar point
   configurations: the solution with most points in front of the camera is now preferred, as in EPnP.
 * 🐛 `MetricTransformation3DEstimator` and `MetricTransformation2DEstimator` now correct rotation reflections by

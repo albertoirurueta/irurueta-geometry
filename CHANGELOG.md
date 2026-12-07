@@ -25,6 +25,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   `TriangulatorMethod.CONSTRAINED_DELAUNAY_TRIANGULATOR`, implemented in 2D and 3D by `DelaunayTriangulator2D`/`3D`
   and `ConstrainedDelaunayTriangulator2D`/`3D`, and supported by `Triangulator2D`/`3D.create` and
   `Polygon2D`/`3D.setTriangulatorMethod` (#43).
+- Metric (similarity) transformations can now be estimated from 2D line and 3D plane correspondences:
+  `MetricTransformation2D` gained a constructor from 3 input and 3 output `Line2D` and `setTransformationFromLines`,
+  and `MetricTransformation3D` a constructor from 4 input and 4 output `Plane` and `setTransformationFromPlanes`
+  (caller's lines and planes are never modified). Added the closed-form, least-squares
+  `LineCorrespondenceMetricTransformation2DEstimator` (minimum 3 lines) and
+  `PlaneCorrespondenceMetricTransformation3DEstimator` (minimum 4 planes) with their listeners, the
+  `LineCorrespondenceMetricTransformation2DRefiner` and `PlaneCorrespondenceMetricTransformation3DRefiner`, and the
+  `LineCorrespondenceMetricTransformation2DRobustEstimator` and `PlaneCorrespondenceMetricTransformation3DRobustEstimator`
+  families with RANSAC, LMedS, MSAC, PROSAC and PROMedS implementations (#74).
 
 ### Changed
 

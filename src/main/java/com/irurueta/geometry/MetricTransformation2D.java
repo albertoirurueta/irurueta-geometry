@@ -18,6 +18,7 @@ package com.irurueta.geometry;
 import com.irurueta.algebra.ArrayUtils;
 import com.irurueta.algebra.Matrix;
 import com.irurueta.algebra.WrongSizeException;
+import com.irurueta.geometry.estimators.LineCorrespondenceMetricTransformation2DEstimator;
 import com.irurueta.geometry.estimators.LockedException;
 import com.irurueta.geometry.estimators.MetricTransformation2DEstimator;
 import com.irurueta.geometry.estimators.NotReadyException;
@@ -127,6 +128,31 @@ public class MetricTransformation2D extends EuclideanTransformation2D implements
             final Point2D outputPoint2, final Point2D outputPoint3) throws CoincidentPointsException {
         internalSetMetricTransformationFromPoints(inputPoint1, inputPoint2, inputPoint3, outputPoint1, outputPoint2,
                 outputPoint3);
+    }
+
+    /**
+     * Creates transformation by estimating its internal values using provided 3
+     * corresponding original and transformed lines.
+     * A minimum of 3 line correspondences is required: with only 2 lines (which
+     * meet in a single point) the scale is not observable.
+     * Degenerate configurations, such as parallel or coincident lines, lines
+     * concurrent at a single point or lines located at infinity, make the
+     * estimation fail.
+     * Provided lines are not modified.
+     *
+     * @param inputLine1  1st input line.
+     * @param inputLine2  2nd input line.
+     * @param inputLine3  3rd input line.
+     * @param outputLine1 1st output line.
+     * @param outputLine2 2nd output line.
+     * @param outputLine3 3rd output line.
+     * @throws CoincidentLinesException if lines are in a degenerate configuration.
+     */
+    public MetricTransformation2D(
+            final Line2D inputLine1, final Line2D inputLine2, final Line2D inputLine3, final Line2D outputLine1,
+            final Line2D outputLine2, final Line2D outputLine3) throws CoincidentLinesException {
+        internalSetMetricTransformationFromLines(inputLine1, inputLine2, inputLine3, outputLine1, outputLine2,
+                outputLine3);
     }
 
     /**
@@ -328,6 +354,33 @@ public class MetricTransformation2D extends EuclideanTransformation2D implements
     }
 
     /**
+     * Estimates this transformation internal parameters by using 3
+     * corresponding original and transformed lines.
+     * A minimum of 3 line correspondences is required: with only 2 lines (which
+     * meet in a single point) the scale is not observable.
+     * Degenerate configurations, such as parallel or coincident lines, lines
+     * concurrent at a single point or lines located at infinity, make the
+     * estimation fail.
+     * Provided lines are not modified.
+     *
+     * @param inputLine1  1st input line.
+     * @param inputLine2  2nd input line.
+     * @param inputLine3  3rd input line.
+     * @param outputLine1 1st transformed line corresponding to 1st input line.
+     * @param outputLine2 2nd transformed line corresponding to 2nd input line.
+     * @param outputLine3 3rd transformed line corresponding to 3rd input line.
+     * @throws CoincidentLinesException raised if transformation cannot be
+     *                                  estimated for some reason (line configuration degeneracy, duplicate
+     *                                  lines or numerical instabilities).
+     */
+    public void setTransformationFromLines(
+            final Line2D inputLine1, final Line2D inputLine2, final Line2D inputLine3, final Line2D outputLine1,
+            final Line2D outputLine2, final Line2D outputLine3) throws CoincidentLinesException {
+        internalSetMetricTransformationFromLines(inputLine1, inputLine2, inputLine3, outputLine1, outputLine2,
+                outputLine3);
+    }
+
+    /**
      * Computes the inverse of this transformation and stores the result in
      * provided instance.
      *
@@ -413,6 +466,42 @@ public class MetricTransformation2D extends EuclideanTransformation2D implements
         outputPoints.add(outputPoint3);
 
         final var estimator = new MetricTransformation2DEstimator(inputPoints, outputPoints);
+
+        try {
+            estimator.estimate(this);
+        } catch (final LockedException | NotReadyException ignore) {
+            // never thrown
+        }
+    }
+
+    /**
+     * Estimates this transformation internal parameters by using 3
+     * corresponding original and transformed lines.
+     *
+     * @param inputLine1  1st input line.
+     * @param inputLine2  2nd input line.
+     * @param inputLine3  3rd input line.
+     * @param outputLine1 1st transformed line corresponding to 1st input line.
+     * @param outputLine2 2nd transformed line corresponding to 2nd input line.
+     * @param outputLine3 3rd transformed line corresponding to 3rd input line.
+     * @throws CoincidentLinesException raised if transformation cannot be
+     *                                  estimated for some reason (line configuration degeneracy, duplicate
+     *                                  lines or numerical instabilities).
+     */
+    private void internalSetMetricTransformationFromLines(
+            final Line2D inputLine1, final Line2D inputLine2, final Line2D inputLine3, final Line2D outputLine1,
+            final Line2D outputLine2, final Line2D outputLine3) throws CoincidentLinesException {
+        final var inputLines = new ArrayList<Line2D>();
+        inputLines.add(inputLine1);
+        inputLines.add(inputLine2);
+        inputLines.add(inputLine3);
+
+        final var outputLines = new ArrayList<Line2D>();
+        outputLines.add(outputLine1);
+        outputLines.add(outputLine2);
+        outputLines.add(outputLine3);
+
+        final var estimator = new LineCorrespondenceMetricTransformation2DEstimator(inputLines, outputLines);
 
         try {
             estimator.estimate(this);

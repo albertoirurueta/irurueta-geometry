@@ -233,8 +233,8 @@ specific minimal-sample algorithm, distance/residual formula, and any book equat
 |xref:transformation-estimators.adoc[] (5&#215;2)
 
 |`MetricTransformation2D`/`3D`
-|similarity least-squares
-|xref:transformation-estimators.adoc[] (5&#215;2)
+|similarity least-squares (points); closed-form 3-line / 4-plane least squares
+|xref:transformation-estimators.adoc[] (5&#215;4)
 
 |`AffineTransformation2D`/`3D`
 |3/4-point (or line/plane) closed form
