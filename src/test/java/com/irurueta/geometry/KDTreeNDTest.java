@@ -88,13 +88,6 @@ class KDTreeNDTest {
     private static final int DUPLICATES = 4;
 
     /**
-     * Small positive radius used to locate duplicated points. A zero radius is not used because, when the query
-     * lies exactly on a splitting plane shared by duplicated points, the tree descent of locateNear only explores
-     * one of the daughter boxes.
-     */
-    private static final double DUPLICATES_RADIUS = 1e-6;
-
-    /**
      * Checks that a tree built from valid points has the number of dimensions of the points.
      */
     @ParameterizedTest
@@ -189,6 +182,66 @@ class KDTreeNDTest {
         assertThrows(IllegalArgumentException.class, () -> tree.nNearest(wrong, pn, dn, N_NEAREST));
         assertThrows(IllegalArgumentException.class, () -> tree.locateNear(wrong, MIN_RADIUS, list, MIN_POINTS));
         assertThrows(IllegalArgumentException.class, () -> tree.locateNear(wrong, MIN_RADIUS, plist, MIN_POINTS));
+    }
+
+    /**
+     * Checks that every point-taking query rejects a null query point.
+     */
+    @Test
+    void queries_whenQueryPointIsNull_throwsIllegalArgumentException() {
+        final var randomizer = new UniformRandomizer();
+        final var points = createRandomPoints(randomizer, 4, MIN_POINTS);
+        final var tree = new KDTreeND(points);
+        final var nn = new int[N_NEAREST];
+        final var dn = new double[N_NEAREST];
+        final var list = new int[MIN_POINTS];
+
+        assertThrows(IllegalArgumentException.class, () -> tree.locateBoxIndex(null));
+        assertThrows(IllegalArgumentException.class, () -> tree.nearestIndex(null));
+        assertThrows(IllegalArgumentException.class, () -> tree.nNearest((PointND) null, nn, dn, N_NEAREST));
+        assertThrows(IllegalArgumentException.class, () -> tree.locateNear(null, MIN_RADIUS, list, MIN_POINTS));
+    }
+
+    /**
+     * Checks that a tree can be built from a collection of a {@link PointND} subtype.
+     */
+    @Test
+    void constructor_whenCollectionOfSubtype_buildsTree() {
+        final var randomizer = new UniformRandomizer();
+        final var points = new ArrayList<InhomogeneousPointND>();
+        for (final var point : createRandomPoints(randomizer, 4, MIN_POINTS)) {
+            points.add(new InhomogeneousPointND(point));
+        }
+
+        final var tree = new KDTreeND(points);
+
+        assertEquals(4, tree.getDimensions());
+        final var query = points.get(points.size() / 2);
+        assertEquals(points.size() / 2, tree.nearestIndex(query));
+    }
+
+    /**
+     * Checks that a zero radius finds every stored point equal to the query in a 1D tree with many repeated
+     * coordinates lying on splitting planes.
+     */
+    @Test
+    void locateNear_whenZeroRadiusAndRepeatedCoordinates_findsAllEqualPoints() {
+        final var points = new ArrayList<PointND>();
+        for (var copy = 0; copy < 3; copy++) {
+            for (var v = 0; v < 7; v++) {
+                points.add(new InhomogeneousPointND((double) v));
+            }
+        }
+        final var n = points.size();
+        final var tree = new KDTreeND(points);
+
+        final var list = new int[n];
+        for (final var query : points) {
+            final var count = tree.locateNear(query, 0.0, list, n);
+            final var expected = IntStream.range(0, n).filter(i -> points.get(i).distanceTo(query) == 0.0)
+                    .boxed().collect(Collectors.toSet());
+            assertEquals(expected, toSet(list, count));
+        }
     }
 
     /**
@@ -456,7 +509,7 @@ class KDTreeNDTest {
         }
 
         final var list = new int[n];
-        final var count = tree.locateNear(duplicated, DUPLICATES_RADIUS, list, n);
+        final var count = tree.locateNear(duplicated, 0.0, list, n);
         assertEquals(duplicateIndices, toSet(list, count));
     }
 

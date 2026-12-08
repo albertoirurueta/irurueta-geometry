@@ -474,6 +474,18 @@ class InhomogeneousPointNDTest {
     }
 
     /**
+     * Checks that points differing only in the sign of zero coordinates are equal and have the same hash code.
+     */
+    @Test
+    void hashCode_whenCoordinatesDifferInSignOfZero_returnsSameValue() {
+        final var point = new InhomogeneousPointND(0.0, 1.0, 0.0);
+        final var negativeZero = new InhomogeneousPointND(-0.0, 1.0, -0.0);
+
+        assertEquals(point, negativeZero);
+        assertEquals(point.hashCode(), negativeZero.hashCode());
+    }
+
+    /**
      * Checks the textual representation of a point.
      */
     @Test

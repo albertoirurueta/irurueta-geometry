@@ -230,27 +230,6 @@ public class InhomogeneousPointND extends PointND {
     }
 
     /**
-     * Checks if provided object equals current N-dimensional point.
-     *
-     * @param obj object to compare.
-     * @return true if both objects are considered to be equal, false otherwise.
-     */
-    @Override
-    public boolean equals(final Object obj) {
-        return obj == this || (obj instanceof PointND point && equals(point));
-    }
-
-    /**
-     * Returns hash code value.
-     *
-     * @return hash code value.
-     */
-    @Override
-    public int hashCode() {
-        return Arrays.hashCode(coordinates);
-    }
-
-    /**
      * Checks that provided dimension index is valid.
      *
      * @param dim dimension index to be checked.

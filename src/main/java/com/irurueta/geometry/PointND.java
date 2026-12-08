@@ -203,12 +203,24 @@ public abstract class PointND implements Point<PointND> {
     }
 
     /**
-     * Returns hash code value. Subclasses must override it consistently with their coordinates.
+     * Returns hash code value.
+     * Negative zero coordinates are hashed as positive zero, since both compare equal. Notice that
+     * {@link #equals(Object)} compares coordinates up to {@link #DEFAULT_COMPARISON_THRESHOLD}, so points that differ
+     * by less than that threshold are equal but might have different hash codes: avoid using points whose
+     * coordinates are not exactly equal as keys of hash-based collections.
      *
      * @return hash code value.
      */
     @Override
-    public abstract int hashCode();
+    public int hashCode() {
+        final var dimensions = getDimensions();
+        var result = 1;
+        for (var i = 0; i < dimensions; i++) {
+            // adding 0.0 turns -0.0 into 0.0
+            result = 31 * result + Double.hashCode(getInhomogeneousCoordinate(i) + 0.0);
+        }
+        return result;
+    }
 
     /**
      * Returns a textual representation of this point, e.g. {@code PointND[1.0, 2.0, 3.0]}.

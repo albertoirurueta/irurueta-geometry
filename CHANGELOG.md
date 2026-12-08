@@ -56,6 +56,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- `KDTree.locateNear` (and so `KDTree2D`/`KDTree3D`) no longer misses stored points equal to the query when the
+  radius is zero and the points lie on a splitting plane of the tree (#85).
 - Fixed `PinholeCameraIntrinsicParameters.clone`, which threw `CloneNotSupportedException`.
 - `Conic.getConicType` now detects circles with a scale-independent tolerance.
 - Fixed `UPnPPointCorrespondencePinholeCameraEstimator` reusing a stale vector for its last candidate solution.

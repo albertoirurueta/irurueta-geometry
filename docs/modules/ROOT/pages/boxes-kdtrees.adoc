@@ -195,8 +195,10 @@ this is not a disagreement with the literature, but it can surprise a reader of 
 `locateNear(pt, r, list, nmax)` fills `list` with up to `nmax` indices (or points) of stored points at distance
 stem:[\le r] from `pt` and returns their number. It throws `IllegalArgumentException` if `r < 0`, `nmax <= 0` or
 `list.length < nmax`. First it descends while the interval stem:[[\mathrm{pt}_i - r, \mathrm{pt}_i + r\]] on the
-current axis fits in one daughter (`coord + r <= hi` of the first, or `coord - r >= lo` of the second), to start
-from the smallest box that may contain the whole ball; then the same stack traversal discards every box with
+current axis lies strictly inside one daughter (`coord + r < hi` of the first, or `coord - r > lo` of the second),
+to start from the smallest box that may contain the whole ball. The comparisons are strict because points equal to
+the splitting value can be stored in either daughter: with `<=` a query with stem:[r = 0] lying on a splitting
+plane would explore only the first daughter and miss equal points stored in the second. Then the same stack traversal discards every box with
 stem:[d(\mathbf{pt}, B) > r]. The proof above applies unchanged with the fixed bound stem:[r] instead of the
 shrinking stem:[d]. The result is *truncated*: the traversal stops as soon as `nmax` points are found, so it is
 not the full set of points in the ball when more than `nmax` exist.

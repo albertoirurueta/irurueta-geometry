@@ -11,6 +11,8 @@ NOTE: This documentation was generated with the assistance of AI. Please report 
   `getVolume`) and `KDTreeND` (nearest-neighbor, k-nearest and radius searches over at least 3 points sharing one
   dimension). `KDTree` gained a protected constructor taking the number of dimensions, `getStoredDimensions()` and a
   `validateQueryPoint` hook for subclasses whose dimension is only known from the points.
+* 🐛 `KDTree.locateNear` (used by `KDTree2D`/`KDTree3D`) no longer misses stored points equal to the query when the
+  radius is zero and those points lie on a splitting plane of the tree.
 * ✨ Added truly 3D surface triangulation methods to the triangulator family:
   `TriangulatorMethod.CONVEX_HULL_TRIANGULATOR` (`ConvexHullTriangulator3D`, the boundary of the convex hull),
   `ALPHA_SHAPE_TRIANGULATOR` (`AlphaShapeTriangulator2D` and `AlphaShapeTriangulator3D`, regularised alpha shapes with

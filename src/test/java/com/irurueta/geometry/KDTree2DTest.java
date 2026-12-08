@@ -20,6 +20,7 @@ import com.irurueta.statistics.UniformRandomizer;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -937,6 +938,41 @@ class KDTree2DTest {
 
         assertEquals(DIMENSIONS, tree.getStoredDimensions());
         assertEquals(tree.getDimensions(), tree.getStoredDimensions());
+    }
+
+    /**
+     * Checks that a zero radius finds every stored point equal to the query, including duplicates lying on the
+     * splitting planes of the tree.
+     */
+    @Test
+    void locateNear_whenZeroRadiusAndPointsOnSplittingPlanes_findsAllEqualPoints() {
+        final var points = new ArrayList<Point2D>();
+        for (var copy = 0; copy < 2; copy++) {
+            for (var x = 0; x < 5; x++) {
+                for (var y = 0; y < 5; y++) {
+                    points.add(new InhomogeneousPoint2D(x, y));
+                }
+            }
+        }
+        final var n = points.size();
+        final var tree = new KDTree2D(points);
+
+        final var list = new int[n];
+        for (final var query : points) {
+            final var count = tree.locateNear(query, 0.0, list, n);
+
+            final var expected = new HashSet<Integer>();
+            for (var i = 0; i < n; i++) {
+                if (points.get(i).distanceTo(query) == 0.0) {
+                    expected.add(i);
+                }
+            }
+            final var found = new HashSet<Integer>();
+            for (var i = 0; i < count; i++) {
+                found.add(list[i]);
+            }
+            assertEquals(expected, found);
+        }
     }
 
     /**

@@ -498,9 +498,11 @@ public abstract class KDTree<P extends Point<P>> {
             d1 = boxes[nb].dau1;
             d2 = boxes[nb].dau2;
             final var coord = pt.getInhomogeneousCoordinate(jdim);
-            if (coord + r <= boxes[d1].getHi().getInhomogeneousCoordinate(jdim)) {
+            // strict comparisons: points equal to the splitting value can be stored in either daughter box, so
+            // only descend into a single daughter when the search ball lies strictly inside it
+            if (coord + r < boxes[d1].getHi().getInhomogeneousCoordinate(jdim)) {
                 nb = d1;
-            } else if (coord - r >= boxes[d2].getLo().getInhomogeneousCoordinate(jdim)) {
+            } else if (coord - r > boxes[d2].getLo().getInhomogeneousCoordinate(jdim)) {
                 nb = d2;
             }
             jdim = ++jdim % dim;

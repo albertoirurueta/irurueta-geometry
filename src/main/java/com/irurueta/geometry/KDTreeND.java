@@ -16,7 +16,9 @@
 
 package com.irurueta.geometry;
 
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
 
 /**
  * Implementation of a k-D tree for points of an arbitrary number of dimensions.
@@ -41,6 +43,11 @@ import java.util.Collection;
 public class KDTreeND extends KDTree<PointND> {
 
     /**
+     * Message of the exception thrown when no points are provided.
+     */
+    private static final String NO_POINTS_MESSAGE = "at least one point is required";
+
+    /**
      * Constructor.
      *
      * @param pts collection of points to store in the tree. All points must have the same number of dimensions.
@@ -48,8 +55,8 @@ public class KDTreeND extends KDTree<PointND> {
      *                                  points with different number of dimensions, or contains fewer than
      *                                  {@link #MIN_PTS} points.
      */
-    public KDTreeND(final Collection<PointND> pts) {
-        super(pts, PointND.class, dimensionsOf(pts));
+    public KDTreeND(final Collection<? extends PointND> pts) {
+        super(copyOf(pts), PointND.class, dimensionsOf(pts));
     }
 
     /**
@@ -93,15 +100,33 @@ public class KDTreeND extends KDTree<PointND> {
      * Validates that a query point has the number of dimensions of this tree.
      *
      * @param pt query point to be validated.
-     * @throws IllegalArgumentException if provided point has a number of dimensions different from the one of this
-     *                                  tree.
+     * @throws IllegalArgumentException if provided point is null or has a number of dimensions different from the
+     *                                  one of this tree.
      */
     @Override
     protected void validateQueryPoint(final PointND pt) {
+        if (pt == null) {
+            throw new IllegalArgumentException("query point must not be null");
+        }
         if (pt.getDimensions() != getStoredDimensions()) {
             throw new IllegalArgumentException("query point dimensions " + pt.getDimensions()
                     + " differ from tree dimensions " + getStoredDimensions());
         }
+    }
+
+    /**
+     * Copies provided points into a list of {@link PointND}, so that collections of any {@link PointND} subtype
+     * can be stored in the tree.
+     *
+     * @param pts collection of points.
+     * @return list containing provided points.
+     * @throws IllegalArgumentException if provided collection is null.
+     */
+    private static List<PointND> copyOf(final Collection<? extends PointND> pts) {
+        if (pts == null) {
+            throw new IllegalArgumentException(NO_POINTS_MESSAGE);
+        }
+        return new ArrayList<>(pts);
     }
 
     /**
@@ -112,9 +137,9 @@ public class KDTreeND extends KDTree<PointND> {
      * @throws IllegalArgumentException if provided collection is null or empty, contains null points or contains
      *                                  points with different number of dimensions.
      */
-    private static int dimensionsOf(final Collection<PointND> pts) {
+    private static int dimensionsOf(final Collection<? extends PointND> pts) {
         if (pts == null || pts.isEmpty()) {
-            throw new IllegalArgumentException("at least one point is required");
+            throw new IllegalArgumentException(NO_POINTS_MESSAGE);
         }
 
         var dimensions = -1;
