@@ -22,5 +22,9 @@
  * It also contains triangulators of point sets and polygons (including Delaunay triangulations of 2D and 3D point
  * sets, used to build Voronoi diagrams) and the exceptions raised when they cannot be computed.
  * </p>
+ * <p>
+ * Finally, it contains axis-aligned boxes (hyper-rectangles) of any number of dimensions and k-D trees of points
+ * of any number of dimensions, used for point location and nearest point searches.
+ * </p>
  */
 package com.irurueta.geometry;

@@ -9,6 +9,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Added N-dimensional geometry for any number of dimensions `d >= 1`: `PointND` and its implementation
+  `InhomogeneousPointND` (inhomogeneous coordinates only; distances, dot product, add/subtract, centroid),
+  `BoxND` (axis-aligned box with point-to-box distance, inclusive `contains` and `getVolume`) and `KDTreeND`
+  (k-d tree with nearest-neighbor, k-nearest and radius searches; needs at least 3 points of one common dimension
+  and rejects query points of a different dimension). `KDTree` gained a protected constructor
+  `KDTree(Collection<P>, Class<P>, int dimensions)`, `getStoredDimensions()` and a no-op protected
+  `validateQueryPoint(P)` hook; `KDTree2D` and `KDTree3D` behave as before (#85).
 - `Triangle2D` can now compute its circumscribed and inscribed circles (`getCircumscribedCircle`,
   `circumscribedCircle`, `getInscribedCircle`, `inscribedCircle`) as `Circle` instances (#39).
 - `Conic` can now compute the closest point of the conic to a 2D point (`getClosestPoint`, `closestPoint`) and the

@@ -6,6 +6,11 @@ NOTE: This documentation was generated with the assistance of AI. Please report 
 
 == Unreleased
 
+* ✨ Added points, boxes and k-d trees of any number of dimensions: `PointND` (implemented by
+  `InhomogeneousPointND`, inhomogeneous coordinates only), `BoxND` (point-to-box distance, inclusive `contains` and
+  `getVolume`) and `KDTreeND` (nearest-neighbor, k-nearest and radius searches over at least 3 points sharing one
+  dimension). `KDTree` gained a protected constructor taking the number of dimensions, `getStoredDimensions()` and a
+  `validateQueryPoint` hook for subclasses whose dimension is only known from the points.
 * ✨ Added truly 3D surface triangulation methods to the triangulator family:
   `TriangulatorMethod.CONVEX_HULL_TRIANGULATOR` (`ConvexHullTriangulator3D`, the boundary of the convex hull),
   `ALPHA_SHAPE_TRIANGULATOR` (`AlphaShapeTriangulator2D` and `AlphaShapeTriangulator3D`, regularised alpha shapes with

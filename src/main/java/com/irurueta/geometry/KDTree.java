@@ -78,6 +78,12 @@ public abstract class KDTree<P extends Point<P>> {
     private final int nPts;
 
     /**
+     * Number of dimensions of the points stored in this tree, resolved before the tree is built (it is always at
+     * least 1).
+     */
+    private final int dimensions;
+
+    /**
      * Array of points containing input collection of points.
      */
     private P[] pts;
@@ -89,6 +95,44 @@ public abstract class KDTree<P extends Point<P>> {
      * @param clazz class of point implementation to use.
      */
     protected KDTree(final Collection<P> pts, final Class<P> clazz) {
+        this(pts, clazz, 0, true);
+    }
+
+    /**
+     * Constructor for implementations whose number of dimensions is only known from the points.
+     * The number of dimensions is stored before the tree is built, so that implementations can use it (through
+     * {@link #getStoredDimensions()}) in {@link #getDimensions()} and {@link #createPoint(double)}, which are
+     * invoked by this constructor before any field of the subclass is initialized.
+     *
+     * @param pts        collection of points to store in the tree.
+     * @param clazz      class of point implementation to use.
+     * @param dimensions number of dimensions of the points.
+     * @throws IllegalArgumentException if dimensions &lt; 1 or fewer than {@link #MIN_PTS} points are provided.
+     */
+    protected KDTree(final Collection<P> pts, final Class<P> clazz, final int dimensions) {
+        this(pts, clazz, dimensions, false);
+    }
+
+    /**
+     * Internal constructor that resolves the number of dimensions and builds the tree.
+     * Java does not allow invoking instance methods in the arguments of {@code this(...)}, hence the flag
+     * indicating whether {@link #getDimensions()} must be called to resolve the number of dimensions.
+     *
+     * @param pts               collection of points to store in the tree.
+     * @param clazz             class of point implementation to use.
+     * @param dimensions        number of dimensions of the points. Ignored if resolveDimensions is true.
+     * @param resolveDimensions true to resolve the number of dimensions with {@link #getDimensions()},
+     *                          false to use provided dimensions.
+     * @throws IllegalArgumentException if the number of dimensions is less than 1 or fewer than
+     *                                  {@link #MIN_PTS} points are provided.
+     */
+    private KDTree(final Collection<P> pts, final Class<P> clazz, final int dimensions,
+                   final boolean resolveDimensions) {
+        this.dimensions = resolveDimensions ? getDimensions() : dimensions;
+        if (this.dimensions < 1) {
+            throw new IllegalArgumentException("number of dimensions must be at least 1");
+        }
+
         nPts = pts.size();
         if (nPts < MIN_PTS) {
             throw new IllegalArgumentException("number of points must be at least 3");
@@ -99,7 +143,7 @@ public abstract class KDTree<P extends Point<P>> {
         this.pts = pts.toArray(this.pts);
         ptIndx = new int[nPts];
         rPtIndx = new int[nPts];
-        final int dim = getDimensions();
+        final var dim = this.dimensions;
 
         // build tree
         int ntmp;
@@ -205,21 +249,8 @@ public abstract class KDTree<P extends Point<P>> {
      * @return position of smallest box containing the point.
      */
     public int locateBoxIndex(final P pt) {
-        final var dim = getDimensions();
-
-        var nb = 0;
-        int d1;
-        var jdim = 0;
-        while (boxes[nb].dau1 != 0) {
-            d1 = boxes[nb].dau1;
-            if (pt.getInhomogeneousCoordinate(jdim) <= boxes[d1].getHi().getInhomogeneousCoordinate(jdim)) {
-                nb = d1;
-            } else {
-                nb = boxes[nb].dau2;
-            }
-            jdim = ++jdim % dim;
-        }
-        return nb;
+        validateQueryPoint(pt);
+        return locateBoxIndexWithoutValidation(pt);
     }
 
     /**
@@ -248,8 +279,10 @@ public abstract class KDTree<P extends Point<P>> {
         var dnrst = BIG;
         double d;
 
+        validateQueryPoint(pt);
+
         // find the smallest box index containing point
-        k = locateBoxIndex(pt);
+        k = locateBoxIndexWithoutValidation(pt);
         for (i = boxes[k].ptLo; i <= boxes[k].ptHi; i++) {
             pi = ptIndx[i];
             d = pts[pi].distanceTo(pt);
@@ -444,7 +477,9 @@ public abstract class KDTree<P extends Point<P>> {
             throw new IllegalArgumentException("result might not fit into provided list");
         }
 
-        final int dim = getDimensions();
+        validateQueryPoint(pt);
+
+        final var dim = dimensions;
 
         int k;
         int i;
@@ -551,6 +586,58 @@ public abstract class KDTree<P extends Point<P>> {
      * @return copied point.
      */
     protected abstract P copyPoint(P point);
+
+    /**
+     * Gets the number of dimensions stored by this tree when it was built.
+     * Implementations whose number of dimensions is only known from the points (built with
+     * {@link #KDTree(Collection, Class, int)}) can return this value from {@link #getDimensions()} and use it in
+     * {@link #createPoint(double)}, since both are invoked during construction, before any subclass field is
+     * initialized.
+     *
+     * @return number of dimensions stored by this tree.
+     */
+    protected int getStoredDimensions() {
+        return dimensions;
+    }
+
+    /**
+     * Validates a query point before it is used by any point-taking query of this tree
+     * ({@link #locateBoxIndex(Point)}, {@link #locateBox(Point)}, {@link #nearestIndex(Point)},
+     * {@link #nearestPoint(Point)}, the point-taking {@code nNearest} methods and the {@code locateNear} methods).
+     * By default, this method does nothing. Implementations can override it, for instance to reject points having a
+     * number of dimensions different from the one of this tree.
+     *
+     * @param pt query point to be validated.
+     * @throws IllegalArgumentException if implementations consider provided point not valid.
+     */
+    protected void validateQueryPoint(final P pt) {
+        // no validation by default
+    }
+
+    /**
+     * Gets position of smallest box containing provided point in the input list of points, without validating
+     * provided point.
+     *
+     * @param pt point to locate its containing box. Does not need to be contained in input collection.
+     * @return position of smallest box containing the point.
+     */
+    private int locateBoxIndexWithoutValidation(final P pt) {
+        final var dim = dimensions;
+
+        var nb = 0;
+        int d1;
+        var jdim = 0;
+        while (boxes[nb].dau1 != 0) {
+            d1 = boxes[nb].dau1;
+            if (pt.getInhomogeneousCoordinate(jdim) <= boxes[d1].getHi().getInhomogeneousCoordinate(jdim)) {
+                nb = d1;
+            } else {
+                nb = boxes[nb].dau2;
+            }
+            jdim = ++jdim % dim;
+        }
+        return nb;
+    }
 
     /**
      * Gets position of point on input collection for provided internal boxes position.
