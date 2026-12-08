@@ -1,6 +1,6 @@
 = Points, Lines and Planes
 :description: Point2D/Point3D, Line2D/Line3D and Plane in homogeneous coordinates: point-line and point-plane duality, signed distances, join/meet operations, and the plane/line at infinity.
-:keywords: homogeneous coordinates, Point2D, Point3D, Line2D, Plane, point-line duality, plane at infinity, line at infinity, projective geometry
+:keywords: homogeneous coordinates, Point2D, Point3D, PointND, Line2D, Plane, point-line duality, plane at infinity, line at infinity, projective geometry
 
 NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
 
@@ -49,6 +49,16 @@ xref:attachment$irurueta-phd-thesis.pdf#page=14[PDF pp. 14]): a point
 `m = (x, y, w)` converts to inhomogeneous coordinates as stem:[(x/w,\ y/w)], and because `m` is only
 defined up to a non-zero scale stem:[\alpha], `w` can always be normalized to 1 -- except when `w = 0`,
 which is precisely the case of a point at infinity.
+
+=== Points of any number of dimensions
+
+`PointND` (with its implementation `InhomogeneousPointND`) also implements `Point<P>`, for a number of dimensions
+stem:[d \ge 1] fixed when the point is created. Unlike `Point2D`/`Point3D` it has *inhomogeneous coordinates only*:
+there is no homogeneous form, no point at infinity and no `toHomogeneous()`, and it takes no part in the
+projective constructions of this page. A `Point2D` or `Point3D` can be copied into one with
+`new InhomogeneousPointND(point)`. N-dimensional points are meant for Euclidean computations (`distanceTo`,
+`sqrDistanceTo`, `dotProduct`, `centroid`) and as the point type of `BoxND` and `KDTreeND`, described in
+xref:boxes-kdtrees.adoc#any-dimensions[Boxes and KD-Trees].
 
 == Lines and the 2D point-line duality
 
@@ -565,7 +575,7 @@ and point/plane duality concretely through `DualConic`/`DualQuadric`.
 [#key-classes]
 == Key classes
 
-The classes exercised by the code examples above, with links to their source and Javadoc:
+The classes exercised by the code examples above, plus `PointND`, with links to their source and Javadoc:
 
 [cols="1,3",options="header"]
 |===
@@ -586,6 +596,10 @@ https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/iruruet
 |`HomogeneousPoint2D`
 |https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/HomogeneousPoint2D.java[Source] +
 https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/HomogeneousPoint2D.html[Javadoc]
+
+|`PointND`
+|https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/PointND.java[Source] +
+https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/PointND.html[Javadoc]
 |===
 
 NOTE: The examples also use `com.irurueta.algebra.Matrix`, from the sibling https://github.com/albertoirurueta/irurueta-algebra[irurueta-algebra] library, not this repository.

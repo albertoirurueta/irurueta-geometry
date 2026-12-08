@@ -20,6 +20,7 @@ import com.irurueta.statistics.UniformRandomizer;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -31,6 +32,11 @@ class KDTree2DTest {
 
     private static final int MIN_POINTS = 50;
     private static final int MAX_POINTS = 500;
+
+    /**
+     * Number of dimensions of a 2D tree.
+     */
+    private static final int DIMENSIONS = 2;
 
     @Test
     void constructor_whenAllOverloads_setsExpectedValues() {
@@ -902,5 +908,88 @@ class KDTree2DTest {
         assertThrows(IllegalArgumentException.class, () -> node.setLo(hi));
         assertThrows(IllegalArgumentException.class, () -> node.setHi(lo));
         assertThrows(IllegalArgumentException.class, () -> node.setBounds(hi, lo));
+    }
+
+    /**
+     * Checks that the query point validation hook inherited by {@link KDTree2D} is a no-op, so that any 2D query
+     * point (finite or not) is accepted and queries keep working as before.
+     */
+    @Test
+    void validateQueryPoint_whenTwoDimensionalTree_doesNothing() {
+        final var tree = createRandomTree();
+        final var randomizer = new UniformRandomizer();
+        final var x = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var y = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var point = new InhomogeneousPoint2D(x, y);
+        final var nonFinitePoint = new InhomogeneousPoint2D(Double.NaN, Double.POSITIVE_INFINITY);
+
+        assertDoesNotThrow(() -> tree.validateQueryPoint(point));
+        assertDoesNotThrow(() -> tree.validateQueryPoint(nonFinitePoint));
+        assertDoesNotThrow(() -> tree.locateBoxIndex(point));
+        assertDoesNotThrow(() -> tree.nearestIndex(point));
+    }
+
+    /**
+     * Checks that a {@link KDTree2D} stores two dimensions when it is built.
+     */
+    @Test
+    void getStoredDimensions_whenTwoDimensionalTree_returnsTwo() {
+        final var tree = createRandomTree();
+
+        assertEquals(DIMENSIONS, tree.getStoredDimensions());
+        assertEquals(tree.getDimensions(), tree.getStoredDimensions());
+    }
+
+    /**
+     * Checks that a zero radius finds every stored point equal to the query, including duplicates lying on the
+     * splitting planes of the tree.
+     */
+    @Test
+    void locateNear_whenZeroRadiusAndPointsOnSplittingPlanes_findsAllEqualPoints() {
+        final var points = new ArrayList<Point2D>();
+        for (var copy = 0; copy < 2; copy++) {
+            for (var x = 0; x < 5; x++) {
+                for (var y = 0; y < 5; y++) {
+                    points.add(new InhomogeneousPoint2D(x, y));
+                }
+            }
+        }
+        final var n = points.size();
+        final var tree = new KDTree2D(points);
+
+        final var list = new int[n];
+        for (final var query : points) {
+            final var count = tree.locateNear(query, 0.0, list, n);
+
+            final var expected = new HashSet<Integer>();
+            for (var i = 0; i < n; i++) {
+                if (points.get(i).distanceTo(query) == 0.0) {
+                    expected.add(i);
+                }
+            }
+            final var found = new HashSet<Integer>();
+            for (var i = 0; i < count; i++) {
+                found.add(list[i]);
+            }
+            assertEquals(expected, found);
+        }
+    }
+
+    /**
+     * Creates a tree containing a random number of random 2D points.
+     *
+     * @return created tree.
+     */
+    private static KDTree2D createRandomTree() {
+        final var randomizer = new UniformRandomizer();
+        final var n = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
+
+        final var points = new ArrayList<Point2D>();
+        for (var i = 0; i < n; i++) {
+            final var x = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+            final var y = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+            points.add(new InhomogeneousPoint2D(x, y));
+        }
+        return new KDTree2D(points);
     }
 }
