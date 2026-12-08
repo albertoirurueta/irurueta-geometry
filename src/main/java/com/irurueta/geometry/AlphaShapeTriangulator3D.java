@@ -16,7 +16,6 @@
 
 package com.irurueta.geometry;
 
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -30,11 +29,11 @@ import java.util.List;
  * counter-clockwise when seen from outside, so that their normal points outwards. Points that are not a vertex of
  * any kept tetrahedron do not appear in the result.
  * <p>
- * If alpha is not set, it is computed automatically on each call from the points to triangulate using
- * {@link AutomaticAlpha#forPoints3D(List)}, hence results are deterministic.
+ * Unless a value is set with {@link #setAlpha(double)}, alpha is computed automatically on each call from the
+ * points to triangulate using {@link AutomaticAlpha#forPoints3D(List)}, hence results are deterministic.
  * <p>
- * If all vertices are coplanar there is no volume and the triangulation falls back to
- * {@link DelaunayTriangulator3D}. Polygons are triangulated by delegating to
+ * If there are fewer than four vertices, or all of them are coplanar, there is no volume and the triangulation
+ * falls back to {@link DelaunayTriangulator3D}. Polygons are triangulated by delegating to
  * {@link ConstrainedDelaunayTriangulator3D}, since the alpha shape concept only applies to point clouds.
  * <p>
  * Instances of this class are not thread-safe: they are meant to be configured and executed from a single thread
@@ -47,9 +46,9 @@ import java.util.List;
 public class AlphaShapeTriangulator3D extends Triangulator3D {
 
     /**
-     * Alpha value, or null when it must be computed automatically on each call.
+     * Alpha value, or NaN when it must be computed automatically on each call.
      */
-    private Double alpha;
+    private double alpha = Double.NaN;
 
     /**
      * Tetrahedralizer, reused between calls.
@@ -69,24 +68,10 @@ public class AlphaShapeTriangulator3D extends Triangulator3D {
     /**
      * Gets the alpha value, which is the maximum circumsphere radius of the kept tetrahedra.
      *
-     * @return alpha value or null if it is computed automatically on each call.
+     * @return alpha value, or NaN if it is computed automatically on each call.
      */
-    public Double getAlpha() {
+    public double getAlpha() {
         return alpha;
-    }
-
-    /**
-     * Sets the alpha value, which is the maximum circumsphere radius of the kept tetrahedra.
-     *
-     * @param alpha alpha value, must be strictly positive (positive infinity is allowed), or null to compute it
-     *              automatically on each call.
-     * @throws IllegalArgumentException if alpha is not null and is not strictly positive (or is NaN).
-     */
-    public void setAlpha(final Double alpha) {
-        if (alpha != null && (alpha <= 0.0 || Double.isNaN(alpha))) {
-            throw new IllegalArgumentException("alpha must be strictly positive");
-        }
-        this.alpha = alpha;
     }
 
     /**
@@ -96,7 +81,27 @@ public class AlphaShapeTriangulator3D extends Triangulator3D {
      * @throws IllegalArgumentException if alpha is not strictly positive (or is NaN).
      */
     public void setAlpha(final double alpha) {
-        setAlpha(Double.valueOf(alpha));
+        if (alpha <= 0.0 || Double.isNaN(alpha)) {
+            throw new IllegalArgumentException("alpha must be strictly positive");
+        }
+        this.alpha = alpha;
+    }
+
+    /**
+     * Indicates whether alpha is computed automatically on each call, which is the default.
+     *
+     * @return true if alpha is computed automatically, false if a value has been set.
+     */
+    public boolean isAutomaticAlpha() {
+        return Double.isNaN(alpha);
+    }
+
+    /**
+     * Makes alpha be computed automatically on each call from the points to triangulate, discarding any value
+     * previously set.
+     */
+    public void setAutomaticAlpha() {
+        alpha = Double.NaN;
     }
 
     /**
@@ -140,22 +145,20 @@ public class AlphaShapeTriangulator3D extends Triangulator3D {
      * @param vertices List of 3D points.
      * @param indices  List where indices of original vertices of each triangle will be stored (cleared first).
      *                 If null, indices won't be stored.
-     * @return List of outward oriented triangles using the original vertices. If all vertices are coplanar,
-     * the result of {@link DelaunayTriangulator3D} is returned instead.
+     * @return List of outward oriented triangles using the original vertices. If there are fewer than four
+     * vertices or all of them are coplanar, the result of {@link DelaunayTriangulator3D} is returned instead.
      * @throws TriangulatorException Raised if triangulation cannot be done or no tetrahedron remains for the
      *                               alpha value.
      */
     @Override
     public List<Triangle3D> triangulate(final List<Point3D> vertices, final List<int[]> indices)
             throws TriangulatorException {
-        final DelaunayTetrahedralizer3D.Tetrahedralization tetrahedralization;
-        try {
-            tetrahedralization = tetrahedralizer.tetrahedralize(vertices);
-        } catch (final CoplanarPointsException e) {
+        final var tetrahedralization = ConvexHullTriangulator3D.tetrahedralizeVolume(tetrahedralizer, vertices);
+        if (tetrahedralization == null) {
             return coplanarTriangulator.triangulate(vertices, indices);
         }
 
-        final var maxRadius = alpha != null ? alpha : AutomaticAlpha.forPoints3D(vertices);
+        final var maxRadius = !isAutomaticAlpha() ? alpha : AutomaticAlpha.forPoints3D(vertices);
         final var tetrahedra = tetrahedralization.tetrahedra();
         final var kept = new boolean[tetrahedra.size()];
         var anyKept = false;
@@ -171,18 +174,8 @@ public class AlphaShapeTriangulator3D extends Triangulator3D {
             throw new TriangulatorException("no tetrahedron has a circumradius not larger than alpha " + maxRadius);
         }
 
-        final var faces = ConvexHullTriangulator3D.boundaryFaces(tetrahedralization, t -> kept[t]);
-        if (indices != null) {
-            indices.clear();
-        }
-        final var result = new ArrayList<Triangle3D>(faces.size());
-        for (final var face : faces) {
-            result.add(new Triangle3D(vertices.get(face[0]), vertices.get(face[1]), vertices.get(face[2])));
-            if (indices != null) {
-                indices.add(face);
-            }
-        }
-        return result;
+        return ConvexHullTriangulator3D.buildTriangles(vertices,
+                ConvexHullTriangulator3D.boundaryFaces(tetrahedralization, t -> kept[t]), indices);
     }
 
     /**

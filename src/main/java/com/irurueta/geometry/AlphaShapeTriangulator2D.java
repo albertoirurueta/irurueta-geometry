@@ -25,8 +25,8 @@ import java.util.List;
  * the points closely (concavities and holes appear), whereas an infinite alpha value produces the Delaunay
  * triangulation (i.e. the convex hull of the points).
  * <p>
- * If alpha is not set, it is computed automatically on each call from the points to triangulate using
- * {@link AutomaticAlpha#forPoints2D(List)}, hence results are deterministic.
+ * Unless a value is set with {@link #setAlpha(double)}, alpha is computed automatically on each call from the
+ * points to triangulate using {@link AutomaticAlpha#forPoints2D(List)}, hence results are deterministic.
  * <p>
  * Polygons are triangulated by delegating to {@link ConstrainedDelaunayTriangulator2D}, since the alpha shape
  * concept only applies to point clouds.
@@ -41,9 +41,9 @@ import java.util.List;
 public class AlphaShapeTriangulator2D extends Triangulator2D {
 
     /**
-     * Alpha value, or null when it must be computed automatically on each call.
+     * Alpha value, or NaN when it must be computed automatically on each call.
      */
-    private Double alpha;
+    private double alpha = Double.NaN;
 
     /**
      * Triangulator used to generate the Delaunay triangles to be filtered.
@@ -58,24 +58,10 @@ public class AlphaShapeTriangulator2D extends Triangulator2D {
     /**
      * Gets the alpha value, which is the maximum circumradius of the kept triangles.
      *
-     * @return alpha value or null if it is computed automatically on each call.
+     * @return alpha value, or NaN if it is computed automatically on each call.
      */
-    public Double getAlpha() {
+    public double getAlpha() {
         return alpha;
-    }
-
-    /**
-     * Sets the alpha value, which is the maximum circumradius of the kept triangles.
-     *
-     * @param alpha alpha value, must be strictly positive (positive infinity is allowed), or null to compute it
-     *              automatically on each call.
-     * @throws IllegalArgumentException if alpha is not null and is not strictly positive (or is NaN).
-     */
-    public void setAlpha(final Double alpha) {
-        if (alpha != null && (alpha <= 0.0 || Double.isNaN(alpha))) {
-            throw new IllegalArgumentException("alpha must be strictly positive");
-        }
-        this.alpha = alpha;
     }
 
     /**
@@ -85,7 +71,27 @@ public class AlphaShapeTriangulator2D extends Triangulator2D {
      * @throws IllegalArgumentException if alpha is not strictly positive (or is NaN).
      */
     public void setAlpha(final double alpha) {
-        setAlpha(Double.valueOf(alpha));
+        if (alpha <= 0.0 || Double.isNaN(alpha)) {
+            throw new IllegalArgumentException("alpha must be strictly positive");
+        }
+        this.alpha = alpha;
+    }
+
+    /**
+     * Indicates whether alpha is computed automatically on each call, which is the default.
+     *
+     * @return true if alpha is computed automatically, false if a value has been set.
+     */
+    public boolean isAutomaticAlpha() {
+        return Double.isNaN(alpha);
+    }
+
+    /**
+     * Makes alpha be computed automatically on each call from the points to triangulate, discarding any value
+     * previously set.
+     */
+    public void setAutomaticAlpha() {
+        alpha = Double.NaN;
     }
 
     /**
@@ -135,7 +141,7 @@ public class AlphaShapeTriangulator2D extends Triangulator2D {
     public List<Triangle2D> triangulate(final List<Point2D> vertices, final List<int[]> indices)
             throws TriangulatorException {
         final var triangles = delaunayTriangulator.triangulateForVoronoi(vertices).triangles();
-        final var maxRadius = alpha != null ? alpha : AutomaticAlpha.forPoints2D(vertices);
+        final var maxRadius = !isAutomaticAlpha() ? alpha : AutomaticAlpha.forPoints2D(vertices);
 
         final var kept = new ArrayList<int[]>(triangles.size());
         for (final var triangle : triangles) {

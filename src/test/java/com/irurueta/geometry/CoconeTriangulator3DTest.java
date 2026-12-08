@@ -19,6 +19,7 @@ package com.irurueta.geometry;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -26,6 +27,7 @@ import java.util.Random;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -176,13 +178,40 @@ class CoconeTriangulator3DTest {
     }
 
     @Test
-    void triangulate_whenNonManifoldBoundaryOnRandomCloud_repairsItAndReturnsClosedManifold()
-            throws TriangulatorException {
-        final var indices = new ArrayList<int[]>();
+    void extractSurface_whenRegionTouchesItselfAtAVertex_repairsItIntoClosedManifold() throws Exception {
+        final var tetrahedralization = new DelaunayTetrahedralizer3D().tetrahedralize(randomCloud(0, 60));
+        final var tetrahedra = tetrahedralization.tetrahedra();
+        final var outside = new boolean[tetrahedra.size()];
+        Arrays.fill(outside, true);
+        // keep two tetrahedra sharing exactly one vertex: their boundary is pinched at that vertex
+        var found = false;
+        for (var a = 0; a < tetrahedra.size() && !found; a++) {
+            for (var b = a + 1; b < tetrahedra.size() && !found; b++) {
+                if (sharedVertices(tetrahedra.get(a), tetrahedra.get(b)) == 1) {
+                    outside[a] = false;
+                    outside[b] = false;
+                    found = true;
+                }
+            }
+        }
+        assertTrue(found);
 
-        new CoconeTriangulator3D().triangulate(randomCloud(0, 60), indices);
+        final var faces = CoconeTriangulator3D.extractSurface(tetrahedra, tetrahedralization.neighbours(), outside);
 
-        assertClosedManifold(indices);
+        assertClosedManifold(faces);
+        assertTrue(faces.size() > 8);
+    }
+
+    @Test
+    void extractSurface_whenEverythingIsOutside_throwsTriangulatorException() throws Exception {
+        final var tetrahedralization = new DelaunayTetrahedralizer3D().tetrahedralize(randomCloud(0, 20));
+        final var tetrahedra = tetrahedralization.tetrahedra();
+        final var outside = new boolean[tetrahedra.size()];
+        Arrays.fill(outside, true);
+        final var neighbours = tetrahedralization.neighbours();
+
+        assertThrows(TriangulatorException.class,
+                () -> CoconeTriangulator3D.extractSurface(tetrahedra, neighbours, outside));
     }
 
     @Test
@@ -225,7 +254,21 @@ class CoconeTriangulator3DTest {
     }
 
     @Test
-    void triangulate_whenLessThanFourPoints_throwsTriangulatorException() {
+    void triangulate_whenVoronoiDiagramFails_throwsTriangulatorExceptionWithCause() {
+        final var vertices = new ArrayList<Point3D>();
+        vertices.add(new InhomogeneousPoint3D(0, 0, 0));
+        vertices.add(new InhomogeneousPoint3D(1, 0, 0));
+        vertices.add(new InhomogeneousPoint3D(0, 1, 0));
+        vertices.add(new InhomogeneousPoint3D(0, 0, 1));
+        vertices.add(new HomogeneousPoint3D(1, 1, 1, 0));
+        final var triangulator = new CoconeTriangulator3D();
+
+        final var e = assertThrows(TriangulatorException.class, () -> triangulator.triangulate(vertices));
+        assertInstanceOf(VoronoiException.class, e.getCause());
+    }
+
+    @Test
+    void triangulate_whenLessThanThreePoints_throwsTriangulatorException() {
         final var vertices = List.<Point3D>of(new InhomogeneousPoint3D(0, 0, 0), new InhomogeneousPoint3D(1, 0, 0));
         final var triangulator = new CoconeTriangulator3D();
 
@@ -246,6 +289,18 @@ class CoconeTriangulator3DTest {
             area += triangle.getArea();
         }
         assertEquals(3.0, area, ABSOLUTE_ERROR);
+    }
+
+    private static int sharedVertices(final int[] a, final int[] b) {
+        var count = 0;
+        for (final var va : a) {
+            for (final var vb : b) {
+                if (va == vb) {
+                    count++;
+                }
+            }
+        }
+        return count;
     }
 
     private static List<Point3D> randomCloud(final long seed, final int n) {

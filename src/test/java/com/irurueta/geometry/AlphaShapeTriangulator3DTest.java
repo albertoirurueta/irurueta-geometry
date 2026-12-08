@@ -27,7 +27,7 @@ import java.util.Random;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -42,7 +42,8 @@ class AlphaShapeTriangulator3DTest {
     void constructor_whenCreated_hasAutomaticAlphaAndExpectedMethod() {
         final var triangulator = new AlphaShapeTriangulator3D();
 
-        assertNull(triangulator.getAlpha());
+        assertTrue(triangulator.isAutomaticAlpha());
+        assertTrue(Double.isNaN(triangulator.getAlpha()));
         assertEquals(TriangulatorMethod.ALPHA_SHAPE_TRIANGULATOR, triangulator.getMethod());
     }
 
@@ -51,13 +52,15 @@ class AlphaShapeTriangulator3DTest {
         final var triangulator = new AlphaShapeTriangulator3D();
 
         triangulator.setAlpha(2.5);
-        assertEquals(2.5, triangulator.getAlpha());
+        assertEquals(2.5, triangulator.getAlpha(), 0.0);
+        assertFalse(triangulator.isAutomaticAlpha());
 
         triangulator.setAlpha(Double.POSITIVE_INFINITY);
-        assertEquals(Double.POSITIVE_INFINITY, triangulator.getAlpha());
+        assertEquals(Double.POSITIVE_INFINITY, triangulator.getAlpha(), 0.0);
 
-        triangulator.setAlpha((Double) null);
-        assertNull(triangulator.getAlpha());
+        triangulator.setAutomaticAlpha();
+        assertTrue(triangulator.isAutomaticAlpha());
+        assertTrue(Double.isNaN(triangulator.getAlpha()));
     }
 
     @Test
@@ -184,9 +187,20 @@ class AlphaShapeTriangulator3DTest {
     }
 
     @Test
-    void triangulate_whenLessThanFourPoints_throwsTriangulatorException() {
+    void triangulate_whenThreePoints_fallsBackToDelaunay() throws TriangulatorException {
         final var vertices = List.<Point3D>of(new InhomogeneousPoint3D(0, 0, 0), new InhomogeneousPoint3D(1, 0, 0),
                 new InhomogeneousPoint3D(0, 1, 0));
+        final var indices = new ArrayList<int[]>();
+
+        final var triangles = new AlphaShapeTriangulator3D().triangulate(vertices, indices);
+
+        assertEquals(1, triangles.size());
+        assertEquals(1, indices.size());
+    }
+
+    @Test
+    void triangulate_whenLessThanThreePoints_throwsTriangulatorException() {
+        final var vertices = List.<Point3D>of(new InhomogeneousPoint3D(0, 0, 0), new InhomogeneousPoint3D(1, 0, 0));
         final var triangulator = new AlphaShapeTriangulator3D();
 
         assertThrows(TriangulatorException.class, () -> triangulator.triangulate(vertices));

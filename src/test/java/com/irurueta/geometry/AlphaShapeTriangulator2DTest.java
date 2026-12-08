@@ -22,7 +22,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -35,7 +35,8 @@ class AlphaShapeTriangulator2DTest {
     void constructor_whenCreated_hasAutomaticAlphaAndExpectedMethod() {
         final var triangulator = new AlphaShapeTriangulator2D();
 
-        assertNull(triangulator.getAlpha());
+        assertTrue(triangulator.isAutomaticAlpha());
+        assertTrue(Double.isNaN(triangulator.getAlpha()));
         assertEquals(TriangulatorMethod.ALPHA_SHAPE_TRIANGULATOR, triangulator.getMethod());
     }
 
@@ -45,12 +46,14 @@ class AlphaShapeTriangulator2DTest {
 
         triangulator.setAlpha(2.5);
         assertEquals(2.5, triangulator.getAlpha(), 0.0);
+        assertFalse(triangulator.isAutomaticAlpha());
 
         triangulator.setAlpha(Double.POSITIVE_INFINITY);
         assertEquals(Double.POSITIVE_INFINITY, triangulator.getAlpha(), 0.0);
 
-        triangulator.setAlpha((Double) null);
-        assertNull(triangulator.getAlpha());
+        triangulator.setAutomaticAlpha();
+        assertTrue(triangulator.isAutomaticAlpha());
+        assertTrue(Double.isNaN(triangulator.getAlpha()));
     }
 
     @Test
@@ -60,7 +63,8 @@ class AlphaShapeTriangulator2DTest {
         assertThrows(IllegalArgumentException.class, () -> triangulator.setAlpha(0.0));
         assertThrows(IllegalArgumentException.class, () -> triangulator.setAlpha(-1.0));
         assertThrows(IllegalArgumentException.class, () -> triangulator.setAlpha(Double.NaN));
-        assertNull(triangulator.getAlpha());
+        assertTrue(triangulator.isAutomaticAlpha());
+        assertTrue(Double.isNaN(triangulator.getAlpha()));
     }
 
     @Test
@@ -138,7 +142,8 @@ class AlphaShapeTriangulator2DTest {
         assertEquals(first.size(), second.size());
         assertEquals(area(first), area(second), 0.0);
         assertTrue(area(first) < hullArea - ABSOLUTE_ERROR);
-        assertNull(triangulator.getAlpha());
+        assertTrue(triangulator.isAutomaticAlpha());
+        assertTrue(Double.isNaN(triangulator.getAlpha()));
     }
 
     @Test

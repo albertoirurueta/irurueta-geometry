@@ -40,6 +40,9 @@ import java.util.TreeSet;
  *     angle {@code pi / 2 - theta} and {@code theta = pi / 8}. A Delaunay triangle is a candidate if its dual
  *     Voronoi edge (a segment, or a ray for triangles on the convex hull) intersects the cocone of its three
  *     vertices.</li>
+ *     <li>Candidate triangles with a sharp edge are pruned, repeatedly: an edge is sharp if it has a single
+ *     candidate triangle or if two consecutive candidate triangles around it form an angle larger than
+ *     {@code 3 pi / 2}.</li>
  *     <li>The manifold is extracted by walking from the outside of the point cloud through the Delaunay
  *     tetrahedra without crossing candidate triangles. The boundary of the tetrahedra that are not reached is the
  *     outer surface, so candidate triangles inside the surface or sharp spurious ones are discarded. If the
@@ -52,7 +55,9 @@ import java.util.TreeSet;
  * surface densely enough for the algorithm to succeed, otherwise a {@link TriangulatorException} is raised or the
  * result might contain holes.
  * <p>
- * If all vertices are coplanar the triangulation falls back to {@link DelaunayTriangulator3D}. Polygons are
+ * If there are fewer than four distinct vertices, or all of them are coplanar, the triangulation falls back to
+ * {@link DelaunayTriangulator3D}. Any other failure computing the Voronoi diagram raises a
+ * {@link TriangulatorException}. Polygons are
  * triangulated by delegating to {@link ConstrainedDelaunayTriangulator3D}, since surface reconstruction only
  * applies to point clouds.
  * <p>
@@ -77,15 +82,21 @@ public class CoconeTriangulator3D extends Triangulator3D {
     private static final double SIN2_THETA = Math.sin(COCONE_ANGLE) * Math.sin(COCONE_ANGLE);
 
     /**
-     * Maximum number of times the outer region is enlarged to repair a non-manifold boundary.
+     * Maximum number of times the reconstructed solid is grown (the outer region is shrunk) around non-manifold
+     * vertices to repair its boundary.
      */
     private static final int MAX_REPAIRS = 50;
+
+    /**
+     * Angle, in radians, between two consecutive candidate triangles around an edge above which the edge is sharp.
+     */
+    private static final double SHARP_ANGLE = 1.5 * Math.PI;
 
     /**
      * Face vertices (positions within a tetrahedron) of the face opposite to the vertex at each position, so that
      * the face is seen counter-clockwise from outside of a positively oriented tetrahedron.
      */
-    private static final int[][] OUTWARD_FACES = {{1, 3, 2}, {0, 2, 3}, {0, 3, 1}, {0, 1, 2}};
+    private static final int[][] OUTWARD_FACES = ConvexHullTriangulator3D.OUTWARD_FACES;
 
     /**
      * Fallback triangulator for coplanar vertices.
@@ -138,8 +149,8 @@ public class CoconeTriangulator3D extends Triangulator3D {
      * @param vertices List of 3D points.
      * @param indices  List where indices of original vertices of each triangle will be stored (cleared first).
      *                 If null, indices won't be stored.
-     * @return List of outward oriented triangles using the original vertices. If all vertices are coplanar,
-     * the result of {@link DelaunayTriangulator3D} is returned instead.
+     * @return List of outward oriented triangles using the original vertices. If there are fewer than four
+     * vertices or all of them are coplanar, the result of {@link DelaunayTriangulator3D} is returned instead.
      * @throws TriangulatorException Raised if triangulation cannot be done (less than {@link #MIN_VERTICES}
      *                               vertices, non-finite vertices or no surface can be reconstructed).
      */
@@ -150,27 +161,50 @@ public class CoconeTriangulator3D extends Triangulator3D {
         try {
             diagram = new VoronoiDiagram3D(vertices);
         } catch (final VoronoiException e) {
-            return coplanarTriangulator.triangulate(vertices, indices);
+            // invalid input or numerical failure: never hide it behind a planar triangulation
+            throw new TriangulatorException("Voronoi diagram of the vertices cannot be computed", e);
         }
         if (diagram.isPlanar()) {
+            // fewer than four distinct vertices or coplanar ones
             return coplanarTriangulator.triangulate(vertices, indices);
         }
 
         final var mesh = new Mesh(diagram, vertices);
-        final var outside = mesh.walkOutside(mesh.cocone());
-        final var faces = mesh.extractSurface(outside);
+        final var outside = mesh.walkOutside(mesh.prune(mesh.cocone()));
+        return ConvexHullTriangulator3D.buildTriangles(vertices, mesh.extractSurface(outside), indices);
+    }
 
-        if (indices != null) {
-            indices.clear();
-        }
-        final var result = new ArrayList<Triangle3D>(faces.size());
-        for (final var face : faces) {
-            result.add(new Triangle3D(vertices.get(face[0]), vertices.get(face[1]), vertices.get(face[2])));
-            if (indices != null) {
-                indices.add(face);
+    /**
+     * Extracts the boundary of the region of a tetrahedralization that is not outside. Where the boundary is not a
+     * manifold, the outside tetrahedra around the offending vertices are absorbed into the solid (the outside region
+     * shrinks) and the extraction is repeated, at most {@link #MAX_REPAIRS} times. After pruning sharp candidate
+     * triangles this repair is rarely needed; it is kept as a safety net so that the result is always a manifold.
+     *
+     * @param tetrahedra positively oriented tetrahedra.
+     * @param neighbours for each tetrahedron, neighbour across the face opposite to each vertex (-1 on the hull).
+     * @param outside    for each tetrahedron, whether it is outside of the reconstructed solid. It is modified.
+     * @return faces of the surface oriented counter-clockwise when seen from outside.
+     * @throws TriangulatorException if no surface can be reconstructed or it cannot be repaired into a manifold.
+     */
+    static List<int[]> extractSurface(final List<int[]> tetrahedra, final List<int[]> neighbours,
+                                      final boolean[] outside) throws TriangulatorException {
+        final var tetrahedralization = new Tetrahedralization(tetrahedra, neighbours, List.of());
+        for (var repair = 0; repair <= MAX_REPAIRS; repair++) {
+            final var faces = ConvexHullTriangulator3D.boundaryFaces(tetrahedralization, t -> !outside[t]);
+            if (faces.isEmpty()) {
+                throw new TriangulatorException("no surface can be reconstructed from the points");
+            }
+            final var bad = new HashSet<>(nonManifoldVertices(faces));
+            if (bad.isEmpty()) {
+                return faces;
+            }
+            for (var t = 0; t < outside.length; t++) {
+                if (outside[t] && Mesh.touches(tetrahedra.get(t), bad)) {
+                    outside[t] = false;
+                }
             }
         }
-        return result;
+        throw new TriangulatorException("the reconstructed surface is not a manifold");
     }
 
     /**
@@ -234,6 +268,17 @@ public class CoconeTriangulator3D extends Triangulator3D {
      */
     private static double dot(final double[] a, final double[] b) {
         return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    }
+
+    /**
+     * Cross product of two vectors.
+     *
+     * @param a first vector.
+     * @param b second vector.
+     * @return cross product.
+     */
+    private static double[] cross(final double[] a, final double[] b) {
+        return new double[]{a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
     }
 
     /**
@@ -397,6 +442,60 @@ public class CoconeTriangulator3D extends Triangulator3D {
         }
 
         /**
+         * Prunes candidate triangles having sharp edges, repeatedly until no sharp edge remains. An edge is sharp
+         * when it has a single candidate triangle, or when two consecutive candidate triangles around it form an
+         * angle larger than {@link #SHARP_ANGLE} (3 pi / 2), i.e. all its candidate triangles lie within a wedge
+         * narrower than pi / 2. Such triangles cannot belong to a smooth closed surface.
+         *
+         * @param candidate candidate triangles, see {@link #cocone()}. It is modified.
+         * @return pruned candidate triangles (the same array).
+         */
+        boolean[][] prune(final boolean[][] candidate) {
+            var changed = true;
+            while (changed) {
+                changed = false;
+                // each candidate triangle is stored once, by the tetrahedron with the lowest index sharing it
+                final var edges = new HashMap<List<Integer>, List<int[]>>();
+                for (var t = 0; t < tetrahedra.size(); t++) {
+                    for (var i = 0; i < OUTWARD_FACES.length; i++) {
+                        final var neighbour = neighbours.get(t)[i];
+                        if (!candidate[t][i] || (neighbour >= 0 && neighbour < t)) {
+                            continue;
+                        }
+                        final var tetrahedron = tetrahedra.get(t);
+                        final var face = OUTWARD_FACES[i];
+                        for (var k = 0; k < 3; k++) {
+                            final var a = tetrahedron[face[k]];
+                            final var b = tetrahedron[face[(k + 1) % 3]];
+                            final var c = tetrahedron[face[(k + 2) % 3]];
+                            edges.computeIfAbsent(List.of(Math.min(a, b), Math.max(a, b)), e -> new ArrayList<>())
+                                    .add(new int[]{t, i, c});
+                        }
+                    }
+                }
+                for (final var entry : edges.entrySet()) {
+                    final var triangles = entry.getValue();
+                    if (!isSharp(entry.getKey().get(0), entry.getKey().get(1), triangles)) {
+                        continue;
+                    }
+                    for (final var triangle : triangles) {
+                        final var t = triangle[0];
+                        final var i = triangle[1];
+                        if (candidate[t][i]) {
+                            candidate[t][i] = false;
+                            final var neighbour = neighbours.get(t)[i];
+                            if (neighbour >= 0) {
+                                candidate[neighbour][indexOf(neighbours.get(neighbour), t)] = false;
+                            }
+                            changed = true;
+                        }
+                    }
+                }
+            }
+            return candidate;
+        }
+
+        /**
          * Marks the tetrahedra reachable from the outside of the point cloud without crossing candidate triangles.
          *
          * @param candidate candidate triangles, see {@link #cocone()}.
@@ -427,31 +526,14 @@ public class CoconeTriangulator3D extends Triangulator3D {
         }
 
         /**
-         * Extracts the boundary of the region that is not outside, enlarging the outside region around vertices
-         * where the boundary is not a manifold.
+         * Extracts the reconstructed surface, see {@link CoconeTriangulator3D#extractSurface(List, List, boolean[])}.
          *
          * @param outside outer region, see {@link #walkOutside(boolean[][])}. It is modified.
          * @return faces of the surface oriented counter-clockwise when seen from outside.
          * @throws TriangulatorException if no surface can be reconstructed.
          */
         List<int[]> extractSurface(final boolean[] outside) throws TriangulatorException {
-            for (var repair = 0; repair <= MAX_REPAIRS; repair++) {
-                final var faces = ConvexHullTriangulator3D.boundaryFaces(
-                        new Tetrahedralization(tetrahedra, neighbours, List.of()), t -> !outside[t]);
-                if (faces.isEmpty()) {
-                    throw new TriangulatorException("no surface can be reconstructed from the points");
-                }
-                final var bad = new HashSet<>(nonManifoldVertices(faces));
-                if (bad.isEmpty()) {
-                    return faces;
-                }
-                for (var t = 0; t < outside.length; t++) {
-                    if (outside[t] && touches(tetrahedra.get(t), bad)) {
-                        outside[t] = false;
-                    }
-                }
-            }
-            throw new TriangulatorException("the reconstructed surface is not a manifold");
+            return CoconeTriangulator3D.extractSurface(tetrahedra, neighbours, outside);
         }
 
         /**
@@ -497,6 +579,46 @@ public class CoconeTriangulator3D extends Triangulator3D {
                 }
             }
             return false;
+        }
+
+        /**
+         * Checks whether an edge is sharp for the given candidate triangles around it.
+         *
+         * @param a         first vertex of the edge.
+         * @param b         second vertex of the edge.
+         * @param triangles candidate triangles sharing the edge, each one containing the tetrahedron, the face
+         *                  position and the vertex of the triangle opposite to the edge.
+         * @return true if the edge is sharp.
+         */
+        private boolean isSharp(final int a, final int b, final List<int[]> triangles) {
+            if (triangles.size() < 2) {
+                return true;
+            }
+            final var pa = points[a];
+            final var axis = normalize(new double[]{points[b][0] - pa[0], points[b][1] - pa[1],
+                    points[b][2] - pa[2]});
+            if (axis == null) {
+                return false;
+            }
+            // orthonormal basis (u, v) of the plane perpendicular to the edge
+            final var helper = Math.abs(axis[0]) < 0.9 ? new double[]{1.0, 0.0, 0.0} : new double[]{0.0, 1.0, 0.0};
+            final var u = normalize(cross(axis, helper));
+            if (u == null) {
+                return false;
+            }
+            final var v = cross(axis, u);
+            final var angles = new double[triangles.size()];
+            for (var k = 0; k < angles.length; k++) {
+                final var pc = points[triangles.get(k)[2]];
+                final var w = new double[]{pc[0] - pa[0], pc[1] - pa[1], pc[2] - pa[2]};
+                angles[k] = Math.atan2(dot(w, v), dot(w, u));
+            }
+            Arrays.sort(angles);
+            var maxGap = angles[0] + 2.0 * Math.PI - angles[angles.length - 1];
+            for (var k = 1; k < angles.length; k++) {
+                maxGap = Math.max(maxGap, angles[k] - angles[k - 1]);
+            }
+            return maxGap > SHARP_ANGLE;
         }
 
         /**

@@ -30,9 +30,9 @@ import java.util.function.IntPredicate;
  * that its normal points outwards. Duplicated points are merged and points inside the hull are not part of the
  * result.
  * <p>
- * If all vertices are coplanar the hull encloses no volume, and the triangulation falls back to
- * {@link DelaunayTriangulator3D}. The {@link #triangulate(Polygon3D)} overload preserves the polygon boundary
- * and delegates to {@link ConstrainedDelaunayTriangulator3D}.
+ * If there are fewer than four vertices, or all of them are coplanar, the hull encloses no volume, and the
+ * triangulation falls back to {@link DelaunayTriangulator3D}. The {@link #triangulate(Polygon3D)} overload
+ * preserves the polygon boundary and delegates to {@link ConstrainedDelaunayTriangulator3D}.
  * <p>
  * Instances of this class are not thread-safe: they are meant to be configured and executed from a single thread
  * for performance reasons.
@@ -49,7 +49,7 @@ public class ConvexHullTriangulator3D extends Triangulator3D {
      * Face vertices (positions within a tetrahedron) of the face opposite to the vertex at each position, so that
      * the face is seen counter-clockwise from outside of a positively oriented tetrahedron.
      */
-    private static final int[][] OUTWARD_FACES = {{1, 3, 2}, {0, 2, 3}, {0, 3, 1}, {0, 1, 2}};
+    static final int[][] OUTWARD_FACES = {{1, 3, 2}, {0, 2, 3}, {0, 3, 1}, {0, 1, 2}};
 
     /**
      * Tetrahedralizer, reused between calls.
@@ -109,33 +109,41 @@ public class ConvexHullTriangulator3D extends Triangulator3D {
      * @param vertices List of 3D points.
      * @param indices  List where indices of original vertices of each triangle will be stored (cleared first).
      *                 If null, indices won't be stored.
-     * @return List of outward oriented triangles using the original vertices. If all vertices are coplanar,
-     * the result of {@link DelaunayTriangulator3D} is returned instead.
+     * @return List of outward oriented triangles using the original vertices. If there are fewer than four
+     * vertices or all of them are coplanar, the result of {@link DelaunayTriangulator3D} is returned instead.
      * @throws TriangulatorException Raised if triangulation cannot be done (less than {@link #MIN_VERTICES}
      *                               vertices, non-finite vertices or degenerate vertices).
      */
     @Override
     public List<Triangle3D> triangulate(final List<Point3D> vertices, final List<int[]> indices)
             throws TriangulatorException {
-        final Tetrahedralization tetrahedralization;
-        try {
-            tetrahedralization = tetrahedralizer.tetrahedralize(vertices);
-        } catch (final CoplanarPointsException e) {
+        final var tetrahedralization = tetrahedralizeVolume(tetrahedralizer, vertices);
+        if (tetrahedralization == null) {
             return coplanarTriangulator.triangulate(vertices, indices);
         }
 
-        final var faces = boundaryFaces(tetrahedralization, null);
-        if (indices != null) {
-            indices.clear();
+        return buildTriangles(vertices, boundaryFaces(tetrahedralization, null), indices);
+    }
+
+    /**
+     * Tetrahedralizes a set of vertices enclosing a volume.
+     *
+     * @param tetrahedralizer tetrahedralizer to be used.
+     * @param vertices        vertices to be tetrahedralized.
+     * @return tetrahedralization, or null if there are fewer than four vertices or they are coplanar (they enclose
+     * no volume).
+     * @throws TriangulatorException if vertices are not valid or the tetrahedralization cannot be computed.
+     */
+    static Tetrahedralization tetrahedralizeVolume(final DelaunayTetrahedralizer3D tetrahedralizer,
+                                                   final List<Point3D> vertices) throws TriangulatorException {
+        if (vertices.size() < DelaunayTetrahedralizer3D.MIN_POINTS) {
+            return null;
         }
-        final var result = new ArrayList<Triangle3D>(faces.size());
-        for (final var face : faces) {
-            result.add(new Triangle3D(vertices.get(face[0]), vertices.get(face[1]), vertices.get(face[2])));
-            if (indices != null) {
-                indices.add(face);
-            }
+        try {
+            return tetrahedralizer.tetrahedralize(vertices);
+        } catch (final CoplanarPointsException e) {
+            return null;
         }
-        return result;
     }
 
     /**
@@ -167,6 +175,27 @@ public class ConvexHullTriangulator3D extends Triangulator3D {
                 final var face = OUTWARD_FACES[i];
                 result.add(new int[]{tetrahedron[face[0]], tetrahedron[face[1]], tetrahedron[face[2]]});
             }
+        }
+        return result;
+    }
+
+    /**
+     * Builds the triangles of a list of faces using the original vertex instances.
+     *
+     * @param vertices vertices referred to by the faces.
+     * @param faces    faces, each one containing three indices of the vertices.
+     * @param indices  list where the faces are stored (cleared first). If null, faces are not stored.
+     * @return triangles of the faces, in the same order and orientation.
+     */
+    static List<Triangle3D> buildTriangles(final List<Point3D> vertices, final List<int[]> faces,
+                                           final List<int[]> indices) {
+        if (indices != null) {
+            indices.clear();
+            indices.addAll(faces);
+        }
+        final var result = new ArrayList<Triangle3D>(faces.size());
+        for (final var face : faces) {
+            result.add(new Triangle3D(vertices.get(face[0]), vertices.get(face[1]), vertices.get(face[2])));
         }
         return result;
     }

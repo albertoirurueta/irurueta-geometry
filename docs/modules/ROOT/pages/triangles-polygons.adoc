@@ -652,7 +652,7 @@ when seen from outside so that the normal of each triangle points outwards:
 |`ALPHA_SHAPE_TRIANGULATOR`
 |`AlphaShapeTriangulator2D`/`3D`: the (regularised) alpha shape of the points. Keeps the Delaunay triangles
  (2D) or tetrahedra (3D) whose circumradius is not larger than alpha, and returns the triangles (2D) or the
- boundary triangles (3D) of what is kept. `setAlpha(null)`, the default, computes alpha automatically.
+ boundary triangles (3D) of what is kept. By default (`isAutomaticAlpha()`) alpha is computed automatically.
 |Non-convex clouds with concavities and holes, when the point spacing is known or roughly uniform.
 
 |`COCONE_TRIANGULATOR`
@@ -675,9 +675,10 @@ checks.
 
 image::convex-hull-3d.svg[Convex hull of 30 random points: the 17 hull vertices and 30 boundary triangles, with the 13 interior points absent from the result]
 
-If all the points are coplanar there is no volume, and the tetrahedralizer raises `CoplanarPointsException`; the three
-methods then fall back to `DelaunayTriangulator3D` (a flat hull triangulated once), mirroring what
-`VoronoiDiagram3D` does with its extruded 2D diagram.
+If there are fewer than four points, or all of them are coplanar, there is no volume (the tetrahedralizer raises
+`CoplanarPointsException` for coplanar points); the three methods then fall back to `DelaunayTriangulator3D` (a flat
+hull triangulated once), mirroring what `VoronoiDiagram3D` does with its extruded 2D diagram. Cocone raises a
+`TriangulatorException` for any other failure of the Voronoi diagram, instead of hiding it behind a flat result.
 
 [#alpha-shapes]
 === Alpha shapes
@@ -726,7 +727,7 @@ holes. A value much smaller than the point spacing keeps nothing; the triangulat
 `TriangulatorException` whose message names the alpha used ("no triangle/tetrahedron has a circumradius not larger
 than alpha"). A value larger than every circumradius reproduces the convex hull (2D: the Delaunay triangulation).
 `setAlpha(Double.POSITIVE_INFINITY)` is accepted for that purpose; alpha must otherwise be strictly positive, and
-`setAlpha(null)` selects the automatic value.
+`setAutomaticAlpha()` selects the automatic value again (`getAlpha()` then returns `NaN`).
 
 *Automatic alpha.* `AutomaticAlpha` (package-private) computes, from the points to triangulate on each call,
 
@@ -768,7 +769,11 @@ It is a thick double wedge around the tangent plane at stem:[\mathbf{p}].
 . *Candidate triangles.* A Delaunay triangle is a candidate if its dual Voronoi edge (a segment, or a ray for triangles
   on the convex hull) intersects the cocones of *all three* of its vertices. Such an edge is roughly perpendicular to
   the surface normals of its vertices, i.e. the triangle is roughly tangent to the surface.
-. *Manifold extraction.* The candidates may still contain triangles inside the surface or spurious sharp ones. The
+. *Pruning.* An edge is _sharp_ if it has a single candidate triangle, or if two consecutive candidate triangles
+  around it form an angle larger than stem:[3\pi/2] (all its triangles lie within a wedge narrower than stem:[\pi/2]).
+  Triangles with a sharp edge cannot belong to a smooth closed surface, so they are removed, repeatedly until no sharp
+  edge remains.
+. *Manifold extraction.* The remaining candidates may still contain triangles inside the surface. The
   algorithm walks from the outside of the cloud through the Delaunay tetrahedra without crossing a candidate triangle;
   the boundary of the tetrahedra that are *not* reached is the outer surface. If that boundary is not a manifold (the
   triangles around some vertex do not form a single fan), the outside tetrahedra around the offending vertices are

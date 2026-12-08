@@ -169,7 +169,20 @@ class ConvexHullTriangulator3DTest {
     }
 
     @Test
-    void triangulate_whenLessThanFourPoints_throwsTriangulatorException() {
+    void triangulate_whenThreePoints_fallsBackToDelaunay() throws Exception {
+        final var vertices = List.<Point3D>of(new InhomogeneousPoint3D(0, 0, 0), new InhomogeneousPoint3D(1, 0, 0),
+                new InhomogeneousPoint3D(0, 1, 0));
+        final var indices = new ArrayList<int[]>();
+
+        final var triangles = new ConvexHullTriangulator3D().triangulate(vertices, indices);
+
+        assertEquals(1, triangles.size());
+        assertEquals(1, indices.size());
+        assertEquals(0.5, triangles.get(0).getArea(), 1e-12);
+    }
+
+    @Test
+    void triangulate_whenLessThanThreePoints_throwsTriangulatorException() {
         final var vertices = List.<Point3D>of(new InhomogeneousPoint3D(0, 0, 0), new InhomogeneousPoint3D(1, 0, 0));
         final var triangulator = new ConvexHullTriangulator3D();
 
