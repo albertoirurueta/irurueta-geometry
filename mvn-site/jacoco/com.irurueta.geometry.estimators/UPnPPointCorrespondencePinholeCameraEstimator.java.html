@@ -1,0 +1,1056 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>UPnPPointCorrespondencePinholeCameraEstimator.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.estimators</a> &gt; <span class="el_source">UPnPPointCorrespondencePinholeCameraEstimator.java</span></div><h1>UPnPPointCorrespondencePinholeCameraEstimator.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2017 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.estimators;
+
+import com.irurueta.algebra.AlgebraException;
+import com.irurueta.algebra.ArrayUtils;
+import com.irurueta.algebra.Matrix;
+import com.irurueta.algebra.Utils;
+import com.irurueta.geometry.CoincidentPointsException;
+import com.irurueta.geometry.GeometryException;
+import com.irurueta.geometry.InhomogeneousPoint3D;
+import com.irurueta.geometry.PinholeCamera;
+import com.irurueta.geometry.PinholeCameraIntrinsicParameters;
+import com.irurueta.geometry.Point2D;
+import com.irurueta.geometry.Point3D;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * UPnP (Uncalibrated Perspective-n-Point) implementation to estimate pinhole
+ * cameras from 2D/3D point correspondences.
+ * This class besides determining camera pose is also capable to find its focal
+ * length assuming unitary aspect ratio (equal horizontal and vertical focal
+ * lengths) and that the resulting focal length is positive.
+ * For planar configurations the reprojection error cannot distinguish a camera
+ * from its mirror image across the plane, hence the solution having most points
+ * in front of the camera is preferred (the reflected counterpart of each
+ * candidate is also considered). General configurations keep the solution with
+ * the smallest reprojection error.
+ * This class is an implementation following the one proposed by Adrian
+ * Penate-Senchez et al. on &quot;Exhaustive Linearization for Robust Camera Pose and
+ * Focal Length Estimation&quot;.
+ * Paper can be found at:
+ * &lt;a href=&quot;http://www.iri.upc.edu/files/scidoc/1404-Exhaustive-linearization-for-robust-camera-pose-and-focal-length-estimation.pdf&quot;&gt;
+ *     http://www.iri.upc.edu/files/scidoc/1404-Exhaustive-linearization-for-robust-camera-pose-and-focal-length-estimation.pdf
+ * &lt;/a&gt;
+ */
+@SuppressWarnings(&quot;DuplicatedCode&quot;)
+public class UPnPPointCorrespondencePinholeCameraEstimator extends AbstractPnPPinholeCameraEstimator {
+
+    /**
+     * Indicates that by default planar configuration is checked to determine
+     * whether point correspondences are in such configuration and find a
+     * specific solution for such case.
+     */
+    public static final boolean DEFAULT_PLANAR_CONFIGURATION_ALLOWED = INITIAL_PLANAR_CONFIGURATION_ALLOWED;
+
+    /**
+     * Indicates that by default a dimension 2 null-space is not allowed.
+     */
+    public static final boolean DEFAULT_NULLSPACE_DIMENSION2_ALLOWED = INITIAL_NULLSPACE_DIMENSION2_ALLOWED;
+
+    /**
+     * Default threshold to determine whether 3D matched points are in a planar
+     * configuration.
+     * Points are considered to be laying in a plane when the smallest singular
+     * value of their covariance matrix has a value much smaller than the second
+     * smallest as many times as this value.
+     */
+    public static final double DEFAULT_PLANAR_THRESHOLD = INITIAL_PLANAR_THRESHOLD;
+
+    /**
+     * Default skewness value.
+     */
+    public static final double DEFAULT_SKEWNESS = 0.0;
+
+    /**
+     * Default value for horizontal coordinate of principal point.
+     */
+    public static final double DEFAULT_HORIZONTAL_PRINCIPAL_POINT = 0.0;
+
+    /**
+     * Default value for vertical coordinate of principal point.
+     */
+    public static final double DEFAULT_VERTICAL_PRINCIPAL_POINT = 0.0;
+
+    /**
+     * Skewness value of intrinsic parameters to be used on estimated camera.
+     */
+<span class="fc" id="L94">    private double skewness = DEFAULT_SKEWNESS;</span>
+
+    /**
+     * Horizontal coordinate of principal point on intrinsic parameters to be
+     * used on estimated camera.
+     */
+<span class="fc" id="L100">    private double horizontalPrincipalPoint = DEFAULT_HORIZONTAL_PRINCIPAL_POINT;</span>
+
+    /**
+     * Vertical coordinate of principal point on intrinsic parameters to be
+     * used on estimated camera.
+     */
+<span class="fc" id="L106">    private double verticalPrincipalPoint = DEFAULT_VERTICAL_PRINCIPAL_POINT;</span>
+
+    /**
+     * Constructor.
+     */
+    public UPnPPointCorrespondencePinholeCameraEstimator() {
+<span class="fc" id="L112">        super();</span>
+<span class="fc" id="L113">    }</span>
+
+    /**
+     * Constructor with listener.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or estimation progress changes.
+     */
+    public UPnPPointCorrespondencePinholeCameraEstimator(final PinholeCameraEstimatorListener listener) {
+<span class="fc" id="L122">        super(listener);</span>
+<span class="fc" id="L123">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param points3D list of corresponding 3D points.
+     * @param points2D list of corresponding 2D points.
+     * @throws IllegalArgumentException if any of the lists are null.
+     * @throws WrongListSizesException  if provided lists of points don't have
+     *                                  the same size and enough points.
+     */
+    public UPnPPointCorrespondencePinholeCameraEstimator(
+            final List&lt;Point3D&gt; points3D, final List&lt;Point2D&gt; points2D) throws WrongListSizesException {
+<span class="fc" id="L136">        super();</span>
+<span class="fc" id="L137">        internalSetListsPnP(points3D, points2D);</span>
+<span class="fc" id="L138">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param points3D list of corresponding 3D points.
+     * @param points2D list of corresponding 2D points.
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or estimation progress changes.
+     * @throws IllegalArgumentException if any of the lists are null.
+     * @throws WrongListSizesException  if provided lists of points don't have
+     *                                  the same size and enough points.
+     */
+    public UPnPPointCorrespondencePinholeCameraEstimator(
+            final List&lt;Point3D&gt; points3D, final List&lt;Point2D&gt; points2D, final PinholeCameraEstimatorListener listener)
+            throws WrongListSizesException {
+<span class="fc" id="L154">        super(listener);</span>
+<span class="fc" id="L155">        internalSetListsPnP(points3D, points2D);</span>
+<span class="fc" id="L156">    }</span>
+
+    /**
+     * Gets skewness value of intrinsic parameters to be used on estimated
+     * camera.
+     *
+     * @return skewness value of intrinsic parameters to be used on estimated
+     * camera.
+     */
+    public double getSkewness() {
+<span class="fc" id="L166">        return skewness;</span>
+    }
+
+    /**
+     * Sets skewness value of intrinsic parameters to be used on estimated
+     * camera.
+     *
+     * @param skewness skewness value of intrinsic parameters to be used on
+     *                 estimated camera.
+     * @throws LockedException if estimator is locked.
+     */
+    public void setSkewness(final double skewness) throws LockedException {
+<span class="fc bfc" id="L178" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L179">            throw new LockedException();</span>
+        }
+
+<span class="fc" id="L182">        this.skewness = skewness;</span>
+<span class="fc" id="L183">    }</span>
+
+    /**
+     * Returns horizontal coordinate of principal point on intrinsic parameters
+     * to be used on estimated camera.
+     *
+     * @return horizontal coordinate of principal point on intrinsic parameters
+     * to be used on estimated camera.
+     */
+    public double getHorizontalPrincipalPoint() {
+<span class="fc" id="L193">        return horizontalPrincipalPoint;</span>
+    }
+
+    /**
+     * Sets horizontal coordinate of principal point on intrinsic parameters to
+     * be used on estimated camera.
+     *
+     * @param horizontalPrincipalPoint horizontal coordinate of principal point
+     *                                 on intrinsic parameters to be used on estimated camera.
+     * @throws LockedException if estimator is locked.
+     */
+    public void setHorizontalPrincipalPoint(final double horizontalPrincipalPoint) throws LockedException {
+<span class="fc bfc" id="L205" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L206">            throw new LockedException();</span>
+        }
+
+<span class="fc" id="L209">        this.horizontalPrincipalPoint = horizontalPrincipalPoint;</span>
+<span class="fc" id="L210">    }</span>
+
+    /**
+     * Returns vertical coordinate of principal point on intrinsic parameters
+     * to be used on estimated camera.
+     *
+     * @return vertical coordinate of principal point on intrinsic parameters to
+     * be used on estimated camera.
+     */
+    public double getVerticalPrincipalPoint() {
+<span class="fc" id="L220">        return verticalPrincipalPoint;</span>
+    }
+
+    /**
+     * Sets vertical coordinate of principal point on intrinsic parameters
+     * to be used on estimated camera.
+     *
+     * @param verticalPrincipalPoint vertical coordinate of principal point on
+     *                               intrinsic parameters to be used on estimated camera.
+     * @throws LockedException if estimator is locked.
+     */
+    public void setVerticalPrincipalPoint(final double verticalPrincipalPoint) throws LockedException {
+<span class="fc bfc" id="L232" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L233">            throw new LockedException();</span>
+        }
+
+<span class="fc" id="L236">        this.verticalPrincipalPoint = verticalPrincipalPoint;</span>
+<span class="fc" id="L237">    }</span>
+
+    /**
+     * Indicates if this estimator is ready to start the estimation.
+     *
+     * @return true if estimator is ready, false otherwise.
+     */
+    @Override
+    public boolean isReady() {
+<span class="pc bpc" id="L246" title="1 of 4 branches missed.">        return areListsAvailable() &amp;&amp; areValidLists(points3D, points2D);</span>
+    }
+
+    /**
+     * Returns type of pinhole camera estimator.
+     *
+     * @return type of pinhole camera estimator.
+     */
+    @Override
+    public PinholeCameraEstimatorType getType() {
+<span class="fc" id="L256">        return PinholeCameraEstimatorType.UPNP_PINHOLE_CAMERA_ESTIMATOR;</span>
+    }
+
+    /**
+     * Estimates a pinhole camera.
+     *
+     * @return estimated pinhole camera.
+     * @throws LockedException                 if estimator is locked.
+     * @throws NotReadyException               if input has not yet been provided.
+     * @throws PinholeCameraEstimatorException if an error occurs during
+     *                                         estimation, usually because input data is not valid.
+     */
+    @Override
+    public PinholeCamera estimate() throws LockedException, NotReadyException, PinholeCameraEstimatorException {
+<span class="fc bfc" id="L270" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L271">            throw new LockedException();</span>
+        }
+<span class="pc bpc" id="L273" title="1 of 2 branches missed.">        if (!isReady()) {</span>
+<span class="nc" id="L274">            throw new NotReadyException();</span>
+        }
+
+        try {
+<span class="fc" id="L278">            locked = true;</span>
+<span class="fc bfc" id="L279" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L280">                listener.onEstimateStart(this);</span>
+            }
+
+<span class="fc" id="L283">            computeWorldControlPointsAndPointConfiguration();</span>
+<span class="fc" id="L284">            computeBarycentricCoordinates();</span>
+<span class="fc" id="L285">            buildM();</span>
+<span class="fc" id="L286">            solveNullspace();</span>
+<span class="nc" id="L287">        } catch (final AlgebraException e) {</span>
+<span class="nc" id="L288">            locked = false;</span>
+<span class="nc" id="L289">            throw new PinholeCameraEstimatorException(e);</span>
+<span class="fc" id="L290">        }</span>
+
+<span class="fc" id="L292">        solutions = new ArrayList&lt;&gt;();</span>
+
+        // general case
+        try {
+<span class="fc" id="L296">            generalSolution1();</span>
+<span class="nc" id="L297">        } catch (final AlgebraException ignore) {</span>
+            // if it fails, solution is not added
+<span class="fc" id="L299">        }</span>
+<span class="pc bpc" id="L300" title="1 of 2 branches missed.">        if (nullspaceDimension2Allowed) {</span>
+            try {
+<span class="fc" id="L302">                generalSolution2();</span>
+<span class="nc" id="L303">            } catch (final AlgebraException ignore) {</span>
+                // if it fails, solution is not added
+<span class="fc" id="L305">            }</span>
+        }
+
+        // pick best solution
+<span class="fc bfc" id="L309" title="All 2 branches covered.">        final var bestSolution = isPlanar ? pickBestPlanarSolution() : pickBestSolution();</span>
+
+<span class="fc bfc" id="L311" title="All 2 branches covered.">        if (listener != null) {</span>
+<span class="fc" id="L312">            listener.onEstimateEnd(this);</span>
+        }
+
+<span class="pc bpc" id="L315" title="1 of 2 branches missed.">        if (bestSolution == null) {</span>
+<span class="nc" id="L316">            throw new PinholeCameraEstimatorException();</span>
+        }
+<span class="fc" id="L318">        locked = false;</span>
+<span class="fc" id="L319">        return attemptRefine(bestSolution.camera);</span>
+    }
+
+    /**
+     * Tests solution 2 for general point configuration.
+     * Because solution is up to scale, 4 different solutions for different
+     * beta1 and beta2 signs are tried.
+     *
+     * @throws AlgebraException if a numerical degeneracy occurs.
+     */
+    private void generalSolution2() throws AlgebraException {
+<span class="fc bfc" id="L330" title="All 2 branches covered.">        if (isPlanar) {</span>
+<span class="fc" id="L331">            return;</span>
+        }
+
+<span class="fc" id="L334">        final var va = nullspace.get(0);</span>
+<span class="fc" id="L335">        final var vb = nullspace.get(1);</span>
+
+<span class="fc" id="L337">        final var controlCameraPointsA = controlPointsFromV(va);</span>
+<span class="fc" id="L338">        final var controlCameraPointsB = controlPointsFromV(vb);</span>
+
+<span class="fc" id="L340">        final var c = constraintMatrixSolution2(controlCameraPointsA, controlCameraPointsB);</span>
+<span class="fc" id="L341">        final var rhos = rhos(controlWorldPoints);</span>
+
+<span class="fc" id="L343">        final var a = Utils.solve(c, rhos);</span>
+
+        // a contains alpha1, alpha2, alpha3, alpha4, alpha5 and alpha6
+        // where:
+        // alpha1 = a[0] = beta1^2 --&gt; beta11
+        // alpha2 = a[1] = beta1*beta2 --&gt; beta12
+        // alpha3 = a[2] = beta2^2 --&gt; beta22
+        // alpha4 = a[3] = beta1^2*f^2 --&gt; betaff11
+        // alpha5 = a[4] = beta1*beta2*f^2 --&gt; betaff12
+        // alpha6 = a[5] = beta2^2*f^2 --&gt; betaff22
+
+        // add solutions for the following triplets:
+        // [beta11, beta12, betaff11]
+        // [beta11, beta12, betaff12]
+        // [beta11, beta12, betaff22]
+        // [beta11, beta22, betaff11]
+        // the solution with the smallest re-projection error will be picked
+        double beta1;
+        double beta2;
+        double focalLength;
+        double initialBeta1;
+        double initialBeta2;
+
+        // 1st triplet: [beta11, beta12, betaff11] = [alpha1, alpha2, alpha4]
+        // ------------------------------------------------------------------
+<span class="fc" id="L368">        initialBeta1 = beta1 = Math.sqrt(Math.abs(a[0]));</span>
+<span class="fc" id="L369">        initialBeta2 = beta2 = a[1] / beta1;</span>
+<span class="fc" id="L370">        focalLength = Math.sqrt(Math.abs(a[3] / a[0]));</span>
+
+<span class="fc" id="L372">        final var tmp1 = ArrayUtils.multiplyByScalarAndReturnNew(va, beta1);</span>
+<span class="fc" id="L373">        final var tmp2 = ArrayUtils.multiplyByScalarAndReturnNew(vb, beta2);</span>
+<span class="fc" id="L374">        final var finalV = ArrayUtils.sumAndReturnNew(tmp1, tmp2);</span>
+<span class="fc" id="L375">        denormalizeV(finalV, focalLength);</span>
+
+<span class="fc" id="L377">        var controlCameraPoints = controlPointsFromV(finalV);</span>
+
+        Solution solution;
+        try {
+<span class="fc" id="L381">            solution = computePossibleSolutionWithPoseAndReprojectionError(controlCameraPoints, focalLength);</span>
+<span class="fc" id="L382">            solutions.add(solution);</span>
+<span class="nc" id="L383">        } catch (final GeometryException ignore) {</span>
+            // if it fails, solution is not added
+<span class="fc" id="L385">        }</span>
+
+<span class="fc" id="L387">        beta1 = -initialBeta1;</span>
+<span class="fc" id="L388">        beta2 = -initialBeta2;</span>
+
+<span class="fc" id="L390">        ArrayUtils.multiplyByScalar(va, beta1, tmp1);</span>
+<span class="fc" id="L391">        ArrayUtils.multiplyByScalar(vb, beta2, tmp2);</span>
+<span class="fc" id="L392">        ArrayUtils.sum(tmp1, tmp2, finalV);</span>
+<span class="fc" id="L393">        denormalizeV(finalV, focalLength);</span>
+
+<span class="fc" id="L395">        controlCameraPoints = controlPointsFromV(finalV);</span>
+
+        try {
+<span class="fc" id="L398">            solution = computePossibleSolutionWithPoseAndReprojectionError(controlCameraPoints, focalLength);</span>
+<span class="fc" id="L399">            solutions.add(solution);</span>
+<span class="nc" id="L400">        } catch (final GeometryException ignore) {</span>
+            // if it fails, solution is not added
+<span class="fc" id="L402">        }</span>
+
+<span class="fc" id="L404">        beta1 = initialBeta1;</span>
+<span class="fc" id="L405">        beta2 = -initialBeta2;</span>
+
+<span class="fc" id="L407">        ArrayUtils.multiplyByScalar(va, beta1, tmp1);</span>
+<span class="fc" id="L408">        ArrayUtils.multiplyByScalar(vb, beta2, tmp2);</span>
+<span class="fc" id="L409">        ArrayUtils.sum(tmp1, tmp2, finalV);</span>
+<span class="fc" id="L410">        denormalizeV(finalV, focalLength);</span>
+
+<span class="fc" id="L412">        controlCameraPoints = controlPointsFromV(finalV);</span>
+
+        try {
+<span class="fc" id="L415">            solution = computePossibleSolutionWithPoseAndReprojectionError(controlCameraPoints, focalLength);</span>
+<span class="fc" id="L416">            solutions.add(solution);</span>
+<span class="nc" id="L417">        } catch (final GeometryException ignore) {</span>
+            // if it fails, solution is not added
+<span class="fc" id="L419">        }</span>
+
+<span class="fc" id="L421">        beta1 = -initialBeta1;</span>
+<span class="fc" id="L422">        beta2 = initialBeta2;</span>
+
+<span class="fc" id="L424">        ArrayUtils.multiplyByScalar(va, beta1, tmp1);</span>
+<span class="fc" id="L425">        ArrayUtils.multiplyByScalar(vb, beta2, tmp2);</span>
+<span class="fc" id="L426">        ArrayUtils.sum(tmp1, tmp2, finalV);</span>
+<span class="fc" id="L427">        denormalizeV(finalV, focalLength);</span>
+
+<span class="fc" id="L429">        controlCameraPoints = controlPointsFromV(finalV);</span>
+
+        try {
+<span class="fc" id="L432">            solution = computePossibleSolutionWithPoseAndReprojectionError(controlCameraPoints, focalLength);</span>
+<span class="fc" id="L433">            solutions.add(solution);</span>
+<span class="nc" id="L434">        } catch (final GeometryException ignore) {</span>
+            // if it fails, solution is not added
+<span class="fc" id="L436">        }</span>
+
+        // 2nd triplet: [beta11, beta12, betaff12] = [alpha1, alpha2, alpha5]
+        // ------------------------------------------------------------------
+<span class="fc" id="L440">        initialBeta1 = beta1 = Math.sqrt(Math.abs(a[0]));</span>
+<span class="fc" id="L441">        initialBeta2 = beta2 = a[1] / beta1;</span>
+<span class="fc" id="L442">        focalLength = Math.sqrt(Math.abs(a[4] / a[1]));</span>
+
+<span class="fc" id="L444">        ArrayUtils.multiplyByScalar(va, beta1, tmp1);</span>
+<span class="fc" id="L445">        ArrayUtils.multiplyByScalar(vb, beta2, tmp2);</span>
+<span class="fc" id="L446">        ArrayUtils.sum(tmp1, tmp2, finalV);</span>
+<span class="fc" id="L447">        denormalizeV(finalV, focalLength);</span>
+
+<span class="fc" id="L449">        controlCameraPoints = controlPointsFromV(finalV);</span>
+
+        try {
+<span class="fc" id="L452">            solution = computePossibleSolutionWithPoseAndReprojectionError(controlCameraPoints, focalLength);</span>
+<span class="fc" id="L453">            solutions.add(solution);</span>
+<span class="nc" id="L454">        } catch (final GeometryException ignore) {</span>
+            // if it fails, solution is not added
+<span class="fc" id="L456">        }</span>
+
+<span class="fc" id="L458">        beta1 = -initialBeta1;</span>
+<span class="fc" id="L459">        beta2 = -initialBeta2;</span>
+
+<span class="fc" id="L461">        ArrayUtils.multiplyByScalar(va, beta1, tmp1);</span>
+<span class="fc" id="L462">        ArrayUtils.multiplyByScalar(vb, beta2, tmp2);</span>
+<span class="fc" id="L463">        ArrayUtils.sum(tmp1, tmp2, finalV);</span>
+<span class="fc" id="L464">        denormalizeV(finalV, focalLength);</span>
+
+<span class="fc" id="L466">        controlCameraPoints = controlPointsFromV(finalV);</span>
+
+        try {
+<span class="fc" id="L469">            solution = computePossibleSolutionWithPoseAndReprojectionError(controlCameraPoints, focalLength);</span>
+<span class="fc" id="L470">            solutions.add(solution);</span>
+<span class="nc" id="L471">        } catch (final GeometryException ignore) {</span>
+            // if it fails, solution is not added
+<span class="fc" id="L473">        }</span>
+
+<span class="fc" id="L475">        beta1 = initialBeta1;</span>
+<span class="fc" id="L476">        beta2 = -initialBeta2;</span>
+
+<span class="fc" id="L478">        ArrayUtils.multiplyByScalar(va, beta1, tmp1);</span>
+<span class="fc" id="L479">        ArrayUtils.multiplyByScalar(vb, beta2, tmp2);</span>
+<span class="fc" id="L480">        ArrayUtils.sum(tmp1, tmp2, finalV);</span>
+<span class="fc" id="L481">        denormalizeV(finalV, focalLength);</span>
+
+<span class="fc" id="L483">        controlCameraPoints = controlPointsFromV(finalV);</span>
+
+        try {
+<span class="fc" id="L486">            solution = computePossibleSolutionWithPoseAndReprojectionError(controlCameraPoints, focalLength);</span>
+<span class="fc" id="L487">            solutions.add(solution);</span>
+<span class="nc" id="L488">        } catch (final GeometryException ignore) {</span>
+            // if it fails, solution is not added
+<span class="fc" id="L490">        }</span>
+
+<span class="fc" id="L492">        beta1 = -initialBeta1;</span>
+<span class="fc" id="L493">        beta2 = initialBeta2;</span>
+
+<span class="fc" id="L495">        ArrayUtils.multiplyByScalar(va, beta1, tmp1);</span>
+<span class="fc" id="L496">        ArrayUtils.multiplyByScalar(vb, beta2, tmp2);</span>
+<span class="fc" id="L497">        ArrayUtils.sum(tmp1, tmp2, finalV);</span>
+<span class="fc" id="L498">        denormalizeV(finalV, focalLength);</span>
+
+<span class="fc" id="L500">        controlCameraPoints = controlPointsFromV(finalV);</span>
+
+        try {
+<span class="fc" id="L503">            solution = computePossibleSolutionWithPoseAndReprojectionError(controlCameraPoints, focalLength);</span>
+<span class="fc" id="L504">            solutions.add(solution);</span>
+<span class="nc" id="L505">        } catch (final GeometryException ignore) {</span>
+            //if it fails, solution is not added
+<span class="fc" id="L507">        }</span>
+
+        // 3rd triplet: [beta11, beta12, betaff22] = [alpha1, alpha2, alpha6]
+        // ------------------------------------------------------------------
+<span class="fc" id="L511">        initialBeta1 = beta1 = Math.sqrt(Math.abs(a[0]));</span>
+<span class="fc" id="L512">        initialBeta2 = beta2 = a[1] / beta1;</span>
+<span class="fc" id="L513">        focalLength = Math.sqrt(Math.abs(a[5] / a[2]));</span>
+
+<span class="fc" id="L515">        ArrayUtils.multiplyByScalar(va, beta1, tmp1);</span>
+<span class="fc" id="L516">        ArrayUtils.multiplyByScalar(vb, beta2, tmp2);</span>
+<span class="fc" id="L517">        ArrayUtils.sum(tmp1, tmp2, finalV);</span>
+<span class="fc" id="L518">        denormalizeV(finalV, focalLength);</span>
+
+<span class="fc" id="L520">        controlCameraPoints = controlPointsFromV(finalV);</span>
+
+        try {
+<span class="fc" id="L523">            solution = computePossibleSolutionWithPoseAndReprojectionError(controlCameraPoints, focalLength);</span>
+<span class="fc" id="L524">            solutions.add(solution);</span>
+<span class="nc" id="L525">        } catch (final GeometryException ignore) {</span>
+            // if it fails, solution is not added
+<span class="fc" id="L527">        }</span>
+
+<span class="fc" id="L529">        beta1 = -initialBeta1;</span>
+<span class="fc" id="L530">        beta2 = -initialBeta2;</span>
+
+<span class="fc" id="L532">        ArrayUtils.multiplyByScalar(va, beta1, tmp1);</span>
+<span class="fc" id="L533">        ArrayUtils.multiplyByScalar(vb, beta2, tmp2);</span>
+<span class="fc" id="L534">        ArrayUtils.sum(tmp1, tmp2, finalV);</span>
+<span class="fc" id="L535">        denormalizeV(finalV, focalLength);</span>
+
+<span class="fc" id="L537">        controlCameraPoints = controlPointsFromV(finalV);</span>
+
+        try {
+<span class="fc" id="L540">            solution = computePossibleSolutionWithPoseAndReprojectionError(controlCameraPoints, focalLength);</span>
+<span class="fc" id="L541">            solutions.add(solution);</span>
+<span class="nc" id="L542">        } catch (final GeometryException ignore) {</span>
+            // if it fails, solution is not added
+<span class="fc" id="L544">        }</span>
+
+<span class="fc" id="L546">        beta1 = initialBeta1;</span>
+<span class="fc" id="L547">        beta2 = -initialBeta2;</span>
+
+<span class="fc" id="L549">        ArrayUtils.multiplyByScalar(va, beta1, tmp1);</span>
+<span class="fc" id="L550">        ArrayUtils.multiplyByScalar(vb, beta2, tmp2);</span>
+<span class="fc" id="L551">        ArrayUtils.sum(tmp1, tmp2, finalV);</span>
+<span class="fc" id="L552">        denormalizeV(finalV, focalLength);</span>
+
+<span class="fc" id="L554">        controlCameraPoints = controlPointsFromV(finalV);</span>
+
+        try {
+<span class="fc" id="L557">            solution = computePossibleSolutionWithPoseAndReprojectionError(controlCameraPoints, focalLength);</span>
+<span class="fc" id="L558">            solutions.add(solution);</span>
+<span class="nc" id="L559">        } catch (final GeometryException ignore) {</span>
+            // if it fails, solution is not added
+<span class="fc" id="L561">        }</span>
+
+<span class="fc" id="L563">        beta1 = -initialBeta1;</span>
+<span class="fc" id="L564">        beta2 = initialBeta2;</span>
+
+<span class="fc" id="L566">        ArrayUtils.multiplyByScalar(va, beta1, tmp1);</span>
+<span class="fc" id="L567">        ArrayUtils.multiplyByScalar(vb, beta2, tmp2);</span>
+<span class="fc" id="L568">        ArrayUtils.sum(tmp1, tmp2, finalV);</span>
+<span class="fc" id="L569">        denormalizeV(finalV, focalLength);</span>
+
+<span class="fc" id="L571">        controlCameraPoints = controlPointsFromV(finalV);</span>
+
+        try {
+<span class="fc" id="L574">            solution = computePossibleSolutionWithPoseAndReprojectionError(controlCameraPoints, focalLength);</span>
+<span class="fc" id="L575">            solutions.add(solution);</span>
+<span class="nc" id="L576">        } catch (final GeometryException ignore) {</span>
+            // if it fails, solution is not added
+<span class="fc" id="L578">        }</span>
+
+        // 4th triplet: [beta11, beta22, betaff11] = [alpha1, alpha3, alpha4]
+        // ------------------------------------------------------------------
+<span class="fc" id="L582">        initialBeta1 = beta1 = Math.sqrt(Math.abs(a[0]));</span>
+<span class="fc" id="L583">        initialBeta2 = beta2 = Math.sqrt(Math.abs(a[2]));</span>
+<span class="fc" id="L584">        focalLength = Math.sqrt(Math.abs(a[3] / a[0]));</span>
+
+<span class="fc" id="L586">        ArrayUtils.multiplyByScalar(va, beta1, tmp1);</span>
+<span class="fc" id="L587">        ArrayUtils.multiplyByScalar(vb, beta2, tmp2);</span>
+<span class="fc" id="L588">        ArrayUtils.sum(tmp1, tmp2, finalV);</span>
+<span class="fc" id="L589">        denormalizeV(finalV, focalLength);</span>
+
+<span class="fc" id="L591">        controlCameraPoints = controlPointsFromV(finalV);</span>
+
+        try {
+<span class="fc" id="L594">            solution = computePossibleSolutionWithPoseAndReprojectionError(controlCameraPoints, focalLength);</span>
+<span class="fc" id="L595">            solutions.add(solution);</span>
+<span class="nc" id="L596">        } catch (final GeometryException ignore) {</span>
+            // if it fails, solution is not added
+<span class="fc" id="L598">        }</span>
+
+<span class="fc" id="L600">        beta1 = -initialBeta1;</span>
+<span class="fc" id="L601">        beta2 = -initialBeta2;</span>
+
+<span class="fc" id="L603">        ArrayUtils.multiplyByScalar(va, beta1, tmp1);</span>
+<span class="fc" id="L604">        ArrayUtils.multiplyByScalar(vb, beta2, tmp2);</span>
+<span class="fc" id="L605">        ArrayUtils.sum(tmp1, tmp2, finalV);</span>
+<span class="fc" id="L606">        denormalizeV(finalV, focalLength);</span>
+
+<span class="fc" id="L608">        controlCameraPoints = controlPointsFromV(finalV);</span>
+
+        try {
+<span class="fc" id="L611">            solution = computePossibleSolutionWithPoseAndReprojectionError(controlCameraPoints, focalLength);</span>
+<span class="fc" id="L612">            solutions.add(solution);</span>
+<span class="nc" id="L613">        } catch (final GeometryException ignore) {</span>
+            // if it fails, solution is not added
+<span class="fc" id="L615">        }</span>
+
+<span class="fc" id="L617">        beta1 = initialBeta1;</span>
+<span class="fc" id="L618">        beta2 = -initialBeta2;</span>
+
+<span class="fc" id="L620">        ArrayUtils.multiplyByScalar(va, beta1, tmp1);</span>
+<span class="fc" id="L621">        ArrayUtils.multiplyByScalar(vb, beta2, tmp2);</span>
+<span class="fc" id="L622">        ArrayUtils.sum(tmp1, tmp2, finalV);</span>
+<span class="fc" id="L623">        denormalizeV(finalV, focalLength);</span>
+
+<span class="fc" id="L625">        controlCameraPoints = controlPointsFromV(finalV);</span>
+
+        try {
+<span class="fc" id="L628">            solution = computePossibleSolutionWithPoseAndReprojectionError(controlCameraPoints, focalLength);</span>
+<span class="fc" id="L629">            solutions.add(solution);</span>
+<span class="nc" id="L630">        } catch (final GeometryException ignore) {</span>
+            // if it fails, solution is not added
+<span class="fc" id="L632">        }</span>
+
+<span class="fc" id="L634">        beta1 = -initialBeta1;</span>
+<span class="fc" id="L635">        beta2 = initialBeta2;</span>
+
+<span class="fc" id="L637">        ArrayUtils.multiplyByScalar(va, beta1, tmp1);</span>
+<span class="fc" id="L638">        ArrayUtils.multiplyByScalar(vb, beta2, tmp2);</span>
+<span class="fc" id="L639">        ArrayUtils.sum(tmp1, tmp2, finalV);</span>
+<span class="fc" id="L640">        denormalizeV(finalV, focalLength);</span>
+
+<span class="fc" id="L642">        controlCameraPoints = controlPointsFromV(finalV);</span>
+
+        try {
+<span class="fc" id="L645">            solution = computePossibleSolutionWithPoseAndReprojectionError(controlCameraPoints, focalLength);</span>
+<span class="fc" id="L646">            solutions.add(solution);</span>
+<span class="nc" id="L647">        } catch (final GeometryException ignore) {</span>
+            // if it fails, solution is not added
+<span class="fc" id="L649">        }</span>
+<span class="fc" id="L650">    }</span>
+
+    /**
+     * Fills constraint matrix to solve betas and focal length using control
+     * points (with normalized z coordinates by an unknown focal length) from
+     * last 2 columns of v (the null-space).
+     * The solution obtained with this constraint matrix and rhos will be
+     * control points in camera coordinates and estimated focal length.
+     *
+     * @param controlCameraPointsA control points of last column of v.
+     * @param controlCameraPointsB control points of second last column of v.
+     * @return constraint matrix to solve a linear system of equations.
+     * @throws AlgebraException never happens.
+     */
+    private static Matrix constraintMatrixSolution2(
+            final List&lt;Point3D&gt; controlCameraPointsA, final List&lt;Point3D&gt; controlCameraPointsB)
+            throws AlgebraException {
+
+<span class="fc" id="L668">        final var numControl = controlCameraPointsA.size();</span>
+<span class="fc" id="L669">        final var numEquations = numEquations(numControl);</span>
+
+<span class="fc" id="L671">        final var c = new Matrix(numEquations, 6);</span>
+<span class="fc" id="L672">        var row = 0;</span>
+<span class="fc bfc" id="L673" title="All 2 branches covered.">        for (var i = 0; i &lt; numControl; i++) {</span>
+<span class="fc" id="L674">            final var vai = controlCameraPointsA.get(i);</span>
+<span class="fc" id="L675">            final var vbi = controlCameraPointsB.get(i);</span>
+
+<span class="fc bfc" id="L677" title="All 2 branches covered.">            for (var j = i + 1; j &lt; numControl; j++) {</span>
+<span class="fc" id="L678">                final var vaj = controlCameraPointsA.get(j);</span>
+<span class="fc" id="L679">                final var vbj = controlCameraPointsB.get(j);</span>
+
+<span class="fc" id="L681">                fillRowConstraintMatrixSolution2(row, c, vai, vaj, vbi, vbj);</span>
+<span class="fc" id="L682">                row++;</span>
+            }
+        }
+
+<span class="fc" id="L686">        return c;</span>
+    }
+
+    /**
+     * Fills a row of constraint matrix for solution2.
+     * Solution 2 takes into account the last 2 columns of v as its null-space:
+     * va = [vax, vay, vaz/f] and vb = [vbx, vby, vbz/f].
+     * Constraint:
+     * ||beta*vi - beta*vj||^2 = ||ci - cj||^2, i,j 1...4
+     * we need to find beta to scale control camera points, but since we are
+     * using 2 columns of the null-space v, then v is a linear combination
+     * v = beta1*vA + beta2*vB and the previous constraint becomes:
+     * ||(beta1*vAi + beta2*vBi) - (beta1*vAj + beta2*vBj)||^2 = ||ci - cj||^2, i,j 1...4
+     * This results in a linear system of 6 equations (when we have 4 control
+     * points) and 6 unknowns
+     * The previous constraint can be expanded as follows:
+     * ((beta1*vAi + beta2*vBi) - (beta1*vAj + beta2*vBj))^2 = (ci - cj)^2, i,j 1...4
+     * ((beta1*vAix + beta2*vBix) - (beta1*vAjx + beta2*vBjx))^2 + ((beta1*vAiy + beta2*vBiy) - (beta1*vAjy +
+     *     beta2*vBjy))^2 + ((beta1*vAiz + beta2*vBiz)*f - (beta1*vAjz + beta2*vBjz)*f)^2 = (cix - cjx)^2 +
+     *         (ciy - cjy)^2 + (ciz - cjz)^2,     i,j 1...4
+     * (beta1*(vAix - vAjx) + beta2*(vBix - vBjx))^2 + (beta1*(vAiy - vAjy) + beta2*(vBiy - vBjy))^2 +
+     *     (beta1*(vAiz - vAjz)*f + beta2*(vBiz - vBjz)*f)^2 = (cix - cjx)^2 + (ciy - cjy)^2 +
+     *         (ciz - cjz)^2,     i,j 1...4
+     * beta1^2*(vAix - vAjx)^2 + beta1*beta2*2*(vAix - vAjx)*(vBix - vBjx) + beta2^2*(vBix - vBjx)^2 +
+     *     beta1^2*(vAiy - vAjy)^2 + beta1*beta2*2*(vAiy - vAjy)*(vBiy - vBjy) + beta2^2*(vBiy - vBjy)^2 +
+     *         beta1^2*f^2*(vAiz - vAjz)^2 + beta1*beta2*f^2*2*(vAiz - vAjz)*(vBiz - vBjz) +
+     *             beta2^2*f^2*(vBiz - vBjz)^2 = ((cix - cjx)^2 + (ciy - cjy)^2 + (ciz - cjz)^2),  i,j 1...4
+     * &lt;p&gt;
+     * Since beta1, beta2 and f are the unknowns, we can reorganize equation as:
+     * beta1^2*((vAix - vAjx)^2 + (vAiy - vAjy)^2) +
+     * beta1*beta2*2*((vAix - vAjx)*(vBix - vBjx) + (vAiy - vAjy)*(vBiy - vBjy)) +
+     * beta2^2*((vBix - vBjx)^2 + (vBiy - vBjy)^2)+
+     * beta1^2*f^2*(vAiz - vAjz)^2 +
+     * beta1*beta2*f^2*2*(vAiz - vAjz)*(vBiz - vBjz) +
+     * beta2^2*f^2*(vBiz - vBjz)^2 =
+     * ((cix - cjx)^2 + (ciy - cjy)^2 + (ciz - cjz)^2),  i,j 1...4
+     * &lt;p&gt;
+     * The system is linearized assuming:
+     * alpha1 = beta1^2
+     * alpha2 = beta1*beta2
+     * alpha3 = beta2^2
+     * alpha4 = beta1^2*f^2
+     * alpha5 = beta1*beta2*f^2
+     * alpha6 = beta2^2*f^2
+     * &lt;p&gt;
+     * alpha1*((vAix - vAjx)^2 + (vAiy - vAjy)^2) +
+     * alpha2*2*((vAix - vAjx)*(vBix - vBjx) + (vAiy - vAjy)*(vBiy - vBjy)) +
+     * alpha3*((vBix - vBjx)^2 + (vBiy - vBjy)^2)+
+     * alpha4*(vAiz - vAjz)^2 +
+     * alpha5*2*(vAiz - vAjz)*(vBiz - vBjz) +
+     * alpha6*(vBiz - vBjz)^2 =
+     * ((cix - cjx)^2 + (ciy - cjy)^2 + (ciz - cjz)^2),  i,j 1...4
+     *
+     * @param row row to be filled.
+     * @param c   matrix to be filled.
+     * @param vai i-th control point in camera coordinates of last column of v
+     *            (i.e. the nullspace) where z coordinate is normalized by some unknown
+     *            focal length.
+     * @param vaj j-th control point in camera coordinates of last column of v
+     *            (i.e. the nullspace) where z coordinate is normalized by some unknown
+     *            focal length.
+     * @param vbi i-th control point in camera coordinates of second last column
+     *            of v (i.e. the nullspace) where z coordinate is normalized by some
+     *            unknown focal length.
+     * @param vbj j-th control point in camera coordinates of second last column
+     *            of v (i.e. the nullspace) where z coordinate is normalized by some
+     *            unknown focal length.
+     */
+    private static void fillRowConstraintMatrixSolution2(
+            final int row, final Matrix c, final Point3D vai, final Point3D vaj, final Point3D vbi, final Point3D vbj) {
+
+<span class="fc" id="L757">        final var vaix = vai.getInhomX();</span>
+<span class="fc" id="L758">        final var vaiy = vai.getInhomY();</span>
+<span class="fc" id="L759">        final var vaiz = vai.getInhomZ();</span>
+
+<span class="fc" id="L761">        final var vajx = vaj.getInhomX();</span>
+<span class="fc" id="L762">        final var vajy = vaj.getInhomY();</span>
+<span class="fc" id="L763">        final var vajz = vaj.getInhomZ();</span>
+
+<span class="fc" id="L765">        final var vbix = vbi.getInhomX();</span>
+<span class="fc" id="L766">        final var vbiy = vbi.getInhomY();</span>
+<span class="fc" id="L767">        final var vbiz = vbi.getInhomZ();</span>
+
+<span class="fc" id="L769">        final var vbjx = vbj.getInhomX();</span>
+<span class="fc" id="L770">        final var vbjy = vbj.getInhomY();</span>
+<span class="fc" id="L771">        final var vbjz = vbj.getInhomZ();</span>
+
+        // 1st column
+<span class="fc" id="L774">        c.setElementAt(row, 0, Math.pow(vaix - vajx, 2.0) + Math.pow(vaiy - vajy, 2.0));</span>
+
+        // 2nd column
+<span class="fc" id="L777">        c.setElementAt(row, 1, 2.0 * ((vaix - vajx) * (vbix - vbjx) + (vaiy - vajy) * (vbiy - vbjy)));</span>
+
+        // 3rd column
+<span class="fc" id="L780">        c.setElementAt(row, 2, Math.pow(vbix - vbjx, 2.0) + Math.pow(vbiy - vbjy, 2.0));</span>
+
+        // 4th column
+<span class="fc" id="L783">        c.setElementAt(row, 3, Math.pow(vaiz - vajz, 2.0));</span>
+
+        // 5th column
+<span class="fc" id="L786">        c.setElementAt(row, 4, 2.0 * (vaiz - vajz) * (vbiz - vbjz));</span>
+
+        // 6th column
+<span class="fc" id="L789">        c.setElementAt(row, 5, Math.pow(vbiz - vbjz, 2.0));</span>
+<span class="fc" id="L790">    }</span>
+
+    /**
+     * Tests solution 1 for general point configuration.
+     * Because solution is up to scale. Two possible solutions must be evaluated
+     * (positive or negative scale). The one with the smallest re-projection
+     * error will be picked.
+     *
+     * @throws AlgebraException if a numerical degeneracy occurs.
+     */
+    private void generalSolution1() throws AlgebraException {
+        // pick last column of null-space, contains control points in camera
+        // coordinates up to scale (including sign change)
+<span class="fc" id="L803">        final var v = nullspace.get(0);</span>
+
+        // The following constraint is imposed on the null-space of v = [vx, vy, vz/f].
+        // Constraint:
+        // ||beta*vi - beta*vj||^2 = ||ci - cj||^2, i,j 1...4
+        // This results in a linear system of 6 equations (when we have 4 control points)
+        // The previous constraint can be expanded as follows:
+        // (beta*vi - beta*vj)^2 = (ci - cj)^2
+        // (beta*vix - beta*vjx)^2 + (beta*viy - beta*vjy)^2 + (beta*viz*f - beta*vjz*f)^2 = (cix - cjx)^2 +
+        //     (ciy - cjy)^2 + (ciz - cjz)^2,     i,j 1...4
+        // beta^2*(vix - vjx)^2 + beta^2*(viy - vjy)^2 + beta^2*f^2*(viz - vjz)^2 = (cix - cjx)^2 + (ciy - cjy)^2 +
+        //     (ciz - cjz)^2,      i,j 1...4
+        // beta^2*((vix - vjx)^2 + (viy - vjy)^2) + beta^2*f^2*(viz - vjz)^2 = (cix - cjx)^2 + (ciy - cjy)^2 +
+        //     (ciz - cjz)^2,       i,j 1...4
+
+        // The system is linearized assuming
+        // alpha1 = beta^2
+        // alpha2 = beta^2*f^2
+
+        // alpha1*((vix - vjx)^2 + (viy - vjy)^2) + alpha2*(viz - vjz)^2 = (cix - cjx)^2 + (ciy - cjy)^2 +
+        //     (ciz - cjz)^2,       i,j 1...4
+
+<span class="fc" id="L825">        final var controlCameraPoints = controlPointsFromV(v);</span>
+
+<span class="fc" id="L827">        final var c = constraintMatrixSolution1(controlCameraPoints);</span>
+<span class="fc" id="L828">        final var rhos = rhos(controlWorldPoints);</span>
+
+<span class="fc" id="L830">        final var a = Utils.solve(c, rhos);</span>
+
+        // a contains alpha1 and alpha2
+
+        // sign can change
+<span class="fc" id="L835">        final var beta = Math.sqrt(Math.abs(a[0]));</span>
+        // always positive
+<span class="fc" id="L837">        final var focalLength = Math.sqrt(Math.abs(a[1] / a[0]));</span>
+
+        // apply beta scale and denormalize using estimated focal length
+<span class="fc" id="L840">        final var finalV = ArrayUtils.multiplyByScalarAndReturnNew(v, beta);</span>
+<span class="fc" id="L841">        denormalizeV(finalV, focalLength);</span>
+
+<span class="fc" id="L843">        var finalControlCameraPoints = controlPointsFromV(finalV);</span>
+
+        Solution solution;
+        try {
+<span class="fc" id="L847">            solution = computePossibleSolutionWithPoseAndReprojectionError(finalControlCameraPoints, focalLength);</span>
+<span class="fc" id="L848">            solutions.add(solution);</span>
+<span class="nc" id="L849">        } catch (final GeometryException ignore) {</span>
+            // if it fails, solution is not added
+<span class="fc" id="L851">        }</span>
+
+        // add solution with opposite beta sign
+<span class="fc" id="L854">        ArrayUtils.multiplyByScalar(v, -beta, finalV);</span>
+<span class="fc" id="L855">        denormalizeV(finalV, focalLength);</span>
+
+<span class="fc" id="L857">        finalControlCameraPoints = controlPointsFromV(finalV);</span>
+
+        try {
+<span class="fc" id="L860">            solution = computePossibleSolutionWithPoseAndReprojectionError(finalControlCameraPoints, focalLength);</span>
+<span class="fc" id="L861">            solutions.add(solution);</span>
+<span class="nc" id="L862">        } catch (final GeometryException ignore) {</span>
+            // if it fails, solution is not added
+<span class="fc" id="L864">        }</span>
+<span class="fc" id="L865">    }</span>
+
+    /**
+     * Denormalizes v array containing the null-space of M, which contains the
+     * control points in camera coordinates in consecutive order but having z
+     * coordinates normalized by focal length.
+     * After execution of this method, z coordinates will be denormalized.
+     *
+     * @param v           array containing the null-space of M with normalized z
+     *                    coordinates.
+     * @param focalLength focal length to use for de-normalization.
+     */
+    private static void denormalizeV(final double[] v, final double focalLength) {
+<span class="fc bfc" id="L878" title="All 2 branches covered.">        for (int i = 0, j = 1; i &lt; v.length; i++, j++) {</span>
+<span class="fc bfc" id="L879" title="All 2 branches covered.">            if (j % Point3D.POINT3D_INHOMOGENEOUS_COORDINATES_LENGTH == 0) {</span>
+<span class="fc" id="L880">                v[i] *= focalLength;</span>
+            }
+        }
+<span class="fc" id="L883">    }</span>
+
+    /**
+     * Fills constraint matrix to solve beta and focal length using control
+     * points (with normalized z coordinates by an unknown focal length) from
+     * the last column of v (the null-space).
+     * The solution obtained with this constraint matrix and rhos will be
+     * control points in camera coordinates and estimated focal length.
+     *
+     * @param controlCameraPoints control points of last column of v.
+     * @return constraint matrix to solve a linear system of equations.
+     * @throws AlgebraException never happens.
+     */
+    private static Matrix constraintMatrixSolution1(final List&lt;Point3D&gt; controlCameraPoints) throws AlgebraException {
+
+<span class="fc" id="L898">        final var numControl = controlCameraPoints.size();</span>
+<span class="fc" id="L899">        final var numEquations = numEquations(numControl);</span>
+
+<span class="fc" id="L901">        final var c = new Matrix(numEquations, 2);</span>
+<span class="fc" id="L902">        var row = 0;</span>
+<span class="fc bfc" id="L903" title="All 2 branches covered.">        for (var i = 0; i &lt; numControl; i++) {</span>
+<span class="fc" id="L904">            final var vi = controlCameraPoints.get(i);</span>
+
+<span class="fc bfc" id="L906" title="All 2 branches covered.">            for (var j = i + 1; j &lt; numControl; j++) {</span>
+<span class="fc" id="L907">                final var vj = controlCameraPoints.get(j);</span>
+
+<span class="fc" id="L909">                fillRowConstraintMatrixSolution1(row, c, vi, vj);</span>
+<span class="fc" id="L910">                row++;</span>
+            }
+        }
+
+<span class="fc" id="L914">        return c;</span>
+    }
+
+    /**
+     * Fills a row of constraint matrix for solution 1.
+     * The following constraint is imposed on the null-space of
+     * v = [vx, vy, vz/f].
+     * Constraint:
+     * ||beta*vi - beta*vj||^2 = ||ci - cj||^2, i,j 1...4
+     * This results in a linear system of 6 equations (when we have 4 control
+     * points) and 2 unknowns.
+     * The previous constraint can be expanded as follows:
+     * (beta*vi - beta*vj)^2 = (ci - cj)^2
+     * (beta*vix - beta*vjx)^2 + (beta*viy - beta*vjy)^2 + (beta*viz*f - beta*vjz*f)^2 = (cix - cjx)^2 +
+     *     (ciy - cjy)^2 + (ciz - cjz)^2,     i,j 1...4
+     * beta^2*(vix - vjx)^2 + beta^2*(viy - vjy)^2 + beta^2*f^2*(viz - vjz)^2 = (cix - cjx)^2 + (ciy - cjy)^2 +
+     *     (ciz - cjz)^2,      i,j 1...4
+     * beta^2*((vix - vjx)^2 + (viy - vjy)^2) + beta^2*f^2*(viz - vjz)^2 = (cix - cjx)^2 + (ciy - cjy)^2 +
+     *     (ciz - cjz)^2,       i,j 1...4
+     * &lt;p&gt;
+     * The system is linearized assuming
+     * alpha1 = beta^2
+     * alpha2 = beta^2/f^2
+     * &lt;p&gt;
+     * alpha1*((vix - vjx)^2 + (viy - vjy)^2) + alpha2*(viz - vjz)^2 = (cix - cjx)^2 + (ciy - cjy)^2 +
+     *     (ciz - cjz)^2,       i,j 1...4
+     *
+     * @param row row to be filled.
+     * @param c   matrix to be filled.
+     * @param vi  i-th control point in camera coordinates of last column of v
+     *            (i.e. the null-space of m) where z coordinate is normalized by some
+     *            unknown focal length.
+     * @param vj  j-th control point in camera coordinates of last column of v
+     *            (i.e. the nullspace of m) where z coordinate is normalized by some
+     *            unknown focal length.
+     */
+    private static void fillRowConstraintMatrixSolution1(
+            final int row, final Matrix c, final Point3D vi, final Point3D vj) {
+<span class="fc" id="L952">        final var vix = vi.getInhomX();</span>
+<span class="fc" id="L953">        final var viy = vi.getInhomY();</span>
+        // normalized by unknown focal length
+<span class="fc" id="L955">        final var viz = vi.getInhomZ();</span>
+
+<span class="fc" id="L957">        final var vjx = vj.getInhomX();</span>
+<span class="fc" id="L958">        final var vjy = vj.getInhomY();</span>
+        // normalized by unknown focal length
+<span class="fc" id="L960">        final var vjz = vj.getInhomZ();</span>
+
+        // 1st column
+<span class="fc" id="L963">        c.setElementAt(row, 0, Math.pow(vix - vjx, 2.0) + Math.pow(viy - vjy, 2.0));</span>
+
+        // 2nd column
+<span class="fc" id="L966">        c.setElementAt(row, 1, Math.pow(viz - vjz, 2.0));</span>
+<span class="fc" id="L967">    }</span>
+
+    /**
+     * Computes a possible solution with camera, transformation, re-projection
+     * error and control points in camera coordinates.
+     *
+     * @param controlCameraPoints control points in camera coordinates.
+     * @param focalLength         estimated focal length.
+     * @return a possible solution.
+     * @throws LockedException           never happens.
+     * @throws NotReadyException         never happens.
+     * @throws CoincidentPointsException if a point degeneracy has occurred.
+     */
+    private Solution computePossibleSolutionWithPoseAndReprojectionError(
+            final List&lt;Point3D&gt; controlCameraPoints, final double focalLength) throws LockedException,
+            NotReadyException, CoincidentPointsException {
+
+<span class="fc" id="L984">        final var worldToCameraTransformation = worldToCameraTransformationMetric(controlCameraPoints);</span>
+
+<span class="fc" id="L986">        final var rotation = worldToCameraTransformation.getRotation();</span>
+<span class="fc" id="L987">        final var t = worldToCameraTransformation.getTranslation();</span>
+<span class="fc" id="L988">        final var scale = worldToCameraTransformation.getScale();</span>
+
+        // Camera center is C = -1/s*R'*t
+<span class="fc" id="L991">        final var center = new InhomogeneousPoint3D(-t[0] / scale, -t[1] / scale, -t[2] / scale);</span>
+<span class="fc" id="L992">        final var invRotation = rotation.inverseRotationAndReturnNew();</span>
+<span class="fc" id="L993">        invRotation.rotate(center, center);</span>
+
+<span class="fc" id="L995">        final var intrinsic = new PinholeCameraIntrinsicParameters(focalLength, focalLength, horizontalPrincipalPoint,</span>
+                verticalPrincipalPoint, skewness);
+
+<span class="fc" id="L998">        final var camera = new PinholeCamera(intrinsic, rotation, center);</span>
+
+<span class="fc" id="L1000">        final var solution = new Solution();</span>
+<span class="fc" id="L1001">        solution.camera = camera;</span>
+
+        // compute projection error
+<span class="fc" id="L1004">        solution.reprojectionError = reprojectionError(camera);</span>
+
+<span class="fc" id="L1006">        return solution;</span>
+    }
+
+    /**
+     * In order to find control points in camera coordinates, an homogeneous
+     * linear system of equations must be solved having the form M*x = 0, where
+     * x contains the coordinates of all control points in the form [x1, y1,
+     * z1/f, x2, y2, z2/f, ... ] where f is an unknown focal length normalizing
+     * z terms.
+     * For general configuration there are 4 control points, hence x has length
+     * 12 (3 coordinates * 4 control points).
+     * For a planar configuration there are 3 control points, hence x has length
+     * 9 (3 coordinates * 3 control points).
+     * This method builds M matrix required to solve such linear system of
+     * equations, where M has size 2*n x 12 (general configuration) or 2*n x 9
+     * (planar configuration), where n is the number of provided 2D observed
+     * points.
+     *
+     * @throws AlgebraException if numerical instabilities occur.
+     */
+    private void buildM() throws AlgebraException {
+<span class="fc" id="L1027">        final var n = points2D.size();</span>
+<span class="fc" id="L1028">        final var numControlPoints = alphas.getColumns();</span>
+
+<span class="fc" id="L1030">        m = new Matrix(2 * n, 3 * numControlPoints);</span>
+
+<span class="fc bfc" id="L1032" title="All 2 branches covered.">        for (var i = 0; i &lt; n; i++) {</span>
+<span class="fc" id="L1033">            final var p = points2D.get(i);</span>
+<span class="fc" id="L1034">            final var pX = p.getInhomX();</span>
+<span class="fc" id="L1035">            final var pY = p.getInhomY();</span>
+
+<span class="fc" id="L1037">            final var row = i * 2;</span>
+
+<span class="fc bfc" id="L1039" title="All 2 branches covered.">            for (var j = 0; j &lt; numControlPoints; j++) {</span>
+<span class="fc" id="L1040">                final var col = j * 3;</span>
+
+<span class="fc" id="L1042">                final var alpha = alphas.getElementAt(i, j);</span>
+
+<span class="fc" id="L1044">                m.setElementAt(row, col, alpha);</span>
+<span class="fc" id="L1045">                m.setElementAt(row, col + 1, alpha * skewness);</span>
+<span class="fc" id="L1046">                m.setElementAt(row, col + 2, alpha * (horizontalPrincipalPoint - pX));</span>
+
+<span class="fc" id="L1048">                m.setElementAt(row + 1, col, 0.0);</span>
+<span class="fc" id="L1049">                m.setElementAt(row + 1, col + 1, alpha);</span>
+<span class="fc" id="L1050">                m.setElementAt(row + 1, col + 2, alpha * (verticalPrincipalPoint - pY));</span>
+            }
+        }
+<span class="fc" id="L1053">    }</span>
+
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

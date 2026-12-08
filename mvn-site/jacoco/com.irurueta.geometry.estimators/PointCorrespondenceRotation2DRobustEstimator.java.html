@@ -1,0 +1,795 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PointCorrespondenceRotation2DRobustEstimator.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.estimators</a> &gt; <span class="el_source">PointCorrespondenceRotation2DRobustEstimator.java</span></div><h1>PointCorrespondenceRotation2DRobustEstimator.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.estimators;
+
+import com.irurueta.geometry.CoincidentPointsException;
+import com.irurueta.geometry.HomogeneousPoint2D;
+import com.irurueta.geometry.Point2D;
+import com.irurueta.geometry.Rotation2D;
+import com.irurueta.geometry.refiners.PointCorrespondenceRotation2DRefiner;
+import com.irurueta.geometry.refiners.RefinerException;
+import com.irurueta.numerical.robust.MSACRobustEstimatorListener;
+import com.irurueta.numerical.robust.PROMedSRobustEstimatorListener;
+import com.irurueta.numerical.robust.RobustEstimator;
+import com.irurueta.numerical.robust.RobustEstimatorMethod;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * This is an abstract class for algorithms to robustly find the best 2D rotation (about the origin)
+ * for collections of matching 2D points.
+ * Implementations of this class should be able to detect and discard outliers
+ * in order to find the best solution.
+ * &lt;p&gt;
+ * Residuals are the Euclidean distances between each output point and the corresponding rotated input point.
+ * A minimum of {@link #MINIMUM_SIZE} point correspondence is required, provided the point does not lie at the
+ * origin, which is invariant under any rotation.
+ * &lt;p&gt;
+ * Provided points are never modified.
+ * &lt;p&gt;
+ * Instances of this class are not thread-safe: they are meant to be configured and
+ * executed from a single thread for performance reasons. The {@code locked} flag only
+ * prevents changing settings while an estimation started from that same thread is in
+ * progress; it does not provide any cross-thread visibility or synchronization.
+ * &lt;p&gt;
+ * Robust estimators of this hierarchy search for the best model among minimal samples picking the one with
+ * the most support. Subclasses implement RANSAC (Fischler and Bolles, Random sample consensus, Communications
+ * of the ACM 24(6), 1981), MSAC (Torr and Zisserman, MLESAC, Computer Vision and Image Understanding 78(1),
+ * 2000), PROSAC (Chum and Matas, Matching with PROSAC, CVPR 2005), LMedS (least median of squares) and
+ * PROMedS, by delegating to the robust estimators of irurueta-numerical. The mathematical details are
+ * explained in the documentation page
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/estimators.html&quot;&gt;Estimators&lt;/a&gt;
+ * (see also the bibliography entries
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-fischler-bolles&quot;&gt;bib-fischler-bolles&lt;/a&gt;,
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-torr-zisserman-mlesac&quot;&gt;bib-torr-zisserman-mlesac&lt;/a&gt;
+ * and
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-chum-matas-prosac&quot;&gt;bib-chum-matas-prosac&lt;/a&gt;).
+ */
+public abstract class PointCorrespondenceRotation2DRobustEstimator extends Rotation2DRobustEstimator {
+
+    /**
+     * Minimum number of matched points required to estimate a 2D
+     * rotation.
+     */
+    public static final int MINIMUM_SIZE = PointCorrespondenceRotation2DEstimator.MINIMUM_SIZE;
+
+    /**
+     * Default robust estimator method when none is provided.
+     */
+<span class="fc" id="L73">    public static final RobustEstimatorMethod DEFAULT_ROBUST_METHOD = RobustEstimatorMethod.PROMEDS;</span>
+
+    /**
+     * List of points to be used to estimate a 2D rotation.
+     * Each point in the list of input points must be matched with the
+     * corresponding point in the list of output points located at the same
+     * position. Hence, both input points and output points must have the
+     * same size, and their size must be greater or equal than MINIMUM_SIZE.
+     */
+    protected List&lt;Point2D&gt; inputPoints;
+
+    /**
+     * List of points to be used to estimate a 2D rotation.
+     * Each point in the list of output points must be matched with the
+     * corresponding point in the list of input points located at the same
+     * position. Hence, both input points and output points must have the
+     * same size, and their size must be greater or equal than MINIMUM_SIZE.
+     */
+    protected List&lt;Point2D&gt; outputPoints;
+
+    /**
+     * Constructor.
+     */
+    protected PointCorrespondenceRotation2DRobustEstimator() {
+<span class="fc" id="L97">        super();</span>
+<span class="fc" id="L98">    }</span>
+
+    /**
+     * Constructor with lists of points to be used to estimate a 2D
+     * rotation.
+     * Points in the list located at the same position are considered to be
+     * matched. Hence, both lists must have the same size, and their size must
+     * be greater or equal than MINIMUM_SIZE.
+     *
+     * @param inputPoints  list of input points to be used to estimate a 2D
+     *                    rotation.
+     * @param outputPoints list of output points ot be used to estimate a 2D
+     *                    rotation.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    protected PointCorrespondenceRotation2DRobustEstimator(
+            final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints) {
+<span class="fc" id="L116">        this();</span>
+<span class="fc" id="L117">        internalSetPoints(inputPoints, outputPoints);</span>
+<span class="fc" id="L118">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     */
+    protected PointCorrespondenceRotation2DRobustEstimator(
+            final Rotation2DRobustEstimatorListener listener) {
+<span class="fc" id="L128">        super(listener);</span>
+<span class="fc" id="L129">    }</span>
+
+    /**
+     * Constructor with listener and lists of points to be used to estimate a
+     * 2D rotation.
+     * Points in the list located at the same position are considered to be
+     * matched. Hence, both lists must have the same size, and their size must
+     * be greater or equal than MINIMUM_SIZE.
+     *
+     * @param listener    listener to be notified of events such as when estimation
+     *                    starts, ends or its progress significantly changes.
+     * @param inputPoints  list of input points to be used to estimate a 2D
+     *                    rotation.
+     * @param outputPoints list of output points to be used to estimate a 2D
+     *                    rotation.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    protected PointCorrespondenceRotation2DRobustEstimator(
+            final Rotation2DRobustEstimatorListener listener,
+            final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints) {
+<span class="fc" id="L150">        this(listener);</span>
+<span class="fc" id="L151">        internalSetPoints(inputPoints, outputPoints);</span>
+<span class="fc" id="L152">    }</span>
+
+    /**
+     * Returns minimum number of matched points required to start the
+     * estimation, which is always {@link #MINIMUM_SIZE} (i.e. 1 points), since
+     * there is no weak minimum size for point correspondences.
+     *
+     * @return minimum number of matched points required to start the estimation.
+     */
+    public int getMinimumPoints() {
+<span class="fc" id="L162">        return MINIMUM_SIZE;</span>
+    }
+
+    /**
+     * Returns list of input points to be used to estimate a 2D
+     * rotation.
+     * Each point in the list of input points must be matched with the
+     * corresponding point in the list of output points located at the same
+     * position. Hence, both input points and output points must have the same
+     * size, and their size must be greater or equal than MINIMUM_SIZE.
+     *
+     * @return list of input points to be used to estimate a 2D
+     * rotation.
+     */
+    public List&lt;Point2D&gt; getInputPoints() {
+<span class="fc" id="L177">        return inputPoints;</span>
+    }
+
+    /**
+     * Returns list of output points to be used to estimate a 2D
+     * rotation.
+     * Each point in the list of output points must be matched with the
+     * corresponding point in the list of input points located at the same
+     * position. Hence, both input points and output points must have the same
+     * size, and their size must be greater or equal than MINIMUM_SIZE.
+     *
+     * @return list of output points to be used to estimate a 2D
+     * rotation.
+     */
+    public List&lt;Point2D&gt; getOutputPoints() {
+<span class="fc" id="L192">        return outputPoints;</span>
+    }
+
+    /**
+     * Sets lists of points to be used to estimate a 2D rotation.
+     * Points in the list located at the same position are considered to be
+     * matched. Hence, both lists must have the same size, and their size must
+     * be greater or equal than MINIMUM_SIZE.
+     *
+     * @param inputPoints  list of input points to be used to estimate a 2D
+     *                    rotation.
+     * @param outputPoints list of output points to be used to estimate a 2D
+     *                    rotation.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     * @throws LockedException          if estimator is locked because a computation is
+     *                                  already in progress.
+     */
+    public final void setPoints(final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints)
+            throws LockedException {
+<span class="fc bfc" id="L212" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L213">            throw new LockedException();</span>
+        }
+<span class="fc" id="L215">        internalSetPoints(inputPoints, outputPoints);</span>
+<span class="fc" id="L216">    }</span>
+
+    /**
+     * Indicates if estimator is ready to start the 2D rotation
+     * estimation.
+     * This is true when input data (i.e. lists of matched points) are provided
+     * and a minimum of MINIMUM_SIZE points are available.
+     *
+     * @return true if estimator is ready, false otherwise.
+     */
+    public boolean isReady() {
+<span class="pc bpc" id="L227" title="2 of 6 branches missed.">        return inputPoints != null &amp;&amp; outputPoints != null &amp;&amp; inputPoints.size() == outputPoints.size()</span>
+<span class="pc bpc" id="L228" title="1 of 2 branches missed.">                &amp;&amp; inputPoints.size() &gt;= MINIMUM_SIZE;</span>
+    }
+
+    /**
+     * Returns quality scores corresponding to each pair of matched points.
+     * The larger the score value the better the quality of the matching.
+     * This implementation always returns null.
+     * Subclasses using quality scores must implement proper behaviour.
+     *
+     * @return quality scores corresponding to each pair of matched points.
+     */
+    public double[] getQualityScores() {
+<span class="fc" id="L240">        return null;</span>
+    }
+
+    /**
+     * Sets quality scores corresponding to each pair of matched points.
+     * The larger the score value the better the quality of the matching.
+     * This implementation makes no action.
+     * Subclasses using quality scores must implement proper behaviour.
+     *
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @throws LockedException          if robust estimator is locked because an
+     *                                  estimation is already in progress.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than MINIMUM_SIZE (i.e. 3 samples).
+     */
+    public void setQualityScores(final double[] qualityScores) throws LockedException {
+<span class="fc" id="L257">    }</span>
+
+    /**
+     * Creates a 2D rotation estimator based on 2D point
+     * correspondences and using provided robust estimator method.
+     *
+     * @param method method of a robust estimator algorithm to estimate the
+     *               best 2D rotation.
+     * @return an instance of 2D rotation estimator.
+     */
+    public static PointCorrespondenceRotation2DRobustEstimator create(
+            final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L269" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L270">            case LMEDS -&gt; new LMedSPointCorrespondenceRotation2DRobustEstimator();</span>
+<span class="fc" id="L271">            case MSAC -&gt; new MSACPointCorrespondenceRotation2DRobustEstimator();</span>
+<span class="fc" id="L272">            case PROSAC -&gt; new PROSACPointCorrespondenceRotation2DRobustEstimator();</span>
+<span class="fc" id="L273">            case PROMEDS -&gt; new PROMedSPointCorrespondenceRotation2DRobustEstimator();</span>
+<span class="fc" id="L274">            default -&gt; new RANSACPointCorrespondenceRotation2DRobustEstimator();</span>
+        };
+    }
+
+    /**
+     * Creates a 2D rotation estimator based on 2D point
+     * correspondences and using provided robust estimator method.
+     *
+     * @param inputPoints  list of input points to be used to estimate an
+     *                    2D rotation.
+     * @param outputPoints list of output points to be used to estimate an
+     *                    2D rotation.
+     * @param method      method of a robust estimator algorithm to estimate the
+     *                    best 2D rotation.
+     * @return an instance of 2D rotation estimator.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static PointCorrespondenceRotation2DRobustEstimator create(
+            final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L294" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L295">            case LMEDS -&gt; new LMedSPointCorrespondenceRotation2DRobustEstimator(inputPoints, outputPoints);</span>
+<span class="fc" id="L296">            case MSAC -&gt; new MSACPointCorrespondenceRotation2DRobustEstimator(inputPoints, outputPoints);</span>
+            case PROSAC -&gt;
+<span class="fc" id="L298">                    new PROSACPointCorrespondenceRotation2DRobustEstimator(inputPoints, outputPoints);</span>
+            case PROMEDS -&gt;
+<span class="fc" id="L300">                    new PROMedSPointCorrespondenceRotation2DRobustEstimator(inputPoints, outputPoints);</span>
+<span class="fc" id="L301">            default -&gt; new RANSACPointCorrespondenceRotation2DRobustEstimator(inputPoints, outputPoints);</span>
+        };
+    }
+
+    /**
+     * Creates a 2D rotation estimator based on 2D point
+     * correspondences and using provided robust estimator method.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     * @param method   method of a robust estimator algorithm to estimate the best
+     *                 2D rotation.
+     * @return an instance of 2D rotation estimator.
+     */
+    public static PointCorrespondenceRotation2DRobustEstimator create(
+            final Rotation2DRobustEstimatorListener listener,
+            final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L318" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L319">            case LMEDS -&gt; new LMedSPointCorrespondenceRotation2DRobustEstimator(listener);</span>
+<span class="fc" id="L320">            case MSAC -&gt; new MSACPointCorrespondenceRotation2DRobustEstimator(listener);</span>
+<span class="fc" id="L321">            case PROSAC -&gt; new PROSACPointCorrespondenceRotation2DRobustEstimator(listener);</span>
+<span class="fc" id="L322">            case PROMEDS -&gt; new PROMedSPointCorrespondenceRotation2DRobustEstimator(listener);</span>
+<span class="fc" id="L323">            default -&gt; new RANSACPointCorrespondenceRotation2DRobustEstimator(listener);</span>
+        };
+    }
+
+    /**
+     * Creates a 2D rotation estimator based on 2D point
+     * correspondences and using provided robust estimator method.
+     *
+     * @param listener    listener to be notified of events such as when estimation
+     *                    starts, ends or its progress significantly changes.
+     * @param inputPoints  list of input points to be used to estimate a 2D
+     *                    rotation.
+     * @param outputPoints list of output points to be used to estimate a 2D
+     *                    rotation.
+     * @param method      method of a robust estimator algorithm to estimate the best
+     *                    2D rotation.
+     * @return an instance of 2D rotation estimator.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static PointCorrespondenceRotation2DRobustEstimator create(
+            final Rotation2DRobustEstimatorListener listener,
+            final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L346" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L347">            case LMEDS -&gt; new LMedSPointCorrespondenceRotation2DRobustEstimator(</span>
+                    listener, inputPoints, outputPoints);
+<span class="fc" id="L349">            case MSAC -&gt; new MSACPointCorrespondenceRotation2DRobustEstimator(</span>
+                    listener, inputPoints, outputPoints);
+<span class="fc" id="L351">            case PROSAC -&gt; new PROSACPointCorrespondenceRotation2DRobustEstimator(</span>
+                    listener, inputPoints, outputPoints);
+<span class="fc" id="L353">            case PROMEDS -&gt; new PROMedSPointCorrespondenceRotation2DRobustEstimator(</span>
+                    listener, inputPoints, outputPoints);
+<span class="fc" id="L355">            default -&gt; new RANSACPointCorrespondenceRotation2DRobustEstimator(</span>
+                    listener, inputPoints, outputPoints);
+        };
+    }
+
+    /**
+     * Creates a 2D rotation estimator based on 2D point
+     * correspondences and using provided robust estimator method.
+     *
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @param method        method of a robust estimator algorithm to estimate the best
+     *                      2D rotation.
+     * @return an instance of 2D rotation estimator.
+     */
+    public static PointCorrespondenceRotation2DRobustEstimator create(
+            final double[] qualityScores, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L372" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L373">            case LMEDS -&gt; new LMedSPointCorrespondenceRotation2DRobustEstimator();</span>
+<span class="fc" id="L374">            case MSAC -&gt; new MSACPointCorrespondenceRotation2DRobustEstimator();</span>
+<span class="fc" id="L375">            case PROSAC -&gt; new PROSACPointCorrespondenceRotation2DRobustEstimator(qualityScores);</span>
+<span class="fc" id="L376">            case PROMEDS -&gt; new PROMedSPointCorrespondenceRotation2DRobustEstimator(qualityScores);</span>
+<span class="fc" id="L377">            default -&gt; new RANSACPointCorrespondenceRotation2DRobustEstimator();</span>
+        };
+    }
+
+    /**
+     * Creates a 2D rotation estimator based on 2D point
+     * correspondences and using provided robust estimator method.
+     *
+     * @param inputPoints    list of input points to be used to estimate an
+     *                      2D rotation.
+     * @param outputPoints   list of output points to be used to estimate an
+     *                      2D rotation.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @param method        method of a robust estimator algorithm to estimate the best
+     *                      2D rotation.
+     * @return an instance of 2D rotation estimator.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static PointCorrespondenceRotation2DRobustEstimator create(
+            final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints, final double[] qualityScores,
+            final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L400" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L401">            case LMEDS -&gt; new LMedSPointCorrespondenceRotation2DRobustEstimator(inputPoints, outputPoints);</span>
+<span class="fc" id="L402">            case MSAC -&gt; new MSACPointCorrespondenceRotation2DRobustEstimator(inputPoints, outputPoints);</span>
+<span class="fc" id="L403">            case PROSAC -&gt; new PROSACPointCorrespondenceRotation2DRobustEstimator(</span>
+                    inputPoints, outputPoints, qualityScores);
+<span class="fc" id="L405">            case PROMEDS -&gt; new PROMedSPointCorrespondenceRotation2DRobustEstimator(</span>
+                    inputPoints, outputPoints, qualityScores);
+<span class="fc" id="L407">            default -&gt; new RANSACPointCorrespondenceRotation2DRobustEstimator(inputPoints, outputPoints);</span>
+        };
+    }
+
+    /**
+     * Creates a 2D rotation estimator based on 2D point
+     * correspondences and using provided robust estimator method.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @param method        method of a robust estimator algorithm to estimate the best
+     *                      2D rotation.
+     * @return an instance of 2D rotation estimator.
+     */
+    public static PointCorrespondenceRotation2DRobustEstimator create(
+            final Rotation2DRobustEstimatorListener listener,
+            final double[] qualityScores,
+            final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L427" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L428">            case LMEDS -&gt; new LMedSPointCorrespondenceRotation2DRobustEstimator(listener);</span>
+<span class="fc" id="L429">            case MSAC -&gt; new MSACPointCorrespondenceRotation2DRobustEstimator(listener);</span>
+            case PROSAC -&gt;
+<span class="fc" id="L431">                    new PROSACPointCorrespondenceRotation2DRobustEstimator(listener, qualityScores);</span>
+            case PROMEDS -&gt;
+<span class="fc" id="L433">                    new PROMedSPointCorrespondenceRotation2DRobustEstimator(listener, qualityScores);</span>
+<span class="fc" id="L434">            default -&gt; new RANSACPointCorrespondenceRotation2DRobustEstimator(listener);</span>
+        };
+    }
+
+    /**
+     * Creates a 2D rotation estimator based on 2D point
+     * correspondences and using provided robust estimator method.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param inputPoints    list of input points to be used to estimate a 2D
+     *                      rotation.
+     * @param outputPoints   list of output points to be used to estimate a 2D
+     *                      rotation.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @param method        method of a robust estimator algorithm to estimate the best
+     *                      2D rotation.
+     * @return an instance of 2D rotation estimator.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static PointCorrespondenceRotation2DRobustEstimator create(
+            final Rotation2DRobustEstimatorListener listener,
+            final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints, final double[] qualityScores,
+            final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L460" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L461">            case LMEDS -&gt; new LMedSPointCorrespondenceRotation2DRobustEstimator(</span>
+                    listener, inputPoints, outputPoints);
+<span class="fc" id="L463">            case MSAC -&gt; new MSACPointCorrespondenceRotation2DRobustEstimator(</span>
+                    listener, inputPoints, outputPoints);
+<span class="fc" id="L465">            case PROSAC -&gt; new PROSACPointCorrespondenceRotation2DRobustEstimator(</span>
+                    listener, inputPoints, outputPoints, qualityScores);
+<span class="fc" id="L467">            case PROMEDS -&gt; new PROMedSPointCorrespondenceRotation2DRobustEstimator(</span>
+                    listener, inputPoints, outputPoints, qualityScores);
+<span class="fc" id="L469">            default -&gt; new RANSACPointCorrespondenceRotation2DRobustEstimator(</span>
+                    listener, inputPoints, outputPoints);
+        };
+    }
+
+    /**
+     * Creates a 2D rotation estimator based on 2D point
+     * correspondences and using default robust estimator method.
+     *
+     * @return an instance of 2D rotation estimator.
+     */
+    public static PointCorrespondenceRotation2DRobustEstimator create() {
+<span class="fc" id="L481">        return create(DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a 2D rotation estimator based on 2D point
+     * correspondences and using default robust estimator method.
+     *
+     * @param inputPoints  list of input points to be used to estimate an
+     *                    2D rotation.
+     * @param outputPoints list of output points to be used to estimate an
+     *                    2D rotation.
+     * @return an instance of 2D rotation estimator.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static PointCorrespondenceRotation2DRobustEstimator create(
+            final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints) {
+<span class="fc" id="L498">        return create(inputPoints, outputPoints, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a 2D rotation estimator based on 2D point
+     * correspondences and using default robust estimator method.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     * @return an instance of 2D rotation estimator.
+     */
+    public static PointCorrespondenceRotation2DRobustEstimator create(
+            final Rotation2DRobustEstimatorListener listener) {
+<span class="fc" id="L511">        return create(listener, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a 2D rotation estimator based on 2D point
+     * correspondences and using default robust estimator method.
+     *
+     * @param listener    listener to be notified of events such as when estimation
+     *                    starts, ends or its progress significantly changes.
+     * @param inputPoints  list of input points to be used to estimate a 2D
+     *                    rotation.
+     * @param outputPoints list of output points to be used to estimate a 2D
+     *                    rotation.
+     * @return an instance of 2D rotation estimator.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static PointCorrespondenceRotation2DRobustEstimator create(
+            final Rotation2DRobustEstimatorListener listener,
+            final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints) {
+<span class="fc" id="L531">        return create(listener, inputPoints, outputPoints, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a 2D rotation estimator based on 2D point
+     * correspondences and using default robust estimator method.
+     *
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @return an instance of 2D rotation estimator.
+     */
+    public static PointCorrespondenceRotation2DRobustEstimator create(final double[] qualityScores) {
+<span class="fc" id="L543">        return create(qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a 2D rotation estimator based on 2D point
+     * correspondences and using default robust estimator method.
+     *
+     * @param inputPoints    list of input points to be used to estimate a 2D
+     *                      rotation.
+     * @param outputPoints   list of output points to be used to estimate a 2D
+     *                      rotation.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @return an instance of 2D rotation estimator.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static PointCorrespondenceRotation2DRobustEstimator create(
+            final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints, final double[] qualityScores) {
+<span class="fc" id="L562">        return create(inputPoints, outputPoints, qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a 2D rotation estimator based on 2D point
+     * correspondences and using default robust estimator method.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @return an instance of 2D rotation estimator.
+     */
+    public static PointCorrespondenceRotation2DRobustEstimator create(
+            final Rotation2DRobustEstimatorListener listener,
+            final double[] qualityScores) {
+<span class="fc" id="L578">        return create(listener, qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a 2D rotation estimator based on 2D point
+     * correspondences and using default robust estimator method.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param inputPoints    list of input points to be used to estimate a 2D
+     *                      rotation.
+     * @param outputPoints   list of output points to be used to estimate a 2D
+     *                      rotation.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @return an instance of 2D rotation estimator.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static PointCorrespondenceRotation2DRobustEstimator create(
+            final Rotation2DRobustEstimatorListener listener,
+            final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints, final double[] qualityScores) {
+<span class="fc" id="L600">        return create(listener, inputPoints, outputPoints, qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Attempts to refine provided solution if refinement is requested.
+     * This method returns a refined solution of the same provided solution
+     * if refinement is not requested or has failed.
+     * If refinement is enabled, and it is requested to keep covariance, this
+     * method will also keep covariance of refined rotation. If
+     * refinement fails, or covariance is not kept, covariance is reset to null,
+     * so that a covariance of a previous estimation is never reported.
+     *
+     * @param rotation rotation estimated by a robust estimator
+     *                       without refinement.
+     * @return solution after refinement (if requested) or the provided
+     * non-refined solution if not requested or refinement failed.
+     */
+    protected Rotation2D attemptRefine(final Rotation2D rotation) {
+<span class="fc bfc" id="L618" title="All 2 branches covered.">        if (refineResult) {</span>
+            try {
+<span class="fc" id="L620">                final var refiner = new PointCorrespondenceRotation2DRefiner(rotation,</span>
+<span class="fc" id="L621">                        keepCovariance, getInliersData(), inputPoints, outputPoints,</span>
+<span class="fc" id="L622">                        getRefinementStandardDeviation());</span>
+<span class="fc" id="L623">                final var result = new Rotation2D();</span>
+<span class="fc" id="L624">                final var improved = refiner.refine(result);</span>
+
+                // keep covariance (when the error does not decrease, the fitted
+                // parameters are those of the returned rotation, since
+                // Levenberg-Marquardt never accepts a step increasing the error)
+<span class="fc bfc" id="L629" title="All 2 branches covered.">                covariance = keepCovariance ? refiner.getCovariance() : null;</span>
+
+<span class="fc bfc" id="L631" title="All 2 branches covered.">                return improved ? result : rotation;</span>
+<span class="fc" id="L632">            } catch (final LockedException | NotReadyException | RefinerException | RuntimeException ignore) {</span>
+                // refinement failed, so we return input value, which has no
+                // covariance (and any covariance of a previous estimation must
+                // not be reported for it)
+<span class="fc" id="L636">                covariance = null;</span>
+<span class="fc" id="L637">                return rotation;</span>
+            }
+        } else {
+<span class="fc" id="L640">            return rotation;</span>
+        }
+    }
+
+    /**
+     * Internal method to set lists of points to be used to estimate a 2D
+     * rotation.
+     * This method does not check whether estimator is locked or not.
+     *
+     * @param inputPoints  list of input points to be used to estimate a 2D
+     *                    rotation.
+     * @param outputPoints list of output points to be used to estimate a 2D
+     *                    rotation.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    private void internalSetPoints(final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints) {
+<span class="fc bfc" id="L657" title="All 2 branches covered.">        if (inputPoints.size() &lt; MINIMUM_SIZE) {</span>
+<span class="fc" id="L658">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc bfc" id="L660" title="All 2 branches covered.">        if (inputPoints.size() != outputPoints.size()) {</span>
+<span class="fc" id="L661">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L663">        this.inputPoints = inputPoints;</span>
+<span class="fc" id="L664">        this.outputPoints = outputPoints;</span>
+<span class="fc" id="L665">    }</span>
+
+    /**
+     * Listener shared by all the robust estimator implementations (RANSAC, LMedS, MSAC, PROSAC and PROMedS).
+     * Implementations only need to override the thresholds and quality scores they require.
+     */
+<span class="fc" id="L671">    class RobustListener implements PROMedSRobustEstimatorListener&lt;Rotation2D&gt;,</span>
+            MSACRobustEstimatorListener&lt;Rotation2D&gt; {
+
+        /**
+         * Copy of the input point being evaluated, so that provided input points
+         * are not modified when they are rotated (rotating a point normalizes it in place).
+         */
+<span class="fc" id="L678">        private final HomogeneousPoint2D inputPointCopy = new HomogeneousPoint2D();</span>
+
+        /**
+         * Point to be reused when computing residuals.
+         */
+<span class="fc" id="L683">        private final HomogeneousPoint2D testPoint = new HomogeneousPoint2D();</span>
+
+        /**
+         * Input points of each sample used to estimate preliminar solutions.
+         */
+<span class="fc" id="L688">        private final List&lt;Point2D&gt; sampleInputPoints = new ArrayList&lt;&gt;(MINIMUM_SIZE);</span>
+
+        /**
+         * Output points of each sample used to estimate preliminar solutions.
+         */
+<span class="fc" id="L693">        private final List&lt;Point2D&gt; sampleOutputPoints = new ArrayList&lt;&gt;(MINIMUM_SIZE);</span>
+
+        /**
+         * Non-robust estimator used to estimate preliminar solutions from
+         * each sample. It works on normalized copies, so provided points are
+         * not modified.
+         */
+<span class="fc" id="L700">        private final PointCorrespondenceRotation2DEstimator nonRobustEstimator =</span>
+                new PointCorrespondenceRotation2DEstimator();
+
+        @Override
+        public int getTotalSamples() {
+<span class="fc" id="L705">            return inputPoints.size();</span>
+        }
+
+        @Override
+        public int getSubsetSize() {
+<span class="fc" id="L710">            return MINIMUM_SIZE;</span>
+        }
+
+        @Override
+        public void estimatePreliminarSolutions(
+                final int[] samplesIndices, final List&lt;Rotation2D&gt; solutions) {
+<span class="fc" id="L716">            sampleInputPoints.clear();</span>
+<span class="fc" id="L717">            sampleOutputPoints.clear();</span>
+<span class="fc bfc" id="L718" title="All 2 branches covered.">            for (final var index : samplesIndices) {</span>
+<span class="fc" id="L719">                sampleInputPoints.add(inputPoints.get(index));</span>
+<span class="fc" id="L720">                sampleOutputPoints.add(outputPoints.get(index));</span>
+            }
+
+            try {
+<span class="fc" id="L724">                nonRobustEstimator.setPoints(sampleInputPoints, sampleOutputPoints);</span>
+<span class="fc" id="L725">                solutions.add(nonRobustEstimator.estimate());</span>
+<span class="nc" id="L726">            } catch (final CoincidentPointsException | LockedException | NotReadyException e) {</span>
+                // if points are coincident, no solution is added
+<span class="fc" id="L728">            }</span>
+<span class="fc" id="L729">        }</span>
+
+        @Override
+        public double computeResidual(final Rotation2D currentEstimation, final int i) {
+<span class="fc" id="L733">            final var inputPoint = inputPoints.get(i);</span>
+<span class="fc" id="L734">            final var outputPoint = outputPoints.get(i);</span>
+
+            // rotate a copy of input point and store result in testPoint
+<span class="fc" id="L737">            inputPointCopy.setHomogeneousCoordinates(inputPoint.getHomX(), inputPoint.getHomY(), inputPoint.getHomW());</span>
+<span class="fc" id="L738">            currentEstimation.rotate(inputPointCopy, testPoint);</span>
+
+<span class="fc" id="L740">            return outputPoint.distanceTo(testPoint);</span>
+        }
+
+        @Override
+        public boolean isReady() {
+<span class="fc" id="L745">            return PointCorrespondenceRotation2DRobustEstimator.this.isReady();</span>
+        }
+
+        @Override
+        public void onEstimateStart(final RobustEstimator&lt;Rotation2D&gt; estimator) {
+<span class="fc bfc" id="L750" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L751">                listener.onEstimateStart(</span>
+                        PointCorrespondenceRotation2DRobustEstimator.this);
+            }
+<span class="fc" id="L754">        }</span>
+
+        @Override
+        public void onEstimateEnd(final RobustEstimator&lt;Rotation2D&gt; estimator) {
+<span class="fc bfc" id="L758" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L759">                listener.onEstimateEnd(</span>
+                        PointCorrespondenceRotation2DRobustEstimator.this);
+            }
+<span class="fc" id="L762">        }</span>
+
+        @Override
+        public void onEstimateNextIteration(
+                final RobustEstimator&lt;Rotation2D&gt; estimator, final int iteration) {
+<span class="fc bfc" id="L767" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L768">                listener.onEstimateNextIteration(</span>
+                        PointCorrespondenceRotation2DRobustEstimator.this,
+                        iteration);
+            }
+<span class="fc" id="L772">        }</span>
+
+        @Override
+        public void onEstimateProgressChange(
+                final RobustEstimator&lt;Rotation2D&gt; estimator, final float progress) {
+<span class="fc bfc" id="L777" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L778">                listener.onEstimateProgressChange(</span>
+                        PointCorrespondenceRotation2DRobustEstimator.this,
+                        progress);
+            }
+<span class="fc" id="L782">        }</span>
+
+        @Override
+        public double getThreshold() {
+<span class="nc" id="L786">            return 0.0;</span>
+        }
+
+        @Override
+        public double[] getQualityScores() {
+<span class="nc" id="L791">            return null;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

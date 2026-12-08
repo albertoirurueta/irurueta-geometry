@@ -1,0 +1,1598 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>MetricTransformation2DRobustEstimator.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.estimators</a> &gt; <span class="el_source">MetricTransformation2DRobustEstimator.java</span></div><h1>MetricTransformation2DRobustEstimator.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2017 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.estimators;
+
+import com.irurueta.algebra.Matrix;
+import com.irurueta.geometry.CoordinatesType;
+import com.irurueta.geometry.MetricTransformation2D;
+import com.irurueta.geometry.Point2D;
+import com.irurueta.geometry.refiners.MetricTransformation2DRefiner;
+import com.irurueta.geometry.refiners.RefinerException;
+import com.irurueta.numerical.robust.InliersData;
+import com.irurueta.numerical.robust.MSACRobustEstimatorListener;
+import com.irurueta.numerical.robust.PROMedSRobustEstimatorListener;
+import com.irurueta.numerical.robust.RobustEstimator;
+import com.irurueta.numerical.robust.RobustEstimatorException;
+import com.irurueta.numerical.robust.RobustEstimatorMethod;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * This is an abstract class to robustly find the best metric transformation
+ * for collections of matching 2D points.
+ * Implementations of this class should be able to detect and discard outliers
+ * in order to find the best solution.
+ * &lt;p&gt;
+ * Robust estimators of this hierarchy search for the best model among minimal samples picking the one with
+ * the most support. Subclasses implement RANSAC (Fischler and Bolles, Random sample consensus, Communications
+ * of the ACM 24(6), 1981), MSAC (Torr and Zisserman, MLESAC, Computer Vision and Image Understanding 78(1),
+ * 2000), PROSAC (Chum and Matas, Matching with PROSAC, CVPR 2005), LMedS (least median of squares) and
+ * PROMedS, by delegating to the robust estimators of irurueta-numerical. The mathematical details are
+ * explained in the documentation page
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/estimators.html&quot;&gt;Estimators&lt;/a&gt;
+ * (see also the bibliography entries
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-fischler-bolles&quot;&gt;bib-fischler-bolles&lt;/a&gt;,
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-torr-zisserman-mlesac&quot;&gt;bib-torr-zisserman-mlesac&lt;/a&gt;
+ * and
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-chum-matas-prosac&quot;&gt;bib-chum-matas-prosac&lt;/a&gt;).
+ */
+@SuppressWarnings(&quot;DuplicatedCode&quot;)
+public abstract class MetricTransformation2DRobustEstimator {
+
+    /**
+     * Minimum number of matched points required to estimate a metric 2D
+     * transformation.
+     */
+    public static final int MINIMUM_SIZE = MetricTransformation2DEstimator.MINIMUM_SIZE;
+
+    /**
+     * For some point configurations a solution can be found with only 2 points.
+     */
+    public static final int WEAK_MINIMUM_SIZE = MetricTransformation2DEstimator.WEAK_MINIMUM_SIZE;
+
+    /**
+     * Default amount of progress variation before notifying a change in
+     * estimation progress. By default, this is set to 5%.
+     */
+    public static final float DEFAULT_PROGRESS_DELTA = 0.05f;
+
+    /**
+     * Minimum allowed value for progress delta.
+     */
+    public static final float MIN_PROGRESS_DELTA = 0.0f;
+
+    /**
+     * Maximum allowed value for progress delta.
+     */
+    public static final float MAX_PROGRESS_DELTA = 1.0f;
+
+    /**
+     * Constant defining default confidence of the estimated result, which is
+     * 99%. This means that with a probability of 99% estimation will be
+     * accurate because chosen sub-samples will be inliers.
+     */
+    public static final double DEFAULT_CONFIDENCE = 0.99;
+
+    /**
+     * Default maximum allowed number of iterations.
+     */
+    public static final int DEFAULT_MAX_ITERATIONS = 5000;
+
+    /**
+     * Minimum allowed confidence value.
+     */
+    public static final double MIN_CONFIDENCE = 0.0;
+
+    /**
+     * Maximum allowed confidence value.
+     */
+    public static final double MAX_CONFIDENCE = 1.0;
+
+    /**
+     * Minimum allowed number of iterations.
+     */
+    public static final int MIN_ITERATIONS = 1;
+
+    /**
+     * Indicates that is refined by default using Levenberg-Marquardt
+     * fitting algorithm over found inliers.
+     */
+    public static final boolean DEFAULT_REFINE_RESULT = true;
+
+    /**
+     * Indicates that covariance is not kept by default after refining result.
+     */
+    public static final boolean DEFAULT_KEEP_COVARIANCE = false;
+
+    /**
+     * Default robust estimator method when none is provided.
+     */
+<span class="fc" id="L124">    public static final RobustEstimatorMethod DEFAULT_ROBUST_METHOD = RobustEstimatorMethod.PROMEDS;</span>
+
+    /**
+     * Listener to be notified of events such as when estimation starts, ends
+     * or its progress significantly changes.
+     */
+    protected MetricTransformation2DRobustEstimatorListener listener;
+
+    /**
+     * Indicates if this estimator is locked because an estimation is being
+     * computed.
+     */
+    protected boolean locked;
+
+    /**
+     * Amount of progress variation before notifying a progress change during
+     * estimation.
+     */
+    protected float progressDelta;
+
+    /**
+     * Amount of confidence expressed as a value between 0.0 and 1.0 (which is
+     * equivalent to 100%). The amount of confidence indicates the probability
+     * that the estimated result is correct. Usually this value will be close
+     * to 1.0, but not exactly 1.0.
+     */
+    protected double confidence;
+
+    /**
+     * Maximum allowed number of iterations. When the maximum number of
+     * iterations is exceeded, result will not be available, however an
+     * approximate result will be available for retrieval.
+     */
+    protected int maxIterations;
+
+    /**
+     * Data related to inliers found after estimation.
+     */
+    protected InliersData inliersData;
+
+    /**
+     * Indicates whether result must be refined using Levenberg-Marquardt
+     * fitting algorithm over found inliers.
+     * If true, inliers will be computed and kept in any implementation
+     * regardless of the settings.
+     */
+    protected boolean refineResult;
+
+    /**
+     * List of points to be used to estimate a metric 3D transformation.
+     * Each point in the list of input points must be matched with the
+     * corresponding point in the list of output points located at the same
+     * position. Hence, both input points and output points must have the same
+     * size, and their size must be greater or equal than MINIMUM_SIZE.
+     */
+    protected List&lt;Point2D&gt; inputPoints;
+
+    /**
+     * List of points to be used to estimate a metric 2D transformation.
+     * Each point in the lis tof output points must be matched with the
+     * corresponding point in the list of input points located at the same
+     * position. Hence, both input points and output points must have the same
+     * size, and their size must be greater or equal than MINIMUM_SIZE.
+     */
+    protected List&lt;Point2D&gt; outputPoints;
+
+    /**
+     * Indicates whether covariance must be kept after refining result.
+     * This setting is only taken into account if result is refined.
+     */
+    private boolean keepCovariance;
+
+    /**
+     * Estimated covariance of estimated 2D Euclidean transformation.
+     * This is only available when result has been refined and covariance is
+     * kept.
+     */
+    private Matrix covariance;
+
+    /**
+     * Indicates whether estimation can start with only 2 points or not.
+     * True allows 2 points, false requires 3.
+     */
+    private boolean weakMinimumSizeAllowed;
+
+    /**
+     * Constructor.
+     */
+<span class="fc" id="L212">    protected MetricTransformation2DRobustEstimator() {</span>
+<span class="fc" id="L213">        progressDelta = DEFAULT_PROGRESS_DELTA;</span>
+<span class="fc" id="L214">        confidence = DEFAULT_CONFIDENCE;</span>
+<span class="fc" id="L215">        maxIterations = DEFAULT_MAX_ITERATIONS;</span>
+<span class="fc" id="L216">        refineResult = DEFAULT_REFINE_RESULT;</span>
+<span class="fc" id="L217">        keepCovariance = DEFAULT_KEEP_COVARIANCE;</span>
+<span class="fc" id="L218">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     */
+    protected MetricTransformation2DRobustEstimator(final MetricTransformation2DRobustEstimatorListener listener) {
+<span class="fc" id="L227">        this();</span>
+<span class="fc" id="L228">        this.listener = listener;</span>
+<span class="fc" id="L229">    }</span>
+
+    /**
+     * Constructor with lists of points to be used to estimate a metric 2D
+     * transformation.
+     * Points in the list located at the same position are considered to be
+     * matched. Hence, both lists must have the same size, and their size must
+     * be greater or equal than MINIMUM_SIZE.
+     *
+     * @param inputPoints  list of input points to be used to estimate a
+     *                     metric 2D transformation.
+     * @param outputPoints list of output points to be used to estimate a
+     *                     metric 2D transformation.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    protected MetricTransformation2DRobustEstimator(final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints) {
+<span class="fc" id="L246">        this();</span>
+<span class="fc" id="L247">        internalSetPoints(inputPoints, outputPoints);</span>
+<span class="fc" id="L248">    }</span>
+
+    /**
+     * Constructor with listener and lists of points to be used to estimate a
+     * metric 2D transformation.
+     * Points in the list located at the same position are considered to be
+     * matched. Hence, both lists must have the same size, and their size must
+     * be greater or equal than MINIMUM_SIZE.
+     *
+     * @param listener     listener to be notified of events such as when estimation
+     *                     starts, ends or its progress significantly changes.
+     * @param inputPoints  list of input points to be used to estimate a
+     *                     metric 2D transformation.
+     * @param outputPoints list of output points to be used to estimate a
+     *                     metric 2D transformation.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    protected MetricTransformation2DRobustEstimator(
+            final MetricTransformation2DRobustEstimatorListener listener,
+            final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints) {
+<span class="fc" id="L269">        this(listener);</span>
+<span class="fc" id="L270">        internalSetPoints(inputPoints, outputPoints);</span>
+<span class="fc" id="L271">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param weakMinimumSizeAllowed true allows 2 points, false requires 3.
+     */
+    protected MetricTransformation2DRobustEstimator(final boolean weakMinimumSizeAllowed) {
+<span class="fc" id="L279">        this();</span>
+<span class="fc" id="L280">        this.weakMinimumSizeAllowed = weakMinimumSizeAllowed;</span>
+<span class="fc" id="L281">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param listener               listener to be notified of events such as when estimation
+     *                               starts, ends or its progress significantly changes.
+     * @param weakMinimumSizeAllowed true allows 2 points, false requires 3.
+     */
+    protected MetricTransformation2DRobustEstimator(
+            final MetricTransformation2DRobustEstimatorListener listener, final boolean weakMinimumSizeAllowed) {
+<span class="fc" id="L292">        this();</span>
+<span class="fc" id="L293">        this.listener = listener;</span>
+<span class="fc" id="L294">        this.weakMinimumSizeAllowed = weakMinimumSizeAllowed;</span>
+<span class="fc" id="L295">    }</span>
+
+    /**
+     * Constructor with lists of points to be used to estimate a metric 2D
+     * transformation.
+     * Points in the list located at the same position are considered to be
+     * matched. Hence, both lists must have the same size, and their size must
+     * be greater or equal than MINIMUM_SIZE.
+     *
+     * @param inputPoints            list of input points to be used to estimate a
+     *                               metric 2D transformation.
+     * @param outputPoints           list of output points to be used to estimate a
+     *                               metric 2D transformation.
+     * @param weakMinimumSizeAllowed true allows 2 points, false requires 3.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    protected MetricTransformation2DRobustEstimator(
+            final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints, final boolean weakMinimumSizeAllowed) {
+<span class="fc" id="L314">        this();</span>
+<span class="fc" id="L315">        this.weakMinimumSizeAllowed = weakMinimumSizeAllowed;</span>
+<span class="fc" id="L316">        internalSetPoints(inputPoints, outputPoints);</span>
+<span class="fc" id="L317">    }</span>
+
+    /**
+     * Constructor with listener and lists of points to be used to estimate a
+     * metric 2D transformation.
+     * Points in the list located at the same position are considered to be
+     * matched. Hence, both lists must have the same size, and their size must
+     * be greater or equal than MINIMUM_SIZE.
+     *
+     * @param listener               listener to be notified of events such as when estimation
+     *                               starts, ends or its progress significantly changes.
+     * @param inputPoints            list of input points to be used to estimate a
+     *                               metric 2D transformation.
+     * @param outputPoints           list of output points to be used to estimate a
+     *                               metric 2D transformation.
+     * @param weakMinimumSizeAllowed true allows 2 points, false requires 3.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    protected MetricTransformation2DRobustEstimator(
+            final MetricTransformation2DRobustEstimatorListener listener,
+            final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints, final boolean weakMinimumSizeAllowed) {
+<span class="fc" id="L339">        this(listener);</span>
+<span class="fc" id="L340">        this.weakMinimumSizeAllowed = weakMinimumSizeAllowed;</span>
+<span class="fc" id="L341">        internalSetPoints(inputPoints, outputPoints);</span>
+<span class="fc" id="L342">    }</span>
+
+    /**
+     * Returns list of input points to be used to estimate a metric 2D
+     * transformation.
+     * Each point in the list of input points must be matched with the
+     * corresponding point in the list of output points located at the same
+     * position. Hence, both input points and output points must have the same
+     * size, and their size must be greater or equal than MINIMUM_SIZE.
+     *
+     * @return list of input points to be used to estimate a metric 2D
+     * transformation.
+     */
+    public List&lt;Point2D&gt; getInputPoints() {
+<span class="fc" id="L356">        return inputPoints;</span>
+    }
+
+    /**
+     * Returns list of output points to be used to estimate a metric 2D
+     * transformation.
+     * Each point in the list of output points must be matched with the
+     * corresponding point in the list of input points located at the same
+     * position. Hence, both input points and output points must have the same
+     * size, and their size must be greater or equal than MINIMUM_SIZE.
+     *
+     * @return list of output points to be used to estimate a metric 2D
+     * transformation.
+     */
+    public List&lt;Point2D&gt; getOutputPoints() {
+<span class="fc" id="L371">        return outputPoints;</span>
+    }
+
+    /**
+     * Sets list of points to be used to estimate a metric 2D
+     * transformation.
+     * Points in the list located at the same position are considered to be
+     * matched. Hence, both lists must have the same size, and their size must
+     * be greater or equal than MINIMUM_SIZE.
+     *
+     * @param inputPoints  list of input points to be used to estimate a
+     *                     metric 2D transformation.
+     * @param outputPoints list of output points to be used to estimate a
+     *                     metric 2D transformation.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     * @throws LockedException          if estimator is locked because a computation is
+     *                                  already in progress.
+     */
+    public void setPoints(final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints) throws LockedException {
+<span class="fc bfc" id="L391" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L392">            throw new LockedException();</span>
+        }
+<span class="fc" id="L394">        internalSetPoints(inputPoints, outputPoints);</span>
+<span class="fc" id="L395">    }</span>
+
+    /**
+     * Indicates if estimator is ready to start the metric 2D transformation
+     * estimation.
+     * This is true when input data (i.e. lists of matched points) are provided
+     * and a minimum of MINIMUM_SIZE points are available.
+     *
+     * @return true if estimator is ready, false otherwise.
+     */
+    public boolean isReady() {
+<span class="pc bpc" id="L406" title="2 of 6 branches missed.">        return inputPoints != null &amp;&amp; outputPoints != null &amp;&amp; inputPoints.size() == outputPoints.size()</span>
+<span class="pc bpc" id="L407" title="1 of 2 branches missed.">                &amp;&amp; inputPoints.size() &gt;= getMinimumPoints();</span>
+    }
+
+    /**
+     * Returns quality scores corresponding to each pair of matched points.
+     * The larger the score value the better the quality of the matching.
+     * This implementation always returns null.
+     * Subclasses using quality scores must implement proper behaviour.
+     *
+     * @return quality scores corresponding to each pair of matched points.
+     */
+    public double[] getQualityScores() {
+<span class="fc" id="L419">        return null;</span>
+    }
+
+    /**
+     * Sets quality scores corresponding to each pair of matched points.
+     * The larger the score value the better the quality of the matching.
+     * This implementation makes no action.
+     * Subclasses using quality scores must implement proper behaviour.
+     *
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @throws LockedException          if robust estimator is locked because an
+     *                                  estimation is already in progress.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than MINIMUM_SIZE (i.e. 3 samples).
+     */
+    public void setQualityScores(final double[] qualityScores) throws LockedException {
+<span class="fc" id="L436">    }</span>
+
+    /**
+     * Returns reference to listener to be notified of events such as when
+     * estimation starts, ends or its progress significantly changes.
+     *
+     * @return listener to be notified of events.
+     */
+    public MetricTransformation2DRobustEstimatorListener getListener() {
+<span class="fc" id="L445">        return listener;</span>
+    }
+
+    /**
+     * Sets listener to be notified of events such as when estimation starts,
+     * ends or its progress significantly changes.
+     *
+     * @param listener listener to be notified of events.
+     * @throws LockedException if robust estimator is locked.
+     */
+    public void setListener(final MetricTransformation2DRobustEstimatorListener listener) throws LockedException {
+<span class="fc bfc" id="L456" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L457">            throw new LockedException();</span>
+        }
+<span class="fc" id="L459">        this.listener = listener;</span>
+<span class="fc" id="L460">    }</span>
+
+    /**
+     * Indicates whether listener has been provided and is available for
+     * retrieval.
+     *
+     * @return true if available, false otherwise.
+     */
+    public boolean isListenerAvailable() {
+<span class="fc bfc" id="L469" title="All 2 branches covered.">        return listener != null;</span>
+    }
+
+    /**
+     * Indicates whether estimation can start with only 2 points or not.
+     *
+     * @return true allows 2 points, false requires 3.
+     */
+    public boolean isWeakMinimumSizeAllowed() {
+<span class="fc" id="L478">        return weakMinimumSizeAllowed;</span>
+    }
+
+    /**
+     * Specifies whether estimation can start with only 2 points or not.
+     *
+     * @param weakMinimumSizeAllowed true allows 2 points, false requires 3.
+     * @throws LockedException if estimator is locked.
+     */
+    public void setWeakMinimumSizeAllowed(final boolean weakMinimumSizeAllowed) throws LockedException {
+<span class="fc bfc" id="L488" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L489">            throw new LockedException();</span>
+        }
+<span class="fc" id="L491">        this.weakMinimumSizeAllowed = weakMinimumSizeAllowed;</span>
+<span class="fc" id="L492">    }</span>
+
+    /**
+     * Required minimum number of point correspondences to start the estimation.
+     * Can be either 2 or 3.
+     *
+     * @return minimum number of point correspondences.
+     */
+    public int getMinimumPoints() {
+<span class="fc bfc" id="L501" title="All 2 branches covered.">        return weakMinimumSizeAllowed ? WEAK_MINIMUM_SIZE : MINIMUM_SIZE;</span>
+    }
+
+    /**
+     * Indicates if this instance is locked because estimation is being
+     * computed.
+     *
+     * @return true if locked, false otherwise.
+     */
+    public boolean isLocked() {
+<span class="fc" id="L511">        return locked;</span>
+    }
+
+    /**
+     * Returns amount of progress variation before notifying a progress change
+     * during estimation.
+     *
+     * @return amount of progress variation before notifying a progress change
+     * during estimation.
+     */
+    public float getProgressDelta() {
+<span class="fc" id="L522">        return progressDelta;</span>
+    }
+
+    /**
+     * Sets amount of progress variation before notifying a progress change
+     * during estimation.
+     *
+     * @param progressDelta amount of progress variation before notifying a
+     *                      progress change during estimation.
+     * @throws IllegalArgumentException if progress delta is less than zero or
+     *                                  greater than 1.
+     * @throws LockedException          if this estimator is locked because an estimation
+     *                                  is being computed.
+     */
+    public void setProgressDelta(final float progressDelta) throws LockedException {
+<span class="fc bfc" id="L537" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L538">            throw new LockedException();</span>
+        }
+<span class="fc bfc" id="L540" title="All 4 branches covered.">        if (progressDelta &lt; MIN_PROGRESS_DELTA || progressDelta &gt; MAX_PROGRESS_DELTA) {</span>
+<span class="fc" id="L541">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L543">        this.progressDelta = progressDelta;</span>
+<span class="fc" id="L544">    }</span>
+
+    /**
+     * Returns amount of confidence expressed as a value between 0.0 and 1.0
+     * (which is equivalent to 100%). The amount of confidence indicates the
+     * probability that the estimated result is correct. Usually this value will
+     * be close to 1.0, but not exactly 1.0.
+     *
+     * @return amount of confidence as a value between 0.0 and 1.0.
+     */
+    public double getConfidence() {
+<span class="fc" id="L555">        return confidence;</span>
+    }
+
+    /**
+     * Sets amount of confidence expressed as a value between 0.0 and 1.0 (which
+     * is equivalent to 100%). The amount of confidence indicates the
+     * probability that the estimated result is correct. Usually this value will
+     * be close to 1.0, but not exactly 1.0.
+     *
+     * @param confidence confidence to be set as a value between 0.0 and 1.0.
+     * @throws IllegalArgumentException if provided value is not between 0.0 and
+     *                                  1.0.
+     * @throws LockedException          if this estimator is locked because an estimator
+     *                                  is being computed.
+     */
+    public void setConfidence(final double confidence) throws LockedException {
+<span class="fc bfc" id="L571" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L572">            throw new LockedException();</span>
+        }
+<span class="fc bfc" id="L574" title="All 4 branches covered.">        if (confidence &lt; MIN_CONFIDENCE || confidence &gt; MAX_CONFIDENCE) {</span>
+<span class="fc" id="L575">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L577">        this.confidence = confidence;</span>
+<span class="fc" id="L578">    }</span>
+
+    /**
+     * Returns maximum allowed number of iterations. If maximum allowed number
+     * of iterations is achieved without converging to a result when calling
+     * estimate(), a RobustEstimatorException will be raised.
+     *
+     * @return maximum allowed number of iterations.
+     */
+    public int getMaxIterations() {
+<span class="fc" id="L588">        return maxIterations;</span>
+    }
+
+    /**
+     * Sets maximum allowed number of iterations. When the maximum number of
+     * iterations is exceeded, result will not be available, however an
+     * approximate result will be available for retrieval.
+     *
+     * @param maxIterations maximum allowed number of iterations to be set.
+     * @throws IllegalArgumentException if provided value is less than 1.
+     * @throws LockedException          if this estimator is locked because an estimation
+     *                                  is being computed.
+     */
+    public void setMaxIterations(final int maxIterations) throws LockedException {
+<span class="fc bfc" id="L602" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L603">            throw new LockedException();</span>
+        }
+<span class="fc bfc" id="L605" title="All 2 branches covered.">        if (maxIterations &lt; MIN_ITERATIONS) {</span>
+<span class="fc" id="L606">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L608">        this.maxIterations = maxIterations;</span>
+<span class="fc" id="L609">    }</span>
+
+    /**
+     * Gets data related to inliers found after estimation.
+     *
+     * @return data related to inliers found after estimation.
+     */
+    public InliersData getInliersData() {
+<span class="fc" id="L617">        return inliersData;</span>
+    }
+
+    /**
+     * Indicates whether result must be refined using Levenberg-Marquardt
+     * fitting algorithm over found inliers.
+     * If ture, inliers will be computed and kept in any implementation
+     * regardless of the settings.
+     *
+     * @return true to refine result, false to simply use result found by
+     * robust estimator without further refining.
+     */
+    public boolean isResultRefined() {
+<span class="fc" id="L630">        return refineResult;</span>
+    }
+
+    /**
+     * Specifies whether result must be refined using Levenberg-Marquardt
+     * fitting algorithm over found inliers.
+     *
+     * @param refineResult true to refine result, false to simply use result
+     *                     found by robust estimator without further refining.
+     * @throws LockedException if estimator is locked.
+     */
+    public void setResultRefined(final boolean refineResult) throws LockedException {
+<span class="pc bpc" id="L642" title="1 of 2 branches missed.">        if (isLocked()) {</span>
+<span class="nc" id="L643">            throw new LockedException();</span>
+        }
+<span class="fc" id="L645">        this.refineResult = refineResult;</span>
+<span class="fc" id="L646">    }</span>
+
+    /**
+     * Indicates whether covariance must be kept after refining result.
+     * This setting is only taken into account if result is refined.
+     *
+     * @return true if covariance must be kept after refining result, false
+     * otherwise.
+     */
+    public boolean isCovarianceKept() {
+<span class="fc" id="L656">        return keepCovariance;</span>
+    }
+
+    /**
+     * Specifies whether covariance must be kept after refining result.
+     * This setting is only taken into account if result is refined.
+     *
+     * @param keepCovariance true if covariance must be kept after refining
+     *                       result, false otherwise.
+     * @throws LockedException if estimator is locked.
+     */
+    public void setCovarianceKept(final boolean keepCovariance) throws LockedException {
+<span class="pc bpc" id="L668" title="1 of 2 branches missed.">        if (isLocked()) {</span>
+<span class="nc" id="L669">            throw new LockedException();</span>
+        }
+<span class="fc" id="L671">        this.keepCovariance = keepCovariance;</span>
+<span class="fc" id="L672">    }</span>
+
+    /**
+     * Gets estimated covariance of estimated 3D point if available.
+     * This is only available when result has been refined and covariance is
+     * kept.
+     *
+     * @return estimated covariance or null.
+     */
+    public Matrix getCovariance() {
+<span class="fc" id="L682">        return covariance;</span>
+    }
+
+    /**
+     * Estimates a metric 2D transformation using a robust estimator and the
+     * best set of matched 2D point correspondences found using the robust
+     * estimator.
+     *
+     * @return a metric 2D transformation.
+     * @throws LockedException          if robust estimator is locked because an
+     *                                  estimation is already in progress.
+     * @throws NotReadyException        if provided input data is not enough to start
+     *                                  the estimation.
+     * @throws RobustEstimatorException if estimation fails for any reason
+     *                                  (i.e. numerical instability, no solution available, etc).
+     */
+    public abstract MetricTransformation2D estimate() throws LockedException, NotReadyException,
+            RobustEstimatorException;
+
+    /**
+     * Returns method being used for robust estimation.
+     *
+     * @return method being used for robust estimation.
+     */
+    public abstract RobustEstimatorMethod getMethod();
+
+    /**
+     * Creates a metric 2D transformation estimator based on 2D point
+     * correspondences and using provided robust estimator method.
+     *
+     * @param method method of a robust estimator algorithm to estimate
+     *               the best metric 2D transformation.
+     * @return an instance of metric 2D transformation estimator.
+     */
+    public static MetricTransformation2DRobustEstimator create(final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L717" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L718">            case LMEDS -&gt; new LMedSMetricTransformation2DRobustEstimator();</span>
+<span class="fc" id="L719">            case MSAC -&gt; new MSACMetricTransformation2DRobustEstimator();</span>
+<span class="fc" id="L720">            case PROSAC -&gt; new PROSACMetricTransformation2DRobustEstimator();</span>
+<span class="fc" id="L721">            case PROMEDS -&gt; new PROMedSMetricTransformation2DRobustEstimator();</span>
+<span class="fc" id="L722">            default -&gt; new RANSACMetricTransformation2DRobustEstimator();</span>
+        };
+    }
+
+    /**
+     * Creates a metric 2D transformation estimator based on 2D point
+     * correspondences and using provided estimator method.
+     *
+     * @param inputPoints  list of input points to be used to estimate a
+     *                     metric 2D transformation.
+     * @param outputPoints list of output points to be used to estimate a
+     *                     metric 2D transformation.
+     * @param method       method of a robust estimator algorithm to estimate the best
+     *                     metric 2D transformation.
+     * @return an instance of metric 2D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static MetricTransformation2DRobustEstimator create(
+            final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L742" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L743">            case LMEDS -&gt; new LMedSMetricTransformation2DRobustEstimator(inputPoints, outputPoints);</span>
+<span class="fc" id="L744">            case MSAC -&gt; new MSACMetricTransformation2DRobustEstimator(inputPoints, outputPoints);</span>
+<span class="fc" id="L745">            case PROSAC -&gt; new PROSACMetricTransformation2DRobustEstimator(inputPoints, outputPoints);</span>
+<span class="fc" id="L746">            case PROMEDS -&gt; new PROMedSMetricTransformation2DRobustEstimator(inputPoints, outputPoints);</span>
+<span class="fc" id="L747">            default -&gt; new RANSACMetricTransformation2DRobustEstimator(inputPoints, outputPoints);</span>
+        };
+    }
+
+    /**
+     * Creates a metric 2D transformation estimator based on 2D point
+     * correspondences and using provided robust estimator method.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     * @param method   method of a robust estimator algorithm to estimate the best
+     *                 metric 2D transformation.
+     * @return an instance of metric 2D transformation estimator.
+     */
+    public static MetricTransformation2DRobustEstimator create(
+            final MetricTransformation2DRobustEstimatorListener listener, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L763" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L764">            case LMEDS -&gt; new LMedSMetricTransformation2DRobustEstimator(listener);</span>
+<span class="fc" id="L765">            case MSAC -&gt; new MSACMetricTransformation2DRobustEstimator(listener);</span>
+<span class="fc" id="L766">            case PROSAC -&gt; new PROSACMetricTransformation2DRobustEstimator(listener);</span>
+<span class="fc" id="L767">            case PROMEDS -&gt; new PROMedSMetricTransformation2DRobustEstimator(listener);</span>
+<span class="fc" id="L768">            default -&gt; new RANSACMetricTransformation2DRobustEstimator(listener);</span>
+        };
+    }
+
+    /**
+     * Creates a metric 2D transformation estimator based on 2D point
+     * correspondences and using provided robust estimator method.
+     *
+     * @param listener     listener to be notified of events such as when estimation
+     *                     starts, ends or its progress significantly changes.
+     * @param inputPoints  list of input points to be used to estimate a
+     *                     metric 2D transformation.
+     * @param outputPoints list of output points to be used to estimate a
+     *                     metric 2D transformation.
+     * @param method       method of a robust estimator algorithm to estimate the best
+     *                     metric 2D transformation.
+     * @return an instance of metric 2D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static MetricTransformation2DRobustEstimator create(
+            final MetricTransformation2DRobustEstimatorListener listener,
+            final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L791" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L792">            case LMEDS -&gt; new LMedSMetricTransformation2DRobustEstimator(listener, inputPoints, outputPoints);</span>
+<span class="fc" id="L793">            case MSAC -&gt; new MSACMetricTransformation2DRobustEstimator(listener, inputPoints, outputPoints);</span>
+<span class="fc" id="L794">            case PROSAC -&gt; new PROSACMetricTransformation2DRobustEstimator(listener, inputPoints, outputPoints);</span>
+<span class="fc" id="L795">            case PROMEDS -&gt; new PROMedSMetricTransformation2DRobustEstimator(listener, inputPoints, outputPoints);</span>
+<span class="fc" id="L796">            default -&gt; new RANSACMetricTransformation2DRobustEstimator(listener, inputPoints, outputPoints);</span>
+        };
+    }
+
+    /**
+     * Creates a metric 2D transformation estimator based on 2D point
+     * correspondences and using provided robust estimator method.
+     *
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @param method        method of a robust estimator algorithm to estimate the best
+     *                      metric 2D transformation.
+     * @return an instance of metric 2D transformation estimator.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than MINIMUM_SIZE (i.e. 3 matched points).
+     */
+    public static MetricTransformation2DRobustEstimator create(final double[] qualityScores,
+                                                               final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L814" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L815">            case LMEDS -&gt; new LMedSMetricTransformation2DRobustEstimator();</span>
+<span class="fc" id="L816">            case MSAC -&gt; new MSACMetricTransformation2DRobustEstimator();</span>
+<span class="fc" id="L817">            case PROSAC -&gt; new PROSACMetricTransformation2DRobustEstimator(qualityScores);</span>
+<span class="fc" id="L818">            case PROMEDS -&gt; new PROMedSMetricTransformation2DRobustEstimator(qualityScores);</span>
+<span class="fc" id="L819">            default -&gt; new RANSACMetricTransformation2DRobustEstimator();</span>
+        };
+    }
+
+    /**
+     * Creates a metric 2D transformation estimator based on 2D point
+     * correspondences and using provided robust estimator method.
+     *
+     * @param inputPoints   list of input points to be used to estimate a
+     *                      metric 2D transformation.
+     * @param outputPoints  list of output points to be used to estimate a
+     *                      metric 2D transformation.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @param method        method of a robust estimator algorithm to estimate the best
+     *                      metric 2D transformation.
+     * @return an instance of metric 2D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of points or scores
+     *                                  don't have the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static MetricTransformation2DRobustEstimator create(
+            final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints,
+            final double[] qualityScores, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L842" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L843">            case LMEDS -&gt; new LMedSMetricTransformation2DRobustEstimator(inputPoints, outputPoints);</span>
+<span class="fc" id="L844">            case MSAC -&gt; new MSACMetricTransformation2DRobustEstimator(inputPoints, outputPoints);</span>
+<span class="fc" id="L845">            case PROSAC -&gt; new PROSACMetricTransformation2DRobustEstimator(inputPoints, outputPoints, qualityScores);</span>
+<span class="fc" id="L846">            case PROMEDS -&gt; new PROMedSMetricTransformation2DRobustEstimator(inputPoints, outputPoints, qualityScores);</span>
+<span class="fc" id="L847">            default -&gt; new RANSACMetricTransformation2DRobustEstimator(inputPoints, outputPoints);</span>
+        };
+    }
+
+    /**
+     * Creates a metric 2D transformation estimator based on 2D point
+     * correspondences and using provided robust estimator method.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @param method        method of a robust estimator algorithm to estimate the best
+     *                      metric 2D transformation.
+     * @return an instance of metric 2D transformation estimator.
+     * @throws IllegalArgumentException if provided quality scores don't have
+     *                                  the required minimum size.
+     */
+    public static MetricTransformation2DRobustEstimator create(
+            final MetricTransformation2DRobustEstimatorListener listener, final double[] qualityScores,
+            final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L868" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L869">            case LMEDS -&gt; new LMedSMetricTransformation2DRobustEstimator(listener);</span>
+<span class="fc" id="L870">            case MSAC -&gt; new MSACMetricTransformation2DRobustEstimator(listener);</span>
+<span class="fc" id="L871">            case PROSAC -&gt; new PROSACMetricTransformation2DRobustEstimator(listener, qualityScores);</span>
+<span class="fc" id="L872">            case PROMEDS -&gt; new PROMedSMetricTransformation2DRobustEstimator(listener, qualityScores);</span>
+<span class="fc" id="L873">            default -&gt; new RANSACMetricTransformation2DRobustEstimator(listener);</span>
+        };
+    }
+
+    /**
+     * Creates a metric 2D transformation estimator based on 2D point
+     * correspondences and using provided robust estimator method.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param inputPoints   list of input points to be used to estimate a
+     *                      metric 2D transformation.
+     * @param outputPoints  list of output points to be used to estimate a
+     *                      metric 2D transformation.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @param method        method of a robust estimator algorithm to estimate the best
+     *                      metric 2D transformation.
+     * @return an instance of metric 2D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size of their size is smaller than MINIMUM_SIZE.
+     */
+    public static MetricTransformation2DRobustEstimator create(
+            final MetricTransformation2DRobustEstimatorListener listener,
+            final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints, final double[] qualityScores,
+            final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L899" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L900">            case LMEDS -&gt; new LMedSMetricTransformation2DRobustEstimator(listener, inputPoints, outputPoints);</span>
+<span class="fc" id="L901">            case MSAC -&gt; new MSACMetricTransformation2DRobustEstimator(listener, inputPoints, outputPoints);</span>
+<span class="fc" id="L902">            case PROSAC -&gt; new PROSACMetricTransformation2DRobustEstimator(</span>
+                    listener, inputPoints, outputPoints, qualityScores);
+<span class="fc" id="L904">            case PROMEDS -&gt; new PROMedSMetricTransformation2DRobustEstimator(</span>
+                    listener, inputPoints, outputPoints, qualityScores);
+<span class="fc" id="L906">            default -&gt; new RANSACMetricTransformation2DRobustEstimator(listener, inputPoints, outputPoints);</span>
+        };
+    }
+
+    /**
+     * Creates a metric 2D transformation estimator based on 2D point
+     * correspondences and using provided robust estimator method.
+     *
+     * @param weakMinimumSizeAllowed true allows 2 points, false requires 3.
+     * @param method                 method of a robust estimator algorithm to estimate
+     *                               the best metric 2D transformation.
+     * @return an instance of metric 2D transformation estimator.
+     */
+    public static MetricTransformation2DRobustEstimator create(
+            final boolean weakMinimumSizeAllowed, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L921" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L922">            case LMEDS -&gt; new LMedSMetricTransformation2DRobustEstimator(weakMinimumSizeAllowed);</span>
+<span class="fc" id="L923">            case MSAC -&gt; new MSACMetricTransformation2DRobustEstimator(weakMinimumSizeAllowed);</span>
+<span class="fc" id="L924">            case PROSAC -&gt; new PROSACMetricTransformation2DRobustEstimator(weakMinimumSizeAllowed);</span>
+<span class="fc" id="L925">            case PROMEDS -&gt; new PROMedSMetricTransformation2DRobustEstimator(weakMinimumSizeAllowed);</span>
+<span class="fc" id="L926">            default -&gt; new RANSACMetricTransformation2DRobustEstimator(weakMinimumSizeAllowed);</span>
+        };
+    }
+
+    /**
+     * Creates a metric 2D transformation estimator based on 2D point
+     * correspondences and using provided estimator method.
+     *
+     * @param inputPoints            list of input points to be used to estimate a
+     *                               metric 2D transformation.
+     * @param outputPoints           list of output points to be used to estimate a
+     *                               metric 2D transformation.
+     * @param weakMinimumSizeAllowed true allows 2 points, false requires 3.
+     * @param method                 method of a robust estimator algorithm to estimate the best
+     *                               metric 2D transformation.
+     * @return an instance of metric 2D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static MetricTransformation2DRobustEstimator create(
+            final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints,
+            final boolean weakMinimumSizeAllowed, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L948" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L949">            case LMEDS -&gt; new LMedSMetricTransformation2DRobustEstimator(</span>
+                    inputPoints, outputPoints, weakMinimumSizeAllowed);
+<span class="fc" id="L951">            case MSAC -&gt; new MSACMetricTransformation2DRobustEstimator(</span>
+                    inputPoints, outputPoints, weakMinimumSizeAllowed);
+<span class="fc" id="L953">            case PROSAC -&gt; new PROSACMetricTransformation2DRobustEstimator(</span>
+                    inputPoints, outputPoints, weakMinimumSizeAllowed);
+<span class="fc" id="L955">            case PROMEDS -&gt; new PROMedSMetricTransformation2DRobustEstimator(</span>
+                    inputPoints, outputPoints, weakMinimumSizeAllowed);
+<span class="fc" id="L957">            default -&gt; new RANSACMetricTransformation2DRobustEstimator(</span>
+                    inputPoints, outputPoints, weakMinimumSizeAllowed);
+        };
+    }
+
+    /**
+     * Creates a metric 2D transformation estimator based on 2D point
+     * correspondences and using provided robust estimator method.
+     *
+     * @param listener               listener to be notified of events such as when estimation
+     *                               starts, ends or its progress significantly changes.
+     * @param weakMinimumSizeAllowed true allows 2 points, false requires 3.
+     * @param method                 method of a robust estimator algorithm to estimate the best
+     *                               metric 2D transformation.
+     * @return an instance of metric 2D transformation estimator.
+     */
+    public static MetricTransformation2DRobustEstimator create(
+            final MetricTransformation2DRobustEstimatorListener listener, final boolean weakMinimumSizeAllowed,
+            final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L976" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L977">            case LMEDS -&gt; new LMedSMetricTransformation2DRobustEstimator(listener, weakMinimumSizeAllowed);</span>
+<span class="fc" id="L978">            case MSAC -&gt; new MSACMetricTransformation2DRobustEstimator(listener, weakMinimumSizeAllowed);</span>
+<span class="fc" id="L979">            case PROSAC -&gt; new PROSACMetricTransformation2DRobustEstimator(listener, weakMinimumSizeAllowed);</span>
+<span class="fc" id="L980">            case PROMEDS -&gt; new PROMedSMetricTransformation2DRobustEstimator(listener, weakMinimumSizeAllowed);</span>
+<span class="fc" id="L981">            default -&gt; new RANSACMetricTransformation2DRobustEstimator(listener, weakMinimumSizeAllowed);</span>
+        };
+    }
+
+    /**
+     * Creates a metric 2D transformation estimator based on 2D point
+     * correspondences and using provided robust estimator method.
+     *
+     * @param listener               listener to be notified of events such as when estimation
+     *                               starts, ends or its progress significantly changes.
+     * @param inputPoints            list of input points to be used to estimate a
+     *                               metric 2D transformation.
+     * @param outputPoints           list of output points to be used to estimate a
+     *                               metric 2D transformation.
+     * @param weakMinimumSizeAllowed true allows 2 points, false requires 3.
+     * @param method                 method of a robust estimator algorithm to estimate the best
+     *                               metric 2D transformation.
+     * @return an instance of metric 2D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static MetricTransformation2DRobustEstimator create(
+            final MetricTransformation2DRobustEstimatorListener listener,
+            final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints, final boolean weakMinimumSizeAllowed,
+            final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L1006" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L1007">            case LMEDS -&gt; new LMedSMetricTransformation2DRobustEstimator(listener, inputPoints, outputPoints,</span>
+                    weakMinimumSizeAllowed);
+<span class="fc" id="L1009">            case MSAC -&gt; new MSACMetricTransformation2DRobustEstimator(listener, inputPoints, outputPoints,</span>
+                    weakMinimumSizeAllowed);
+<span class="fc" id="L1011">            case PROSAC -&gt; new PROSACMetricTransformation2DRobustEstimator(listener, inputPoints, outputPoints,</span>
+                    weakMinimumSizeAllowed);
+<span class="fc" id="L1013">            case PROMEDS -&gt; new PROMedSMetricTransformation2DRobustEstimator(listener, inputPoints, outputPoints,</span>
+                    weakMinimumSizeAllowed);
+<span class="fc" id="L1015">            default -&gt; new RANSACMetricTransformation2DRobustEstimator(listener, inputPoints, outputPoints,</span>
+                    weakMinimumSizeAllowed);
+        };
+    }
+
+    /**
+     * Creates a metric 2D transformation estimator based on 2D point
+     * correspondences and using provided robust estimator method.
+     *
+     * @param qualityScores          quality scores corresponding to each pair of matched
+     *                               points.
+     * @param weakMinimumSizeAllowed true allows 2 points, false requires 3.
+     * @param method                 method of a robust estimator algorithm to estimate the best
+     *                               metric 2D transformation.
+     * @return an instance of metric 2D transformation estimator.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than MINIMUM_SIZE (i.e. 3 matched points).
+     */
+    public static MetricTransformation2DRobustEstimator create(
+            final double[] qualityScores, final boolean weakMinimumSizeAllowed, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L1035" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L1036">            case LMEDS -&gt; new LMedSMetricTransformation2DRobustEstimator(weakMinimumSizeAllowed);</span>
+<span class="fc" id="L1037">            case MSAC -&gt; new MSACMetricTransformation2DRobustEstimator(weakMinimumSizeAllowed);</span>
+<span class="fc" id="L1038">            case PROSAC -&gt; new PROSACMetricTransformation2DRobustEstimator(qualityScores, weakMinimumSizeAllowed);</span>
+<span class="fc" id="L1039">            case PROMEDS -&gt; new PROMedSMetricTransformation2DRobustEstimator(qualityScores, weakMinimumSizeAllowed);</span>
+<span class="fc" id="L1040">            default -&gt; new RANSACMetricTransformation2DRobustEstimator(weakMinimumSizeAllowed);</span>
+        };
+    }
+
+    /**
+     * Creates a metric 2D transformation estimator based on 2D point
+     * correspondences and using provided robust estimator method.
+     *
+     * @param inputPoints            list of input points to be used to estimate a
+     *                               metric 2D transformation.
+     * @param outputPoints           list of output points to be used to estimate a
+     *                               metric 2D transformation.
+     * @param qualityScores          quality scores corresponding to each pair of matched
+     *                               points.
+     * @param weakMinimumSizeAllowed true allows 2 points, false requires 3.
+     * @param method                 method of a robust estimator algorithm to estimate the best
+     *                               metric 2D transformation.
+     * @return an instance of metric 2D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of points or scores
+     *                                  don't have the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static MetricTransformation2DRobustEstimator create(
+            final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints,
+            final double[] qualityScores, final boolean weakMinimumSizeAllowed, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L1064" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L1065">            case LMEDS -&gt; new LMedSMetricTransformation2DRobustEstimator(</span>
+                    inputPoints, outputPoints, weakMinimumSizeAllowed);
+<span class="fc" id="L1067">            case MSAC -&gt; new MSACMetricTransformation2DRobustEstimator(</span>
+                    inputPoints, outputPoints, weakMinimumSizeAllowed);
+<span class="fc" id="L1069">            case PROSAC -&gt; new PROSACMetricTransformation2DRobustEstimator(inputPoints, outputPoints, qualityScores,</span>
+                    weakMinimumSizeAllowed);
+<span class="fc" id="L1071">            case PROMEDS -&gt; new PROMedSMetricTransformation2DRobustEstimator(inputPoints, outputPoints, qualityScores,</span>
+                    weakMinimumSizeAllowed);
+<span class="fc" id="L1073">            default -&gt; new RANSACMetricTransformation2DRobustEstimator(</span>
+                    inputPoints, outputPoints, weakMinimumSizeAllowed);
+        };
+    }
+
+    /**
+     * Creates a metric 2D transformation estimator based on 2D point
+     * correspondences and using provided robust estimator method.
+     *
+     * @param listener               listener to be notified of events such as when estimation
+     *                               starts, ends or its progress significantly changes.
+     * @param qualityScores          quality scores corresponding to each pair of matched
+     *                               points.
+     * @param weakMinimumSizeAllowed true allows 2 points, false requires 3.
+     * @param method                 method of a robust estimator algorithm to estimate the best
+     *                               metric 2D transformation.
+     * @return an instance of metric 2D transformation estimator.
+     * @throws IllegalArgumentException if provided quality scores don't have
+     *                                  the required minimum size.
+     */
+    public static MetricTransformation2DRobustEstimator create(
+            final MetricTransformation2DRobustEstimatorListener listener, final double[] qualityScores,
+            final boolean weakMinimumSizeAllowed, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L1096" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L1097">            case LMEDS -&gt; new LMedSMetricTransformation2DRobustEstimator(listener, weakMinimumSizeAllowed);</span>
+<span class="fc" id="L1098">            case MSAC -&gt; new MSACMetricTransformation2DRobustEstimator(listener, weakMinimumSizeAllowed);</span>
+<span class="fc" id="L1099">            case PROSAC -&gt; new PROSACMetricTransformation2DRobustEstimator(</span>
+                    listener, qualityScores, weakMinimumSizeAllowed);
+<span class="fc" id="L1101">            case PROMEDS -&gt; new PROMedSMetricTransformation2DRobustEstimator(</span>
+                    listener, qualityScores, weakMinimumSizeAllowed);
+<span class="fc" id="L1103">            default -&gt; new RANSACMetricTransformation2DRobustEstimator(listener, weakMinimumSizeAllowed);</span>
+        };
+    }
+
+    /**
+     * Creates a metric 2D transformation estimator based on 2D point
+     * correspondences and using provided robust estimator method.
+     *
+     * @param listener               listener to be notified of events such as when estimation
+     *                               starts, ends or its progress significantly changes.
+     * @param inputPoints            list of input points to be used to estimate a
+     *                               metric 2D transformation.
+     * @param outputPoints           list of output points to be used to estimate a
+     *                               metric 2D transformation.
+     * @param qualityScores          quality scores corresponding to each pair of matched
+     *                               points.
+     * @param weakMinimumSizeAllowed true allows 2 points, false requires 3.
+     * @param method                 method of a robust estimator algorithm to estimate the best
+     *                               metric 2D transformation.
+     * @return an instance of metric 2D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size of their size is smaller than MINIMUM_SIZE.
+     */
+    public static MetricTransformation2DRobustEstimator create(
+            final MetricTransformation2DRobustEstimatorListener listener,
+            final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints, final double[] qualityScores,
+            final boolean weakMinimumSizeAllowed, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L1130" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L1131">            case LMEDS -&gt; new LMedSMetricTransformation2DRobustEstimator(listener, inputPoints, outputPoints,</span>
+                    weakMinimumSizeAllowed);
+<span class="fc" id="L1133">            case MSAC -&gt; new MSACMetricTransformation2DRobustEstimator(listener, inputPoints, outputPoints,</span>
+                    weakMinimumSizeAllowed);
+<span class="fc" id="L1135">            case PROSAC -&gt; new PROSACMetricTransformation2DRobustEstimator(listener, inputPoints, outputPoints,</span>
+                    qualityScores, weakMinimumSizeAllowed);
+<span class="fc" id="L1137">            case PROMEDS -&gt; new PROMedSMetricTransformation2DRobustEstimator(listener, inputPoints, outputPoints,</span>
+                    qualityScores, weakMinimumSizeAllowed);
+<span class="fc" id="L1139">            default -&gt; new RANSACMetricTransformation2DRobustEstimator(listener, inputPoints, outputPoints,</span>
+                    weakMinimumSizeAllowed);
+        };
+    }
+
+    /**
+     * Creates a metric 2D transformation estimator based on 2D point
+     * correspondences and using default robust estimator method.
+     *
+     * @return an instance of metric 2D transformation estimator.
+     */
+    public static MetricTransformation2DRobustEstimator create() {
+<span class="fc" id="L1151">        return create(DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a metric 2D transformation estimator based on 2D point
+     * correspondences and using default robust estimator method.
+     *
+     * @param inputPoints  list of input points to be used to estimate a
+     *                     metric 2D transformation.
+     * @param outputPoints list of output points to be used to estimate a
+     *                     metric 2D transformation.
+     * @return an instance of metric 2D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size of their size is smaller than MINIMUM_SIZE.
+     */
+    public static MetricTransformation2DRobustEstimator create(
+            final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints) {
+<span class="fc" id="L1168">        return create(inputPoints, outputPoints, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a metric 2D transformation estimator based on 2D point
+     * correspondences and using default robust estimator method.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     * @return an instance of metric 2D transformation estimator.
+     */
+    public static MetricTransformation2DRobustEstimator create(
+            final MetricTransformation2DRobustEstimatorListener listener) {
+<span class="fc" id="L1181">        return create(listener, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a metric 2D transformation estimator based on 2D point
+     * correspondences and using default robust estimator method.
+     *
+     * @param listener     listener to be notified of events such as when estimation
+     *                     starts, ends or its progress significantly changes.
+     * @param inputPoints  list of input points to be used to estimate a
+     *                     metric 2D transformation.
+     * @param outputPoints list of output points to be used to estimate a
+     *                     metric 2D transformation.
+     * @return an instance of metric 2D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static MetricTransformation2DRobustEstimator create(
+            final MetricTransformation2DRobustEstimatorListener listener,
+            final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints) {
+<span class="fc" id="L1201">        return create(listener, inputPoints, outputPoints, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a metric 2D transformation estimator based on 2D point
+     * correspondences and using default robust estimator method.
+     *
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @return an instance of metric 2D transformation estimator.
+     */
+    public static MetricTransformation2DRobustEstimator create(final double[] qualityScores) {
+<span class="fc" id="L1213">        return create(qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a metric 2D transformation estimator based on 2D point
+     * correspondences and using default robust estimator method.
+     *
+     * @param inputPoints   list of input points to be used to estimate a
+     *                      metric 2D transformation.
+     * @param outputPoints  list of output points ot be used to estimate a
+     *                      metric 2D transformation.
+     * @param qualityScores quality scores corresponding to each pair of points.
+     * @return an instance of metric 2D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static MetricTransformation2DRobustEstimator create(
+            final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints, final double[] qualityScores) {
+<span class="fc" id="L1231">        return create(inputPoints, outputPoints, qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a metric 2D transformation estimator based on 2D point
+     * correspondences and using default robust estimator method.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @return an instance of metric 2D transformation estimator.
+     */
+    public static MetricTransformation2DRobustEstimator create(
+            final MetricTransformation2DRobustEstimatorListener listener, final double[] qualityScores) {
+<span class="fc" id="L1246">        return create(listener, qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a metric 2D transformation estimator based on 2D point
+     * correspondences and using default robust estimator method.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param inputPoints   list of input points to be used to estimate a
+     *                      metric 2D transformation.
+     * @param outputPoints  list of output points ot be used to estimate a
+     *                      metric 2D transformation.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @return an instance of metric 2D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static MetricTransformation2DRobustEstimator create(
+            final MetricTransformation2DRobustEstimatorListener listener,
+            final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints, final double[] qualityScores) {
+<span class="fc" id="L1268">        return create(listener, inputPoints, outputPoints, qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a metric 2D transformation estimator based on 2D point
+     * correspondences and using default robust estimator method.
+     *
+     * @param weakMinimumSizeAllowed true allows 2 points, false requires 3.
+     * @return an instance of metric 2D transformation estimator.
+     */
+    public static MetricTransformation2DRobustEstimator create(final boolean weakMinimumSizeAllowed) {
+<span class="fc" id="L1279">        return create(weakMinimumSizeAllowed, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a metric 2D transformation estimator based on 2D point
+     * correspondences and using default robust estimator method.
+     *
+     * @param inputPoints            list of input points to be used to estimate a
+     *                               metric 2D transformation.
+     * @param outputPoints           list of output points to be used to estimate a
+     *                               metric 2D transformation.
+     * @param weakMinimumSizeAllowed true allows 2 points, false requires 3.
+     * @return an instance of metric 2D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size of their size is smaller than MINIMUM_SIZE.
+     */
+    public static MetricTransformation2DRobustEstimator create(
+            final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints, final boolean weakMinimumSizeAllowed) {
+<span class="fc" id="L1297">        return create(inputPoints, outputPoints, weakMinimumSizeAllowed, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a metric 2D transformation estimator based on 2D point
+     * correspondences and using default robust estimator method.
+     *
+     * @param listener               listener to be notified of events such as when estimation
+     *                               starts, ends or its progress significantly changes.
+     * @param weakMinimumSizeAllowed true allows 2 points, false requires 3.
+     * @return an instance of metric 2D transformation estimator.
+     */
+    public static MetricTransformation2DRobustEstimator create(
+            final MetricTransformation2DRobustEstimatorListener listener, final boolean weakMinimumSizeAllowed) {
+<span class="fc" id="L1311">        return create(listener, weakMinimumSizeAllowed, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a metric 2D transformation estimator based on 2D point
+     * correspondences and using default robust estimator method.
+     *
+     * @param listener               listener to be notified of events such as when estimation
+     *                               starts, ends or its progress significantly changes.
+     * @param inputPoints            list of input points to be used to estimate a
+     *                               metric 2D transformation.
+     * @param outputPoints           list of output points to be used to estimate a
+     *                               metric 2D transformation.
+     * @param weakMinimumSizeAllowed true allows 2 points, false requires 3.
+     * @return an instance of metric 2D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static MetricTransformation2DRobustEstimator create(
+            final MetricTransformation2DRobustEstimatorListener listener,
+            final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints, final boolean weakMinimumSizeAllowed) {
+<span class="fc" id="L1332">        return create(listener, inputPoints, outputPoints, weakMinimumSizeAllowed, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a metric 2D transformation estimator based on 2D point
+     * correspondences and using default robust estimator method.
+     *
+     * @param qualityScores          quality scores corresponding to each pair of matched
+     *                               points.
+     * @param weakMinimumSizeAllowed true allows 2 points, false requires 3.
+     * @return an instance of metric 2D transformation estimator.
+     */
+    public static MetricTransformation2DRobustEstimator create(
+            final double[] qualityScores, final boolean weakMinimumSizeAllowed) {
+<span class="fc" id="L1346">        return create(qualityScores, weakMinimumSizeAllowed, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a metric 2D transformation estimator based on 2D point
+     * correspondences and using default robust estimator method.
+     *
+     * @param inputPoints            list of input points to be used to estimate a
+     *                               metric 2D transformation.
+     * @param outputPoints           list of output points ot be used to estimate a
+     *                               metric 2D transformation.
+     * @param qualityScores          quality scores corresponding to each pair of points.
+     * @param weakMinimumSizeAllowed true allows 2 points, false requires 3.
+     * @return an instance of metric 2D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static MetricTransformation2DRobustEstimator create(
+            final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints,
+            final double[] qualityScores, final boolean weakMinimumSizeAllowed) {
+<span class="fc" id="L1366">        return create(inputPoints, outputPoints, qualityScores, weakMinimumSizeAllowed, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a metric 2D transformation estimator based on 2D point
+     * correspondences and using default robust estimator method.
+     *
+     * @param listener               listener to be notified of events such as when estimation
+     *                               starts, ends or its progress significantly changes.
+     * @param qualityScores          quality scores corresponding to each pair of matched
+     *                               points.
+     * @param weakMinimumSizeAllowed true allows 2 points, false requires 3.
+     * @return an instance of metric 2D transformation estimator.
+     */
+    public static MetricTransformation2DRobustEstimator create(
+            final MetricTransformation2DRobustEstimatorListener listener,
+            final double[] qualityScores, final boolean weakMinimumSizeAllowed) {
+<span class="fc" id="L1383">        return create(listener, qualityScores, weakMinimumSizeAllowed, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a metric 2D transformation estimator based on 2D point
+     * correspondences and using default robust estimator method.
+     *
+     * @param listener               listener to be notified of events such as when estimation
+     *                               starts, ends or its progress significantly changes.
+     * @param inputPoints            list of input points to be used to estimate a
+     *                               metric 2D transformation.
+     * @param outputPoints           list of output points ot be used to estimate a
+     *                               metric 2D transformation.
+     * @param qualityScores          quality scores corresponding to each pair of matched
+     *                               points.
+     * @param weakMinimumSizeAllowed true allows 2 points, false requires 3.
+     * @return an instance of metric 2D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static MetricTransformation2DRobustEstimator create(
+            final MetricTransformation2DRobustEstimatorListener listener,
+            final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints,
+            final double[] qualityScores, final boolean weakMinimumSizeAllowed) {
+<span class="fc" id="L1407">        return create(listener, inputPoints, outputPoints, qualityScores, weakMinimumSizeAllowed,</span>
+                DEFAULT_ROBUST_METHOD);
+    }
+
+    /**
+     * Attempts to refine provided solution if refinement is requested.
+     * This method returns a refined solution of the same provided solution
+     * if refinement is not requested or has failed.
+     * If refinement is enabled, and it is requested to keep covariance, this
+     * method will also keep covariance of refined transformation.
+     *
+     * @param transformation transformation estimated by a robust estimator
+     *                       without refinement.
+     * @return solution after refinement (if requested) or the provided
+     * non-refined solution if not requested or refinement failed.
+     */
+    protected MetricTransformation2D attemptRefine(final MetricTransformation2D transformation) {
+<span class="fc bfc" id="L1424" title="All 2 branches covered.">        if (refineResult) {</span>
+<span class="fc" id="L1425">            final var refiner = new MetricTransformation2DRefiner(transformation, keepCovariance, getInliersData(),</span>
+<span class="fc" id="L1426">                    inputPoints, outputPoints, getRefinementStandardDeviation());</span>
+
+            try {
+<span class="fc" id="L1429">                final var result = new MetricTransformation2D();</span>
+<span class="fc" id="L1430">                final var improved = refiner.refine(result);</span>
+
+<span class="pc bpc" id="L1432" title="1 of 2 branches missed.">                if (keepCovariance) {</span>
+                    // keep covariance
+<span class="fc" id="L1434">                    covariance = refiner.getCovariance();</span>
+                }
+
+<span class="fc bfc" id="L1437" title="All 2 branches covered.">                return improved ? result : transformation;</span>
+<span class="fc" id="L1438">            } catch (final LockedException | NotReadyException | RefinerException | RuntimeException ignore) {</span>
+                // refinement failed, so we return input value
+<span class="fc" id="L1440">                return transformation;</span>
+            }
+        } else {
+<span class="fc" id="L1443">            return transformation;</span>
+        }
+    }
+
+    /**
+     * Gets standard deviation used for Levenberg-Marquardt fitting during
+     * refinement.
+     * Returned value gives an indication of how much variance each residual
+     * has.
+     * Typically, this value is related to the threshold used on each robust
+     * estimation, since residuals of found inliers are within the range of
+     * such threshold.
+     *
+     * @return standard deviation used for refinement.
+     */
+    protected abstract double getRefinementStandardDeviation();
+
+    /**
+     * Internal method to set lists of points to be used to estimate a
+     * metric 2D transformation.
+     * This method does not check whether estimator is locked or not.
+     *
+     * @param inputPoints  list of input points to be used to estimate a
+     *                     metric 2D transformation.
+     * @param outputPoints list of output points to be used to estimate a
+     *                     metric 2D transformation.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    private void internalSetPoints(final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints) {
+<span class="fc bfc" id="L1473" title="All 2 branches covered.">        if (inputPoints.size() &lt; getMinimumPoints()) {</span>
+<span class="fc" id="L1474">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc bfc" id="L1476" title="All 2 branches covered.">        if (inputPoints.size() != outputPoints.size()) {</span>
+<span class="fc" id="L1477">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L1479">        this.inputPoints = inputPoints;</span>
+<span class="fc" id="L1480">        this.outputPoints = outputPoints;</span>
+<span class="fc" id="L1481">    }</span>
+
+    /**
+     * Listener shared by all the robust estimator implementations (RANSAC, LMedS, MSAC, PROSAC and PROMedS).
+     * Implementations only need to override the thresholds and quality scores they require.
+     */
+<span class="fc" id="L1487">    class RobustListener implements PROMedSRobustEstimatorListener&lt;MetricTransformation2D&gt;,</span>
+            MSACRobustEstimatorListener&lt;MetricTransformation2D&gt; {
+
+        /**
+         * Point to be reused when computing residuals.
+         */
+<span class="fc" id="L1493">        protected final Point2D testPoint = Point2D.create(CoordinatesType.HOMOGENEOUS_COORDINATES);</span>
+
+        /**
+         * Field used by the shared listener.
+         */
+<span class="fc" id="L1498">        protected final MetricTransformation2DEstimator nonRobustEstimator =</span>
+<span class="fc" id="L1499">                new MetricTransformation2DEstimator(isWeakMinimumSizeAllowed());</span>
+
+        /**
+         * Field used by the shared listener.
+         */
+<span class="fc" id="L1504">        protected final List&lt;Point2D&gt; subsetInputPoints = new ArrayList&lt;&gt;();</span>
+
+        /**
+         * Field used by the shared listener.
+         */
+<span class="fc" id="L1509">        protected final List&lt;Point2D&gt; subsetOutputPoints = new ArrayList&lt;&gt;();</span>
+
+        @Override
+        public int getTotalSamples() {
+<span class="fc" id="L1513">            return inputPoints.size();</span>
+        }
+
+        @Override
+        public int getSubsetSize() {
+<span class="fc" id="L1518">            return nonRobustEstimator.getMinimumPoints();</span>
+        }
+
+        @Override
+        public void estimatePreliminarSolutions(
+                final int[] samplesIndices, final List&lt;MetricTransformation2D&gt; solutions) {
+<span class="fc" id="L1524">            subsetInputPoints.clear();</span>
+<span class="fc" id="L1525">            subsetOutputPoints.clear();</span>
+<span class="fc bfc" id="L1526" title="All 2 branches covered.">            for (final var samplesIndex : samplesIndices) {</span>
+<span class="fc" id="L1527">                subsetInputPoints.add(inputPoints.get(samplesIndex));</span>
+<span class="fc" id="L1528">                subsetOutputPoints.add(outputPoints.get(samplesIndex));</span>
+            }
+
+            try {
+<span class="fc" id="L1532">                nonRobustEstimator.setPoints(subsetInputPoints, subsetOutputPoints);</span>
+<span class="fc" id="L1533">                solutions.add(nonRobustEstimator.estimate());</span>
+<span class="nc" id="L1534">            } catch (final Exception e) {</span>
+                // if points are coincident, no solution is added
+<span class="fc" id="L1536">            }</span>
+<span class="fc" id="L1537">        }</span>
+
+        @Override
+        public double computeResidual(final MetricTransformation2D currentEstimation, final int i) {
+<span class="fc" id="L1541">            final var inputPoint = inputPoints.get(i);</span>
+<span class="fc" id="L1542">            final var outputPoint = outputPoints.get(i);</span>
+
+            // transform input point and store result in testPoint
+<span class="fc" id="L1545">            currentEstimation.transform(inputPoint, testPoint);</span>
+
+<span class="fc" id="L1547">            return outputPoint.distanceTo(testPoint);</span>
+        }
+
+        @Override
+        public boolean isReady() {
+<span class="fc" id="L1552">            return MetricTransformation2DRobustEstimator.this.isReady();</span>
+        }
+
+        @Override
+        public void onEstimateStart(final RobustEstimator&lt;MetricTransformation2D&gt; estimator) {
+<span class="fc bfc" id="L1557" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L1558">                listener.onEstimateStart(MetricTransformation2DRobustEstimator.this);</span>
+            }
+<span class="fc" id="L1560">        }</span>
+
+        @Override
+        public void onEstimateEnd(final RobustEstimator&lt;MetricTransformation2D&gt; estimator) {
+<span class="fc bfc" id="L1564" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L1565">                listener.onEstimateEnd(MetricTransformation2DRobustEstimator.this);</span>
+            }
+<span class="fc" id="L1567">        }</span>
+
+        @Override
+        public void onEstimateNextIteration(
+                final RobustEstimator&lt;MetricTransformation2D&gt; estimator, final int iteration) {
+<span class="fc bfc" id="L1572" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L1573">                listener.onEstimateNextIteration(</span>
+                        MetricTransformation2DRobustEstimator.this, iteration);
+            }
+<span class="fc" id="L1576">        }</span>
+
+        @Override
+        public void onEstimateProgressChange(
+                final RobustEstimator&lt;MetricTransformation2D&gt; estimator, final float progress) {
+<span class="fc bfc" id="L1581" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L1582">                listener.onEstimateProgressChange(</span>
+                        MetricTransformation2DRobustEstimator.this, progress);
+            }
+<span class="fc" id="L1585">        }</span>
+
+        @Override
+        public double getThreshold() {
+<span class="nc" id="L1589">            return 0.0;</span>
+        }
+
+        @Override
+        public double[] getQualityScores() {
+<span class="nc" id="L1594">            return null;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

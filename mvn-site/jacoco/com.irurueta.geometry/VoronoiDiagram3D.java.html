@@ -1,0 +1,985 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>VoronoiDiagram3D.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry</a> &gt; <span class="el_source">VoronoiDiagram3D.java</span></div><h1>VoronoiDiagram3D.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry;
+
+import com.irurueta.algebra.AlgebraException;
+import com.irurueta.algebra.Matrix;
+import com.irurueta.algebra.Utils;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.TreeSet;
+
+/**
+ * Voronoi diagram of a set of 3D points (sites).
+ * &lt;p&gt;
+ * The Voronoi diagram partitions the space into cells, one for each site, made of the points that are closer to
+ * that site than to any other one. It is the dual of the Delaunay tetrahedralization of the sites: Voronoi
+ * vertices are the circumcentres of the Delaunay tetrahedra, Voronoi faces ({@link VoronoiFace3D}) are dual to
+ * Delaunay edges and Voronoi cells ({@link VoronoiCell3D}) are dual to the sites.
+ * &lt;/p&gt;
+ * &lt;p&gt;
+ * Numerical Recipes 3rd edition does not cover Voronoi diagrams in 3D (it only describes the 2D case in section
+ * 21.7.2), so this class generalizes the design of {@link VoronoiDiagram2D} with the following choices:
+ * &lt;/p&gt;
+ * &lt;ul&gt;
+ *     &lt;li&gt;The diagram is built from the tetrahedralization of {@link DelaunayTetrahedralizer3D}, which covers the
+ *     whole convex hull of the sites.&lt;/li&gt;
+ *     &lt;li&gt;Each face is stored &lt;b&gt;once&lt;/b&gt;, referencing its left and right sites, and it is shared by the two cells
+ *     it separates. The vertices of the face are the circumcentres of the tetrahedra around the dual Delaunay edge,
+ *     ordered cyclically by walking through the adjacency of those tetrahedra.&lt;/li&gt;
+ *     &lt;li&gt;Faces dual to Delaunay edges on the convex hull are unbounded: they are described by explicit rays
+ *     (directions of the outward normals of the dual hull triangles) instead of being closed at an arbitrary &quot;big
+ *     scale&quot; distance.&lt;/li&gt;
+ *     &lt;li&gt;Voronoi vertices closer than a tolerance relative to the size of the sites (cospherical sites, such as
+ *     the corners of a cube, share the circumsphere of several tetrahedra) are merged, and faces of zero area are
+ *     dropped.&lt;/li&gt;
+ *     &lt;li&gt;Circumcentres are obtained by solving a 3x3 linear system relative to one of the vertices of each
+ *     tetrahedron with {@link com.irurueta.algebra.Utils}.&lt;/li&gt;
+ * &lt;/ul&gt;
+ * &lt;p&gt;
+ * When all the (distinct) sites are coplanar (which includes colinear sites and having only 2 or 3 distinct
+ * sites), the diagram is computed by building the {@link VoronoiDiagram2D} of the sites expressed in the plane
+ * that contains them and extruding it along the normal of that plane (see {@link #isPlanar()}). Cells are then
+ * infinite prisms, faces are unbounded and vertices are the 2D vertices lifted to the plane, which represent the
+ * axes of the prisms. The plane is built from the first distinct site (origin), the site farthest from it (which
+ * defines the first axis) and the site farthest from the line that joins both of them (which defines the second
+ * axis). The volume and surface of unbounded cells are not available (they are infinite), but cells can
+ * still be clipped with a box.
+ * &lt;/p&gt;
+ * &lt;p&gt;
+ * Instances of this class are not thread-safe: they are meant to be built and queried from a single thread for
+ * performance reasons.
+ * &lt;/p&gt;
+ * &lt;p&gt;
+ * See &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/voronoi-diagrams.html&quot;&gt;
+ * the Voronoi diagrams documentation&lt;/a&gt; for further details.
+ * &lt;/p&gt;
+ * &lt;p&gt;
+ * Bibliography:
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-de-berg&quot;&gt;bib-de-berg&lt;/a&gt;,
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-bowyer&quot;&gt;bib-bowyer&lt;/a&gt;,
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-watson&quot;&gt;bib-watson&lt;/a&gt;,
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-shewchuk&quot;&gt;bib-shewchuk&lt;/a&gt;.
+ * &lt;/p&gt;
+ */
+public final class VoronoiDiagram3D {
+
+    /**
+     * Minimum number of distinct sites needed to build a Voronoi diagram.
+     */
+    public static final int MIN_SITES = 2;
+
+    /**
+     * Relative tolerance (to the size of the bounding box of the sites) below which Voronoi vertices are merged.
+     * It is looser than the {@code DelaunayTetrahedralizer3D.RELATIVE_TOLERANCE} (1e-12) used for degeneracy tests on purpose:
+     * circumcentres of co-spherical sites, such as those of regular grids, are computed from different tetrahedra and differ by round-off error that grows with the circumradius, so a 1e-12 tolerance
+     * would leave duplicated vertices and zero-length edges or zero-area faces.
+     */
+    private static final double MERGE_TOLERANCE = 1e-9;
+
+    /**
+     * Relative tolerance (to the size of the bounding box of the sites) below which a site is considered to be
+     * on a line when looking for the plane of coplanar sites.
+     */
+    private static final double COLINEAR_TOLERANCE = 1e-9;
+
+    /**
+     * Number of vertices of a tetrahedron.
+     */
+    private static final int TETRA_VERTICES = 4;
+
+    /**
+     * Number of coordinates of a point.
+     */
+    private static final int COORDS = 3;
+
+    /**
+     * Message of the exception raised when sites are not valid.
+     */
+    private static final String SITE_NOT_VALID = &quot;sites must be finite points not located at infinity&quot;;
+
+    /**
+     * Message of the exception raised when the tetrahedralization around an edge is not consistent.
+     */
+    private static final String INCONSISTENT = &quot;inconsistent tetrahedralization around an edge&quot;;
+
+    /**
+     * Copies of the provided sites.
+     */
+    private final List&lt;Point3D&gt; sites;
+
+    /**
+     * Index of the first occurrence of each site, being the site itself if it is not a duplicate.
+     */
+    private final int[] firstOccurrence;
+
+    /**
+     * Indices of the distinct sites, in ascending order.
+     */
+    private final List&lt;Integer&gt; distinctSites;
+
+    /**
+     * Voronoi vertices.
+     */
+    private final List&lt;Point3D&gt; vertices;
+
+    /**
+     * Voronoi faces.
+     */
+    private final List&lt;VoronoiFace3D&gt; faces;
+
+    /**
+     * Cells, one for each provided site (duplicated sites share the cell of their first occurrence).
+     */
+    private final List&lt;VoronoiCell3D&gt; cells;
+
+    /**
+     * Delaunay tetrahedra dual to the Voronoi vertices. Empty when sites are coplanar.
+     */
+    private final List&lt;int[]&gt; tetrahedra;
+
+    /**
+     * Indicates whether all sites are coplanar.
+     */
+    private final boolean planar;
+
+    /**
+     * K-D tree used to find nearest sites, or null when there are less than {@link KDTree#MIN_PTS} distinct sites.
+     */
+    private final KDTree3D tree;
+
+    /**
+     * Builds the Voronoi diagram of a set of sites.
+     *
+     * @param sites sites of the diagram. Duplicated sites are allowed.
+     * @throws VoronoiException         if there are less than {@link #MIN_SITES} distinct sites, any site is a
+     *                                  point at infinity or has non-finite coordinates, or the sites cannot be
+     *                                  tetrahedralized.
+     * @throws IllegalArgumentException if the list of sites, or any site, is null.
+     */
+<span class="fc" id="L178">    public VoronoiDiagram3D(final List&lt;Point3D&gt; sites) throws VoronoiException {</span>
+<span class="fc bfc" id="L179" title="All 2 branches covered.">        if (sites == null) {</span>
+<span class="fc" id="L180">            throw new IllegalArgumentException(&quot;sites must not be null&quot;);</span>
+        }
+<span class="fc" id="L182">        final var n = sites.size();</span>
+<span class="fc" id="L183">        final var coordinates = new double[COORDS][n];</span>
+<span class="fc" id="L184">        this.sites = new ArrayList&lt;&gt;(n);</span>
+<span class="fc bfc" id="L185" title="All 2 branches covered.">        for (var i = 0; i &lt; n; i++) {</span>
+<span class="fc" id="L186">            final var site = sites.get(i);</span>
+<span class="fc bfc" id="L187" title="All 2 branches covered.">            if (site == null) {</span>
+<span class="fc" id="L188">                throw new IllegalArgumentException(&quot;sites must not contain null elements&quot;);</span>
+            }
+<span class="fc bfc" id="L190" title="All 2 branches covered.">            if (site.isAtInfinity()) {</span>
+<span class="fc" id="L191">                throw new VoronoiException(SITE_NOT_VALID);</span>
+            }
+<span class="fc" id="L193">            coordinates[0][i] = site.getInhomX();</span>
+<span class="fc" id="L194">            coordinates[1][i] = site.getInhomY();</span>
+<span class="fc" id="L195">            coordinates[2][i] = site.getInhomZ();</span>
+<span class="pc bpc" id="L196" title="2 of 4 branches missed.">            if (!Double.isFinite(coordinates[0][i]) || !Double.isFinite(coordinates[1][i])</span>
+<span class="pc bpc" id="L197" title="1 of 2 branches missed.">                    || !Double.isFinite(coordinates[2][i])) {</span>
+<span class="nc" id="L198">                throw new VoronoiException(SITE_NOT_VALID);</span>
+            }
+<span class="fc" id="L200">            this.sites.add(new InhomogeneousPoint3D(coordinates[0][i], coordinates[1][i], coordinates[2][i]));</span>
+        }
+
+<span class="fc" id="L203">        firstOccurrence = new int[n];</span>
+<span class="fc" id="L204">        final var distinct = new ArrayList&lt;Integer&gt;(n);</span>
+<span class="fc" id="L205">        final var seen = new HashMap&lt;Coordinates, Integer&gt;();</span>
+<span class="fc bfc" id="L206" title="All 2 branches covered.">        for (var i = 0; i &lt; n; i++) {</span>
+<span class="fc" id="L207">            final var first = seen.putIfAbsent(</span>
+<span class="fc" id="L208">                    new Coordinates(coordinates[0][i] + 0.0, coordinates[1][i] + 0.0, coordinates[2][i] + 0.0), i);</span>
+<span class="fc bfc" id="L209" title="All 2 branches covered.">            firstOccurrence[i] = first == null ? i : first;</span>
+<span class="fc bfc" id="L210" title="All 2 branches covered.">            if (first == null) {</span>
+<span class="fc" id="L211">                distinct.add(i);</span>
+            }
+        }
+<span class="fc bfc" id="L214" title="All 2 branches covered.">        if (distinct.size() &lt; MIN_SITES) {</span>
+<span class="fc" id="L215">            throw new VoronoiException(&quot;at least &quot; + MIN_SITES + &quot; distinct sites are required&quot;);</span>
+        }
+<span class="fc" id="L217">        distinctSites = List.copyOf(distinct);</span>
+
+<span class="fc" id="L219">        final var extent = extent(coordinates, distinct);</span>
+<span class="fc" id="L220">        DelaunayTetrahedralizer3D.Tetrahedralization tetrahedralization = null;</span>
+<span class="fc bfc" id="L221" title="All 2 branches covered.">        if (distinct.size() &gt;= TETRA_VERTICES) {</span>
+            try {
+<span class="fc" id="L223">                tetrahedralization = new DelaunayTetrahedralizer3D().tetrahedralize(this.sites);</span>
+<span class="fc" id="L224">            } catch (final CoplanarPointsException e) {</span>
+                // coplanar sites are handled with the 2D diagram
+<span class="fc" id="L226">                tetrahedralization = null;</span>
+<span class="nc" id="L227">            } catch (final TriangulatorException e) {</span>
+<span class="nc" id="L228">                throw new VoronoiException(&quot;sites cannot be tetrahedralized&quot;, e);</span>
+<span class="fc" id="L229">            }</span>
+        }
+
+        final Parts parts;
+<span class="fc bfc" id="L233" title="All 2 branches covered.">        if (tetrahedralization == null) {</span>
+<span class="fc" id="L234">            planar = true;</span>
+<span class="fc" id="L235">            tetrahedra = List.of();</span>
+<span class="fc" id="L236">            parts = buildPlanar(coordinates, distinct, this.sites);</span>
+        } else {
+<span class="fc" id="L238">            planar = false;</span>
+<span class="fc" id="L239">            tetrahedra = tetrahedralization.tetrahedra();</span>
+<span class="fc" id="L240">            parts = buildGeneral(coordinates, tetrahedralization, distinct, this.sites,</span>
+                    MERGE_TOLERANCE * extent);
+        }
+<span class="fc" id="L243">        vertices = parts.vertices();</span>
+<span class="fc" id="L244">        faces = List.copyOf(parts.faces());</span>
+
+<span class="fc" id="L246">        final var cellList = new ArrayList&lt;VoronoiCell3D&gt;(n);</span>
+<span class="fc bfc" id="L247" title="All 2 branches covered.">        for (var i = 0; i &lt; n; i++) {</span>
+<span class="fc" id="L248">            cellList.add(parts.cells().get(firstOccurrence[i]));</span>
+        }
+<span class="fc" id="L250">        cells = List.copyOf(cellList);</span>
+
+<span class="fc bfc" id="L252" title="All 2 branches covered.">        if (distinct.size() &gt;= KDTree.MIN_PTS) {</span>
+<span class="fc" id="L253">            final var distinctPoints = new ArrayList&lt;Point3D&gt;(distinct.size());</span>
+<span class="fc bfc" id="L254" title="All 2 branches covered.">            for (final var index : distinct) {</span>
+<span class="fc" id="L255">                distinctPoints.add(this.sites.get(index));</span>
+<span class="fc" id="L256">            }</span>
+<span class="fc" id="L257">            tree = new KDTree3D(distinctPoints);</span>
+<span class="fc" id="L258">        } else {</span>
+<span class="fc" id="L259">            tree = null;</span>
+        }
+<span class="fc" id="L261">    }</span>
+
+    /**
+     * Gets the sites used to build this diagram.
+     *
+     * @return copies of the sites, in the order they were provided.
+     */
+    public List&lt;Point3D&gt; getSites() {
+<span class="fc" id="L269">        return copyPoints(sites);</span>
+    }
+
+    /**
+     * Gets the number of sites, including duplicates.
+     *
+     * @return number of sites.
+     */
+    public int getNumSites() {
+<span class="fc" id="L278">        return sites.size();</span>
+    }
+
+    /**
+     * Gets the number of distinct sites.
+     *
+     * @return number of distinct sites.
+     */
+    public int getNumDistinctSites() {
+<span class="fc" id="L287">        return distinctSites.size();</span>
+    }
+
+    /**
+     * Gets the Voronoi vertices (circumcentres of the Delaunay tetrahedra, after merging coincident ones).
+     *
+     * @return copies of the vertices. For planar diagrams these are the vertices of the 2D diagram lifted to the
+     * plane of the sites.
+     */
+    public List&lt;Point3D&gt; getVertices() {
+<span class="fc" id="L297">        return copyPoints(vertices);</span>
+    }
+
+    /**
+     * Gets the Voronoi faces. Faces are sorted by their (left, right) pair of sites for non-planar diagrams.
+     *
+     * @return faces of the diagram.
+     */
+    public List&lt;VoronoiFace3D&gt; getFaces() {
+<span class="fc" id="L306">        return faces;</span>
+    }
+
+    /**
+     * Gets the cells of all the sites.
+     *
+     * @return one cell for each provided site. Duplicated sites share the cell of their first occurrence.
+     */
+    public List&lt;VoronoiCell3D&gt; getCells() {
+<span class="fc" id="L315">        return cells;</span>
+    }
+
+    /**
+     * Gets the cell of a site.
+     *
+     * @param siteIndex index of the site.
+     * @return cell of the site.
+     * @throws IndexOutOfBoundsException if the index is out of range.
+     */
+    public VoronoiCell3D getCell(final int siteIndex) {
+<span class="fc" id="L326">        return cells.get(siteIndex);</span>
+    }
+
+    /**
+     * Gets the Delaunay tetrahedra dual to the Voronoi vertices.
+     *
+     * @return copies of the positively oriented tetrahedra, each one containing four indices of the sites (first
+     * occurrence of duplicates), or an empty list if sites are coplanar.
+     */
+    public List&lt;int[]&gt; getDelaunayTetrahedra() {
+<span class="fc" id="L336">        final var result = new ArrayList&lt;int[]&gt;(tetrahedra.size());</span>
+<span class="fc bfc" id="L337" title="All 2 branches covered.">        for (final var tetrahedron : tetrahedra) {</span>
+<span class="fc" id="L338">            result.add(tetrahedron.clone());</span>
+<span class="fc" id="L339">        }</span>
+<span class="fc" id="L340">        return result;</span>
+    }
+
+    /**
+     * Indicates whether all the distinct sites are coplanar (or colinear, or there are less than 4 of them), so
+     * that the diagram is an extrusion of a 2D diagram and all cells are infinite prisms.
+     *
+     * @return true if the diagram is planar.
+     */
+    public boolean isPlanar() {
+<span class="fc" id="L350">        return planar;</span>
+    }
+
+    /**
+     * Finds the site that is closest to a point, which is the site whose cell contains the point.
+     *
+     * @param point point to be checked.
+     * @return index of the closest site. If the closest site is duplicated, the index of its first occurrence.
+     * @throws IllegalArgumentException if the point is null or is located at infinity.
+     */
+    public int findNearestSiteIndex(final Point3D point) {
+<span class="fc bfc" id="L361" title="All 4 branches covered.">        if (point == null || point.isAtInfinity()) {</span>
+<span class="fc" id="L362">            throw new IllegalArgumentException(&quot;point must not be null nor located at infinity&quot;);</span>
+        }
+<span class="fc bfc" id="L364" title="All 2 branches covered.">        if (tree != null) {</span>
+<span class="fc" id="L365">            return distinctSites.get(tree.nearestIndex(point));</span>
+        }
+<span class="fc" id="L367">        var best = distinctSites.getFirst();</span>
+<span class="fc" id="L368">        var bestDistance = Double.POSITIVE_INFINITY;</span>
+<span class="fc bfc" id="L369" title="All 2 branches covered.">        for (final var index : distinctSites) {</span>
+<span class="fc" id="L370">            final var distance = sites.get(index).distanceTo(point);</span>
+<span class="fc bfc" id="L371" title="All 2 branches covered.">            if (distance &lt; bestDistance) {</span>
+<span class="fc" id="L372">                bestDistance = distance;</span>
+<span class="fc" id="L373">                best = index;</span>
+            }
+<span class="fc" id="L375">        }</span>
+<span class="fc" id="L376">        return best;</span>
+    }
+
+    /**
+     * Clips all the cells with a box.
+     *
+     * @param box box to clip the cells with.
+     * @return list containing, for each site, the faces of the convex polyhedron of the part of its cell inside
+     * the box (see {@link VoronoiCell3D#clip(Box3D)}), or null when the cell does not intersect the box (or the
+     * intersection has zero volume). Duplicated sites share the list instance of their first occurrence.
+     * @throws IllegalArgumentException if the box is null.
+     */
+    public List&lt;List&lt;Polygon3D&gt;&gt; getClippedCells(final Box3D box) {
+<span class="fc bfc" id="L389" title="All 2 branches covered.">        if (box == null) {</span>
+<span class="fc" id="L390">            throw new IllegalArgumentException(&quot;box must not be null&quot;);</span>
+        }
+<span class="fc" id="L392">        final var n = sites.size();</span>
+<span class="fc" id="L393">        final var result = new ArrayList&lt;List&lt;Polygon3D&gt;&gt;(n);</span>
+<span class="fc bfc" id="L394" title="All 2 branches covered.">        for (var i = 0; i &lt; n; i++) {</span>
+<span class="fc bfc" id="L395" title="All 2 branches covered.">            if (firstOccurrence[i] == i) {</span>
+<span class="fc" id="L396">                result.add(cells.get(i).clip(box));</span>
+            } else {
+<span class="fc" id="L398">                result.add(result.get(firstOccurrence[i]));</span>
+            }
+        }
+<span class="fc" id="L401">        return result;</span>
+    }
+
+    /**
+     * Computes the largest size of the bounding box of the distinct sites.
+     *
+     * @param coordinates coordinates of the sites.
+     * @param distinct    indices of the distinct sites.
+     * @return largest size of the bounding box (at least the smallest positive double).
+     */
+    private static double extent(final double[][] coordinates, final List&lt;Integer&gt; distinct) {
+<span class="fc" id="L412">        var result = 0.0;</span>
+<span class="fc bfc" id="L413" title="All 2 branches covered.">        for (var k = 0; k &lt; COORDS; k++) {</span>
+<span class="fc" id="L414">            var min = Double.POSITIVE_INFINITY;</span>
+<span class="fc" id="L415">            var max = Double.NEGATIVE_INFINITY;</span>
+<span class="fc bfc" id="L416" title="All 2 branches covered.">            for (final var index : distinct) {</span>
+<span class="fc" id="L417">                min = Math.min(min, coordinates[k][index]);</span>
+<span class="fc" id="L418">                max = Math.max(max, coordinates[k][index]);</span>
+<span class="fc" id="L419">            }</span>
+<span class="fc" id="L420">            result = Math.max(result, max - min);</span>
+        }
+<span class="fc" id="L422">        return Math.max(result, Double.MIN_NORMAL);</span>
+    }
+
+    /**
+     * Builds the diagram of coplanar sites by extruding the 2D diagram of the sites expressed in their plane.
+     *
+     * @param coordinates coordinates of the sites.
+     * @param distinct    indices of the distinct sites.
+     * @param sites       copies of the sites.
+     * @return vertices, faces and cells (indexed by site, null for duplicates).
+     * @throws VoronoiException if the 2D diagram cannot be built.
+     */
+    private static Parts buildPlanar(final double[][] coordinates, final List&lt;Integer&gt; distinct,
+                                     final List&lt;Point3D&gt; sites) throws VoronoiException {
+<span class="fc" id="L436">        final var basis = planeBasis(coordinates, distinct);</span>
+<span class="fc" id="L437">        final var origin = basis[0];</span>
+<span class="fc" id="L438">        final var e1 = basis[1];</span>
+<span class="fc" id="L439">        final var e2 = basis[2];</span>
+<span class="fc" id="L440">        final var normal = basis[3];</span>
+
+<span class="fc" id="L442">        final var n = sites.size();</span>
+<span class="fc" id="L443">        final var projected = new ArrayList&lt;Point2D&gt;(n);</span>
+<span class="fc bfc" id="L444" title="All 2 branches covered.">        for (var i = 0; i &lt; n; i++) {</span>
+<span class="fc" id="L445">            final var q = new double[]{coordinates[0][i] - origin[0], coordinates[1][i] - origin[1],</span>
+                    coordinates[2][i] - origin[2]};
+<span class="fc" id="L447">            projected.add(new InhomogeneousPoint2D(dot(q, e1), dot(q, e2)));</span>
+        }
+<span class="fc" id="L449">        final var diagram = new VoronoiDiagram2D(projected);</span>
+
+<span class="fc" id="L451">        final var vertices = new ArrayList&lt;Point3D&gt;();</span>
+<span class="fc bfc" id="L452" title="All 2 branches covered.">        for (final var vertex : diagram.getVertices()) {</span>
+<span class="fc" id="L453">            vertices.add(lift(vertex, origin, e1, e2));</span>
+<span class="fc" id="L454">        }</span>
+
+<span class="fc" id="L456">        final var faces = new ArrayList&lt;VoronoiFace3D&gt;();</span>
+<span class="fc bfc" id="L457" title="All 2 branches covered.">        for (final var edge : diagram.getEdges()) {</span>
+<span class="fc" id="L458">            final var vertexIndices = new ArrayList&lt;Integer&gt;(2);</span>
+<span class="fc" id="L459">            final var faceVertices = new ArrayList&lt;Point3D&gt;(2);</span>
+<span class="fc" id="L460">            double[] startRay = null;</span>
+<span class="fc" id="L461">            double[] endRay = null;</span>
+<span class="fc" id="L462">            final var direction = new double[]{edge.getDirectionX() * e1[0] + edge.getDirectionY() * e2[0],</span>
+<span class="fc" id="L463">                    edge.getDirectionX() * e1[1] + edge.getDirectionY() * e2[1],</span>
+<span class="fc" id="L464">                    edge.getDirectionX() * e1[2] + edge.getDirectionY() * e2[2]};</span>
+<span class="fc bfc" id="L465" title="All 2 branches covered.">            if (edge.getStartVertexIndex() == VoronoiEdge2D.NO_VERTEX) {</span>
+<span class="fc" id="L466">                startRay = new double[]{-direction[0], -direction[1], -direction[2]};</span>
+            } else {
+<span class="fc" id="L468">                vertexIndices.add(edge.getStartVertexIndex());</span>
+<span class="fc" id="L469">                faceVertices.add(vertices.get(edge.getStartVertexIndex()));</span>
+            }
+<span class="fc bfc" id="L471" title="All 2 branches covered.">            if (edge.getEndVertexIndex() == VoronoiEdge2D.NO_VERTEX) {</span>
+<span class="fc" id="L472">                endRay = direction;</span>
+            } else {
+<span class="fc" id="L474">                vertexIndices.add(edge.getEndVertexIndex());</span>
+<span class="fc" id="L475">                faceVertices.add(vertices.get(edge.getEndVertexIndex()));</span>
+            }
+<span class="fc" id="L477">            faces.add(new VoronoiFace3D(edge.getLeftSite(), edge.getRightSite(), sites.get(edge.getLeftSite()),</span>
+<span class="fc" id="L478">                    sites.get(edge.getRightSite()), vertexIndices, faceVertices, startRay, endRay, normal));</span>
+<span class="fc" id="L479">        }</span>
+
+<span class="fc" id="L481">        final var cells = new ArrayList&lt;VoronoiCell3D&gt;(Collections.nCopies(n, null));</span>
+<span class="fc bfc" id="L482" title="All 2 branches covered.">        for (final var site : distinct) {</span>
+<span class="fc" id="L483">            final var cell2D = diagram.getCell(site);</span>
+<span class="fc" id="L484">            final var cellFaces = new ArrayList&lt;VoronoiFace3D&gt;();</span>
+<span class="fc bfc" id="L485" title="All 2 branches covered.">            for (final var edgeIndex : cell2D.getEdgeIndices()) {</span>
+<span class="fc" id="L486">                cellFaces.add(faces.get(edgeIndex));</span>
+<span class="fc" id="L487">            }</span>
+<span class="fc" id="L488">            final var neighbors = cell2D.getNeighbors();</span>
+<span class="fc" id="L489">            final var neighborSites = new ArrayList&lt;Point3D&gt;(neighbors.size());</span>
+<span class="fc bfc" id="L490" title="All 2 branches covered.">            for (final var neighbor : neighbors) {</span>
+<span class="fc" id="L491">                neighborSites.add(sites.get(neighbor));</span>
+<span class="fc" id="L492">            }</span>
+<span class="fc" id="L493">            final var cellVertices = new ArrayList&lt;Point3D&gt;();</span>
+<span class="fc bfc" id="L494" title="All 2 branches covered.">            for (final var vertexIndex : cell2D.getVertexIndices()) {</span>
+<span class="fc" id="L495">                cellVertices.add(vertices.get(vertexIndex));</span>
+<span class="fc" id="L496">            }</span>
+<span class="fc" id="L497">            cells.set(site, new VoronoiCell3D(site, sites.get(site), false, cell2D.getVertexIndices(),</span>
+<span class="fc" id="L498">                    cellVertices, cell2D.getEdgeIndices(), cellFaces, neighbors, neighborSites));</span>
+<span class="fc" id="L499">        }</span>
+<span class="fc" id="L500">        return new Parts(vertices, faces, cells);</span>
+    }
+
+    /**
+     * Computes an orthonormal basis of the plane containing coplanar sites. The first site is the origin, the first
+     * axis goes towards the farthest site and the second axis is perpendicular to it in the plane of the site that
+     * is farthest from that line. If sites are colinear any plane containing the line is valid.
+     *
+     * @param coordinates coordinates of the sites.
+     * @param distinct    indices of the distinct sites.
+     * @return origin, first axis, second axis and normal of the plane.
+     */
+    private static double[][] planeBasis(final double[][] coordinates, final List&lt;Integer&gt; distinct) {
+<span class="fc" id="L513">        final var first = distinct.getFirst();</span>
+<span class="fc" id="L514">        final var origin = new double[]{coordinates[0][first], coordinates[1][first], coordinates[2][first]};</span>
+
+<span class="fc" id="L516">        var far = new double[COORDS];</span>
+<span class="fc" id="L517">        var farDistance = -1.0;</span>
+<span class="fc bfc" id="L518" title="All 2 branches covered.">        for (final var index : distinct) {</span>
+<span class="fc" id="L519">            final var q = new double[]{coordinates[0][index] - origin[0], coordinates[1][index] - origin[1],</span>
+<span class="fc" id="L520">                    coordinates[2][index] - origin[2]};</span>
+<span class="fc" id="L521">            final var distance = Math.sqrt(dot(q, q));</span>
+<span class="fc bfc" id="L522" title="All 2 branches covered.">            if (distance &gt; farDistance) {</span>
+<span class="fc" id="L523">                farDistance = distance;</span>
+<span class="fc" id="L524">                far = q;</span>
+            }
+<span class="fc" id="L526">        }</span>
+<span class="fc" id="L527">        final var e1 = new double[]{far[0] / farDistance, far[1] / farDistance, far[2] / farDistance};</span>
+
+        // site farthest from the line
+<span class="fc" id="L530">        var offLine = new double[COORDS];</span>
+<span class="fc" id="L531">        var offDistance = 0.0;</span>
+<span class="fc bfc" id="L532" title="All 2 branches covered.">        for (final var index : distinct) {</span>
+<span class="fc" id="L533">            final var q = new double[]{coordinates[0][index] - origin[0], coordinates[1][index] - origin[1],</span>
+<span class="fc" id="L534">                    coordinates[2][index] - origin[2]};</span>
+<span class="fc" id="L535">            final var along = dot(q, e1);</span>
+<span class="fc" id="L536">            final var perpendicular = new double[]{q[0] - along * e1[0], q[1] - along * e1[1],</span>
+                    q[2] - along * e1[2]};
+<span class="fc" id="L538">            final var distance = Math.sqrt(dot(perpendicular, perpendicular));</span>
+<span class="fc bfc" id="L539" title="All 2 branches covered.">            if (distance &gt; offDistance) {</span>
+<span class="fc" id="L540">                offDistance = distance;</span>
+<span class="fc" id="L541">                offLine = perpendicular;</span>
+            }
+<span class="fc" id="L543">        }</span>
+
+        final double[] e2;
+<span class="fc bfc" id="L546" title="All 2 branches covered.">        if (offDistance &gt; COLINEAR_TOLERANCE * farDistance) {</span>
+<span class="fc" id="L547">            e2 = new double[]{offLine[0] / offDistance, offLine[1] / offDistance, offLine[2] / offDistance};</span>
+        } else {
+            // colinear sites: any direction perpendicular to the line
+            final double[] axis;
+<span class="pc bpc" id="L551" title="1 of 4 branches missed.">            if (Math.abs(e1[0]) &lt;= Math.abs(e1[1]) &amp;&amp; Math.abs(e1[0]) &lt;= Math.abs(e1[2])) {</span>
+<span class="fc" id="L552">                axis = new double[]{1.0, 0.0, 0.0};</span>
+<span class="pc bpc" id="L553" title="1 of 2 branches missed.">            } else if (Math.abs(e1[1]) &lt;= Math.abs(e1[2])) {</span>
+<span class="fc" id="L554">                axis = new double[]{0.0, 1.0, 0.0};</span>
+            } else {
+<span class="nc" id="L556">                axis = new double[]{0.0, 0.0, 1.0};</span>
+            }
+<span class="fc" id="L558">            final var along = dot(axis, e1);</span>
+<span class="fc" id="L559">            final var perpendicular = new double[]{axis[0] - along * e1[0], axis[1] - along * e1[1],</span>
+                    axis[2] - along * e1[2]};
+<span class="fc" id="L561">            final var norm = Math.sqrt(dot(perpendicular, perpendicular));</span>
+<span class="fc" id="L562">            e2 = new double[]{perpendicular[0] / norm, perpendicular[1] / norm, perpendicular[2] / norm};</span>
+        }
+<span class="fc" id="L564">        final var normal = cross(e1, e2);</span>
+<span class="fc" id="L565">        return new double[][]{origin, e1, e2, normal};</span>
+    }
+
+    /**
+     * Lifts a point of the plane coordinate system to 3D.
+     *
+     * @param point  2D point.
+     * @param origin origin of the plane.
+     * @param e1     first axis of the plane.
+     * @param e2     second axis of the plane.
+     * @return 3D point.
+     */
+    private static Point3D lift(final Point2D point, final double[] origin, final double[] e1, final double[] e2) {
+<span class="fc" id="L578">        final var u = point.getInhomX();</span>
+<span class="fc" id="L579">        final var v = point.getInhomY();</span>
+<span class="fc" id="L580">        return new InhomogeneousPoint3D(origin[0] + u * e1[0] + v * e2[0], origin[1] + u * e1[1] + v * e2[1],</span>
+                origin[2] + u * e1[2] + v * e2[2]);
+    }
+
+    /**
+     * Builds the diagram of non-coplanar sites from their Delaunay tetrahedralization.
+     *
+     * @param coordinates        coordinates of the sites.
+     * @param tetrahedralization Delaunay tetrahedralization.
+     * @param distinct          indices of the distinct sites.
+     * @param sites             copies of the sites.
+     * @param tolerance         distance below which Voronoi vertices are merged.
+     * @return vertices, faces and cells (indexed by site, null for duplicates).
+     * @throws VoronoiException if the tetrahedralization is not consistent.
+     */
+    private static Parts buildGeneral(final double[][] coordinates,
+                                      final DelaunayTetrahedralizer3D.Tetrahedralization tetrahedralization,
+                                      final List&lt;Integer&gt; distinct, final List&lt;Point3D&gt; sites,
+                                      final double tolerance) throws VoronoiException {
+<span class="fc" id="L599">        final var tetra = tetrahedralization.tetrahedra();</span>
+<span class="fc" id="L600">        final var neighbours = tetrahedralization.neighbours();</span>
+<span class="fc" id="L601">        final var numTetra = tetra.size();</span>
+<span class="fc" id="L602">        final var n = sites.size();</span>
+
+        // Voronoi vertices: circumcentres of the tetrahedra, merging the coincident ones
+<span class="fc" id="L605">        final var vertexOf = new int[numTetra];</span>
+<span class="fc" id="L606">        final var vertices = new ArrayList&lt;Point3D&gt;();</span>
+<span class="fc" id="L607">        final var lookup = new HashMap&lt;Cell, List&lt;Integer&gt;&gt;();</span>
+<span class="fc bfc" id="L608" title="All 2 branches covered.">        for (var t = 0; t &lt; numTetra; t++) {</span>
+<span class="fc" id="L609">            final var centre = circumcentre(coordinates, tetra.get(t));</span>
+<span class="fc" id="L610">            vertexOf[t] = findOrAddVertex(centre, vertices, lookup, tolerance);</span>
+        }
+
+        // Delaunay edges, each one with one of its tetrahedra
+<span class="fc" id="L614">        final var edgeTetra = new TreeMap&lt;Long, Integer&gt;();</span>
+<span class="fc bfc" id="L615" title="All 2 branches covered.">        for (var t = 0; t &lt; numTetra; t++) {</span>
+<span class="fc" id="L616">            final var tetrahedron = tetra.get(t);</span>
+<span class="fc bfc" id="L617" title="All 2 branches covered.">            for (var i = 0; i &lt; TETRA_VERTICES; i++) {</span>
+<span class="fc bfc" id="L618" title="All 2 branches covered.">                for (var j = i + 1; j &lt; TETRA_VERTICES; j++) {</span>
+<span class="fc" id="L619">                    final var a = Math.min(tetrahedron[i], tetrahedron[j]);</span>
+<span class="fc" id="L620">                    final var b = Math.max(tetrahedron[i], tetrahedron[j]);</span>
+<span class="fc" id="L621">                    edgeTetra.putIfAbsent((long) a * n + b, t);</span>
+                }
+            }
+        }
+
+        // faces dual to the edges
+<span class="fc" id="L627">        final var faces = new ArrayList&lt;VoronoiFace3D&gt;();</span>
+<span class="fc" id="L628">        final var facesOfSite = new HashMap&lt;Integer, List&lt;Integer&gt;&gt;();</span>
+<span class="fc bfc" id="L629" title="All 2 branches covered.">        for (final var entry : edgeTetra.entrySet()) {</span>
+<span class="fc" id="L630">            final var a = (int) (entry.getKey() / n);</span>
+<span class="fc" id="L631">            final var b = (int) (entry.getKey() % n);</span>
+<span class="fc" id="L632">            final var face = buildFace(coordinates, tetra, neighbours, vertexOf, vertices, sites, a, b,</span>
+<span class="fc" id="L633">                    entry.getValue());</span>
+<span class="fc bfc" id="L634" title="All 2 branches covered.">            if (face != null) {</span>
+<span class="fc" id="L635">                final var index = faces.size();</span>
+<span class="fc" id="L636">                faces.add(face);</span>
+<span class="fc" id="L637">                facesOfSite.computeIfAbsent(a, k -&gt; new ArrayList&lt;&gt;()).add(index);</span>
+<span class="fc" id="L638">                facesOfSite.computeIfAbsent(b, k -&gt; new ArrayList&lt;&gt;()).add(index);</span>
+            }
+<span class="fc" id="L640">        }</span>
+
+<span class="fc" id="L642">        final var cells = new ArrayList&lt;VoronoiCell3D&gt;(Collections.nCopies(n, null));</span>
+<span class="fc bfc" id="L643" title="All 2 branches covered.">        for (final var entry : facesOfSite.entrySet()) {</span>
+<span class="fc" id="L644">            final var site = entry.getKey();</span>
+<span class="fc" id="L645">            final var faceIndices = entry.getValue();</span>
+<span class="fc" id="L646">            final var cellFaces = new ArrayList&lt;VoronoiFace3D&gt;(faceIndices.size());</span>
+<span class="fc" id="L647">            final var neighbors = new ArrayList&lt;Integer&gt;(faceIndices.size());</span>
+<span class="fc" id="L648">            final var neighborSites = new ArrayList&lt;Point3D&gt;(faceIndices.size());</span>
+<span class="fc" id="L649">            final var vertexSet = new TreeSet&lt;Integer&gt;();</span>
+<span class="fc" id="L650">            var bounded = true;</span>
+<span class="fc bfc" id="L651" title="All 2 branches covered.">            for (final var faceIndex : faceIndices) {</span>
+<span class="fc" id="L652">                final var face = faces.get(faceIndex);</span>
+<span class="fc" id="L653">                cellFaces.add(face);</span>
+<span class="fc bfc" id="L654" title="All 2 branches covered.">                final var neighbor = face.getLeftSite() == site ? face.getRightSite() : face.getLeftSite();</span>
+<span class="fc" id="L655">                neighbors.add(neighbor);</span>
+<span class="fc" id="L656">                neighborSites.add(sites.get(neighbor));</span>
+<span class="fc" id="L657">                vertexSet.addAll(face.getVertexIndices());</span>
+<span class="fc bfc" id="L658" title="All 4 branches covered.">                bounded = bounded &amp;&amp; face.isBounded();</span>
+<span class="fc" id="L659">            }</span>
+<span class="fc" id="L660">            final var vertexIndices = new ArrayList&lt;&gt;(vertexSet);</span>
+<span class="fc" id="L661">            final var cellVertices = new ArrayList&lt;Point3D&gt;(vertexIndices.size());</span>
+<span class="fc bfc" id="L662" title="All 2 branches covered.">            for (final var vertexIndex : vertexIndices) {</span>
+<span class="fc" id="L663">                cellVertices.add(vertices.get(vertexIndex));</span>
+<span class="fc" id="L664">            }</span>
+<span class="fc" id="L665">            cells.set(site, new VoronoiCell3D(site, sites.get(site), bounded, vertexIndices, cellVertices,</span>
+                    faceIndices, cellFaces, neighbors, neighborSites));
+<span class="fc" id="L667">        }</span>
+<span class="fc bfc" id="L668" title="All 2 branches covered.">        for (final var site : distinct) {</span>
+<span class="pc bpc" id="L669" title="1 of 2 branches missed.">            if (cells.get(site) == null) {</span>
+<span class="nc" id="L670">                throw new VoronoiException(&quot;site not covered by the tetrahedralization&quot;);</span>
+            }
+<span class="fc" id="L672">        }</span>
+<span class="fc" id="L673">        return new Parts(vertices, faces, cells);</span>
+    }
+
+    /**
+     * Builds the face dual to a Delaunay edge by walking through the tetrahedra around it.
+     *
+     * @param coordinates coordinates of the sites.
+     * @param tetra       tetrahedra.
+     * @param neighbours  adjacency of the tetrahedra.
+     * @param vertexOf    Voronoi vertex of each tetrahedron.
+     * @param vertices    Voronoi vertices.
+     * @param sites       copies of the sites.
+     * @param a           lowest site of the edge (left site of the face).
+     * @param b           highest site of the edge (right site of the face).
+     * @param start       a tetrahedron containing the edge.
+     * @return the face, or null if it has zero area.
+     * @throws VoronoiException if the tetrahedra around the edge are not consistent.
+     */
+    private static VoronoiFace3D buildFace(final double[][] coordinates, final List&lt;int[]&gt; tetra,
+                                           final List&lt;int[]&gt; neighbours, final int[] vertexOf,
+                                           final List&lt;Point3D&gt; vertices, final List&lt;Point3D&gt; sites,
+                                           final int a, final int b, final int start) throws VoronoiException {
+<span class="fc" id="L695">        final var limit = tetra.size() + 1;</span>
+<span class="fc" id="L696">        final var forward = new ArrayList&lt;Integer&gt;();</span>
+<span class="fc" id="L697">        var current = start;</span>
+<span class="fc" id="L698">        var closed = false;</span>
+<span class="fc" id="L699">        double[] endRay = null;</span>
+<span class="pc bpc" id="L700" title="1 of 2 branches missed.">        for (var steps = 0; steps &lt;= limit; steps++) {</span>
+<span class="fc" id="L701">            final var step = step(coordinates, tetra, neighbours, current, a, b, true);</span>
+<span class="fc bfc" id="L702" title="All 2 branches covered.">            if (step.next() == -1) {</span>
+<span class="fc" id="L703">                endRay = hullNormal(coordinates, a, b, step.exit(), step.opposite());</span>
+<span class="fc" id="L704">                break;</span>
+            }
+<span class="fc bfc" id="L706" title="All 2 branches covered.">            if (step.next() == start) {</span>
+<span class="fc" id="L707">                closed = true;</span>
+<span class="fc" id="L708">                break;</span>
+            }
+<span class="fc" id="L710">            forward.add(step.next());</span>
+<span class="fc" id="L711">            current = step.next();</span>
+<span class="pc bpc" id="L712" title="1 of 2 branches missed.">            if (steps == limit) {</span>
+<span class="nc" id="L713">                throw new VoronoiException(INCONSISTENT);</span>
+            }
+        }
+
+<span class="fc" id="L717">        final var chain = new ArrayList&lt;Integer&gt;();</span>
+<span class="fc" id="L718">        double[] startRay = null;</span>
+<span class="fc bfc" id="L719" title="All 2 branches covered.">        if (!closed) {</span>
+<span class="fc" id="L720">            final var backward = new ArrayList&lt;Integer&gt;();</span>
+<span class="fc" id="L721">            current = start;</span>
+<span class="pc bpc" id="L722" title="1 of 2 branches missed.">            for (var steps = 0; steps &lt;= limit; steps++) {</span>
+<span class="fc" id="L723">                final var step = step(coordinates, tetra, neighbours, current, a, b, false);</span>
+<span class="fc bfc" id="L724" title="All 2 branches covered.">                if (step.next() == -1) {</span>
+<span class="fc" id="L725">                    startRay = hullNormal(coordinates, a, b, step.exit(), step.opposite());</span>
+<span class="fc" id="L726">                    break;</span>
+                }
+<span class="fc" id="L728">                backward.add(step.next());</span>
+<span class="fc" id="L729">                current = step.next();</span>
+<span class="pc bpc" id="L730" title="1 of 2 branches missed.">                if (steps == limit) {</span>
+<span class="nc" id="L731">                    throw new VoronoiException(INCONSISTENT);</span>
+                }
+            }
+<span class="fc" id="L734">            Collections.reverse(backward);</span>
+<span class="fc" id="L735">            chain.addAll(backward);</span>
+        }
+<span class="fc" id="L737">        chain.add(start);</span>
+<span class="fc" id="L738">        chain.addAll(forward);</span>
+
+<span class="fc" id="L740">        final var vertexIndices = new ArrayList&lt;Integer&gt;(chain.size());</span>
+<span class="fc bfc" id="L741" title="All 2 branches covered.">        for (final var t : chain) {</span>
+<span class="fc" id="L742">            final var vertex = vertexOf[t];</span>
+<span class="fc bfc" id="L743" title="All 4 branches covered.">            if (vertexIndices.isEmpty() || vertexIndices.getLast() != vertex) {</span>
+<span class="fc" id="L744">                vertexIndices.add(vertex);</span>
+            }
+<span class="fc" id="L746">        }</span>
+<span class="fc bfc" id="L747" title="All 6 branches covered.">        while (closed &amp;&amp; vertexIndices.size() &gt; 1 &amp;&amp; vertexIndices.getLast().equals(vertexIndices.getFirst())) {</span>
+<span class="fc" id="L748">            vertexIndices.removeLast();</span>
+        }
+<span class="fc bfc" id="L750" title="All 4 branches covered.">        if (closed &amp;&amp; vertexIndices.size() &lt; Polygon3D.MIN_VERTICES) {</span>
+<span class="fc" id="L751">            return null;</span>
+        }
+<span class="fc" id="L753">        final var faceVertices = new ArrayList&lt;Point3D&gt;(vertexIndices.size());</span>
+<span class="fc bfc" id="L754" title="All 2 branches covered.">        for (final var vertex : vertexIndices) {</span>
+<span class="fc" id="L755">            faceVertices.add(vertices.get(vertex));</span>
+<span class="fc" id="L756">        }</span>
+<span class="fc" id="L757">        return new VoronoiFace3D(a, b, sites.get(a), sites.get(b), vertexIndices, faceVertices, startRay, endRay,</span>
+                null);
+    }
+
+    /**
+     * Moves from a tetrahedron containing an edge to the next one around the edge. Moving forward rotates
+     * counter-clockwise around the axis going from the first to the second site of the edge.
+     *
+     * @param coordinates coordinates of the sites.
+     * @param tetra       tetrahedra.
+     * @param neighbours  adjacency of the tetrahedra.
+     * @param tetrahedron tetrahedron containing the edge.
+     * @param a           first site of the edge.
+     * @param b           second site of the edge.
+     * @param forward     true to rotate counter-clockwise, false to rotate clockwise.
+     * @return next tetrahedron (or -1 on the hull), the site that is not shared with it and the other site of the
+     * crossed face.
+     */
+    private static Step step(final double[][] coordinates, final List&lt;int[]&gt; tetra, final List&lt;int[]&gt; neighbours,
+                             final int tetrahedron, final int a, final int b, final boolean forward) {
+<span class="fc" id="L777">        final var vertices = tetra.get(tetrahedron);</span>
+<span class="fc" id="L778">        var c = -1;</span>
+<span class="fc" id="L779">        var d = -1;</span>
+<span class="fc" id="L780">        var cPosition = -1;</span>
+<span class="fc" id="L781">        var dPosition = -1;</span>
+<span class="fc bfc" id="L782" title="All 2 branches covered.">        for (var i = 0; i &lt; TETRA_VERTICES; i++) {</span>
+<span class="fc bfc" id="L783" title="All 4 branches covered.">            if (vertices[i] != a &amp;&amp; vertices[i] != b) {</span>
+<span class="fc bfc" id="L784" title="All 2 branches covered.">                if (c &lt; 0) {</span>
+<span class="fc" id="L785">                    c = vertices[i];</span>
+<span class="fc" id="L786">                    cPosition = i;</span>
+                } else {
+<span class="fc" id="L788">                    d = vertices[i];</span>
+<span class="fc" id="L789">                    dPosition = i;</span>
+                }
+            }
+        }
+<span class="fc" id="L793">        final var ab = difference(coordinates, b, a);</span>
+<span class="fc" id="L794">        final var ac = difference(coordinates, c, a);</span>
+<span class="fc" id="L795">        final var ad = difference(coordinates, d, a);</span>
+<span class="fc bfc" id="L796" title="All 2 branches covered.">        final var counterClockwise = dot(cross(ac, ad), ab) &gt; 0.0;</span>
+        // rotating counter-clockwise goes from c to d, so it crosses the face containing d (opposite to c)
+<span class="fc bfc" id="L798" title="All 2 branches covered.">        if (counterClockwise == forward) {</span>
+<span class="fc" id="L799">            return new Step(neighbours.get(tetrahedron)[cPosition], c, d);</span>
+        }
+<span class="fc" id="L801">        return new Step(neighbours.get(tetrahedron)[dPosition], d, c);</span>
+    }
+
+    /**
+     * Computes the outward unit normal of a triangle of the convex hull.
+     *
+     * @param coordinates coordinates of the sites.
+     * @param a           first site of the triangle.
+     * @param b           second site of the triangle.
+     * @param exit        third site of the triangle.
+     * @param opposite    site of the tetrahedron that is not in the triangle (it is at the inner side).
+     * @return outward unit normal.
+     */
+    private static double[] hullNormal(final double[][] coordinates, final int a, final int b, final int exit,
+                                       final int opposite) {
+<span class="fc" id="L816">        final var normal = cross(difference(coordinates, b, a), difference(coordinates, exit, a));</span>
+<span class="fc bfc" id="L817" title="All 2 branches covered.">        final var sign = dot(normal, difference(coordinates, opposite, a)) &gt; 0.0 ? -1.0 : 1.0;</span>
+<span class="fc" id="L818">        final var norm = Math.sqrt(dot(normal, normal));</span>
+<span class="fc" id="L819">        return new double[]{sign * normal[0] / norm, sign * normal[1] / norm, sign * normal[2] / norm};</span>
+    }
+
+    /**
+     * Computes the circumcentre of a tetrahedron by solving a 3x3 linear system relative to its first vertex.
+     *
+     * @param coordinates coordinates of the sites.
+     * @param tetrahedron indices of the vertices of the tetrahedron.
+     * @return circumcentre.
+     * @throws VoronoiException if the tetrahedron is degenerate.
+     */
+    private static Point3D circumcentre(final double[][] coordinates, final int[] tetrahedron)
+            throws VoronoiException {
+        try {
+<span class="fc" id="L833">            final var m = new Matrix(COORDS, COORDS);</span>
+<span class="fc" id="L834">            final var rhs = new double[COORDS];</span>
+<span class="fc bfc" id="L835" title="All 2 branches covered.">            for (var i = 0; i &lt; COORDS; i++) {</span>
+<span class="fc" id="L836">                final var d = difference(coordinates, tetrahedron[i + 1], tetrahedron[0]);</span>
+<span class="fc bfc" id="L837" title="All 2 branches covered.">                for (var k = 0; k &lt; COORDS; k++) {</span>
+<span class="fc" id="L838">                    m.setElementAt(i, k, 2.0 * d[k]);</span>
+                }
+<span class="fc" id="L840">                rhs[i] = dot(d, d);</span>
+            }
+<span class="fc" id="L842">            final var solution = Utils.solve(m, rhs);</span>
+<span class="pc bpc" id="L843" title="3 of 6 branches missed.">            if (!Double.isFinite(solution[0]) || !Double.isFinite(solution[1]) || !Double.isFinite(solution[2])) {</span>
+<span class="nc" id="L844">                throw new VoronoiException(&quot;circumcentre of a tetrahedron is not finite&quot;);</span>
+            }
+<span class="fc" id="L846">            return new InhomogeneousPoint3D(coordinates[0][tetrahedron[0]] + solution[0],</span>
+                    coordinates[1][tetrahedron[0]] + solution[1], coordinates[2][tetrahedron[0]] + solution[2]);
+<span class="nc" id="L848">        } catch (final AlgebraException e) {</span>
+<span class="nc" id="L849">            throw new VoronoiException(&quot;degenerate tetrahedron&quot;, e);</span>
+        }
+    }
+
+    /**
+     * Finds a vertex closer than a tolerance to a point, or adds the point as a new vertex.
+     *
+     * @param point     point.
+     * @param vertices  existing vertices.
+     * @param lookup    spatial hash of the existing vertices.
+     * @param tolerance distance below which vertices are merged.
+     * @return index of the vertex.
+     */
+    private static int findOrAddVertex(final Point3D point, final List&lt;Point3D&gt; vertices,
+                                       final Map&lt;Cell, List&lt;Integer&gt;&gt; lookup, final double tolerance) {
+<span class="fc" id="L864">        final var px = point.getInhomX();</span>
+<span class="fc" id="L865">        final var py = point.getInhomY();</span>
+<span class="fc" id="L866">        final var pz = point.getInhomZ();</span>
+<span class="fc" id="L867">        final var ci = (long) Math.floor(px / tolerance);</span>
+<span class="fc" id="L868">        final var cj = (long) Math.floor(py / tolerance);</span>
+<span class="fc" id="L869">        final var ck = (long) Math.floor(pz / tolerance);</span>
+<span class="fc bfc" id="L870" title="All 2 branches covered.">        for (var i = -1; i &lt;= 1; i++) {</span>
+<span class="fc bfc" id="L871" title="All 2 branches covered.">            for (var j = -1; j &lt;= 1; j++) {</span>
+<span class="fc bfc" id="L872" title="All 2 branches covered.">                for (var k = -1; k &lt;= 1; k++) {</span>
+<span class="fc" id="L873">                    final var candidates = lookup.get(new Cell(ci + i, cj + j, ck + k));</span>
+<span class="fc bfc" id="L874" title="All 2 branches covered.">                    if (candidates == null) {</span>
+<span class="fc" id="L875">                        continue;</span>
+                    }
+<span class="pc bpc" id="L877" title="1 of 2 branches missed.">                    for (final var candidate : candidates) {</span>
+<span class="fc" id="L878">                        final var vertex = vertices.get(candidate);</span>
+<span class="pc bpc" id="L879" title="1 of 2 branches missed.">                        if (Math.max(Math.abs(vertex.getInhomX() - px), Math.max(Math.abs(vertex.getInhomY() - py),</span>
+<span class="fc" id="L880">                                Math.abs(vertex.getInhomZ() - pz))) &lt;= tolerance) {</span>
+<span class="fc" id="L881">                            return candidate;</span>
+                        }
+<span class="nc" id="L883">                    }</span>
+                }
+            }
+        }
+<span class="fc" id="L887">        final var index = vertices.size();</span>
+<span class="fc" id="L888">        vertices.add(point);</span>
+<span class="fc" id="L889">        lookup.computeIfAbsent(new Cell(ci, cj, ck), key -&gt; new ArrayList&lt;&gt;()).add(index);</span>
+<span class="fc" id="L890">        return index;</span>
+    }
+
+    /**
+     * Computes the vector going from a site to another one.
+     *
+     * @param coordinates coordinates of the sites.
+     * @param to          destination site.
+     * @param from        origin site.
+     * @return vector.
+     */
+    private static double[] difference(final double[][] coordinates, final int to, final int from) {
+<span class="fc" id="L902">        return new double[]{coordinates[0][to] - coordinates[0][from], coordinates[1][to] - coordinates[1][from],</span>
+                coordinates[2][to] - coordinates[2][from]};
+    }
+
+    /**
+     * Dot product of two vectors. Written inline instead of using irurueta-algebra's
+     * {@code ArrayUtils.dotProduct} to avoid its length checks in the loops building the diagram.
+     *
+     * @param u first vector.
+     * @param v second vector.
+     * @return dot product.
+     */
+    private static double dot(final double[] u, final double[] v) {
+<span class="fc" id="L915">        return u[0] * v[0] + u[1] * v[1] + u[2] * v[2];</span>
+    }
+
+    /**
+     * Cross product of two vectors. Written inline instead of using irurueta-algebra's
+     * {@code Utils.crossProduct}, which builds a skew-symmetric {@code Matrix} on every call and throws a checked
+     * {@code WrongSizeException}.
+     *
+     * @param u first vector.
+     * @param v second vector.
+     * @return cross product.
+     */
+    private static double[] cross(final double[] u, final double[] v) {
+<span class="fc" id="L928">        return new double[]{u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]};</span>
+    }
+
+    /**
+     * Copies a list of points.
+     *
+     * @param points points to be copied.
+     * @return list containing copies of the points.
+     */
+    private static List&lt;Point3D&gt; copyPoints(final List&lt;Point3D&gt; points) {
+<span class="fc" id="L938">        final var result = new ArrayList&lt;Point3D&gt;(points.size());</span>
+<span class="fc bfc" id="L939" title="All 2 branches covered.">        for (final var point : points) {</span>
+<span class="fc" id="L940">            result.add(new InhomogeneousPoint3D(point));</span>
+<span class="fc" id="L941">        }</span>
+<span class="fc" id="L942">        return result;</span>
+    }
+
+    /**
+     * Parts of a diagram.
+     *
+     * @param vertices Voronoi vertices.
+     * @param faces    Voronoi faces.
+     * @param cells    cells indexed by site, with null for the sites that are not the first occurrence.
+     */
+<span class="fc" id="L952">    private record Parts(List&lt;Point3D&gt; vertices, List&lt;VoronoiFace3D&gt; faces, List&lt;VoronoiCell3D&gt; cells) {</span>
+    }
+
+    /**
+     * Step around an edge.
+     *
+     * @param next     next tetrahedron, or -1 if the crossed face is on the convex hull.
+     * @param opposite site of the current tetrahedron that is on the other side of the crossed face.
+     * @param exit     the site of the crossed face that is neither of the edge sites.
+     */
+<span class="fc" id="L962">    private record Step(int next, int opposite, int exit) {</span>
+    }
+
+    /**
+     * Coordinates of a point, used to detect duplicates.
+     *
+     * @param x X coordinate.
+     * @param y Y coordinate.
+     * @param z Z coordinate.
+     */
+<span class="fc" id="L972">    private record Coordinates(double x, double y, double z) {</span>
+    }
+
+    /**
+     * Cell of the spatial hash used to merge vertices.
+     *
+     * @param i index along X.
+     * @param j index along Y.
+     * @param k index along Z.
+     */
+<span class="fc" id="L982">    private record Cell(long i, long j, long k) {</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

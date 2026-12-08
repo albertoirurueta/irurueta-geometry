@@ -1,0 +1,748 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PointCorrespondenceProjectiveTransformation2DRobustEstimator.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.estimators</a> &gt; <span class="el_source">PointCorrespondenceProjectiveTransformation2DRobustEstimator.java</span></div><h1>PointCorrespondenceProjectiveTransformation2DRobustEstimator.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2015 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.estimators;
+
+import com.irurueta.geometry.CoincidentPointsException;
+import com.irurueta.geometry.CoordinatesType;
+import com.irurueta.geometry.Point2D;
+import com.irurueta.geometry.ProjectiveTransformation2D;
+import com.irurueta.geometry.refiners.PointCorrespondenceProjectiveTransformation2DRefiner;
+import com.irurueta.geometry.refiners.RefinerException;
+import com.irurueta.numerical.robust.MSACRobustEstimatorListener;
+import com.irurueta.numerical.robust.PROMedSRobustEstimatorListener;
+import com.irurueta.numerical.robust.RobustEstimator;
+import com.irurueta.numerical.robust.RobustEstimatorMethod;
+
+import java.util.List;
+
+/**
+ * This is an abstract class for algorithms to robustly find the best projective
+ * 2D transformation for collections of matching 2D points.
+ * Implementations of this class should be able to detect and discard outliers
+ * in order to find the best solution.
+ * &lt;p&gt;
+ * Robust estimators of this hierarchy search for the best model among minimal samples picking the one with
+ * the most support. Subclasses implement RANSAC (Fischler and Bolles, Random sample consensus, Communications
+ * of the ACM 24(6), 1981), MSAC (Torr and Zisserman, MLESAC, Computer Vision and Image Understanding 78(1),
+ * 2000), PROSAC (Chum and Matas, Matching with PROSAC, CVPR 2005), LMedS (least median of squares) and
+ * PROMedS, by delegating to the robust estimators of irurueta-numerical. The mathematical details are
+ * explained in the documentation page
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/estimators.html&quot;&gt;Estimators&lt;/a&gt;
+ * (see also the bibliography entries
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-fischler-bolles&quot;&gt;bib-fischler-bolles&lt;/a&gt;,
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-torr-zisserman-mlesac&quot;&gt;bib-torr-zisserman-mlesac&lt;/a&gt;
+ * and
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-chum-matas-prosac&quot;&gt;bib-chum-matas-prosac&lt;/a&gt;).
+ */
+public abstract class PointCorrespondenceProjectiveTransformation2DRobustEstimator
+        extends ProjectiveTransformation2DRobustEstimator {
+
+    /**
+     * Default robust estimator method when none is provided.
+     */
+<span class="fc" id="L56">    public static final RobustEstimatorMethod DEFAULT_ROBUST_METHOD = RobustEstimatorMethod.PROMEDS;</span>
+
+    /**
+     * List of points to be used to estimate a projective 2D transformation.
+     * Each point in the list of input points must be matched with the
+     * corresponding point in the list of output points located at the same
+     * position. Hence, both input points and output points must have the same
+     * size, and their size must be greater or equal than MINIMUM_SIZE.
+     */
+    protected List&lt;Point2D&gt; inputPoints;
+
+    /**
+     * List of points to be used to estimate a projective 2D transformation.
+     * Each point in the list of output points must be matched with the
+     * corresponding point in the list of input points located at the same
+     * position. Hence, both input points and output points must have the same
+     * size, and their size must be greater or equal than MINIMUM_SIZE.
+     */
+    protected List&lt;Point2D&gt; outputPoints;
+
+    /**
+     * Constructor.
+     */
+    protected PointCorrespondenceProjectiveTransformation2DRobustEstimator() {
+<span class="fc" id="L80">        super();</span>
+<span class="fc" id="L81">    }</span>
+
+    /**
+     * Constructor with lists of points to be used to estimate a projective 2D
+     * transformation.
+     * Points in the list located at the same position are considered to be
+     * matched. Hence, both lists must have the same size, and their size must
+     * be greater or equal than MINIMUM_SIZE.
+     *
+     * @param inputPoints  list of input points to be used to estimate a
+     *                     projective 2D transformation.
+     * @param outputPoints list of output points to be used to estimate a
+     *                     projective 2D transformation.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    protected PointCorrespondenceProjectiveTransformation2DRobustEstimator(
+            final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints) {
+<span class="fc" id="L99">        super();</span>
+<span class="fc" id="L100">        internalSetPoints(inputPoints, outputPoints);</span>
+<span class="fc" id="L101">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 stars, ends or its progress significantly changes.
+     */
+    protected PointCorrespondenceProjectiveTransformation2DRobustEstimator(
+            final ProjectiveTransformation2DRobustEstimatorListener listener) {
+<span class="fc" id="L111">        super(listener);</span>
+<span class="fc" id="L112">    }</span>
+
+    /**
+     * Constructor with listener and lists of points to be used to estimate a
+     * projection 2D transformation.
+     * Points in the list located at the same position are considered to be
+     * matched. Hence, both lists must have the same size, and their size must
+     * be greater or equal than MINIMUM_SIZE.
+     *
+     * @param listener     listener to be notified of events such as when estimation
+     *                     starts, ends or its progress significantly changes.
+     * @param inputPoints  list of input points to be used to estimate a
+     *                     projective 2D transformation.
+     * @param outputPoints list of output points to be used to estimate a
+     *                     projective 2D transformation.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    protected PointCorrespondenceProjectiveTransformation2DRobustEstimator(
+            final ProjectiveTransformation2DRobustEstimatorListener listener,
+            final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints) {
+<span class="fc" id="L133">        super(listener);</span>
+<span class="fc" id="L134">        internalSetPoints(inputPoints, outputPoints);</span>
+<span class="fc" id="L135">    }</span>
+
+    /**
+     * Returns list of input points to be used to estimate a projective 2D
+     * transformation.
+     * Each point in the list of input points must be matched with the
+     * corresponding point in the list of output points located at the same
+     * position. Hence, both input points and output points must have the same
+     * size, and their size must be greater or equal than MINIMUM_SIZE.
+     *
+     * @return list of input points to be used to estimate a projective 2D
+     * transformation.
+     */
+    public List&lt;Point2D&gt; getInputPoints() {
+<span class="fc" id="L149">        return inputPoints;</span>
+    }
+
+    /**
+     * Returns list of output points to be used to estimate a projective 2D
+     * transformation.
+     * Each point in the list of output points must be matched with the
+     * corresponding point in the list of input points located at the same
+     * position. Hence, both input points and output points must have the same
+     * size, and their size must be greater or equal than MINIMUM_SIZE.
+     *
+     * @return list of output points to be used to estimate a projective 2D
+     * transformation.
+     */
+    public List&lt;Point2D&gt; getOutputPoints() {
+<span class="fc" id="L164">        return outputPoints;</span>
+    }
+
+    /**
+     * Sets lists of points to be used to estimate a projective 2D
+     * transformation.
+     * Points in the list located at the same position are considered to be
+     * matched. Hence, both lists must have the same size, and their size must
+     * be greater or equal than MINIMUM_SIZE.
+     *
+     * @param inputPoints  list of input points to be used to estimate a
+     *                     projective 2D transformation.
+     * @param outputPoints list of output points to be used to estimate a
+     *                     projective 2D transformation.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     * @throws LockedException          if estimator is locked because a computation is
+     *                                  already in progress.
+     */
+    public final void setPoints(final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints)
+            throws LockedException {
+<span class="fc bfc" id="L185" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L186">            throw new LockedException();</span>
+        }
+<span class="fc" id="L188">        internalSetPoints(inputPoints, outputPoints);</span>
+<span class="fc" id="L189">    }</span>
+
+    /**
+     * Indicates if estimator is ready to start the projective 2D transformation
+     * estimation.
+     * This is true when input data (i.e. lists of matched points) are provided
+     * and a minimum of MINIMUM_SIZE points are available.
+     *
+     * @return true if estimator is ready, false otherwise.
+     */
+    public boolean isReady() {
+<span class="pc bpc" id="L200" title="2 of 6 branches missed.">        return inputPoints != null &amp;&amp; outputPoints != null &amp;&amp; inputPoints.size() == outputPoints.size()</span>
+<span class="pc bpc" id="L201" title="1 of 2 branches missed.">                &amp;&amp; inputPoints.size() &gt;= MINIMUM_SIZE;</span>
+    }
+
+    /**
+     * Returns quality scores corresponding to each pair of matched points.
+     * The larger the score value the better the quality of the matching.
+     * This implementation always returns null.
+     * Subclasses using quality scores must implement proper behaviour.
+     *
+     * @return quality scores corresponding to each pair of matched points.
+     */
+    public double[] getQualityScores() {
+<span class="fc" id="L213">        return null;</span>
+    }
+
+    /**
+     * Sets quality scores corresponding to each pair of matched points.
+     * The larger the score value the better the quality of the matching.
+     * This implementation makes no action.
+     * Subclasses using quality scores must implement proper behaviour.
+     *
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @throws LockedException          if robust estimator is locked because an
+     *                                  estimation is already in progress.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than MINIMUM_SIZE (i.e. 3 samples).
+     */
+    public void setQualityScores(final double[] qualityScores) throws LockedException {
+<span class="fc" id="L230">    }</span>
+
+    /**
+     * Creates a projective 2D transformation estimator based on 2D point
+     * correspondences and using provided robust estimator method.
+     *
+     * @param method method of a robust estimator algorithm to estimate
+     *               best projective 2D transformation.
+     * @return an instance of projective 2D transformation estimator.
+     */
+    public static PointCorrespondenceProjectiveTransformation2DRobustEstimator create(
+            final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L242" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L243">            case LMEDS -&gt; new LMedSPointCorrespondenceProjectiveTransformation2DRobustEstimator();</span>
+<span class="fc" id="L244">            case MSAC -&gt; new MSACPointCorrespondenceProjectiveTransformation2DRobustEstimator();</span>
+<span class="fc" id="L245">            case PROSAC -&gt; new PROSACPointCorrespondenceProjectiveTransformation2DRobustEstimator();</span>
+<span class="fc" id="L246">            case PROMEDS -&gt; new PROMedSPointCorrespondenceProjectiveTransformation2DRobustEstimator();</span>
+<span class="fc" id="L247">            default -&gt; new RANSACPointCorrespondenceProjectiveTransformation2DRobustEstimator();</span>
+        };
+    }
+
+    /**
+     * Creates a projective 2D transformation estimator based on 2D point
+     * correspondences and using provided robust estimator method.
+     *
+     * @param inputPoints  list of input points to be used to estimate a
+     *                     projective 2D transformation.
+     * @param outputPoints list of output points to be used to estimate a
+     *                     projective 2D transformation.
+     * @param method       method of a robust estimator algorithm to estimate
+     *                     best projective 2D transformation.
+     * @return an instance of projective 2D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static PointCorrespondenceProjectiveTransformation2DRobustEstimator create(
+            final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L267" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L268">            case LMEDS -&gt; new LMedSPointCorrespondenceProjectiveTransformation2DRobustEstimator(</span>
+                    inputPoints, outputPoints);
+<span class="fc" id="L270">            case MSAC -&gt; new MSACPointCorrespondenceProjectiveTransformation2DRobustEstimator(</span>
+                    inputPoints, outputPoints);
+<span class="fc" id="L272">            case PROSAC -&gt; new PROSACPointCorrespondenceProjectiveTransformation2DRobustEstimator(</span>
+                    inputPoints, outputPoints);
+<span class="fc" id="L274">            case PROMEDS -&gt; new PROMedSPointCorrespondenceProjectiveTransformation2DRobustEstimator(</span>
+                    inputPoints, outputPoints);
+<span class="fc" id="L276">            default -&gt; new RANSACPointCorrespondenceProjectiveTransformation2DRobustEstimator(</span>
+                    inputPoints, outputPoints);
+        };
+    }
+
+    /**
+     * Creates a projective 2D transformation estimator based on 2D point
+     * correspondences and using provided robust estimator method.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     * @param method   method of a robust estimator algorithm to estimate
+     *                 best projective 2D transformation.
+     * @return an instance of projective 2D transformation estimator.
+     */
+    public static PointCorrespondenceProjectiveTransformation2DRobustEstimator create(
+            final ProjectiveTransformation2DRobustEstimatorListener listener, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L293" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L294">            case LMEDS -&gt; new LMedSPointCorrespondenceProjectiveTransformation2DRobustEstimator(listener);</span>
+<span class="fc" id="L295">            case MSAC -&gt; new MSACPointCorrespondenceProjectiveTransformation2DRobustEstimator(listener);</span>
+<span class="fc" id="L296">            case PROSAC -&gt; new PROSACPointCorrespondenceProjectiveTransformation2DRobustEstimator(listener);</span>
+<span class="fc" id="L297">            case PROMEDS -&gt; new PROMedSPointCorrespondenceProjectiveTransformation2DRobustEstimator(listener);</span>
+<span class="fc" id="L298">            default -&gt; new RANSACPointCorrespondenceProjectiveTransformation2DRobustEstimator(listener);</span>
+        };
+    }
+
+    /**
+     * Creates a projective 2D transformation estimator based on 2D point
+     * correspondences and using provided robust estimator method.
+     *
+     * @param listener     listener to be notified of events such as when estimation
+     *                     starts, ends or its progress significantly changes.
+     * @param inputPoints  list of input points to be used to estimate a
+     *                     projective 2D transformation.
+     * @param outputPoints list of output points to be used to estimate a
+     *                     projective 2D transformation.
+     * @param method       method of a robust estimator algorithm to estimate
+     *                     best projective 2D transformation.
+     * @return an instance of projective 2D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static PointCorrespondenceProjectiveTransformation2DRobustEstimator create(
+            final ProjectiveTransformation2DRobustEstimatorListener listener, final List&lt;Point2D&gt; inputPoints,
+            final List&lt;Point2D&gt; outputPoints, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L321" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L322">            case LMEDS -&gt; new LMedSPointCorrespondenceProjectiveTransformation2DRobustEstimator(</span>
+                    listener, inputPoints, outputPoints);
+<span class="fc" id="L324">            case MSAC -&gt; new MSACPointCorrespondenceProjectiveTransformation2DRobustEstimator(</span>
+                    listener, inputPoints, outputPoints);
+<span class="fc" id="L326">            case PROSAC -&gt; new PROSACPointCorrespondenceProjectiveTransformation2DRobustEstimator(</span>
+                    listener, inputPoints, outputPoints);
+<span class="fc" id="L328">            case PROMEDS -&gt; new PROMedSPointCorrespondenceProjectiveTransformation2DRobustEstimator(</span>
+                    listener, inputPoints, outputPoints);
+<span class="fc" id="L330">            default -&gt; new RANSACPointCorrespondenceProjectiveTransformation2DRobustEstimator(</span>
+                    listener, inputPoints, outputPoints);
+        };
+    }
+
+    /**
+     * Creates a projective 2D transformation estimator based on 2D point
+     * correspondences and using provided robust estimator method.
+     *
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @param method        method of a robust estimator algorithm to estimate
+     *                      the best affine 2D transformation.
+     * @return an instance of projective 2D transformation estimator.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than MINIMUM_SIZE (i.e. 3 matched points).
+     */
+    public static PointCorrespondenceProjectiveTransformation2DRobustEstimator create(
+            final double[] qualityScores, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L349" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L350">            case LMEDS -&gt; new LMedSPointCorrespondenceProjectiveTransformation2DRobustEstimator();</span>
+<span class="fc" id="L351">            case MSAC -&gt; new MSACPointCorrespondenceProjectiveTransformation2DRobustEstimator();</span>
+<span class="fc" id="L352">            case PROSAC -&gt; new PROSACPointCorrespondenceProjectiveTransformation2DRobustEstimator(qualityScores);</span>
+<span class="fc" id="L353">            case PROMEDS -&gt; new PROMedSPointCorrespondenceProjectiveTransformation2DRobustEstimator(qualityScores);</span>
+<span class="fc" id="L354">            default -&gt; new RANSACPointCorrespondenceProjectiveTransformation2DRobustEstimator();</span>
+        };
+    }
+
+    /**
+     * Creates a projective 2D transformation estimator based on 2D point
+     * correspondences and using provided robust estimator method.
+     *
+     * @param inputPoints   list of input points to be used to estimate a
+     *                      projective 2D transformation.
+     * @param outputPoints  list of output points to be used to estimate a
+     *                      projective 2D transformation.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @param method        method of a robust estimator algorithm to estimate
+     *                      best projective 2D transformation.
+     * @return an instance of projective 2D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of points or quality
+     *                                  scores don't have the same size or their size is smaller than
+     *                                  MINIMUM_SIZE.
+     */
+    public static PointCorrespondenceProjectiveTransformation2DRobustEstimator create(
+            final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints,
+            final double[] qualityScores, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L378" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L379">            case LMEDS -&gt; new LMedSPointCorrespondenceProjectiveTransformation2DRobustEstimator(</span>
+                    inputPoints, outputPoints);
+<span class="fc" id="L381">            case MSAC -&gt; new MSACPointCorrespondenceProjectiveTransformation2DRobustEstimator(</span>
+                    inputPoints, outputPoints);
+<span class="fc" id="L383">            case PROSAC -&gt; new PROSACPointCorrespondenceProjectiveTransformation2DRobustEstimator(</span>
+                    inputPoints, outputPoints, qualityScores);
+<span class="fc" id="L385">            case PROMEDS -&gt; new PROMedSPointCorrespondenceProjectiveTransformation2DRobustEstimator(</span>
+                    inputPoints, outputPoints, qualityScores);
+<span class="fc" id="L387">            default -&gt; new RANSACPointCorrespondenceProjectiveTransformation2DRobustEstimator(</span>
+                    inputPoints, outputPoints);
+        };
+    }
+
+    /**
+     * Creates a projective 2D transformation estimator based on 2D point
+     * correspondences and using provided robust estimator method.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @param method        method of a robust estimator algorithm to estimate
+     *                      best projective 2D transformation.
+     * @return an instance of projective 2D transformation estimator.
+     */
+    public static PointCorrespondenceProjectiveTransformation2DRobustEstimator create(
+            final ProjectiveTransformation2DRobustEstimatorListener listener, final double[] qualityScores,
+            final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L407" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L408">            case LMEDS -&gt; new LMedSPointCorrespondenceProjectiveTransformation2DRobustEstimator(listener);</span>
+<span class="fc" id="L409">            case MSAC -&gt; new MSACPointCorrespondenceProjectiveTransformation2DRobustEstimator(listener);</span>
+<span class="fc" id="L410">            case PROSAC -&gt; new PROSACPointCorrespondenceProjectiveTransformation2DRobustEstimator(</span>
+                    listener, qualityScores);
+<span class="fc" id="L412">            case PROMEDS -&gt; new PROMedSPointCorrespondenceProjectiveTransformation2DRobustEstimator(</span>
+                    listener, qualityScores);
+<span class="fc" id="L414">            default -&gt; new RANSACPointCorrespondenceProjectiveTransformation2DRobustEstimator(listener);</span>
+        };
+    }
+
+    /**
+     * Creates a projective 2D transformation estimator based on 2D point
+     * correspondences and using provided robust estimator method.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param inputPoints   list of input points to be used to estimate a
+     *                      projective 2D transformation.
+     * @param outputPoints  list of output points to be used to estimate a
+     *                      projective 2D transformation.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @param method        method of a robust estimator algorithm to estimate
+     *                      best projective 2D transformation.
+     * @return an instance of projective 2D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static PointCorrespondenceProjectiveTransformation2DRobustEstimator create(
+            final ProjectiveTransformation2DRobustEstimatorListener listener, final List&lt;Point2D&gt; inputPoints,
+            final List&lt;Point2D&gt; outputPoints, final double[] qualityScores, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L439" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L440">            case LMEDS -&gt; new LMedSPointCorrespondenceProjectiveTransformation2DRobustEstimator(</span>
+                    listener, inputPoints, outputPoints);
+<span class="fc" id="L442">            case MSAC -&gt; new MSACPointCorrespondenceProjectiveTransformation2DRobustEstimator(</span>
+                    listener, inputPoints, outputPoints);
+<span class="fc" id="L444">            case PROSAC -&gt; new PROSACPointCorrespondenceProjectiveTransformation2DRobustEstimator(</span>
+                    listener, inputPoints, outputPoints, qualityScores);
+<span class="fc" id="L446">            case PROMEDS -&gt; new PROMedSPointCorrespondenceProjectiveTransformation2DRobustEstimator(</span>
+                    listener, inputPoints, outputPoints, qualityScores);
+<span class="fc" id="L448">            default -&gt; new RANSACPointCorrespondenceProjectiveTransformation2DRobustEstimator(</span>
+                    listener, inputPoints, outputPoints);
+        };
+    }
+
+    /**
+     * Creates a projective 2D transformation estimator based on 2D point
+     * correspondences and using default robust estimator method.
+     *
+     * @return an instance of projective 2D transformation estimator.
+     */
+    public static PointCorrespondenceProjectiveTransformation2DRobustEstimator create() {
+<span class="fc" id="L460">        return create(DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a projective 2D transformation estimator based on 2D point
+     * correspondences and using default robust estimator method.
+     *
+     * @param inputPoints  list of input points to be used to estimate a
+     *                     projective 2D transformation.
+     * @param outputPoints list of output points to be used to estimate a
+     *                     projective 2D transformation.
+     * @return an instance of projective 2D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static PointCorrespondenceProjectiveTransformation2DRobustEstimator create(
+            final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints) {
+<span class="fc" id="L477">        return create(inputPoints, outputPoints, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a projective 2D transformation estimator based on 2D point
+     * correspondences and using default robust estimator method.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     * @return an instance of projective 2D transformation estimator.
+     */
+    public static PointCorrespondenceProjectiveTransformation2DRobustEstimator create(
+            final ProjectiveTransformation2DRobustEstimatorListener listener) {
+<span class="fc" id="L490">        return create(listener, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a projective 2D transformation estimator based on 2D point
+     * correspondences and using default robust estimator method.
+     *
+     * @param listener     listener to be notified of events such as when estimation
+     *                     starts, ends or its progress significantly changes.
+     * @param inputPoints  list of input points to be used to estimate a
+     *                     projective 2D transformation.
+     * @param outputPoints list of output points to be used to estimate a
+     *                     projective 2D transformation.
+     * @return an instance of projective 2D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static PointCorrespondenceProjectiveTransformation2DRobustEstimator create(
+            final ProjectiveTransformation2DRobustEstimatorListener listener,
+            final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints) {
+<span class="fc" id="L510">        return create(listener, inputPoints, outputPoints, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a projective 2D transformation estimator based on 2D point
+     * correspondences and using default robust estimator method.
+     *
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @return an instance of projective 2D transformation estimator.
+     */
+    public static PointCorrespondenceProjectiveTransformation2DRobustEstimator create(final double[] qualityScores) {
+<span class="fc" id="L522">        return create(qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a projective 2D transformation estimator based on 2D point
+     * correspondences and using default robust estimator method.
+     *
+     * @param inputPoints   list of input points to be used to estimate a
+     *                      projective 2D transformation.
+     * @param outputPoints  list of output points to be used to estimate a
+     *                      projective 2D transformation.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @return an instance of affine 2D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static PointCorrespondenceProjectiveTransformation2DRobustEstimator create(
+            final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints, final double[] qualityScores) {
+<span class="fc" id="L541">        return create(inputPoints, outputPoints, qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a projective 2D transformation estimator based on 2D point
+     * correspondences and using default robust estimator method.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @return an instance of affine 2D transformation estimator.
+     */
+    public static PointCorrespondenceProjectiveTransformation2DRobustEstimator create(
+            final ProjectiveTransformation2DRobustEstimatorListener listener, final double[] qualityScores) {
+<span class="fc" id="L556">        return create(listener, qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a projective 2D transformation estimator based on 2D point
+     * correspondences and using default robust estimator method.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param inputPoints   list of input points to be used to estimate a
+     *                      projective 2D transformation.
+     * @param outputPoints  list of output points to be used to estimate a
+     *                      projective 2D transformation.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @return an instance of projective 2D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static PointCorrespondenceProjectiveTransformation2DRobustEstimator create(
+            final ProjectiveTransformation2DRobustEstimatorListener listener,
+            final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints, final double[] qualityScores) {
+<span class="fc" id="L578">        return create(listener, inputPoints, outputPoints, qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Attempts to refine provided solution if refinement is requested.
+     * This method returns a refined solution of the same provided solution
+     * if refinement is not requested or has failed.
+     * If refinement is enabled, and it is requested to keep covariance, this
+     * method will also keep covariance of refined transformation.
+     *
+     * @param transformation transformation estimated by a robust estimator
+     *                       without refinement.
+     * @return solution after refinement (if requested) or the provided
+     * non-refined solution if not requested or refinement failed.
+     */
+    @SuppressWarnings(&quot;DuplicatedCode&quot;)
+    protected ProjectiveTransformation2D attemptRefine(final ProjectiveTransformation2D transformation) {
+<span class="fc bfc" id="L595" title="All 2 branches covered.">        if (refineResult) {</span>
+<span class="fc" id="L596">            final var refiner = new PointCorrespondenceProjectiveTransformation2DRefiner(transformation, keepCovariance,</span>
+<span class="fc" id="L597">                    getInliersData(), inputPoints, outputPoints, getRefinementStandardDeviation());</span>
+
+            try {
+<span class="fc" id="L600">                final var result = new ProjectiveTransformation2D();</span>
+<span class="fc" id="L601">                final var improved = refiner.refine(result);</span>
+
+<span class="pc bpc" id="L603" title="1 of 2 branches missed.">                if (keepCovariance) {</span>
+                    // keep covariance
+<span class="fc" id="L605">                    covariance = refiner.getCovariance();</span>
+                }
+
+<span class="fc bfc" id="L608" title="All 2 branches covered.">                return improved ? result : transformation;</span>
+<span class="fc" id="L609">            } catch (final LockedException | NotReadyException | RefinerException | RuntimeException ignore) {</span>
+                // refinement failed, so we return input value
+<span class="fc" id="L611">                return transformation;</span>
+            }
+        } else {
+<span class="fc" id="L614">            return transformation;</span>
+        }
+    }
+
+    /**
+     * Internal method to set lists of points to be used to estimate a
+     * projective 2D transformation.
+     * This method does not check whether estimator is locked or not.
+     *
+     * @param inputPoints  list of input points to be used to estimate an
+     *                     affine 2D transformation.
+     * @param outputPoints list of output points to be used to estimate an
+     *                     affine 2D transformation.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    private void internalSetPoints(final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints) {
+<span class="fc bfc" id="L631" title="All 2 branches covered.">        if (inputPoints.size() &lt; MINIMUM_SIZE) {</span>
+<span class="fc" id="L632">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc bfc" id="L634" title="All 2 branches covered.">        if (inputPoints.size() != outputPoints.size()) {</span>
+<span class="fc" id="L635">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L637">        this.inputPoints = inputPoints;</span>
+<span class="fc" id="L638">        this.outputPoints = outputPoints;</span>
+<span class="fc" id="L639">    }</span>
+
+    /**
+     * Listener shared by all the robust estimator implementations (RANSAC, LMedS, MSAC, PROSAC and PROMedS).
+     * Implementations only need to override the thresholds and quality scores they require.
+     */
+<span class="fc" id="L645">    class RobustListener implements PROMedSRobustEstimatorListener&lt;ProjectiveTransformation2D&gt;,</span>
+            MSACRobustEstimatorListener&lt;ProjectiveTransformation2D&gt; {
+
+        /**
+         * Point to be reused when computing residuals.
+         */
+<span class="fc" id="L651">        private final Point2D testPoint = Point2D.create(CoordinatesType.HOMOGENEOUS_COORDINATES);</span>
+
+        @Override
+        public int getTotalSamples() {
+<span class="fc" id="L655">            return inputPoints.size();</span>
+        }
+
+        @Override
+        public int getSubsetSize() {
+<span class="fc" id="L660">            return MINIMUM_SIZE;</span>
+        }
+
+        @Override
+        public void estimatePreliminarSolutions(
+                final int[] samplesIndices, final List&lt;ProjectiveTransformation2D&gt; solutions) {
+<span class="fc" id="L666">            final var inputPoint1 = inputPoints.get(samplesIndices[0]);</span>
+<span class="fc" id="L667">            final var inputPoint2 = inputPoints.get(samplesIndices[1]);</span>
+<span class="fc" id="L668">            final var inputPoint3 = inputPoints.get(samplesIndices[2]);</span>
+<span class="fc" id="L669">            final var inputPoint4 = inputPoints.get(samplesIndices[3]);</span>
+
+<span class="fc" id="L671">            final var outputPoint1 = outputPoints.get(samplesIndices[0]);</span>
+<span class="fc" id="L672">            final var outputPoint2 = outputPoints.get(samplesIndices[1]);</span>
+<span class="fc" id="L673">            final var outputPoint3 = outputPoints.get(samplesIndices[2]);</span>
+<span class="fc" id="L674">            final var outputPoint4 = outputPoints.get(samplesIndices[3]);</span>
+
+            try {
+<span class="fc" id="L677">                final var transformation = new ProjectiveTransformation2D(inputPoint1, inputPoint2,</span>
+                        inputPoint3, inputPoint4, outputPoint1, outputPoint2, outputPoint3, outputPoint4);
+<span class="fc" id="L679">                solutions.add(transformation);</span>
+<span class="nc" id="L680">            } catch (final CoincidentPointsException e) {</span>
+                // if points are coincident, no solution is added
+<span class="fc" id="L682">            }</span>
+<span class="fc" id="L683">        }</span>
+
+        @Override
+        public double computeResidual(final ProjectiveTransformation2D currentEstimation, final int i) {
+<span class="fc" id="L687">            final var inputPoint = inputPoints.get(i);</span>
+<span class="fc" id="L688">            final var outputPoint = outputPoints.get(i);</span>
+
+            // transform input point and store result in testPoint
+<span class="fc" id="L691">            currentEstimation.transform(inputPoint, testPoint);</span>
+
+<span class="fc" id="L693">            return outputPoint.distanceTo(testPoint);</span>
+        }
+
+        @Override
+        public boolean isReady() {
+<span class="fc" id="L698">            return PointCorrespondenceProjectiveTransformation2DRobustEstimator.this.isReady();</span>
+        }
+
+        @Override
+        public void onEstimateStart(final RobustEstimator&lt;ProjectiveTransformation2D&gt; estimator) {
+<span class="fc bfc" id="L703" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L704">                listener.onEstimateStart(</span>
+                        PointCorrespondenceProjectiveTransformation2DRobustEstimator.this);
+            }
+<span class="fc" id="L707">        }</span>
+
+        @Override
+        public void onEstimateEnd(final RobustEstimator&lt;ProjectiveTransformation2D&gt; estimator) {
+<span class="fc bfc" id="L711" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L712">                listener.onEstimateEnd(</span>
+                        PointCorrespondenceProjectiveTransformation2DRobustEstimator.this);
+            }
+<span class="fc" id="L715">        }</span>
+
+        @Override
+        public void onEstimateNextIteration(
+                final RobustEstimator&lt;ProjectiveTransformation2D&gt; estimator, final int iteration) {
+<span class="fc bfc" id="L720" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L721">                listener.onEstimateNextIteration(</span>
+                        PointCorrespondenceProjectiveTransformation2DRobustEstimator.this,
+                        iteration);
+            }
+<span class="fc" id="L725">        }</span>
+
+        @Override
+        public void onEstimateProgressChange(
+                final RobustEstimator&lt;ProjectiveTransformation2D&gt; estimator, final float progress) {
+<span class="fc bfc" id="L730" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L731">                listener.onEstimateProgressChange(</span>
+                        PointCorrespondenceProjectiveTransformation2DRobustEstimator.this,
+                        progress);
+            }
+<span class="fc" id="L735">        }</span>
+
+        @Override
+        public double getThreshold() {
+<span class="nc" id="L739">            return 0.0;</span>
+        }
+
+        @Override
+        public double[] getQualityScores() {
+<span class="nc" id="L744">            return null;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

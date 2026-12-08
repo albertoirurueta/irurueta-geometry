@@ -1,0 +1,290 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ConstrainedDelaunayTriangulator2D.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry</a> &gt; <span class="el_source">ConstrainedDelaunayTriangulator2D.java</span></div><h1>ConstrainedDelaunayTriangulator2D.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2012 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Boundary preserving, near-Delaunay triangulator of simple 2D polygons (convex or concave).
+ * &lt;p&gt;
+ * The polygon is first triangulated using ear clipping ({@link VanGoghTriangulator2D}), which preserves the
+ * polygon boundary. Then an iterative Lawson edge-flip pass is run over interior diagonals only (polygon boundary
+ * edges are locked and never flipped): a diagonal is flipped when the vertex opposite to it in the adjacent
+ * triangle lies strictly inside the circumcircle and the quadrilateral formed by both triangles is strictly
+ * convex. No Steiner points are added, so the result is Delaunay only where the polygon boundary allows it.
+ * &lt;p&gt;
+ * Reference: Mei, Tipper, Xu, &quot;Ear-clipping Based Algorithms of Generating High-quality Polygon Triangulation&quot;
+ * (arXiv:1212.6038).
+ * &lt;p&gt;
+ * Vertices are always considered as an ordered polygon boundary (like {@link VanGoghTriangulator2D}).
+ * Instances of this class are not thread-safe: they are meant to be configured and executed from a single thread
+ * for performance reasons.
+ */
+<span class="fc" id="L41">public class ConstrainedDelaunayTriangulator2D extends Triangulator2D {</span>
+
+    /**
+     * Factor multiplying the number of triangles to obtain the maximum number of flip sweeps.
+     */
+    private static final int SWEEPS_PER_TRIANGLE = 10;
+
+    /**
+     * Ear clipping triangulator, reused between calls.
+     */
+<span class="fc" id="L51">    private final VanGoghTriangulator2D earTriangulator = new VanGoghTriangulator2D();</span>
+
+    /**
+     * Returns triangulator method.
+     *
+     * @return Triangulator method.
+     */
+    @Override
+    public TriangulatorMethod getMethod() {
+<span class="fc" id="L60">        return TriangulatorMethod.CONSTRAINED_DELAUNAY_TRIANGULATOR;</span>
+    }
+
+    /**
+     * Triangulates provided polygon by dividing it into a set of triangles preserving its boundary.
+     *
+     * @param polygon Polygon to be triangulated.
+     * @return List of triangles forming the polygon that has been triangulated.
+     * @throws TriangulatorException Raised if triangulation cannot be done.
+     *                               Usually this indicates numerical instability or polygon degeneracy.
+     */
+    @Override
+    public List&lt;Triangle2D&gt; triangulate(final Polygon2D polygon) throws TriangulatorException {
+<span class="fc" id="L73">        return triangulate(polygon.getVertices(), null);</span>
+    }
+
+    /**
+     * Triangulates a polygon formed by provided ordered vertices preserving its boundary.
+     *
+     * @param vertices List of points considered as ordered vertices of a polygon.
+     * @return List of triangles forming the polygon that has been triangulated.
+     * @throws TriangulatorException Raised if triangulation cannot be done (less than {@link #MIN_VERTICES}
+     *                               vertices, degenerate polygon or numerical instability).
+     */
+    @Override
+    public List&lt;Triangle2D&gt; triangulate(final List&lt;Point2D&gt; vertices) throws TriangulatorException {
+<span class="fc" id="L86">        return triangulate(vertices, null);</span>
+    }
+
+    /**
+     * Triangulates a polygon formed by provided ordered vertices preserving its boundary.
+     *
+     * @param vertices List of points considered as ordered vertices of a polygon.
+     * @param indices  List where indices of original vertices of each triangle will be stored (cleared first),
+     *                 counter-clockwise. If null, indices won't be stored.
+     * @return List of triangles forming the polygon that has been triangulated. Triangles use the original
+     * vertex instances.
+     * @throws TriangulatorException Raised if triangulation cannot be done (less than {@link #MIN_VERTICES}
+     *                               vertices, degenerate polygon or numerical instability).
+     */
+    @Override
+    public List&lt;Triangle2D&gt; triangulate(final List&lt;Point2D&gt; vertices, final List&lt;int[]&gt; indices)
+            throws TriangulatorException {
+<span class="fc" id="L103">        final var n = vertices.size();</span>
+<span class="fc" id="L104">        final var coordinates = DelaunayTriangulator2D.readCoordinates(vertices);</span>
+<span class="fc" id="L105">        final var x = coordinates[0];</span>
+<span class="fc" id="L106">        final var y = coordinates[1];</span>
+<span class="fc" id="L107">        final var minArea = DelaunayTriangulator2D.minArea(x, y);</span>
+
+<span class="fc" id="L109">        final var earIndices = earClip(vertices, x, y);</span>
+<span class="fc" id="L110">        final var tris = new ArrayList&lt;int[]&gt;(earIndices.size());</span>
+<span class="fc bfc" id="L111" title="All 2 branches covered.">        for (final var t : earIndices) {</span>
+<span class="fc" id="L112">            final var tri = t.clone();</span>
+<span class="pc bpc" id="L113" title="1 of 2 branches missed.">            if (DelaunayTriangulator2D.area(x, y, tri[0], tri[1], tri[2]) &lt; 0.0) {</span>
+<span class="nc" id="L114">                tri[1] = t[2];</span>
+<span class="nc" id="L115">                tri[2] = t[1];</span>
+            }
+<span class="fc" id="L117">            tris.add(tri);</span>
+<span class="fc" id="L118">        }</span>
+
+<span class="fc" id="L120">        final Set&lt;Long&gt; locked = new HashSet&lt;&gt;();</span>
+<span class="fc bfc" id="L121" title="All 2 branches covered.">        for (var i = 0; i &lt; n; i++) {</span>
+<span class="fc" id="L122">            locked.add(undirectedKey(i, (i + 1) % n));</span>
+        }
+
+<span class="fc" id="L125">        flip(tris, locked, x, y, minArea);</span>
+
+<span class="fc" id="L127">        return DelaunayTriangulator2D.buildTriangles(vertices, tris, indices);</span>
+    }
+
+    /**
+     * Runs the Lawson flip loop over unlocked edges. Triangles must be counter-clockwise.
+     *
+     * @param tris    triangles as vertex index triplets, modified in place.
+     * @param locked  keys of boundary edges that cannot be flipped.
+     * @param x       X coordinates of vertices.
+     * @param y       Y coordinates of vertices.
+     * @param minArea minimum area of triangles resulting of a flip.
+     */
+    static void flip(final List&lt;int[]&gt; tris, final Set&lt;Long&gt; locked, final double[] x,
+                     final double[] y, final double minArea) {
+<span class="fc" id="L141">        final Map&lt;Long, Integer&gt; edges = new HashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L142" title="All 2 branches covered.">        for (var t = 0; t &lt; tris.size(); t++) {</span>
+<span class="fc" id="L143">            addEdges(edges, tris.get(t), t);</span>
+        }
+
+<span class="fc" id="L146">        final var maxSweeps = SWEEPS_PER_TRIANGLE * tris.size();</span>
+<span class="fc bfc" id="L147" title="All 2 branches covered.">        for (var sweep = 0; sweep &lt; maxSweeps; sweep++) {</span>
+<span class="fc" id="L148">            var flipped = false;</span>
+<span class="fc bfc" id="L149" title="All 2 branches covered.">            for (var t = 0; t &lt; tris.size(); t++) {</span>
+<span class="fc bfc" id="L150" title="All 2 branches covered.">                for (var k = 0; k &lt; 3; k++) {</span>
+<span class="fc bfc" id="L151" title="All 2 branches covered.">                    if (tryFlip(tris, edges, locked, x, y, minArea, t, k)) {</span>
+<span class="fc" id="L152">                        flipped = true;</span>
+<span class="fc" id="L153">                        break;</span>
+                    }
+                }
+            }
+<span class="fc bfc" id="L157" title="All 2 branches covered.">            if (!flipped) {</span>
+<span class="fc" id="L158">                break;</span>
+            }
+        }
+<span class="fc" id="L161">    }</span>
+
+    /**
+     * Triangulates the polygon using ear clipping, which requires counter-clockwise vertices. Clockwise polygons
+     * are reversed and the resulting indices are mapped back to the original order.
+     *
+     * @param vertices polygon vertices.
+     * @param x        X coordinates of vertices.
+     * @param y        Y coordinates of vertices.
+     * @return index triplets of the original vertices of each triangle.
+     * @throws TriangulatorException if ear clipping fails.
+     */
+    private List&lt;int[]&gt; earClip(final List&lt;Point2D&gt; vertices, final double[] x, final double[] y)
+            throws TriangulatorException {
+<span class="fc" id="L175">        final var n = x.length;</span>
+<span class="fc" id="L176">        var polygonArea = 0.0;</span>
+<span class="fc bfc" id="L177" title="All 2 branches covered.">        for (var i = 0; i &lt; n; i++) {</span>
+<span class="fc" id="L178">            final var j = (i + 1) % n;</span>
+<span class="fc" id="L179">            polygonArea += x[i] * y[j] - x[j] * y[i];</span>
+        }
+
+<span class="fc" id="L182">        final var earIndices = new ArrayList&lt;int[]&gt;();</span>
+<span class="fc bfc" id="L183" title="All 2 branches covered.">        if (polygonArea &gt;= 0.0) {</span>
+<span class="fc" id="L184">            earTriangulator.triangulate(vertices, earIndices);</span>
+<span class="fc" id="L185">            return earIndices;</span>
+        }
+
+<span class="fc" id="L188">        final var reversed = new ArrayList&lt;Point2D&gt;(n);</span>
+<span class="fc bfc" id="L189" title="All 2 branches covered.">        for (var i = n - 1; i &gt;= 0; i--) {</span>
+<span class="fc" id="L190">            reversed.add(vertices.get(i));</span>
+        }
+<span class="fc" id="L192">        earTriangulator.triangulate(reversed, earIndices);</span>
+<span class="fc bfc" id="L193" title="All 2 branches covered.">        for (final var tri : earIndices) {</span>
+<span class="fc bfc" id="L194" title="All 2 branches covered.">            for (var k = 0; k &lt; 3; k++) {</span>
+<span class="fc" id="L195">                tri[k] = n - 1 - tri[k];</span>
+            }
+<span class="fc" id="L197">        }</span>
+<span class="fc" id="L198">        return earIndices;</span>
+    }
+
+    /**
+     * Flips the edge of a triangle if it is not locked, the opposite vertex of the adjacent triangle lies strictly
+     * inside its circumcircle and the quadrilateral is strictly convex.
+     *
+     * @param tris    triangles.
+     * @param edges   directed edges to triangle index map.
+     * @param locked  locked edges.
+     * @param x       X coordinates of vertices.
+     * @param y       Y coordinates of vertices.
+     * @param minArea minimum area of resulting triangles.
+     * @param t       triangle index.
+     * @param k       edge position within the triangle.
+     * @return true if the edge was flipped.
+     */
+    private static boolean tryFlip(final List&lt;int[]&gt; tris, final Map&lt;Long, Integer&gt; edges,
+                                   final Set&lt;Long&gt; locked, final double[] x, final double[] y,
+                                   final double minArea, final int t, final int k) {
+<span class="fc" id="L218">        final var tri = tris.get(t);</span>
+<span class="fc" id="L219">        final var i = tri[k];</span>
+<span class="fc" id="L220">        final var j = tri[(k + 1) % 3];</span>
+<span class="fc" id="L221">        final var a = tri[(k + 2) % 3];</span>
+<span class="fc bfc" id="L222" title="All 2 branches covered.">        if (locked.contains(undirectedKey(i, j))) {</span>
+<span class="fc" id="L223">            return false;</span>
+        }
+<span class="fc" id="L225">        final var u = edges.get(DelaunayTriangulator2D.key(j, i));</span>
+<span class="fc bfc" id="L226" title="All 2 branches covered.">        if (u == null) {</span>
+<span class="fc" id="L227">            return false;</span>
+        }
+<span class="fc" id="L229">        final var other = tris.get(u);</span>
+<span class="fc" id="L230">        var b = -1;</span>
+<span class="fc bfc" id="L231" title="All 2 branches covered.">        for (final var v : other) {</span>
+<span class="fc bfc" id="L232" title="All 4 branches covered.">            if (v != i &amp;&amp; v != j) {</span>
+<span class="fc" id="L233">                b = v;</span>
+            }
+        }
+        // inCircle is the in-circle predicate shared with the pure Delaunay algorithm
+<span class="fc bfc" id="L237" title="All 2 branches covered.">        if (DelaunayEngine.inCircle(x[i], y[i], x[j], y[j], x[a], y[a], x[b], y[b]) &lt;= 0.0</span>
+<span class="pc bpc" id="L238" title="1 of 2 branches missed.">                || DelaunayTriangulator2D.area(x, y, i, b, a) &lt;= minArea</span>
+<span class="pc bpc" id="L239" title="1 of 2 branches missed.">                || DelaunayTriangulator2D.area(x, y, b, j, a) &lt;= minArea) {</span>
+<span class="fc" id="L240">            return false;</span>
+        }
+
+<span class="fc" id="L243">        removeEdges(edges, tri);</span>
+<span class="fc" id="L244">        removeEdges(edges, other);</span>
+<span class="fc" id="L245">        final var first = new int[]{i, b, a};</span>
+<span class="fc" id="L246">        final var second = new int[]{b, j, a};</span>
+<span class="fc" id="L247">        tris.set(t, first);</span>
+<span class="fc" id="L248">        tris.set(u, second);</span>
+<span class="fc" id="L249">        addEdges(edges, first, t);</span>
+<span class="fc" id="L250">        addEdges(edges, second, u);</span>
+<span class="fc" id="L251">        return true;</span>
+    }
+
+    /**
+     * Registers the directed edges of a triangle.
+     *
+     * @param edges edges map.
+     * @param tri   triangle.
+     * @param t     triangle index.
+     */
+    private static void addEdges(final Map&lt;Long, Integer&gt; edges, final int[] tri, final int t) {
+<span class="fc bfc" id="L262" title="All 2 branches covered.">        for (var k = 0; k &lt; 3; k++) {</span>
+<span class="fc" id="L263">            edges.put(DelaunayTriangulator2D.key(tri[k], tri[(k + 1) % 3]), t);</span>
+        }
+<span class="fc" id="L265">    }</span>
+
+    /**
+     * Removes the directed edges of a triangle.
+     *
+     * @param edges edges map.
+     * @param tri   triangle.
+     */
+    private static void removeEdges(final Map&lt;Long, Integer&gt; edges, final int[] tri) {
+<span class="fc bfc" id="L274" title="All 2 branches covered.">        for (var k = 0; k &lt; 3; k++) {</span>
+<span class="fc" id="L275">            edges.remove(DelaunayTriangulator2D.key(tri[k], tri[(k + 1) % 3]));</span>
+        }
+<span class="fc" id="L277">    }</span>
+
+    /**
+     * Builds the key of an undirected edge.
+     *
+     * @param i first vertex.
+     * @param j second vertex.
+     * @return key.
+     */
+    private static long undirectedKey(final int i, final int j) {
+<span class="fc bfc" id="L287" title="All 2 branches covered.">        return i &lt; j ? DelaunayTriangulator2D.key(i, j) : DelaunayTriangulator2D.key(j, i);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

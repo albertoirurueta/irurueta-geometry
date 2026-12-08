@@ -1,0 +1,464 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Point3DNormalizer.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.estimators</a> &gt; <span class="el_source">Point3DNormalizer.java</span></div><h1>Point3DNormalizer.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2015 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.estimators;
+
+import com.irurueta.algebra.Matrix;
+import com.irurueta.algebra.WrongSizeException;
+import com.irurueta.geometry.Point3D;
+import com.irurueta.geometry.ProjectiveTransformation3D;
+
+import java.util.List;
+
+/**
+ * This class takes a collection of points and computes its average
+ * inhomogeneous coordinates and their scale so that a metric transformation is
+ * computed to transform points and normalize them.
+ * Normalized points are useful in many algorithms.
+ * &lt;p&gt;
+ * This class normalizes 3D points to improve numerical conditioning. In this library it is a bounding box
+ * normalization (the box of the inhomogeneous points is centered at the origin and each axis is scaled
+ * separately), which differs from the isotropic normalization of the DLT of Hartley and Zisserman, Multiple
+ * View Geometry in Computer Vision, 2nd ed., Cambridge University Press, 2003, section 4.4. No estimator of
+ * this library uses it. The documentation page
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformation-estimators.html&quot;&gt;Transformation
+ * Estimators&lt;/a&gt; explains the differences.
+ */
+public class Point3DNormalizer {
+    /**
+     * Minimum amount of points required to perform normalization.
+     */
+    public static final int MIN_POINTS = 2;
+
+    /**
+     * Collection of points used to compute normalization.
+     */
+    private List&lt;Point3D&gt; points;
+
+    /**
+     * Flag indicating that this instance is locked because computation is in
+     * progress.
+     */
+    private boolean locked;
+
+    /**
+     * Minimum x inhomogeneous coordinate found in provided points.
+     */
+    private double minInhomX;
+
+    /**
+     * Minimum y inhomogeneous coordinate found in provided points.
+     */
+    private double minInhomY;
+
+    /**
+     * Minimum z inhomogeneous coordinate found in provided points.
+     */
+    private double minInhomZ;
+
+    /**
+     * Maximum x inhomogeneous coordinate found in provided points.
+     */
+    private double maxInhomX;
+
+    /**
+     * Maximum y inhomogeneous coordinate found in provided points.
+     */
+    private double maxInhomY;
+
+    /**
+     * Maximum z inhomogeneous coordinate found in provided points.
+     */
+    private double maxInhomZ;
+
+    /**
+     * Computed scale on x coordinates to normalize points.
+     */
+    private double scaleX;
+
+    /**
+     * Computed scale on y coordinates to normalize points.
+     */
+    private double scaleY;
+
+    /**
+     * Computed scale on z coordinates to normalize points.
+     */
+    private double scaleZ;
+
+    /**
+     * Computed x coordinate of centroid of points.
+     */
+    private double centroidX;
+
+    /**
+     * Computed y coordinate of centroid of points.
+     */
+    private double centroidY;
+
+    /**
+     * Computed z coordinate of centroid of points.
+     */
+    private double centroidZ;
+
+    /**
+     * Transformation to normalize points.
+     */
+    private ProjectiveTransformation3D transformation;
+
+    /**
+     * Transformation to denormalize points, which corresponds to the
+     * inverse transformation.
+     */
+    private ProjectiveTransformation3D inverseTransformation;
+
+    /**
+     * Constructor.
+     *
+     * @param points collection of points to be used to compute normalization.
+     * @throws IllegalArgumentException if provided collection of points does
+     *                                  not contain enough points, which is MIN_POINTS.
+     */
+<span class="fc" id="L134">    public Point3DNormalizer(final List&lt;Point3D&gt; points) {</span>
+<span class="fc" id="L135">        internalSetPoints(points);</span>
+<span class="fc" id="L136">        reset();</span>
+<span class="fc" id="L137">    }</span>
+
+    /**
+     * Returns collection of points used to compute normalization.
+     *
+     * @return collection of points used to compute normalization.
+     */
+    public List&lt;Point3D&gt; getPoints() {
+<span class="fc" id="L145">        return points;</span>
+    }
+
+    /**
+     * Sets collection of points used to compute normalization.
+     *
+     * @param points collection of points used to compute normalization.
+     * @throws LockedException          if instance is locked because another computation
+     *                                  is already in progress.
+     * @throws IllegalArgumentException if provided collection of points does
+     *                                  not contain enough points, which is MIN_POINTS.
+     */
+    public void setPoints(final List&lt;Point3D&gt; points) throws LockedException {
+<span class="pc bpc" id="L158" title="1 of 2 branches missed.">        if (isLocked()) {</span>
+<span class="nc" id="L159">            throw new LockedException();</span>
+        }
+<span class="fc" id="L161">        internalSetPoints(points);</span>
+<span class="fc" id="L162">        reset();</span>
+<span class="fc" id="L163">    }</span>
+
+    /**
+     * Indicates whether this instance is ready (i.e. has enough data) to
+     * start the computation.
+     *
+     * @return true if this instance is ready, false otherwise.
+     */
+    public boolean isReady() {
+<span class="pc bpc" id="L172" title="1 of 4 branches missed.">        return points != null &amp;&amp; points.size() &gt;= MIN_POINTS;</span>
+    }
+
+    /**
+     * Indicates whether this instance is locked because computation is
+     * in progress.
+     * While an instance is in progress, no parameter can be modified and
+     * no further computations can be done until instance becomes unlocked.
+     *
+     * @return true if instance is locked, false otherwise.
+     */
+    public boolean isLocked() {
+<span class="fc" id="L184">        return locked;</span>
+    }
+
+    /**
+     * Returns minimum x inhomogeneous coordinate found in provided points.
+     *
+     * @return minimum x inhomogeneous coordinate found in provided points.
+     */
+    public double getMinInhomX() {
+<span class="fc" id="L193">        return minInhomX;</span>
+    }
+
+    /**
+     * Returns minimum y inhomogeneous coordinate found in provided points.
+     *
+     * @return minimum y inhomogeneous coordinate found in provided points.
+     */
+    public double getMinInhomY() {
+<span class="fc" id="L202">        return minInhomY;</span>
+    }
+
+    /**
+     * Returns minimum z inhomogeneous coordinate found in provided points.
+     *
+     * @return minimum z inhomogeneous coordinate found in provided points.
+     */
+    public double getMinInhomZ() {
+<span class="fc" id="L211">        return minInhomZ;</span>
+    }
+
+    /**
+     * Returns maximum x inhomogeneous coordinate found in provided points.
+     *
+     * @return maximum x inhomogeneous coordinate found in provided points.
+     */
+    public double getMaxInhomX() {
+<span class="fc" id="L220">        return maxInhomX;</span>
+    }
+
+    /**
+     * Returns maximum y inhomogeneous coordinate found in provided points.
+     *
+     * @return maximum y inhomogeneous coordinate found in provided points.
+     */
+    public double getMaxInhomY() {
+<span class="fc" id="L229">        return maxInhomY;</span>
+    }
+
+    /**
+     * Returns maximum z inhomogeneous coordinate found in provided points.
+     *
+     * @return maximum z inhomogeneous coordinate found in provided points.
+     */
+    public double getMaxInhomZ() {
+<span class="fc" id="L238">        return maxInhomZ;</span>
+    }
+
+    /**
+     * Returns computed scale to normalize points on x coordinate.
+     *
+     * @return computed scale to normalize points on x coordinate.
+     */
+    public double getScaleX() {
+<span class="fc" id="L247">        return scaleX;</span>
+    }
+
+    /**
+     * Returns computed scale to normalize points on y coordinate.
+     *
+     * @return computed scale to normalize points on y coordinate.
+     */
+    public double getScaleY() {
+<span class="fc" id="L256">        return scaleY;</span>
+    }
+
+    /**
+     * Returns computed scale to normalize points on z coordinate.
+     *
+     * @return computed scale to normalize points on z coordinate.
+     */
+    public double getScaleZ() {
+<span class="fc" id="L265">        return scaleZ;</span>
+    }
+
+    /**
+     * Returns computed x coordinate of centroid of points.
+     *
+     * @return computed x coordinate of centroid of points.
+     */
+    public double getCentroidX() {
+<span class="fc" id="L274">        return centroidX;</span>
+    }
+
+    /**
+     * Returns computed y coordinate of centroid of points.
+     *
+     * @return computed y coordinate of centroid of points.
+     */
+    public double getCentroidY() {
+<span class="fc" id="L283">        return centroidY;</span>
+    }
+
+    /**
+     * Returns computed z coordinate of centroid of points.
+     *
+     * @return computed z coordinate of centroid of points.
+     */
+    public double getCentroidZ() {
+<span class="fc" id="L292">        return centroidZ;</span>
+    }
+
+    /**
+     * Returns transformation to normalize points.
+     *
+     * @return transformation to normalize points.
+     */
+    public ProjectiveTransformation3D getTransformation() {
+<span class="fc" id="L301">        return transformation;</span>
+    }
+
+    /**
+     * Returns transformation to denormalize points, which corresponds to the
+     * inverse transformation.
+     *
+     * @return transformation to denormalize points.
+     */
+    public ProjectiveTransformation3D getInverseTransformation() {
+<span class="fc" id="L311">        return inverseTransformation;</span>
+    }
+
+    /**
+     * Indicates whether result (i.e. transformation and inverse transformation)
+     * are available or not.
+     *
+     * @return true if result is available, false otherwise.
+     */
+    public boolean isResultAvailable() {
+<span class="pc bpc" id="L321" title="1 of 2 branches missed.">        return transformation != null;</span>
+    }
+
+    /**
+     * Computes normalization and de-normalization transformations.
+     *
+     * @throws NotReadyException   if not enough data has been provided to
+     *                             compute normalization.
+     * @throws LockedException     if instance is locked because another computation
+     *                             is already in progress.
+     * @throws NormalizerException if normalization failed due to numerical
+     *                             degeneracy. This usually happens when all provided points are located too
+     *                             close to each other, which results in a singularity when computing proper
+     *                             normalization scale.
+     */
+    public void compute() throws NotReadyException, LockedException, NormalizerException {
+<span class="pc bpc" id="L337" title="1 of 2 branches missed.">        if (!isReady()) {</span>
+<span class="nc" id="L338">            throw new NotReadyException();</span>
+        }
+<span class="pc bpc" id="L340" title="1 of 2 branches missed.">        if (isLocked()) {</span>
+<span class="nc" id="L341">            throw new LockedException();</span>
+        }
+        try {
+<span class="fc" id="L344">            locked = true;</span>
+
+<span class="fc" id="L346">            reset();</span>
+<span class="fc" id="L347">            computeLimits();</span>
+
+            // compute scale and centroids
+<span class="fc" id="L350">            final var width = maxInhomX - minInhomX;</span>
+<span class="fc" id="L351">            final var height = maxInhomY - minInhomY;</span>
+<span class="fc" id="L352">            final var depth = maxInhomZ - minInhomZ;</span>
+
+<span class="pc bpc" id="L354" title="3 of 6 branches missed.">            if (width &lt; Double.MIN_VALUE || height &lt; Double.MIN_VALUE || depth &lt; Double.MIN_VALUE) {</span>
+                // numerical degeneracy
+<span class="nc" id="L356">                throw new NormalizerException();</span>
+            }
+
+<span class="fc" id="L359">            scaleX = 1.0 / width;</span>
+<span class="fc" id="L360">            scaleY = 1.0 / height;</span>
+<span class="fc" id="L361">            scaleZ = 1.0 / depth;</span>
+
+            // centroids of points
+<span class="fc" id="L364">            centroidX = (minInhomX + maxInhomX) / 2.0;</span>
+<span class="fc" id="L365">            centroidY = (minInhomY + maxInhomY) / 2.0;</span>
+<span class="fc" id="L366">            centroidZ = (minInhomZ + maxInhomZ) / 2.0;</span>
+
+            // transformation to normalize points
+<span class="fc" id="L369">            final var t = new Matrix(ProjectiveTransformation3D.HOM_COORDS, ProjectiveTransformation3D.HOM_COORDS);</span>
+
+            // X' = s * X + s * t --&gt;
+            // s * X = X' - s * t --&gt;
+            // X = 1/s*X' - t
+<span class="fc" id="L374">            t.setElementAt(0, 0, scaleX);</span>
+<span class="fc" id="L375">            t.setElementAt(1, 1, scaleY);</span>
+<span class="fc" id="L376">            t.setElementAt(2, 2, scaleZ);</span>
+<span class="fc" id="L377">            t.setElementAt(0, 3, -scaleX * centroidX);</span>
+<span class="fc" id="L378">            t.setElementAt(1, 3, -scaleY * centroidY);</span>
+<span class="fc" id="L379">            t.setElementAt(2, 3, -scaleZ * centroidZ);</span>
+<span class="fc" id="L380">            t.setElementAt(3, 3, 1.0);</span>
+
+<span class="fc" id="L382">            transformation = new ProjectiveTransformation3D(t);</span>
+<span class="fc" id="L383">            transformation.normalize();</span>
+
+            // transformation to denormalize points
+<span class="fc" id="L386">            final var invT = new Matrix(ProjectiveTransformation3D.HOM_COORDS, ProjectiveTransformation3D.HOM_COORDS);</span>
+
+<span class="fc" id="L388">            invT.setElementAt(0, 0, width);</span>
+<span class="fc" id="L389">            invT.setElementAt(1, 1, height);</span>
+<span class="fc" id="L390">            invT.setElementAt(2, 2, depth);</span>
+<span class="fc" id="L391">            invT.setElementAt(0, 3, centroidX);</span>
+<span class="fc" id="L392">            invT.setElementAt(1, 3, centroidY);</span>
+<span class="fc" id="L393">            invT.setElementAt(2, 3, centroidZ);</span>
+<span class="fc" id="L394">            invT.setElementAt(3, 3, 1.0);</span>
+
+<span class="fc" id="L396">            inverseTransformation = new ProjectiveTransformation3D(invT);</span>
+<span class="fc" id="L397">            inverseTransformation.normalize();</span>
+<span class="nc" id="L398">        } catch (final WrongSizeException | RuntimeException e) {</span>
+<span class="nc" id="L399">            throw new NormalizerException(e);</span>
+        } finally {
+<span class="fc" id="L401">            locked = false;</span>
+        }
+<span class="fc" id="L403">    }</span>
+
+    /**
+     * Computes minimum and maximum inhomogeneous point coordinates from the
+     * list of provided 2D points.
+     */
+    @SuppressWarnings(&quot;DuplicatedCode&quot;)
+    private void computeLimits() {
+<span class="fc bfc" id="L411" title="All 2 branches covered.">        for (final var point : points) {</span>
+<span class="fc" id="L412">            final var inhomX = point.getInhomX();</span>
+<span class="fc" id="L413">            final var inhomY = point.getInhomY();</span>
+<span class="fc" id="L414">            final var inhomZ = point.getInhomZ();</span>
+<span class="fc bfc" id="L415" title="All 2 branches covered.">            if (inhomX &lt; minInhomX) {</span>
+<span class="fc" id="L416">                minInhomX = inhomX;</span>
+            }
+<span class="fc bfc" id="L418" title="All 2 branches covered.">            if (inhomY &lt; minInhomY) {</span>
+<span class="fc" id="L419">                minInhomY = inhomY;</span>
+            }
+<span class="fc bfc" id="L421" title="All 2 branches covered.">            if (inhomZ &lt; minInhomZ) {</span>
+<span class="fc" id="L422">                minInhomZ = inhomZ;</span>
+            }
+
+<span class="fc bfc" id="L425" title="All 2 branches covered.">            if (inhomX &gt; maxInhomX) {</span>
+<span class="fc" id="L426">                maxInhomX = inhomX;</span>
+            }
+<span class="fc bfc" id="L428" title="All 2 branches covered.">            if (inhomY &gt; maxInhomY) {</span>
+<span class="fc" id="L429">                maxInhomY = inhomY;</span>
+            }
+<span class="fc bfc" id="L431" title="All 2 branches covered.">            if (inhomZ &gt; maxInhomZ) {</span>
+<span class="fc" id="L432">                maxInhomZ = inhomZ;</span>
+            }
+<span class="fc" id="L434">        }</span>
+<span class="fc" id="L435">    }</span>
+
+    /**
+     * Sets list of points.
+     *
+     * @param points list of points to be set.
+     * @throws IllegalArgumentException if not enough points are provided, which
+     *                                  is MIN_POINTS.
+     */
+    private void internalSetPoints(final List&lt;Point3D&gt; points) {
+<span class="fc bfc" id="L445" title="All 2 branches covered.">        if (points.size() &lt; MIN_POINTS) {</span>
+<span class="fc" id="L446">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L448">        this.points = points;</span>
+<span class="fc" id="L449">    }</span>
+
+    /**
+     * Resets internal values.
+     */
+    private void reset() {
+        // reset result
+<span class="fc" id="L456">        transformation = inverseTransformation = null;</span>
+        // reset limits
+<span class="fc" id="L458">        minInhomX = minInhomY = minInhomZ = Double.MAX_VALUE;</span>
+<span class="fc" id="L459">        maxInhomX = maxInhomY = maxInhomZ = -Double.MAX_VALUE;</span>
+<span class="fc" id="L460">        scaleX = scaleY = scaleZ = 1.0;</span>
+<span class="fc" id="L461">        centroidX = centroidY = centroidZ = 0.0;</span>
+<span class="fc" id="L462">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>TriangulatorMethod.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry</a> &gt; <span class="el_source">TriangulatorMethod.java</span></div><h1>TriangulatorMethod.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2012 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry;
+
+/**
+ * This enumeration defines triangulator methods.
+ * &lt;p&gt;
+ * The mathematical details of each method are explained in the documentation page
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/triangles-polygons.html&quot;&gt;Triangles
+ * and Polygons&lt;/a&gt;.
+ */
+<span class="fc" id="L25">public enum TriangulatorMethod {</span>
+    /**
+     * Trangulator using Vang Gogh (aka ear cutting) algorithm.
+     */
+<span class="fc" id="L29">    VAN_GOGH_TRIANGULATOR,</span>
+
+    /**
+     * Triangulator using a Delaunay triangulation (Numerical Recipes algorithm). Point lists are treated as
+     * unordered point sets and the result is the Delaunay triangulation of their convex hull. Polygons always keep
+     * their boundary: convex polygons are triangulated with the pure Delaunay algorithm and non-convex polygons
+     * fall back to the {@link #CONSTRAINED_DELAUNAY_TRIANGULATOR} method.
+     */
+<span class="fc" id="L37">    DELAUNAY_TRIANGULATOR,</span>
+
+    /**
+     * Triangulator that preserves the boundary of any simple polygon (concave ones included) and produces a
+     * near-Delaunay triangulation by flipping interior diagonals of an ear clipping triangulation.
+     */
+<span class="fc" id="L43">    CONSTRAINED_DELAUNAY_TRIANGULATOR,</span>
+
+    /**
+     * Triangulator returning the boundary surface of the convex hull of a point set, built from the faces of the
+     * Delaunay tetrahedralization that lie on the hull.
+     * &lt;p&gt;
+     * It is only a truly 3D method: in 2D it is mapped to {@link #DELAUNAY_TRIANGULATOR}, which triangulates the
+     * convex hull of the points. In 3D, coplanar point sets fall back to the Delaunay triangulator (a flat hull,
+     * triangulated once) and polygons fall back to the {@link #CONSTRAINED_DELAUNAY_TRIANGULATOR} method.
+     */
+<span class="fc" id="L53">    CONVEX_HULL_TRIANGULATOR,</span>
+
+    /**
+     * Triangulator returning the (regularised) alpha shape of a point set: the Delaunay simplices whose circumradius
+     * is not greater than alpha (triangles in 2D, tetrahedra in 3D), which allows recovering concavities that the
+     * convex hull hides. In 3D the boundary triangles of the kept tetrahedra are returned.
+     * &lt;p&gt;
+     * It supports both 2D and 3D. In 3D, coplanar point sets fall back to the Delaunay triangulator and, in both
+     * dimensions, polygons fall back to the {@link #CONSTRAINED_DELAUNAY_TRIANGULATOR} method.
+     */
+<span class="fc" id="L63">    ALPHA_SHAPE_TRIANGULATOR,</span>
+
+    /**
+     * Triangulator reconstructing a surface from a 3D point cloud using the cocone algorithm, which relies on the
+     * Voronoi diagram of the points.
+     * &lt;p&gt;
+     * It is only a truly 3D method: in 2D it is mapped to {@link #DELAUNAY_TRIANGULATOR}. In 3D, coplanar point
+     * sets fall back to the Delaunay triangulator and polygons fall back to the
+     * {@link #CONSTRAINED_DELAUNAY_TRIANGULATOR} method.
+     */
+<span class="fc" id="L73">    COCONE_TRIANGULATOR</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

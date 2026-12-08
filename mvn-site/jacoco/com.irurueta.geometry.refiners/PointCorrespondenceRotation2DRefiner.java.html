@@ -1,0 +1,297 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PointCorrespondenceRotation2DRefiner.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.refiners</a> &gt; <span class="el_source">PointCorrespondenceRotation2DRefiner.java</span></div><h1>PointCorrespondenceRotation2DRefiner.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.refiners;
+
+import com.irurueta.algebra.Matrix;
+import com.irurueta.algebra.WrongSizeException;
+import com.irurueta.geometry.CoordinatesType;
+import com.irurueta.geometry.Point2D;
+import com.irurueta.geometry.Rotation2D;
+import com.irurueta.geometry.estimators.LockedException;
+import com.irurueta.geometry.estimators.NotReadyException;
+import com.irurueta.numerical.fitting.FittingException;
+import com.irurueta.numerical.fitting.LevenbergMarquardtMultiDimensionFitter;
+import com.irurueta.numerical.fitting.LevenbergMarquardtMultiDimensionFunctionEvaluator;
+import com.irurueta.numerical.robust.InliersData;
+
+import java.util.BitSet;
+import java.util.List;
+
+/**
+ * Refines a 2D rotation (about the origin) by taking into account an initial estimation, inlier point matches and
+ * their residuals.
+ * This class finds the rotation angle that minimizes the error of inliers in LMSE terms.
+ * Note that, for point correspondences, the closed form solution of the rotation estimator is already the least
+ * squares optimum. This refiner exists for API symmetry with the rest of transformations and to provide the covariance
+ * of the estimated angle.
+ * Typically, a refiner is used by a robust estimator, however it can also be useful in some other situations.
+ * The initial estimation is never modified.
+ * Instances of this class are not thread-safe: they are meant to be configured and executed from a
+ * single thread for performance reasons.
+ */
+@SuppressWarnings(&quot;DuplicatedCode&quot;)
+public class PointCorrespondenceRotation2DRefiner extends
+        PairMatchesAndInliersDataRefiner&lt;Rotation2D, Point2D, Point2D&gt; {
+
+    /**
+     * Number of coordinates (x and y) of the signed differences fitted for each inlier.
+     */
+    private static final int COMPONENTS = 2;
+
+    /**
+     * Tolerance used by the Levenberg-Marquardt fitter to stop iterating.
+     */
+    private static final double FITTER_TOLERANCE = 1e-6;
+
+    /**
+     * Point to be reused when computing residuals.
+     */
+<span class="fc" id="L62">    private final Point2D residualTestPoint = Point2D.create(CoordinatesType.HOMOGENEOUS_COORDINATES);</span>
+
+    /**
+     * Standard deviation used for Levenberg-Marquardt fitting during refinement.
+     * Returned value gives an indication of how much variance each residual has.
+     * Typically, this value is related to the threshold used on each robust estimation, since residuals of found
+     * inliers are within the range of such threshold.
+     */
+    private double refinementStandardDeviation;
+
+    /**
+     * Constructor.
+     */
+<span class="fc" id="L75">    public PointCorrespondenceRotation2DRefiner() {</span>
+<span class="fc" id="L76">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param initialEstimation           initial estimation to be set.
+     * @param keepCovariance              true if covariance of estimation must be kept after refinement, false
+     *                                    otherwise.
+     * @param inliers                     set indicating which of the provided matches are inliers.
+     * @param residuals                   residuals for matched samples.
+     * @param numInliers                  number of inliers on initial estimation.
+     * @param samples1                    1st set of paired samples.
+     * @param samples2                    2nd set of paired samples.
+     * @param refinementStandardDeviation standard deviation used for Levenberg-Marquardt fitting.
+     */
+    public PointCorrespondenceRotation2DRefiner(
+            final Rotation2D initialEstimation, final boolean keepCovariance, final BitSet inliers,
+            final double[] residuals, final int numInliers, final List&lt;Point2D&gt; samples1, final List&lt;Point2D&gt; samples2,
+            final double refinementStandardDeviation) {
+<span class="fc" id="L95">        super(initialEstimation, keepCovariance, inliers, residuals, numInliers, samples1, samples2);</span>
+<span class="fc" id="L96">        this.refinementStandardDeviation = refinementStandardDeviation;</span>
+<span class="fc" id="L97">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param initialEstimation           initial estimation to be set.
+     * @param keepCovariance              true if covariance of estimation must be kept after refinement, false
+     *                                    otherwise.
+     * @param inliersData                 inlier data, typically obtained from a robust estimator.
+     * @param samples1                    1st set of paired samples.
+     * @param samples2                    2nd set of paired samples.
+     * @param refinementStandardDeviation standard deviation used for Levenberg-Marquardt fitting.
+     */
+    public PointCorrespondenceRotation2DRefiner(
+            final Rotation2D initialEstimation, final boolean keepCovariance, final InliersData inliersData,
+            final List&lt;Point2D&gt; samples1, final List&lt;Point2D&gt; samples2, final double refinementStandardDeviation) {
+<span class="fc" id="L113">        super(initialEstimation, keepCovariance, inliersData, samples1, samples2);</span>
+<span class="fc" id="L114">        this.refinementStandardDeviation = refinementStandardDeviation;</span>
+<span class="fc" id="L115">    }</span>
+
+    /**
+     * Gets standard deviation used for Levenberg-Marquardt fitting during refinement.
+     * Returned value gives an indication of how much variance each residual has.
+     *
+     * @return standard deviation used for refinement.
+     */
+    public double getRefinementStandardDeviation() {
+<span class="fc" id="L124">        return refinementStandardDeviation;</span>
+    }
+
+    /**
+     * Sets standard deviation used for Levenberg-Marquardt fitting during refinement.
+     *
+     * @param refinementStandardDeviation standard deviation used for refinement.
+     * @throws LockedException if refiner is locked.
+     */
+    public void setRefinementStandardDeviation(final double refinementStandardDeviation) throws LockedException {
+<span class="pc bpc" id="L134" title="1 of 2 branches missed.">        if (isLocked()) {</span>
+<span class="nc" id="L135">            throw new LockedException();</span>
+        }
+<span class="fc" id="L137">        this.refinementStandardDeviation = refinementStandardDeviation;</span>
+<span class="fc" id="L138">    }</span>
+
+    /**
+     * Refines provided initial estimation.
+     *
+     * @return refined estimation.
+     * @throws NotReadyException if not enough input data has been provided.
+     * @throws LockedException   if refiner is locked because refinement is already in progress.
+     * @throws RefinerException  if refinement fails for some reason (e.g. unable to converge to a result).
+     */
+    @Override
+    public Rotation2D refine() throws NotReadyException, LockedException, RefinerException {
+<span class="fc" id="L150">        final var result = new Rotation2D();</span>
+<span class="fc" id="L151">        refine(result);</span>
+<span class="fc" id="L152">        return result;</span>
+    }
+
+    /**
+     * Refines provided initial estimation.
+     * This method always sets a value into provided result instance regardless of the fact that error has actually
+     * improved in LMSE terms or not. The initial estimation is never modified.
+     *
+     * @param result instance where refined estimation will be stored.
+     * @return true if result improves (error decreases) in LMSE terms respect to initial estimation, false if no
+     * improvement has been achieved.
+     * @throws NotReadyException if not enough input data has been provided.
+     * @throws LockedException   if refiner is locked because refinement is already in progress.
+     * @throws RefinerException  if refinement fails for some reason (e.g. unable to converge to a result). Unchecked
+     *                           numerical failures are also reported this way, so they never escape this method.
+     */
+    @Override
+    public boolean refine(final Rotation2D result) throws NotReadyException, LockedException, RefinerException {
+<span class="pc bpc" id="L170" title="1 of 2 branches missed.">        if (isLocked()) {</span>
+<span class="nc" id="L171">            throw new LockedException();</span>
+        }
+<span class="fc bfc" id="L173" title="All 2 branches covered.">        if (!isReady()) {</span>
+<span class="fc" id="L174">            throw new NotReadyException();</span>
+        }
+
+<span class="fc" id="L177">        locked = true;</span>
+
+        try {
+<span class="pc bpc" id="L180" title="1 of 2 branches missed.">            if (listener != null) {</span>
+<span class="nc" id="L181">                listener.onRefineStart(this, initialEstimation);</span>
+            }
+
+<span class="fc" id="L184">            final var initialTotalResidual = totalResidual(initialEstimation);</span>
+
+            // single parameter: rotation angle
+<span class="fc" id="L187">            final var initParams = new double[]{initialEstimation.getTheta()};</span>
+
+            // fitted outputs are the signed coordinate differences between each rotated input point and its
+            // matched output point, whose ideal value is zero
+<span class="fc" id="L191">            final var nOutputs = COMPONENTS * numInliers;</span>
+<span class="fc" id="L192">            final var y = new double[nOutputs];</span>
+            // input values contain the input and output point plus the component (0 = x, 1 = y) of each output
+<span class="fc" id="L194">            final var nDims = 5;</span>
+<span class="fc" id="L195">            final var x = new Matrix(nOutputs, nDims);</span>
+<span class="fc" id="L196">            final var nSamples = inliers.length();</span>
+<span class="fc" id="L197">            var pos = 0;</span>
+<span class="fc bfc" id="L198" title="All 2 branches covered.">            for (var i = 0; i &lt; nSamples; i++) {</span>
+<span class="fc bfc" id="L199" title="All 2 branches covered.">                if (inliers.get(i)) {</span>
+<span class="fc" id="L200">                    final var inputPoint = samples1.get(i);</span>
+<span class="fc" id="L201">                    final var outputPoint = samples2.get(i);</span>
+<span class="fc" id="L202">                    inputPoint.normalize();</span>
+<span class="fc" id="L203">                    outputPoint.normalize();</span>
+<span class="fc bfc" id="L204" title="All 2 branches covered.">                    for (var component = 0; component &lt; COMPONENTS; component++) {</span>
+<span class="fc" id="L205">                        final var row = COMPONENTS * pos + component;</span>
+<span class="fc" id="L206">                        x.setElementAt(row, 0, inputPoint.getInhomX());</span>
+<span class="fc" id="L207">                        x.setElementAt(row, 1, inputPoint.getInhomY());</span>
+<span class="fc" id="L208">                        x.setElementAt(row, 2, outputPoint.getInhomX());</span>
+<span class="fc" id="L209">                        x.setElementAt(row, 3, outputPoint.getInhomY());</span>
+<span class="fc" id="L210">                        x.setElementAt(row, 4, component);</span>
+                    }
+<span class="fc" id="L212">                    pos++;</span>
+                }
+            }
+
+<span class="fc" id="L216">            final var evaluator = new LevenbergMarquardtMultiDimensionFunctionEvaluator() {</span>
+
+                @Override
+                public int getNumberOfDimensions() {
+<span class="fc" id="L220">                    return nDims;</span>
+                }
+
+                @Override
+                public double[] createInitialParametersArray() {
+<span class="fc" id="L225">                    return initParams;</span>
+                }
+
+                @Override
+                public double evaluate(final int i, final double[] point, final double[] params,
+                                       final double[] derivatives) {
+<span class="fc" id="L231">                    final var px = point[0];</span>
+<span class="fc" id="L232">                    final var py = point[1];</span>
+<span class="fc" id="L233">                    final var sin = Math.sin(params[0]);</span>
+<span class="fc" id="L234">                    final var cos = Math.cos(params[0]);</span>
+
+<span class="fc bfc" id="L236" title="All 2 branches covered.">                    if (point[4] == 0.0) {</span>
+<span class="fc" id="L237">                        derivatives[0] = -sin * px - cos * py;</span>
+<span class="fc" id="L238">                        return cos * px - sin * py - point[2];</span>
+                    } else {
+<span class="fc" id="L240">                        derivatives[0] = cos * px - sin * py;</span>
+<span class="fc" id="L241">                        return sin * px + cos * py - point[3];</span>
+                    }
+                }
+            };
+
+<span class="fc" id="L246">            final var fitter = new LevenbergMarquardtMultiDimensionFitter(evaluator, x, y,</span>
+<span class="fc" id="L247">                    getRefinementStandardDeviation());</span>
+<span class="fc" id="L248">            fitter.setTol(FITTER_TOLERANCE);</span>
+<span class="fc" id="L249">            fitter.fit();</span>
+
+<span class="fc" id="L251">            result.setTheta(fitter.getA()[0]);</span>
+
+<span class="fc bfc" id="L253" title="All 2 branches covered.">            if (keepCovariance) {</span>
+<span class="fc" id="L254">                covariance = fitter.getCovar();</span>
+            }
+
+<span class="fc" id="L257">            final var finalTotalResidual = totalResidual(result);</span>
+<span class="fc bfc" id="L258" title="All 2 branches covered.">            final var errorDecreased = finalTotalResidual &lt; initialTotalResidual;</span>
+
+<span class="pc bpc" id="L260" title="1 of 2 branches missed.">            if (listener != null) {</span>
+<span class="nc" id="L261">                listener.onRefineEnd(this, initialEstimation, result, errorDecreased);</span>
+            }
+
+<span class="fc" id="L264">            return errorDecreased;</span>
+<span class="fc" id="L265">        } catch (final WrongSizeException | FittingException | com.irurueta.numerical.NotReadyException</span>
+                       | RuntimeException e) {
+<span class="fc" id="L267">            throw new RefinerException(e);</span>
+        } finally {
+<span class="fc" id="L269">            locked = false;</span>
+        }
+    }
+
+    /**
+     * Computes total residual among all provided inlier samples.
+     *
+     * @param rotation a rotation.
+     * @return total residual.
+     */
+    private double totalResidual(final Rotation2D rotation) {
+<span class="fc" id="L280">        var result = 0.0;</span>
+
+<span class="fc" id="L282">        final var nSamples = inliers.length();</span>
+<span class="fc bfc" id="L283" title="All 2 branches covered.">        for (var i = 0; i &lt; nSamples; i++) {</span>
+<span class="fc bfc" id="L284" title="All 2 branches covered.">            if (inliers.get(i)) {</span>
+<span class="fc" id="L285">                final var inputPoint = samples1.get(i);</span>
+<span class="fc" id="L286">                final var outputPoint = samples2.get(i);</span>
+<span class="fc" id="L287">                inputPoint.normalize();</span>
+<span class="fc" id="L288">                outputPoint.normalize();</span>
+<span class="fc" id="L289">                rotation.rotate(inputPoint, residualTestPoint);</span>
+<span class="fc" id="L290">                result += residualTestPoint.distanceTo(outputPoint);</span>
+            }
+        }
+
+<span class="fc" id="L294">        return result;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

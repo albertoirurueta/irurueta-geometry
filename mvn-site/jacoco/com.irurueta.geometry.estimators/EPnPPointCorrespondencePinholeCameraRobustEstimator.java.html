@@ -1,0 +1,1266 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EPnPPointCorrespondencePinholeCameraRobustEstimator.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.estimators</a> &gt; <span class="el_source">EPnPPointCorrespondencePinholeCameraRobustEstimator.java</span></div><h1>EPnPPointCorrespondencePinholeCameraRobustEstimator.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2017 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.estimators;
+
+import com.irurueta.geometry.CoordinatesType;
+import com.irurueta.geometry.PinholeCamera;
+import com.irurueta.geometry.PinholeCameraIntrinsicParameters;
+import com.irurueta.geometry.Point2D;
+import com.irurueta.geometry.Point3D;
+import com.irurueta.numerical.robust.MSACRobustEstimatorListener;
+import com.irurueta.numerical.robust.PROMedSRobustEstimatorListener;
+import com.irurueta.numerical.robust.RobustEstimator;
+import com.irurueta.numerical.robust.RobustEstimatorMethod;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Base abstract class for algorithms to robustly find the best pinhole camera
+ * for collections of matched 3D/2D points using EPnP (Efficient
+ * Perspective-n-Point) algorithm.
+ * Implementations of this class should be able to detect and discard outliers
+ * in order to find the best solution.
+ * &lt;p&gt;
+ * Robust estimators of this hierarchy search for the best model among minimal samples picking the one with
+ * the most support. Subclasses implement RANSAC (Fischler and Bolles, Random sample consensus, Communications
+ * of the ACM 24(6), 1981), MSAC (Torr and Zisserman, MLESAC, Computer Vision and Image Understanding 78(1),
+ * 2000), PROSAC (Chum and Matas, Matching with PROSAC, CVPR 2005), LMedS (least median of squares) and
+ * PROMedS, by delegating to the robust estimators of irurueta-numerical. The mathematical details are
+ * explained in the documentation page
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/estimators.html&quot;&gt;Estimators&lt;/a&gt;
+ * (see also the bibliography entries
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-fischler-bolles&quot;&gt;bib-fischler-bolles&lt;/a&gt;,
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-torr-zisserman-mlesac&quot;&gt;bib-torr-zisserman-mlesac&lt;/a&gt;
+ * and
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-chum-matas-prosac&quot;&gt;bib-chum-matas-prosac&lt;/a&gt;).
+ */
+@SuppressWarnings(&quot;DuplicatedCode&quot;)
+public abstract class EPnPPointCorrespondencePinholeCameraRobustEstimator
+        extends PointCorrespondencePinholeCameraRobustEstimator {
+
+    /**
+     * Intrinsic parameters of camera to be estimated.
+     */
+    protected PinholeCameraIntrinsicParameters intrinsic;
+
+    /**
+     * Indicates whether planar configuration is checked to determine whether
+     * point correspondences are in such configuration and find a specific
+     * solution for such case.
+     */
+<span class="fc" id="L65">    protected boolean planarConfigurationAllowed =</span>
+            EPnPPointCorrespondencePinholeCameraEstimator.DEFAULT_PLANAR_CONFIGURATION_ALLOWED;
+
+    /**
+     * Indicates whether the case where a dimension 2 null-space is allowed.
+     * When allowed, additional constraints are taken into account to ensure
+     * equality of scales so that less point correspondences are required.
+     * Enabling this parameter is usually ok.
+     */
+<span class="fc" id="L74">    protected boolean nullspaceDimension2Allowed =</span>
+            EPnPPointCorrespondencePinholeCameraEstimator.DEFAULT_NULLSPACE_DIMENSION2_ALLOWED;
+
+    /**
+     * Indicates whether the case where a dimension 3 null-space is allowed.
+     * When allowed, additional constraints are taken into account to ensure
+     * equality of scales so that less point correspondences are required.
+     * Enabling this parameter is usually ok although less precise than
+     * when a null-space of dimension 2 is used.
+     */
+<span class="fc" id="L84">    protected boolean nullspaceDimension3Allowed =</span>
+            EPnPPointCorrespondencePinholeCameraEstimator.DEFAULT_NULLSPACE_DIMENSION3_ALLOWED;
+
+    /**
+     * Threshold to determine whether 3D matched points are in a planar
+     * configuration.
+     * Points are considered to be laying in a plane when the smallest singular
+     * value of their covariance matrix has a value much smaller than the
+     * largest one as many times as this value.
+     */
+<span class="fc" id="L94">    protected double planarThreshold = EPnPPointCorrespondencePinholeCameraEstimator.DEFAULT_PLANAR_THRESHOLD;</span>
+
+    /**
+     * Constructor.
+     */
+    protected EPnPPointCorrespondencePinholeCameraRobustEstimator() {
+<span class="fc" id="L100">        super();</span>
+<span class="fc" id="L101">    }</span>
+
+    /**
+     * Constructor with listener.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     */
+    protected EPnPPointCorrespondencePinholeCameraRobustEstimator(final PinholeCameraRobustEstimatorListener listener) {
+<span class="fc" id="L110">        super(listener);</span>
+<span class="fc" id="L111">    }</span>
+
+    /**
+     * Constructor with lists of points to be used to estimate a pinhole camera.
+     * Points in the lists located at the same position are considered to be
+     * matched. Hence, both lists must have the same size, and their size must
+     * be greater or equal than MIN_NUMBER_OF_POINT_CORRESPONDENCES (6 points).
+     *
+     * @param points3D list of 3D points used to estimate a pinhole camera.
+     * @param points2D list of corresponding projected 2D points used to
+     *                 estimate a pinhole camera.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than required minimum size (6
+     *                                  correspondences).
+     */
+    protected EPnPPointCorrespondencePinholeCameraRobustEstimator(
+            final List&lt;Point3D&gt; points3D, final List&lt;Point2D&gt; points2D) {
+<span class="fc" id="L128">        super(points3D, points2D);</span>
+<span class="fc" id="L129">    }</span>
+
+    /**
+     * Constructor with listener and lists of points to be used to estimate a
+     * pinhole camera.
+     * Points in the lists located at the same position are considered to be
+     * matched. Hence, both lists must have the same size, and their size must
+     * be greater or equal than MIN_NUMBER_OF_POINT_CORRESPONDENCES (6 points).
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     * @param points3D list of 3D points used to estimate a pinhole camera.
+     * @param points2D list of corresponding projected 2D points used to
+     *                 estimate a pinhole camera.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than required minimum size (6
+     *                                  correspondences).
+     */
+    protected EPnPPointCorrespondencePinholeCameraRobustEstimator(
+            final PinholeCameraRobustEstimatorListener listener,
+            final List&lt;Point3D&gt; points3D, final List&lt;Point2D&gt; points2D) {
+<span class="fc" id="L150">        super(listener, points3D, points2D);</span>
+<span class="fc" id="L151">    }</span>
+
+    /**
+     * Constructor with intrinsic parameters.
+     *
+     * @param intrinsic intrinsic parameters of camera to be estimated.
+     */
+    protected EPnPPointCorrespondencePinholeCameraRobustEstimator(final PinholeCameraIntrinsicParameters intrinsic) {
+<span class="fc" id="L159">        this();</span>
+<span class="fc" id="L160">        this.intrinsic = intrinsic;</span>
+<span class="fc" id="L161">    }</span>
+
+    /**
+     * Constructor with intrinsic parameters and listener.
+     *
+     * @param listener  listener to be notified of events such as when estimation
+     *                  starts, ends or its progress significantly changes.
+     * @param intrinsic intrinsic parameters of camera to be estimated.
+     */
+    protected EPnPPointCorrespondencePinholeCameraRobustEstimator(
+            final PinholeCameraRobustEstimatorListener listener, final PinholeCameraIntrinsicParameters intrinsic) {
+<span class="fc" id="L172">        this(listener);</span>
+<span class="fc" id="L173">        this.intrinsic = intrinsic;</span>
+<span class="fc" id="L174">    }</span>
+
+    /**
+     * Constructor with lists of points to be used to estimate a pinhole camera
+     * and intrinsic parameters.
+     * Points in the lists located at the same position are considered to be
+     * matched. Hence, both lists must have the same size, and their size must
+     * be greater or equal than MIN_NUMBER_OF_POINT_CORRESPONDENCES (6 points).
+     *
+     * @param intrinsic intrinsic parameters of camera to be estimated.
+     * @param points3D  list of 3D points used to estimate a pinhole camera.
+     * @param points2D  list of corresponding projected 2D points used to
+     *                  estimate a pinhole camera.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than required minimum size (6
+     *                                  correspondences).
+     */
+    protected EPnPPointCorrespondencePinholeCameraRobustEstimator(
+            final PinholeCameraIntrinsicParameters intrinsic, final List&lt;Point3D&gt; points3D,
+            final List&lt;Point2D&gt; points2D) {
+<span class="fc" id="L194">        this(points3D, points2D);</span>
+<span class="fc" id="L195">        this.intrinsic = intrinsic;</span>
+<span class="fc" id="L196">    }</span>
+
+    /**
+     * Constructor with listener and lists of points to be used to estimate a
+     * pinhole camera and intrinsic parameters.
+     * Points in the lists located at the same position are considered to be
+     * matched. Hence, both lists must have the same size, and their size must
+     * be greater or equal than MIN_NUMBER_OF_POINT_CORRESPONDENCES (6 points).
+     *
+     * @param listener  listener to be notified of events such as when estimation
+     *                  starts, ends or its progress significantly changes.
+     * @param intrinsic intrinsic parameters of camera to be estimated.
+     * @param points3D  list of 3D points used to estimate a pinhole camera.
+     * @param points2D  list of corresponding projected 2D points used to
+     *                  estimate a pinhole camera.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than required minimum size (6
+     *                                  correspondences).
+     */
+    protected EPnPPointCorrespondencePinholeCameraRobustEstimator(
+            final PinholeCameraRobustEstimatorListener listener, final PinholeCameraIntrinsicParameters intrinsic,
+            final List&lt;Point3D&gt; points3D, final List&lt;Point2D&gt; points2D) {
+<span class="fc" id="L218">        this(listener, points3D, points2D);</span>
+<span class="fc" id="L219">        this.intrinsic = intrinsic;</span>
+<span class="fc" id="L220">    }</span>
+
+    /**
+     * Indicates whether planar configuration is checked to determine whether
+     * point correspondences are in such configuration and find a specific
+     * solution for such case.
+     *
+     * @return true to allow specific solutions for planar configurations,
+     * false to always find a solution assuming the general case.
+     */
+    public boolean isPlanarConfigurationAllowed() {
+<span class="fc" id="L231">        return planarConfigurationAllowed;</span>
+    }
+
+    /**
+     * Specifies whether planar configuration is checked to determine whether
+     * point correspondences are in such configuration and find a specific
+     * solution for such case.
+     *
+     * @param planarConfigurationAllowed true to allow specific solutions for
+     *                                   planar configurations, false to always find a solution assuming the
+     *                                   general case.
+     * @throws LockedException if estimator is locked.
+     */
+    public void setPlanarConfigurationAllowed(final boolean planarConfigurationAllowed) throws LockedException {
+<span class="fc bfc" id="L245" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L246">            throw new LockedException();</span>
+        }
+<span class="fc" id="L248">        this.planarConfigurationAllowed = planarConfigurationAllowed;</span>
+<span class="fc" id="L249">    }</span>
+
+    /**
+     * Indicates whether the case where a dimension 2 null-space is allowed.
+     * When allowed, additional constraints are taken into account to ensure
+     * equality of scales so that less point correspondences are required.
+     * Enabling this parameter is usually ok.
+     *
+     * @return true to allow 2-dimensional null-space, false otherwise.
+     */
+    public boolean isNullspaceDimension2Allowed() {
+<span class="fc" id="L260">        return nullspaceDimension2Allowed;</span>
+    }
+
+    /**
+     * Specifies whether the case where a dimension 2 null-space is allowed.
+     * When allowed, additional constraints are taken into account to ensure
+     * equality of scales so that less point correspondences are required.
+     * Enabling this parameter is usually ok.
+     *
+     * @param nullspaceDimension2Allowed true to allow 2-dimensional null-space,
+     *                                   false otherwise.
+     * @throws LockedException if estimator is locked.
+     */
+    public void setNullspaceDimension2Allowed(final boolean nullspaceDimension2Allowed) throws LockedException {
+<span class="fc bfc" id="L274" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L275">            throw new LockedException();</span>
+        }
+<span class="fc" id="L277">        this.nullspaceDimension2Allowed = nullspaceDimension2Allowed;</span>
+<span class="fc" id="L278">    }</span>
+
+    /**
+     * Indicates whether the case where a dimension 3 null-space is allowed.
+     * When allowed, additional constraints are taken into account to ensure
+     * equality of scales so that less point correspondences are required.
+     * Enabling this parameter is usually ok although less precise than
+     * when a null-space of dimension 2 is used.
+     *
+     * @return true to allow 3-dimensional null-space, false otherwise.
+     */
+    public boolean isNullspaceDimension3Allowed() {
+<span class="fc" id="L290">        return nullspaceDimension3Allowed;</span>
+    }
+
+    /**
+     * Specifies whether the case where a dimension 3 null-space is allowed.
+     * When allowed, additional constraints are taken into account to ensure
+     * equality of scales so that less point correspondences are required.
+     * Enabling this parameter is usually ok although less precise than
+     * when a null-space of dimension 2 is used.
+     *
+     * @param nullspaceDimension3Allowed true to allow 3-dimensional null-space,
+     *                                   false otherwise.
+     * @throws LockedException if estimator is locked.
+     */
+    public void setNullspaceDimension3Allowed(final boolean nullspaceDimension3Allowed) throws LockedException {
+<span class="fc bfc" id="L305" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L306">            throw new LockedException();</span>
+        }
+<span class="fc" id="L308">        this.nullspaceDimension3Allowed = nullspaceDimension3Allowed;</span>
+<span class="fc" id="L309">    }</span>
+
+    /**
+     * Gets threshold to determine whether 3D matched points are in a planar
+     * configuration.
+     * Points are considered to be laying in a plane when the smallest singular
+     * value of their covariance matrix has a value much smaller than the
+     * largest one as many times as this value.
+     *
+     * @return threshold to determine whether 3D matched points are in a planar
+     * configuration.
+     */
+    public double getPlanarThreshold() {
+<span class="fc" id="L322">        return planarThreshold;</span>
+    }
+
+    /**
+     * Sets threshold to determine whether 3D matched points are in a planar
+     * configuration.
+     * Points are considered to be laying in a plane when the smallest singular
+     * value of their covariance matrix has a value much smaller than the
+     * largest one as many times as this value.
+     *
+     * @param planarThreshold threshold to determine whether 3D matched points
+     *                        are in a planar configuration.
+     * @throws IllegalArgumentException if provided threshold is negative.
+     * @throws LockedException          if estimator is locked.
+     */
+    public void setPlanarThreshold(final double planarThreshold) throws LockedException {
+<span class="fc bfc" id="L338" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L339">            throw new LockedException();</span>
+        }
+<span class="pc bpc" id="L341" title="1 of 2 branches missed.">        if (planarThreshold &lt; 0.0) {</span>
+<span class="nc" id="L342">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L344">        this.planarThreshold = planarThreshold;</span>
+<span class="fc" id="L345">    }</span>
+
+    /**
+     * Gets intrinsic parameters of camera to be estimated.
+     *
+     * @return intrinsic parameters of camera to be estimated.
+     */
+    public PinholeCameraIntrinsicParameters getIntrinsic() {
+<span class="fc" id="L353">        return intrinsic;</span>
+    }
+
+    /**
+     * Sets intrinsic parameters of camera to be estimated.
+     *
+     * @param intrinsic intrinsic parameters of camera to be estimated.
+     * @throws LockedException if estimator is locked.
+     */
+    public void setIntrinsic(final PinholeCameraIntrinsicParameters intrinsic) throws LockedException {
+<span class="fc bfc" id="L363" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L364">            throw new LockedException();</span>
+        }
+<span class="fc" id="L366">        this.intrinsic = intrinsic;</span>
+<span class="fc" id="L367">    }</span>
+
+    /**
+     * Indicates if estimator is ready to start the pinhole camera estimation.
+     * This is true when input data (i.e. lists of 2D/3D matched points) are
+     * provided and a minimum of MIN_NUMBER_OF_POINT_CORRESPONDENCES are
+     * available.
+     *
+     * @return true if estimator is ready, false otherwise.
+     */
+    @Override
+    public boolean isReady() {
+<span class="fc bfc" id="L379" title="All 4 branches covered.">        return super.isReady() &amp;&amp; intrinsic != null;</span>
+    }
+
+    /**
+     * Returns value indicating if each picked subset point correspondences are
+     * normalized to increase the accuracy of the estimation.
+     *
+     * @return true if each picked subset point correspondences are normalized,
+     * false otherwise.
+     */
+    @Override
+    public boolean isNormalizeSubsetPointCorrespondences() {
+<span class="fc" id="L391">        return false;</span>
+    }
+
+    /**
+     * Sets value indicating if each picked subset point correspondences are
+     * normalized to increase the accuracy of the estimation.
+     *
+     * @param normalizeSubsetPointCorrespondences true if each picked subset
+     *                                            point correspondences are normalized, false otherwise.
+     * @throws LockedException if robust estimator is locked because an
+     *                         estimation is already in progress.
+     */
+    @Override
+    public void setNormalizeSubsetPointCorrespondences(final boolean normalizeSubsetPointCorrespondences)
+            throws LockedException {
+<span class="fc bfc" id="L406" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L407">            throw new LockedException();</span>
+        }
+<span class="fc" id="L409">    }</span>
+
+    /**
+     * Creates a pinhole camera robust estimator based on point correspondences
+     * and using provided robust estimator method.
+     *
+     * @param method method of a robust estimator algorithm to estimate the best
+     *               pinhole camera.
+     * @return an instance of a pinhole camera robust estimator.
+     */
+    public static EPnPPointCorrespondencePinholeCameraRobustEstimator create(final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L420" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L421">            case LMEDS -&gt; new LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();</span>
+<span class="fc" id="L422">            case MSAC -&gt; new MSACEPnPPointCorrespondencePinholeCameraRobustEstimator();</span>
+<span class="fc" id="L423">            case PROSAC -&gt; new PROSACEPnPPointCorrespondencePinholeCameraRobustEstimator();</span>
+<span class="fc" id="L424">            case PROMEDS -&gt; new PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();</span>
+<span class="fc" id="L425">            default -&gt; new RANSACEPnPPointCorrespondencePinholeCameraRobustEstimator();</span>
+        };
+    }
+
+    /**
+     * Creates a pinhole camera robust estimator based on point correspondences
+     * and using provided 2D/3D points and robust estimator method.
+     *
+     * @param points3D list of 3D points used to estimate a pinhole camera.
+     * @param points2D list of corresponding projected 2D points used to
+     *                 estimate a pinhole camera.
+     * @param method   method of a robust estimator algorithm to estimate the best
+     *                 pinhole camera.
+     * @return an instance of a pinhole camera robust estimator.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than required minimum size (6
+     *                                  correspondences).
+     */
+    public static EPnPPointCorrespondencePinholeCameraRobustEstimator create(
+            final List&lt;Point3D&gt; points3D, final List&lt;Point2D&gt; points2D, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L445" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L446">            case LMEDS -&gt; new LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator(points3D, points2D);</span>
+<span class="fc" id="L447">            case MSAC -&gt; new MSACEPnPPointCorrespondencePinholeCameraRobustEstimator(points3D, points2D);</span>
+<span class="fc" id="L448">            case PROSAC -&gt; new PROSACEPnPPointCorrespondencePinholeCameraRobustEstimator(points3D, points2D);</span>
+<span class="fc" id="L449">            case PROMEDS -&gt; new PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator(points3D, points2D);</span>
+<span class="fc" id="L450">            default -&gt; new RANSACEPnPPointCorrespondencePinholeCameraRobustEstimator(points3D, points2D);</span>
+        };
+    }
+
+    /**
+     * Creates a pinhole camera robust estimator based on point correspondences
+     * and using provided listener.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     * @param method   method of a robust estimator algorithm to estimate the best
+     *                 pinhole camera.
+     * @return an instance of a pinhole camera robust estimator.
+     */
+    public static EPnPPointCorrespondencePinholeCameraRobustEstimator create(
+            final PinholeCameraRobustEstimatorListener listener, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L466" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L467">            case LMEDS -&gt; new LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator(listener);</span>
+<span class="fc" id="L468">            case MSAC -&gt; new MSACEPnPPointCorrespondencePinholeCameraRobustEstimator(listener);</span>
+<span class="fc" id="L469">            case PROSAC -&gt; new PROSACEPnPPointCorrespondencePinholeCameraRobustEstimator(listener);</span>
+<span class="fc" id="L470">            case PROMEDS -&gt; new PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator(listener);</span>
+<span class="fc" id="L471">            default -&gt; new RANSACEPnPPointCorrespondencePinholeCameraRobustEstimator(listener);</span>
+        };
+    }
+
+    /**
+     * Creates a pinhole camera robust estimator based on point correspondences
+     * and using provided listener, 2D/3D points and robust estimator method.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     * @param points3D list of 3D points used to estimate a pinhole camera.
+     * @param points2D list of corresponding projected 2D points used to
+     *                 estimate a pinhole camera.
+     * @param method   method of a robust estimator algorithm to estimate the best
+     *                 pinhole camera.
+     * @return an instance of a pinhole camera robust estimator.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than required minimum size (6
+     *                                  correspondences).
+     */
+    public static EPnPPointCorrespondencePinholeCameraRobustEstimator create(
+            final PinholeCameraRobustEstimatorListener listener, final List&lt;Point3D&gt; points3D,
+            final List&lt;Point2D&gt; points2D, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L494" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L495">            case LMEDS -&gt; new LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator(listener, points3D, points2D);</span>
+<span class="fc" id="L496">            case MSAC -&gt; new MSACEPnPPointCorrespondencePinholeCameraRobustEstimator(listener, points3D, points2D);</span>
+<span class="fc" id="L497">            case PROSAC -&gt; new PROSACEPnPPointCorrespondencePinholeCameraRobustEstimator(listener, points3D, points2D);</span>
+<span class="fc" id="L498">            case PROMEDS -&gt; new PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator(</span>
+                    listener, points3D, points2D);
+<span class="fc" id="L500">            default -&gt; new RANSACEPnPPointCorrespondencePinholeCameraRobustEstimator(listener, points3D, points2D);</span>
+        };
+    }
+
+    /**
+     * Creates a pinhole camera robust estimator based on point correspondences
+     * and using provided quality scores and robust estimator method.
+     *
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @param method        method of a robust estimator algorithm to estimate the best
+     *                      pinhole camera.
+     * @return an instance of a pinhole camera robust estimator.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than required minimum size (6 samples).
+     */
+    public static EPnPPointCorrespondencePinholeCameraRobustEstimator create(
+            final double[] qualityScores, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L518" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L519">            case LMEDS -&gt; new LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator();</span>
+<span class="fc" id="L520">            case MSAC -&gt; new MSACEPnPPointCorrespondencePinholeCameraRobustEstimator();</span>
+<span class="fc" id="L521">            case PROSAC -&gt; new PROSACEPnPPointCorrespondencePinholeCameraRobustEstimator(qualityScores);</span>
+<span class="fc" id="L522">            case PROMEDS -&gt; new PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator(qualityScores);</span>
+<span class="fc" id="L523">            default -&gt; new RANSACEPnPPointCorrespondencePinholeCameraRobustEstimator();</span>
+        };
+    }
+
+    /**
+     * Creates a pinhole camera robust estimator based on point correspondences
+     * and using provided 2D/3D points, quality scores and robust estimator
+     * method.
+     *
+     * @param points3D      list of 3D points used to estimate a pinhole camera.
+     * @param points2D      list of corresponding projected 2D points used to
+     *                      estimate a pinhole camera.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @param method        method of a robust estimator algorithm to estimate the best
+     *                      pinhole camera.
+     * @return an instance of a pinhole camera robust estimator.
+     * @throws IllegalArgumentException if provided lists of points and quality
+     *                                  scores don't have the same size or their size is smaller than required
+     *                                  minimum size (6 correspondences).
+     */
+    public static EPnPPointCorrespondencePinholeCameraRobustEstimator create(
+            final List&lt;Point3D&gt; points3D, final List&lt;Point2D&gt; points2D, final double[] qualityScores,
+            final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L547" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L548">            case LMEDS -&gt; new LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator(points3D, points2D);</span>
+<span class="fc" id="L549">            case MSAC -&gt; new MSACEPnPPointCorrespondencePinholeCameraRobustEstimator(points3D, points2D);</span>
+<span class="fc" id="L550">            case PROSAC -&gt; new PROSACEPnPPointCorrespondencePinholeCameraRobustEstimator(</span>
+                    points3D, points2D, qualityScores);
+<span class="fc" id="L552">            case PROMEDS -&gt; new PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator(</span>
+                    points3D, points2D, qualityScores);
+<span class="fc" id="L554">            default -&gt; new RANSACEPnPPointCorrespondencePinholeCameraRobustEstimator(points3D, points2D);</span>
+        };
+    }
+
+    /**
+     * Creates a pinhole camera robust estimator based on point correspondences
+     * and using provided listener and quality scores.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @param method        method of a robust estimator algorithm to estimate the best
+     *                      pinhole camera.
+     * @return an instance of a pinhole camera robust estimator.
+     * @throws IllegalArgumentException if provided quality scores don't have
+     *                                  the required minimum size (6 correspondences).
+     */
+    public static EPnPPointCorrespondencePinholeCameraRobustEstimator create(
+            final PinholeCameraRobustEstimatorListener listener, final double[] qualityScores,
+            final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L575" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L576">            case LMEDS -&gt; new LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator(listener);</span>
+<span class="fc" id="L577">            case MSAC -&gt; new MSACEPnPPointCorrespondencePinholeCameraRobustEstimator(listener);</span>
+<span class="fc" id="L578">            case PROSAC -&gt; new PROSACEPnPPointCorrespondencePinholeCameraRobustEstimator(listener, qualityScores);</span>
+<span class="fc" id="L579">            case PROMEDS -&gt; new PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator(listener, qualityScores);</span>
+<span class="fc" id="L580">            default -&gt; new RANSACEPnPPointCorrespondencePinholeCameraRobustEstimator(listener);</span>
+        };
+    }
+
+    /**
+     * Creates a pinhole camera robust estimator based on point correspondences
+     * and using provided listener, 2D/3D points, quality scores and robust
+     * estimator method.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param points3D      list of 3D points used to estimate a pinhole camera.
+     * @param points2D      list of corresponding projected 2D points used to
+     *                      estimate a pinhole camera.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @param method        method of a robust estimator algorithm to estimate the best
+     *                      pinhole camera.
+     * @return an instance of a pinhole camera robust estimator.
+     * @throws IllegalArgumentException if provided lists of points and quality
+     *                                  scores don't have the same size or their size is smaller than required
+     *                                  minimum size (6 correspondences).
+     */
+    public static EPnPPointCorrespondencePinholeCameraRobustEstimator create(
+            final PinholeCameraRobustEstimatorListener listener, final List&lt;Point3D&gt; points3D,
+            final List&lt;Point2D&gt; points2D, final double[] qualityScores, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L606" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L607">            case LMEDS -&gt; new LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator(listener, points3D, points2D);</span>
+<span class="fc" id="L608">            case MSAC -&gt; new MSACEPnPPointCorrespondencePinholeCameraRobustEstimator(listener, points3D, points2D);</span>
+<span class="fc" id="L609">            case PROSAC -&gt; new PROSACEPnPPointCorrespondencePinholeCameraRobustEstimator(</span>
+                    listener, points3D, points2D, qualityScores);
+<span class="fc" id="L611">            case PROMEDS -&gt; new PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator(</span>
+                    listener, points3D, points2D, qualityScores);
+<span class="fc" id="L613">            default -&gt; new RANSACEPnPPointCorrespondencePinholeCameraRobustEstimator(listener, points3D, points2D);</span>
+        };
+    }
+
+    /**
+     * Creates a pinhole camera robust estimator based on point correspondences
+     * and using provided robust estimator method.
+     *
+     * @param intrinsic intrinsic parameters of camera to be estimated.
+     * @param method    method of a robust estimator algorithm to estimate the best
+     *                  pinhole camera.
+     * @return an instance of a pinhole camera robust estimator.
+     */
+    public static EPnPPointCorrespondencePinholeCameraRobustEstimator create(
+            final PinholeCameraIntrinsicParameters intrinsic, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L628" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L629">            case LMEDS -&gt; new LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator(intrinsic);</span>
+<span class="fc" id="L630">            case MSAC -&gt; new MSACEPnPPointCorrespondencePinholeCameraRobustEstimator(intrinsic);</span>
+<span class="fc" id="L631">            case PROSAC -&gt; new PROSACEPnPPointCorrespondencePinholeCameraRobustEstimator(intrinsic);</span>
+<span class="fc" id="L632">            case PROMEDS -&gt; new PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator(intrinsic);</span>
+<span class="fc" id="L633">            default -&gt; new RANSACEPnPPointCorrespondencePinholeCameraRobustEstimator(intrinsic);</span>
+        };
+    }
+
+    /**
+     * Creates a pinhole camera robust estimator based on point correspondences
+     * and using provided 2D/3D points and robust estimator method.
+     *
+     * @param intrinsic intrinsic parameters of camera to be estimated.
+     * @param points3D  list of 3D points used to estimate a pinhole camera.
+     * @param points2D  list of corresponding projected 2D points used to
+     *                  estimate a pinhole camera.
+     * @param method    method of a robust estimator algorithm to estimate the best
+     *                  pinhole camera.
+     * @return an instance of a pinhole camera robust estimator.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than required minimum size (6
+     *                                  correspondences).
+     */
+    public static EPnPPointCorrespondencePinholeCameraRobustEstimator create(
+            final PinholeCameraIntrinsicParameters intrinsic, final List&lt;Point3D&gt; points3D,
+            final List&lt;Point2D&gt; points2D, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L655" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L656">            case LMEDS -&gt; new LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator(intrinsic, points3D, points2D);</span>
+<span class="fc" id="L657">            case MSAC -&gt; new MSACEPnPPointCorrespondencePinholeCameraRobustEstimator(intrinsic, points3D, points2D);</span>
+<span class="fc" id="L658">            case PROSAC -&gt; new PROSACEPnPPointCorrespondencePinholeCameraRobustEstimator(intrinsic, points3D, points2D);</span>
+<span class="fc" id="L659">            case PROMEDS -&gt; new PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator(</span>
+                    intrinsic, points3D, points2D);
+<span class="fc" id="L661">            default -&gt; new RANSACEPnPPointCorrespondencePinholeCameraRobustEstimator(intrinsic, points3D, points2D);</span>
+        };
+    }
+
+    /**
+     * Creates a pinhole camera robust estimator based on point correspondences
+     * and using provided listener.
+     *
+     * @param listener  listener to be notified of events such as when estimation
+     *                  starts, ends or its progress significantly changes.
+     * @param intrinsic intrinsic parameters of camera to be estimated.
+     * @param method    method of a robust estimator algorithm to estimate the best
+     *                  pinhole camera.
+     * @return an instance of a pinhole camera robust estimator.
+     */
+    public static EPnPPointCorrespondencePinholeCameraRobustEstimator create(
+            final PinholeCameraRobustEstimatorListener listener, final PinholeCameraIntrinsicParameters intrinsic,
+            final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L679" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L680">            case LMEDS -&gt; new LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator(listener, intrinsic);</span>
+<span class="fc" id="L681">            case MSAC -&gt; new MSACEPnPPointCorrespondencePinholeCameraRobustEstimator(listener, intrinsic);</span>
+<span class="fc" id="L682">            case PROSAC -&gt; new PROSACEPnPPointCorrespondencePinholeCameraRobustEstimator(listener, intrinsic);</span>
+<span class="fc" id="L683">            case PROMEDS -&gt; new PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator(listener, intrinsic);</span>
+<span class="fc" id="L684">            default -&gt; new RANSACEPnPPointCorrespondencePinholeCameraRobustEstimator(listener, intrinsic);</span>
+        };
+    }
+
+    /**
+     * Creates a pinhole camera robust estimator based on point correspondences
+     * and using provided listener, 2D/3D points and robust estimator method.
+     *
+     * @param listener  listener to be notified of events such as when estimation
+     *                  starts, ends or its progress significantly changes.
+     * @param intrinsic intrinsic parameters of camera to be estimated.
+     * @param points3D  list of 3D points used to estimate a pinhole camera.
+     * @param points2D  list of corresponding projected 2D points used to
+     *                  estimate a pinhole camera.
+     * @param method    method of a robust estimator algorithm to estimate the best
+     *                  pinhole camera.
+     * @return an instance of a pinhole camera robust estimator.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than required minimum size (6
+     *                                  correspondences).
+     */
+    public static EPnPPointCorrespondencePinholeCameraRobustEstimator create(
+            final PinholeCameraRobustEstimatorListener listener, final PinholeCameraIntrinsicParameters intrinsic,
+            final List&lt;Point3D&gt; points3D, final List&lt;Point2D&gt; points2D, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L708" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L709">            case LMEDS -&gt; new LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator(</span>
+                    listener, intrinsic, points3D, points2D);
+<span class="fc" id="L711">            case MSAC -&gt; new MSACEPnPPointCorrespondencePinholeCameraRobustEstimator(</span>
+                    listener, intrinsic, points3D, points2D);
+<span class="fc" id="L713">            case PROSAC -&gt; new PROSACEPnPPointCorrespondencePinholeCameraRobustEstimator(</span>
+                    listener, intrinsic, points3D, points2D);
+<span class="fc" id="L715">            case PROMEDS -&gt; new PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator(</span>
+                    listener, intrinsic, points3D, points2D);
+<span class="fc" id="L717">            default -&gt; new RANSACEPnPPointCorrespondencePinholeCameraRobustEstimator(</span>
+                    listener, intrinsic, points3D, points2D);
+        };
+    }
+
+    /**
+     * Creates a pinhole camera robust estimator based on point correspondences
+     * and using provided quality scores and robust estimator method.
+     *
+     * @param intrinsic     intrinsic parameters of camera to be estimated.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @param method        method of a robust estimator algorithm to estimate the best
+     *                      pinhole camera.
+     * @return an instance of a pinhole camera robust estimator.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than required minimum size (6 samples).
+     */
+    public static EPnPPointCorrespondencePinholeCameraRobustEstimator create(
+            final PinholeCameraIntrinsicParameters intrinsic, final double[] qualityScores,
+            final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L738" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L739">            case LMEDS -&gt; new LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator(intrinsic);</span>
+<span class="fc" id="L740">            case MSAC -&gt; new MSACEPnPPointCorrespondencePinholeCameraRobustEstimator(intrinsic);</span>
+<span class="fc" id="L741">            case PROSAC -&gt; new PROSACEPnPPointCorrespondencePinholeCameraRobustEstimator(intrinsic, qualityScores);</span>
+<span class="fc" id="L742">            case PROMEDS -&gt; new PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator(intrinsic, qualityScores);</span>
+<span class="fc" id="L743">            default -&gt; new RANSACEPnPPointCorrespondencePinholeCameraRobustEstimator(intrinsic);</span>
+        };
+    }
+
+    /**
+     * Creates a pinhole camera robust estimator based on point correspondences
+     * and using provided 2D/3D points, quality scores and robust estimator
+     * method.
+     *
+     * @param intrinsic     intrinsic parameters of camera to be estimated.
+     * @param points3D      list of 3D points used to estimate a pinhole camera.
+     * @param points2D      list of corresponding projected 2D points used to
+     *                      estimate a pinhole camera.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @param method        method of a robust estimator algorithm to estimate the best
+     *                      pinhole camera.
+     * @return an instance of a pinhole camera robust estimator.
+     * @throws IllegalArgumentException if provided lists of points and quality
+     *                                  scores don't have the same size or their size is smaller than required
+     *                                  minimum size (6 correspondences).
+     */
+    public static EPnPPointCorrespondencePinholeCameraRobustEstimator create(
+            final PinholeCameraIntrinsicParameters intrinsic, final List&lt;Point3D&gt; points3D,
+            final List&lt;Point2D&gt; points2D, final double[] qualityScores, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L768" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L769">            case LMEDS -&gt; new LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator(intrinsic, points3D, points2D);</span>
+<span class="fc" id="L770">            case MSAC -&gt; new MSACEPnPPointCorrespondencePinholeCameraRobustEstimator(intrinsic, points3D, points2D);</span>
+<span class="fc" id="L771">            case PROSAC -&gt; new PROSACEPnPPointCorrespondencePinholeCameraRobustEstimator(</span>
+                    intrinsic, points3D, points2D, qualityScores);
+<span class="fc" id="L773">            case PROMEDS -&gt; new PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator(</span>
+                    intrinsic, points3D, points2D, qualityScores);
+<span class="fc" id="L775">            default -&gt; new RANSACEPnPPointCorrespondencePinholeCameraRobustEstimator(intrinsic, points3D, points2D);</span>
+        };
+    }
+
+    /**
+     * Creates a pinhole camera robust estimator based on point correspondences
+     * and using provided listener and quality scores.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param intrinsic     intrinsic parameters of camera to be estimated.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @param method        method of a robust estimator algorithm to estimate the best
+     *                      pinhole camera.
+     * @return an instance of a pinhole camera robust estimator.
+     * @throws IllegalArgumentException if provided quality scores don't have
+     *                                  the required minimum size (6 correspondences).
+     */
+    public static EPnPPointCorrespondencePinholeCameraRobustEstimator create(
+            final PinholeCameraRobustEstimatorListener listener, final PinholeCameraIntrinsicParameters intrinsic,
+            final double[] qualityScores, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L797" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L798">            case LMEDS -&gt; new LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator(listener, intrinsic);</span>
+<span class="fc" id="L799">            case MSAC -&gt; new MSACEPnPPointCorrespondencePinholeCameraRobustEstimator(listener, intrinsic);</span>
+<span class="fc" id="L800">            case PROSAC -&gt; new PROSACEPnPPointCorrespondencePinholeCameraRobustEstimator(</span>
+                    listener, intrinsic, qualityScores);
+<span class="fc" id="L802">            case PROMEDS -&gt; new PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator(</span>
+                    listener, intrinsic, qualityScores);
+<span class="fc" id="L804">            default -&gt; new RANSACEPnPPointCorrespondencePinholeCameraRobustEstimator(listener, intrinsic);</span>
+        };
+    }
+
+    /**
+     * Creates a pinhole camera robust estimator based on point correspondences
+     * and using provided listener, 2D/3D points, quality scores and robust
+     * estimator method.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param intrinsic     intrinsic parameters of camera to be estimated.
+     * @param points3D      list of 3D points used to estimate a pinhole camera.
+     * @param points2D      list of corresponding projected 2D points used to
+     *                      estimate a pinhole camera.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @param method        method of a robust estimator algorithm to estimate the best
+     *                      pinhole camera.
+     * @return an instance of a pinhole camera robust estimator.
+     * @throws IllegalArgumentException if provided lists of points and quality
+     *                                  scores don't have the same size or their size is smaller than required
+     *                                  minimum size (6 correspondences).
+     */
+    public static EPnPPointCorrespondencePinholeCameraRobustEstimator create(
+            final PinholeCameraRobustEstimatorListener listener, final PinholeCameraIntrinsicParameters intrinsic,
+            final List&lt;Point3D&gt; points3D, final List&lt;Point2D&gt; points2D, final double[] qualityScores,
+            final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L832" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L833">            case LMEDS -&gt; new LMedSEPnPPointCorrespondencePinholeCameraRobustEstimator(</span>
+                    listener, intrinsic, points3D, points2D);
+<span class="fc" id="L835">            case MSAC -&gt; new MSACEPnPPointCorrespondencePinholeCameraRobustEstimator(</span>
+                    listener, intrinsic, points3D, points2D);
+<span class="fc" id="L837">            case PROSAC -&gt; new PROSACEPnPPointCorrespondencePinholeCameraRobustEstimator(</span>
+                    listener, intrinsic, points3D, points2D, qualityScores);
+<span class="fc" id="L839">            case PROMEDS -&gt; new PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator(</span>
+                    listener, intrinsic, points3D, points2D, qualityScores);
+<span class="fc" id="L841">            default -&gt; new RANSACEPnPPointCorrespondencePinholeCameraRobustEstimator(</span>
+                    listener, intrinsic, points3D, points2D);
+        };
+    }
+
+    /**
+     * Creates a pinhole camera robust estimator based on point correspondences
+     * and using default robust estimator method.
+     *
+     * @return an instance of a pinhole camera robust estimator.
+     */
+    public static EPnPPointCorrespondencePinholeCameraRobustEstimator create() {
+<span class="fc" id="L853">        return create(DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a pinhole camera robust estimator based on point correspondences
+     * and using provided 2D/3D points and default robust estimator method.
+     *
+     * @param points3D list of 3D points used to estimate a pinhole camera.
+     * @param points2D list of corresponding projected 2D points used to
+     *                 estimate a pinhole camera.
+     * @return an instance of a pinhole camera robust estimator.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than required minimum size
+     *                                  (6 correspondences).
+     */
+    public static EPnPPointCorrespondencePinholeCameraRobustEstimator create(
+            final List&lt;Point3D&gt; points3D, final List&lt;Point2D&gt; points2D) {
+<span class="fc" id="L870">        return create(points3D, points2D, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a pinhole camera robust estimator based on point
+     * correspondences and using provided listener and default robust estimator
+     * method.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     * @return an instance of a pinhole camera robust estimator.
+     */
+    public static EPnPPointCorrespondencePinholeCameraRobustEstimator create(
+            final PinholeCameraRobustEstimatorListener listener) {
+<span class="fc" id="L884">        return create(listener, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a pinhole camera robust estimator based on point correspondences
+     * and using provided listener, 2D/3D points and default robust estimator
+     * method.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     * @param points3D list of 3D points used to estimate a pinhole camera.
+     * @param points2D list of corresponding projected 2D points used to
+     *                 estimate a pinhole camera.
+     * @return an instance of a pinhole camera robust estimator.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than required minimum size
+     *                                  (6 correspondences).
+     */
+    public static EPnPPointCorrespondencePinholeCameraRobustEstimator create(
+            final PinholeCameraRobustEstimatorListener listener, final List&lt;Point3D&gt; points3D,
+            final List&lt;Point2D&gt; points2D) {
+<span class="fc" id="L905">        return create(listener, points3D, points2D, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a pinhole camera robust estimator based on point correspondences
+     * and using provided quality scores and default robust estimator method.
+     *
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @return an instance of a pinhole camera robust estimator.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than required minimum size (6 samples).
+     */
+    public static EPnPPointCorrespondencePinholeCameraRobustEstimator create(final double[] qualityScores) {
+<span class="fc" id="L919">        return create(qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a pinhole camera robust estimator based on point correspondences
+     * and using provided 2D/3D points, quality scores and default robust
+     * estimator method.
+     *
+     * @param points3D      list of 3D points used to estimate a pinhole camera.
+     * @param points2D      list of corresponding projected 2D points used to
+     *                      estimate a pinhole camera.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @return an instance of a pinhole camera robust estimator.
+     * @throws IllegalArgumentException if provided lists of points and quality
+     *                                  scores don't have the same size or their size is smaller than required
+     *                                  minimum size (6 correspondences).
+     */
+    public static EPnPPointCorrespondencePinholeCameraRobustEstimator create(
+            final List&lt;Point3D&gt; points3D, final List&lt;Point2D&gt; points2D, final double[] qualityScores) {
+<span class="fc" id="L939">        return create(points3D, points2D, qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a pinhole camera robust estimator based on point
+     * correspondences and using provided listener, quality scores and default
+     * robust estimator method.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @return an instance of a pinhole camera robust estimator.
+     * @throws IllegalArgumentException if provided quality scores don't have
+     *                                  the required minimum size (6 correspondences).
+     */
+    public static EPnPPointCorrespondencePinholeCameraRobustEstimator create(
+            final PinholeCameraRobustEstimatorListener listener, final double[] qualityScores) {
+<span class="fc" id="L957">        return create(listener, qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a pinhole camera robust estimator based on point correspondences
+     * and using provided listener, 2D/3D points, quality scores and default
+     * robust estimator method.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param points3D      list of 3D points used to estimate a pinhole camera.
+     * @param points2D      list of corresponding projected 2D points used to
+     *                      estimate a pinhole camera.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @return an instance of a pinhole camera robust estimator.
+     * @throws IllegalArgumentException if provided lists of points and quality
+     *                                  scores don't have the same size or their size is smaller than required
+     *                                  minimum size (6 correspondences).
+     */
+    public static EPnPPointCorrespondencePinholeCameraRobustEstimator create(
+            final PinholeCameraRobustEstimatorListener listener, final List&lt;Point3D&gt; points3D,
+            final List&lt;Point2D&gt; points2D, final double[] qualityScores) {
+<span class="fc" id="L980">        return create(listener, points3D, points2D, qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a pinhole camera robust estimator based on point correspondences
+     * and using default robust estimator method.
+     *
+     * @param intrinsic intrinsic parameters of camera to be estimated.
+     * @return an instance of a pinhole camera robust estimator.
+     */
+    public static EPnPPointCorrespondencePinholeCameraRobustEstimator create(
+            final PinholeCameraIntrinsicParameters intrinsic) {
+<span class="fc" id="L992">        return create(intrinsic, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a pinhole camera robust estimator based on point correspondences
+     * and using provided 2D/3D points and default robust estimator method.
+     *
+     * @param intrinsic intrinsic parameters of camera to be estimated.
+     * @param points3D  list of 3D points used to estimate a pinhole camera.
+     * @param points2D  list of corresponding projected 2D points used to
+     *                  estimate a pinhole camera.
+     * @return an instance of a pinhole camera robust estimator.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than required minimum size
+     *                                  (6 correspondences).
+     */
+    public static EPnPPointCorrespondencePinholeCameraRobustEstimator create(
+            final PinholeCameraIntrinsicParameters intrinsic, final List&lt;Point3D&gt; points3D,
+            final List&lt;Point2D&gt; points2D) {
+<span class="fc" id="L1011">        return create(intrinsic, points3D, points2D, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a pinhole camera robust estimator based on point
+     * correspondences and using provided listener and default robust estimator
+     * method.
+     *
+     * @param listener  listener to be notified of events such as when estimation
+     *                  starts, ends or its progress significantly changes.
+     * @param intrinsic intrinsic parameters of camera to be estimated.
+     * @return an instance of a pinhole camera robust estimator.
+     */
+    public static EPnPPointCorrespondencePinholeCameraRobustEstimator create(
+            final PinholeCameraRobustEstimatorListener listener, final PinholeCameraIntrinsicParameters intrinsic) {
+<span class="fc" id="L1026">        return create(listener, intrinsic, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a pinhole camera robust estimator based on point correspondences
+     * and using provided listener, 2D/3D points and default robust estimator
+     * method.
+     *
+     * @param listener  listener to be notified of events such as when estimation
+     *                  starts, ends or its progress significantly changes.
+     * @param intrinsic intrinsic parameters of camera to be estimated.
+     * @param points3D  list of 3D points used to estimate a pinhole camera.
+     * @param points2D  list of corresponding projected 2D points used to
+     *                  estimate a pinhole camera.
+     * @return an instance of a pinhole camera robust estimator.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than required minimum size
+     *                                  (6 correspondences).
+     */
+    public static EPnPPointCorrespondencePinholeCameraRobustEstimator create(
+            final PinholeCameraRobustEstimatorListener listener, final PinholeCameraIntrinsicParameters intrinsic,
+            final List&lt;Point3D&gt; points3D, final List&lt;Point2D&gt; points2D) {
+<span class="fc" id="L1048">        return create(listener, intrinsic, points3D, points2D, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a pinhole camera robust estimator based on point correspondences
+     * and using provided quality scores and default robust estimator method.
+     *
+     * @param intrinsic     intrinsic parameters of camera to be estimated.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @return an instance of a pinhole camera robust estimator.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than required minimum size (6 samples).
+     */
+    public static EPnPPointCorrespondencePinholeCameraRobustEstimator create(
+            final PinholeCameraIntrinsicParameters intrinsic, final double[] qualityScores) {
+<span class="fc" id="L1064">        return create(intrinsic, qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a pinhole camera robust estimator based on point correspondences
+     * and using provided 2D/3D points, quality scores and default robust
+     * estimator method.
+     *
+     * @param intrinsic     intrinsic parameters of camera to be estimated.
+     * @param points3D      list of 3D points used to estimate a pinhole camera.
+     * @param points2D      list of corresponding projected 2D points used to
+     *                      estimate a pinhole camera.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @return an instance of a pinhole camera robust estimator.
+     * @throws IllegalArgumentException if provided lists of points and quality
+     *                                  scores don't have the same size or their size is smaller than required
+     *                                  minimum size (6 correspondences).
+     */
+    public static EPnPPointCorrespondencePinholeCameraRobustEstimator create(
+            final PinholeCameraIntrinsicParameters intrinsic, final List&lt;Point3D&gt; points3D,
+            final List&lt;Point2D&gt; points2D, final double[] qualityScores) {
+<span class="fc" id="L1086">        return create(intrinsic, points3D, points2D, qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a pinhole camera robust estimator based on point
+     * correspondences and using provided listener, quality scores and default
+     * robust estimator method.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param intrinsic     intrinsic parameters of camera to be estimated.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @return an instance of a pinhole camera robust estimator.
+     * @throws IllegalArgumentException if provided quality scores don't have
+     *                                  the required minimum size (6 correspondences).
+     */
+    public static EPnPPointCorrespondencePinholeCameraRobustEstimator create(
+            final PinholeCameraRobustEstimatorListener listener, final PinholeCameraIntrinsicParameters intrinsic,
+            final double[] qualityScores) {
+<span class="fc" id="L1106">        return create(listener, intrinsic, qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a pinhole camera robust estimator based on point correspondences
+     * and using provided listener, 2D/3D points, quality scores and default
+     * robust estimator method.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param intrinsic     intrinsic parameters of camera to be estimated.
+     * @param points3D      list of 3D points used to estimate a pinhole camera.
+     * @param points2D      list of corresponding projected 2D points used to
+     *                      estimate a pinhole camera.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @return an instance of a pinhole camera robust estimator.
+     * @throws IllegalArgumentException if provided lists of points and quality
+     *                                  scores don't have the same size or their size is smaller than required
+     *                                  minimum size (6 correspondences).
+     */
+    public static EPnPPointCorrespondencePinholeCameraRobustEstimator create(
+            final PinholeCameraRobustEstimatorListener listener, final PinholeCameraIntrinsicParameters intrinsic,
+            final List&lt;Point3D&gt; points3D, final List&lt;Point2D&gt; points2D, final double[] qualityScores) {
+<span class="fc" id="L1130">        return create(listener, intrinsic, points3D, points2D, qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Listener shared by all the robust estimator implementations (RANSAC, LMedS, MSAC, PROSAC and PROMedS).
+     * Implementations only need to override the thresholds and quality scores they require.
+     */
+    class RobustListener implements PROMedSRobustEstimatorListener&lt;PinholeCamera&gt;,
+            MSACRobustEstimatorListener&lt;PinholeCamera&gt; {
+
+        /**
+         * Point to be reused when computing residuals.
+         */
+<span class="fc" id="L1143">        protected final Point2D testPoint = Point2D.create(CoordinatesType.HOMOGENEOUS_COORDINATES);</span>
+
+        /**
+         * 3D points for a subset of samples.
+         */
+<span class="fc" id="L1148">        protected final List&lt;Point3D&gt; subset3D = new ArrayList&lt;&gt;();</span>
+
+        /**
+         * 2D points for a subset of samples.
+         */
+<span class="fc" id="L1153">        protected final List&lt;Point2D&gt; subset2D = new ArrayList&lt;&gt;();</span>
+
+        /**
+         * Non robust estimator used to estimate solutions for subsets of samples.
+         */
+        private final EPnPPointCorrespondencePinholeCameraEstimator nonRobustEstimator;
+
+        /**
+         * Constructor.
+         *
+         * @param nonRobustEstimator non robust estimator used to estimate solutions for subsets of samples.
+         */
+<span class="fc" id="L1165">        RobustListener(final EPnPPointCorrespondencePinholeCameraEstimator nonRobustEstimator) {</span>
+<span class="fc" id="L1166">            this.nonRobustEstimator = nonRobustEstimator;</span>
+<span class="fc" id="L1167">        }</span>
+
+        @Override
+        public int getTotalSamples() {
+<span class="fc" id="L1171">            return points3D.size();</span>
+        }
+
+        @Override
+        public int getSubsetSize() {
+<span class="fc" id="L1176">            return PointCorrespondencePinholeCameraEstimator.MIN_NUMBER_OF_POINT_CORRESPONDENCES;</span>
+        }
+
+        @Override
+        public void estimatePreliminarSolutions(final int[] samplesIndices, final List&lt;PinholeCamera&gt; solutions) {
+<span class="fc" id="L1181">            subset3D.clear();</span>
+<span class="fc" id="L1182">            subset3D.add(points3D.get(samplesIndices[0]));</span>
+<span class="fc" id="L1183">            subset3D.add(points3D.get(samplesIndices[1]));</span>
+<span class="fc" id="L1184">            subset3D.add(points3D.get(samplesIndices[2]));</span>
+<span class="fc" id="L1185">            subset3D.add(points3D.get(samplesIndices[3]));</span>
+<span class="fc" id="L1186">            subset3D.add(points3D.get(samplesIndices[4]));</span>
+<span class="fc" id="L1187">            subset3D.add(points3D.get(samplesIndices[5]));</span>
+
+<span class="fc" id="L1189">            subset2D.clear();</span>
+<span class="fc" id="L1190">            subset2D.add(points2D.get(samplesIndices[0]));</span>
+<span class="fc" id="L1191">            subset2D.add(points2D.get(samplesIndices[1]));</span>
+<span class="fc" id="L1192">            subset2D.add(points2D.get(samplesIndices[2]));</span>
+<span class="fc" id="L1193">            subset2D.add(points2D.get(samplesIndices[3]));</span>
+<span class="fc" id="L1194">            subset2D.add(points2D.get(samplesIndices[4]));</span>
+<span class="fc" id="L1195">            subset2D.add(points2D.get(samplesIndices[5]));</span>
+
+            try {
+<span class="fc" id="L1198">                nonRobustEstimator.setLists(subset3D, subset2D);</span>
+
+<span class="fc" id="L1200">                final var cam = nonRobustEstimator.estimate();</span>
+<span class="fc" id="L1201">                solutions.add(cam);</span>
+<span class="nc" id="L1202">            } catch (final GeometryEstimatorException | RuntimeException ignore) {</span>
+                // if points configuration is degenerate, no solution is added
+<span class="fc" id="L1204">            }</span>
+<span class="fc" id="L1205">        }</span>
+
+        @Override
+        public double computeResidual(final PinholeCamera currentEstimation, int i) {
+            // pick i-th points
+<span class="fc" id="L1210">            final var point3D = points3D.get(i);</span>
+<span class="fc" id="L1211">            final var point2D = points2D.get(i);</span>
+
+            // project point3D into test point
+<span class="fc" id="L1214">            currentEstimation.project(point3D, testPoint);</span>
+
+            // compare test point and 2D point
+<span class="fc" id="L1217">            return testPoint.distanceTo(point2D);</span>
+        }
+
+        @Override
+        public boolean isReady() {
+<span class="fc" id="L1222">            return EPnPPointCorrespondencePinholeCameraRobustEstimator.this.isReady();</span>
+        }
+
+        @Override
+        public void onEstimateStart(final RobustEstimator&lt;PinholeCamera&gt; estimator) {
+<span class="pc bpc" id="L1227" title="1 of 2 branches missed.">            if (listener != null) {</span>
+<span class="fc" id="L1228">                listener.onEstimateStart(EPnPPointCorrespondencePinholeCameraRobustEstimator.this);</span>
+            }
+<span class="fc" id="L1230">        }</span>
+
+        @Override
+        public void onEstimateEnd(final RobustEstimator&lt;PinholeCamera&gt; estimator) {
+<span class="pc bpc" id="L1234" title="1 of 2 branches missed.">            if (listener != null) {</span>
+<span class="fc" id="L1235">                listener.onEstimateEnd(EPnPPointCorrespondencePinholeCameraRobustEstimator.this);</span>
+            }
+<span class="fc" id="L1237">        }</span>
+
+        @Override
+        public void onEstimateNextIteration(final RobustEstimator&lt;PinholeCamera&gt; estimator, final int iteration) {
+<span class="pc bpc" id="L1241" title="1 of 2 branches missed.">            if (listener != null) {</span>
+<span class="fc" id="L1242">                listener.onEstimateNextIteration(</span>
+                        EPnPPointCorrespondencePinholeCameraRobustEstimator.this, iteration);
+            }
+<span class="fc" id="L1245">        }</span>
+
+        @Override
+        public void onEstimateProgressChange(final RobustEstimator&lt;PinholeCamera&gt; estimator, final float progress) {
+<span class="pc bpc" id="L1249" title="1 of 2 branches missed.">            if (listener != null) {</span>
+<span class="fc" id="L1250">                listener.onEstimateProgressChange(</span>
+                        EPnPPointCorrespondencePinholeCameraRobustEstimator.this, progress);
+            }
+<span class="fc" id="L1253">        }</span>
+
+        @Override
+        public double getThreshold() {
+<span class="nc" id="L1257">            return 0.0;</span>
+        }
+
+        @Override
+        public double[] getQualityScores() {
+<span class="nc" id="L1262">            return null;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

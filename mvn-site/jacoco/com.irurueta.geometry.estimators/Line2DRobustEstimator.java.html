@@ -1,0 +1,829 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Line2DRobustEstimator.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.estimators</a> &gt; <span class="el_source">Line2DRobustEstimator.java</span></div><h1>Line2DRobustEstimator.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2015 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.estimators;
+
+import com.irurueta.geometry.CoincidentPointsException;
+import com.irurueta.geometry.Line2D;
+import com.irurueta.geometry.Point2D;
+import com.irurueta.numerical.robust.MSACRobustEstimatorListener;
+import com.irurueta.numerical.robust.PROMedSRobustEstimatorListener;
+import com.irurueta.numerical.robust.RobustEstimator;
+import com.irurueta.numerical.robust.RobustEstimatorException;
+import com.irurueta.numerical.robust.RobustEstimatorMethod;
+
+import java.util.List;
+
+/**
+ * This is an abstract class for algorithms to robustly find the best 2D line
+ * that passes through a collection of 2D points.
+ * Implementations of this class should be able to detect and discard outliers
+ * in order to find the best solution.
+ * &lt;p&gt;
+ * Instances of this class are not thread-safe: they are meant to be configured and
+ * executed from a single thread for performance reasons. The {@code locked} flag only
+ * prevents changing settings while an estimation started from that same thread is in
+ * progress; it does not provide any cross-thread visibility or synchronization.
+ * &lt;p&gt;
+ * Robust estimators of this hierarchy search for the best model among minimal samples picking the one with
+ * the most support. Subclasses implement RANSAC (Fischler and Bolles, Random sample consensus, Communications
+ * of the ACM 24(6), 1981), MSAC (Torr and Zisserman, MLESAC, Computer Vision and Image Understanding 78(1),
+ * 2000), PROSAC (Chum and Matas, Matching with PROSAC, CVPR 2005), LMedS (least median of squares) and
+ * PROMedS, by delegating to the robust estimators of irurueta-numerical. The mathematical details are
+ * explained in the documentation page
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/estimators.html&quot;&gt;Estimators&lt;/a&gt;
+ * (see also the bibliography entries
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-fischler-bolles&quot;&gt;bib-fischler-bolles&lt;/a&gt;,
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-torr-zisserman-mlesac&quot;&gt;bib-torr-zisserman-mlesac&lt;/a&gt;
+ * and
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-chum-matas-prosac&quot;&gt;bib-chum-matas-prosac&lt;/a&gt;).
+ */
+@SuppressWarnings(&quot;DuplicatedCode&quot;)
+public abstract class Line2DRobustEstimator {
+    /**
+     * Minimum number of 2D points required to estimate a line.
+     */
+    public static final int MINIMUM_SIZE = 2;
+
+    /**
+     * Default amount of progress variation before notifying a change in
+     * estimation progress. By default, this is set to 5%.
+     */
+    public static final float DEFAULT_PROGRESS_DELTA = 0.05f;
+
+    /**
+     * Minimum allowed value for progress delta.
+     */
+    public static final float MIN_PROGRESS_DELTA = 0.0f;
+
+    /**
+     * Maximum allowed value for progress delta.
+     */
+    public static final float MAX_PROGRESS_DELTA = 1.0f;
+
+    /**
+     * Constant defining default confidence of the estimated result, which is
+     * 99%. This means that with a probability of 99% estimation will be
+     * accurate because chosen sub-samples will be inliers.
+     */
+    public static final double DEFAULT_CONFIDENCE = 0.99;
+
+    /**
+     * Default maximum allowed number of iterations.
+     */
+    public static final int DEFAULT_MAX_ITERATIONS = 5000;
+
+    /**
+     * Minimum allowed confidence value.
+     */
+    public static final double MIN_CONFIDENCE = 0.0;
+
+    /**
+     * Maximum allowed confidence value.
+     */
+    public static final double MAX_CONFIDENCE = 1.0;
+
+    /**
+     * Minimum allowed number of iterations.
+     */
+    public static final int MIN_ITERATIONS = 1;
+
+    /**
+     * Default robust estimator method when none is provided.
+     */
+<span class="fc" id="L106">    public static final RobustEstimatorMethod DEFAULT_ROBUST_METHOD = RobustEstimatorMethod.PROMEDS;</span>
+
+    /**
+     * Listener to be notified of events such as when estimation starts, ends
+     * or its progress significantly changes.
+     */
+    protected Line2DRobustEstimatorListener listener;
+
+    /**
+     * Indicates if this estimator is locked because an estimation is being
+     * computed.
+     */
+    protected boolean locked;
+
+    /**
+     * Amount of progress variation before notifying a progress change during
+     * estimation.
+     */
+    protected float progressDelta;
+
+    /**
+     * Amount of confidence expressed as a value between 0.0 and 1.0 (which is
+     * equivalent to 100%). The amount of confidence indicates the probability
+     * that the estimated result is correct. Usually this value will be close
+     * to 1.0, but not exactly 1.0.
+     */
+    protected double confidence;
+
+    /**
+     * Maximum allowed number of iterations. When the maximum number of
+     * iterations is exceeded, result will not be available, however an
+     * approximate result will be available for retrieval.
+     */
+    protected int maxIterations;
+
+    /**
+     * List of points to be used to estimate a 2D line. Provided list must have
+     * a size greater or equal than MINIMUM_SIZE.
+     */
+    protected List&lt;Point2D&gt; points;
+
+    /**
+     * Constructor.
+     */
+<span class="fc" id="L150">    protected Line2DRobustEstimator() {</span>
+<span class="fc" id="L151">        progressDelta = DEFAULT_PROGRESS_DELTA;</span>
+<span class="fc" id="L152">        confidence = DEFAULT_CONFIDENCE;</span>
+<span class="fc" id="L153">        maxIterations = DEFAULT_MAX_ITERATIONS;</span>
+<span class="fc" id="L154">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     */
+<span class="fc" id="L162">    protected Line2DRobustEstimator(final Line2DRobustEstimatorListener listener) {</span>
+<span class="fc" id="L163">        this.listener = listener;</span>
+<span class="fc" id="L164">        progressDelta = DEFAULT_PROGRESS_DELTA;</span>
+<span class="fc" id="L165">        confidence = DEFAULT_CONFIDENCE;</span>
+<span class="fc" id="L166">        maxIterations = DEFAULT_MAX_ITERATIONS;</span>
+<span class="fc" id="L167">    }</span>
+
+    /**
+     * Constructor with points.
+     *
+     * @param points 2D points to estimate a 2D line.
+     * @throws IllegalArgumentException if provided list of points doesn't have
+     *                                  a size greater or equal than MINIMUM_SIZE.
+     */
+<span class="fc" id="L176">    protected Line2DRobustEstimator(final List&lt;Point2D&gt; points) {</span>
+<span class="fc" id="L177">        progressDelta = DEFAULT_PROGRESS_DELTA;</span>
+<span class="fc" id="L178">        confidence = DEFAULT_CONFIDENCE;</span>
+<span class="fc" id="L179">        maxIterations = DEFAULT_MAX_ITERATIONS;</span>
+<span class="fc" id="L180">        internalSetPoints(points);</span>
+<span class="fc" id="L181">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param points   2D points to estimate a 2D line.
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     * @throws IllegalArgumentException if provided list of points doesn't have
+     *                                  a size greater or equal than MINIMUM_SIZE.
+     */
+<span class="fc" id="L192">    protected Line2DRobustEstimator(final Line2DRobustEstimatorListener listener, final List&lt;Point2D&gt; points) {</span>
+<span class="fc" id="L193">        this.listener = listener;</span>
+<span class="fc" id="L194">        progressDelta = DEFAULT_PROGRESS_DELTA;</span>
+<span class="fc" id="L195">        confidence = DEFAULT_CONFIDENCE;</span>
+<span class="fc" id="L196">        maxIterations = DEFAULT_MAX_ITERATIONS;</span>
+<span class="fc" id="L197">        internalSetPoints(points);</span>
+<span class="fc" id="L198">    }</span>
+
+    /**
+     * Returns reference to listener to be notified of events such as when
+     * estimation starts, ends or its progress significantly changes.
+     *
+     * @return listener to be notified of events.
+     */
+    public Line2DRobustEstimatorListener getListener() {
+<span class="fc" id="L207">        return listener;</span>
+    }
+
+    /**
+     * Sets listener to be notified of events such as when estimation starts,
+     * ends or its progress significantly changes.
+     *
+     * @param listener listener to be notified of events.
+     * @throws LockedException if robust estimator is locked.
+     */
+    public void setListener(final Line2DRobustEstimatorListener listener) throws LockedException {
+<span class="fc bfc" id="L218" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L219">            throw new LockedException();</span>
+        }
+<span class="fc" id="L221">        this.listener = listener;</span>
+<span class="fc" id="L222">    }</span>
+
+    /**
+     * Indicates whether listener has been provided and is available for
+     * retrieval.
+     *
+     * @return true if available, false otherwise.
+     */
+    public boolean isListenerAvailable() {
+<span class="fc bfc" id="L231" title="All 2 branches covered.">        return listener != null;</span>
+    }
+
+    /**
+     * Indicates if this instance is locked because estimation is being computed.
+     *
+     * @return true if locked, false otherwise.
+     */
+    public boolean isLocked() {
+<span class="fc" id="L240">        return locked;</span>
+    }
+
+    /**
+     * Returns amount of progress variation before notifying a progress change
+     * during estimation.
+     *
+     * @return amount of progress variation before notifying a progress change
+     * during estimation.
+     */
+    public float getProgressDelta() {
+<span class="fc" id="L251">        return progressDelta;</span>
+    }
+
+    /**
+     * Sets amount of progress variation before notifying a progress change
+     * during estimation.
+     *
+     * @param progressDelta amount of progress variation before notifying a
+     *                      progress change during estimation.
+     * @throws IllegalArgumentException if progress delta is less than zero or
+     *                                  greater than 1.
+     * @throws LockedException          if this estimator is locked because an estimation
+     *                                  is being computed.
+     */
+    public void setProgressDelta(final float progressDelta) throws LockedException {
+<span class="fc bfc" id="L266" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L267">            throw new LockedException();</span>
+        }
+<span class="fc bfc" id="L269" title="All 4 branches covered.">        if (progressDelta &lt; MIN_PROGRESS_DELTA || progressDelta &gt; MAX_PROGRESS_DELTA) {</span>
+<span class="fc" id="L270">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L272">        this.progressDelta = progressDelta;</span>
+<span class="fc" id="L273">    }</span>
+
+    /**
+     * Returns amount of confidence expressed as a value between 0.0 and 1.0
+     * (which is equivalent to 100%). The amount of confidence indicates the
+     * probability that the estimated result is correct. Usually this value will
+     * be close to 1.0, but not exactly 1.0.
+     *
+     * @return amount of confidence as a value between 0.0 and 1.0.
+     */
+    public double getConfidence() {
+<span class="fc" id="L284">        return confidence;</span>
+    }
+
+    /**
+     * Sets amount of confidence expressed as a value between 0.0 and 1.0 (which
+     * is equivalent to 100%). The amount of confidence indicates the
+     * probability that the estimated result is correct. Usually this value will
+     * be close to 1.0, but not exactly 1.0.
+     *
+     * @param confidence confidence to be set as a value between 0.0 and 1.0.
+     * @throws IllegalArgumentException if provided value is not between 0.0 and
+     *                                  1.0.
+     * @throws LockedException          if this estimator is locked because an estimator
+     *                                  is being computed.
+     */
+    public void setConfidence(final double confidence) throws LockedException {
+<span class="fc bfc" id="L300" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L301">            throw new LockedException();</span>
+        }
+<span class="fc bfc" id="L303" title="All 4 branches covered.">        if (confidence &lt; MIN_CONFIDENCE || confidence &gt; MAX_CONFIDENCE) {</span>
+<span class="fc" id="L304">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L306">        this.confidence = confidence;</span>
+<span class="fc" id="L307">    }</span>
+
+    /**
+     * Returns maximum allowed number of iterations. If maximum allowed number
+     * of iterations is achieved without converging to a result when calling
+     * estimate(), a RobustEstimatorException will be raised.
+     *
+     * @return maximum allowed number of iterations.
+     */
+    public int getMaxIterations() {
+<span class="fc" id="L317">        return maxIterations;</span>
+    }
+
+    /**
+     * Sets maximum allowed number of iterations. When the maximum number of
+     * iterations is exceeded, result will not be available, however an
+     * approximate result will be available for retrieval.
+     *
+     * @param maxIterations maximum allowed number of iterations to be set.
+     * @throws IllegalArgumentException if provided value is less than 1.
+     * @throws LockedException          if this estimator is locked because an estimation
+     *                                  is being computed.
+     */
+    public void setMaxIterations(final int maxIterations) throws LockedException {
+<span class="fc bfc" id="L331" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L332">            throw new LockedException();</span>
+        }
+<span class="fc bfc" id="L334" title="All 2 branches covered.">        if (maxIterations &lt; MIN_ITERATIONS) {</span>
+<span class="fc" id="L335">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L337">        this.maxIterations = maxIterations;</span>
+<span class="fc" id="L338">    }</span>
+
+    /**
+     * Returns list of points to be used to estimate a 2D line.
+     * Provided list must have a size greater or equal than MINIMUM_SIZE.
+     *
+     * @return list of points to be used to estimate a 2D line.
+     */
+    public List&lt;Point2D&gt; getPoints() {
+<span class="fc" id="L347">        return points;</span>
+    }
+
+    /**
+     * Sets list of points to be used to estimate a 2D line.
+     * Provided list must have a size greater or equal than MINIMUM_SIZE.
+     *
+     * @param points list of points to be used to estimate a 2D line.
+     * @throws IllegalArgumentException if provided list of points doesn't have
+     *                                  a size greater or equal than MINIMUM_SIZE.
+     * @throws LockedException          if estimator is locked because a computation is
+     *                                  already in progress.
+     */
+    public void setPoints(final List&lt;Point2D&gt; points) throws LockedException {
+<span class="fc bfc" id="L361" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L362">            throw new LockedException();</span>
+        }
+<span class="fc" id="L364">        internalSetPoints(points);</span>
+<span class="fc" id="L365">    }</span>
+
+    /**
+     * Indicates if estimator is ready to start the 2D line estimation.
+     * This is true when a minimum of MINIMUM_SIZE points are available.
+     *
+     * @return true if estimator is ready, false otherwise.
+     */
+    public boolean isReady() {
+<span class="fc bfc" id="L374" title="All 4 branches covered.">        return points != null &amp;&amp; points.size() &gt;= MINIMUM_SIZE;</span>
+    }
+
+    /**
+     * Returns quality scores corresponding to each point.
+     * The larger the score value the better the quality of the point measure.
+     * This implementation always returns null.
+     * Subclasses using quality scores must implement proper behaviour.
+     *
+     * @return quality scores corresponding to each point.
+     */
+    public double[] getQualityScores() {
+<span class="fc" id="L386">        return null;</span>
+    }
+
+    /**
+     * Sets quality scores corresponding to each point.
+     * The larger the score value the better the quality of the point measure.
+     * This implementation makes no action.
+     * Subclasses using quality scores must implement proper behaviour.
+     *
+     * @param qualityScores quality scores corresponding to each sampled point.
+     * @throws LockedException          if robust estimator is locked because an
+     *                                  estimation is already in progress.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than MINIMUM_SIZE (i.e. 2 samples).
+     */
+    public void setQualityScores(final double[] qualityScores) throws LockedException {
+<span class="fc" id="L402">    }</span>
+
+    /**
+     * Creates a 2D line robust estimator based on 2D point samples and using
+     * provided robust estimator method.
+     *
+     * @param method method of a robust estimator algorithm to estimate the best
+     *               2D line.
+     * @return an instance of a 2D line robust estimator.
+     */
+    public static Line2DRobustEstimator create(final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L413" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L414">            case LMEDS -&gt; new LMedSLine2DRobustEstimator();</span>
+<span class="fc" id="L415">            case MSAC -&gt; new MSACLine2DRobustEstimator();</span>
+<span class="fc" id="L416">            case PROSAC -&gt; new PROSACLine2DRobustEstimator();</span>
+<span class="fc" id="L417">            case PROMEDS -&gt; new PROMedSLine2DRobustEstimator();</span>
+<span class="fc" id="L418">            default -&gt; new RANSACLine2DRobustEstimator();</span>
+        };
+    }
+
+    /**
+     * Creates a 2D line robust estimator based on 2D point samples and using
+     * provided points and robust estimator method.
+     *
+     * @param points 2D points to estimate a 2D line.
+     * @param method method of a robust estimator algorithm to estimate the best
+     *               2D line.
+     * @return an instance of a 2D line robust estimator.
+     * @throws IllegalArgumentException if provided list of points doesn't have
+     *                                  a size greater or equal than MINIMUM_SIZE.
+     */
+    public static Line2DRobustEstimator create(final List&lt;Point2D&gt; points, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L434" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L435">            case LMEDS -&gt; new LMedSLine2DRobustEstimator(points);</span>
+<span class="fc" id="L436">            case MSAC -&gt; new MSACLine2DRobustEstimator(points);</span>
+<span class="fc" id="L437">            case PROSAC -&gt; new PROSACLine2DRobustEstimator(points);</span>
+<span class="fc" id="L438">            case PROMEDS -&gt; new PROMedSLine2DRobustEstimator(points);</span>
+<span class="fc" id="L439">            default -&gt; new RANSACLine2DRobustEstimator(points);</span>
+        };
+    }
+
+    /**
+     * Creates a 2D line robust estimator based on 2D point samples and using
+     * provided listener.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     * @param method   method of a robust estimator algorithm to estimate the best
+     *                 2D line.
+     * @return an instance of a 2D line robust estimator.
+     */
+    public static Line2DRobustEstimator create(
+            final Line2DRobustEstimatorListener listener, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L455" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L456">            case LMEDS -&gt; new LMedSLine2DRobustEstimator(listener);</span>
+<span class="fc" id="L457">            case MSAC -&gt; new MSACLine2DRobustEstimator(listener);</span>
+<span class="fc" id="L458">            case PROSAC -&gt; new PROSACLine2DRobustEstimator(listener);</span>
+<span class="fc" id="L459">            case PROMEDS -&gt; new PROMedSLine2DRobustEstimator(listener);</span>
+<span class="fc" id="L460">            default -&gt; new RANSACLine2DRobustEstimator(listener);</span>
+        };
+    }
+
+    /**
+     * Creates a 2D line robust estimator based on 2D point samples and using
+     * provided listener and points.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     * @param points   2D points to estimate a 2D line.
+     * @param method   method of a robust estimator algorithm to estimate the best
+     *                 2D line.
+     * @return an instance of a 2D line robust estimator.
+     * @throws IllegalArgumentException if provided list of points doesn't have
+     *                                  a size greater or equal than MINIMUM_SIZE.
+     */
+    public static Line2DRobustEstimator create(
+            final Line2DRobustEstimatorListener listener, final List&lt;Point2D&gt; points,
+            final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L480" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L481">            case LMEDS -&gt; new LMedSLine2DRobustEstimator(listener, points);</span>
+<span class="fc" id="L482">            case MSAC -&gt; new MSACLine2DRobustEstimator(listener, points);</span>
+<span class="fc" id="L483">            case PROSAC -&gt; new PROSACLine2DRobustEstimator(listener, points);</span>
+<span class="fc" id="L484">            case PROMEDS -&gt; new PROMedSLine2DRobustEstimator(listener, points);</span>
+<span class="fc" id="L485">            default -&gt; new RANSACLine2DRobustEstimator(listener, points);</span>
+        };
+    }
+
+    /**
+     * Creates a 2D line robust estimator based on 2D point samples and using
+     * provided robust estimator method.
+     *
+     * @param qualityScores quality scores corresponding to each provided point.
+     * @param method        method of a robust estimator algorithm to estimate the best
+     *                      2D line.
+     * @return an instance of a 2D line robust estimator.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than MINIMUM_SIZE (i.e. 2 points).
+     */
+    public static Line2DRobustEstimator create(final double[] qualityScores, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L501" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L502">            case LMEDS -&gt; new LMedSLine2DRobustEstimator();</span>
+<span class="fc" id="L503">            case MSAC -&gt; new MSACLine2DRobustEstimator();</span>
+<span class="fc" id="L504">            case PROSAC -&gt; new PROSACLine2DRobustEstimator(qualityScores);</span>
+<span class="fc" id="L505">            case PROMEDS -&gt; new PROMedSLine2DRobustEstimator(qualityScores);</span>
+<span class="fc" id="L506">            default -&gt; new RANSACLine2DRobustEstimator();</span>
+        };
+    }
+
+    /**
+     * Creates a 2D line robust estimator based on 2D point samples and using
+     * provided points and robust estimator method.
+     *
+     * @param points        2D points to estimate a 2D line.
+     * @param qualityScores quality scores corresponding to each provided point.
+     * @param method        method of a robust estimator algorithm to estimate the best
+     *                      2D line.
+     * @return an instance of a 2D line robust estimator.
+     * @throws IllegalArgumentException if provided list of points doesn't have
+     *                                  the same size as the list of provided quality scores, or it their size
+     *                                  is not greater or equal than MINIMUM_SIZE.
+     */
+    public static Line2DRobustEstimator create(
+            final List&lt;Point2D&gt; points, final double[] qualityScores, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L525" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L526">            case LMEDS -&gt; new LMedSLine2DRobustEstimator(points);</span>
+<span class="fc" id="L527">            case MSAC -&gt; new MSACLine2DRobustEstimator(points);</span>
+<span class="fc" id="L528">            case PROSAC -&gt; new PROSACLine2DRobustEstimator(points, qualityScores);</span>
+<span class="fc" id="L529">            case PROMEDS -&gt; new PROMedSLine2DRobustEstimator(points, qualityScores);</span>
+<span class="fc" id="L530">            default -&gt; new RANSACLine2DRobustEstimator(points);</span>
+        };
+    }
+
+    /**
+     * Creates a 2D line robust estimator based on 2D point samples and using
+     * provided listener.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param qualityScores quality scores corresponding to each provided point.
+     * @param method        method of a robust estimator algorithm to estimate the best
+     *                      2D line.
+     * @return an instance of a 2D line robust estimator.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than MINIMUM_SIZE (i.e. 2 points).
+     */
+    public static Line2DRobustEstimator create(
+            final Line2DRobustEstimatorListener listener, final double[] qualityScores,
+            final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L550" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L551">            case LMEDS -&gt; new LMedSLine2DRobustEstimator(listener);</span>
+<span class="fc" id="L552">            case MSAC -&gt; new MSACLine2DRobustEstimator(listener);</span>
+<span class="fc" id="L553">            case PROSAC -&gt; new PROSACLine2DRobustEstimator(listener, qualityScores);</span>
+<span class="fc" id="L554">            case PROMEDS -&gt; new PROMedSLine2DRobustEstimator(listener, qualityScores);</span>
+<span class="fc" id="L555">            default -&gt; new RANSACLine2DRobustEstimator(listener);</span>
+        };
+    }
+
+    /**
+     * Creates a 2D line robust estimator based on 2D point samples and using
+     * provided listener and points.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param points        2D points to estimate a 2D line.
+     * @param qualityScores quality scores corresponding to each provided point.
+     * @param method        method of a robust estimator algorithm to estimate the best
+     *                      2D line.
+     * @return an instance of a 2D line robust estimator.
+     * @throws IllegalArgumentException if provided list of points doesn't have
+     *                                  the same size as the list of provided quality scores, or it their size
+     *                                  is not greater or equal than MINIMUM_SIZE.
+     */
+    public static Line2DRobustEstimator create(
+            final Line2DRobustEstimatorListener listener, final List&lt;Point2D&gt; points, final double[] qualityScores,
+            final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L577" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L578">            case LMEDS -&gt; new LMedSLine2DRobustEstimator(listener, points);</span>
+<span class="fc" id="L579">            case MSAC -&gt; new MSACLine2DRobustEstimator(listener, points);</span>
+<span class="fc" id="L580">            case PROSAC -&gt; new PROSACLine2DRobustEstimator(listener, points, qualityScores);</span>
+<span class="fc" id="L581">            case PROMEDS -&gt; new PROMedSLine2DRobustEstimator(listener, points, qualityScores);</span>
+<span class="fc" id="L582">            default -&gt; new RANSACLine2DRobustEstimator(listener, points);</span>
+        };
+    }
+
+    /**
+     * Creates a 2D line robust estimator based on 2D point samples and using
+     * default robust estimator method.
+     *
+     * @return an instance of a 2D line robust estimator.
+     */
+    public static Line2DRobustEstimator create() {
+<span class="fc" id="L593">        return create(DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a 2D line robust estimator based on 2D point samples and using
+     * provided points and default robust estimator method.
+     *
+     * @param points 2D points to estimate a 2D line.
+     * @return an instance of a 2D line robust estimator.
+     * @throws IllegalArgumentException if provided list of points doesn't have
+     *                                  a size greater or equal than MINIMUM_SIZE.
+     */
+    public static Line2DRobustEstimator create(final List&lt;Point2D&gt; points) {
+<span class="fc" id="L606">        return create(points, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a 2D line robust estimator based on 2D point samples and using
+     * provided listener and default robust estimator method.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     * @return an instance of a 2D line robust estimator.
+     */
+    public static Line2DRobustEstimator create(final Line2DRobustEstimatorListener listener) {
+<span class="fc" id="L618">        return create(listener, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a 2D line robust estimator based on 2D point samples and using
+     * provided listener and lines and default robust estimator method.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     * @param points   2D points to estimate a line.
+     * @return an instance of a 2D line robust estimator.
+     * @throws IllegalArgumentException if provided list of points doesn't have
+     *                                  a size greater or equal than MINIMUM_SIZE.
+     */
+    public static Line2DRobustEstimator create(
+            final Line2DRobustEstimatorListener listener, final List&lt;Point2D&gt; points) {
+<span class="fc" id="L634">        return create(listener, points, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a 2D line robust estimator based on 2D point samples and using
+     * default robust estimator method.
+     *
+     * @param qualityScores quality scores corresponding to each provided point
+     * @return an instance of a 2D point robust estimator.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than MINIMUM_SIZE (i.e. 2 points).
+     */
+    public static Line2DRobustEstimator create(final double[] qualityScores) {
+<span class="fc" id="L647">        return create(qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a 2D line robust estimator based on 2D point samples and using
+     * provided points and default estimator method.
+     *
+     * @param points        2D points to estimate a 2D line.
+     * @param qualityScores quality scores corresponding to each provided point
+     * @return an instance of a 2D line robust estimator.
+     * @throws IllegalArgumentException if provided list of points don't have
+     *                                  the same size as the list of provided quality scores, or if their size
+     *                                  is not greater or equal than MINIMUM_SIZE.
+     */
+    public static Line2DRobustEstimator create(final List&lt;Point2D&gt; points, final double[] qualityScores) {
+<span class="fc" id="L662">        return create(points, qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a 2D line robust estimator based on 2D point samples and using
+     * provided listener and default estimator method.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param qualityScores quality scores corresponding to each provided point
+     * @return an instance of a circle robust estimator.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than MINIMUM_SIZE (i.e. 2 points).
+     */
+    public static Line2DRobustEstimator create(
+            final Line2DRobustEstimatorListener listener, final double[] qualityScores) {
+<span class="fc" id="L678">        return create(listener, qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a 2D line robust estimator based on 2D point samples and using
+     * provided listener and points and default estimator method.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param points        2D points to estimate a 2D line.
+     * @param qualityScores quality scores corresponding to each provided point
+     * @return an instance of a 2D line robust estimator.
+     * @throws IllegalArgumentException if provided list of points don't have
+     *                                  the same size as the list of provided quality scores, or if their size
+     *                                  is not greater or equal than MINIMUM_SIZE.
+     */
+    public static Line2DRobustEstimator create(
+            final Line2DRobustEstimatorListener listener, final List&lt;Point2D&gt; points, final double[] qualityScores) {
+<span class="fc" id="L696">        return create(listener, points, qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Estimates a 2D line using a robust estimator and the best set of 2D
+     * points that pass through the estimated 2D line (i.e. belong to its locus)
+     *
+     * @return a 2D line.
+     * @throws LockedException          if robust estimator is locked because an
+     *                                  estimation is already in progress.
+     * @throws NotReadyException        if provided input data is not enough to start
+     *                                  the estimation.
+     * @throws RobustEstimatorException if estimation fails for any reason
+     *                                  (i.e. numerical instability, no solution available, etc).
+     */
+    public abstract Line2D estimate() throws LockedException, NotReadyException, RobustEstimatorException;
+
+    /**
+     * Returns method being used for robust estimation.
+     *
+     * @return method being used for robust estimation.
+     */
+    public abstract RobustEstimatorMethod getMethod();
+
+    /**
+     * Computes the residual between a 2D point and a line.
+     *
+     * @param l     a 2D line.
+     * @param point a 2D point.
+     * @return residual.
+     */
+    protected double residual(final Line2D l, final Point2D point) {
+<span class="fc" id="L728">        l.normalize();</span>
+<span class="fc" id="L729">        point.normalize();</span>
+
+<span class="fc" id="L731">        return Math.abs(l.signedDistance(point));</span>
+    }
+
+    /**
+     * Internal method to set list of 2D points to be used to estimate a 2D
+     * line.
+     * This method does not check whether estimator is locked or not.
+     *
+     * @param points list of points to be used to estimate a 2D line.
+     * @throws IllegalArgumentException if provided list of points doesn't have
+     *                                  a size greater or equal than MINIMUM_SIZE.
+     */
+    private void internalSetPoints(final List&lt;Point2D&gt; points) {
+<span class="fc bfc" id="L744" title="All 2 branches covered.">        if (points.size() &lt; MINIMUM_SIZE) {</span>
+<span class="fc" id="L745">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L747">        this.points = points;</span>
+<span class="fc" id="L748">    }</span>
+
+    /**
+     * Listener shared by all the robust estimator implementations (RANSAC, LMedS, MSAC, PROSAC and PROMedS).
+     * Implementations only need to override the thresholds and quality scores they require.
+     */
+<span class="fc" id="L754">    class RobustListener implements PROMedSRobustEstimatorListener&lt;Line2D&gt;,</span>
+            MSACRobustEstimatorListener&lt;Line2D&gt; {
+
+        @Override
+        public int getTotalSamples() {
+<span class="fc" id="L759">            return points.size();</span>
+        }
+
+        @Override
+        public int getSubsetSize() {
+<span class="fc" id="L764">            return MINIMUM_SIZE;</span>
+        }
+
+        @Override
+        public void estimatePreliminarSolutions(final int[] samplesIndices, final List&lt;Line2D&gt; solutions) {
+<span class="fc" id="L769">            final var point1 = points.get(samplesIndices[0]);</span>
+<span class="fc" id="L770">            final var point2 = points.get(samplesIndices[1]);</span>
+
+            try {
+<span class="fc" id="L773">                final var line = new Line2D(point1, point2, false);</span>
+<span class="fc" id="L774">                solutions.add(line);</span>
+<span class="nc" id="L775">            } catch (final CoincidentPointsException e) {</span>
+                // if points are coincident, no solution is added
+<span class="fc" id="L777">            }</span>
+<span class="fc" id="L778">        }</span>
+
+        @Override
+        public double computeResidual(final Line2D currentEstimation, final int i) {
+<span class="fc" id="L782">            return residual(currentEstimation, points.get(i));</span>
+        }
+
+        @Override
+        public boolean isReady() {
+<span class="fc" id="L787">            return Line2DRobustEstimator.this.isReady();</span>
+        }
+
+        @Override
+        public void onEstimateStart(final RobustEstimator&lt;Line2D&gt; estimator) {
+<span class="pc bpc" id="L792" title="1 of 2 branches missed.">            if (listener != null) {</span>
+<span class="fc" id="L793">                listener.onEstimateStart(Line2DRobustEstimator.this);</span>
+            }
+<span class="fc" id="L795">        }</span>
+
+        @Override
+        public void onEstimateEnd(final RobustEstimator&lt;Line2D&gt; estimator) {
+<span class="pc bpc" id="L799" title="1 of 2 branches missed.">            if (listener != null) {</span>
+<span class="fc" id="L800">                listener.onEstimateEnd(Line2DRobustEstimator.this);</span>
+            }
+<span class="fc" id="L802">        }</span>
+
+        @Override
+        public void onEstimateNextIteration(final RobustEstimator&lt;Line2D&gt; estimator, final int iteration) {
+<span class="pc bpc" id="L806" title="1 of 2 branches missed.">            if (listener != null) {</span>
+<span class="fc" id="L807">                listener.onEstimateNextIteration(Line2DRobustEstimator.this, iteration);</span>
+            }
+<span class="fc" id="L809">        }</span>
+
+        @Override
+        public void onEstimateProgressChange(final RobustEstimator&lt;Line2D&gt; estimator, final float progress) {
+<span class="pc bpc" id="L813" title="1 of 2 branches missed.">            if (listener != null) {</span>
+<span class="fc" id="L814">                listener.onEstimateProgressChange(Line2DRobustEstimator.this, progress);</span>
+            }
+<span class="fc" id="L816">        }</span>
+
+        @Override
+        public double getThreshold() {
+<span class="nc" id="L820">            return 0.0;</span>
+        }
+
+        @Override
+        public double[] getQualityScores() {
+<span class="nc" id="L825">            return null;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 460" font-family="'Segoe UI', Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrowBp" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#2563eb"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="780" height="460" fill="#ffffff"/>
+  <text x="390" y="26" text-anchor="middle" font-size="17" font-weight="600" fill="#111827">Back-projection: what each image entity pulls back to in space</text>
+
+  <!-- cone of the conic (shaded) -->
+  <polygon points="120,230 560,95 560,365" fill="#fde68a" fill-opacity="0.45" stroke="#d97706" stroke-width="1.3" stroke-dasharray="5 3"/>
+  <!-- plane of the line (shaded) -->
+  <polygon points="120,230 470,110 700,60 700,160" fill="#bfdbfe" fill-opacity="0.35" stroke="none"/>
+
+  <!-- image plane -->
+  <polygon points="330,120 400,150 400,330 330,300" fill="#f3f4f6" stroke="#475569" stroke-width="1.5"/>
+  <text x="365" y="112" text-anchor="middle" font-size="12" fill="#475569">image plane</text>
+
+  <!-- conic (ellipse) in image -->
+  <ellipse cx="365" cy="225" rx="18" ry="48" fill="none" stroke="#d97706" stroke-width="2"/>
+  <text x="418" y="232" font-size="12.5" fill="#d97706">conic C</text>
+
+  <!-- line in image -->
+  <line x1="342" y1="178" x2="388" y2="196" stroke="#2563eb" stroke-width="2.2"/>
+
+  <!-- camera center -->
+  <circle cx="120" cy="230" r="5" fill="#111827"/>
+  <text x="96" y="258" font-size="13" font-weight="600" fill="#111827">C</text>
+
+  <!-- ray of point -->
+  <circle cx="365" cy="264" r="4.5" fill="#dc2626"/>
+  <text x="372" y="282" font-size="12.5" font-weight="600" fill="#dc2626">x</text>
+  <line x1="120" y1="230" x2="690" y2="327" stroke="#dc2626" stroke-width="2" marker-end="url(#arrowBp)"/>
+  <text x="640" y="350" font-size="12.5" fill="#dc2626">ray X(&#955;) = P&#8314;x + &#955;C</text>
+
+  <!-- labels -->
+  <text x="560" y="86" font-size="12.5" fill="#d97706">cone Q = P&#7511;CP (vertex C)</text>
+  <text x="560" y="55" font-size="12.5" fill="#1d4ed8">plane &#928; = P&#7511;l through C</text>
+
+  <rect x="40" y="395" width="700" height="50" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="58" y="416" font-size="12.5" fill="#334155">point x &#8594; ray (1-parameter family) &#8226; line l &#8594; plane through C &#8226; conic C &#8594; rank-3 quadric (cone) with vertex C</text>
+  <text x="58" y="436" font-size="12.5" fill="#334155">All three contain the camera center C because P&#183;C = 0; depth along the ray is the information lost by the projection.</text>
+</svg>

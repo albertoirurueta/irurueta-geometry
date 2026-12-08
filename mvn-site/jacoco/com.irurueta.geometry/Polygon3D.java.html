@@ -1,0 +1,1131 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Polygon3D.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry</a> &gt; <span class="el_source">Polygon3D.java</span></div><h1>Polygon3D.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2012 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry;
+
+import java.io.Serializable;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * This class defines a polygon in 3D space.
+ * &lt;p&gt;
+ * The normal of a polygon is computed with Newell's method, as described in the OpenFlipper Triangulator
+ * documentation (see
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html&quot;&gt;Reference&lt;/a&gt;,
+ * bib-openflipper-newell). The mathematical details are explained in the documentation page
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/triangles-polygons.html&quot;&gt;Triangles
+ * and Polygons&lt;/a&gt;.
+ */
+@SuppressWarnings(&quot;DuplicatedCode&quot;)
+public class Polygon3D implements Serializable {
+
+    /**
+     * Default threshold value. Thresholds are used to determine whether a point
+     * lies inside the polygon or not, or if it's locus or not, etc.
+     */
+    public static final double DEFAULT_THRESHOLD = 1e-9;
+
+    /**
+     * Minimum allowed threshold value.
+     */
+    public static final double MIN_THRESHOLD = 0.0;
+
+    /**
+     * Minimum number of vertices that a polygon is allowed to have.
+     */
+    public static final int MIN_VERTICES = 3;
+
+    /**
+     * Constant defining inhomogeneous coordinates.
+     */
+    public static final int INHOM_COORDS = 3;
+
+    /**
+     * Default method for triangulation.
+     */
+<span class="fc" id="L59">    public static final TriangulatorMethod DEFAULT_TRIANGULATOR_METHOD = TriangulatorMethod.VAN_GOGH_TRIANGULATOR;</span>
+
+    /**
+     * List containing vertices of this polygon. Each vertex is a 3D point.
+     */
+    private List&lt;Point3D&gt; vertices;
+
+    /**
+     * Boolean indicating whether polygon has already been triangulated.
+     */
+    private boolean triangulated;
+
+    /**
+     * List containing triangles found after triangulating this polygon.
+     * Initially this list will be null until triangulation is done.
+     */
+    private List&lt;Triangle3D&gt; triangles;
+
+    /**
+     * Method to do triangulation.
+     */
+    private TriangulatorMethod triangulatorMethod;
+
+    /**
+     * Constructor.
+     *
+     * @param vertices List of vertices forming this polygon.
+     * @throws NotEnoughVerticesException Raised if list does not contain enough
+     *                                    vertices.
+     * @see #MIN_VERTICES
+     */
+<span class="fc" id="L90">    public Polygon3D(final List&lt;Point3D&gt; vertices) throws NotEnoughVerticesException {</span>
+<span class="fc" id="L91">        setVertices(vertices);</span>
+<span class="fc" id="L92">        triangulatorMethod = DEFAULT_TRIANGULATOR_METHOD;</span>
+<span class="fc" id="L93">    }</span>
+
+    /**
+     * Returns triangulator method. Triangulator method determines the way a
+     * polygon is divided into triangles.
+     * If none has been provided DEFAULT_TRIANGULATOR_METHOD will be returned.
+     *
+     * @return Triangulator method.
+     */
+    public TriangulatorMethod getTriangulatorMethod() {
+<span class="fc" id="L103">        return triangulatorMethod;</span>
+    }
+
+    /**
+     * Sets triangulator method. A triangulator method determines the way a
+     * polygon is divided into triangles.
+     *
+     * @param triangulatorMethod A triangulator method.
+     */
+    public void setTriangulatorMethod(final TriangulatorMethod triangulatorMethod) {
+<span class="fc" id="L113">        this.triangulatorMethod = triangulatorMethod;</span>
+<span class="fc" id="L114">    }</span>
+
+    /**
+     * Returns the list of vertices forming this polygon.
+     *
+     * @return List of vertices.
+     */
+    public List&lt;Point3D&gt; getVertices() {
+<span class="fc" id="L122">        return vertices;</span>
+    }
+
+    /**
+     * Sets list of vertices forming this polygon.
+     *
+     * @param vertices List of vertices.
+     * @throws NotEnoughVerticesException Raised if provided list does not have
+     *                                    enough vertices.
+     * @see #MIN_VERTICES
+     */
+    public final void setVertices(final List&lt;Point3D&gt; vertices) throws NotEnoughVerticesException {
+<span class="fc bfc" id="L134" title="All 2 branches covered.">        if (vertices.size() &lt; MIN_VERTICES) {</span>
+<span class="fc" id="L135">            throw new NotEnoughVerticesException();</span>
+        }
+
+<span class="pc bpc" id="L138" title="1 of 2 branches missed.">        if (vertices instanceof Serializable) {</span>
+<span class="fc" id="L139">            this.vertices = vertices;</span>
+        } else {
+<span class="nc" id="L141">            this.vertices = new ArrayList&lt;&gt;(vertices);</span>
+        }
+<span class="fc" id="L143">        triangulated = false;</span>
+<span class="fc" id="L144">        triangles = null;</span>
+<span class="fc" id="L145">    }</span>
+
+    /**
+     * Determines whether this polygon has already been triangulated.
+     * A polygon will only need to be triangulated once, unless the list of
+     * vertices is reset.
+     *
+     * @return True if polygon has already been triangulated, false otherwise.
+     */
+    public boolean isTriangulated() {
+<span class="fc" id="L155">        return triangulated;</span>
+    }
+
+    /**
+     * Returns a list of triangles forming this polygon.
+     * This method checks whether this polygon has already been triangulated,
+     * if not, it performs triangulation first.
+     *
+     * @return A list of triangles forming this polygon.
+     * @throws TriangulatorException Raised if triangulation was needed and
+     *                               failed.
+     */
+    public List&lt;Triangle3D&gt; getTriangles() throws TriangulatorException {
+<span class="fc bfc" id="L168" title="All 2 branches covered.">        if (!isTriangulated()) {</span>
+<span class="fc" id="L169">            triangulate();</span>
+        }
+<span class="fc" id="L171">        return triangles;</span>
+    }
+
+    /**
+     * Returns signed area of this polygon.
+     * The sign of the area determines whether vertices of the polygon are
+     * provided in clockwise (negative sign) or clockwise (positive sign) order.
+     *
+     * @return Signed area of this polygon.
+     */
+    public double getArea() {
+<span class="fc" id="L182">        final var origin = vertices.get(0);</span>
+<span class="fc" id="L183">        final var inhomX0 = origin.getInhomX();</span>
+<span class="fc" id="L184">        final var inhomY0 = origin.getInhomY();</span>
+<span class="fc" id="L185">        final var inhomZ0 = origin.getInhomZ();</span>
+
+<span class="fc" id="L187">        final var iterator = vertices.iterator();</span>
+
+        // because there are at least 3
+        // vertices
+<span class="fc" id="L191">        var prevPoint = iterator.next();</span>
+        Point3D curPoint;
+<span class="fc" id="L193">        var avgX = 0.0;</span>
+<span class="fc" id="L194">        var avgY = 0.0;</span>
+<span class="fc" id="L195">        var avgZ = 0.0;</span>
+<span class="fc bfc" id="L196" title="All 2 branches covered.">        while (iterator.hasNext()) {</span>
+<span class="fc" id="L197">            curPoint = iterator.next();</span>
+
+<span class="fc" id="L199">            final var inhomX1 = prevPoint.getInhomX();</span>
+<span class="fc" id="L200">            final var inhomY1 = prevPoint.getInhomY();</span>
+<span class="fc" id="L201">            final var inhomZ1 = prevPoint.getInhomZ();</span>
+
+<span class="fc" id="L203">            final var inhomX2 = curPoint.getInhomX();</span>
+<span class="fc" id="L204">            final var inhomY2 = curPoint.getInhomY();</span>
+<span class="fc" id="L205">            final var inhomZ2 = curPoint.getInhomZ();</span>
+
+            // compute cross product of ab = (prevPoint - origin) and
+            // ac = (curPoint - origin)
+<span class="fc" id="L209">            final var abX = inhomX1 - inhomX0;</span>
+<span class="fc" id="L210">            final var abY = inhomY1 - inhomY0;</span>
+<span class="fc" id="L211">            final var abZ = inhomZ1 - inhomZ0;</span>
+
+<span class="fc" id="L213">            final var acX = inhomX2 - inhomX0;</span>
+<span class="fc" id="L214">            final var acY = inhomY2 - inhomY0;</span>
+<span class="fc" id="L215">            final var acZ = inhomZ2 - inhomZ0;</span>
+
+<span class="fc" id="L217">            final var crossX = abY * acZ - abZ * acY;</span>
+<span class="fc" id="L218">            final var crossY = abZ * acX - abX * acZ;</span>
+<span class="fc" id="L219">            final var crossZ = abX * acY - abY * acX;</span>
+
+<span class="fc" id="L221">            avgX += crossX;</span>
+<span class="fc" id="L222">            avgY += crossY;</span>
+<span class="fc" id="L223">            avgZ += crossZ;</span>
+
+<span class="fc" id="L225">            prevPoint = curPoint;</span>
+<span class="fc" id="L226">        }</span>
+
+<span class="fc" id="L228">        return 0.5 * Math.sqrt(avgX * avgX + avgY * avgY + avgZ * avgZ);</span>
+    }
+
+    /**
+     * Returns perimeter of this polygon.
+     * The perimeter is computed as the sum of the distances between consecutive
+     * pairs of vertices.
+     *
+     * @return Perimeter of this polygon.
+     */
+    public double getPerimeter() {
+        // iterate over all vertices and compute their distance
+<span class="fc" id="L240">        final var iterator = vertices.iterator();</span>
+<span class="fc" id="L241">        var prevPoint = iterator.next();</span>
+        Point3D point;
+<span class="fc" id="L243">        var perimeter = 0.0;</span>
+<span class="fc bfc" id="L244" title="All 2 branches covered.">        while (iterator.hasNext()) {</span>
+<span class="fc" id="L245">            point = iterator.next();</span>
+<span class="fc" id="L246">            perimeter += prevPoint.distanceTo(point);</span>
+<span class="fc" id="L247">            prevPoint = point;</span>
+        }
+        // get distance from last point with first one
+<span class="fc" id="L250">        perimeter += prevPoint.distanceTo(vertices.get(0));</span>
+<span class="fc" id="L251">        return perimeter;</span>
+    }
+
+    /**
+     * Determines if provided point lies within the region defined by this
+     * polygon.
+     * Notice that this method is only ensured to work for polygons having no
+     * holes or crossing borders. It will safely work on any other polygon,
+     * no matter if it is regular, non-regular, convex or concave.
+     *
+     * @param point Point to be checked.
+     * @return True if point lies within the area defined by this polygon, false
+     * otherwise.
+     * @throws TriangulatorException Raised if triangulation was required but
+     *                               failed.
+     */
+    public boolean isInside(final Point3D point) throws TriangulatorException {
+<span class="fc" id="L268">        return isInside(point, DEFAULT_THRESHOLD);</span>
+    }
+
+    /**
+     * Determines if provided point lies within the region defined by this
+     * polygon.
+     * Notice that this method is only ensured to work for polygons having no
+     * holes or crossing borders. It will safely work on any other polygon,
+     * no matter if it is regular, non-regular, convex or concave.
+     *
+     * @param point     Point to be checked.
+     * @param threshold Threshold to determine whether point lies inside this
+     *                  polygon. Usually this value should be small.
+     * @return True if point lies within the area defined by this polygon, false
+     * otherwise.
+     * @throws IllegalArgumentException Raised if provided threshold is negative.
+     * @throws TriangulatorException    Raised if triangulation was required but
+     *                                  failed.
+     */
+    public boolean isInside(final Point3D point, final double threshold)
+            throws TriangulatorException {
+<span class="fc bfc" id="L289" title="All 2 branches covered.">        if (threshold &lt; MIN_THRESHOLD) {</span>
+<span class="fc" id="L290">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc bfc" id="L293" title="All 2 branches covered.">        for (final var triangle : getTriangles()) {</span>
+<span class="fc bfc" id="L294" title="All 2 branches covered.">            if (triangle.isInside(point, threshold)) {</span>
+<span class="fc" id="L295">                return true;</span>
+            }
+<span class="fc" id="L297">        }</span>
+<span class="fc" id="L298">        return false;</span>
+    }
+
+    /**
+     * Returns the center of this polygon.
+     * The center is the average point among all the vertices of this polygon.
+     * The center is not ensure to lie within the area formed by this polygon.
+     *
+     * @return Center of this polygon.
+     */
+    public Point3D getCenter() {
+<span class="fc" id="L309">        final var result = Point3D.create();</span>
+<span class="fc" id="L310">        center(result);</span>
+<span class="fc" id="L311">        return result;</span>
+    }
+
+    /**
+     * Computes the center of this polygon.
+     * The center is the average point among all the vertices of this polygon.
+     * The center is not ensured to lie within the area formed by this polygon.
+     *
+     * @param result Instance where the computed center will be stored.
+     */
+    public void center(final Point3D result) {
+        // compute average location of all vertices
+<span class="fc" id="L323">        var inhomX = 0.0;</span>
+<span class="fc" id="L324">        var inhomY = 0.0;</span>
+<span class="fc" id="L325">        var inhomZ = 0.0;</span>
+<span class="fc" id="L326">        final var total = vertices.size();</span>
+
+<span class="fc bfc" id="L328" title="All 2 branches covered.">        for (final var point : vertices) {</span>
+<span class="fc" id="L329">            inhomX += point.getInhomX() / total;</span>
+<span class="fc" id="L330">            inhomY += point.getInhomY() / total;</span>
+<span class="fc" id="L331">            inhomZ += point.getInhomZ() / total;</span>
+<span class="fc" id="L332">        }</span>
+<span class="fc" id="L333">        result.setInhomogeneousCoordinates(inhomX, inhomY, inhomZ);</span>
+<span class="fc" id="L334">    }</span>
+
+    /**
+     * Determines whether provided point is locus of the borders defined by
+     * the vertices of this polygon. A point will be locus if it lies in the
+     * line defined by two consecutive vertices up to a certain threshold of
+     * error.
+     *
+     * @param point     Point to be checked.
+     * @param threshold Threshold of allowed error. This should usually be a
+     *                  small value.
+     * @return True if provided point lies in a border of this polygon, false
+     * otherwise.
+     * @throws IllegalArgumentException Raised if provided threshold is negative.
+     */
+    public boolean isLocus(final Point3D point, final double threshold) {
+<span class="fc bfc" id="L350" title="All 2 branches covered.">        if (threshold &lt; MIN_THRESHOLD) {</span>
+<span class="fc" id="L351">            throw new IllegalArgumentException();</span>
+        }
+
+        // normalize point to increase accuracy
+<span class="fc" id="L355">        point.normalize();</span>
+
+<span class="fc" id="L357">        final var iterator = vertices.iterator();</span>
+        // it's ok because there are at
+        // least 3 vertices
+<span class="fc" id="L360">        var prevPoint = iterator.next();</span>
+        // normalize to increase accuracy
+<span class="fc" id="L362">        prevPoint.normalize();</span>
+
+        Point3D curPoint;
+<span class="fc bfc" id="L365" title="All 2 branches covered.">        while (iterator.hasNext()) {</span>
+<span class="fc" id="L366">            curPoint = iterator.next();</span>
+            // normalize to increase accuracy
+<span class="fc" id="L368">            curPoint.normalize();</span>
+<span class="fc bfc" id="L369" title="All 2 branches covered.">            if (point.isBetween(prevPoint, curPoint, threshold)) {</span>
+<span class="fc" id="L370">                return true;</span>
+            }
+<span class="fc" id="L372">            prevPoint = curPoint;</span>
+        }
+
+        // check last point with first
+<span class="fc" id="L376">        return point.isBetween(prevPoint, vertices.get(0), threshold);</span>
+    }
+
+    /**
+     * Determines whether provided point is locus of the borders defined by the
+     * vertices of this polygon. A point will be locus if it lies in the line
+     * defined by two consecutive vertices.
+     *
+     * @param point Point to be checked.
+     * @return True if provided point lies in a border of this polygon, false
+     * otherwise.
+     */
+    public boolean isLocus(final Point3D point) {
+<span class="fc" id="L389">        return isLocus(point, DEFAULT_THRESHOLD);</span>
+    }
+
+    /**
+     * Returns the shortest distance from provided point to a border of this
+     * polygon. Note that borders are segments defined by consecutive vertices
+     *
+     * @param point Point to be checked.
+     * @return Shortest distance from provided point to this polygon.
+     * @throws CoincidentPointsException Raised if points in a polygon are too
+     *                                   close. This usually indicates numerical instability or polygon degeneracy.
+     */
+    public double getShortestDistance(final Point3D point) throws CoincidentPointsException {
+        // iterate over all vertices and compute their distance
+<span class="fc" id="L403">        var iterator = vertices.iterator();</span>
+<span class="fc" id="L404">        var prevPoint = iterator.next();</span>
+        // to increase accuracy
+<span class="fc" id="L406">        prevPoint.normalize();</span>
+        Point3D curPoint;
+<span class="fc" id="L408">        var bestDist = Double.MAX_VALUE;</span>
+        double dist;
+<span class="fc" id="L410">        var found = false;</span>
+<span class="fc" id="L411">        Line3D line = null;</span>
+<span class="fc" id="L412">        final var pointInLine = Point3D.create();</span>
+
+<span class="fc bfc" id="L414" title="All 2 branches covered.">        while (iterator.hasNext()) {</span>
+<span class="fc" id="L415">            curPoint = iterator.next();</span>
+            // to increase accuracy
+<span class="fc" id="L417">            curPoint.normalize();</span>
+
+            // check if point lies in the segment of the boundary of this polygon
+<span class="fc bfc" id="L420" title="All 2 branches covered.">            if (point.isBetween(curPoint, prevPoint)) {</span>
+<span class="fc" id="L421">                return 0.0;</span>
+            }
+
+<span class="fc bfc" id="L424" title="All 2 branches covered.">            if (line == null) {</span>
+<span class="fc" id="L425">                line = new Line3D(curPoint, prevPoint);</span>
+            } else {
+<span class="fc" id="L427">                line.setPlanesFromPoints(curPoint, prevPoint);</span>
+            }
+            // to increase accuracy
+<span class="fc" id="L430">            line.normalize();</span>
+
+            // find the closest point to line
+<span class="fc" id="L433">            line.closestPoint(point, pointInLine);</span>
+            // to increase accuracy
+<span class="fc" id="L435">            pointInLine.normalize();</span>
+
+<span class="fc bfc" id="L437" title="All 2 branches covered.">            if (pointInLine.isBetween(curPoint, prevPoint)) {</span>
+                // closest point lies within segment of polygon boundary, so we
+                // keep distance
+<span class="fc" id="L440">                dist = point.distanceTo(pointInLine);</span>
+<span class="fc bfc" id="L441" title="All 2 branches covered.">                if (dist &lt; bestDist) {</span>
+                    // a better point has been found
+<span class="fc" id="L443">                    bestDist = dist;</span>
+<span class="fc" id="L444">                    found = true;</span>
+                }
+            }
+
+<span class="fc" id="L448">            prevPoint = curPoint;</span>
+        }
+
+        // try last vertex with first
+        // check if point lies in the segment of the boundary of this polygon
+<span class="fc" id="L453">        final var first = vertices.get(0);</span>
+<span class="fc bfc" id="L454" title="All 2 branches covered.">        if (point.isBetween(prevPoint, first)) {</span>
+<span class="fc" id="L455">            return 0.0;</span>
+        }
+
+<span class="pc bpc" id="L458" title="1 of 2 branches missed.">        if (line == null) {</span>
+<span class="nc" id="L459">            line = new Line3D(prevPoint, first);</span>
+        } else {
+<span class="fc" id="L461">            line.setPlanesFromPoints(prevPoint, first);</span>
+        }
+        // to increase accuracy
+<span class="fc" id="L464">        line.normalize();</span>
+
+        // find the closest point to line
+<span class="fc" id="L467">        line.closestPoint(point, pointInLine);</span>
+        // to increase accuracy
+<span class="fc" id="L469">        pointInLine.normalize();</span>
+
+<span class="fc bfc" id="L471" title="All 2 branches covered.">        if (pointInLine.isBetween(prevPoint, first)) {</span>
+            // closest point lies within segment of polygon boundary, so we
+            // keep distance
+<span class="fc" id="L474">            dist = point.distanceTo(pointInLine);</span>
+<span class="fc bfc" id="L475" title="All 2 branches covered.">            if (dist &lt; bestDist) {</span>
+                // a better point has been found
+<span class="fc" id="L477">                bestDist = dist;</span>
+<span class="fc" id="L478">                found = true;</span>
+            }
+        }
+
+<span class="pc bpc" id="L482" title="1 of 2 branches missed.">        if (!found) {</span>
+            // no closest point was found on a segment belonging to polygon
+            // boundary, so we search for the closest vertex
+<span class="nc" id="L485">            iterator = vertices.iterator();</span>
+<span class="nc bnc" id="L486" title="All 2 branches missed.">            while (iterator.hasNext()) {</span>
+                // a better vertex has been found
+<span class="nc" id="L488">                curPoint = iterator.next();</span>
+<span class="nc" id="L489">                dist = point.distanceTo(curPoint);</span>
+<span class="nc bnc" id="L490" title="All 2 branches missed.">                if (dist &lt; bestDist) {</span>
+<span class="nc" id="L491">                    bestDist = dist;</span>
+                }
+            }
+        }
+
+<span class="fc" id="L496">        return bestDist;</span>
+    }
+
+    /**
+     * Returns the closest point to provided point that is locus of this
+     * polygon (i.e. lies on a border of this polygon).
+     *
+     * @param point Point to be checked.
+     * @return Closest point being locus of this polygon.
+     * @throws CoincidentPointsException Raised if points in a polygon are too
+     *                                   close. This usually indicates numerical instability or polygon degeneracy.
+     */
+    public Point3D getClosestPoint(final Point3D point) throws CoincidentPointsException {
+<span class="fc" id="L509">        final var result = Point3D.create();</span>
+<span class="fc" id="L510">        closestPoint(point, result);</span>
+<span class="fc" id="L511">        return result;</span>
+    }
+
+    /**
+     * Computes the closes point to provided point that is locus of this
+     * polygon (i.e. lies on a border of this polygon).
+     *
+     * @param point  Point to be checked.
+     * @param result Instance where the closest point will be stored.
+     * @throws CoincidentPointsException Raised if points in a polygon are too
+     *                                   close. This usually indicates numerical instability or polygon degeneracy.
+     */
+    public void closestPoint(final Point3D point, final Point3D result) throws CoincidentPointsException {
+        // iterate over all vertices and compute their distance
+<span class="fc" id="L525">        var iterator = vertices.iterator();</span>
+<span class="fc" id="L526">        var prevPoint = iterator.next();</span>
+        // to increase accuracy
+<span class="fc" id="L528">        prevPoint.normalize();</span>
+
+        Point3D curPoint;
+<span class="fc" id="L531">        var bestDist = Double.MAX_VALUE;</span>
+        double dist;
+<span class="fc" id="L533">        var found = false;</span>
+<span class="fc" id="L534">        Line3D line = null;</span>
+<span class="fc" id="L535">        final var pointInLine = Point3D.create();</span>
+
+<span class="fc bfc" id="L537" title="All 2 branches covered.">        while (iterator.hasNext()) {</span>
+<span class="fc" id="L538">            curPoint = iterator.next();</span>
+            // to increase accuracy
+<span class="fc" id="L540">            curPoint.normalize();</span>
+
+            // check if point lies in the segment of the boundary of this polygon
+<span class="fc bfc" id="L543" title="All 2 branches covered.">            if (point.isBetween(curPoint, prevPoint)) {</span>
+<span class="fc" id="L544">                result.setCoordinates(point);</span>
+<span class="fc" id="L545">                return;</span>
+            }
+
+<span class="fc bfc" id="L548" title="All 2 branches covered.">            if (line == null) {</span>
+<span class="fc" id="L549">                line = new Line3D(curPoint, prevPoint);</span>
+            } else {
+<span class="fc" id="L551">                line.setPlanesFromPoints(curPoint, prevPoint);</span>
+            }
+            // to increase accuracy
+<span class="fc" id="L554">            line.normalize();</span>
+
+            // find the closest point to line
+<span class="fc" id="L557">            line.closestPoint(point, pointInLine);</span>
+            // to increase accuracy
+<span class="fc" id="L559">            pointInLine.normalize();</span>
+
+<span class="fc bfc" id="L561" title="All 2 branches covered.">            if (pointInLine.isBetween(curPoint, prevPoint)) {</span>
+                // closest point lies within segment of polygon boundary, so we
+                // keep distance and point
+<span class="fc" id="L564">                dist = point.distanceTo(pointInLine);</span>
+<span class="fc bfc" id="L565" title="All 2 branches covered.">                if (dist &lt; bestDist) {</span>
+                    // a better point has been found
+<span class="fc" id="L567">                    bestDist = dist;</span>
+<span class="fc" id="L568">                    result.setCoordinates(pointInLine);</span>
+<span class="fc" id="L569">                    found = true;</span>
+                }
+            }
+
+<span class="fc" id="L573">            prevPoint = curPoint;</span>
+        }
+
+        // try last vertex with first
+        // check if point lies in the segment of the boundary of this polygon
+<span class="fc" id="L578">        final var first = vertices.get(0);</span>
+<span class="fc bfc" id="L579" title="All 2 branches covered.">        if (point.isBetween(prevPoint, first)) {</span>
+<span class="fc" id="L580">            result.setCoordinates(point);</span>
+<span class="fc" id="L581">            return;</span>
+        }
+
+<span class="pc bpc" id="L584" title="1 of 2 branches missed.">        if (line == null) {</span>
+<span class="nc" id="L585">            line = new Line3D(prevPoint, first);</span>
+        } else {
+<span class="fc" id="L587">            line.setPlanesFromPoints(prevPoint, first);</span>
+        }
+        // to increase accuracy
+<span class="fc" id="L590">        line.normalize();</span>
+
+        // find the closest point to line
+<span class="fc" id="L593">        line.closestPoint(point, pointInLine);</span>
+        // to increase accuracy
+<span class="fc" id="L595">        pointInLine.normalize();</span>
+
+<span class="fc bfc" id="L597" title="All 2 branches covered.">        if (pointInLine.isBetween(prevPoint, first)) {</span>
+            // closest point lies within segment of polygon boundary, so we
+            // keep distance
+<span class="fc" id="L600">            dist = point.distanceTo(pointInLine);</span>
+<span class="fc bfc" id="L601" title="All 2 branches covered.">            if (dist &lt; bestDist) {</span>
+                // a better point has been found
+<span class="fc" id="L603">                bestDist = dist;</span>
+<span class="fc" id="L604">                result.setCoordinates(pointInLine);</span>
+<span class="fc" id="L605">                found = true;</span>
+            }
+        }
+
+
+<span class="pc bpc" id="L610" title="1 of 2 branches missed.">        if (!found) {</span>
+            // no closest point was found on a segment belonging to polygon
+            // boundary, so we search for the closest vertex
+<span class="nc" id="L613">            iterator = vertices.iterator();</span>
+<span class="nc bnc" id="L614" title="All 2 branches missed.">            while (iterator.hasNext()) {</span>
+<span class="nc" id="L615">                curPoint = iterator.next();</span>
+<span class="nc" id="L616">                dist = point.distanceTo(curPoint);</span>
+<span class="nc bnc" id="L617" title="All 2 branches missed.">                if (dist &lt; bestDist) {</span>
+                    // a better vertex has been found
+<span class="nc" id="L619">                    bestDist = dist;</span>
+<span class="nc" id="L620">                    result.setCoordinates(curPoint);</span>
+                }
+            }
+        }
+<span class="fc" id="L624">    }</span>
+
+    /**
+     * Triangulates this polygon using this polygon's triangulator method.
+     * A polygon only will be triangulated once when required or this method is
+     * called.
+     * This method will make no action if a polygon is already triangulated
+     * unless it's vertices are reset.
+     *
+     * @throws TriangulatorException Raised if triangulation failed.
+     * @see #getTriangulatorMethod
+     * @see #setTriangulatorMethod(TriangulatorMethod)
+     */
+    public void triangulate() throws TriangulatorException {
+<span class="fc bfc" id="L638" title="All 2 branches covered.">        if (!triangulated) {</span>
+<span class="fc" id="L639">            final var triangulator = Triangulator3D.create(triangulatorMethod);</span>
+<span class="fc" id="L640">            triangles = triangulator.triangulate(vertices);</span>
+<span class="fc" id="L641">            triangulated = true;</span>
+        }
+<span class="fc" id="L643">    }</span>
+
+    /**
+     * Computes the average orientation of a 3D polygon as an array
+     * containing the vector coordinates of the orientation.
+     * Notice that if all the vertices of the polygon lie in the same plane,
+     * then the estimated orientation will be exact, otherwise an average
+     * orientation will be estimated.
+     * Estimated orientation will be normalized (the norm of the estimated
+     * vector will be 1).
+     *
+     * @param vertices  List of vertices forming a polygon in 3D.
+     * @param result    Array where the estimated orientation will be stored.
+     * @param threshold Threshold to determine whether the orientation can be
+     *                  estimated or not. Because the estimated orientation needs to be
+     *                  normalized, it will only be possible to do so when norm has a reasonable
+     *                  value. If estimated norm happens to be smaller than provided value, then
+     *                  it will be assumed that polygon contains a degeneracy or that a
+     *                  consecutive pair of vertices are coincident.
+     * @throws IllegalArgumentException  Raised if provided result array does not
+     *                                   have length 3, or if the list of provided vertices does not contain at
+     *                                   least three vertices, or if provided threshold is negative.
+     * @throws CoincidentPointsException Raised usually when it is determined
+     *                                   that consecutive vertices of the polygon are too close (i.e. coincident)
+     *                                   or when there are polygon degeneracies or numerical instabilities.
+     */
+    public static void orientation(
+            final List&lt;Point3D&gt; vertices, final double[] result, final double threshold)
+            throws CoincidentPointsException {
+<span class="fc" id="L672">        final var numVertices = vertices.size();</span>
+<span class="pc bpc" id="L673" title="1 of 2 branches missed.">        if (numVertices &lt; MIN_VERTICES) {</span>
+<span class="nc" id="L674">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc bfc" id="L676" title="All 2 branches covered.">        if (result.length != INHOM_COORDS) {</span>
+<span class="fc" id="L677">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc bfc" id="L679" title="All 2 branches covered.">        if (threshold &lt; MIN_THRESHOLD) {</span>
+<span class="fc" id="L680">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L683">        var avgX = 0.0;</span>
+<span class="fc" id="L684">        var avgY = 0.0;</span>
+<span class="fc" id="L685">        var avgZ = 0.0;</span>
+
+<span class="fc" id="L687">        final var iterator = vertices.iterator();</span>
+<span class="fc" id="L688">        var prevPoint = iterator.next();</span>
+<span class="fc" id="L689">        var origin = prevPoint;</span>
+        Point3D curPoint;
+<span class="fc" id="L691">        final var inhomX0 = origin.getInhomX();</span>
+<span class="fc" id="L692">        final var inhomY0 = origin.getInhomY();</span>
+<span class="fc" id="L693">        final var inhomZ0 = origin.getInhomZ();</span>
+
+<span class="fc bfc" id="L695" title="All 2 branches covered.">        while (iterator.hasNext()) {</span>
+<span class="fc" id="L696">            curPoint = iterator.next();</span>
+<span class="fc" id="L697">            final var inhomX1 = prevPoint.getInhomX();</span>
+<span class="fc" id="L698">            final var inhomY1 = prevPoint.getInhomY();</span>
+<span class="fc" id="L699">            final var inhomZ1 = prevPoint.getInhomZ();</span>
+
+<span class="fc" id="L701">            final var inhomX2 = curPoint.getInhomX();</span>
+<span class="fc" id="L702">            final var inhomY2 = curPoint.getInhomY();</span>
+<span class="fc" id="L703">            final var inhomZ2 = curPoint.getInhomZ();</span>
+
+            // compute cross product of ab = (vertex1 - origin) and ac = (vertex2
+            // - origin)
+<span class="fc" id="L707">            final var abX = inhomX1 - inhomX0;</span>
+<span class="fc" id="L708">            final var abY = inhomY1 - inhomY0;</span>
+<span class="fc" id="L709">            final var abZ = inhomZ1 - inhomZ0;</span>
+
+<span class="fc" id="L711">            final var acX = inhomX2 - inhomX0;</span>
+<span class="fc" id="L712">            final var acY = inhomY2 - inhomY0;</span>
+<span class="fc" id="L713">            final var acZ = inhomZ2 - inhomZ0;</span>
+
+<span class="fc" id="L715">            final var crossX = abY * acZ - abZ * acY;</span>
+<span class="fc" id="L716">            final var crossY = abZ * acX - abX * acZ;</span>
+<span class="fc" id="L717">            final var crossZ = abX * acY - abY * acX;</span>
+
+<span class="fc" id="L719">            avgX += crossX;</span>
+<span class="fc" id="L720">            avgY += crossY;</span>
+<span class="fc" id="L721">            avgZ += crossZ;</span>
+
+<span class="fc" id="L723">            prevPoint = curPoint;</span>
+<span class="fc" id="L724">        }</span>
+
+<span class="fc" id="L726">        final var norm = Math.sqrt(avgX * avgX + avgY * avgY + avgZ * avgZ);</span>
+
+<span class="fc bfc" id="L728" title="All 2 branches covered.">        if (norm &lt; threshold) {</span>
+<span class="fc" id="L729">            throw new CoincidentPointsException();</span>
+        }
+
+<span class="fc" id="L732">        avgX /= norm;</span>
+<span class="fc" id="L733">        avgY /= norm;</span>
+<span class="fc" id="L734">        avgZ /= norm;</span>
+
+<span class="fc" id="L736">        result[0] = avgX;</span>
+<span class="fc" id="L737">        result[1] = avgY;</span>
+<span class="fc" id="L738">        result[2] = avgZ;</span>
+<span class="fc" id="L739">    }</span>
+
+    /**
+     * Computes the average orientation of a 3D polygon as an array
+     * containing the vector coordinates of the orientation.
+     * Notice that if all the vertices of the polygon lie in the same plane,
+     * then the estimated orientation will be exact, otherwise an average
+     * orientation will be estimated.
+     * Estimated orientation will be normalized (the norm of the estimated
+     * vector will be 1).
+     *
+     * @param vertices List of vertices forming a polygon in 3D.
+     * @param result   Array where the estimated orientation will be stored.
+     * @throws IllegalArgumentException  Raised if provided result array does not
+     *                                   have length 3, or if the list of provided vertices does not contain at
+     *                                   least three vertices.
+     * @throws CoincidentPointsException Raised usually when it is determined
+     *                                   that consecutive vertices of the polygon are too close (i.e. coincident)
+     *                                   or when there are polygon degeneracies or numerical instabilities.
+     */
+    public static void orientation(
+            final List&lt;Point3D&gt; vertices, final double[] result) throws CoincidentPointsException {
+<span class="fc" id="L761">        orientation(vertices, result, DEFAULT_THRESHOLD);</span>
+<span class="fc" id="L762">    }</span>
+
+    /**
+     * Returns the average orientation of a 3D polygon as an array containing
+     * the vector coordinates of the orientation.
+     * Notice that if all the vertices of the polygon lie in the same plane,
+     * then the estimated orientation will be exact, otherwise an average
+     * orientation will be estimated.
+     * Estimated orientation will be normalized (the norm of the estimated
+     * vector will be 1).
+     *
+     * @param vertices  List of vertices forming a polygon in 3D.
+     * @param threshold Threshold to determine whether the orientation can be
+     *                  estimated or not. Because the estimated orientation needs to be
+     *                  normalized, it will only be possible to do so when norm has a reasonable
+     *                  value. If estimated norm happens to be smaller than provided value, then
+     *                  it will be assumed that polygon contains a degeneracy or that a
+     *                  consecutive pair of vertices are coincident.
+     * @return Array containing estimated orientation.
+     * @throws IllegalArgumentException  Raised if the list of provided vertices
+     *                                   does not contain at least three vertices, or if provided threshold is
+     *                                   negative.
+     * @throws CoincidentPointsException Raised usually when it is determined
+     *                                   that consecutive vertices of the polygon are too close (i.e. coincident)
+     *                                   or when there are polygon degeneracies or numerical instabilities.
+     */
+    public static double[] orientation(
+            final List&lt;Point3D&gt; vertices, final double threshold) throws CoincidentPointsException {
+<span class="fc" id="L790">        final var out = new double[INHOM_COORDS];</span>
+<span class="fc" id="L791">        orientation(vertices, out, threshold);</span>
+<span class="fc" id="L792">        return out;</span>
+    }
+
+    /**
+     * Returns the average orientation of a 3D polygon as an array containing
+     * the vector coordinates of the orientation.
+     * Notice that if all the vertices of the polygon lie in the same plane,
+     * then the estimated orientation will be exact, otherwise an average
+     * orientation will be estimated.
+     * Estimated orientation will be normalized (the norm of the estimated
+     * vector will be 1).
+     *
+     * @param vertices List of vertices forming a polygon in 3D
+     * @return Array containing estimated orientation.
+     * @throws IllegalArgumentException  Raised if the list of provided vertices
+     *                                   does not contain at least three vertices.
+     * @throws CoincidentPointsException Raised usually when it is determined
+     *                                   that consecutive vertices of the polygon are too close (i.e. coincident)
+     *                                   or when there are polygon degeneracies or numerical instabilities.
+     */
+    public static double[] orientation(final List&lt;Point3D&gt; vertices) throws CoincidentPointsException {
+<span class="fc" id="L813">        return orientation(vertices, DEFAULT_THRESHOLD);</span>
+    }
+
+    /**
+     * Computes the average orientation of provided 3D polygon as an array
+     * containing the vector coordinates of the orientation.
+     * Notice that if all the vertices of the polygon lie in the same plane,
+     * then the estimated orientation will be exact, otherwise an average
+     * orientation will be estimated.
+     * Estimated orientation will be normalized (the norm of the estimated
+     * vector will be 1).
+     *
+     * @param polygon   A polygon in 3D.
+     * @param result    Array where the estimated orientation will be stored.
+     * @param threshold Threshold to determine whether the orientation can be
+     *                  estimated or not. Because the estimated orientation needs to be
+     *                  normalized, it will only be possible to do so when norm has a reasonable
+     *                  value. If estimated norm happens to be smaller than provided value, then
+     *                  it will be assumed that polygon contains a degeneracy or that a
+     *                  consecutive pair of vertices are coincident.
+     * @throws IllegalArgumentException  Raised if provided result array does not
+     *                                   have length 3 or if provided threshold is negative.
+     * @throws CoincidentPointsException Raised usually when it is determined
+     *                                   that consecutive vertices of the polygon are too close (i.e. coincident)
+     *                                   or when there are polygon degeneracies or numerical instabilities.
+     */
+    public static void orientation(
+            final Polygon3D polygon, final double[] result, final double threshold) throws CoincidentPointsException {
+<span class="fc" id="L841">        orientation(polygon.getVertices(), result, threshold);</span>
+<span class="fc" id="L842">    }</span>
+
+    /**
+     * Computes the average orientation of provided 3D polygon as an array
+     * containing the vector coordinates of the orientation.
+     * Notice that if all the vertices of the polygon lie in the same plane,
+     * then the estimated orientation will be exact, otherwise an average
+     * orientation will be estimated.
+     * Estimated orientation will be normalized (the norm of the estimated
+     * vector will be 1).
+     *
+     * @param polygon A polygon in 3D.
+     * @param result  Array where the estimated orientation will be stored.
+     * @throws IllegalArgumentException  Raised if provided result array does not
+     *                                   have length 3.
+     * @throws CoincidentPointsException Raised usually when it is determined
+     *                                   that consecutive vertices of the polygon are too close (i.e. coincident)
+     *                                   or when there are polygon degeneracies or numerical instabilities.
+     */
+    public static void orientation(
+            final Polygon3D polygon, final double[] result) throws CoincidentPointsException {
+<span class="fc" id="L863">        orientation(polygon, result, DEFAULT_THRESHOLD);</span>
+<span class="fc" id="L864">    }</span>
+
+    /**
+     * Returns the average orientation of provided 3D polygon as an array
+     * containing the vector coordinates of the orientation.
+     * Notice that if all the vertices of the polygon lie in the same plane,
+     * then the estimated orientation will be exact, otherwise an average
+     * orientation will be estimated.
+     * Estimated orientation will be normalized (the norm of the estimated
+     * vector will be 1).
+     *
+     * @param polygon   A polygon in 3D.
+     * @param threshold Threshold to determine whether the orientation can be
+     *                  estimated or not. Because the estimated orientation needs to be
+     *                  normalized, it will only be possible to do so when norm has a reasonable
+     *                  value. If estimated norm happens to be smaller than provided value, then
+     *                  it will be assumed that polygon contains a degeneracy or that a
+     *                  consecutive pair of vertices are coincident.
+     * @return Array containing estimated orientation.
+     * @throws IllegalArgumentException  Raised if provided threshold is
+     *                                   negative.
+     * @throws CoincidentPointsException Raised usually when it is determined
+     *                                   that consecutive vertices of the polygon are too close (i.e. coincident)
+     *                                   or when there are polygon degeneracies or numerical instabilities.
+     */
+    public static double[] orientation(
+            final Polygon3D polygon, final double threshold) throws CoincidentPointsException {
+<span class="fc" id="L891">        return orientation(polygon.getVertices(), threshold);</span>
+    }
+
+    /**
+     * Returns the average orientation of provided 3D polygon as an array
+     * containing the vector coordinates of the orientation.
+     * Notice that if all the vertices of the polygon lie in the same plane,
+     * then the estimated orientation will be exact, otherwise an average
+     * orientation will be estimated.
+     * Estimated orientation will be normalized (the norm of the estimated
+     * vector will be 1).
+     *
+     * @param polygon A polygon in 3D.
+     * @return Array containing estimated orientation.
+     * @throws CoincidentPointsException Raised usually when it is determined
+     *                                   that consecutive vertices of the polygon are too close (i.e. coincident)
+     *                                   or when there are polygon degeneracies or numerical instabilities.
+     */
+    public static double[] orientation(final Polygon3D polygon) throws CoincidentPointsException {
+<span class="fc" id="L910">        return orientation(polygon, DEFAULT_THRESHOLD);</span>
+    }
+
+    /**
+     * Computes the average orientation of this polygon as an array containing
+     * the vector coordinates of the orientation.
+     * Notice that if all the vertices of the polygon lie in the same plane,
+     * then the estimated orientation will be exact, otherwise an average
+     * orientation will be estimated.
+     * Estimated orientation will be normalized (the norm of the estimated
+     * vector will be 1).
+     *
+     * @param result    Array where the estimated orientation will be stored.
+     * @param threshold Threshold to determine whether the orientation can be
+     *                  estimated or not. Because the estimated orientation needs to be
+     *                  normalized, it will only be possible to do so when norm has a reasonable
+     *                  value. If estimated norm happens to be smaller than provided value, then
+     *                  it will be assumed that polygon contains a degeneracy or that a
+     *                  consecutive pair of vertices are coincident.
+     * @throws IllegalArgumentException  Raised if provided result array does not
+     *                                   have length 3 or if provided threshold is negative.
+     * @throws CoincidentPointsException Raised usually when it is determined
+     *                                   that consecutive vertices of the polygon are too close (i.e. coincident)
+     *                                   or when there are polygon degeneracies or numerical instabilities.
+     */
+    public void orientation(final double[] result, final double threshold) throws CoincidentPointsException {
+<span class="fc" id="L936">        orientation(vertices, result, threshold);</span>
+<span class="fc" id="L937">    }</span>
+
+    /**
+     * Computes the average orientation of provided 3D polygon as an array
+     * containing the vector coordinates of the orientation.
+     * Notice that if all the vertices of the polygon lie in the same plane,
+     * then the estimated orientation will be exact, otherwise an average
+     * orientation will be estimated.
+     * Estimated orientation will be normalized (the norm of the estimated
+     * vector will be 1).
+     *
+     * @param result Array where the estimated orientation will be stored.
+     * @throws IllegalArgumentException  Raised if provided result array does not
+     *                                   have length 3.
+     * @throws CoincidentPointsException Raised usually when it is determined
+     *                                   that consecutive vertices of the polygon are too close (i.e. coincident)
+     *                                   or when there are polygon degeneracies or numerical instabilities.
+     */
+    public void orientation(final double[] result) throws CoincidentPointsException {
+<span class="fc" id="L956">        orientation(result, DEFAULT_THRESHOLD);</span>
+<span class="fc" id="L957">    }</span>
+
+    /**
+     * Returns the average orientation of provided 3D polygon as an array
+     * containing the vector coordinates of the orientation.
+     * Notice that if all the vertices of the polygon lie in the same plane,
+     * then the estimated orientation will be exact, otherwise an average
+     * orientation will be estimated.
+     * Estimated orientation will be normalized (the norm of the estimated
+     * vector will be 1).
+     *
+     * @param threshold Threshold to determine whether the orientation can be
+     *                  estimated or not. Because the estimated orientation needs to be
+     *                  normalized, it will only be possible to do so when norm has a reasonable
+     *                  value. If estimated norm happens to be smaller than provided value, then
+     *                  it will be assumed that polygon contains a degeneracy or that a
+     *                  consecutive pair of vertices are coincident.
+     * @return Array containing estimated orientation.
+     * @throws IllegalArgumentException  Raised if provided threshold is
+     *                                   negative.
+     * @throws CoincidentPointsException Raised usually when it is determined
+     *                                   that consecutive vertices of the polygon are too close (i.e. coincident)
+     *                                   or when there are polygon degeneracies or numerical instabilities.
+     */
+    public double[] getOrientation(final double threshold) throws CoincidentPointsException {
+<span class="fc" id="L982">        return orientation(vertices, threshold);</span>
+    }
+
+    /**
+     * Returns the average orientation of provided 3D polygon as an array
+     * containing the vector coordinates of the orientation.
+     * Notice that if all the vertices of the polygon lie in the same plane,
+     * then the estimated orientation will be exact, otherwise an average
+     * orientation will be estimated.
+     * Estimated orientation will be normalized (the norm of the estimated
+     * vector will be 1).
+     *
+     * @return Array containing estimated orientation.
+     * @throws CoincidentPointsException Raised usually when it is determined
+     *                                   that consecutive vertices of the polygon are too close (i.e. coincident)
+     *                                   or when there are polygon degeneracies or numerical instabilities.
+     */
+    public double[] getOrientation() throws CoincidentPointsException {
+<span class="fc" id="L1000">        return getOrientation(DEFAULT_THRESHOLD);</span>
+    }
+
+    /**
+     * Returns the angle between two polygons, assuming that all vertices of
+     * each polygon lie on a given plane. Hence, this is equivalent to
+     * estimating the angle between the planes formed by two polygons.
+     * The angle between two polygons is estimated by first estimating their
+     * orientation.
+     *
+     * @param polygon1  1st polygon.
+     * @param polygon2  2nd polygon.
+     * @param threshold Threshold to determine when polygon orientation can be
+     *                  estimated.
+     * @return Angle between two polygons in radians.
+     * @throws IllegalArgumentException  Raised if provided threshold is negative.
+     * @throws CoincidentPointsException Raised usually when it is determined
+     *                                   that consecutive vertices of the polygon are too close (i.e. coincident)
+     *                                   or when there are polygon degeneracies or numerical instabilities.
+     * @see #orientation(Polygon3D, double[])
+     */
+    public static double getAngleBetweenPolygons(
+            final Polygon3D polygon1, final Polygon3D polygon2, final double threshold)
+            throws CoincidentPointsException {
+<span class="fc" id="L1024">        return getAngleBetweenPolygons(polygon1.getVertices(), polygon2.getVertices(), threshold);</span>
+    }
+
+    /**
+     * Returns the angle between two polygons, assuming that all vertices of
+     * each polygon lie on a given plane. Hence, this is equivalent to
+     * estimating the angle between the planes formed by two polygons.
+     * The angle between two polygons is estimated by first estimating their
+     * orientation.
+     *
+     * @param polygon1 1st polygon.
+     * @param polygon2 2nd polygon.
+     * @return Angle between two polygons in radians.
+     * @throws CoincidentPointsException Raised usually when it is determined
+     *                                   that consecutive vertices of the polygon are too close (i.e. coincident)
+     *                                   or when there are polygon degeneracies or numerical instabilities.
+     * @see #orientation(Polygon3D, double[])
+     */
+    public static double getAngleBetweenPolygons(final Polygon3D polygon1, final Polygon3D polygon2)
+            throws CoincidentPointsException {
+<span class="fc" id="L1044">        return getAngleBetweenPolygons(polygon1, polygon2, DEFAULT_THRESHOLD);</span>
+    }
+
+    /**
+     * Returns the angle between two polygons formed each of them by the
+     * corresponding list of provided vertices and assuming that all vertices of
+     * each polygon lie on a given plane. Hence, this is equivalent to
+     * estimating the angle between the planes formed by two polygons.
+     * The angle between two polygons is estimated by first estimating their
+     * orientation.
+     *
+     * @param vertices1 Vertices of 1st polygon.
+     * @param vertices2 2nd polygon.
+     * @param threshold Threshold to determine when polygon orientation can be
+     *                  estimated.
+     * @return Angle between two polygons in radians.
+     * @throws IllegalArgumentException  Raised if provided threshold is negative
+     *                                   or if list of vertices do not contain at least 3 vertices for each
+     *                                   polygon.
+     * @throws CoincidentPointsException Raised usually when it is determined
+     *                                   that consecutive vertices of the polygon are too close (i.e. coincident)
+     *                                   or when there are polygon degeneracies or numerical instabilities.
+     * @see #orientation(Polygon3D, double[])
+     */
+    public static double getAngleBetweenPolygons(
+            final List&lt;Point3D&gt; vertices1, final List&lt;Point3D&gt; vertices2, final double threshold)
+            throws CoincidentPointsException {
+<span class="fc" id="L1071">        return getAngleBetweenOrientations(orientation(vertices1, threshold),</span>
+<span class="fc" id="L1072">                orientation(vertices2, threshold));</span>
+    }
+
+    /**
+     * Returns the angle between two polygons formed each of them by the
+     * corresponding list of provided vertices and assuming that all vertices of
+     * each polygon lie on a given plane. Hence, this is equivalent to
+     * estimating the angle between the planes formed by two polygons.
+     * The angle between two polygons is estimated by first estimating their
+     * orientation.
+     *
+     * @param vertices1 Vertices of 1st polygon.
+     * @param vertices2 2nd polygon.
+     * @return Angle between two polygons in radians.
+     * @throws IllegalArgumentException  Raised if list of vertices do not
+     *                                   contain at least 3 vertices for each polygon.
+     * @throws CoincidentPointsException Raised usually when it is determined
+     *                                   that consecutive vertices of the polygon are too close (i.e. coincident)
+     *                                   or when there are polygon degeneracies or numerical instabilities.
+     * @see #orientation(Polygon3D, double[])
+     */
+    public static double getAngleBetweenPolygons(
+            final List&lt;Point3D&gt; vertices1, final List&lt;Point3D&gt; vertices2) throws CoincidentPointsException {
+<span class="fc" id="L1095">        return getAngleBetweenPolygons(vertices1, vertices2, DEFAULT_THRESHOLD);</span>
+    }
+
+    /**
+     * Internal method to compute polygon orientation from their respective
+     * orientation vectors.
+     * Orientation vectors are provided as arrays and can be obtained by calling
+     * orientation(Polygon3D, double[]) among other methods.
+     *
+     * @param orientation1 Orientation of 1st polygon.
+     * @param orientation2 Orientation of 2nd polygon.
+     * @return Angle between two polygons in radians.
+     * @throws IllegalArgumentException Raised if any of the orientation arrays
+     *                                  do not have length 3.
+     */
+    private static double getAngleBetweenOrientations(final double[] orientation1, final double[] orientation2) {
+<span class="pc bpc" id="L1111" title="2 of 4 branches missed.">        if (orientation1.length != INHOM_COORDS || orientation2.length != INHOM_COORDS) {</span>
+<span class="nc" id="L1112">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L1115">        final var x1 = orientation1[0];</span>
+<span class="fc" id="L1116">        final var y1 = orientation1[1];</span>
+<span class="fc" id="L1117">        final var z1 = orientation1[2];</span>
+
+<span class="fc" id="L1119">        final var x2 = orientation2[0];</span>
+<span class="fc" id="L1120">        final var y2 = orientation2[1];</span>
+<span class="fc" id="L1121">        final var z2 = orientation2[2];</span>
+
+<span class="fc" id="L1123">        final var norm1 = Math.sqrt(x1 * x1 + y1 * y1 + z1 * z1);</span>
+<span class="fc" id="L1124">        final var norm2 = Math.sqrt(x2 * x2 + y2 * y2 + z2 * z2);</span>
+
+<span class="fc" id="L1126">        final var dotProduct = (x1 * x2 + y1 * y2 + z1 * z2) / (norm1 * norm2);</span>
+
+<span class="fc" id="L1128">        return Math.acos(dotProduct);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

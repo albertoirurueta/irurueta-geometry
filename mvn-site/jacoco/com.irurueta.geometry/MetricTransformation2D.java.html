@@ -1,0 +1,520 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>MetricTransformation2D.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry</a> &gt; <span class="el_source">MetricTransformation2D.java</span></div><h1>MetricTransformation2D.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2012 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry;
+
+import com.irurueta.algebra.ArrayUtils;
+import com.irurueta.algebra.Matrix;
+import com.irurueta.algebra.WrongSizeException;
+import com.irurueta.geometry.estimators.LineCorrespondenceMetricTransformation2DEstimator;
+import com.irurueta.geometry.estimators.LockedException;
+import com.irurueta.geometry.estimators.MetricTransformation2DEstimator;
+import com.irurueta.geometry.estimators.NotReadyException;
+
+import java.io.Serializable;
+import java.util.ArrayList;
+
+/**
+ * This class performs metric transformations on 2D space.
+ * Metric transformations include transformations related to rotations,
+ * translations and scale.
+ * &lt;p&gt;
+ * A metric (similarity) transformation is a Euclidean transformation with an isotropic scale, preserving
+ * angles and ratios of lengths, see Hartley and Zisserman, Multiple View Geometry in Computer Vision, 2nd
+ * ed., Cambridge University Press, 2003, section 2.4 (hierarchy of 2D transformations and its invariants).
+ * The mathematical details are explained in the documentation page
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html&quot;&gt;Transformations&lt;/a&gt;.
+ */
+public class MetricTransformation2D extends EuclideanTransformation2D implements Serializable {
+
+    /**
+     * Default scale factor, which leaves objects with the same scale.
+     */
+    public static final double DEFAULT_SCALE = 1.0;
+
+    /**
+     * Scale factor. Negative values mean that objects get reversed. Values
+     * greater than 1.0 means that objects get enlarged and values between 0.0
+     * and 1.0 means that objects get reduced.
+     */
+    private double scale;
+
+    /**
+     * Empty constructor.
+     * Creates transformation that has no effect.
+     */
+    public MetricTransformation2D() {
+<span class="fc" id="L59">        super();</span>
+<span class="fc" id="L60">        scale = DEFAULT_SCALE;</span>
+<span class="fc" id="L61">    }</span>
+
+    /**
+     * Creates transformation with provided rotation.
+     *
+     * @param rotation a 2D rotation.
+     * @throws NullPointerException raised if provided rotation is null.
+     */
+    public MetricTransformation2D(final Rotation2D rotation) {
+<span class="fc" id="L70">        super(rotation);</span>
+<span class="fc" id="L71">        scale = DEFAULT_SCALE;</span>
+<span class="fc" id="L72">    }</span>
+
+    /**
+     * Creates transformation with provided 2D translation.
+     *
+     * @param translation array indicating 2D translation using inhomogeneous
+     *                    coordinates.
+     * @throws NullPointerException     raised if provided array is null.
+     * @throws IllegalArgumentException raised if length of array is not equal
+     *                                  to NUM_TRANSLATION_COORDS.
+     */
+    public MetricTransformation2D(final double[] translation) {
+<span class="fc" id="L84">        super(translation);</span>
+<span class="fc" id="L85">        scale = DEFAULT_SCALE;</span>
+<span class="fc" id="L86">    }</span>
+
+    /**
+     * Creates transformation with provided scale value.
+     *
+     * @param scale scale value. Values between 0.0 and 1.0 reduce objects,
+     *              values greater than 1.0 enlarge objects and negative values reverse
+     *              objects.
+     */
+    public MetricTransformation2D(final double scale) {
+<span class="fc" id="L96">        super();</span>
+<span class="fc" id="L97">        this.scale = scale;</span>
+<span class="fc" id="L98">    }</span>
+
+    /**
+     * Creates transformation with provided rotation, translation and scale
+     * value.
+     *
+     * @param rotation    a 2D rotation.
+     * @param translation array indicating 2D translation using inhomogeneous
+     *                    coordinates.
+     * @param scale       scale value. Values between 0.0 and 1.0 reduce objects,
+     *                    values greater than 1.0 enlarge objects and negative values reverse
+     *                    objects.
+     * @throws NullPointerException     raised if provided array is null or if
+     *                                  rotation is null.
+     * @throws IllegalArgumentException raised if length of array is not equal
+     *                                  to NUM_TRANSLATION_COORDS.
+     */
+    public MetricTransformation2D(final Rotation2D rotation, final double[] translation, final double scale) {
+<span class="fc" id="L116">        super(rotation, translation);</span>
+<span class="fc" id="L117">        this.scale = scale;</span>
+<span class="fc" id="L118">    }</span>
+
+    /**
+     * Creates transformation by estimating its internal values using provided 3
+     * corresponding original and transformed points.
+     *
+     * @param inputPoint1  1st input point.
+     * @param inputPoint2  2nd input point.
+     * @param inputPoint3  3rd input point.
+     * @param outputPoint1 1st output point.
+     * @param outputPoint2 2nd output point.
+     * @param outputPoint3 3rd output point.
+     * @throws CoincidentPointsException if points are in a degenerate configuration.
+     */
+    public MetricTransformation2D(
+            final Point2D inputPoint1, final Point2D inputPoint2, final Point2D inputPoint3, final Point2D outputPoint1,
+<span class="fc" id="L134">            final Point2D outputPoint2, final Point2D outputPoint3) throws CoincidentPointsException {</span>
+<span class="fc" id="L135">        internalSetMetricTransformationFromPoints(inputPoint1, inputPoint2, inputPoint3, outputPoint1, outputPoint2,</span>
+                outputPoint3);
+<span class="fc" id="L137">    }</span>
+
+    /**
+     * Creates transformation by estimating its internal values using provided 3
+     * corresponding original and transformed lines.
+     * A minimum of 3 line correspondences is required: with only 2 lines (which
+     * meet in a single point) the scale is not observable.
+     * Degenerate configurations, such as parallel or coincident lines, lines
+     * concurrent at a single point or lines located at infinity, make the
+     * estimation fail.
+     * Provided lines are not modified.
+     *
+     * @param inputLine1  1st input line.
+     * @param inputLine2  2nd input line.
+     * @param inputLine3  3rd input line.
+     * @param outputLine1 1st output line.
+     * @param outputLine2 2nd output line.
+     * @param outputLine3 3rd output line.
+     * @throws CoincidentLinesException if lines are in a degenerate configuration.
+     */
+    public MetricTransformation2D(
+            final Line2D inputLine1, final Line2D inputLine2, final Line2D inputLine3, final Line2D outputLine1,
+<span class="fc" id="L159">            final Line2D outputLine2, final Line2D outputLine3) throws CoincidentLinesException {</span>
+<span class="fc" id="L160">        internalSetMetricTransformationFromLines(inputLine1, inputLine2, inputLine3, outputLine1, outputLine2,</span>
+                outputLine3);
+<span class="fc" id="L162">    }</span>
+
+    /**
+     * Returns scale of this transformation.
+     * A value between 0.0 and 1.0 indicates that objects will be reduced,
+     * a value greater than 1.0 indicates that objects will be enlarged, and
+     * a negative value indicates that objects will be reversed.
+     *
+     * @return scale.
+     */
+    public double getScale() {
+<span class="fc" id="L173">        return scale;</span>
+    }
+
+    /**
+     * Sets scale of this transformation.
+     *
+     * @param scale scale value to be set. A value between 0.0 and 1.0 indicates
+     *              that objects will be reduced, a value greater than 1.0 indicates that
+     *              objects will be enlarged, and a negative value indicates that objects
+     *              will be reversed.
+     */
+    public void setScale(final double scale) {
+<span class="fc" id="L185">        this.scale = scale;</span>
+<span class="fc" id="L186">    }</span>
+
+    /**
+     * Represents this transformation as a 3x3 matrix and stores the result in
+     * provided instance.
+     *
+     * @param m instance where transformation matrix will be stored.
+     * @throws IllegalArgumentException raised if provided instance is not a 3x3
+     *                                  matrix.
+     */
+    @Override
+    public void asMatrix(final Matrix m) {
+<span class="pc bpc" id="L198" title="1 of 4 branches missed.">        if (m.getRows() != HOM_COORDS || m.getColumns() != HOM_COORDS) {</span>
+<span class="fc" id="L199">            throw new IllegalArgumentException();</span>
+        }
+
+        // set rotation
+<span class="fc" id="L203">        final var rot = getRotation().asInhomogeneousMatrix();</span>
+<span class="fc" id="L204">        rot.multiplyByScalar(scale);</span>
+
+<span class="fc" id="L206">        m.setSubmatrix(0, 0,</span>
+                Rotation2D.ROTATION2D_INHOM_MATRIX_ROWS - 1,
+                Rotation2D.ROTATION2D_INHOM_MATRIX_COLS - 1, rot);
+
+<span class="fc" id="L210">        final var translation = getTranslation();</span>
+
+        // set translation
+<span class="fc" id="L213">        m.setSubmatrix(0, HOM_COORDS - 1, translation.length - 1,</span>
+                HOM_COORDS - 1, translation);
+
+        // set last element
+<span class="fc" id="L217">        m.setElementAt(HOM_COORDS - 1, HOM_COORDS - 1, 1.0);</span>
+<span class="fc" id="L218">    }</span>
+
+    /**
+     * Transforms input point using this transformation and stores the result in
+     * provided output points.
+     *
+     * @param inputPoint  point to be transformed.
+     * @param outputPoint instance where transformed point data will be stored.
+     */
+    @Override
+    public void transform(final Point2D inputPoint, final Point2D outputPoint) {
+
+<span class="fc" id="L230">        inputPoint.normalize();</span>
+<span class="fc" id="L231">        getRotation().rotate(inputPoint, outputPoint);</span>
+
+<span class="fc" id="L233">        final var translation = getTranslation();</span>
+
+<span class="fc" id="L235">        outputPoint.setInhomogeneousCoordinates(scale * outputPoint.getInhomX() + translation[0],</span>
+<span class="fc" id="L236">                scale * outputPoint.getInhomY() + translation[1]);</span>
+<span class="fc" id="L237">    }</span>
+
+    /**
+     * Inverses this transformation.
+     */
+    @Override
+    public void inverse() {
+<span class="fc" id="L244">        inverse(this);</span>
+<span class="fc" id="L245">    }</span>
+
+    /**
+     * Computes the inverse of this transformation and returns the result as a
+     * new transformation instance.
+     *
+     * @return inverse transformation.
+     */
+    @Override
+    public Transformation2D inverseAndReturnNew() {
+<span class="fc" id="L255">        final var result = new MetricTransformation2D();</span>
+<span class="fc" id="L256">        inverse(result);</span>
+<span class="fc" id="L257">        return result;</span>
+    }
+
+    /**
+     * Converts this transformation into a metric transformation.
+     * Because this method is inherited, and this instance is already metric,
+     * this method just returns a copy of this transformation.
+     *
+     * @return this transformation converted into a metric transformation.
+     */
+    @Override
+    public MetricTransformation2D toMetric() {
+<span class="fc" id="L269">        return new MetricTransformation2D(getRotation(), getTranslation(), scale);</span>
+    }
+
+    /**
+     * Converts this transformation into an affine transformation.
+     *
+     * @return this transformation converted into an affine transformation.
+     */
+    public AffineTransformation2D toAffine() {
+<span class="fc" id="L278">        return new AffineTransformation2D(scale, getRotation(), getTranslation());</span>
+    }
+
+    /**
+     * Combines this transformation with provided transformation.
+     * The combination is equivalent to multiplying the matrix of this
+     * transformation with the matrix of provided transformation.
+     *
+     * @param transformation transformation to be combined with.
+     */
+    @Override
+    public void combine(final EuclideanTransformation2D transformation) {
+<span class="fc" id="L290">        combine(transformation.toMetric(), this);</span>
+<span class="fc" id="L291">    }</span>
+
+    /**
+     * Combines this transformation with provided transformation.
+     * The combination is equivalent to multiplying the matrix of this
+     * transformation with the matrix of provided transformation.
+     *
+     * @param transformation transformation to be combined with.
+     */
+    public void combine(final MetricTransformation2D transformation) {
+<span class="fc" id="L301">        combine(transformation, this);</span>
+<span class="fc" id="L302">    }</span>
+
+    /**
+     * Combines this transformation with provided transformation and returns
+     * the result as a new transformation instance.
+     * The combination is equivalent to multiplying the matrix of this
+     * transformation with the matrix of provided transformation.
+     *
+     * @param transformation transformation to be combined with.
+     * @return a new transformation resulting of the combination with this
+     * transformation and provided transformation.
+     */
+    @Override
+    public MetricTransformation2D combineAndReturnNew(final EuclideanTransformation2D transformation) {
+<span class="fc" id="L316">        final var result = new MetricTransformation2D();</span>
+<span class="fc" id="L317">        combine(transformation.toMetric(), result);</span>
+<span class="fc" id="L318">        return result;</span>
+    }
+
+    /**
+     * Combines this transformation with provided transformation and returns
+     * the result as a new transformation instance.
+     * The combination is equivalent to multiplying the matrix of this
+     * transformation with the matrix of provided transformation.
+     *
+     * @param transformation transformation to be combined with.
+     * @return a new transformation resulting of the combination with this
+     * transformation and provided transformation.
+     */
+    public MetricTransformation2D combineAndReturnNew(final MetricTransformation2D transformation) {
+<span class="fc" id="L332">        final var result = new MetricTransformation2D();</span>
+<span class="fc" id="L333">        combine(transformation, result);</span>
+<span class="fc" id="L334">        return result;</span>
+    }
+
+    /**
+     * Estimates this transformation internal parameters by using 3
+     * corresponding original and transformed points.
+     *
+     * @param inputPoint1  1st input point.
+     * @param inputPoint2  2nd input point.
+     * @param inputPoint3  3rd input point.
+     * @param outputPoint1 1st transformed point corresponding to 1st input
+     *                     point.
+     * @param outputPoint2 2nd transformed point corresponding to 2nd input
+     *                     point.
+     * @param outputPoint3 3rd transformed point corresponding to 3rd input
+     *                     point.
+     * @throws CoincidentPointsException raised if transformation cannot be
+     *                                   estimated for some reason (point configuration degeneracy, duplicate
+     *                                   points or numerical instabilities).
+     */
+    @Override
+    public void setTransformationFromPoints(
+            final Point2D inputPoint1, final Point2D inputPoint2, final Point2D inputPoint3, final Point2D outputPoint1,
+            final Point2D outputPoint2, final Point2D outputPoint3) throws CoincidentPointsException {
+<span class="fc" id="L358">        internalSetMetricTransformationFromPoints(inputPoint1, inputPoint2, inputPoint3, outputPoint1, outputPoint2,</span>
+                outputPoint3);
+<span class="fc" id="L360">    }</span>
+
+    /**
+     * Estimates this transformation internal parameters by using 3
+     * corresponding original and transformed lines.
+     * A minimum of 3 line correspondences is required: with only 2 lines (which
+     * meet in a single point) the scale is not observable.
+     * Degenerate configurations, such as parallel or coincident lines, lines
+     * concurrent at a single point or lines located at infinity, make the
+     * estimation fail.
+     * Provided lines are not modified.
+     *
+     * @param inputLine1  1st input line.
+     * @param inputLine2  2nd input line.
+     * @param inputLine3  3rd input line.
+     * @param outputLine1 1st transformed line corresponding to 1st input line.
+     * @param outputLine2 2nd transformed line corresponding to 2nd input line.
+     * @param outputLine3 3rd transformed line corresponding to 3rd input line.
+     * @throws CoincidentLinesException raised if transformation cannot be
+     *                                  estimated for some reason (line configuration degeneracy, duplicate
+     *                                  lines or numerical instabilities).
+     */
+    @Override
+    public void setTransformationFromLines(
+            final Line2D inputLine1, final Line2D inputLine2, final Line2D inputLine3, final Line2D outputLine1,
+            final Line2D outputLine2, final Line2D outputLine3) throws CoincidentLinesException {
+<span class="fc" id="L386">        internalSetMetricTransformationFromLines(inputLine1, inputLine2, inputLine3, outputLine1, outputLine2,</span>
+                outputLine3);
+<span class="fc" id="L388">    }</span>
+
+    /**
+     * Computes the inverse of this transformation and stores the result in
+     * provided instance.
+     *
+     * @param result instance where inverse transformation will be stored.
+     */
+    protected void inverse(final MetricTransformation2D result) {
+        // Transformation is as follows: x' = s*R* x + t
+        // Then inverse transformation is: (1/s)*R* x' = (1/s) * R' * s * R * x +
+        // (1/s) * R'*t = x + (1/s) * R'*t
+        // --&gt; x = (1/s) * R'*x' - (1/s) * R'*t
+<span class="fc" id="L401">        super.inverse(result);</span>
+<span class="fc" id="L402">        final var translation = result.getTranslation();</span>
+<span class="fc" id="L403">        final var invScale = 1.0 / scale;</span>
+<span class="fc" id="L404">        ArrayUtils.multiplyByScalar(translation, invScale, translation);</span>
+<span class="fc" id="L405">        result.scale = invScale;</span>
+<span class="fc" id="L406">    }</span>
+
+    /**
+     * Combines this transformation with provided input transformation and
+     * stores the result into provided output transformation.
+     * The combination is equivalent to multiplying the matrix of this
+     * transformation with the matrix of provided input transformation.
+     *
+     * @param inputTransformation  transformation to be combined with.
+     * @param outputTransformation transformation where result will be stored.
+     */
+    @SuppressWarnings(&quot;DuplicatedCode&quot;)
+    private void combine(
+            final MetricTransformation2D inputTransformation, final MetricTransformation2D outputTransformation) {
+        // combination in matrix representation is:
+        // [s1*R1 t1] * [s2*R2 t2] = [s1*s2*R1*R2 + t1*0T  s1*R1*t2 + t1*1] = [s1*s2*R1*R2  s1*R1*t2 + t1]
+        // [0T   1 ]    [0T    1 ]   [0T*s2*R2 + 1*0T      0T*t2 + 1*1    ]   [0T           1            ]
+
+        try {
+            // we do translation first, because this.rotation might change later
+<span class="fc" id="L426">            final var r1 = getRotation().asInhomogeneousMatrix();</span>
+<span class="fc" id="L427">            final var t2 = Matrix.newFromArray(inputTransformation.getTranslation(),</span>
+                    true);
+            // this is R1 * t2
+<span class="fc" id="L430">            r1.multiply(t2);</span>
+<span class="fc" id="L431">            r1.multiplyByScalar(this.scale);</span>
+
+<span class="fc" id="L433">            ArrayUtils.sum(r1.toArray(), this.getTranslation(), outputTransformation.getTranslation());</span>
+
+<span class="fc" id="L435">            outputTransformation.setRotation(this.getRotation().combineAndReturnNew(inputTransformation.getRotation()));</span>
+
+<span class="fc" id="L437">            outputTransformation.scale = this.scale * inputTransformation.scale;</span>
+
+<span class="nc" id="L439">        } catch (final WrongSizeException ignore) {</span>
+            // never happens
+<span class="fc" id="L441">        }</span>
+<span class="fc" id="L442">    }</span>
+
+    /**
+     * Estimates this transformation internal parameters by using 3
+     * corresponding original and transformed points.
+     *
+     * @param inputPoint1  1st input point.
+     * @param inputPoint2  2nd input point.
+     * @param inputPoint3  3rd input point.
+     * @param outputPoint1 1st transformed point corresponding to 1st input
+     *                     point.
+     * @param outputPoint2 2nd transformed point corresponding to 2nd input
+     *                     point.
+     * @param outputPoint3 3rd transformed point corresponding to 3rd input
+     *                     point.
+     * @throws CoincidentPointsException raised if transformation cannot be
+     *                                   estimated for some reason (point configuration degeneracy, duplicate
+     *                                   points or numerical instabilities).
+     */
+    @SuppressWarnings(&quot;DuplicatedCode&quot;)
+    private void internalSetMetricTransformationFromPoints(
+            final Point2D inputPoint1, final Point2D inputPoint2, final Point2D inputPoint3, final Point2D outputPoint1,
+            final Point2D outputPoint2, final Point2D outputPoint3) throws CoincidentPointsException {
+<span class="fc" id="L465">        final var inputPoints = new ArrayList&lt;Point2D&gt;();</span>
+<span class="fc" id="L466">        inputPoints.add(inputPoint1);</span>
+<span class="fc" id="L467">        inputPoints.add(inputPoint2);</span>
+<span class="fc" id="L468">        inputPoints.add(inputPoint3);</span>
+
+<span class="fc" id="L470">        final var outputPoints = new ArrayList&lt;Point2D&gt;();</span>
+<span class="fc" id="L471">        outputPoints.add(outputPoint1);</span>
+<span class="fc" id="L472">        outputPoints.add(outputPoint2);</span>
+<span class="fc" id="L473">        outputPoints.add(outputPoint3);</span>
+
+<span class="fc" id="L475">        final var estimator = new MetricTransformation2DEstimator(inputPoints, outputPoints);</span>
+
+        try {
+<span class="fc" id="L478">            estimator.estimate(this);</span>
+<span class="nc" id="L479">        } catch (final LockedException | NotReadyException ignore) {</span>
+            // never thrown
+<span class="fc" id="L481">        }</span>
+<span class="fc" id="L482">    }</span>
+
+    /**
+     * Estimates this transformation internal parameters by using 3
+     * corresponding original and transformed lines.
+     *
+     * @param inputLine1  1st input line.
+     * @param inputLine2  2nd input line.
+     * @param inputLine3  3rd input line.
+     * @param outputLine1 1st transformed line corresponding to 1st input line.
+     * @param outputLine2 2nd transformed line corresponding to 2nd input line.
+     * @param outputLine3 3rd transformed line corresponding to 3rd input line.
+     * @throws CoincidentLinesException raised if transformation cannot be
+     *                                  estimated for some reason (line configuration degeneracy, duplicate
+     *                                  lines or numerical instabilities).
+     */
+    private void internalSetMetricTransformationFromLines(
+            final Line2D inputLine1, final Line2D inputLine2, final Line2D inputLine3, final Line2D outputLine1,
+            final Line2D outputLine2, final Line2D outputLine3) throws CoincidentLinesException {
+<span class="fc" id="L501">        final var inputLines = new ArrayList&lt;Line2D&gt;();</span>
+<span class="fc" id="L502">        inputLines.add(inputLine1);</span>
+<span class="fc" id="L503">        inputLines.add(inputLine2);</span>
+<span class="fc" id="L504">        inputLines.add(inputLine3);</span>
+
+<span class="fc" id="L506">        final var outputLines = new ArrayList&lt;Line2D&gt;();</span>
+<span class="fc" id="L507">        outputLines.add(outputLine1);</span>
+<span class="fc" id="L508">        outputLines.add(outputLine2);</span>
+<span class="fc" id="L509">        outputLines.add(outputLine3);</span>
+
+<span class="fc" id="L511">        final var estimator = new LineCorrespondenceMetricTransformation2DEstimator(inputLines, outputLines);</span>
+
+        try {
+<span class="fc" id="L514">            estimator.estimate(this);</span>
+<span class="nc" id="L515">        } catch (final LockedException | NotReadyException ignore) {</span>
+            // never thrown
+<span class="fc" id="L517">        }</span>
+<span class="fc" id="L518">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

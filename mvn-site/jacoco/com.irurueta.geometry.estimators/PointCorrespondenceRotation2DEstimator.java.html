@@ -1,0 +1,289 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PointCorrespondenceRotation2DEstimator.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.estimators</a> &gt; <span class="el_source">PointCorrespondenceRotation2DEstimator.java</span></div><h1>PointCorrespondenceRotation2DEstimator.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.estimators;
+
+import com.irurueta.geometry.CoincidentPointsException;
+import com.irurueta.geometry.Point2D;
+import com.irurueta.geometry.Rotation2D;
+
+import java.util.List;
+
+/**
+ * Estimator of a 2D rotation around the origin based on point correspondences.
+ * The rotation angle is the least squares solution of aligning input points with output points:
+ * theta = atan2(sum(p_i x q_i), sum(p_i . q_i)), where p_i and q_i are the inhomogeneous
+ * coordinates of the input and output points, respectively.
+ * A minimum of 1 matched point (not located at the origin) is required. If all points are located
+ * at the origin, the rotation is undefined and a {@link CoincidentPointsException} is raised.
+ * Instances of this class are not thread-safe: they are meant to be configured and executed from a
+ * single thread for performance reasons.
+ */
+public class PointCorrespondenceRotation2DEstimator {
+
+    /**
+     * Minimum required number of matched points.
+     */
+    public static final int MINIMUM_SIZE = 1;
+
+    /**
+     * Relative threshold below which the accumulated cross and dot products are considered zero.
+     */
+    private static final double RELATIVE_EPS = 1e-12;
+
+    /**
+     * 2D input points.
+     */
+    private List&lt;Point2D&gt; inputPoints;
+
+    /**
+     * 2D output points.
+     */
+    private List&lt;Point2D&gt; outputPoints;
+
+    /**
+     * Listener to be notified of events such as when estimation starts or ends.
+     */
+    private PointCorrespondenceRotation2DEstimatorListener listener;
+
+    /**
+     * Indicates if this estimator is locked because an estimation is being computed.
+     */
+    private boolean locked;
+
+    /**
+     * Constructor.
+     */
+<span class="fc" id="L69">    public PointCorrespondenceRotation2DEstimator() {</span>
+<span class="fc" id="L70">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param inputPoints  2D input points.
+     * @param outputPoints 2D output points.
+     * @throws IllegalArgumentException if provided lists of points don't have the same size or their
+     *                                  size is smaller than {@link #MINIMUM_SIZE}.
+     */
+    public PointCorrespondenceRotation2DEstimator(
+<span class="fc" id="L81">            final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints) {</span>
+<span class="fc" id="L82">        internalSetPoints(inputPoints, outputPoints);</span>
+<span class="fc" id="L83">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param listener listener to be notified of events such as when estimation starts or ends.
+     */
+<span class="fc" id="L90">    public PointCorrespondenceRotation2DEstimator(final PointCorrespondenceRotation2DEstimatorListener listener) {</span>
+<span class="fc" id="L91">        this.listener = listener;</span>
+<span class="fc" id="L92">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param listener     listener to be notified of events such as when estimation starts or ends.
+     * @param inputPoints  2D input points.
+     * @param outputPoints 2D output points.
+     * @throws IllegalArgumentException if provided lists of points don't have the same size or their
+     *                                  size is smaller than {@link #MINIMUM_SIZE}.
+     */
+    public PointCorrespondenceRotation2DEstimator(
+            final PointCorrespondenceRotation2DEstimatorListener listener,
+<span class="fc" id="L105">            final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints) {</span>
+<span class="fc" id="L106">        this.listener = listener;</span>
+<span class="fc" id="L107">        internalSetPoints(inputPoints, outputPoints);</span>
+<span class="fc" id="L108">    }</span>
+
+    /**
+     * Returns list of input points to be used to estimate the rotation.
+     * Each input point is matched with the output point located at the same position.
+     *
+     * @return list of input points.
+     */
+    public List&lt;Point2D&gt; getInputPoints() {
+<span class="fc" id="L117">        return inputPoints;</span>
+    }
+
+    /**
+     * Returns list of output points to be used to estimate the rotation.
+     * Each output point is matched with the input point located at the same position.
+     *
+     * @return list of output points.
+     */
+    public List&lt;Point2D&gt; getOutputPoints() {
+<span class="fc" id="L127">        return outputPoints;</span>
+    }
+
+    /**
+     * Sets lists of matched points to be used to estimate the rotation.
+     *
+     * @param inputPoints  list of input points.
+     * @param outputPoints list of output points.
+     * @throws IllegalArgumentException if provided lists of points don't have the same size or their
+     *                                  size is smaller than {@link #MINIMUM_SIZE}.
+     * @throws LockedException          if estimator is locked because a computation is already in progress.
+     */
+    public void setPoints(final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints) throws LockedException {
+<span class="fc bfc" id="L140" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L141">            throw new LockedException();</span>
+        }
+<span class="fc" id="L143">        internalSetPoints(inputPoints, outputPoints);</span>
+<span class="fc" id="L144">    }</span>
+
+    /**
+     * Returns listener to be notified of events such as when estimation starts or ends.
+     *
+     * @return listener to be notified of events.
+     */
+    public PointCorrespondenceRotation2DEstimatorListener getListener() {
+<span class="fc" id="L152">        return listener;</span>
+    }
+
+    /**
+     * Sets listener to be notified of events such as when estimation starts or ends.
+     *
+     * @param listener listener to be notified of events.
+     * @throws LockedException if estimator is locked.
+     */
+    public void setListener(final PointCorrespondenceRotation2DEstimatorListener listener) throws LockedException {
+<span class="fc bfc" id="L162" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L163">            throw new LockedException();</span>
+        }
+<span class="fc" id="L165">        this.listener = listener;</span>
+<span class="fc" id="L166">    }</span>
+
+    /**
+     * Indicates whether listener has been provided and is available for retrieval.
+     *
+     * @return true if available, false otherwise.
+     */
+    public boolean isListenerAvailable() {
+<span class="fc bfc" id="L174" title="All 2 branches covered.">        return listener != null;</span>
+    }
+
+    /**
+     * Indicates if this instance is locked because estimation is being computed.
+     *
+     * @return true if locked, false otherwise.
+     */
+    public boolean isLocked() {
+<span class="fc" id="L183">        return locked;</span>
+    }
+
+    /**
+     * Indicates if estimator is ready to start the rotation estimation.
+     * This is true when lists of matched points are provided and at least {@link #MINIMUM_SIZE}
+     * points are available.
+     *
+     * @return true if estimator is ready, false otherwise.
+     */
+    public boolean isReady() {
+<span class="pc bpc" id="L194" title="2 of 6 branches missed.">        return inputPoints != null &amp;&amp; outputPoints != null &amp;&amp; inputPoints.size() == outputPoints.size()</span>
+<span class="pc bpc" id="L195" title="1 of 2 branches missed.">                &amp;&amp; inputPoints.size() &gt;= MINIMUM_SIZE;</span>
+    }
+
+    /**
+     * Estimates a 2D rotation using the list of matched input and output 2D points.
+     *
+     * @return estimated rotation.
+     * @throws LockedException           if estimator is locked.
+     * @throws NotReadyException         if input data has not yet been provided.
+     * @throws CoincidentPointsException if all points are located at the origin, so that the
+     *                                   rotation is undefined.
+     */
+    public Rotation2D estimate() throws LockedException, NotReadyException, CoincidentPointsException {
+<span class="fc" id="L208">        final var result = new Rotation2D();</span>
+<span class="fc" id="L209">        estimate(result);</span>
+<span class="fc" id="L210">        return result;</span>
+    }
+
+    /**
+     * Estimates a 2D rotation using the list of matched input and output 2D points and stores the
+     * result into provided instance.
+     *
+     * @param result instance where estimated rotation will be stored.
+     * @throws LockedException           if estimator is locked.
+     * @throws NotReadyException         if input data has not yet been provided.
+     * @throws CoincidentPointsException if all points are located at the origin, so that the
+     *                                   rotation is undefined.
+     */
+    public void estimate(final Rotation2D result) throws LockedException, NotReadyException,
+            CoincidentPointsException {
+<span class="fc bfc" id="L225" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L226">            throw new LockedException();</span>
+        }
+<span class="fc bfc" id="L228" title="All 2 branches covered.">        if (!isReady()) {</span>
+<span class="fc" id="L229">            throw new NotReadyException();</span>
+        }
+
+        try {
+<span class="fc" id="L233">            locked = true;</span>
+
+<span class="fc bfc" id="L235" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L236">                listener.onEstimateStart(this);</span>
+            }
+
+<span class="fc" id="L239">            var cross = 0.0;</span>
+<span class="fc" id="L240">            var dot = 0.0;</span>
+<span class="fc" id="L241">            var scale = 0.0;</span>
+<span class="fc" id="L242">            final var n = inputPoints.size();</span>
+<span class="fc bfc" id="L243" title="All 2 branches covered.">            for (var i = 0; i &lt; n; i++) {</span>
+<span class="fc" id="L244">                final var p = inputPoints.get(i);</span>
+<span class="fc" id="L245">                final var q = outputPoints.get(i);</span>
+<span class="fc" id="L246">                final var px = p.getInhomX();</span>
+<span class="fc" id="L247">                final var py = p.getInhomY();</span>
+<span class="fc" id="L248">                final var qx = q.getInhomX();</span>
+<span class="fc" id="L249">                final var qy = q.getInhomY();</span>
+<span class="fc" id="L250">                cross += px * qy - py * qx;</span>
+<span class="fc" id="L251">                dot += px * qx + py * qy;</span>
+<span class="fc" id="L252">                scale += Math.hypot(px, py) * Math.hypot(qx, qy);</span>
+            }
+
+<span class="fc" id="L255">            final var norm = Math.hypot(cross, dot);</span>
+<span class="pc bpc" id="L256" title="2 of 6 branches missed.">            if (Double.isNaN(norm) || norm &lt;= RELATIVE_EPS * scale || norm == 0.0) {</span>
+<span class="fc" id="L257">                throw new CoincidentPointsException();</span>
+            }
+
+<span class="fc" id="L260">            result.setTheta(Math.atan2(cross, dot));</span>
+
+<span class="fc bfc" id="L262" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L263">                listener.onEstimateEnd(this);</span>
+            }
+        } finally {
+<span class="fc" id="L266">            locked = false;</span>
+        }
+<span class="fc" id="L268">    }</span>
+
+    /**
+     * Internal method to set lists of points. This method does not check whether estimator is locked.
+     *
+     * @param inputPoints  list of input points.
+     * @param outputPoints list of output points.
+     * @throws IllegalArgumentException if provided lists of points don't have the same size or their
+     *                                  size is smaller than {@link #MINIMUM_SIZE}.
+     */
+    private void internalSetPoints(final List&lt;Point2D&gt; inputPoints, final List&lt;Point2D&gt; outputPoints) {
+<span class="fc bfc" id="L279" title="All 2 branches covered.">        if (inputPoints.size() &lt; MINIMUM_SIZE) {</span>
+<span class="fc" id="L280">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc bfc" id="L282" title="All 2 branches covered.">        if (inputPoints.size() != outputPoints.size()) {</span>
+<span class="fc" id="L283">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L285">        this.inputPoints = inputPoints;</span>
+<span class="fc" id="L286">        this.outputPoints = outputPoints;</span>
+<span class="fc" id="L287">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

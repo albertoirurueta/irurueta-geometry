@@ -1,0 +1,531 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DelaunayTetrahedralizer3D.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry</a> &gt; <span class="el_source">DelaunayTetrahedralizer3D.java</span></div><h1>DelaunayTetrahedralizer3D.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Queue;
+
+/**
+ * Computes the Delaunay tetrahedralization of a set of 3D points, that is, the decomposition of their convex hull
+ * into tetrahedra whose circumscribed spheres contain no other point of the set.
+ * &lt;p&gt;
+ * This class differs from {@link DelaunayTriangulator3D}: that class triangulates a (nearly) planar surface by
+ * projecting it onto its best fitting plane and returns triangles, whereas this class is volumetric and returns
+ * tetrahedra filling the whole convex hull of the points.
+ * &lt;p&gt;
+ * The tetrahedralization is computed with an incremental Bowyer-Watson algorithm (see {@link DelaunayEngine3D}).
+ * Because that algorithm uses a finite super-tetrahedron, thin tetrahedra lying along the convex hull (whose
+ * circumsphere would contain a super-tetrahedron vertex) can be missing. This class restores them: every face of
+ * the boundary of the computed region that is not a face of the convex hull is completed with the Delaunay
+ * tetrahedron on its outer side (gift wrapping: the outer point whose circumsphere with the face is empty), until
+ * the boundary is exactly the convex hull. Hence the union of the tetrahedra always equals the convex hull and the
+ * Delaunay property holds (for cospherical points, which have several valid tetrahedralizations, one of them is
+ * returned).
+ * &lt;p&gt;
+ * Additionally:
+ * &lt;ul&gt;
+ *     &lt;li&gt;Duplicated points are merged: tetrahedra refer to the first occurrence of each point.&lt;/li&gt;
+ *     &lt;li&gt;Degenerate (zero volume) tetrahedra, which might appear when degenerate points are fuzzed, are
+ *     discarded.&lt;/li&gt;
+ *     &lt;li&gt;Tetrahedra are positively oriented: the determinant {@code (a - d) . ((b - d) x (c - d))} of their
+ *     vertices (a, b, c, d) is positive.&lt;/li&gt;
+ *     &lt;li&gt;For each tetrahedron, the neighbour at position {@code i} is the one sharing the face opposite to the
+ *     vertex at position {@code i}, or -1 if that face lies on the convex hull.&lt;/li&gt;
+ * &lt;/ul&gt;
+ * &lt;p&gt;
+ * Instances of this class are not thread-safe: they are meant to be configured and executed from a single thread
+ * for performance reasons.
+ * &lt;p&gt;
+ * See &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/voronoi-diagrams.html&quot;&gt;
+ * Voronoi diagrams&lt;/a&gt; for an explanation of the algorithm.
+ * &lt;/p&gt;
+ * &lt;p&gt;
+ * Bibliography:
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-bowyer&quot;&gt;bib-bowyer&lt;/a&gt;,
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-watson&quot;&gt;bib-watson&lt;/a&gt;,
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-shewchuk&quot;&gt;bib-shewchuk&lt;/a&gt;.
+ * &lt;/p&gt;
+ */
+<span class="fc" id="L67">public class DelaunayTetrahedralizer3D {</span>
+
+    /**
+     * Minimum number of points required to tetrahedralize.
+     */
+    public static final int MIN_POINTS = 4;
+
+    /**
+     * Tolerance, relative to the cube of the size of the bounding box of the points, used to consider a
+     * determinant (six times a volume) as zero.
+     */
+    static final double RELATIVE_TOLERANCE = 1e-12;
+
+    /**
+     * Number of vertices (and faces) of a tetrahedron.
+     */
+    private static final int N = 4;
+
+    /**
+     * Maximum number of hull repair steps per point before giving up.
+     */
+    private static final int MAX_REPAIR_STEPS_PER_POINT = 1000;
+
+    /**
+     * Tetrahedralizes a set of points. The result is the Delaunay tetrahedralization of their convex hull.
+     *
+     * @param points points to be tetrahedralized.
+     * @return tetrahedralization of the points, using indices of the provided list.
+     * @throws TriangulatorException    if there are less than {@link #MIN_POINTS} points, any point is at infinity
+     *                                  or has non-finite coordinates, or the tetrahedralization cannot be
+     *                                  computed.
+     * @throws CoplanarPointsException if all points (after merging duplicates) are coplanar, so that they do not
+     *                                  enclose any volume.
+     */
+    public Tetrahedralization tetrahedralize(final List&lt;Point3D&gt; points)
+            throws TriangulatorException, CoplanarPointsException {
+<span class="fc" id="L103">        return tetrahedralize(points, null);</span>
+    }
+
+    /**
+     * Tetrahedralizes a set of points. The result is the Delaunay tetrahedralization of their convex hull.
+     * Duplicated points are merged (tetrahedra refer to the first occurrence of each point), degenerate
+     * tetrahedra are discarded and the thin tetrahedra along the convex hull that the finite super-tetrahedron of
+     * the algorithm can miss are restored, so the whole convex hull is always covered.
+     *
+     * @param points  points to be tetrahedralized.
+     * @param indices list where the indices of the points of each tetrahedron will be stored (cleared first),
+     *                positively oriented. If null, indices are not stored (they are still available in the
+     *                returned result).
+     * @return tetrahedralization of the points, using indices of the provided list.
+     * @throws TriangulatorException    if there are less than {@link #MIN_POINTS} points, any point is at infinity
+     *                                  or has non-finite coordinates, or the tetrahedralization cannot be
+     *                                  computed.
+     * @throws CoplanarPointsException if all points (after merging duplicates) are coplanar, so that they do not
+     *                                  enclose any volume.
+     */
+    public Tetrahedralization tetrahedralize(final List&lt;Point3D&gt; points, final List&lt;int[]&gt; indices)
+            throws TriangulatorException, CoplanarPointsException {
+<span class="fc" id="L125">        final var coordinates = readCoordinates(points);</span>
+<span class="fc" id="L126">        final var x = coordinates[0];</span>
+<span class="fc" id="L127">        final var y = coordinates[1];</span>
+<span class="fc" id="L128">        final var z = coordinates[2];</span>
+<span class="fc" id="L129">        final var n = x.length;</span>
+
+        // merge duplicated points so that they are not fuzzed into degenerate tetrahedra
+<span class="fc" id="L132">        final var uniqueToOriginal = new ArrayList&lt;Integer&gt;(n);</span>
+<span class="fc" id="L133">        final var firstOccurrence = new HashMap&lt;Coordinates, Integer&gt;();</span>
+<span class="fc bfc" id="L134" title="All 2 branches covered.">        for (var i = 0; i &lt; n; i++) {</span>
+<span class="fc bfc" id="L135" title="All 2 branches covered.">            if (firstOccurrence.putIfAbsent(new Coordinates(x[i] + 0.0, y[i] + 0.0, z[i] + 0.0), i) == null) {</span>
+<span class="fc" id="L136">                uniqueToOriginal.add(i);</span>
+            }
+        }
+<span class="fc" id="L139">        final var m = uniqueToOriginal.size();</span>
+<span class="fc" id="L140">        final var ux = new double[m];</span>
+<span class="fc" id="L141">        final var uy = new double[m];</span>
+<span class="fc" id="L142">        final var uz = new double[m];</span>
+<span class="fc bfc" id="L143" title="All 2 branches covered.">        for (var i = 0; i &lt; m; i++) {</span>
+<span class="fc" id="L144">            ux[i] = x[uniqueToOriginal.get(i)];</span>
+<span class="fc" id="L145">            uy[i] = y[uniqueToOriginal.get(i)];</span>
+<span class="fc" id="L146">            uz[i] = z[uniqueToOriginal.get(i)];</span>
+        }
+
+<span class="fc" id="L149">        final var tolerance = RELATIVE_TOLERANCE * cube(size(ux, uy, uz));</span>
+<span class="fc bfc" id="L150" title="All 4 branches covered.">        if (m &lt; MIN_POINTS || areCoplanar(ux, uy, uz, tolerance)) {</span>
+<span class="fc" id="L151">            throw new CoplanarPointsException(&quot;coplanar or coincident points&quot;);</span>
+        }
+
+<span class="fc" id="L154">        final var engine = new DelaunayEngine3D(ux, uy, uz);</span>
+<span class="fc" id="L155">        final var tetrahedra = new ArrayList&lt;int[]&gt;();</span>
+<span class="fc" id="L156">        final var size = engine.getTreeSize();</span>
+<span class="fc bfc" id="L157" title="All 2 branches covered.">        for (var t = 0; t &lt; size; t++) {</span>
+<span class="fc bfc" id="L158" title="All 2 branches covered.">            if (!engine.isResultTetrahedron(t)) {</span>
+<span class="fc" id="L159">                continue;</span>
+            }
+<span class="fc" id="L161">            final var tetrahedron = new int[]{engine.getVertex(t, 0), engine.getVertex(t, 1),</span>
+<span class="fc" id="L162">                    engine.getVertex(t, 2), engine.getVertex(t, 3)};</span>
+            // fuzzed points may produce degenerate tetrahedra
+<span class="pc bpc" id="L164" title="1 of 2 branches missed.">            if (orient(ux, uy, uz, tetrahedron[0], tetrahedron[1], tetrahedron[2], tetrahedron[3]) &gt; tolerance) {</span>
+<span class="fc" id="L165">                tetrahedra.add(tetrahedron);</span>
+            }
+        }
+
+<span class="fc" id="L169">        repairHull(tetrahedra, ux, uy, uz, tolerance);</span>
+
+<span class="fc" id="L171">        final var neighbours = buildNeighbours(tetrahedra);</span>
+<span class="fc" id="L172">        final var result = new ArrayList&lt;int[]&gt;(tetrahedra.size());</span>
+<span class="fc bfc" id="L173" title="All 2 branches covered.">        for (final var tetrahedron : tetrahedra) {</span>
+<span class="fc" id="L174">            final var original = new int[N];</span>
+<span class="fc bfc" id="L175" title="All 2 branches covered.">            for (var i = 0; i &lt; N; i++) {</span>
+<span class="fc" id="L176">                original[i] = uniqueToOriginal.get(tetrahedron[i]);</span>
+            }
+<span class="fc" id="L178">            result.add(original);</span>
+<span class="fc" id="L179">        }</span>
+
+<span class="fc bfc" id="L181" title="All 2 branches covered.">        if (indices != null) {</span>
+<span class="fc" id="L182">            indices.clear();</span>
+<span class="fc" id="L183">            indices.addAll(result);</span>
+        }
+<span class="fc" id="L185">        return new Tetrahedralization(result, neighbours, uniqueToOriginal);</span>
+    }
+
+    /**
+     * Reads the inhomogeneous coordinates of provided points, checking that there are enough points and that they
+     * are finite.
+     *
+     * @param points points.
+     * @return array containing the X (position 0), Y (position 1) and Z (position 2) coordinates.
+     * @throws TriangulatorException if there are less than {@link #MIN_POINTS} points, or any point is at
+     *                               infinity or has non-finite coordinates.
+     */
+    private static double[][] readCoordinates(final List&lt;Point3D&gt; points) throws TriangulatorException {
+<span class="fc" id="L198">        final var n = points.size();</span>
+<span class="fc bfc" id="L199" title="All 2 branches covered.">        if (n &lt; MIN_POINTS) {</span>
+<span class="fc" id="L200">            throw new TriangulatorException(&quot;not enough points&quot;);</span>
+        }
+<span class="fc" id="L202">        final var x = new double[n];</span>
+<span class="fc" id="L203">        final var y = new double[n];</span>
+<span class="fc" id="L204">        final var z = new double[n];</span>
+<span class="fc bfc" id="L205" title="All 2 branches covered.">        for (var i = 0; i &lt; n; i++) {</span>
+<span class="fc" id="L206">            final var point = points.get(i);</span>
+<span class="fc bfc" id="L207" title="All 2 branches covered.">            if (point.isAtInfinity()) {</span>
+<span class="fc" id="L208">                throw new TriangulatorException(&quot;point at infinity&quot;);</span>
+            }
+<span class="fc" id="L210">            x[i] = point.getInhomX();</span>
+<span class="fc" id="L211">            y[i] = point.getInhomY();</span>
+<span class="fc" id="L212">            z[i] = point.getInhomZ();</span>
+<span class="pc bpc" id="L213" title="3 of 6 branches missed.">            if (!Double.isFinite(x[i]) || !Double.isFinite(y[i]) || !Double.isFinite(z[i])) {</span>
+<span class="nc" id="L214">                throw new TriangulatorException(&quot;non finite point&quot;);</span>
+            }
+        }
+<span class="fc" id="L217">        return new double[][]{x, y, z};</span>
+    }
+
+    /**
+     * Computes the largest size of the bounding box of the points.
+     *
+     * @param x X coordinates.
+     * @param y Y coordinates.
+     * @param z Z coordinates.
+     * @return largest bounding box size.
+     */
+    private static double size(final double[] x, final double[] y, final double[] z) {
+<span class="fc" id="L229">        return Math.max(range(x), Math.max(range(y), range(z)));</span>
+    }
+
+    /**
+     * Computes the range of values of an array.
+     *
+     * @param values values.
+     * @return maximum minus minimum.
+     */
+    private static double range(final double[] values) {
+<span class="fc" id="L239">        var min = Double.MAX_VALUE;</span>
+<span class="fc" id="L240">        var max = -Double.MAX_VALUE;</span>
+<span class="fc bfc" id="L241" title="All 2 branches covered.">        for (final var value : values) {</span>
+<span class="fc" id="L242">            min = Math.min(min, value);</span>
+<span class="fc" id="L243">            max = Math.max(max, value);</span>
+        }
+<span class="fc" id="L245">        return max - min;</span>
+    }
+
+    /**
+     * Computes the cube of a value.
+     *
+     * @param value value.
+     * @return cube.
+     */
+    private static double cube(final double value) {
+<span class="fc" id="L255">        return value * value * value;</span>
+    }
+
+    /**
+     * Orientation determinant of four points, see {@link DelaunayEngine3D#orient3D}.
+     *
+     * @param x X coordinates.
+     * @param y Y coordinates.
+     * @param z Z coordinates.
+     * @param a index of first point.
+     * @param b index of second point.
+     * @param c index of third point.
+     * @param d index of fourth point.
+     * @return determinant, positive for positively oriented tetrahedra.
+     */
+    private static double orient(final double[] x, final double[] y, final double[] z,
+                                 final int a, final int b, final int c, final int d) {
+<span class="fc" id="L272">        return DelaunayEngine3D.orient3D(x[a], y[a], z[a], x[b], y[b], z[b], x[c], y[c], z[c], x[d], y[d], z[d]);</span>
+    }
+
+    /**
+     * Checks whether all points lie on a plane (or a line or a single location).
+     *
+     * @param x         X coordinates.
+     * @param y         Y coordinates.
+     * @param z         Z coordinates.
+     * @param tolerance tolerance of the orientation determinant.
+     * @return true if no four points enclose a volume above the tolerance.
+     */
+    private static boolean areCoplanar(final double[] x, final double[] y, final double[] z,
+                                       final double tolerance) {
+<span class="fc" id="L286">        final var n = x.length;</span>
+        // second point: farthest from the first one
+<span class="fc" id="L288">        var p1 = 0;</span>
+<span class="fc" id="L289">        var best = -1.0;</span>
+<span class="fc bfc" id="L290" title="All 2 branches covered.">        for (var i = 1; i &lt; n; i++) {</span>
+<span class="fc" id="L291">            final var d = squaredDistance(x, y, z, 0, i);</span>
+<span class="fc bfc" id="L292" title="All 2 branches covered.">            if (d &gt; best) {</span>
+<span class="fc" id="L293">                best = d;</span>
+<span class="fc" id="L294">                p1 = i;</span>
+            }
+        }
+        // third point: maximizing the area of the triangle
+<span class="fc" id="L298">        var p2 = -1;</span>
+<span class="fc" id="L299">        best = 0.0;</span>
+<span class="fc bfc" id="L300" title="All 2 branches covered.">        for (var i = 1; i &lt; n; i++) {</span>
+<span class="fc" id="L301">            final var ux = x[p1] - x[0];</span>
+<span class="fc" id="L302">            final var uy = y[p1] - y[0];</span>
+<span class="fc" id="L303">            final var uz = z[p1] - z[0];</span>
+<span class="fc" id="L304">            final var vx = x[i] - x[0];</span>
+<span class="fc" id="L305">            final var vy = y[i] - y[0];</span>
+<span class="fc" id="L306">            final var vz = z[i] - z[0];</span>
+<span class="fc" id="L307">            final var cx = uy * vz - uz * vy;</span>
+<span class="fc" id="L308">            final var cy = uz * vx - ux * vz;</span>
+<span class="fc" id="L309">            final var cz = ux * vy - uy * vx;</span>
+<span class="fc" id="L310">            final var d = cx * cx + cy * cy + cz * cz;</span>
+<span class="fc bfc" id="L311" title="All 2 branches covered.">            if (d &gt; best) {</span>
+<span class="fc" id="L312">                best = d;</span>
+<span class="fc" id="L313">                p2 = i;</span>
+            }
+        }
+<span class="fc bfc" id="L316" title="All 2 branches covered.">        if (p2 &lt; 0) {</span>
+<span class="fc" id="L317">            return true;</span>
+        }
+        // fourth point: maximizing the volume
+<span class="fc bfc" id="L320" title="All 2 branches covered.">        for (var i = 1; i &lt; n; i++) {</span>
+<span class="fc bfc" id="L321" title="All 2 branches covered.">            if (Math.abs(orient(x, y, z, 0, p1, p2, i)) &gt; tolerance) {</span>
+<span class="fc" id="L322">                return false;</span>
+            }
+        }
+<span class="fc" id="L325">        return true;</span>
+    }
+
+    /**
+     * Computes the squared distance between two points.
+     *
+     * @param x X coordinates.
+     * @param y Y coordinates.
+     * @param z Z coordinates.
+     * @param i first point.
+     * @param j second point.
+     * @return squared distance.
+     */
+    private static double squaredDistance(final double[] x, final double[] y, final double[] z,
+                                          final int i, final int j) {
+<span class="fc" id="L340">        final var dx = x[i] - x[j];</span>
+<span class="fc" id="L341">        final var dy = y[i] - y[j];</span>
+<span class="fc" id="L342">        final var dz = z[i] - z[j];</span>
+<span class="fc" id="L343">        return dx * dx + dy * dy + dz * dz;</span>
+    }
+
+    /**
+     * Restores the tetrahedra missing along the convex hull. The boundary faces of the current region are
+     * tracked; each one that is not a face of the convex hull (there are points strictly on its outer side) is
+     * completed with the Delaunay tetrahedron on its outer side, which may create new boundary faces to be
+     * processed in turn.
+     *
+     * @param tetrahedra  positively oriented tetrahedra (modified in place).
+     * @param x           X coordinates.
+     * @param y           Y coordinates.
+     * @param z           Z coordinates.
+     * @param tolerance   tolerance of the orientation determinant.
+     * @throws TriangulatorException if the hull cannot be repaired.
+     */
+    private static void repairHull(final List&lt;int[]&gt; tetrahedra, final double[] x, final double[] y,
+                                   final double[] z, final double tolerance) throws TriangulatorException {
+<span class="fc" id="L361">        final var boundary = new HashMap&lt;FaceKey, int[]&gt;();</span>
+<span class="fc" id="L362">        final var pending = new ArrayDeque&lt;FaceKey&gt;();</span>
+<span class="fc bfc" id="L363" title="All 2 branches covered.">        for (var t = 0; t &lt; tetrahedra.size(); t++) {</span>
+<span class="fc" id="L364">            toggleFaces(tetrahedra.get(t), t, boundary, pending);</span>
+        }
+
+<span class="fc" id="L367">        var steps = 0;</span>
+<span class="fc" id="L368">        final var maxSteps = MAX_REPAIR_STEPS_PER_POINT * x.length;</span>
+<span class="fc bfc" id="L369" title="All 2 branches covered.">        while (!pending.isEmpty()) {</span>
+<span class="fc" id="L370">            final var key = pending.poll();</span>
+<span class="fc" id="L371">            final var owner = boundary.get(key);</span>
+<span class="fc bfc" id="L372" title="All 2 branches covered.">            if (owner == null) {</span>
+<span class="fc" id="L373">                continue;</span>
+            }
+<span class="fc" id="L375">            final var tetrahedron = tetrahedra.get(owner[0]);</span>
+<span class="fc" id="L376">            final var a = key.a();</span>
+<span class="fc" id="L377">            final var b = key.b();</span>
+<span class="fc" id="L378">            final var c = key.c();</span>
+<span class="fc" id="L379">            final var inside = tetrahedron[owner[1]];</span>
+<span class="fc" id="L380">            final var insideSign = orient(x, y, z, a, b, c, inside);</span>
+
+<span class="fc" id="L382">            var best = -1;</span>
+<span class="fc" id="L383">            var bestOrientation = 0.0;</span>
+<span class="fc bfc" id="L384" title="All 2 branches covered.">            for (var p = 0; p &lt; x.length; p++) {</span>
+<span class="fc bfc" id="L385" title="All 6 branches covered.">                if (p == a || p == b || p == c) {</span>
+<span class="fc" id="L386">                    continue;</span>
+                }
+<span class="fc" id="L388">                final var o = orient(x, y, z, a, b, c, p);</span>
+<span class="pc bpc" id="L389" title="3 of 4 branches missed.">                if (o * insideSign &gt;= 0.0 || Math.abs(o) &lt;= tolerance) {</span>
+<span class="nc" id="L390">                    continue;</span>
+                }
+<span class="nc bnc" id="L392" title="All 2 branches missed.">                if (best &lt; 0) {</span>
+<span class="nc" id="L393">                    best = p;</span>
+<span class="nc" id="L394">                    bestOrientation = o;</span>
+<span class="nc" id="L395">                    continue;</span>
+                }
+<span class="nc bnc" id="L397" title="All 2 branches missed.">                final var positive = bestOrientation &gt; 0.0;</span>
+<span class="nc" id="L398">                final var s = DelaunayEngine3D.inSphere(</span>
+<span class="nc bnc" id="L399" title="All 6 branches missed.">                        x[positive ? a : b], y[positive ? a : b], z[positive ? a : b],</span>
+<span class="nc bnc" id="L400" title="All 6 branches missed.">                        x[positive ? b : a], y[positive ? b : a], z[positive ? b : a],</span>
+                        x[c], y[c], z[c], x[best], y[best], z[best], x[p], y[p], z[p]);
+<span class="nc bnc" id="L402" title="All 2 branches missed.">                if (s &gt; 0.0) {</span>
+<span class="nc" id="L403">                    best = p;</span>
+<span class="nc" id="L404">                    bestOrientation = o;</span>
+                }
+            }
+<span class="pc bpc" id="L407" title="1 of 2 branches missed.">            if (best &lt; 0) {</span>
+                // convex hull face
+<span class="fc" id="L409">                continue;</span>
+            }
+<span class="nc" id="L411">            steps++;</span>
+<span class="nc bnc" id="L412" title="All 2 branches missed.">            if (steps &gt; maxSteps) {</span>
+<span class="nc" id="L413">                throw new TriangulatorException(&quot;convex hull cannot be restored&quot;);</span>
+            }
+<span class="nc bnc" id="L415" title="All 2 branches missed.">            final var created = bestOrientation &gt; 0.0 ? new int[]{a, b, c, best} : new int[]{b, a, c, best};</span>
+<span class="nc" id="L416">            tetrahedra.add(created);</span>
+<span class="nc" id="L417">            toggleFaces(created, tetrahedra.size() - 1, boundary, pending);</span>
+<span class="nc" id="L418">        }</span>
+<span class="fc" id="L419">    }</span>
+
+    /**
+     * Adds the faces of a tetrahedron to the set of boundary faces, removing the ones that were already there
+     * (they become interior faces).
+     *
+     * @param tetrahedron tetrahedron vertices.
+     * @param id          tetrahedron id.
+     * @param boundary    boundary faces, mapped to tetrahedron id and face position.
+     * @param pending     queue of boundary faces to be checked, where newly added faces are appended.
+     */
+    private static void toggleFaces(final int[] tetrahedron, final int id, final Map&lt;FaceKey, int[]&gt; boundary,
+                                    final Queue&lt;FaceKey&gt; pending) {
+<span class="fc bfc" id="L432" title="All 2 branches covered.">        for (var f = 0; f &lt; N; f++) {</span>
+<span class="fc" id="L433">            final var key = faceKey(tetrahedron, f);</span>
+<span class="fc bfc" id="L434" title="All 2 branches covered.">            if (boundary.remove(key) == null) {</span>
+<span class="fc" id="L435">                boundary.put(key, new int[]{id, f});</span>
+<span class="fc" id="L436">                pending.add(key);</span>
+            }
+        }
+<span class="fc" id="L439">    }</span>
+
+    /**
+     * Builds the key of a face of a tetrahedron.
+     *
+     * @param tetrahedron tetrahedron vertices.
+     * @param face        face position (opposite to the vertex at the same position).
+     * @return face key.
+     */
+    private static FaceKey faceKey(final int[] tetrahedron, final int face) {
+<span class="fc" id="L449">        final var vertices = new int[N - 1];</span>
+<span class="fc" id="L450">        var k = 0;</span>
+<span class="fc bfc" id="L451" title="All 2 branches covered.">        for (var i = 0; i &lt; N; i++) {</span>
+<span class="fc bfc" id="L452" title="All 2 branches covered.">            if (i != face) {</span>
+<span class="fc" id="L453">                vertices[k++] = tetrahedron[i];</span>
+            }
+        }
+<span class="fc" id="L456">        Arrays.sort(vertices);</span>
+<span class="fc" id="L457">        return new FaceKey(vertices[0], vertices[1], vertices[2]);</span>
+    }
+
+    /**
+     * Computes the neighbours of each tetrahedron.
+     *
+     * @param tetrahedra tetrahedra.
+     * @return neighbour of each tetrahedron through each face, or -1 on the convex hull.
+     */
+    private static List&lt;int[]&gt; buildNeighbours(final List&lt;int[]&gt; tetrahedra) {
+<span class="fc" id="L467">        final var neighbours = new ArrayList&lt;int[]&gt;(tetrahedra.size());</span>
+<span class="fc" id="L468">        final var faces = new HashMap&lt;FaceKey, int[]&gt;();</span>
+<span class="fc bfc" id="L469" title="All 2 branches covered.">        for (var t = 0; t &lt; tetrahedra.size(); t++) {</span>
+<span class="fc" id="L470">            final var current = new int[N];</span>
+<span class="fc" id="L471">            Arrays.fill(current, -1);</span>
+<span class="fc" id="L472">            neighbours.add(current);</span>
+<span class="fc bfc" id="L473" title="All 2 branches covered.">            for (var f = 0; f &lt; N; f++) {</span>
+<span class="fc" id="L474">                final var key = faceKey(tetrahedra.get(t), f);</span>
+<span class="fc" id="L475">                final var other = faces.remove(key);</span>
+<span class="fc bfc" id="L476" title="All 2 branches covered.">                if (other == null) {</span>
+<span class="fc" id="L477">                    faces.put(key, new int[]{t, f});</span>
+                } else {
+<span class="fc" id="L479">                    current[f] = other[0];</span>
+<span class="fc" id="L480">                    neighbours.get(other[0])[other[1]] = t;</span>
+                }
+            }
+        }
+<span class="fc" id="L484">        return neighbours;</span>
+    }
+
+    /**
+     * Result of a tetrahedralization.
+     *
+     * @param tetrahedra       positively oriented tetrahedra, each one containing four indices of the points
+     *                         provided by the caller (arrays are shared, not copied).
+     * @param neighbours       for each tetrahedron, the index of the tetrahedron sharing the face opposite to the
+     *                         vertex at each position, or -1 if that face lies on the convex hull.
+     * @param uniqueToOriginal index of the first occurrence in the provided list of each distinct point.
+     *                         Duplicated points are merged, so any duplicate is represented by its first
+     *                         occurrence.
+     */
+    public record Tetrahedralization(List&lt;int[]&gt; tetrahedra, List&lt;int[]&gt; neighbours,
+                                     List&lt;Integer&gt; uniqueToOriginal) {
+
+        /**
+         * Constructor. Lists are defensively copied (arrays are shared).
+         */
+<span class="fc" id="L504">        public Tetrahedralization {</span>
+<span class="fc" id="L505">            tetrahedra = List.copyOf(tetrahedra);</span>
+<span class="fc" id="L506">            neighbours = List.copyOf(neighbours);</span>
+<span class="fc" id="L507">            uniqueToOriginal = List.copyOf(uniqueToOriginal);</span>
+<span class="fc" id="L508">        }</span>
+    }
+
+    /**
+     * Coordinates of a point, used to detect duplicates.
+     *
+     * @param x X coordinate.
+     * @param y Y coordinate.
+     * @param z Z coordinate.
+     */
+<span class="fc" id="L518">    private record Coordinates(double x, double y, double z) {</span>
+    }
+
+    /**
+     * Key of a face, made of its three vertex indices in ascending order.
+     *
+     * @param a lowest vertex index.
+     * @param b middle vertex index.
+     * @param c highest vertex index.
+     */
+<span class="fc" id="L528">    private record FaceKey(int a, int b, int c) {</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

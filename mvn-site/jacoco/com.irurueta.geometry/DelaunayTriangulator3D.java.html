@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DelaunayTriangulator3D.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry</a> &gt; <span class="el_source">DelaunayTriangulator3D.java</span></div><h1>DelaunayTriangulator3D.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2012 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry;
+
+import java.util.List;
+
+/**
+ * Triangulator of 3D vertices using a Delaunay triangulation. The list overloads treat the vertices as a point
+ * set (Delaunay triangulation of their convex hull, see {@link DelaunayTriangulator2D}), whereas the
+ * {@link #triangulate(Polygon3D)} overload preserves the polygon boundary: a polygon whose projection is convex
+ * uses the pure algorithm and a non-convex one uses the boundary preserving constrained algorithm.
+ * &lt;p&gt;
+ * Polygon vertices (planar or not) are projected onto the plane orthogonal to their Newell normal (see Newell
+ * method as described in the OpenFlipper {@code Triangulator} documentation). Point sets (list overloads) are
+ * projected onto their best fitting plane (smallest singular vector of the centred coordinates), so the result does
+ * not depend on the order of the points. The 2D triangulator is then executed and the resulting triangles are
+ * mapped back to the original 3D vertices, so every output triangle uses original vertices. Strongly non-planar
+ * inputs may yield overlapping or inverted projections.
+ * Instances of this class are not thread-safe: they are meant to be configured and executed from a single thread
+ * for performance reasons.
+ * &lt;p&gt;
+ * The 2D triangulation is the incremental Delaunay algorithm of Press et al., Numerical Recipes, 3rd ed.,
+ * Cambridge University Press, 2007 (see DelaunayTriangulator2D). The mathematical details are explained in
+ * the documentation page
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/triangles-polygons.html&quot;&gt;Triangles
+ * and Polygons&lt;/a&gt; (see also the bibliography entry
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-nr-delaunay&quot;&gt;bib-nr-delaunay&lt;/a&gt;).
+ */
+<span class="fc" id="L42">public class DelaunayTriangulator3D extends Triangulator3D {</span>
+
+    /**
+     * 2D triangulator, reused between calls.
+     */
+<span class="fc" id="L47">    private final DelaunayTriangulator2D triangulator2D = new DelaunayTriangulator2D();</span>
+
+    /**
+     * Returns triangulator method.
+     *
+     * @return Triangulator method.
+     */
+    @Override
+    public TriangulatorMethod getMethod() {
+<span class="fc" id="L56">        return TriangulatorMethod.DELAUNAY_TRIANGULATOR;</span>
+    }
+
+    /**
+     * Triangulates provided polygon by dividing it into a set of triangles.
+     *
+     * @param polygon Polygon to be triangulated.
+     * @return List of triangles forming the polygon that has been triangulated.
+     * @throws TriangulatorException Raised if triangulation cannot be done.
+     *                               Usually this indicates numerical instability or polygon degeneracy.
+     */
+    @Override
+    public List&lt;Triangle3D&gt; triangulate(final Polygon3D polygon) throws TriangulatorException {
+<span class="fc" id="L69">        return ProjectedTriangulation.triangulatePolygon(triangulator2D, polygon.getVertices(), null);</span>
+    }
+
+    /**
+     * Triangulates a set of vertices.
+     *
+     * @param vertices List of 3D points.
+     * @return List of triangles using the original vertices.
+     * @throws TriangulatorException Raised if triangulation cannot be done (less than {@link #MIN_VERTICES}
+     *                               vertices or degenerate vertices).
+     */
+    @Override
+    public List&lt;Triangle3D&gt; triangulate(final List&lt;Point3D&gt; vertices) throws TriangulatorException {
+<span class="fc" id="L82">        return triangulate(vertices, null);</span>
+    }
+
+    /**
+     * Triangulates a set of vertices.
+     *
+     * @param vertices List of 3D points.
+     * @param indices  List where indices of original vertices of each triangle will be stored (cleared first).
+     *                 If null, indices won't be stored.
+     * @return List of triangles using the original vertices.
+     * @throws TriangulatorException Raised if triangulation cannot be done (less than {@link #MIN_VERTICES}
+     *                               vertices or degenerate vertices).
+     */
+    @Override
+    public List&lt;Triangle3D&gt; triangulate(final List&lt;Point3D&gt; vertices, final List&lt;int[]&gt; indices)
+            throws TriangulatorException {
+<span class="fc" id="L98">        return ProjectedTriangulation.triangulate(triangulator2D, PlanarProjection.fitPlane(vertices), vertices,</span>
+                indices);
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

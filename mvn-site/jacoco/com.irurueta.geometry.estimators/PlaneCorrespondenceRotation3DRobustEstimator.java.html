@@ -1,0 +1,921 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PlaneCorrespondenceRotation3DRobustEstimator.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.estimators</a> &gt; <span class="el_source">PlaneCorrespondenceRotation3DRobustEstimator.java</span></div><h1>PlaneCorrespondenceRotation3DRobustEstimator.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.estimators;
+
+import com.irurueta.algebra.Matrix;
+import com.irurueta.algebra.WrongSizeException;
+import com.irurueta.geometry.CoincidentPlanesException;
+import com.irurueta.geometry.InvalidRotationMatrixException;
+import com.irurueta.geometry.MatrixRotation3D;
+import com.irurueta.geometry.Plane;
+import com.irurueta.geometry.Rotation3D;
+import com.irurueta.geometry.refiners.PlaneCorrespondenceRotation3DRefiner;
+import com.irurueta.geometry.refiners.RefinerException;
+import com.irurueta.numerical.robust.MSACRobustEstimatorListener;
+import com.irurueta.numerical.robust.PROMedSRobustEstimatorListener;
+import com.irurueta.numerical.robust.RobustEstimator;
+import com.irurueta.numerical.robust.RobustEstimatorMethod;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * This is an abstract class for algorithms to robustly find the best 3D rotation (about the origin)
+ * for collections of matching planes.
+ * Implementations of this class should be able to detect and discard outliers
+ * in order to find the best solution.
+ * &lt;p&gt;
+ * Residuals are computed algebraically as {@code 1 - |p'·R(p)|} on normalized planes, where {@code p} is an
+ * input plane, {@code p'} its matched output plane and {@code R} the estimated rotation, so that a residual of 0
+ * indicates equal planes (regardless of sign).
+ * &lt;p&gt;
+ * A minimum of {@link #MINIMUM_SIZE} matched planes is required, and their normals must not be all parallel.
+ * Samples made of planes passing through the origin only constrain the direction of the normals, so two valid
+ * rotations exist for each such sample (they differ by a half turn about the cross product of the input
+ * normals) and both are added as preliminary solutions, so that the whole data set decides which one is kept.
+ * &lt;p&gt;
+ * Provided planes are never modified.
+ * &lt;p&gt;
+ * Instances of this class are not thread-safe: they are meant to be configured and
+ * executed from a single thread for performance reasons. The {@code locked} flag only
+ * prevents changing settings while an estimation started from that same thread is in
+ * progress; it does not provide any cross-thread visibility or synchronization.
+ * &lt;p&gt;
+ * Robust estimators of this hierarchy search for the best model among minimal samples picking the one with
+ * the most support. Subclasses implement RANSAC (Fischler and Bolles, Random sample consensus, Communications
+ * of the ACM 24(6), 1981), MSAC (Torr and Zisserman, MLESAC, Computer Vision and Image Understanding 78(1),
+ * 2000), PROSAC (Chum and Matas, Matching with PROSAC, CVPR 2005), LMedS (least median of squares) and
+ * PROMedS, by delegating to the robust estimators of irurueta-numerical. The mathematical details are
+ * explained in the documentation page
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/estimators.html&quot;&gt;Estimators&lt;/a&gt;
+ * (see also the bibliography entries
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-fischler-bolles&quot;&gt;bib-fischler-bolles&lt;/a&gt;,
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-torr-zisserman-mlesac&quot;&gt;bib-torr-zisserman-mlesac&lt;/a&gt;
+ * and
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-chum-matas-prosac&quot;&gt;bib-chum-matas-prosac&lt;/a&gt;).
+ */
+@SuppressWarnings(&quot;DuplicatedCode&quot;)
+public abstract class PlaneCorrespondenceRotation3DRobustEstimator extends Rotation3DRobustEstimator {
+
+    /**
+     * Minimum number of matched planes required to estimate a 3D
+     * rotation.
+     */
+    public static final int MINIMUM_SIZE = PlaneCorrespondenceRotation3DEstimator.MINIMUM_SIZE;
+
+    /**
+     * Default robust estimator method when none is provided.
+     */
+<span class="fc" id="L82">    public static final RobustEstimatorMethod DEFAULT_ROBUST_METHOD = RobustEstimatorMethod.PROMEDS;</span>
+
+    /**
+     * List of planes to be used to estimate a 3D rotation.
+     * Each plane in the list of input planes must be matched with the
+     * corresponding plane in the list of output planes located at the same
+     * position. Hence, both input planes and output planes must have the
+     * same size, and their size must be greater or equal than MINIMUM_SIZE.
+     */
+    protected List&lt;Plane&gt; inputPlanes;
+
+    /**
+     * List of planes to be used to estimate a 3D rotation.
+     * Each plane in the list of output planes must be matched with the
+     * corresponding plane in the list of input planes located at the same
+     * position. Hence, both input planes and output planes must have the
+     * same size, and their size must be greater or equal than MINIMUM_SIZE.
+     */
+    protected List&lt;Plane&gt; outputPlanes;
+
+    /**
+     * Constructor.
+     */
+    protected PlaneCorrespondenceRotation3DRobustEstimator() {
+<span class="fc" id="L106">        super();</span>
+<span class="fc" id="L107">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     */
+    protected PlaneCorrespondenceRotation3DRobustEstimator(
+            final Rotation3DRobustEstimatorListener listener) {
+<span class="fc" id="L117">        super(listener);</span>
+<span class="fc" id="L118">    }</span>
+
+    /**
+     * Constructor with lists of planes to be used to estimate a 3D
+     * rotation.
+     * Planes in the list located at the same position are considered to be
+     * matched. Hence, both lists must have the same size, and their size must
+     * be greater or equal than MINIMUM_SIZE.
+     *
+     * @param inputPlanes  list of input planes to be used to estimate a 3D
+     *                     rotation.
+     * @param outputPlanes list of output planes to be used to estimate a
+     *                     3D rotation.
+     * @throws IllegalArgumentException if provided lists of planes don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    protected PlaneCorrespondenceRotation3DRobustEstimator(
+            final List&lt;Plane&gt; inputPlanes, final List&lt;Plane&gt; outputPlanes) {
+<span class="fc" id="L136">        this();</span>
+<span class="fc" id="L137">        internalSetPlanes(inputPlanes, outputPlanes);</span>
+<span class="fc" id="L138">    }</span>
+
+    /**
+     * Constructor with listener and lists of planes to be used to estimate a
+     * 3D rotation.
+     * Planes in the list located at the same position are considered to be
+     * matched. Hence, both lists must have the same size, and their size must
+     * be greater or equal than MINIMUM_SIZE.
+     *
+     * @param listener     listener to be notified of events such as when estimation
+     *                     starts, ends or its progress significantly changes.
+     * @param inputPlanes  list of input planes to be used to estimate a 3D
+     *                     rotation.
+     * @param outputPlanes list of output planes to be used to estimate a
+     *                     3D rotation.
+     * @throws IllegalArgumentException if provided lists of planes don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    protected PlaneCorrespondenceRotation3DRobustEstimator(
+            final Rotation3DRobustEstimatorListener listener,
+            final List&lt;Plane&gt; inputPlanes, final List&lt;Plane&gt; outputPlanes) {
+<span class="fc" id="L159">        this(listener);</span>
+<span class="fc" id="L160">        internalSetPlanes(inputPlanes, outputPlanes);</span>
+<span class="fc" id="L161">    }</span>
+
+    /**
+     * Returns minimum number of matched planes required to start the
+     * estimation, which is always {@link #MINIMUM_SIZE} (i.e. 2 planes).
+     *
+     * @return minimum number of matched planes required to start the estimation.
+     */
+    public int getMinimumPlanes() {
+<span class="fc" id="L170">        return MINIMUM_SIZE;</span>
+    }
+
+    /**
+     * Returns list of input planes to be used to estimate a 3D
+     * rotation.
+     * Each plane in the list of input planes must be matched with the
+     * corresponding plane in the list of output planes located at the same
+     * position. Hence, both input planes and output planes must have the same
+     * size, and their size must be greater or equal than MINIMUM_SIZE.
+     *
+     * @return list of input planes to be used to estimate a 3D
+     * rotation.
+     */
+    public List&lt;Plane&gt; getInputPlanes() {
+<span class="fc" id="L185">        return inputPlanes;</span>
+    }
+
+    /**
+     * Returns list of output planes to be used to estimate a 3D
+     * rotation.
+     * Each plane in the list of output planes must be matched with the
+     * corresponding plane in the list of input planes located at the same
+     * position. Hence, both input planes and output planes must have the same
+     * size, and their size must be greater or equal than MINIMUM_SIZE.
+     *
+     * @return list of output planes to be used to estimate a 3D
+     * rotation.
+     */
+    public List&lt;Plane&gt; getOutputPlanes() {
+<span class="fc" id="L200">        return outputPlanes;</span>
+    }
+
+    /**
+     * Sets lists of planes to be used to estimate a 3D rotation.
+     * Planes in the list located at the same position are considered to be
+     * matched. Hence, both lists must have the same size, and their size must
+     * be greater or equal than MINIMUM_SIZE.
+     *
+     * @param inputPlanes  list of input planes to be used to estimate a 3D
+     *                     rotation.
+     * @param outputPlanes list of output planes to be used to estimate a
+     *                     3D rotation.
+     * @throws IllegalArgumentException if provided lists of planes don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     * @throws LockedException          if estimator is locked because a computation is
+     *                                  already in progress.
+     */
+    public void setPlanes(final List&lt;Plane&gt; inputPlanes, final List&lt;Plane&gt; outputPlanes) throws LockedException {
+<span class="fc bfc" id="L219" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L220">            throw new LockedException();</span>
+        }
+<span class="fc" id="L222">        internalSetPlanes(inputPlanes, outputPlanes);</span>
+<span class="fc" id="L223">    }</span>
+
+    /**
+     * Indicates if estimator is ready to start the 3D rotation
+     * estimation.
+     * This is true when input data (i.e. lists of matched planes) are provided
+     * and a minimum of MINIMUM_SIZE planes are available.
+     *
+     * @return true if estimator is ready, false otherwise.
+     */
+    public boolean isReady() {
+<span class="pc bpc" id="L234" title="2 of 6 branches missed.">        return inputPlanes != null &amp;&amp; outputPlanes != null &amp;&amp; inputPlanes.size() == outputPlanes.size()</span>
+<span class="pc bpc" id="L235" title="1 of 2 branches missed.">                &amp;&amp; inputPlanes.size() &gt;= MINIMUM_SIZE;</span>
+    }
+
+    /**
+     * Returns quality scores corresponding to each pair of matched planes.
+     * The larger the score value the better the quality of the matching.
+     * This implementation always returns null.
+     * Subclasses using quality scores must implement proper behaviour.
+     *
+     * @return quality scores corresponding to each pair of matched planes.
+     */
+    public double[] getQualityScores() {
+<span class="fc" id="L247">        return null;</span>
+    }
+
+    /**
+     * Sets quality scores corresponding to each pair of matched planes.
+     * The larger the score value the better the quality of the matching.
+     * This implementation makes no action.
+     * Subclasses using quality scores must implement proper behaviour.
+     *
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      planes.
+     * @throws LockedException          if robust estimator is locked because an
+     *                                  estimation is already in progress.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than MINIMUM_SIZE (i.e. 4 samples).
+     */
+    public void setQualityScores(final double[] qualityScores) throws LockedException {
+<span class="fc" id="L264">    }</span>
+
+    /**
+     * Creates a 3D rotation estimator based on 3D plane
+     * correspondences and using provided robust estimator method.
+     *
+     * @param method method of a robust estimator algorithm to estimate
+     *               the best 3D rotation.
+     * @return an instance of 3D rotation estimator.
+     */
+    public static PlaneCorrespondenceRotation3DRobustEstimator create(
+            final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L276" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L277">            case LMEDS -&gt; new LMedSPlaneCorrespondenceRotation3DRobustEstimator();</span>
+<span class="fc" id="L278">            case MSAC -&gt; new MSACPlaneCorrespondenceRotation3DRobustEstimator();</span>
+<span class="fc" id="L279">            case PROSAC -&gt; new PROSACPlaneCorrespondenceRotation3DRobustEstimator();</span>
+<span class="fc" id="L280">            case PROMEDS -&gt; new PROMedSPlaneCorrespondenceRotation3DRobustEstimator();</span>
+<span class="fc" id="L281">            default -&gt; new RANSACPlaneCorrespondenceRotation3DRobustEstimator();</span>
+        };
+    }
+
+    /**
+     * Creates a 3D rotation estimator based on 3D plane
+     * correspondences and using provided robust estimator method.
+     *
+     * @param inputPlanes  list of input planes to be used to estimate a
+     *                     3D rotation.
+     * @param outputPlanes list of output planes to be used to estimate a
+     *                     3D rotation.
+     * @param method       method of a robust estimator algorithm to estimate
+     *                     the best 3D rotation.
+     * @return an instance of 3D rotation estimator.
+     * @throws IllegalArgumentException if provided lists of planes don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static PlaneCorrespondenceRotation3DRobustEstimator create(
+            final List&lt;Plane&gt; inputPlanes, final List&lt;Plane&gt; outputPlanes, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L301" title="All 5 branches covered.">        return switch (method) {</span>
+            case LMEDS -&gt;
+<span class="fc" id="L303">                    new LMedSPlaneCorrespondenceRotation3DRobustEstimator(inputPlanes, outputPlanes);</span>
+<span class="fc" id="L304">            case MSAC -&gt; new MSACPlaneCorrespondenceRotation3DRobustEstimator(inputPlanes, outputPlanes);</span>
+<span class="fc" id="L305">            case PROSAC -&gt; new PROSACPlaneCorrespondenceRotation3DRobustEstimator(</span>
+                    inputPlanes, outputPlanes);
+<span class="fc" id="L307">            case PROMEDS -&gt; new PROMedSPlaneCorrespondenceRotation3DRobustEstimator(</span>
+                    inputPlanes, outputPlanes);
+<span class="fc" id="L309">            default -&gt; new RANSACPlaneCorrespondenceRotation3DRobustEstimator(inputPlanes, outputPlanes);</span>
+        };
+    }
+
+    /**
+     * Creates a 3D rotation estimator based on 3D plane
+     * correspondences and using provided robust estimator method.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     * @param method   method of a robust estimator algorithm to estimate the best
+     *                 3D rotation.
+     * @return an instance of 3D rotation estimator.
+     */
+    public static PlaneCorrespondenceRotation3DRobustEstimator create(
+            final Rotation3DRobustEstimatorListener listener,
+            final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L326" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L327">            case LMEDS -&gt; new LMedSPlaneCorrespondenceRotation3DRobustEstimator(listener);</span>
+<span class="fc" id="L328">            case MSAC -&gt; new MSACPlaneCorrespondenceRotation3DRobustEstimator(listener);</span>
+<span class="fc" id="L329">            case PROSAC -&gt; new PROSACPlaneCorrespondenceRotation3DRobustEstimator(listener);</span>
+<span class="fc" id="L330">            case PROMEDS -&gt; new PROMedSPlaneCorrespondenceRotation3DRobustEstimator(listener);</span>
+<span class="fc" id="L331">            default -&gt; new RANSACPlaneCorrespondenceRotation3DRobustEstimator(listener);</span>
+        };
+    }
+
+    /**
+     * Creates a 3D rotation estimator based on 3D plane
+     * correspondences and using provided robust estimator method.
+     *
+     * @param listener     listener to be notified of events such as when estimation
+     *                     starts, ends or its progress significantly changes.
+     * @param inputPlanes  list of input planes to be used to estimate a 3D
+     *                     rotation.
+     * @param outputPlanes list of output planes to be used to estimate a 3D
+     *                     rotation.
+     * @param method       method of a robust estimator algorithm to estimate best
+     *                     3D rotation.
+     * @return an instance of 3D rotation estimator.
+     * @throws IllegalArgumentException if provided lists of planes don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static PlaneCorrespondenceRotation3DRobustEstimator create(
+            final Rotation3DRobustEstimatorListener listener,
+            final List&lt;Plane&gt; inputPlanes, final List&lt;Plane&gt; outputPlanes, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L354" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L355">            case LMEDS -&gt; new LMedSPlaneCorrespondenceRotation3DRobustEstimator(</span>
+                    listener, inputPlanes, outputPlanes);
+<span class="fc" id="L357">            case MSAC -&gt; new MSACPlaneCorrespondenceRotation3DRobustEstimator(</span>
+                    listener, inputPlanes, outputPlanes);
+<span class="fc" id="L359">            case PROSAC -&gt; new PROSACPlaneCorrespondenceRotation3DRobustEstimator(</span>
+                    listener, inputPlanes, outputPlanes);
+<span class="fc" id="L361">            case PROMEDS -&gt; new PROMedSPlaneCorrespondenceRotation3DRobustEstimator(</span>
+                    listener, inputPlanes, outputPlanes);
+<span class="fc" id="L363">            default -&gt; new RANSACPlaneCorrespondenceRotation3DRobustEstimator(</span>
+                    listener, inputPlanes, outputPlanes);
+        };
+    }
+
+    /**
+     * Creates a 3D rotation estimator based on 3D plane
+     * correspondences and using provided robust estimator method.
+     *
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      planes.
+     * @param method        method of a robust estimator algorithm to estimate the best
+     *                      3D rotation.
+     * @return an instance of 3D rotation estimator.
+     */
+    public static PlaneCorrespondenceRotation3DRobustEstimator create(
+            final double[] qualityScores, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L380" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L381">            case LMEDS -&gt; new LMedSPlaneCorrespondenceRotation3DRobustEstimator();</span>
+<span class="fc" id="L382">            case MSAC -&gt; new MSACPlaneCorrespondenceRotation3DRobustEstimator();</span>
+<span class="fc" id="L383">            case PROSAC -&gt; new PROSACPlaneCorrespondenceRotation3DRobustEstimator(qualityScores);</span>
+<span class="fc" id="L384">            case PROMEDS -&gt; new PROMedSPlaneCorrespondenceRotation3DRobustEstimator(qualityScores);</span>
+<span class="fc" id="L385">            default -&gt; new RANSACPlaneCorrespondenceRotation3DRobustEstimator();</span>
+        };
+    }
+
+    /**
+     * Creates a 3D rotation estimator based on plane
+     * correspondences and using provided robust estimator method.
+     *
+     * @param inputPlanes   list of input planes to be used to estimate a
+     *                      3D rotation.
+     * @param outputPlanes  list of output planes to be used to estimate a
+     *                      3D rotation.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      planes.
+     * @param method        method of a robust estimator algorithm to estimate the best
+     *                      3D rotation.
+     * @return an instance of 3D rotation estimator.
+     * @throws IllegalArgumentException if provided lists of planes don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static PlaneCorrespondenceRotation3DRobustEstimator create(
+            final List&lt;Plane&gt; inputPlanes, final List&lt;Plane&gt; outputPlanes, final double[] qualityScores,
+            final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L408" title="All 5 branches covered.">        return switch (method) {</span>
+            case LMEDS -&gt;
+<span class="fc" id="L410">                    new LMedSPlaneCorrespondenceRotation3DRobustEstimator(inputPlanes, outputPlanes);</span>
+<span class="fc" id="L411">            case MSAC -&gt; new MSACPlaneCorrespondenceRotation3DRobustEstimator(inputPlanes, outputPlanes);</span>
+<span class="fc" id="L412">            case PROSAC -&gt; new PROSACPlaneCorrespondenceRotation3DRobustEstimator(</span>
+                    inputPlanes, outputPlanes, qualityScores);
+<span class="fc" id="L414">            case PROMEDS -&gt; new PROMedSPlaneCorrespondenceRotation3DRobustEstimator(</span>
+                    inputPlanes, outputPlanes, qualityScores);
+<span class="fc" id="L416">            default -&gt; new RANSACPlaneCorrespondenceRotation3DRobustEstimator(inputPlanes, outputPlanes);</span>
+        };
+    }
+
+    /**
+     * Creates a 3D rotation estimator based on plane
+     * correspondences and using provided robust estimator method.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      planes.
+     * @param method        method of a robust estimator algorithm to estimate the best
+     *                      3D rotation.
+     * @return an instance of 3D rotation estimator.
+     */
+    public static PlaneCorrespondenceRotation3DRobustEstimator create(
+            final Rotation3DRobustEstimatorListener listener,
+            final double[] qualityScores,
+            final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L436" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L437">            case LMEDS -&gt; new LMedSPlaneCorrespondenceRotation3DRobustEstimator(listener);</span>
+<span class="fc" id="L438">            case MSAC -&gt; new MSACPlaneCorrespondenceRotation3DRobustEstimator(listener);</span>
+            case PROSAC -&gt;
+<span class="fc" id="L440">                    new PROSACPlaneCorrespondenceRotation3DRobustEstimator(listener, qualityScores);</span>
+<span class="fc" id="L441">            case PROMEDS -&gt; new PROMedSPlaneCorrespondenceRotation3DRobustEstimator(</span>
+                    listener, qualityScores);
+<span class="fc" id="L443">            default -&gt; new RANSACPlaneCorrespondenceRotation3DRobustEstimator(listener);</span>
+        };
+    }
+
+    /**
+     * Creates a 3D rotation estimator based on plane
+     * correspondences and using provided robust estimator method.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param inputPlanes   list of input planes to be used to estimate a 3D
+     *                      rotation.
+     * @param outputPlanes  list of output planes to be used to estimate a 3D
+     *                      rotation.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      planes.
+     * @param method        method of a robust estimator algorithm to estimate the best
+     *                      3D rotation.
+     * @return an instance of 3D rotation estimator.
+     * @throws IllegalArgumentException if provided lists of planes don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static PlaneCorrespondenceRotation3DRobustEstimator create(
+            final Rotation3DRobustEstimatorListener listener,
+            final List&lt;Plane&gt; inputPlanes, final List&lt;Plane&gt; outputPlanes,
+            final double[] qualityScores, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L469" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L470">            case LMEDS -&gt; new LMedSPlaneCorrespondenceRotation3DRobustEstimator(</span>
+                    listener, inputPlanes, outputPlanes);
+<span class="fc" id="L472">            case MSAC -&gt; new MSACPlaneCorrespondenceRotation3DRobustEstimator(</span>
+                    listener, inputPlanes, outputPlanes);
+<span class="fc" id="L474">            case PROSAC -&gt; new PROSACPlaneCorrespondenceRotation3DRobustEstimator(</span>
+                    listener, inputPlanes, outputPlanes, qualityScores);
+<span class="fc" id="L476">            case PROMEDS -&gt; new PROMedSPlaneCorrespondenceRotation3DRobustEstimator(</span>
+                    listener, inputPlanes, outputPlanes, qualityScores);
+<span class="fc" id="L478">            default -&gt; new RANSACPlaneCorrespondenceRotation3DRobustEstimator(</span>
+                    listener, inputPlanes, outputPlanes);
+        };
+    }
+
+    /**
+     * Creates a 3D rotation estimator based on plane
+     * correspondences and using default robust estimator method.
+     *
+     * @return an instance of 3D rotation estimator.
+     */
+    public static PlaneCorrespondenceRotation3DRobustEstimator create() {
+<span class="fc" id="L490">        return create(DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a 3D rotation estimator based on plane
+     * correspondences and using default robust estimator method.
+     *
+     * @param inputPlanes  list of input planes to be used to estimate a
+     *                     3D rotation.
+     * @param outputPlanes list of output planes to be used to estimate a
+     *                     3D rotation.
+     * @return an instance of 3D rotation estimator.
+     * @throws IllegalArgumentException if provided lists of planes don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static PlaneCorrespondenceRotation3DRobustEstimator create(
+            final List&lt;Plane&gt; inputPlanes, final List&lt;Plane&gt; outputPlanes) {
+<span class="fc" id="L507">        return create(inputPlanes, outputPlanes, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a 3D rotation estimator based on plane
+     * correspondences and using default robust estimator method.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     * @return an instance of 3D rotation estimator.
+     */
+    public static PlaneCorrespondenceRotation3DRobustEstimator create(
+            final Rotation3DRobustEstimatorListener listener) {
+<span class="fc" id="L520">        return create(listener, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a 3D rotation estimator based on plane
+     * correspondences and using default robust estimator method.
+     *
+     * @param listener     listener to be notified of events such as when estimation
+     *                     starts, ends or its progress significantly changes.
+     * @param inputPlanes  list of input planes to be used to estimate a 3D
+     *                     rotation.
+     * @param outputPlanes list of output planes to be used to estimate a
+     *                     3D rotation.
+     * @return an instance of 3D rotation estimator.
+     * @throws IllegalArgumentException if provided lists of planes don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static PlaneCorrespondenceRotation3DRobustEstimator create(
+            final Rotation3DRobustEstimatorListener listener,
+            final List&lt;Plane&gt; inputPlanes, final List&lt;Plane&gt; outputPlanes) {
+<span class="fc" id="L540">        return create(listener, inputPlanes, outputPlanes, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a 3D rotation estimator based on plane
+     * correspondences and using default robust estimator method.
+     *
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      planes.
+     * @return an instance of 3D rotation estimator.
+     */
+    public static PlaneCorrespondenceRotation3DRobustEstimator create(final double[] qualityScores) {
+<span class="fc" id="L552">        return create(qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a 3D rotation estimator based on 3D plane
+     * correspondences and using default robust estimator method.
+     *
+     * @param inputPlanes   list of input planes to be used to estimate a 3D
+     *                      rotation.
+     * @param outputPlanes  list of output planes to be used to estimate a 3D
+     *                      rotation.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      planes.
+     * @return an instance of 3D rotation estimator.
+     * @throws IllegalArgumentException if provided lists of planes don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static PlaneCorrespondenceRotation3DRobustEstimator create(
+            final List&lt;Plane&gt; inputPlanes, final List&lt;Plane&gt; outputPlanes, final double[] qualityScores) {
+<span class="fc" id="L571">        return create(inputPlanes, outputPlanes, qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a 3D rotation estimator based on 3D plane
+     * correspondences and using default robust estimator method.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      planes.
+     * @return an instance of 3D rotation estimator.
+     */
+    public static PlaneCorrespondenceRotation3DRobustEstimator create(
+            final Rotation3DRobustEstimatorListener listener,
+            final double[] qualityScores) {
+<span class="fc" id="L587">        return create(listener, qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a 3D rotation estimator based on plane
+     * correspondences and using default robust estimator method.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param inputPlanes   list of input planes to be used to estimate a 3D
+     *                      rotation.
+     * @param outputPlanes  list of output planes to be used to estimate a
+     *                      3D rotation.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      planes.
+     * @return an instance of 3D rotation estimator.
+     * @throws IllegalArgumentException if provided lists of planes don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static PlaneCorrespondenceRotation3DRobustEstimator create(
+            final Rotation3DRobustEstimatorListener listener,
+            final List&lt;Plane&gt; inputPlanes,
+            final List&lt;Plane&gt; outputPlanes, final double[] qualityScores) {
+<span class="fc" id="L610">        return create(listener, inputPlanes, outputPlanes, qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Attempts to refine provided solution if refinement is requested.
+     * This method returns a refined solution or the same provided solution
+     * if refinement is not requested or has failed.
+     * If refinement is enabled, and it is requested to keep covariance, this
+     * method will also keep covariance of refined rotation. If
+     * refinement fails, or covariance is not kept, covariance is reset to null,
+     * so that a covariance of a previous estimation is never reported.
+     *
+     * @param rotation rotation estimated by a robust estimator
+     *                       without refinement.
+     * @return solution after refinement (if requested) or the provided
+     * non-refined solution if not requested or refinement failed.
+     */
+    protected Rotation3D attemptRefine(final Rotation3D rotation) {
+<span class="fc bfc" id="L628" title="All 2 branches covered.">        if (refineResult) {</span>
+            try {
+<span class="fc" id="L630">                final var refiner = new PlaneCorrespondenceRotation3DRefiner(rotation, keepCovariance,</span>
+<span class="fc" id="L631">                        getInliersData(), inputPlanes, outputPlanes, getRefinementStandardDeviation());</span>
+<span class="fc" id="L632">                final var result = new MatrixRotation3D();</span>
+<span class="fc" id="L633">                final var improved = refiner.refine(result);</span>
+
+                // keep covariance (when the error does not decrease, the fitted
+                // parameters are those of the returned rotation, since
+                // Levenberg-Marquardt never accepts a step increasing the error)
+<span class="fc bfc" id="L638" title="All 2 branches covered.">                covariance = keepCovariance ? refiner.getCovariance() : null;</span>
+
+<span class="fc bfc" id="L640" title="All 2 branches covered.">                return improved ? result : rotation;</span>
+<span class="fc" id="L641">            } catch (final LockedException | NotReadyException | RefinerException | RuntimeException ignore) {</span>
+                // refinement failed, so we return input value, which has no
+                // covariance (and any covariance of a previous estimation must
+                // not be reported for it)
+<span class="fc" id="L645">                covariance = null;</span>
+<span class="fc" id="L646">                return rotation;</span>
+            }
+        } else {
+<span class="fc" id="L649">            return rotation;</span>
+        }
+    }
+
+    /**
+     * Computes residual by comparing two planes algebraically by doing the
+     * dot product of their normalized parameters.
+     * A residual of 0 indicates that dot product was 1 or -1 and planes were
+     * equal.
+     * A residual of 1 indicates that dot product was 0 and planes were
+     * orthogonal.
+     * If dot product was -1, then although their director vectors are opposed,
+     * planes are considered equal, since sign changes are not taken into account.
+     * Provided planes are not modified, since normalization is done on local
+     * values.
+     *
+     * @param plane            originally sampled output plane.
+     * @param transformedPlane estimated output plane obtained after using
+     *                         estimated rotation.
+     * @return computed residual.
+     */
+    private static double getResidual(final Plane plane, final Plane transformedPlane) {
+<span class="fc" id="L671">        final var a1 = plane.getA();</span>
+<span class="fc" id="L672">        final var b1 = plane.getB();</span>
+<span class="fc" id="L673">        final var c1 = plane.getC();</span>
+<span class="fc" id="L674">        final var d1 = plane.getD();</span>
+<span class="fc" id="L675">        final var a2 = transformedPlane.getA();</span>
+<span class="fc" id="L676">        final var b2 = transformedPlane.getB();</span>
+<span class="fc" id="L677">        final var c2 = transformedPlane.getC();</span>
+<span class="fc" id="L678">        final var d2 = transformedPlane.getD();</span>
+
+<span class="fc" id="L680">        final var norm1 = Math.sqrt(a1 * a1 + b1 * b1 + c1 * c1 + d1 * d1);</span>
+<span class="fc" id="L681">        final var norm2 = Math.sqrt(a2 * a2 + b2 * b2 + c2 * c2 + d2 * d2);</span>
+
+<span class="fc" id="L683">        final var dotProduct = Math.abs(a1 * a2 + b1 * b2 + c1 * c2 + d1 * d2) / (norm1 * norm2);</span>
+<span class="fc" id="L684">        return 1.0 - dotProduct;</span>
+    }
+
+    /**
+     * Internal method to set lists of planes to be used to estimate a 3D
+     * rotation.
+     * This method does not check whether estimator is locked or not.
+     *
+     * @param inputPlanes  list of input planes to be used to estimate a 3D
+     *                     rotation.
+     * @param outputPlanes list of output planes to be used to estimate a
+     *                     3D rotation.
+     * @throws IllegalArgumentException if provided lists of planes don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    private void internalSetPlanes(final List&lt;Plane&gt; inputPlanes, final List&lt;Plane&gt; outputPlanes) {
+<span class="fc bfc" id="L700" title="All 2 branches covered.">        if (inputPlanes.size() &lt; MINIMUM_SIZE) {</span>
+<span class="fc" id="L701">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc bfc" id="L703" title="All 2 branches covered.">        if (inputPlanes.size() != outputPlanes.size()) {</span>
+<span class="fc" id="L704">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L706">        this.inputPlanes = inputPlanes;</span>
+<span class="fc" id="L707">        this.outputPlanes = outputPlanes;</span>
+<span class="fc" id="L708">    }</span>
+
+    /**
+     * Listener shared by all the robust estimator implementations (RANSAC, LMedS, MSAC, PROSAC and PROMedS).
+     * Implementations only need to override the thresholds and quality scores they require.
+     */
+<span class="fc" id="L714">    class RobustListener implements PROMedSRobustEstimatorListener&lt;Rotation3D&gt;,</span>
+            MSACRobustEstimatorListener&lt;Rotation3D&gt; {
+
+        /**
+         * Minimum norm of the cross product of two unit normals for them to be considered non-parallel.
+         */
+        private static final double MIN_CROSS_NORM = 1e-9;
+
+        /**
+         * Offsets whose absolute value is below this fraction of the norm of the plane normal are considered
+         * negligible (plane passing through the origin).
+         */
+        private static final double RELATIVE_NEGLIGIBLE_OFFSET = 1e-9;
+
+        /**
+         * Non-robust estimator used to estimate preliminar solutions from
+         * samples of matched planes.
+         */
+<span class="fc" id="L732">        private final PlaneCorrespondenceRotation3DEstimator nonRobustEstimator =</span>
+                new PlaneCorrespondenceRotation3DEstimator();
+
+        /**
+         * Subset of input planes to be reused when estimating preliminar
+         * solutions.
+         */
+<span class="fc" id="L739">        private final List&lt;Plane&gt; subsetInputPlanes = new ArrayList&lt;&gt;(MINIMUM_SIZE);</span>
+
+        /**
+         * Subset of output planes to be reused when estimating preliminar
+         * solutions.
+         */
+<span class="fc" id="L745">        private final List&lt;Plane&gt; subsetOutputPlanes = new ArrayList&lt;&gt;(MINIMUM_SIZE);</span>
+
+        /**
+         * Copy of input plane to be reused when computing residuals, so that
+         * provided input planes are not modified when being rotated
+         * (rotating a plane normalizes it in place).
+         */
+<span class="fc" id="L752">        private final Plane inputPlaneCopy = new Plane();</span>
+
+        /**
+         * Plane to be reused when computing residuals.
+         */
+<span class="fc" id="L757">        private final Plane testPlane = new Plane();</span>
+
+        @Override
+        public int getTotalSamples() {
+<span class="fc" id="L761">            return inputPlanes.size();</span>
+        }
+
+        @Override
+        public int getSubsetSize() {
+<span class="fc" id="L766">            return MINIMUM_SIZE;</span>
+        }
+
+        @Override
+        public void estimatePreliminarSolutions(
+                final int[] samplesIndices, final List&lt;Rotation3D&gt; solutions) {
+<span class="fc" id="L772">            subsetInputPlanes.clear();</span>
+<span class="fc" id="L773">            subsetOutputPlanes.clear();</span>
+<span class="fc bfc" id="L774" title="All 2 branches covered.">            for (final var samplesIndex : samplesIndices) {</span>
+<span class="fc" id="L775">                subsetInputPlanes.add(inputPlanes.get(samplesIndex));</span>
+<span class="fc" id="L776">                subsetOutputPlanes.add(outputPlanes.get(samplesIndex));</span>
+            }
+
+            try {
+<span class="fc" id="L780">                nonRobustEstimator.setPlanes(subsetInputPlanes, subsetOutputPlanes);</span>
+<span class="fc" id="L781">                final var rotation = nonRobustEstimator.estimate();</span>
+<span class="fc" id="L782">                solutions.add(rotation);</span>
+<span class="fc" id="L783">                addHalfTurnAlternative(rotation, solutions);</span>
+<span class="nc" id="L784">            } catch (final LockedException | NotReadyException | CoincidentPlanesException e) {</span>
+                // if planes are degenerate, no solution is added
+<span class="fc" id="L786">            }</span>
+<span class="fc" id="L787">        }</span>
+
+        @Override
+        public double computeResidual(final Rotation3D currentEstimation, final int i) {
+<span class="fc" id="L791">            final var inputPlane = inputPlanes.get(i);</span>
+<span class="fc" id="L792">            final var outputPlane = outputPlanes.get(i);</span>
+
+            // transform a copy of input plane and store result in testPlane
+<span class="fc" id="L795">            inputPlaneCopy.setParameters(inputPlane.getA(), inputPlane.getB(), inputPlane.getC(),</span>
+<span class="fc" id="L796">                    inputPlane.getD());</span>
+<span class="fc" id="L797">            currentEstimation.rotate(inputPlaneCopy, testPlane);</span>
+
+<span class="fc" id="L799">            return getResidual(outputPlane, testPlane);</span>
+        }
+
+        @Override
+        public boolean isReady() {
+<span class="fc" id="L804">            return PlaneCorrespondenceRotation3DRobustEstimator.this.isReady();</span>
+        }
+
+        @Override
+        public void onEstimateStart(final RobustEstimator&lt;Rotation3D&gt; estimator) {
+<span class="fc bfc" id="L809" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L810">                listener.onEstimateStart(PlaneCorrespondenceRotation3DRobustEstimator.this);</span>
+            }
+<span class="fc" id="L812">        }</span>
+
+        @Override
+        public void onEstimateEnd(final RobustEstimator&lt;Rotation3D&gt; estimator) {
+<span class="fc bfc" id="L816" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L817">                listener.onEstimateEnd(PlaneCorrespondenceRotation3DRobustEstimator.this);</span>
+            }
+<span class="fc" id="L819">        }</span>
+
+        @Override
+        public void onEstimateNextIteration(
+                final RobustEstimator&lt;Rotation3D&gt; estimator, final int iteration) {
+<span class="fc bfc" id="L824" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L825">                listener.onEstimateNextIteration(PlaneCorrespondenceRotation3DRobustEstimator.this,</span>
+                        iteration);
+            }
+<span class="fc" id="L828">        }</span>
+
+        @Override
+        public void onEstimateProgressChange(
+                final RobustEstimator&lt;Rotation3D&gt; estimator, final float progress) {
+<span class="fc bfc" id="L833" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L834">                listener.onEstimateProgressChange(PlaneCorrespondenceRotation3DRobustEstimator.this,</span>
+                        progress);
+            }
+<span class="fc" id="L837">        }</span>
+
+        @Override
+        public double getThreshold() {
+<span class="nc" id="L841">            return 0.0;</span>
+        }
+
+        @Override
+        public double[] getQualityScores() {
+<span class="nc" id="L846">            return null;</span>
+        }
+
+        /**
+         * Adds the second exact hypothesis of a sample made of planes passing through the origin.
+         * Such planes only constrain the direction of their normals (a normal and its opposite define the same
+         * plane), hence two rotations map every input plane of the sample onto its output plane. If {@code R} is the
+         * rotation returned by the non-robust estimator and {@code c} is the unit cross product of the input normals,
+         * the other one is {@code R * (2 * c * c' - I)}, which composes {@code R} with a half turn about {@code c}.
+         * Nothing is added if the sample does not consist of planes passing through the origin.
+         *
+         * @param rotation  rotation estimated from the current sample.
+         * @param solutions list where the alternative solution is added.
+         */
+        private void addHalfTurnAlternative(final Rotation3D rotation, final List&lt;Rotation3D&gt; solutions) {
+<span class="fc bfc" id="L861" title="All 2 branches covered.">            for (var i = 0; i &lt; MINIMUM_SIZE; i++) {</span>
+<span class="fc bfc" id="L862" title="All 4 branches covered.">                if (!passesThroughOrigin(subsetInputPlanes.get(i)) || !passesThroughOrigin(subsetOutputPlanes.get(i))) {</span>
+<span class="fc" id="L863">                    return;</span>
+                }
+            }
+
+<span class="fc" id="L867">            final var first = subsetInputPlanes.get(0);</span>
+<span class="fc" id="L868">            final var second = subsetInputPlanes.get(1);</span>
+<span class="fc" id="L869">            final var cx = first.getB() * second.getC() - first.getC() * second.getB();</span>
+<span class="fc" id="L870">            final var cy = first.getC() * second.getA() - first.getA() * second.getC();</span>
+<span class="fc" id="L871">            final var cz = first.getA() * second.getB() - first.getB() * second.getA();</span>
+<span class="fc" id="L872">            final var norm = Math.sqrt(cx * cx + cy * cy + cz * cz)</span>
+<span class="fc" id="L873">                    / (normalNorm(first) * normalNorm(second));</span>
+<span class="pc bpc" id="L874" title="1 of 2 branches missed.">            if (norm &lt; MIN_CROSS_NORM) {</span>
+<span class="nc" id="L875">                return;</span>
+            }
+<span class="fc" id="L877">            final var length = Math.sqrt(cx * cx + cy * cy + cz * cz);</span>
+<span class="fc" id="L878">            final var axis = new double[]{cx / length, cy / length, cz / length};</span>
+
+            try {
+<span class="fc" id="L881">                final var halfTurn = new Matrix(3, 3);</span>
+<span class="fc bfc" id="L882" title="All 2 branches covered.">                for (var i = 0; i &lt; 3; i++) {</span>
+<span class="fc bfc" id="L883" title="All 2 branches covered.">                    for (var j = 0; j &lt; 3; j++) {</span>
+<span class="fc bfc" id="L884" title="All 2 branches covered.">                        halfTurn.setElementAt(i, j, 2.0 * axis[i] * axis[j] - (i == j ? 1.0 : 0.0));</span>
+                    }
+                }
+<span class="fc" id="L887">                final var matrix = rotation.asInhomogeneousMatrix();</span>
+<span class="fc" id="L888">                matrix.multiply(halfTurn);</span>
+<span class="fc" id="L889">                final var alternative = new MatrixRotation3D();</span>
+<span class="fc" id="L890">                alternative.fromMatrix(matrix);</span>
+<span class="fc" id="L891">                solutions.add(alternative);</span>
+<span class="nc" id="L892">            } catch (final WrongSizeException | InvalidRotationMatrixException ignore) {</span>
+                // alternative hypothesis cannot be computed, so only the first one is kept
+<span class="fc" id="L894">            }</span>
+<span class="fc" id="L895">        }</span>
+
+        /**
+         * Indicates whether provided plane passes through the origin of coordinates.
+         *
+         * @param plane plane to be checked.
+         * @return true if plane passes through the origin, false otherwise.
+         */
+        private static boolean passesThroughOrigin(final Plane plane) {
+<span class="fc bfc" id="L904" title="All 2 branches covered.">            return Math.abs(plane.getD()) &lt;= RELATIVE_NEGLIGIBLE_OFFSET * normalNorm(plane);</span>
+        }
+
+        /**
+         * Gets norm of the normal vector of provided plane.
+         *
+         * @param plane plane to be checked.
+         * @return norm of the normal vector.
+         */
+        private static double normalNorm(final Plane plane) {
+<span class="fc" id="L914">            final var a = plane.getA();</span>
+<span class="fc" id="L915">            final var b = plane.getB();</span>
+<span class="fc" id="L916">            final var c = plane.getC();</span>
+<span class="fc" id="L917">            return Math.sqrt(a * a + b * b + c * c);</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

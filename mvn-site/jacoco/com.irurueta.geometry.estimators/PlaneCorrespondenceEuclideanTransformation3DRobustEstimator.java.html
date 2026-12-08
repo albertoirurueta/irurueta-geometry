@@ -1,0 +1,1200 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PlaneCorrespondenceEuclideanTransformation3DRobustEstimator.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.estimators</a> &gt; <span class="el_source">PlaneCorrespondenceEuclideanTransformation3DRobustEstimator.java</span></div><h1>PlaneCorrespondenceEuclideanTransformation3DRobustEstimator.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.estimators;
+
+import com.irurueta.algebra.Matrix;
+import com.irurueta.geometry.CoincidentPlanesException;
+import com.irurueta.geometry.EuclideanTransformation3D;
+import com.irurueta.geometry.Plane;
+import com.irurueta.geometry.refiners.PlaneCorrespondenceEuclideanTransformation3DRefiner;
+import com.irurueta.geometry.refiners.RefinerException;
+import com.irurueta.numerical.robust.InliersData;
+import com.irurueta.numerical.robust.MSACRobustEstimatorListener;
+import com.irurueta.numerical.robust.PROMedSRobustEstimatorListener;
+import com.irurueta.numerical.robust.RobustEstimator;
+import com.irurueta.numerical.robust.RobustEstimatorException;
+import com.irurueta.numerical.robust.RobustEstimatorMethod;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * This is an abstract class for algorithms to robustly find the best Euclidean
+ * 3D transformation (rotation and translation) for collections
+ * of matching planes.
+ * Implementations of this class should be able to detect and discard outliers
+ * in order to find the best solution.
+ * Residuals are computed algebraically by comparing each output plane with the
+ * corresponding transformed input plane: once both planes are normalized, the
+ * residual is {@code 1 - |p'·T(p)|}, so that a residual of 0 indicates equal
+ * planes (regardless of sign) and a residual of 1 indicates orthogonal planes.
+ * A minimum of {@link #MINIMUM_SIZE} matched planes is required, and their
+ * normals must span the whole 3D space.
+ * Symmetric configurations (e.g. the corner of a box, formed by three mutually
+ * orthogonal planes) admit several valid solutions, and all of them are
+ * considered when estimating preliminar solutions from a sample.
+ * Provided planes are never modified.
+ * &lt;p&gt;
+ * Instances of this class are not thread-safe: they are meant to be configured and
+ * executed from a single thread for performance reasons. The {@code locked} flag only
+ * prevents changing settings while an estimation started from that same thread is in
+ * progress; it does not provide any cross-thread visibility or synchronization.
+ * &lt;p&gt;
+ * Robust estimators of this hierarchy search for the best model among minimal samples picking the one with
+ * the most support. Subclasses implement RANSAC (Fischler and Bolles, Random sample consensus, Communications
+ * of the ACM 24(6), 1981), MSAC (Torr and Zisserman, MLESAC, Computer Vision and Image Understanding 78(1),
+ * 2000), PROSAC (Chum and Matas, Matching with PROSAC, CVPR 2005), LMedS (least median of squares) and
+ * PROMedS, by delegating to the robust estimators of irurueta-numerical. The mathematical details are
+ * explained in the documentation page
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/estimators.html&quot;&gt;Estimators&lt;/a&gt;
+ * (see also the bibliography entries
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-fischler-bolles&quot;&gt;bib-fischler-bolles&lt;/a&gt;,
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-torr-zisserman-mlesac&quot;&gt;bib-torr-zisserman-mlesac&lt;/a&gt;
+ * and
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-chum-matas-prosac&quot;&gt;bib-chum-matas-prosac&lt;/a&gt;).
+ */
+@SuppressWarnings(&quot;DuplicatedCode&quot;)
+public abstract class PlaneCorrespondenceEuclideanTransformation3DRobustEstimator {
+
+    /**
+     * Minimum number of matched planes required to estimate a Euclidean 3D
+     * transformation.
+     */
+    public static final int MINIMUM_SIZE = PlaneCorrespondenceEuclideanTransformation3DEstimator.MINIMUM_SIZE;
+
+    /**
+     * Default amount of progress variation before notifying a change in
+     * estimation progress. By default, this is set to 5%.
+     */
+    public static final float DEFAULT_PROGRESS_DELTA = 0.05f;
+
+    /**
+     * Minimum allowed value for progress delta.
+     */
+    public static final float MIN_PROGRESS_DELTA = 0.0f;
+
+    /**
+     * Maximum allowed value for progress delta.
+     */
+    public static final float MAX_PROGRESS_DELTA = 1.0f;
+
+    /**
+     * Constant defining default confidence of the estimated result, which is
+     * 99%. This means that with a probability of 99% estimation will be
+     * accurate because chosen sub-samples will be inliers.
+     */
+    public static final double DEFAULT_CONFIDENCE = 0.99;
+
+    /**
+     * Default maximum allowed number of iterations.
+     */
+    public static final int DEFAULT_MAX_ITERATIONS = 5000;
+
+    /**
+     * Minimum allowed confidence value.
+     */
+    public static final double MIN_CONFIDENCE = 0.0;
+
+    /**
+     * Maximum allowed confidence value.
+     */
+    public static final double MAX_CONFIDENCE = 1.0;
+
+    /**
+     * Minimum allowed number of iterations.
+     */
+    public static final int MIN_ITERATIONS = 1;
+
+    /**
+     * Indicates that result is refined by default using Levenberg-Marquardt
+     * fitting algorithm over found inliers.
+     */
+    public static final boolean DEFAULT_REFINE_RESULT = true;
+
+    /**
+     * Indicates that covariance is not kept by default after refining result.
+     */
+    public static final boolean DEFAULT_KEEP_COVARIANCE = false;
+
+    /**
+     * Default robust estimator method when none is provided.
+     */
+<span class="fc" id="L135">    public static final RobustEstimatorMethod DEFAULT_ROBUST_METHOD = RobustEstimatorMethod.PROMEDS;</span>
+
+    /**
+     * Listener to be notified of events such as when estimation starts, ends
+     * or its progress significantly changes.
+     */
+    protected PlaneCorrespondenceEuclideanTransformation3DRobustEstimatorListener listener;
+
+    /**
+     * Indicates if this estimator is locked because an estimation is being
+     * computed.
+     */
+    protected boolean locked;
+
+    /**
+     * Amount of progress variation before notifying a progress change during
+     * estimation.
+     */
+    protected float progressDelta;
+
+    /**
+     * Amount of confidence expressed as a value between 0.0 and 1.0 (which is
+     * equivalent to 100%). The amount of confidence indicates the probability
+     * that the estimated result is correct. Usually this value will be close
+     * to 1.0, but not exactly 1.0.
+     */
+    protected double confidence;
+
+    /**
+     * Maximum allowed number of iterations. When the maximum number of
+     * iterations is exceeded, result will not be available, however an
+     * approximate result will be available for retrieval.
+     */
+    protected int maxIterations;
+
+    /**
+     * Data related to inliers found after estimation.
+     */
+    protected InliersData inliersData;
+
+    /**
+     * Indicates whether result must be refined using Levenberg-Marquardt
+     * fitting algorithm over found inliers.
+     * If true, inliers will be computed and kept in any implementation
+     * regardless of the settings.
+     */
+    protected boolean refineResult;
+
+    /**
+     * List of planes to be used to estimate a Euclidean 3D transformation.
+     * Each plane in the list of input planes must be matched with the
+     * corresponding plane in the list of output planes located at the same
+     * position. Hence, both input planes and output planes must have the
+     * same size, and their size must be greater or equal than MINIMUM_SIZE.
+     */
+    protected List&lt;Plane&gt; inputPlanes;
+
+    /**
+     * List of planes to be used to estimate a Euclidean 3D transformation.
+     * Each plane in the list of output planes must be matched with the
+     * corresponding plane in the list of input planes located at the same
+     * position. Hence, both input planes and output planes must have the
+     * same size, and their size must be greater or equal than MINIMUM_SIZE.
+     */
+    protected List&lt;Plane&gt; outputPlanes;
+
+    /**
+     * Indicates whether covariance must be kept after refining result.
+     * This setting is only taken into account if result is refined.
+     */
+    private boolean keepCovariance;
+
+    /**
+     * Estimated covariance of estimated Euclidean 3D transformation.
+     * This is only available when result has been refined and covariance is
+     * kept.
+     */
+    private Matrix covariance;
+
+    /**
+     * Constructor.
+     */
+<span class="fc" id="L217">    protected PlaneCorrespondenceEuclideanTransformation3DRobustEstimator() {</span>
+<span class="fc" id="L218">        progressDelta = DEFAULT_PROGRESS_DELTA;</span>
+<span class="fc" id="L219">        confidence = DEFAULT_CONFIDENCE;</span>
+<span class="fc" id="L220">        maxIterations = DEFAULT_MAX_ITERATIONS;</span>
+<span class="fc" id="L221">        refineResult = DEFAULT_REFINE_RESULT;</span>
+<span class="fc" id="L222">        keepCovariance = DEFAULT_KEEP_COVARIANCE;</span>
+<span class="fc" id="L223">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     */
+    protected PlaneCorrespondenceEuclideanTransformation3DRobustEstimator(
+            final PlaneCorrespondenceEuclideanTransformation3DRobustEstimatorListener listener) {
+<span class="fc" id="L233">        this();</span>
+<span class="fc" id="L234">        this.listener = listener;</span>
+<span class="fc" id="L235">    }</span>
+
+    /**
+     * Constructor with lists of planes to be used to estimate a Euclidean 3D
+     * transformation.
+     * Planes in the list located at the same position are considered to be
+     * matched. Hence, both lists must have the same size, and their size must
+     * be greater or equal than MINIMUM_SIZE.
+     *
+     * @param inputPlanes  list of input planes to be used to estimate a Euclidean
+     *                     3D transformation.
+     * @param outputPlanes list of output planes to be used to estimate a
+     *                     Euclidean 3D transformation.
+     * @throws IllegalArgumentException if provided lists of planes don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    protected PlaneCorrespondenceEuclideanTransformation3DRobustEstimator(
+            final List&lt;Plane&gt; inputPlanes, final List&lt;Plane&gt; outputPlanes) {
+<span class="fc" id="L253">        this();</span>
+<span class="fc" id="L254">        internalSetPlanes(inputPlanes, outputPlanes);</span>
+<span class="fc" id="L255">    }</span>
+
+    /**
+     * Constructor with listener and lists of planes to be used to estimate a
+     * Euclidean 3D transformation.
+     * Planes in the list located at the same position are considered to be
+     * matched. Hence, both lists must have the same size, and their size must
+     * be greater or equal than MINIMUM_SIZE.
+     *
+     * @param listener     listener to be notified of events such as when estimation
+     *                     starts, ends or its progress significantly changes.
+     * @param inputPlanes  list of input planes to be used to estimate a Euclidean
+     *                     3D transformation.
+     * @param outputPlanes list of output planes to be used to estimate a
+     *                     Euclidean 3D transformation.
+     * @throws IllegalArgumentException if provided lists of planes don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    protected PlaneCorrespondenceEuclideanTransformation3DRobustEstimator(
+            final PlaneCorrespondenceEuclideanTransformation3DRobustEstimatorListener listener,
+            final List&lt;Plane&gt; inputPlanes, final List&lt;Plane&gt; outputPlanes) {
+<span class="fc" id="L276">        this(listener);</span>
+<span class="fc" id="L277">        internalSetPlanes(inputPlanes, outputPlanes);</span>
+<span class="fc" id="L278">    }</span>
+
+    /**
+     * Returns list of input planes to be used to estimate a Euclidean 3D
+     * transformation.
+     * Each plane in the list of input planes must be matched with the
+     * corresponding plane in the list of output planes located at the same
+     * position. Hence, both input planes and output planes must have the same
+     * size, and their size must be greater or equal than MINIMUM_SIZE.
+     *
+     * @return list of input planes to be used to estimate a Euclidean 3D
+     * transformation.
+     */
+    public List&lt;Plane&gt; getInputPlanes() {
+<span class="fc" id="L292">        return inputPlanes;</span>
+    }
+
+    /**
+     * Returns list of output planes to be used to estimate a Euclidean 3D
+     * transformation.
+     * Each plane in the list of output planes must be matched with the
+     * corresponding plane in the list of input planes located at the same
+     * position. Hence, both input planes and output planes must have the same
+     * size, and their size must be greater or equal than MINIMUM_SIZE.
+     *
+     * @return list of output planes to be used to estimate a Euclidean 3D
+     * transformation.
+     */
+    public List&lt;Plane&gt; getOutputPlanes() {
+<span class="fc" id="L307">        return outputPlanes;</span>
+    }
+
+    /**
+     * Sets lists of planes to be used to estimate a Euclidean 3D transformation.
+     * Planes in the list located at the same position are considered to be
+     * matched. Hence, both lists must have the same size, and their size must
+     * be greater or equal than MINIMUM_SIZE.
+     *
+     * @param inputPlanes  list of input planes to be used to estimate a Euclidean
+     *                     3D transformation.
+     * @param outputPlanes list of output planes to be used to estimate a
+     *                     Euclidean 3D transformation.
+     * @throws IllegalArgumentException if provided lists of planes don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     * @throws LockedException          if estimator is locked because a computation is
+     *                                  already in progress.
+     */
+    public void setPlanes(final List&lt;Plane&gt; inputPlanes, final List&lt;Plane&gt; outputPlanes) throws LockedException {
+<span class="fc bfc" id="L326" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L327">            throw new LockedException();</span>
+        }
+<span class="fc" id="L329">        internalSetPlanes(inputPlanes, outputPlanes);</span>
+<span class="fc" id="L330">    }</span>
+
+    /**
+     * Indicates if estimator is ready to start the Euclidean 3D transformation
+     * estimation.
+     * This is true when input data (i.e. lists of matched planes) are provided
+     * and a minimum of MINIMUM_SIZE planes are available.
+     *
+     * @return true if estimator is ready, false otherwise.
+     */
+    public boolean isReady() {
+<span class="pc bpc" id="L341" title="2 of 6 branches missed.">        return inputPlanes != null &amp;&amp; outputPlanes != null &amp;&amp; inputPlanes.size() == outputPlanes.size()</span>
+<span class="pc bpc" id="L342" title="1 of 2 branches missed.">                &amp;&amp; inputPlanes.size() &gt;= MINIMUM_SIZE;</span>
+    }
+
+    /**
+     * Returns quality scores corresponding to each pair of matched planes.
+     * The larger the score value the better the quality of the matching.
+     * This implementation always returns null.
+     * Subclasses using quality scores must implement proper behaviour.
+     *
+     * @return quality scores corresponding to each pair of matched planes.
+     */
+    public double[] getQualityScores() {
+<span class="fc" id="L354">        return null;</span>
+    }
+
+    /**
+     * Sets quality scores corresponding to each pair of matched planes.
+     * The larger the score value the better the quality of the matching.
+     * This implementation makes no action.
+     * Subclasses using quality scores must implement proper behaviour.
+     *
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      planes.
+     * @throws LockedException          if robust estimator is locked because an
+     *                                  estimation is already in progress.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than MINIMUM_SIZE (i.e. 4 samples).
+     */
+    public void setQualityScores(final double[] qualityScores) throws LockedException {
+<span class="fc" id="L371">    }</span>
+
+    /**
+     * Returns reference to listener to be notified of events such as when
+     * estimation starts, ends or its progress significantly changes.
+     *
+     * @return listener to be notified of events.
+     */
+    public PlaneCorrespondenceEuclideanTransformation3DRobustEstimatorListener getListener() {
+<span class="fc" id="L380">        return listener;</span>
+    }
+
+    /**
+     * Sets listener to be notified of events such as when estimation starts,
+     * ends or its progress significantly changes.
+     *
+     * @param listener listener to be notified of events.
+     * @throws LockedException if robust estimator is locked.
+     */
+    public void setListener(final PlaneCorrespondenceEuclideanTransformation3DRobustEstimatorListener listener)
+            throws LockedException {
+<span class="fc bfc" id="L392" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L393">            throw new LockedException();</span>
+        }
+<span class="fc" id="L395">        this.listener = listener;</span>
+<span class="fc" id="L396">    }</span>
+
+    /**
+     * Indicates whether listener has been provided and is available for
+     * retrieval.
+     *
+     * @return true if available, false otherwise.
+     */
+    public boolean isListenerAvailable() {
+<span class="fc bfc" id="L405" title="All 2 branches covered.">        return listener != null;</span>
+    }
+
+    /**
+     * Indicates if this instance is locked because estimation is being
+     * computed.
+     *
+     * @return true if locked, false otherwise.
+     */
+    public boolean isLocked() {
+<span class="fc" id="L415">        return locked;</span>
+    }
+
+    /**
+     * Returns amount of progress variation before notifying a progress change
+     * during estimation.
+     *
+     * @return amount of progress variation before notifying a progress change
+     * during estimation.
+     */
+    public float getProgressDelta() {
+<span class="fc" id="L426">        return progressDelta;</span>
+    }
+
+    /**
+     * Sets amount of progress variation before notifying a progress change
+     * during estimation.
+     *
+     * @param progressDelta amount of progress variation before notifying a
+     *                      progress change during estimation.
+     * @throws IllegalArgumentException if progress delta is less than zero or
+     *                                  greater than 1.
+     * @throws LockedException          if this estimator is locked because an estimation
+     *                                  is being computed.
+     */
+    public void setProgressDelta(final float progressDelta) throws LockedException {
+<span class="fc bfc" id="L441" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L442">            throw new LockedException();</span>
+        }
+<span class="fc bfc" id="L444" title="All 4 branches covered.">        if (progressDelta &lt; MIN_PROGRESS_DELTA || progressDelta &gt; MAX_PROGRESS_DELTA) {</span>
+<span class="fc" id="L445">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L447">        this.progressDelta = progressDelta;</span>
+<span class="fc" id="L448">    }</span>
+
+    /**
+     * Returns amount of confidence expressed as a value between 0.0 and 1.0
+     * (which is equivalent to 100%). The amount of confidence indicates the
+     * probability that the estimated result is correct. Usually this value will
+     * be close to 1.0, but not exactly 1.0.
+     *
+     * @return amount of confidence as a value between 0.0 and 1.0.
+     */
+    public double getConfidence() {
+<span class="fc" id="L459">        return confidence;</span>
+    }
+
+    /**
+     * Sets amount of confidence expressed as a value between 0.0 and 1.0 (which
+     * is equivalent to 100%). The amount of confidence indicates the
+     * probability that the estimated result is correct. Usually this value will
+     * be close to 1.0, but not exactly 1.0.
+     *
+     * @param confidence confidence to be set as a value between 0.0 and 1.0.
+     * @throws IllegalArgumentException if provided value is not between 0.0 and
+     *                                  1.0.
+     * @throws LockedException          if this estimator is locked because an estimator
+     *                                  is being computed.
+     */
+    public void setConfidence(final double confidence) throws LockedException {
+<span class="fc bfc" id="L475" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L476">            throw new LockedException();</span>
+        }
+<span class="fc bfc" id="L478" title="All 4 branches covered.">        if (confidence &lt; MIN_CONFIDENCE || confidence &gt; MAX_CONFIDENCE) {</span>
+<span class="fc" id="L479">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L481">        this.confidence = confidence;</span>
+<span class="fc" id="L482">    }</span>
+
+    /**
+     * Returns maximum allowed number of iterations. If maximum allowed number
+     * of iterations is achieved without converging to a result when calling
+     * estimate(), a RobustEstimatorException will be raised.
+     *
+     * @return maximum allowed number of iterations.
+     */
+    public int getMaxIterations() {
+<span class="fc" id="L492">        return maxIterations;</span>
+    }
+
+    /**
+     * Sets maximum allowed number of iterations. When the maximum number of
+     * iterations is exceeded, result will not be available, however an
+     * approximate result will be available for retrieval.
+     *
+     * @param maxIterations maximum allowed number of iterations to be set.
+     * @throws IllegalArgumentException if provided value is less than 1.
+     * @throws LockedException          if this estimator is locked because an estimation
+     *                                  is being computed.
+     */
+    public void setMaxIterations(final int maxIterations) throws LockedException {
+<span class="fc bfc" id="L506" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L507">            throw new LockedException();</span>
+        }
+<span class="fc bfc" id="L509" title="All 2 branches covered.">        if (maxIterations &lt; MIN_ITERATIONS) {</span>
+<span class="fc" id="L510">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L512">        this.maxIterations = maxIterations;</span>
+<span class="fc" id="L513">    }</span>
+
+    /**
+     * Gets data related to inliers found after estimation.
+     *
+     * @return data related to inliers found after estimation.
+     */
+    public InliersData getInliersData() {
+<span class="fc" id="L521">        return inliersData;</span>
+    }
+
+    /**
+     * Indicates whether result must be refined using Levenberg-Marquardt
+     * fitting algorithm over found inliers.
+     * If true, inliers will be computed and kept in any implementation
+     * regardless of the settings.
+     *
+     * @return true to refine result, false to simply use result found by
+     * robust estimator without further refining.
+     */
+    public boolean isResultRefined() {
+<span class="fc" id="L534">        return refineResult;</span>
+    }
+
+    /**
+     * Specifies whether result must be refined using Levenberg-Marquardt
+     * fitting algorithm over found inliers.
+     *
+     * @param refineResult true to refine result, false to simply use result
+     *                     found by robust estimator without further refining.
+     * @throws LockedException if estimator is locked.
+     */
+    public void setResultRefined(final boolean refineResult) throws LockedException {
+<span class="fc bfc" id="L546" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L547">            throw new LockedException();</span>
+        }
+<span class="fc" id="L549">        this.refineResult = refineResult;</span>
+<span class="fc" id="L550">    }</span>
+
+    /**
+     * Indicates whether covariance must be kept after refining result.
+     * This setting is only taken into account if result is refined.
+     *
+     * @return true if covariance must be kept after refining result, false
+     * otherwise.
+     */
+    public boolean isCovarianceKept() {
+<span class="fc" id="L560">        return keepCovariance;</span>
+    }
+
+    /**
+     * Specifies whether covariance must be kept after refining result.
+     * This setting is only taken into account if result is refined.
+     *
+     * @param keepCovariance true if covariance must be kept after refining
+     *                       result, false otherwise.
+     * @throws LockedException if estimator is locked.
+     */
+    public void setCovarianceKept(final boolean keepCovariance) throws LockedException {
+<span class="fc bfc" id="L572" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L573">            throw new LockedException();</span>
+        }
+<span class="fc" id="L575">        this.keepCovariance = keepCovariance;</span>
+<span class="fc" id="L576">    }</span>
+
+    /**
+     * Gets estimated covariance of estimated Euclidean 3D transformation if
+     * available.
+     * This is only available when result has been refined and covariance is
+     * kept.
+     *
+     * @return estimated covariance or null.
+     */
+    public Matrix getCovariance() {
+<span class="fc" id="L587">        return covariance;</span>
+    }
+
+    /**
+     * Estimates a Euclidean 3D transformation using a robust estimator and
+     * the best set of matched 3D plane correspondences found using the robust
+     * estimator.
+     *
+     * @return a Euclidean 3D transformation.
+     * @throws LockedException          if robust estimator is locked because an
+     *                                  estimation is already in progress.
+     * @throws NotReadyException        if provided input data is not enough to start
+     *                                  the estimation.
+     * @throws RobustEstimatorException if estimation fails for any reason
+     *                                  (i.e. numerical instability, no solution available, etc).
+     */
+    public abstract EuclideanTransformation3D estimate() throws LockedException, NotReadyException,
+            RobustEstimatorException;
+
+    /**
+     * Returns method being used for robust estimation.
+     *
+     * @return method being used for robust estimation.
+     */
+    public abstract RobustEstimatorMethod getMethod();
+
+    /**
+     * Creates a Euclidean 3D transformation estimator based on 3D plane
+     * correspondences and using provided robust estimator method.
+     *
+     * @param method method of a robust estimator algorithm to estimate
+     *               the best Euclidean 3D transformation.
+     * @return an instance of Euclidean 3D transformation estimator.
+     */
+    public static PlaneCorrespondenceEuclideanTransformation3DRobustEstimator create(
+            final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L623" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L624">            case LMEDS -&gt; new LMedSPlaneCorrespondenceEuclideanTransformation3DRobustEstimator();</span>
+<span class="fc" id="L625">            case MSAC -&gt; new MSACPlaneCorrespondenceEuclideanTransformation3DRobustEstimator();</span>
+<span class="fc" id="L626">            case PROSAC -&gt; new PROSACPlaneCorrespondenceEuclideanTransformation3DRobustEstimator();</span>
+<span class="fc" id="L627">            case PROMEDS -&gt; new PROMedSPlaneCorrespondenceEuclideanTransformation3DRobustEstimator();</span>
+<span class="fc" id="L628">            default -&gt; new RANSACPlaneCorrespondenceEuclideanTransformation3DRobustEstimator();</span>
+        };
+    }
+
+    /**
+     * Creates a Euclidean 3D transformation estimator based on 3D plane
+     * correspondences and using provided robust estimator method.
+     *
+     * @param inputPlanes  list of input planes to be used to estimate a
+     *                     Euclidean 3D transformation.
+     * @param outputPlanes list of output planes to be used to estimate a
+     *                     Euclidean 3D transformation.
+     * @param method       method of a robust estimator algorithm to estimate
+     *                     the best Euclidean 3D transformation.
+     * @return an instance of Euclidean 3D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of planes don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static PlaneCorrespondenceEuclideanTransformation3DRobustEstimator create(
+            final List&lt;Plane&gt; inputPlanes, final List&lt;Plane&gt; outputPlanes, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L648" title="All 5 branches covered.">        return switch (method) {</span>
+            case LMEDS -&gt;
+<span class="fc" id="L650">                    new LMedSPlaneCorrespondenceEuclideanTransformation3DRobustEstimator(inputPlanes, outputPlanes);</span>
+<span class="fc" id="L651">            case MSAC -&gt; new MSACPlaneCorrespondenceEuclideanTransformation3DRobustEstimator(inputPlanes, outputPlanes);</span>
+<span class="fc" id="L652">            case PROSAC -&gt; new PROSACPlaneCorrespondenceEuclideanTransformation3DRobustEstimator(</span>
+                    inputPlanes, outputPlanes);
+<span class="fc" id="L654">            case PROMEDS -&gt; new PROMedSPlaneCorrespondenceEuclideanTransformation3DRobustEstimator(</span>
+                    inputPlanes, outputPlanes);
+<span class="fc" id="L656">            default -&gt; new RANSACPlaneCorrespondenceEuclideanTransformation3DRobustEstimator(inputPlanes, outputPlanes);</span>
+        };
+    }
+
+    /**
+     * Creates a Euclidean 3D transformation estimator based on 3D plane
+     * correspondences and using provided robust estimator method.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     * @param method   method of a robust estimator algorithm to estimate the best
+     *                 Euclidean 3D transformation.
+     * @return an instance of Euclidean 3D transformation estimator.
+     */
+    public static PlaneCorrespondenceEuclideanTransformation3DRobustEstimator create(
+            final PlaneCorrespondenceEuclideanTransformation3DRobustEstimatorListener listener,
+            final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L673" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L674">            case LMEDS -&gt; new LMedSPlaneCorrespondenceEuclideanTransformation3DRobustEstimator(listener);</span>
+<span class="fc" id="L675">            case MSAC -&gt; new MSACPlaneCorrespondenceEuclideanTransformation3DRobustEstimator(listener);</span>
+<span class="fc" id="L676">            case PROSAC -&gt; new PROSACPlaneCorrespondenceEuclideanTransformation3DRobustEstimator(listener);</span>
+<span class="fc" id="L677">            case PROMEDS -&gt; new PROMedSPlaneCorrespondenceEuclideanTransformation3DRobustEstimator(listener);</span>
+<span class="fc" id="L678">            default -&gt; new RANSACPlaneCorrespondenceEuclideanTransformation3DRobustEstimator(listener);</span>
+        };
+    }
+
+    /**
+     * Creates a Euclidean 3D transformation estimator based on 3D plane
+     * correspondences and using provided robust estimator method.
+     *
+     * @param listener     listener to be notified of events such as when estimation
+     *                     starts, ends or its progress significantly changes.
+     * @param inputPlanes  list of input planes to be used to estimate a Euclidean
+     *                     3D transformation.
+     * @param outputPlanes list of output planes to be used to estimate a Euclidean
+     *                     3D transformation.
+     * @param method       method of a robust estimator algorithm to estimate best
+     *                     Euclidean 3D transformation.
+     * @return an instance of Euclidean 3D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of planes don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static PlaneCorrespondenceEuclideanTransformation3DRobustEstimator create(
+            final PlaneCorrespondenceEuclideanTransformation3DRobustEstimatorListener listener,
+            final List&lt;Plane&gt; inputPlanes, final List&lt;Plane&gt; outputPlanes, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L701" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L702">            case LMEDS -&gt; new LMedSPlaneCorrespondenceEuclideanTransformation3DRobustEstimator(</span>
+                    listener, inputPlanes, outputPlanes);
+<span class="fc" id="L704">            case MSAC -&gt; new MSACPlaneCorrespondenceEuclideanTransformation3DRobustEstimator(</span>
+                    listener, inputPlanes, outputPlanes);
+<span class="fc" id="L706">            case PROSAC -&gt; new PROSACPlaneCorrespondenceEuclideanTransformation3DRobustEstimator(</span>
+                    listener, inputPlanes, outputPlanes);
+<span class="fc" id="L708">            case PROMEDS -&gt; new PROMedSPlaneCorrespondenceEuclideanTransformation3DRobustEstimator(</span>
+                    listener, inputPlanes, outputPlanes);
+<span class="fc" id="L710">            default -&gt; new RANSACPlaneCorrespondenceEuclideanTransformation3DRobustEstimator(</span>
+                    listener, inputPlanes, outputPlanes);
+        };
+    }
+
+    /**
+     * Creates a Euclidean 3D transformation estimator based on 3D plane
+     * correspondences and using provided robust estimator method.
+     *
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      planes.
+     * @param method        method of a robust estimator algorithm to estimate the best
+     *                      Euclidean 3D transformation.
+     * @return an instance of Euclidean 3D transformation estimator.
+     */
+    public static PlaneCorrespondenceEuclideanTransformation3DRobustEstimator create(
+            final double[] qualityScores, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L727" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L728">            case LMEDS -&gt; new LMedSPlaneCorrespondenceEuclideanTransformation3DRobustEstimator();</span>
+<span class="fc" id="L729">            case MSAC -&gt; new MSACPlaneCorrespondenceEuclideanTransformation3DRobustEstimator();</span>
+<span class="fc" id="L730">            case PROSAC -&gt; new PROSACPlaneCorrespondenceEuclideanTransformation3DRobustEstimator(qualityScores);</span>
+<span class="fc" id="L731">            case PROMEDS -&gt; new PROMedSPlaneCorrespondenceEuclideanTransformation3DRobustEstimator(qualityScores);</span>
+<span class="fc" id="L732">            default -&gt; new RANSACPlaneCorrespondenceEuclideanTransformation3DRobustEstimator();</span>
+        };
+    }
+
+    /**
+     * Creates a Euclidean 3D transformation estimator based on plane
+     * correspondences and using provided robust estimator method.
+     *
+     * @param inputPlanes   list of input planes to be used to estimate a
+     *                      Euclidean 3D transformation.
+     * @param outputPlanes  list of output planes to be used to estimate a
+     *                      Euclidean 3D transformation.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      planes.
+     * @param method        method of a robust estimator algorithm to estimate the best
+     *                      Euclidean 3D transformation.
+     * @return an instance of Euclidean 3D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of planes don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static PlaneCorrespondenceEuclideanTransformation3DRobustEstimator create(
+            final List&lt;Plane&gt; inputPlanes, final List&lt;Plane&gt; outputPlanes, final double[] qualityScores,
+            final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L755" title="All 5 branches covered.">        return switch (method) {</span>
+            case LMEDS -&gt;
+<span class="fc" id="L757">                    new LMedSPlaneCorrespondenceEuclideanTransformation3DRobustEstimator(inputPlanes, outputPlanes);</span>
+<span class="fc" id="L758">            case MSAC -&gt; new MSACPlaneCorrespondenceEuclideanTransformation3DRobustEstimator(inputPlanes, outputPlanes);</span>
+<span class="fc" id="L759">            case PROSAC -&gt; new PROSACPlaneCorrespondenceEuclideanTransformation3DRobustEstimator(</span>
+                    inputPlanes, outputPlanes, qualityScores);
+<span class="fc" id="L761">            case PROMEDS -&gt; new PROMedSPlaneCorrespondenceEuclideanTransformation3DRobustEstimator(</span>
+                    inputPlanes, outputPlanes, qualityScores);
+<span class="fc" id="L763">            default -&gt; new RANSACPlaneCorrespondenceEuclideanTransformation3DRobustEstimator(inputPlanes, outputPlanes);</span>
+        };
+    }
+
+    /**
+     * Creates a Euclidean 3D transformation estimator based on plane
+     * correspondences and using provided robust estimator method.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      planes.
+     * @param method        method of a robust estimator algorithm to estimate the best
+     *                      Euclidean 3D transformation.
+     * @return an instance of Euclidean 3D transformation estimator.
+     */
+    public static PlaneCorrespondenceEuclideanTransformation3DRobustEstimator create(
+            final PlaneCorrespondenceEuclideanTransformation3DRobustEstimatorListener listener,
+            final double[] qualityScores,
+            final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L783" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L784">            case LMEDS -&gt; new LMedSPlaneCorrespondenceEuclideanTransformation3DRobustEstimator(listener);</span>
+<span class="fc" id="L785">            case MSAC -&gt; new MSACPlaneCorrespondenceEuclideanTransformation3DRobustEstimator(listener);</span>
+            case PROSAC -&gt;
+<span class="fc" id="L787">                    new PROSACPlaneCorrespondenceEuclideanTransformation3DRobustEstimator(listener, qualityScores);</span>
+<span class="fc" id="L788">            case PROMEDS -&gt; new PROMedSPlaneCorrespondenceEuclideanTransformation3DRobustEstimator(</span>
+                    listener, qualityScores);
+<span class="fc" id="L790">            default -&gt; new RANSACPlaneCorrespondenceEuclideanTransformation3DRobustEstimator(listener);</span>
+        };
+    }
+
+    /**
+     * Creates a Euclidean 3D transformation estimator based on plane
+     * correspondences and using provided robust estimator method.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param inputPlanes   list of input planes to be used to estimate a Euclidean
+     *                      3D transformation.
+     * @param outputPlanes  list of output planes to be used to estimate a Euclidean
+     *                      3D transformation.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      planes.
+     * @param method        method of a robust estimator algorithm to estimate the best
+     *                      Euclidean 3D transformation.
+     * @return an instance of Euclidean 3D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of planes don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static PlaneCorrespondenceEuclideanTransformation3DRobustEstimator create(
+            final PlaneCorrespondenceEuclideanTransformation3DRobustEstimatorListener listener,
+            final List&lt;Plane&gt; inputPlanes, final List&lt;Plane&gt; outputPlanes,
+            final double[] qualityScores, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L816" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L817">            case LMEDS -&gt; new LMedSPlaneCorrespondenceEuclideanTransformation3DRobustEstimator(</span>
+                    listener, inputPlanes, outputPlanes);
+<span class="fc" id="L819">            case MSAC -&gt; new MSACPlaneCorrespondenceEuclideanTransformation3DRobustEstimator(</span>
+                    listener, inputPlanes, outputPlanes);
+<span class="fc" id="L821">            case PROSAC -&gt; new PROSACPlaneCorrespondenceEuclideanTransformation3DRobustEstimator(</span>
+                    listener, inputPlanes, outputPlanes, qualityScores);
+<span class="fc" id="L823">            case PROMEDS -&gt; new PROMedSPlaneCorrespondenceEuclideanTransformation3DRobustEstimator(</span>
+                    listener, inputPlanes, outputPlanes, qualityScores);
+<span class="fc" id="L825">            default -&gt; new RANSACPlaneCorrespondenceEuclideanTransformation3DRobustEstimator(</span>
+                    listener, inputPlanes, outputPlanes);
+        };
+    }
+
+    /**
+     * Creates a Euclidean 3D transformation estimator based on plane
+     * correspondences and using default robust estimator method.
+     *
+     * @return an instance of Euclidean 3D transformation estimator.
+     */
+    public static PlaneCorrespondenceEuclideanTransformation3DRobustEstimator create() {
+<span class="fc" id="L837">        return create(DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a Euclidean 3D transformation estimator based on plane
+     * correspondences and using default robust estimator method.
+     *
+     * @param inputPlanes  list of input planes to be used to estimate a
+     *                     Euclidean 3D transformation.
+     * @param outputPlanes list of output planes to be used to estimate a
+     *                     Euclidean 3D transformation.
+     * @return an instance of Euclidean 3D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of planes don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static PlaneCorrespondenceEuclideanTransformation3DRobustEstimator create(
+            final List&lt;Plane&gt; inputPlanes, final List&lt;Plane&gt; outputPlanes) {
+<span class="fc" id="L854">        return create(inputPlanes, outputPlanes, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a Euclidean 3D transformation estimator based on plane
+     * correspondences and using default robust estimator method.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     * @return an instance of Euclidean 3D transformation estimator.
+     */
+    public static PlaneCorrespondenceEuclideanTransformation3DRobustEstimator create(
+            final PlaneCorrespondenceEuclideanTransformation3DRobustEstimatorListener listener) {
+<span class="fc" id="L867">        return create(listener, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a Euclidean 3D transformation estimator based on plane
+     * correspondences and using default robust estimator method.
+     *
+     * @param listener     listener to be notified of events such as when estimation
+     *                     starts, ends or its progress significantly changes.
+     * @param inputPlanes  list of input planes to be used to estimate a Euclidean
+     *                     3D transformation.
+     * @param outputPlanes list of output planes to be used to estimate a
+     *                     Euclidean 3D transformation.
+     * @return an instance of Euclidean 3D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of planes don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static PlaneCorrespondenceEuclideanTransformation3DRobustEstimator create(
+            final PlaneCorrespondenceEuclideanTransformation3DRobustEstimatorListener listener,
+            final List&lt;Plane&gt; inputPlanes, final List&lt;Plane&gt; outputPlanes) {
+<span class="fc" id="L887">        return create(listener, inputPlanes, outputPlanes, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a Euclidean 3D transformation estimator based on plane
+     * correspondences and using default robust estimator method.
+     *
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      planes.
+     * @return an instance of Euclidean 3D transformation estimator.
+     */
+    public static PlaneCorrespondenceEuclideanTransformation3DRobustEstimator create(final double[] qualityScores) {
+<span class="fc" id="L899">        return create(qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a Euclidean 3D transformation estimator based on 3D plane
+     * correspondences and using default robust estimator method.
+     *
+     * @param inputPlanes   list of input planes to be used to estimate a Euclidean
+     *                      3D transformation.
+     * @param outputPlanes  list of output planes to be used to estimate a Euclidean
+     *                      3D transformation.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      planes.
+     * @return an instance of Euclidean 3D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of planes don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static PlaneCorrespondenceEuclideanTransformation3DRobustEstimator create(
+            final List&lt;Plane&gt; inputPlanes, final List&lt;Plane&gt; outputPlanes, final double[] qualityScores) {
+<span class="fc" id="L918">        return create(inputPlanes, outputPlanes, qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a Euclidean 3D transformation estimator based on 3D plane
+     * correspondences and using default robust estimator method.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      planes.
+     * @return an instance of Euclidean 3D transformation estimator.
+     */
+    public static PlaneCorrespondenceEuclideanTransformation3DRobustEstimator create(
+            final PlaneCorrespondenceEuclideanTransformation3DRobustEstimatorListener listener,
+            final double[] qualityScores) {
+<span class="fc" id="L934">        return create(listener, qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a Euclidean 3D transformation estimator based on plane
+     * correspondences and using default robust estimator method.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param inputPlanes   list of input planes to be used to estimate a Euclidean
+     *                      3D transformation.
+     * @param outputPlanes  list of output planes to be used to estimate a
+     *                      Euclidean 3D transformation.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      planes.
+     * @return an instance of Euclidean 3D transformation estimator.
+     * @throws IllegalArgumentException if provided lists of planes don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public static PlaneCorrespondenceEuclideanTransformation3DRobustEstimator create(
+            final PlaneCorrespondenceEuclideanTransformation3DRobustEstimatorListener listener,
+            final List&lt;Plane&gt; inputPlanes,
+            final List&lt;Plane&gt; outputPlanes, final double[] qualityScores) {
+<span class="fc" id="L957">        return create(listener, inputPlanes, outputPlanes, qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Attempts to refine provided solution if refinement is requested.
+     * This method returns a refined solution or the same provided solution
+     * if refinement is not requested or has failed.
+     * If refinement is enabled, and it is requested to keep covariance, this
+     * method will also keep covariance of refined transformation. If
+     * refinement fails, or covariance is not kept, covariance is reset to null,
+     * so that a covariance of a previous estimation is never reported.
+     *
+     * @param transformation transformation estimated by a robust estimator
+     *                       without refinement.
+     * @return solution after refinement (if requested) or the provided
+     * non-refined solution if not requested or refinement failed.
+     */
+    protected EuclideanTransformation3D attemptRefine(final EuclideanTransformation3D transformation) {
+<span class="fc bfc" id="L975" title="All 2 branches covered.">        if (refineResult) {</span>
+<span class="fc" id="L976">            final var refiner = new PlaneCorrespondenceEuclideanTransformation3DRefiner(transformation, keepCovariance,</span>
+<span class="fc" id="L977">                    getInliersData(), inputPlanes, outputPlanes, getRefinementStandardDeviation());</span>
+
+            try {
+<span class="fc" id="L980">                final var result = new EuclideanTransformation3D();</span>
+<span class="fc" id="L981">                final var improved = refiner.refine(result);</span>
+
+                // keep covariance (when the error does not decrease, the fitted
+                // parameters are those of the returned transformation, since
+                // Levenberg-Marquardt never accepts a step increasing the error)
+<span class="fc bfc" id="L986" title="All 2 branches covered.">                covariance = keepCovariance ? refiner.getCovariance() : null;</span>
+
+<span class="fc bfc" id="L988" title="All 2 branches covered.">                return improved ? result : transformation;</span>
+<span class="nc" id="L989">            } catch (final LockedException | NotReadyException | RefinerException | RuntimeException ignore) {</span>
+                // refinement failed, so we return input value, which has no
+                // covariance (and any covariance of a previous estimation must
+                // not be reported for it)
+<span class="nc" id="L993">                covariance = null;</span>
+<span class="nc" id="L994">                return transformation;</span>
+            }
+        } else {
+<span class="fc" id="L997">            return transformation;</span>
+        }
+    }
+
+    /**
+     * Gets standard deviation used for Levenberg-Marquardt fitting during
+     * refinement.
+     * Returned value gives an indication of how much variance each residual
+     * has.
+     * Typically, this value is related to the threshold used on each robust
+     * estimation, since residuals of found inliers are within the range of
+     * such threshold.
+     *
+     * @return standard deviation used for refinement.
+     */
+    protected abstract double getRefinementStandardDeviation();
+
+    /**
+     * Computes residual by comparing two planes algebraically by doing the
+     * dot product of their normalized parameters.
+     * A residual of 0 indicates that dot product was 1 or -1 and planes were
+     * equal.
+     * A residual of 1 indicates that dot product was 0 and planes were
+     * orthogonal.
+     * If dot product was -1, then although their director vectors are opposed,
+     * planes are considered equal, since sign changes are not taken into account.
+     * Provided planes are not modified, since normalization is done on local
+     * values.
+     *
+     * @param plane            originally sampled output plane.
+     * @param transformedPlane estimated output plane obtained after using
+     *                         estimated transformation.
+     * @return computed residual.
+     */
+    private static double getResidual(final Plane plane, final Plane transformedPlane) {
+<span class="fc" id="L1032">        final var a1 = plane.getA();</span>
+<span class="fc" id="L1033">        final var b1 = plane.getB();</span>
+<span class="fc" id="L1034">        final var c1 = plane.getC();</span>
+<span class="fc" id="L1035">        final var d1 = plane.getD();</span>
+<span class="fc" id="L1036">        final var a2 = transformedPlane.getA();</span>
+<span class="fc" id="L1037">        final var b2 = transformedPlane.getB();</span>
+<span class="fc" id="L1038">        final var c2 = transformedPlane.getC();</span>
+<span class="fc" id="L1039">        final var d2 = transformedPlane.getD();</span>
+
+<span class="fc" id="L1041">        final var norm1 = Math.sqrt(a1 * a1 + b1 * b1 + c1 * c1 + d1 * d1);</span>
+<span class="fc" id="L1042">        final var norm2 = Math.sqrt(a2 * a2 + b2 * b2 + c2 * c2 + d2 * d2);</span>
+
+<span class="fc" id="L1044">        final var dotProduct = Math.abs(a1 * a2 + b1 * b2 + c1 * c2 + d1 * d2) / (norm1 * norm2);</span>
+<span class="fc" id="L1045">        return 1.0 - dotProduct;</span>
+    }
+
+    /**
+     * Internal method to set lists of planes to be used to estimate a Euclidean
+     * 3D transformation.
+     * This method does not check whether estimator is locked or not.
+     *
+     * @param inputPlanes  list of input planes to be used to estimate a Euclidean
+     *                     3D transformation.
+     * @param outputPlanes list of output planes to be used to estimate a
+     *                     Euclidean 3D transformation.
+     * @throws IllegalArgumentException if provided lists of planes don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    private void internalSetPlanes(final List&lt;Plane&gt; inputPlanes, final List&lt;Plane&gt; outputPlanes) {
+<span class="fc bfc" id="L1061" title="All 2 branches covered.">        if (inputPlanes.size() &lt; MINIMUM_SIZE) {</span>
+<span class="fc" id="L1062">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc bfc" id="L1064" title="All 2 branches covered.">        if (inputPlanes.size() != outputPlanes.size()) {</span>
+<span class="fc" id="L1065">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L1067">        this.inputPlanes = inputPlanes;</span>
+<span class="fc" id="L1068">        this.outputPlanes = outputPlanes;</span>
+<span class="fc" id="L1069">    }</span>
+
+    /**
+     * Listener shared by all the robust estimator implementations (RANSAC, LMedS, MSAC, PROSAC and PROMedS).
+     * Implementations only need to override the thresholds and quality scores they require.
+     */
+<span class="fc" id="L1075">    class RobustListener implements PROMedSRobustEstimatorListener&lt;EuclideanTransformation3D&gt;,</span>
+            MSACRobustEstimatorListener&lt;EuclideanTransformation3D&gt; {
+
+        /**
+         * Non-robust estimator used to estimate preliminar solutions from
+         * samples of matched planes.
+         */
+<span class="fc" id="L1082">        private final PlaneCorrespondenceEuclideanTransformation3DEstimator nonRobustEstimator =</span>
+                new PlaneCorrespondenceEuclideanTransformation3DEstimator();
+
+        /**
+         * Subset of input planes to be reused when estimating preliminar
+         * solutions.
+         */
+<span class="fc" id="L1089">        private final List&lt;Plane&gt; subsetInputPlanes = new ArrayList&lt;&gt;(MINIMUM_SIZE);</span>
+
+        /**
+         * Subset of output planes to be reused when estimating preliminar
+         * solutions.
+         */
+<span class="fc" id="L1095">        private final List&lt;Plane&gt; subsetOutputPlanes = new ArrayList&lt;&gt;(MINIMUM_SIZE);</span>
+
+        /**
+         * Copy of input plane to be reused when computing residuals, so that
+         * provided input planes are not modified when being transformed
+         * (transformation normalizes the plane being transformed).
+         */
+<span class="fc" id="L1102">        private final Plane inputPlaneCopy = new Plane();</span>
+
+        /**
+         * Plane to be reused when computing residuals.
+         */
+<span class="fc" id="L1107">        private final Plane testPlane = new Plane();</span>
+
+        @Override
+        public int getTotalSamples() {
+<span class="fc" id="L1111">            return inputPlanes.size();</span>
+        }
+
+        @Override
+        public int getSubsetSize() {
+<span class="fc" id="L1116">            return MINIMUM_SIZE;</span>
+        }
+
+        @Override
+        public void estimatePreliminarSolutions(
+                final int[] samplesIndices, final List&lt;EuclideanTransformation3D&gt; solutions) {
+<span class="fc" id="L1122">            subsetInputPlanes.clear();</span>
+<span class="fc" id="L1123">            subsetOutputPlanes.clear();</span>
+<span class="fc bfc" id="L1124" title="All 2 branches covered.">            for (final var samplesIndex : samplesIndices) {</span>
+<span class="fc" id="L1125">                subsetInputPlanes.add(inputPlanes.get(samplesIndex));</span>
+<span class="fc" id="L1126">                subsetOutputPlanes.add(outputPlanes.get(samplesIndex));</span>
+            }
+
+            try {
+<span class="fc" id="L1130">                nonRobustEstimator.setPlanes(subsetInputPlanes, subsetOutputPlanes);</span>
+                // all sign hypotheses within tolerance of the best one are accepted, since symmetric samples
+                // (e.g. a box corner) cannot be disambiguated until residuals are computed on the whole data set
+<span class="fc" id="L1133">                solutions.addAll(nonRobustEstimator.estimateHypotheses());</span>
+<span class="fc" id="L1134">            } catch (final LockedException | NotReadyException | CoincidentPlanesException e) {</span>
+                // if planes are degenerate, no solution is added
+<span class="fc" id="L1136">            }</span>
+<span class="fc" id="L1137">        }</span>
+
+        @Override
+        public double computeResidual(final EuclideanTransformation3D currentEstimation, final int i) {
+<span class="fc" id="L1141">            final var inputPlane = inputPlanes.get(i);</span>
+<span class="fc" id="L1142">            final var outputPlane = outputPlanes.get(i);</span>
+
+            // transform a copy of input plane and store result in testPlane
+<span class="fc" id="L1145">            inputPlaneCopy.setParameters(inputPlane.getA(), inputPlane.getB(), inputPlane.getC(),</span>
+<span class="fc" id="L1146">                    inputPlane.getD());</span>
+<span class="fc" id="L1147">            currentEstimation.transform(inputPlaneCopy, testPlane);</span>
+
+<span class="fc" id="L1149">            return getResidual(outputPlane, testPlane);</span>
+        }
+
+        @Override
+        public boolean isReady() {
+<span class="fc" id="L1154">            return PlaneCorrespondenceEuclideanTransformation3DRobustEstimator.this.isReady();</span>
+        }
+
+        @Override
+        public void onEstimateStart(final RobustEstimator&lt;EuclideanTransformation3D&gt; estimator) {
+<span class="fc bfc" id="L1159" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L1160">                listener.onEstimateStart(PlaneCorrespondenceEuclideanTransformation3DRobustEstimator.this);</span>
+            }
+<span class="fc" id="L1162">        }</span>
+
+        @Override
+        public void onEstimateEnd(final RobustEstimator&lt;EuclideanTransformation3D&gt; estimator) {
+<span class="pc bpc" id="L1166" title="1 of 2 branches missed.">            if (listener != null) {</span>
+<span class="fc" id="L1167">                listener.onEstimateEnd(PlaneCorrespondenceEuclideanTransformation3DRobustEstimator.this);</span>
+            }
+<span class="fc" id="L1169">        }</span>
+
+        @Override
+        public void onEstimateNextIteration(
+                final RobustEstimator&lt;EuclideanTransformation3D&gt; estimator, final int iteration) {
+<span class="fc bfc" id="L1174" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L1175">                listener.onEstimateNextIteration(PlaneCorrespondenceEuclideanTransformation3DRobustEstimator.this,</span>
+                        iteration);
+            }
+<span class="fc" id="L1178">        }</span>
+
+        @Override
+        public void onEstimateProgressChange(
+                final RobustEstimator&lt;EuclideanTransformation3D&gt; estimator, final float progress) {
+<span class="fc bfc" id="L1183" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L1184">                listener.onEstimateProgressChange(PlaneCorrespondenceEuclideanTransformation3DRobustEstimator.this,</span>
+                        progress);
+            }
+<span class="fc" id="L1187">        }</span>
+
+        @Override
+        public double getThreshold() {
+<span class="nc" id="L1191">            return 0.0;</span>
+        }
+
+        @Override
+        public double[] getQualityScores() {
+<span class="nc" id="L1196">            return null;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

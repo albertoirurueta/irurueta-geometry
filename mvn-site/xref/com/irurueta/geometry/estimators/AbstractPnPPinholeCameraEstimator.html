@@ -1,0 +1,1072 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="" lang="">
+<head><meta http-equiv="content-type" content="text/html; charset=UTF-8" />
+<title>AbstractPnPPinholeCameraEstimator xref</title>
+<link type="text/css" rel="stylesheet" href="../../../../stylesheet.css" />
+</head>
+<body>
+<div id="overview"><a href="../../../../../apidocs/com/irurueta/geometry/estimators/AbstractPnPPinholeCameraEstimator.html">View Javadoc</a></div><pre>
+<a class="jxr_linenumber" name="L1" href="#L1">1</a>   <em class="jxr_comment">/*</em>
+<a class="jxr_linenumber" name="L2" href="#L2">2</a>   <em class="jxr_comment"> * Copyright (C) 2017 Alberto Irurueta Carro (alberto@irurueta.com)</em>
+<a class="jxr_linenumber" name="L3" href="#L3">3</a>   <em class="jxr_comment"> *</em>
+<a class="jxr_linenumber" name="L4" href="#L4">4</a>   <em class="jxr_comment"> * Licensed under the Apache License, Version 2.0 (the "License");</em>
+<a class="jxr_linenumber" name="L5" href="#L5">5</a>   <em class="jxr_comment"> * you may not use this file except in compliance with the License.</em>
+<a class="jxr_linenumber" name="L6" href="#L6">6</a>   <em class="jxr_comment"> * You may obtain a copy of the License at</em>
+<a class="jxr_linenumber" name="L7" href="#L7">7</a>   <em class="jxr_comment"> *</em>
+<a class="jxr_linenumber" name="L8" href="#L8">8</a>   <em class="jxr_comment"> *         <a href="http://www.apache.org/licenses/LICENSE-2.0" target="alexandria_uri">http://www.apache.org/licenses/LICENSE-2.0</a></em>
+<a class="jxr_linenumber" name="L9" href="#L9">9</a>   <em class="jxr_comment"> *</em>
+<a class="jxr_linenumber" name="L10" href="#L10">10</a>  <em class="jxr_comment"> * Unless required by applicable law or agreed to in writing, software</em>
+<a class="jxr_linenumber" name="L11" href="#L11">11</a>  <em class="jxr_comment"> * distributed under the License is distributed on an "AS IS" BASIS,</em>
+<a class="jxr_linenumber" name="L12" href="#L12">12</a>  <em class="jxr_comment"> * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.</em>
+<a class="jxr_linenumber" name="L13" href="#L13">13</a>  <em class="jxr_comment"> * See the License for the specific language governing permissions and</em>
+<a class="jxr_linenumber" name="L14" href="#L14">14</a>  <em class="jxr_comment"> * limitations under the License.</em>
+<a class="jxr_linenumber" name="L15" href="#L15">15</a>  <em class="jxr_comment"> */</em>
+<a class="jxr_linenumber" name="L16" href="#L16">16</a>  <strong class="jxr_keyword">package</strong> com.irurueta.geometry.estimators;
+<a class="jxr_linenumber" name="L17" href="#L17">17</a>  
+<a class="jxr_linenumber" name="L18" href="#L18">18</a>  <strong class="jxr_keyword">import</strong> com.irurueta.algebra.*;
+<a class="jxr_linenumber" name="L19" href="#L19">19</a>  <strong class="jxr_keyword">import</strong> com.irurueta.algebra.Utils;
+<a class="jxr_linenumber" name="L20" href="#L20">20</a>  <strong class="jxr_keyword">import</strong> com.irurueta.geometry.*;
+<a class="jxr_linenumber" name="L21" href="#L21">21</a>  
+<a class="jxr_linenumber" name="L22" href="#L22">22</a>  <strong class="jxr_keyword">import</strong> java.util.ArrayList;
+<a class="jxr_linenumber" name="L23" href="#L23">23</a>  <strong class="jxr_keyword">import</strong> java.util.List;
+<a class="jxr_linenumber" name="L24" href="#L24">24</a>  
+<a class="jxr_linenumber" name="L25" href="#L25">25</a>  <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L26" href="#L26">26</a>  <em class="jxr_javadoccomment"> * Base class for pinhole camera estimators based on point correspondences using PnP (Perspective-n-Point)</em>
+<a class="jxr_linenumber" name="L27" href="#L27">27</a>  <em class="jxr_javadoccomment"> * algorithms such as EPnP and UPnP.</em>
+<a class="jxr_linenumber" name="L28" href="#L28">28</a>  <em class="jxr_javadoccomment"> * This class contains the code that is shared by those estimators.</em>
+<a class="jxr_linenumber" name="L29" href="#L29">29</a>  <em class="jxr_javadoccomment"> */</em>
+<a class="jxr_linenumber" name="L30" href="#L30">30</a>  <strong class="jxr_keyword">abstract</strong> <strong class="jxr_keyword">class</strong> <a name="AbstractPnPPinholeCameraEstimator" href="../../../../com/irurueta/geometry/estimators/AbstractPnPPinholeCameraEstimator.html#AbstractPnPPinholeCameraEstimator">AbstractPnPPinholeCameraEstimator</a> <strong class="jxr_keyword">extends</strong> <a name="PointCorrespondencePinholeCameraEstimator" href="../../../../com/irurueta/geometry/estimators/PointCorrespondencePinholeCameraEstimator.html#PointCorrespondencePinholeCameraEstimator">PointCorrespondencePinholeCameraEstimator</a> {
+<a class="jxr_linenumber" name="L31" href="#L31">31</a>  
+<a class="jxr_linenumber" name="L32" href="#L32">32</a>      <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L33" href="#L33">33</a>  <em class="jxr_javadoccomment">     * Initial value of the flag indicating whether planar configuration is allowed.</em>
+<a class="jxr_linenumber" name="L34" href="#L34">34</a>  <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L35" href="#L35">35</a>      <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">boolean</strong> INITIAL_PLANAR_CONFIGURATION_ALLOWED = <strong class="jxr_keyword">true</strong>;
+<a class="jxr_linenumber" name="L36" href="#L36">36</a>  
+<a class="jxr_linenumber" name="L37" href="#L37">37</a>      <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L38" href="#L38">38</a>  <em class="jxr_javadoccomment">     * Initial value of the flag indicating whether a dimension 2 null-space is allowed.</em>
+<a class="jxr_linenumber" name="L39" href="#L39">39</a>  <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L40" href="#L40">40</a>      <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">boolean</strong> INITIAL_NULLSPACE_DIMENSION2_ALLOWED = <strong class="jxr_keyword">true</strong>;
+<a class="jxr_linenumber" name="L41" href="#L41">41</a>  
+<a class="jxr_linenumber" name="L42" href="#L42">42</a>      <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L43" href="#L43">43</a>  <em class="jxr_javadoccomment">     * Initial threshold to determine whether 3D matched points are in a planar configuration.</em>
+<a class="jxr_linenumber" name="L44" href="#L44">44</a>  <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L45" href="#L45">45</a>      <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">double</strong> INITIAL_PLANAR_THRESHOLD = 1e13;
+<a class="jxr_linenumber" name="L46" href="#L46">46</a>  
+<a class="jxr_linenumber" name="L47" href="#L47">47</a>      <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L48" href="#L48">48</a>  <em class="jxr_javadoccomment">     * Number of control points used in a general configuration.</em>
+<a class="jxr_linenumber" name="L49" href="#L49">49</a>  <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L50" href="#L50">50</a>      <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">int</strong> GENERAL_NUM_CONTROL_POINTS = 4;
+<a class="jxr_linenumber" name="L51" href="#L51">51</a>  
+<a class="jxr_linenumber" name="L52" href="#L52">52</a>      <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L53" href="#L53">53</a>  <em class="jxr_javadoccomment">     * Number of control points used in a planar configuration.</em>
+<a class="jxr_linenumber" name="L54" href="#L54">54</a>  <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L55" href="#L55">55</a>      <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">int</strong> PLANAR_NUM_CONTROL_POINTS = 3;
+<a class="jxr_linenumber" name="L56" href="#L56">56</a>  
+<a class="jxr_linenumber" name="L57" href="#L57">57</a>      <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L58" href="#L58">58</a>  <em class="jxr_javadoccomment">     * Multiple of {@code Math.ulp(1.0)} used as convergence tolerance of the</em>
+<a class="jxr_linenumber" name="L59" href="#L59">59</a>  <em class="jxr_javadoccomment">     * {@link SingularValueDecomposer} when decomposing the covariance matrix of the 3D points</em>
+<a class="jxr_linenumber" name="L60" href="#L60">60</a>  <em class="jxr_javadoccomment">     * (instead of its default {@link SingularValueDecomposer#EPS}, which is too coarse to</em>
+<a class="jxr_linenumber" name="L61" href="#L61">61</a>  <em class="jxr_javadoccomment">     * resolve the default planar threshold). Measured on 48,000 exactly planar scenes (shifts</em>
+<a class="jxr_linenumber" name="L62" href="#L62">62</a>  <em class="jxr_javadoccomment">     * 0 to 1e6, spreads 0.01 to 100) plus 189,000 general and degenerate matrices: with this</em>
+<a class="jxr_linenumber" name="L63" href="#L63">63</a>  <em class="jxr_javadoccomment">     * value the decomposition converged in every case (0 failures).</em>
+<a class="jxr_linenumber" name="L64" href="#L64">64</a>  <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L65" href="#L65">65</a>      <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">double</strong> SVD_EPS_FACTOR = 4.0;
+<a class="jxr_linenumber" name="L66" href="#L66">66</a>  
+<a class="jxr_linenumber" name="L67" href="#L67">67</a>      <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L68" href="#L68">68</a>  <em class="jxr_javadoccomment">     * Factor applied to the configured convergence tolerance of the</em>
+<a class="jxr_linenumber" name="L69" href="#L69">69</a>  <em class="jxr_javadoccomment">     * {@link SingularValueDecomposer} ({@code SVD_EPS_FACTOR * Math.ulp(1.0)}) and to the</em>
+<a class="jxr_linenumber" name="L70" href="#L70">70</a>  <em class="jxr_javadoccomment">     * largest singular value of the covariance matrix of the 3D points to obtain the numerical</em>
+<a class="jxr_linenumber" name="L71" href="#L71">71</a>  <em class="jxr_javadoccomment">     * noise of its smallest singular value.</em>
+<a class="jxr_linenumber" name="L72" href="#L72">72</a>  <em class="jxr_javadoccomment">     * The decomposer only resolves singular values up to about {@code eps * s0}: on exactly</em>
+<a class="jxr_linenumber" name="L73" href="#L73">73</a>  <em class="jxr_javadoccomment">     * planar scenes, at any distance from the origin, the smallest singular value was measured</em>
+<a class="jxr_linenumber" name="L74" href="#L74">74</a>  <em class="jxr_javadoccomment">     * up to about {@code 1.2 * eps * s0} (pure SVD noise), so this factor leaves a margin of</em>
+<a class="jxr_linenumber" name="L75" href="#L75">75</a>  <em class="jxr_javadoccomment">     * about 8. The overall maximum of {@code s2 / s0} measured on exactly planar scenes</em>
+<a class="jxr_linenumber" name="L76" href="#L76">76</a>  <em class="jxr_javadoccomment">     * (dominated by coordinate rounding) was 1.5e-14, below the default planar threshold</em>
+<a class="jxr_linenumber" name="L77" href="#L77">77</a>  <em class="jxr_javadoccomment">     * (1e13 means 1e-13).</em>
+<a class="jxr_linenumber" name="L78" href="#L78">78</a>  <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L79" href="#L79">79</a>      <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">double</strong> SVD_NOISE_FACTOR = 10.0;
+<a class="jxr_linenumber" name="L80" href="#L80">80</a>  
+<a class="jxr_linenumber" name="L81" href="#L81">81</a>      <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L82" href="#L82">82</a>  <em class="jxr_javadoccomment">     * Factor applied to the squared rounding error of the coordinates of the 3D points,</em>
+<a class="jxr_linenumber" name="L83" href="#L83">83</a>  <em class="jxr_javadoccomment">     * {@code (eps * scale)^2}, where {@code scale} is their largest absolute coordinate.</em>
+<a class="jxr_linenumber" name="L84" href="#L84">84</a>  <em class="jxr_javadoccomment">     * Each coordinate carries an absolute rounding error of at most {@code eps * scale / 2}, so</em>
+<a class="jxr_linenumber" name="L85" href="#L85">85</a>  <em class="jxr_javadoccomment">     * the variance of exactly planar points along the normal of their plane caused by rounding</em>
+<a class="jxr_linenumber" name="L86" href="#L86">86</a>  <em class="jxr_javadoccomment">     * is below {@code 3 / 4 * (eps * scale)^2}; this factor leaves a wide margin.</em>
+<a class="jxr_linenumber" name="L87" href="#L87">87</a>  <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L88" href="#L88">88</a>      <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">double</strong> COORDINATE_NOISE_FACTOR = 100.0;
+<a class="jxr_linenumber" name="L89" href="#L89">89</a>  
+<a class="jxr_linenumber" name="L90" href="#L90">90</a>      <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L91" href="#L91">91</a>  <em class="jxr_javadoccomment">     * Number of inhomogeneous coordinates of 3D points.</em>
+<a class="jxr_linenumber" name="L92" href="#L92">92</a>  <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L93" href="#L93">93</a>      <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">int</strong> INHOM_COORDS = 3;
+<a class="jxr_linenumber" name="L94" href="#L94">94</a>  
+<a class="jxr_linenumber" name="L95" href="#L95">95</a>      <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L96" href="#L96">96</a>  <em class="jxr_javadoccomment">     * Number of homogeneous coordinates of 3D points.</em>
+<a class="jxr_linenumber" name="L97" href="#L97">97</a>  <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L98" href="#L98">98</a>      <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">int</strong> HOM_COORDS = 4;
+<a class="jxr_linenumber" name="L99" href="#L99">99</a>  
+<a class="jxr_linenumber" name="L100" href="#L100">100</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L101" href="#L101">101</a> <em class="jxr_javadoccomment">     * Indicates whether the case where a dimension 2 null-space is allowed.</em>
+<a class="jxr_linenumber" name="L102" href="#L102">102</a> <em class="jxr_javadoccomment">     * When allowed, additional constraints are taken into account to ensure</em>
+<a class="jxr_linenumber" name="L103" href="#L103">103</a> <em class="jxr_javadoccomment">     * equality of scales so that less point correspondences are required.</em>
+<a class="jxr_linenumber" name="L104" href="#L104">104</a> <em class="jxr_javadoccomment">     * Enabling this parameter is usually ok.</em>
+<a class="jxr_linenumber" name="L105" href="#L105">105</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L106" href="#L106">106</a>     <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">boolean</strong> nullspaceDimension2Allowed = INITIAL_NULLSPACE_DIMENSION2_ALLOWED;
+<a class="jxr_linenumber" name="L107" href="#L107">107</a> 
+<a class="jxr_linenumber" name="L108" href="#L108">108</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L109" href="#L109">109</a> <em class="jxr_javadoccomment">     * Indicates whether provided correspondences were found to be laying in a</em>
+<a class="jxr_linenumber" name="L110" href="#L110">110</a> <em class="jxr_javadoccomment">     * planar configuration during the estimation.</em>
+<a class="jxr_linenumber" name="L111" href="#L111">111</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L112" href="#L112">112</a>     <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">boolean</strong> isPlanar;
+<a class="jxr_linenumber" name="L113" href="#L113">113</a> 
+<a class="jxr_linenumber" name="L114" href="#L114">114</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L115" href="#L115">115</a> <em class="jxr_javadoccomment">     * Computed control points in world coordinates.</em>
+<a class="jxr_linenumber" name="L116" href="#L116">116</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L117" href="#L117">117</a>     <strong class="jxr_keyword">protected</strong> List&lt;Point3D&gt; controlWorldPoints;
+<a class="jxr_linenumber" name="L118" href="#L118">118</a> 
+<a class="jxr_linenumber" name="L119" href="#L119">119</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L120" href="#L120">120</a> <em class="jxr_javadoccomment">     * Contains barycentric coordinates to express 3D world point in terms of</em>
+<a class="jxr_linenumber" name="L121" href="#L121">121</a> <em class="jxr_javadoccomment">     * control points.</em>
+<a class="jxr_linenumber" name="L122" href="#L122">122</a> <em class="jxr_javadoccomment">     * For general configuration, each row contains 4 coordinates and alphas</em>
+<a class="jxr_linenumber" name="L123" href="#L123">123</a> <em class="jxr_javadoccomment">     * has size nx4, where n is the number of provided 3D world points.</em>
+<a class="jxr_linenumber" name="L124" href="#L124">124</a> <em class="jxr_javadoccomment">     * For planar configuration, each row contains 3 coordinates and alphas</em>
+<a class="jxr_linenumber" name="L125" href="#L125">125</a> <em class="jxr_javadoccomment">     * has size nx3, where n is the number of provided 3D world points.</em>
+<a class="jxr_linenumber" name="L126" href="#L126">126</a> <em class="jxr_javadoccomment">     * both reference frames are centered in the centroid, alphas can be used</em>
+<a class="jxr_linenumber" name="L127" href="#L127">127</a> <em class="jxr_javadoccomment">     * in both world and camera coordinates.</em>
+<a class="jxr_linenumber" name="L128" href="#L128">128</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L129" href="#L129">129</a>     <strong class="jxr_keyword">protected</strong> Matrix alphas;
+<a class="jxr_linenumber" name="L130" href="#L130">130</a> 
+<a class="jxr_linenumber" name="L131" href="#L131">131</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L132" href="#L132">132</a> <em class="jxr_javadoccomment">     * M matrix to find control points in camera coordinates.</em>
+<a class="jxr_linenumber" name="L133" href="#L133">133</a> <em class="jxr_javadoccomment">     * M has size 2*n x 12 (general configuration) or 2*n x 9</em>
+<a class="jxr_linenumber" name="L134" href="#L134">134</a> <em class="jxr_javadoccomment">     * (planar configuration), where n is the number of provided 2D observed</em>
+<a class="jxr_linenumber" name="L135" href="#L135">135</a> <em class="jxr_javadoccomment">     * points.</em>
+<a class="jxr_linenumber" name="L136" href="#L136">136</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L137" href="#L137">137</a>     <strong class="jxr_keyword">protected</strong> Matrix m;
+<a class="jxr_linenumber" name="L138" href="#L138">138</a> 
+<a class="jxr_linenumber" name="L139" href="#L139">139</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L140" href="#L140">140</a> <em class="jxr_javadoccomment">     * List containing columns of null-space of M. Linear combinations of these</em>
+<a class="jxr_linenumber" name="L141" href="#L141">141</a> <em class="jxr_javadoccomment">     * columns contain possible solutions for control points coordinates in</em>
+<a class="jxr_linenumber" name="L142" href="#L142">142</a> <em class="jxr_javadoccomment">     * camera reference (up to scale).</em>
+<a class="jxr_linenumber" name="L143" href="#L143">143</a> <em class="jxr_javadoccomment">     * First item of the list contains last column of v, which corresponds to</em>
+<a class="jxr_linenumber" name="L144" href="#L144">144</a> <em class="jxr_javadoccomment">     * the smallest singular value.</em>
+<a class="jxr_linenumber" name="L145" href="#L145">145</a> <em class="jxr_javadoccomment">     * Last item of the list contains (column - number of control points) column</em>
+<a class="jxr_linenumber" name="L146" href="#L146">146</a> <em class="jxr_javadoccomment">     * of v.</em>
+<a class="jxr_linenumber" name="L147" href="#L147">147</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L148" href="#L148">148</a>     <strong class="jxr_keyword">protected</strong> List&lt;<strong class="jxr_keyword">double</strong>[]&gt; nullspace;
+<a class="jxr_linenumber" name="L149" href="#L149">149</a> 
+<a class="jxr_linenumber" name="L150" href="#L150">150</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L151" href="#L151">151</a> <em class="jxr_javadoccomment">     * Possible solutions for the estimation.</em>
+<a class="jxr_linenumber" name="L152" href="#L152">152</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L153" href="#L153">153</a>     <strong class="jxr_keyword">protected</strong> List&lt;Solution&gt; solutions;
+<a class="jxr_linenumber" name="L154" href="#L154">154</a> 
+<a class="jxr_linenumber" name="L155" href="#L155">155</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L156" href="#L156">156</a> <em class="jxr_javadoccomment">     * Indicates whether planar configuration is checked to determine whether</em>
+<a class="jxr_linenumber" name="L157" href="#L157">157</a> <em class="jxr_javadoccomment">     * point correspondences are in such configuration and find a specific</em>
+<a class="jxr_linenumber" name="L158" href="#L158">158</a> <em class="jxr_javadoccomment">     * solution for such case.</em>
+<a class="jxr_linenumber" name="L159" href="#L159">159</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L160" href="#L160">160</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">boolean</strong> planarConfigurationAllowed = INITIAL_PLANAR_CONFIGURATION_ALLOWED;
+<a class="jxr_linenumber" name="L161" href="#L161">161</a> 
+<a class="jxr_linenumber" name="L162" href="#L162">162</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L163" href="#L163">163</a> <em class="jxr_javadoccomment">     * Threshold to determine whether 3D matched points are in a planar</em>
+<a class="jxr_linenumber" name="L164" href="#L164">164</a> <em class="jxr_javadoccomment">     * configuration.</em>
+<a class="jxr_linenumber" name="L165" href="#L165">165</a> <em class="jxr_javadoccomment">     * Points are considered to be laying in a plane when the smallest singular</em>
+<a class="jxr_linenumber" name="L166" href="#L166">166</a> <em class="jxr_javadoccomment">     * value of their covariance matrix has a value much smaller than the</em>
+<a class="jxr_linenumber" name="L167" href="#L167">167</a> <em class="jxr_javadoccomment">     * largest one as many times as this value.</em>
+<a class="jxr_linenumber" name="L168" href="#L168">168</a> <em class="jxr_javadoccomment">     * The SVD used to compute those singular values is configured with a</em>
+<a class="jxr_linenumber" name="L169" href="#L169">169</a> <em class="jxr_javadoccomment">     * tolerance of a few units of machine epsilon, so its numerical noise</em>
+<a class="jxr_linenumber" name="L170" href="#L170">170</a> <em class="jxr_javadoccomment">     * floor is several orders of magnitude below the default threshold.</em>
+<a class="jxr_linenumber" name="L171" href="#L171">171</a> <em class="jxr_javadoccomment">     * Points are also considered planar when the smallest singular value is</em>
+<a class="jxr_linenumber" name="L172" href="#L172">172</a> <em class="jxr_javadoccomment">     * within that noise floor (plus the rounding noise of the coordinates),</em>
+<a class="jxr_linenumber" name="L173" href="#L173">173</a> <em class="jxr_javadoccomment">     * so exactly planar points are always detected as planar, and larger</em>
+<a class="jxr_linenumber" name="L174" href="#L174">174</a> <em class="jxr_javadoccomment">     * thresholds make planar detection stricter, down to that noise floor</em>
+<a class="jxr_linenumber" name="L175" href="#L175">175</a> <em class="jxr_javadoccomment">     * (about {@code 1e-14} relative to the largest singular value for the</em>
+<a class="jxr_linenumber" name="L176" href="#L176">176</a> <em class="jxr_javadoccomment">     * default tolerance). The rounding noise of the coordinates grows with</em>
+<a class="jxr_linenumber" name="L177" href="#L177">177</a> <em class="jxr_javadoccomment">     * {@code (Math.ulp(1.0) * scale)^2}, where {@code scale} is the largest</em>
+<a class="jxr_linenumber" name="L178" href="#L178">178</a> <em class="jxr_javadoccomment">     * absolute coordinate, so for points far from the origin compared with</em>
+<a class="jxr_linenumber" name="L179" href="#L179">179</a> <em class="jxr_javadoccomment">     * their spread the floor is higher (e.g. about {@code 1.6e-13} relative</em>
+<a class="jxr_linenumber" name="L180" href="#L180">180</a> <em class="jxr_javadoccomment">     * to the largest singular value for points 1e6 away from the origin with a</em>
+<a class="jxr_linenumber" name="L181" href="#L181">181</a> <em class="jxr_javadoccomment">     * spread of 0.01), and thresholds beyond its inverse have no further</em>
+<a class="jxr_linenumber" name="L182" href="#L182">182</a> <em class="jxr_javadoccomment">     * effect. Use {@link #setPlanarConfigurationAllowed(boolean)}</em>
+<a class="jxr_linenumber" name="L183" href="#L183">183</a> <em class="jxr_javadoccomment">     * to always use the general configuration instead.</em>
+<a class="jxr_linenumber" name="L184" href="#L184">184</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L185" href="#L185">185</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">double</strong> planarThreshold = INITIAL_PLANAR_THRESHOLD;
+<a class="jxr_linenumber" name="L186" href="#L186">186</a> 
+<a class="jxr_linenumber" name="L187" href="#L187">187</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L188" href="#L188">188</a> <em class="jxr_javadoccomment">     * Constructor.</em>
+<a class="jxr_linenumber" name="L189" href="#L189">189</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L190" href="#L190">190</a>     <strong class="jxr_keyword">protected</strong> <a name="AbstractPnPPinholeCameraEstimator" href="../../../../com/irurueta/geometry/estimators/AbstractPnPPinholeCameraEstimator.html#AbstractPnPPinholeCameraEstimator">AbstractPnPPinholeCameraEstimator</a>() {
+<a class="jxr_linenumber" name="L191" href="#L191">191</a>         <strong class="jxr_keyword">super</strong>();
+<a class="jxr_linenumber" name="L192" href="#L192">192</a>     }
+<a class="jxr_linenumber" name="L193" href="#L193">193</a> 
+<a class="jxr_linenumber" name="L194" href="#L194">194</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L195" href="#L195">195</a> <em class="jxr_javadoccomment">     * Constructor with listener.</em>
+<a class="jxr_linenumber" name="L196" href="#L196">196</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L197" href="#L197">197</a> <em class="jxr_javadoccomment">     * @param listener listener to be notified of events such as when estimation</em>
+<a class="jxr_linenumber" name="L198" href="#L198">198</a> <em class="jxr_javadoccomment">     *                 starts, ends or estimation progress changes.</em>
+<a class="jxr_linenumber" name="L199" href="#L199">199</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L200" href="#L200">200</a>     <strong class="jxr_keyword">protected</strong> <a name="AbstractPnPPinholeCameraEstimator" href="../../../../com/irurueta/geometry/estimators/AbstractPnPPinholeCameraEstimator.html#AbstractPnPPinholeCameraEstimator">AbstractPnPPinholeCameraEstimator</a>(<strong class="jxr_keyword">final</strong> <a name="PinholeCameraEstimatorListener" href="../../../../com/irurueta/geometry/estimators/PinholeCameraEstimatorListener.html#PinholeCameraEstimatorListener">PinholeCameraEstimatorListener</a> listener) {
+<a class="jxr_linenumber" name="L201" href="#L201">201</a>         <strong class="jxr_keyword">super</strong>(listener);
+<a class="jxr_linenumber" name="L202" href="#L202">202</a>     }
+<a class="jxr_linenumber" name="L203" href="#L203">203</a> 
+<a class="jxr_linenumber" name="L204" href="#L204">204</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L205" href="#L205">205</a> <em class="jxr_javadoccomment">     * Sets list of corresponding points.</em>
+<a class="jxr_linenumber" name="L206" href="#L206">206</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L207" href="#L207">207</a> <em class="jxr_javadoccomment">     * @param points3D list of corresponding 3D points.</em>
+<a class="jxr_linenumber" name="L208" href="#L208">208</a> <em class="jxr_javadoccomment">     * @param points2D list of corresponding 2D points.</em>
+<a class="jxr_linenumber" name="L209" href="#L209">209</a> <em class="jxr_javadoccomment">     * @throws LockedException          if estimator is locked.</em>
+<a class="jxr_linenumber" name="L210" href="#L210">210</a> <em class="jxr_javadoccomment">     * @throws IllegalArgumentException if any of the lists are null.</em>
+<a class="jxr_linenumber" name="L211" href="#L211">211</a> <em class="jxr_javadoccomment">     * @throws WrongListSizesException  if provided lists of points don't have</em>
+<a class="jxr_linenumber" name="L212" href="#L212">212</a> <em class="jxr_javadoccomment">     *                                  the same size and enough points.</em>
+<a class="jxr_linenumber" name="L213" href="#L213">213</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L214" href="#L214">214</a>     @Override
+<a class="jxr_linenumber" name="L215" href="#L215">215</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">void</strong> setLists(<strong class="jxr_keyword">final</strong> List&lt;Point3D&gt; points3D, <strong class="jxr_keyword">final</strong> List&lt;Point2D&gt; points2D) <strong class="jxr_keyword">throws</strong> LockedException,
+<a class="jxr_linenumber" name="L216" href="#L216">216</a>             <a name="WrongListSizesException" href="../../../../com/irurueta/geometry/estimators/WrongListSizesException.html#WrongListSizesException">WrongListSizesException</a> {
+<a class="jxr_linenumber" name="L217" href="#L217">217</a>         <strong class="jxr_keyword">if</strong> (isLocked()) {
+<a class="jxr_linenumber" name="L218" href="#L218">218</a>             <strong class="jxr_keyword">throw</strong> <strong class="jxr_keyword">new</strong> <a name="LockedException" href="../../../../com/irurueta/geometry/estimators/LockedException.html#LockedException">LockedException</a>();
+<a class="jxr_linenumber" name="L219" href="#L219">219</a>         }
+<a class="jxr_linenumber" name="L220" href="#L220">220</a> 
+<a class="jxr_linenumber" name="L221" href="#L221">221</a>         internalSetListsPnP(points3D, points2D);
+<a class="jxr_linenumber" name="L222" href="#L222">222</a>     }
+<a class="jxr_linenumber" name="L223" href="#L223">223</a> 
+<a class="jxr_linenumber" name="L224" href="#L224">224</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L225" href="#L225">225</a> <em class="jxr_javadoccomment">     * Indicates whether planar configuration is checked to determine whether</em>
+<a class="jxr_linenumber" name="L226" href="#L226">226</a> <em class="jxr_javadoccomment">     * point correspondences are in such configuration and find a specific</em>
+<a class="jxr_linenumber" name="L227" href="#L227">227</a> <em class="jxr_javadoccomment">     * solution for such case.</em>
+<a class="jxr_linenumber" name="L228" href="#L228">228</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L229" href="#L229">229</a> <em class="jxr_javadoccomment">     * @return true to allow specific solutions for planar configurations,</em>
+<a class="jxr_linenumber" name="L230" href="#L230">230</a> <em class="jxr_javadoccomment">     * false to always find a solution assuming the general case.</em>
+<a class="jxr_linenumber" name="L231" href="#L231">231</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L232" href="#L232">232</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">boolean</strong> isPlanarConfigurationAllowed() {
+<a class="jxr_linenumber" name="L233" href="#L233">233</a>         <strong class="jxr_keyword">return</strong> planarConfigurationAllowed;
+<a class="jxr_linenumber" name="L234" href="#L234">234</a>     }
+<a class="jxr_linenumber" name="L235" href="#L235">235</a> 
+<a class="jxr_linenumber" name="L236" href="#L236">236</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L237" href="#L237">237</a> <em class="jxr_javadoccomment">     * Specifies whether planar configuration is checked to determine whether</em>
+<a class="jxr_linenumber" name="L238" href="#L238">238</a> <em class="jxr_javadoccomment">     * point correspondences are in such configuration and find a specific</em>
+<a class="jxr_linenumber" name="L239" href="#L239">239</a> <em class="jxr_javadoccomment">     * solution for such case.</em>
+<a class="jxr_linenumber" name="L240" href="#L240">240</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L241" href="#L241">241</a> <em class="jxr_javadoccomment">     * @param planarConfigurationAllowed true to allow specific solutions for</em>
+<a class="jxr_linenumber" name="L242" href="#L242">242</a> <em class="jxr_javadoccomment">     *                                   planar configurations, false to always find a solution assuming the</em>
+<a class="jxr_linenumber" name="L243" href="#L243">243</a> <em class="jxr_javadoccomment">     *                                   general case.</em>
+<a class="jxr_linenumber" name="L244" href="#L244">244</a> <em class="jxr_javadoccomment">     * @throws LockedException if estimator is locked.</em>
+<a class="jxr_linenumber" name="L245" href="#L245">245</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L246" href="#L246">246</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">void</strong> setPlanarConfigurationAllowed(<strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">boolean</strong> planarConfigurationAllowed) <strong class="jxr_keyword">throws</strong> <a name="LockedException" href="../../../../com/irurueta/geometry/estimators/LockedException.html#LockedException">LockedException</a> {
+<a class="jxr_linenumber" name="L247" href="#L247">247</a>         <strong class="jxr_keyword">if</strong> (isLocked()) {
+<a class="jxr_linenumber" name="L248" href="#L248">248</a>             <strong class="jxr_keyword">throw</strong> <strong class="jxr_keyword">new</strong> <a name="LockedException" href="../../../../com/irurueta/geometry/estimators/LockedException.html#LockedException">LockedException</a>();
+<a class="jxr_linenumber" name="L249" href="#L249">249</a>         }
+<a class="jxr_linenumber" name="L250" href="#L250">250</a>         <strong class="jxr_keyword">this</strong>.planarConfigurationAllowed = planarConfigurationAllowed;
+<a class="jxr_linenumber" name="L251" href="#L251">251</a>     }
+<a class="jxr_linenumber" name="L252" href="#L252">252</a> 
+<a class="jxr_linenumber" name="L253" href="#L253">253</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L254" href="#L254">254</a> <em class="jxr_javadoccomment">     * Indicates whether the case where a dimension 2 null-space is allowed.</em>
+<a class="jxr_linenumber" name="L255" href="#L255">255</a> <em class="jxr_javadoccomment">     * When allowed, additional constraints are taken into account to ensure</em>
+<a class="jxr_linenumber" name="L256" href="#L256">256</a> <em class="jxr_javadoccomment">     * equality of scales so that less point correspondences are required.</em>
+<a class="jxr_linenumber" name="L257" href="#L257">257</a> <em class="jxr_javadoccomment">     * Enabling this parameter is usually ok.</em>
+<a class="jxr_linenumber" name="L258" href="#L258">258</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L259" href="#L259">259</a> <em class="jxr_javadoccomment">     * @return true to allow 2-dimensional null-space, false otherwise.</em>
+<a class="jxr_linenumber" name="L260" href="#L260">260</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L261" href="#L261">261</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">boolean</strong> isNullspaceDimension2Allowed() {
+<a class="jxr_linenumber" name="L262" href="#L262">262</a>         <strong class="jxr_keyword">return</strong> nullspaceDimension2Allowed;
+<a class="jxr_linenumber" name="L263" href="#L263">263</a>     }
+<a class="jxr_linenumber" name="L264" href="#L264">264</a> 
+<a class="jxr_linenumber" name="L265" href="#L265">265</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L266" href="#L266">266</a> <em class="jxr_javadoccomment">     * Specifies whether the case where a dimension 2 null-space is allowed.</em>
+<a class="jxr_linenumber" name="L267" href="#L267">267</a> <em class="jxr_javadoccomment">     * When allowed, additional constraints are taken into account to ensure</em>
+<a class="jxr_linenumber" name="L268" href="#L268">268</a> <em class="jxr_javadoccomment">     * equality of scales so that less point correspondences are required.</em>
+<a class="jxr_linenumber" name="L269" href="#L269">269</a> <em class="jxr_javadoccomment">     * Enabling this parameter is usually ok.</em>
+<a class="jxr_linenumber" name="L270" href="#L270">270</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L271" href="#L271">271</a> <em class="jxr_javadoccomment">     * @param nullspaceDimension2Allowed true to allow 2-dimensional null-space,</em>
+<a class="jxr_linenumber" name="L272" href="#L272">272</a> <em class="jxr_javadoccomment">     *                                   false otherwise.</em>
+<a class="jxr_linenumber" name="L273" href="#L273">273</a> <em class="jxr_javadoccomment">     * @throws LockedException if estimator is locked.</em>
+<a class="jxr_linenumber" name="L274" href="#L274">274</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L275" href="#L275">275</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">void</strong> setNullspaceDimension2Allowed(<strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">boolean</strong> nullspaceDimension2Allowed) <strong class="jxr_keyword">throws</strong> <a name="LockedException" href="../../../../com/irurueta/geometry/estimators/LockedException.html#LockedException">LockedException</a> {
+<a class="jxr_linenumber" name="L276" href="#L276">276</a>         <strong class="jxr_keyword">if</strong> (isLocked()) {
+<a class="jxr_linenumber" name="L277" href="#L277">277</a>             <strong class="jxr_keyword">throw</strong> <strong class="jxr_keyword">new</strong> <a name="LockedException" href="../../../../com/irurueta/geometry/estimators/LockedException.html#LockedException">LockedException</a>();
+<a class="jxr_linenumber" name="L278" href="#L278">278</a>         }
+<a class="jxr_linenumber" name="L279" href="#L279">279</a>         <strong class="jxr_keyword">this</strong>.nullspaceDimension2Allowed = nullspaceDimension2Allowed;
+<a class="jxr_linenumber" name="L280" href="#L280">280</a>     }
+<a class="jxr_linenumber" name="L281" href="#L281">281</a> 
+<a class="jxr_linenumber" name="L282" href="#L282">282</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L283" href="#L283">283</a> <em class="jxr_javadoccomment">     * Gets threshold to determine whether 3D matched points are in a planar</em>
+<a class="jxr_linenumber" name="L284" href="#L284">284</a> <em class="jxr_javadoccomment">     * configuration.</em>
+<a class="jxr_linenumber" name="L285" href="#L285">285</a> <em class="jxr_javadoccomment">     * Points are considered to be laying in a plane when the smallest singular</em>
+<a class="jxr_linenumber" name="L286" href="#L286">286</a> <em class="jxr_javadoccomment">     * value of their covariance matrix has a value much smaller than the</em>
+<a class="jxr_linenumber" name="L287" href="#L287">287</a> <em class="jxr_javadoccomment">     * largest one as many times as this value.</em>
+<a class="jxr_linenumber" name="L288" href="#L288">288</a> <em class="jxr_javadoccomment">     * The SVD used to compute those singular values is configured with a</em>
+<a class="jxr_linenumber" name="L289" href="#L289">289</a> <em class="jxr_javadoccomment">     * tolerance of a few units of machine epsilon, so its numerical noise</em>
+<a class="jxr_linenumber" name="L290" href="#L290">290</a> <em class="jxr_javadoccomment">     * floor is several orders of magnitude below the default threshold.</em>
+<a class="jxr_linenumber" name="L291" href="#L291">291</a> <em class="jxr_javadoccomment">     * Points are also considered planar when the smallest singular value is</em>
+<a class="jxr_linenumber" name="L292" href="#L292">292</a> <em class="jxr_javadoccomment">     * within that noise floor (plus the rounding noise of the coordinates),</em>
+<a class="jxr_linenumber" name="L293" href="#L293">293</a> <em class="jxr_javadoccomment">     * so exactly planar points are always detected as planar, and larger</em>
+<a class="jxr_linenumber" name="L294" href="#L294">294</a> <em class="jxr_javadoccomment">     * thresholds make planar detection stricter, down to that noise floor</em>
+<a class="jxr_linenumber" name="L295" href="#L295">295</a> <em class="jxr_javadoccomment">     * (about {@code 1e-14} relative to the largest singular value for the</em>
+<a class="jxr_linenumber" name="L296" href="#L296">296</a> <em class="jxr_javadoccomment">     * default tolerance). The rounding noise of the coordinates grows with</em>
+<a class="jxr_linenumber" name="L297" href="#L297">297</a> <em class="jxr_javadoccomment">     * {@code (Math.ulp(1.0) * scale)^2}, where {@code scale} is the largest</em>
+<a class="jxr_linenumber" name="L298" href="#L298">298</a> <em class="jxr_javadoccomment">     * absolute coordinate, so for points far from the origin compared with</em>
+<a class="jxr_linenumber" name="L299" href="#L299">299</a> <em class="jxr_javadoccomment">     * their spread the floor is higher (e.g. about {@code 1.6e-13} relative</em>
+<a class="jxr_linenumber" name="L300" href="#L300">300</a> <em class="jxr_javadoccomment">     * to the largest singular value for points 1e6 away from the origin with a</em>
+<a class="jxr_linenumber" name="L301" href="#L301">301</a> <em class="jxr_javadoccomment">     * spread of 0.01), and thresholds beyond its inverse have no further</em>
+<a class="jxr_linenumber" name="L302" href="#L302">302</a> <em class="jxr_javadoccomment">     * effect. Use {@link #setPlanarConfigurationAllowed(boolean)}</em>
+<a class="jxr_linenumber" name="L303" href="#L303">303</a> <em class="jxr_javadoccomment">     * to always use the general configuration instead.</em>
+<a class="jxr_linenumber" name="L304" href="#L304">304</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L305" href="#L305">305</a> <em class="jxr_javadoccomment">     * @return threshold to determine whether 3D matched points are in a planar</em>
+<a class="jxr_linenumber" name="L306" href="#L306">306</a> <em class="jxr_javadoccomment">     * configuration.</em>
+<a class="jxr_linenumber" name="L307" href="#L307">307</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L308" href="#L308">308</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">double</strong> getPlanarThreshold() {
+<a class="jxr_linenumber" name="L309" href="#L309">309</a>         <strong class="jxr_keyword">return</strong> planarThreshold;
+<a class="jxr_linenumber" name="L310" href="#L310">310</a>     }
+<a class="jxr_linenumber" name="L311" href="#L311">311</a> 
+<a class="jxr_linenumber" name="L312" href="#L312">312</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L313" href="#L313">313</a> <em class="jxr_javadoccomment">     * Sets threshold to determine whether 3D matched points are in a planar</em>
+<a class="jxr_linenumber" name="L314" href="#L314">314</a> <em class="jxr_javadoccomment">     * configuration.</em>
+<a class="jxr_linenumber" name="L315" href="#L315">315</a> <em class="jxr_javadoccomment">     * Points are considered to be laying in a plane when the smallest singular</em>
+<a class="jxr_linenumber" name="L316" href="#L316">316</a> <em class="jxr_javadoccomment">     * value of their covariance matrix has a value much smaller than the</em>
+<a class="jxr_linenumber" name="L317" href="#L317">317</a> <em class="jxr_javadoccomment">     * largest one as many times as this value.</em>
+<a class="jxr_linenumber" name="L318" href="#L318">318</a> <em class="jxr_javadoccomment">     * The SVD used to compute those singular values is configured with a</em>
+<a class="jxr_linenumber" name="L319" href="#L319">319</a> <em class="jxr_javadoccomment">     * tolerance of a few units of machine epsilon, so its numerical noise</em>
+<a class="jxr_linenumber" name="L320" href="#L320">320</a> <em class="jxr_javadoccomment">     * floor is several orders of magnitude below the default threshold.</em>
+<a class="jxr_linenumber" name="L321" href="#L321">321</a> <em class="jxr_javadoccomment">     * Points are also considered planar when the smallest singular value is</em>
+<a class="jxr_linenumber" name="L322" href="#L322">322</a> <em class="jxr_javadoccomment">     * within that noise floor (plus the rounding noise of the coordinates),</em>
+<a class="jxr_linenumber" name="L323" href="#L323">323</a> <em class="jxr_javadoccomment">     * so exactly planar points are always detected as planar, and larger</em>
+<a class="jxr_linenumber" name="L324" href="#L324">324</a> <em class="jxr_javadoccomment">     * thresholds make planar detection stricter, down to that noise floor</em>
+<a class="jxr_linenumber" name="L325" href="#L325">325</a> <em class="jxr_javadoccomment">     * (about {@code 1e-14} relative to the largest singular value for the</em>
+<a class="jxr_linenumber" name="L326" href="#L326">326</a> <em class="jxr_javadoccomment">     * default tolerance). The rounding noise of the coordinates grows with</em>
+<a class="jxr_linenumber" name="L327" href="#L327">327</a> <em class="jxr_javadoccomment">     * {@code (Math.ulp(1.0) * scale)^2}, where {@code scale} is the largest</em>
+<a class="jxr_linenumber" name="L328" href="#L328">328</a> <em class="jxr_javadoccomment">     * absolute coordinate, so for points far from the origin compared with</em>
+<a class="jxr_linenumber" name="L329" href="#L329">329</a> <em class="jxr_javadoccomment">     * their spread the floor is higher (e.g. about {@code 1.6e-13} relative</em>
+<a class="jxr_linenumber" name="L330" href="#L330">330</a> <em class="jxr_javadoccomment">     * to the largest singular value for points 1e6 away from the origin with a</em>
+<a class="jxr_linenumber" name="L331" href="#L331">331</a> <em class="jxr_javadoccomment">     * spread of 0.01), and thresholds beyond its inverse have no further</em>
+<a class="jxr_linenumber" name="L332" href="#L332">332</a> <em class="jxr_javadoccomment">     * effect. Use {@link #setPlanarConfigurationAllowed(boolean)}</em>
+<a class="jxr_linenumber" name="L333" href="#L333">333</a> <em class="jxr_javadoccomment">     * to always use the general configuration instead.</em>
+<a class="jxr_linenumber" name="L334" href="#L334">334</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L335" href="#L335">335</a> <em class="jxr_javadoccomment">     * @param planarThreshold threshold to determine whether 3D matched points</em>
+<a class="jxr_linenumber" name="L336" href="#L336">336</a> <em class="jxr_javadoccomment">     *                        are in a planar configuration.</em>
+<a class="jxr_linenumber" name="L337" href="#L337">337</a> <em class="jxr_javadoccomment">     * @throws IllegalArgumentException if provided threshold is negative.</em>
+<a class="jxr_linenumber" name="L338" href="#L338">338</a> <em class="jxr_javadoccomment">     * @throws LockedException          if estimator is locked.</em>
+<a class="jxr_linenumber" name="L339" href="#L339">339</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L340" href="#L340">340</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">void</strong> setPlanarThreshold(<strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">double</strong> planarThreshold) <strong class="jxr_keyword">throws</strong> <a name="LockedException" href="../../../../com/irurueta/geometry/estimators/LockedException.html#LockedException">LockedException</a> {
+<a class="jxr_linenumber" name="L341" href="#L341">341</a>         <strong class="jxr_keyword">if</strong> (isLocked()) {
+<a class="jxr_linenumber" name="L342" href="#L342">342</a>             <strong class="jxr_keyword">throw</strong> <strong class="jxr_keyword">new</strong> <a name="LockedException" href="../../../../com/irurueta/geometry/estimators/LockedException.html#LockedException">LockedException</a>();
+<a class="jxr_linenumber" name="L343" href="#L343">343</a>         }
+<a class="jxr_linenumber" name="L344" href="#L344">344</a>         <strong class="jxr_keyword">if</strong> (planarThreshold &lt; 0.0) {
+<a class="jxr_linenumber" name="L345" href="#L345">345</a>             <strong class="jxr_keyword">throw</strong> <strong class="jxr_keyword">new</strong> IllegalArgumentException();
+<a class="jxr_linenumber" name="L346" href="#L346">346</a>         }
+<a class="jxr_linenumber" name="L347" href="#L347">347</a>         <strong class="jxr_keyword">this</strong>.planarThreshold = planarThreshold;
+<a class="jxr_linenumber" name="L348" href="#L348">348</a>     }
+<a class="jxr_linenumber" name="L349" href="#L349">349</a> 
+<a class="jxr_linenumber" name="L350" href="#L350">350</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L351" href="#L351">351</a> <em class="jxr_javadoccomment">     * Indicates if provided point correspondences are normalized to increase</em>
+<a class="jxr_linenumber" name="L352" href="#L352">352</a> <em class="jxr_javadoccomment">     * the accuracy of the estimation.</em>
+<a class="jxr_linenumber" name="L353" href="#L353">353</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L354" href="#L354">354</a> <em class="jxr_javadoccomment">     * @return true if input point correspondences will be normalized, false</em>
+<a class="jxr_linenumber" name="L355" href="#L355">355</a> <em class="jxr_javadoccomment">     * otherwise.</em>
+<a class="jxr_linenumber" name="L356" href="#L356">356</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L357" href="#L357">357</a>     @Override
+<a class="jxr_linenumber" name="L358" href="#L358">358</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">boolean</strong> arePointCorrespondencesNormalized() {
+<a class="jxr_linenumber" name="L359" href="#L359">359</a>         <strong class="jxr_keyword">return</strong> false;
+<a class="jxr_linenumber" name="L360" href="#L360">360</a>     }
+<a class="jxr_linenumber" name="L361" href="#L361">361</a> 
+<a class="jxr_linenumber" name="L362" href="#L362">362</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L363" href="#L363">363</a> <em class="jxr_javadoccomment">     * Specifies whether provided point correspondences are normalized to</em>
+<a class="jxr_linenumber" name="L364" href="#L364">364</a> <em class="jxr_javadoccomment">     * increase the accuracy of the estimation.</em>
+<a class="jxr_linenumber" name="L365" href="#L365">365</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L366" href="#L366">366</a> <em class="jxr_javadoccomment">     * @param normalize true if input point correspondences will be normalized,</em>
+<a class="jxr_linenumber" name="L367" href="#L367">367</a> <em class="jxr_javadoccomment">     *                  false otherwise.</em>
+<a class="jxr_linenumber" name="L368" href="#L368">368</a> <em class="jxr_javadoccomment">     * @throws LockedException if estimator is locked.</em>
+<a class="jxr_linenumber" name="L369" href="#L369">369</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L370" href="#L370">370</a>     @Override
+<a class="jxr_linenumber" name="L371" href="#L371">371</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">void</strong> setPointCorrespondencesNormalized(<strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">boolean</strong> normalize) <strong class="jxr_keyword">throws</strong> <a name="LockedException" href="../../../../com/irurueta/geometry/estimators/LockedException.html#LockedException">LockedException</a> {
+<a class="jxr_linenumber" name="L372" href="#L372">372</a>         <strong class="jxr_keyword">if</strong> (isLocked()) {
+<a class="jxr_linenumber" name="L373" href="#L373">373</a>             <strong class="jxr_keyword">throw</strong> <strong class="jxr_keyword">new</strong> <a name="LockedException" href="../../../../com/irurueta/geometry/estimators/LockedException.html#LockedException">LockedException</a>();
+<a class="jxr_linenumber" name="L374" href="#L374">374</a>         }
+<a class="jxr_linenumber" name="L375" href="#L375">375</a>     }
+<a class="jxr_linenumber" name="L376" href="#L376">376</a> 
+<a class="jxr_linenumber" name="L377" href="#L377">377</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L378" href="#L378">378</a> <em class="jxr_javadoccomment">     * Indicates whether provided correspondences were found to be laying in a</em>
+<a class="jxr_linenumber" name="L379" href="#L379">379</a> <em class="jxr_javadoccomment">     * planar configuration during the estimation.</em>
+<a class="jxr_linenumber" name="L380" href="#L380">380</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L381" href="#L381">381</a> <em class="jxr_javadoccomment">     * @return true if point correspondences are in a planar configuration,</em>
+<a class="jxr_linenumber" name="L382" href="#L382">382</a> <em class="jxr_javadoccomment">     * false otherwise.</em>
+<a class="jxr_linenumber" name="L383" href="#L383">383</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L384" href="#L384">384</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">boolean</strong> isPlanar() {
+<a class="jxr_linenumber" name="L385" href="#L385">385</a>         <strong class="jxr_keyword">return</strong> isPlanar;
+<a class="jxr_linenumber" name="L386" href="#L386">386</a>     }
+<a class="jxr_linenumber" name="L387" href="#L387">387</a> 
+<a class="jxr_linenumber" name="L388" href="#L388">388</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L389" href="#L389">389</a> <em class="jxr_javadoccomment">     * Internal method that actually computes the normalized pinhole camera</em>
+<a class="jxr_linenumber" name="L390" href="#L390">390</a> <em class="jxr_javadoccomment">     * internal matrix.</em>
+<a class="jxr_linenumber" name="L391" href="#L391">391</a> <em class="jxr_javadoccomment">     * This implementation makes no action.</em>
+<a class="jxr_linenumber" name="L392" href="#L392">392</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L393" href="#L393">393</a> <em class="jxr_javadoccomment">     * @param points3D list of 3D points. Points might or might not be</em>
+<a class="jxr_linenumber" name="L394" href="#L394">394</a> <em class="jxr_javadoccomment">     *                 normalized.</em>
+<a class="jxr_linenumber" name="L395" href="#L395">395</a> <em class="jxr_javadoccomment">     * @param points2D list of 2D points. Points might or might not be</em>
+<a class="jxr_linenumber" name="L396" href="#L396">396</a> <em class="jxr_javadoccomment">     *                 normalized.</em>
+<a class="jxr_linenumber" name="L397" href="#L397">397</a> <em class="jxr_javadoccomment">     * @return matrix of estimated pinhole camera.</em>
+<a class="jxr_linenumber" name="L398" href="#L398">398</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L399" href="#L399">399</a>     @Override
+<a class="jxr_linenumber" name="L400" href="#L400">400</a>     <strong class="jxr_keyword">protected</strong> Matrix internalEstimate(<strong class="jxr_keyword">final</strong> List&lt;Point3D&gt; points3D, <strong class="jxr_keyword">final</strong> List&lt;Point2D&gt; points2D) {
+<a class="jxr_linenumber" name="L401" href="#L401">401</a>         <strong class="jxr_keyword">return</strong> <strong class="jxr_keyword">null</strong>;
+<a class="jxr_linenumber" name="L402" href="#L402">402</a>     }
+<a class="jxr_linenumber" name="L403" href="#L403">403</a> 
+<a class="jxr_linenumber" name="L404" href="#L404">404</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L405" href="#L405">405</a> <em class="jxr_javadoccomment">     * Internal method to set list of corresponding points (it does not check</em>
+<a class="jxr_linenumber" name="L406" href="#L406">406</a> <em class="jxr_javadoccomment">     * if estimator is locked).</em>
+<a class="jxr_linenumber" name="L407" href="#L407">407</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L408" href="#L408">408</a> <em class="jxr_javadoccomment">     * @param points3D list of corresponding 3D points.</em>
+<a class="jxr_linenumber" name="L409" href="#L409">409</a> <em class="jxr_javadoccomment">     * @param points2D list of corresponding 2D points.</em>
+<a class="jxr_linenumber" name="L410" href="#L410">410</a> <em class="jxr_javadoccomment">     * @throws IllegalArgumentException if any of the lists are null</em>
+<a class="jxr_linenumber" name="L411" href="#L411">411</a> <em class="jxr_javadoccomment">     * @throws WrongListSizesException  if provided lists of points don't have</em>
+<a class="jxr_linenumber" name="L412" href="#L412">412</a> <em class="jxr_javadoccomment">     *                                  the same size and enough points.</em>
+<a class="jxr_linenumber" name="L413" href="#L413">413</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L414" href="#L414">414</a>     <strong class="jxr_keyword">void</strong> internalSetListsPnP(<strong class="jxr_keyword">final</strong> List&lt;Point3D&gt; points3D, <strong class="jxr_keyword">final</strong> List&lt;Point2D&gt; points2D)
+<a class="jxr_linenumber" name="L415" href="#L415">415</a>             <strong class="jxr_keyword">throws</strong> <a name="WrongListSizesException" href="../../../../com/irurueta/geometry/estimators/WrongListSizesException.html#WrongListSizesException">WrongListSizesException</a> {
+<a class="jxr_linenumber" name="L416" href="#L416">416</a> 
+<a class="jxr_linenumber" name="L417" href="#L417">417</a>         <strong class="jxr_keyword">if</strong> (points3D == <strong class="jxr_keyword">null</strong> || points2D == <strong class="jxr_keyword">null</strong>) {
+<a class="jxr_linenumber" name="L418" href="#L418">418</a>             <strong class="jxr_keyword">throw</strong> <strong class="jxr_keyword">new</strong> IllegalArgumentException();
+<a class="jxr_linenumber" name="L419" href="#L419">419</a>         }
+<a class="jxr_linenumber" name="L420" href="#L420">420</a> 
+<a class="jxr_linenumber" name="L421" href="#L421">421</a>         <strong class="jxr_keyword">if</strong> (!areValidLists(points3D, points2D)) {
+<a class="jxr_linenumber" name="L422" href="#L422">422</a>             <strong class="jxr_keyword">throw</strong> <strong class="jxr_keyword">new</strong> <a name="WrongListSizesException" href="../../../../com/irurueta/geometry/estimators/WrongListSizesException.html#WrongListSizesException">WrongListSizesException</a>();
+<a class="jxr_linenumber" name="L423" href="#L423">423</a>         }
+<a class="jxr_linenumber" name="L424" href="#L424">424</a> 
+<a class="jxr_linenumber" name="L425" href="#L425">425</a>         <strong class="jxr_keyword">this</strong>.points3D = points3D;
+<a class="jxr_linenumber" name="L426" href="#L426">426</a>         <strong class="jxr_keyword">this</strong>.points2D = points2D;
+<a class="jxr_linenumber" name="L427" href="#L427">427</a>     }
+<a class="jxr_linenumber" name="L428" href="#L428">428</a> 
+<a class="jxr_linenumber" name="L429" href="#L429">429</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L430" href="#L430">430</a> <em class="jxr_javadoccomment">     * Picks best solution (the one having the smallest re-projection error).</em>
+<a class="jxr_linenumber" name="L431" href="#L431">431</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L432" href="#L432">432</a> <em class="jxr_javadoccomment">     * @return best solution.</em>
+<a class="jxr_linenumber" name="L433" href="#L433">433</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L434" href="#L434">434</a>     Solution pickBestSolution() {
+<a class="jxr_linenumber" name="L435" href="#L435">435</a>         <strong class="jxr_keyword">return</strong> pickSmallestReprojectionError();
+<a class="jxr_linenumber" name="L436" href="#L436">436</a>     }
+<a class="jxr_linenumber" name="L437" href="#L437">437</a> 
+<a class="jxr_linenumber" name="L438" href="#L438">438</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L439" href="#L439">439</a> <em class="jxr_javadoccomment">     * Picks best solution for planar configurations when intrinsic parameters</em>
+<a class="jxr_linenumber" name="L440" href="#L440">440</a> <em class="jxr_javadoccomment">     * are known: the one having the smallest re-projection error among those</em>
+<a class="jxr_linenumber" name="L441" href="#L441">441</a> <em class="jxr_javadoccomment">     * having most of the 3D points in front of the camera.</em>
+<a class="jxr_linenumber" name="L442" href="#L442">442</a> <em class="jxr_javadoccomment">     * &lt;p&gt;</em>
+<a class="jxr_linenumber" name="L443" href="#L443">443</a> <em class="jxr_javadoccomment">     * For planar configurations, a camera {@code Pm} that sees the plane from</em>
+<a class="jxr_linenumber" name="L444" href="#L444">444</a> <em class="jxr_javadoccomment">     * behind (all points behind the camera) produces exactly the same</em>
+<a class="jxr_linenumber" name="L445" href="#L445">445</a> <em class="jxr_javadoccomment">     * projections as the camera {@code Pt = -Pm * S} located at its reflection</em>
+<a class="jxr_linenumber" name="L446" href="#L446">446</a> <em class="jxr_javadoccomment">     * across the plane, where {@code S} is the 4x4 reflection across the</em>
+<a class="jxr_linenumber" name="L447" href="#L447">447</a> <em class="jxr_javadoccomment">     * plane. Solutions are obtained up to sign, so the computed solutions may</em>
+<a class="jxr_linenumber" name="L448" href="#L448">448</a> <em class="jxr_javadoccomment">     * contain only the mirrored camera. Hence, the reflected counterpart of</em>
+<a class="jxr_linenumber" name="L449" href="#L449">449</a> <em class="jxr_javadoccomment">     * each solution having most points behind the camera is also considered.</em>
+<a class="jxr_linenumber" name="L450" href="#L450">450</a> <em class="jxr_javadoccomment">     * Re-projection error alone cannot tell both cameras apart (homogeneous</em>
+<a class="jxr_linenumber" name="L451" href="#L451">451</a> <em class="jxr_javadoccomment">     * projection does not distinguish them), so cheirality (points in front of</em>
+<a class="jxr_linenumber" name="L452" href="#L452">452</a> <em class="jxr_javadoccomment">     * the camera) breaks the tie. If no solution has most of its points in</em>
+<a class="jxr_linenumber" name="L453" href="#L453">453</a> <em class="jxr_javadoccomment">     * front of the camera, the one with the smallest re-projection error is</em>
+<a class="jxr_linenumber" name="L454" href="#L454">454</a> <em class="jxr_javadoccomment">     * returned.</em>
+<a class="jxr_linenumber" name="L455" href="#L455">455</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L456" href="#L456">456</a> <em class="jxr_javadoccomment">     * @return best solution.</em>
+<a class="jxr_linenumber" name="L457" href="#L457">457</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L458" href="#L458">458</a>     Solution pickBestPlanarSolution() {
+<a class="jxr_linenumber" name="L459" href="#L459">459</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> reflection = planeReflection();
+<a class="jxr_linenumber" name="L460" href="#L460">460</a> 
+<a class="jxr_linenumber" name="L461" href="#L461">461</a>         Solution bestSolution = <strong class="jxr_keyword">null</strong>;
+<a class="jxr_linenumber" name="L462" href="#L462">462</a>         <strong class="jxr_keyword">var</strong> bestInFront = false;
+<a class="jxr_linenumber" name="L463" href="#L463">463</a>         <strong class="jxr_keyword">var</strong> bestError = Double.MAX_VALUE;
+<a class="jxr_linenumber" name="L464" href="#L464">464</a>         <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> s : solutions) {
+<a class="jxr_linenumber" name="L465" href="#L465">465</a>             <strong class="jxr_keyword">var</strong> candidate = s;
+<a class="jxr_linenumber" name="L466" href="#L466">466</a>             <strong class="jxr_keyword">var</strong> inFront = areMostPointsInFront(s.camera);
+<a class="jxr_linenumber" name="L467" href="#L467">467</a>             <strong class="jxr_keyword">if</strong> (!inFront &amp;&amp; reflection != <strong class="jxr_keyword">null</strong>) {
+<a class="jxr_linenumber" name="L468" href="#L468">468</a>                 <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> reflected = reflectedSolution(s, reflection);
+<a class="jxr_linenumber" name="L469" href="#L469">469</a>                 <strong class="jxr_keyword">if</strong> (reflected != <strong class="jxr_keyword">null</strong> &amp;&amp; areMostPointsInFront(reflected.camera)) {
+<a class="jxr_linenumber" name="L470" href="#L470">470</a>                     candidate = reflected;
+<a class="jxr_linenumber" name="L471" href="#L471">471</a>                     inFront = <strong class="jxr_keyword">true</strong>;
+<a class="jxr_linenumber" name="L472" href="#L472">472</a>                 }
+<a class="jxr_linenumber" name="L473" href="#L473">473</a>             }
+<a class="jxr_linenumber" name="L474" href="#L474">474</a>             <strong class="jxr_keyword">if</strong> (bestSolution == <strong class="jxr_keyword">null</strong> || (inFront &amp;&amp; !bestInFront)
+<a class="jxr_linenumber" name="L475" href="#L475">475</a>                     || (inFront == bestInFront &amp;&amp; candidate.reprojectionError &lt; bestError)) {
+<a class="jxr_linenumber" name="L476" href="#L476">476</a>                 bestError = candidate.reprojectionError;
+<a class="jxr_linenumber" name="L477" href="#L477">477</a>                 bestInFront = inFront;
+<a class="jxr_linenumber" name="L478" href="#L478">478</a>                 bestSolution = candidate;
+<a class="jxr_linenumber" name="L479" href="#L479">479</a>             }
+<a class="jxr_linenumber" name="L480" href="#L480">480</a>         }
+<a class="jxr_linenumber" name="L481" href="#L481">481</a> 
+<a class="jxr_linenumber" name="L482" href="#L482">482</a>         <strong class="jxr_keyword">return</strong> bestSolution;
+<a class="jxr_linenumber" name="L483" href="#L483">483</a>     }
+<a class="jxr_linenumber" name="L484" href="#L484">484</a> 
+<a class="jxr_linenumber" name="L485" href="#L485">485</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L486" href="#L486">486</a> <em class="jxr_javadoccomment">     * Estimates world to camera transformation using estimated control points</em>
+<a class="jxr_linenumber" name="L487" href="#L487">487</a> <em class="jxr_javadoccomment">     * in world and camera coordinates as a metric transformation.</em>
+<a class="jxr_linenumber" name="L488" href="#L488">488</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L489" href="#L489">489</a> <em class="jxr_javadoccomment">     * @param controlCameraPoints control points in camera coordinates.</em>
+<a class="jxr_linenumber" name="L490" href="#L490">490</a> <em class="jxr_javadoccomment">     * @return metric transformation relating control points from world to</em>
+<a class="jxr_linenumber" name="L491" href="#L491">491</a> <em class="jxr_javadoccomment">     * camera coordinates.</em>
+<a class="jxr_linenumber" name="L492" href="#L492">492</a> <em class="jxr_javadoccomment">     * @throws LockedException           never happens.</em>
+<a class="jxr_linenumber" name="L493" href="#L493">493</a> <em class="jxr_javadoccomment">     * @throws NotReadyException         never happens.</em>
+<a class="jxr_linenumber" name="L494" href="#L494">494</a> <em class="jxr_javadoccomment">     * @throws CoincidentPointsException if a point degeneracy has occurred.</em>
+<a class="jxr_linenumber" name="L495" href="#L495">495</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L496" href="#L496">496</a>     <a name="MetricTransformation3D" href="../../../../com/irurueta/geometry/MetricTransformation3D.html#MetricTransformation3D">MetricTransformation3D</a> worldToCameraTransformationMetric(<strong class="jxr_keyword">final</strong> List&lt;Point3D&gt; controlCameraPoints)
+<a class="jxr_linenumber" name="L497" href="#L497">497</a>             <strong class="jxr_keyword">throws</strong> LockedException, NotReadyException, <a name="CoincidentPointsException" href="../../../../com/irurueta/geometry/CoincidentPointsException.html#CoincidentPointsException">CoincidentPointsException</a> {
+<a class="jxr_linenumber" name="L498" href="#L498">498</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> estimator = <strong class="jxr_keyword">new</strong> <a name="MetricTransformation3DEstimator" href="../../../../com/irurueta/geometry/estimators/MetricTransformation3DEstimator.html#MetricTransformation3DEstimator">MetricTransformation3DEstimator</a>(controlWorldPoints, controlCameraPoints, isPlanar);
+<a class="jxr_linenumber" name="L499" href="#L499">499</a>         <strong class="jxr_keyword">return</strong> estimator.estimate();
+<a class="jxr_linenumber" name="L500" href="#L500">500</a>     }
+<a class="jxr_linenumber" name="L501" href="#L501">501</a> 
+<a class="jxr_linenumber" name="L502" href="#L502">502</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L503" href="#L503">503</a> <em class="jxr_javadoccomment">     * Number of equations required to solve constraints for case 1 to 4.</em>
+<a class="jxr_linenumber" name="L504" href="#L504">504</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L505" href="#L505">505</a> <em class="jxr_javadoccomment">     * @param numControl number of control points.</em>
+<a class="jxr_linenumber" name="L506" href="#L506">506</a> <em class="jxr_javadoccomment">     * @return number of constraint equations.</em>
+<a class="jxr_linenumber" name="L507" href="#L507">507</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L508" href="#L508">508</a>     <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">int</strong> numEquations(<strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">int</strong> numControl) {
+<a class="jxr_linenumber" name="L509" href="#L509">509</a>         <strong class="jxr_keyword">var</strong> numEquations = 0;
+<a class="jxr_linenumber" name="L510" href="#L510">510</a>         <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">var</strong> i = 1; i &lt; numControl; i++) {
+<a class="jxr_linenumber" name="L511" href="#L511">511</a>             numEquations += i;
+<a class="jxr_linenumber" name="L512" href="#L512">512</a>         }
+<a class="jxr_linenumber" name="L513" href="#L513">513</a>         <strong class="jxr_keyword">return</strong> numEquations;
+<a class="jxr_linenumber" name="L514" href="#L514">514</a>     }
+<a class="jxr_linenumber" name="L515" href="#L515">515</a> 
+<a class="jxr_linenumber" name="L516" href="#L516">516</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L517" href="#L517">517</a> <em class="jxr_javadoccomment">     * Right term of linearized system of equations to solve betas.</em>
+<a class="jxr_linenumber" name="L518" href="#L518">518</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L519" href="#L519">519</a> <em class="jxr_javadoccomment">     * @param controlWorldPoints control points in world coordinates.</em>
+<a class="jxr_linenumber" name="L520" href="#L520">520</a> <em class="jxr_javadoccomment">     * @return right term.</em>
+<a class="jxr_linenumber" name="L521" href="#L521">521</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L522" href="#L522">522</a>     <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">double</strong>[] rhos(<strong class="jxr_keyword">final</strong> List&lt;Point3D&gt; controlWorldPoints) {
+<a class="jxr_linenumber" name="L523" href="#L523">523</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> numControl = controlWorldPoints.size();
+<a class="jxr_linenumber" name="L524" href="#L524">524</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> numEquations = numEquations(numControl);
+<a class="jxr_linenumber" name="L525" href="#L525">525</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> rhos = <strong class="jxr_keyword">new</strong> <strong class="jxr_keyword">double</strong>[numEquations];
+<a class="jxr_linenumber" name="L526" href="#L526">526</a> 
+<a class="jxr_linenumber" name="L527" href="#L527">527</a>         <em class="jxr_comment">// squared distance from control world i to control world j</em>
+<a class="jxr_linenumber" name="L528" href="#L528">528</a>         <strong class="jxr_keyword">double</strong> dcijSqr;
+<a class="jxr_linenumber" name="L529" href="#L529">529</a>         <strong class="jxr_keyword">var</strong> pos = 0;
+<a class="jxr_linenumber" name="L530" href="#L530">530</a>         <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">var</strong> i = 0; i &lt; numControl; i++) {
+<a class="jxr_linenumber" name="L531" href="#L531">531</a>             <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> ci = controlWorldPoints.get(i);
+<a class="jxr_linenumber" name="L532" href="#L532">532</a> 
+<a class="jxr_linenumber" name="L533" href="#L533">533</a>             <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">var</strong> j = i + 1; j &lt; numControl; j++) {
+<a class="jxr_linenumber" name="L534" href="#L534">534</a>                 <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> cj = controlWorldPoints.get(j);
+<a class="jxr_linenumber" name="L535" href="#L535">535</a> 
+<a class="jxr_linenumber" name="L536" href="#L536">536</a>                 dcijSqr = Math.pow(ci.distanceTo(cj), 2.0);
+<a class="jxr_linenumber" name="L537" href="#L537">537</a>                 rhos[pos] = dcijSqr;
+<a class="jxr_linenumber" name="L538" href="#L538">538</a>                 pos++;
+<a class="jxr_linenumber" name="L539" href="#L539">539</a>             }
+<a class="jxr_linenumber" name="L540" href="#L540">540</a>         }
+<a class="jxr_linenumber" name="L541" href="#L541">541</a> 
+<a class="jxr_linenumber" name="L542" href="#L542">542</a>         <strong class="jxr_keyword">return</strong> rhos;
+<a class="jxr_linenumber" name="L543" href="#L543">543</a>     }
+<a class="jxr_linenumber" name="L544" href="#L544">544</a> 
+<a class="jxr_linenumber" name="L545" href="#L545">545</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L546" href="#L546">546</a> <em class="jxr_javadoccomment">     * Total re-projection error for provided camera.</em>
+<a class="jxr_linenumber" name="L547" href="#L547">547</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L548" href="#L548">548</a> <em class="jxr_javadoccomment">     * @param camera camera to estimate re-projection error.</em>
+<a class="jxr_linenumber" name="L549" href="#L549">549</a> <em class="jxr_javadoccomment">     * @return reprojection error.</em>
+<a class="jxr_linenumber" name="L550" href="#L550">550</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L551" href="#L551">551</a>     <strong class="jxr_keyword">double</strong> reprojectionError(<strong class="jxr_keyword">final</strong> <a name="PinholeCamera" href="../../../../com/irurueta/geometry/PinholeCamera.html#PinholeCamera">PinholeCamera</a> camera) {
+<a class="jxr_linenumber" name="L552" href="#L552">552</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> n = points2D.size();
+<a class="jxr_linenumber" name="L553" href="#L553">553</a> 
+<a class="jxr_linenumber" name="L554" href="#L554">554</a>         <a name="Point3D" href="../../../../com/irurueta/geometry/Point3D.html#Point3D">Point3D</a> point3D;
+<a class="jxr_linenumber" name="L555" href="#L555">555</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> projected = Point2D.create();
+<a class="jxr_linenumber" name="L556" href="#L556">556</a>         <a name="Point2D" href="../../../../com/irurueta/geometry/Point2D.html#Point2D">Point2D</a> point2D;
+<a class="jxr_linenumber" name="L557" href="#L557">557</a>         <strong class="jxr_keyword">var</strong> error = 0.0;
+<a class="jxr_linenumber" name="L558" href="#L558">558</a>         <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">var</strong> i = 0; i &lt; n; i++) {
+<a class="jxr_linenumber" name="L559" href="#L559">559</a>             point3D = points3D.get(i);
+<a class="jxr_linenumber" name="L560" href="#L560">560</a>             point2D = points2D.get(i);
+<a class="jxr_linenumber" name="L561" href="#L561">561</a>             camera.project(point3D, projected);
+<a class="jxr_linenumber" name="L562" href="#L562">562</a>             error += projected.distanceTo(point2D);
+<a class="jxr_linenumber" name="L563" href="#L563">563</a>         }
+<a class="jxr_linenumber" name="L564" href="#L564">564</a>         <strong class="jxr_keyword">return</strong> error;
+<a class="jxr_linenumber" name="L565" href="#L565">565</a>     }
+<a class="jxr_linenumber" name="L566" href="#L566">566</a> 
+<a class="jxr_linenumber" name="L567" href="#L567">567</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L568" href="#L568">568</a> <em class="jxr_javadoccomment">     * Computes list of control points from provided array containing one column</em>
+<a class="jxr_linenumber" name="L569" href="#L569">569</a> <em class="jxr_javadoccomment">     * of the null-space of M or a linear combination of columns of the</em>
+<a class="jxr_linenumber" name="L570" href="#L570">570</a> <em class="jxr_javadoccomment">     * null-space.</em>
+<a class="jxr_linenumber" name="L571" href="#L571">571</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L572" href="#L572">572</a> <em class="jxr_javadoccomment">     * @param v one column of the null-space of M or a linear combination of</em>
+<a class="jxr_linenumber" name="L573" href="#L573">573</a> <em class="jxr_javadoccomment">     *          columns of the null-space.</em>
+<a class="jxr_linenumber" name="L574" href="#L574">574</a> <em class="jxr_javadoccomment">     * @return control points.</em>
+<a class="jxr_linenumber" name="L575" href="#L575">575</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L576" href="#L576">576</a>     List&lt;Point3D&gt; controlPointsFromV(<strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">double</strong>[] v) {
+<a class="jxr_linenumber" name="L577" href="#L577">577</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> numControl = controlWorldPoints.size();
+<a class="jxr_linenumber" name="L578" href="#L578">578</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> points = <strong class="jxr_keyword">new</strong> ArrayList&lt;Point3D&gt;();
+<a class="jxr_linenumber" name="L579" href="#L579">579</a> 
+<a class="jxr_linenumber" name="L580" href="#L580">580</a>         <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">var</strong> j = 0; j &lt; numControl; j++) {
+<a class="jxr_linenumber" name="L581" href="#L581">581</a>             <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> k = j * 3;
+<a class="jxr_linenumber" name="L582" href="#L582">582</a>             <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> p = <strong class="jxr_keyword">new</strong> <a name="InhomogeneousPoint3D" href="../../../../com/irurueta/geometry/InhomogeneousPoint3D.html#InhomogeneousPoint3D">InhomogeneousPoint3D</a>(v[k], v[k + 1], v[k + 2]);
+<a class="jxr_linenumber" name="L583" href="#L583">583</a>             points.add(p);
+<a class="jxr_linenumber" name="L584" href="#L584">584</a>         }
+<a class="jxr_linenumber" name="L585" href="#L585">585</a> 
+<a class="jxr_linenumber" name="L586" href="#L586">586</a>         <strong class="jxr_keyword">return</strong> points;
+<a class="jxr_linenumber" name="L587" href="#L587">587</a>     }
+<a class="jxr_linenumber" name="L588" href="#L588">588</a> 
+<a class="jxr_linenumber" name="L589" href="#L589">589</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L590" href="#L590">590</a> <em class="jxr_javadoccomment">     * Solves null-space of matrix M containing possible solutions of camera</em>
+<a class="jxr_linenumber" name="L591" href="#L591">591</a> <em class="jxr_javadoccomment">     * coordinates of control points.</em>
+<a class="jxr_linenumber" name="L592" href="#L592">592</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L593" href="#L593">593</a> <em class="jxr_javadoccomment">     * @throws AlgebraException if something fails due to numerical</em>
+<a class="jxr_linenumber" name="L594" href="#L594">594</a> <em class="jxr_javadoccomment">     *                          instabilities.</em>
+<a class="jxr_linenumber" name="L595" href="#L595">595</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L596" href="#L596">596</a>     <strong class="jxr_keyword">void</strong> solveNullspace() <strong class="jxr_keyword">throws</strong> AlgebraException {
+<a class="jxr_linenumber" name="L597" href="#L597">597</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> rows = m.getRows();
+<a class="jxr_linenumber" name="L598" href="#L598">598</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> cols = m.getColumns();
+<a class="jxr_linenumber" name="L599" href="#L599">599</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> numControl = cols / Point3D.POINT3D_INHOMOGENEOUS_COORDINATES_LENGTH;
+<a class="jxr_linenumber" name="L600" href="#L600">600</a> 
+<a class="jxr_linenumber" name="L601" href="#L601">601</a>         <em class="jxr_comment">// normalize rows of m to increase numerical accuracy</em>
+<a class="jxr_linenumber" name="L602" href="#L602">602</a>         <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">var</strong> i = 0; i &lt; rows; i++) {
+<a class="jxr_linenumber" name="L603" href="#L603">603</a>             normalizeRow(m, i);
+<a class="jxr_linenumber" name="L604" href="#L604">604</a>         }
+<a class="jxr_linenumber" name="L605" href="#L605">605</a> 
+<a class="jxr_linenumber" name="L606" href="#L606">606</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> decomposer = <strong class="jxr_keyword">new</strong> SingularValueDecomposer(m);
+<a class="jxr_linenumber" name="L607" href="#L607">607</a>         decomposer.decompose();
+<a class="jxr_linenumber" name="L608" href="#L608">608</a> 
+<a class="jxr_linenumber" name="L609" href="#L609">609</a>         <em class="jxr_comment">// Singular values are always in descending order, hence null space is in</em>
+<a class="jxr_linenumber" name="L610" href="#L610">610</a>         <em class="jxr_comment">// the last columns of v.</em>
+<a class="jxr_linenumber" name="L611" href="#L611">611</a>         <em class="jxr_comment">// V is 12x12 (general configuration) or 9x9 (planar configuration).</em>
+<a class="jxr_linenumber" name="L612" href="#L612">612</a>         <em class="jxr_comment">// Each column of v contains coordinates of control points in camera</em>
+<a class="jxr_linenumber" name="L613" href="#L613">613</a>         <em class="jxr_comment">// coordinates.</em>
+<a class="jxr_linenumber" name="L614" href="#L614">614</a>         <em class="jxr_comment">// A solution for the linear system M*x = 0 is obtained as a linear</em>
+<a class="jxr_linenumber" name="L615" href="#L615">615</a>         <em class="jxr_comment">// combination of the columns of v forming the null-space.</em>
+<a class="jxr_linenumber" name="L616" href="#L616">616</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> v = decomposer.getV();
+<a class="jxr_linenumber" name="L617" href="#L617">617</a> 
+<a class="jxr_linenumber" name="L618" href="#L618">618</a>         <em class="jxr_comment">// although nullity of M could be determined after SVD, it is assumed</em>
+<a class="jxr_linenumber" name="L619" href="#L619">619</a>         <em class="jxr_comment">// instead that null-space could be located in any of the latter columns</em>
+<a class="jxr_linenumber" name="L620" href="#L620">620</a>         <em class="jxr_comment">// of v up to the number of control points.</em>
+<a class="jxr_linenumber" name="L621" href="#L621">621</a>         <em class="jxr_comment">// Hence, for general configuration we pick the last 4 columns of v and</em>
+<a class="jxr_linenumber" name="L622" href="#L622">622</a>         <em class="jxr_comment">// for planar configuration we pick the last 3.</em>
+<a class="jxr_linenumber" name="L623" href="#L623">623</a> 
+<a class="jxr_linenumber" name="L624" href="#L624">624</a>         <em class="jxr_comment">// extract null points from the null space</em>
+<a class="jxr_linenumber" name="L625" href="#L625">625</a>         nullspace = <strong class="jxr_keyword">new</strong> ArrayList&lt;&gt;();
+<a class="jxr_linenumber" name="L626" href="#L626">626</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> colsMinusOne = cols - 1;
+<a class="jxr_linenumber" name="L627" href="#L627">627</a>         <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">var</strong> i = 0; i &lt; numControl; i++) {
+<a class="jxr_linenumber" name="L628" href="#L628">628</a>             <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> column = colsMinusOne - i;
+<a class="jxr_linenumber" name="L629" href="#L629">629</a> 
+<a class="jxr_linenumber" name="L630" href="#L630">630</a>             <em class="jxr_comment">// each picked column of v contains a possible solution</em>
+<a class="jxr_linenumber" name="L631" href="#L631">631</a>             <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> vCol = v.getSubmatrixAsArray(0, column, colsMinusOne, column);
+<a class="jxr_linenumber" name="L632" href="#L632">632</a>             nullspace.add(vCol);
+<a class="jxr_linenumber" name="L633" href="#L633">633</a>         }
+<a class="jxr_linenumber" name="L634" href="#L634">634</a>     }
+<a class="jxr_linenumber" name="L635" href="#L635">635</a> 
+<a class="jxr_linenumber" name="L636" href="#L636">636</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L637" href="#L637">637</a> <em class="jxr_javadoccomment">     * Computes the coordinates of each provided world point in terms of</em>
+<a class="jxr_linenumber" name="L638" href="#L638">638</a> <em class="jxr_javadoccomment">     * estimated control points in world coordinates.</em>
+<a class="jxr_linenumber" name="L639" href="#L639">639</a> <em class="jxr_javadoccomment">     * Such coordinates (i.e. barycentric coordinates) are stored in alphas</em>
+<a class="jxr_linenumber" name="L640" href="#L640">640</a> <em class="jxr_javadoccomment">     * matrix, where each row contains the coordinates of each world point in</em>
+<a class="jxr_linenumber" name="L641" href="#L641">641</a> <em class="jxr_javadoccomment">     * terms of control points.</em>
+<a class="jxr_linenumber" name="L642" href="#L642">642</a> <em class="jxr_javadoccomment">     * For general configuration, each row contains 4 coordinates and alphas</em>
+<a class="jxr_linenumber" name="L643" href="#L643">643</a> <em class="jxr_javadoccomment">     * has size nx4, where n is the number of provided 3D world points.</em>
+<a class="jxr_linenumber" name="L644" href="#L644">644</a> <em class="jxr_javadoccomment">     * For planar configuration, each row contains 3 coordinates and alphas</em>
+<a class="jxr_linenumber" name="L645" href="#L645">645</a> <em class="jxr_javadoccomment">     * has size nx3, where n is the number of provided 3D world points.</em>
+<a class="jxr_linenumber" name="L646" href="#L646">646</a> <em class="jxr_javadoccomment">     * Because world and camera coordinates are related by a rotation (since</em>
+<a class="jxr_linenumber" name="L647" href="#L647">647</a> <em class="jxr_javadoccomment">     * both reference frames are centered in the centroid), alphas can be used</em>
+<a class="jxr_linenumber" name="L648" href="#L648">648</a> <em class="jxr_javadoccomment">     * in both world and camera coordinates.</em>
+<a class="jxr_linenumber" name="L649" href="#L649">649</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L650" href="#L650">650</a> <em class="jxr_javadoccomment">     * @throws AlgebraException if there are numerical instabilities.</em>
+<a class="jxr_linenumber" name="L651" href="#L651">651</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L652" href="#L652">652</a>     <strong class="jxr_keyword">void</strong> computeBarycentricCoordinates() <strong class="jxr_keyword">throws</strong> AlgebraException {
+<a class="jxr_linenumber" name="L653" href="#L653">653</a>         <em class="jxr_comment">// we need to express world points in terms of control points in world</em>
+<a class="jxr_linenumber" name="L654" href="#L654">654</a>         <em class="jxr_comment">// coordinates</em>
+<a class="jxr_linenumber" name="L655" href="#L655">655</a> 
+<a class="jxr_linenumber" name="L656" href="#L656">656</a>         <em class="jxr_comment">// In the general configuration case:</em>
+<a class="jxr_linenumber" name="L657" href="#L657">657</a>         <em class="jxr_comment">// For a point p1 in world inhomogeneous coordinates</em>
+<a class="jxr_linenumber" name="L658" href="#L658">658</a>         <em class="jxr_comment">// p1 =  alpha1 + c1 + alpha2 * c2 + alpha3 * c3 + alpha4 * c4</em>
+<a class="jxr_linenumber" name="L659" href="#L659">659</a>         <em class="jxr_comment">// where alpha1, alpha2, alpha3, alpha4 are scalars and</em>
+<a class="jxr_linenumber" name="L660" href="#L660">660</a>         <em class="jxr_comment">// c1, c2, c3 are the control points in the principal axes and</em>
+<a class="jxr_linenumber" name="L661" href="#L661">661</a>         <em class="jxr_comment">// centroid is the last control point c4, all 4 expressed in world</em>
+<a class="jxr_linenumber" name="L662" href="#L662">662</a>         <em class="jxr_comment">// inhomogeneous coordinates as 3-column vectors.</em>
+<a class="jxr_linenumber" name="L663" href="#L663">663</a> 
+<a class="jxr_linenumber" name="L664" href="#L664">664</a>         <em class="jxr_comment">// Assuming a matrix form:</em>
+<a class="jxr_linenumber" name="L665" href="#L665">665</a>         <em class="jxr_comment">// [p1] = [c1 c2 c3 c4]*[alpha1]</em>
+<a class="jxr_linenumber" name="L666" href="#L666">666</a>         <em class="jxr_comment">//                      [alpha2]</em>
+<a class="jxr_linenumber" name="L667" href="#L667">667</a>         <em class="jxr_comment">//                      [alpha3]</em>
+<a class="jxr_linenumber" name="L668" href="#L668">668</a>         <em class="jxr_comment">//                      [alpha4]</em>
+<a class="jxr_linenumber" name="L669" href="#L669">669</a> 
+<a class="jxr_linenumber" name="L670" href="#L670">670</a>         <em class="jxr_comment">// or in simpler for p = C * alpha, where p is a 3-column vector, C is a</em>
+<a class="jxr_linenumber" name="L671" href="#L671">671</a>         <em class="jxr_comment">// 3x4 matrix and alpha is a 4-1 vector.</em>
+<a class="jxr_linenumber" name="L672" href="#L672">672</a>         <em class="jxr_comment">// This can be repeated for each i-th point so that:</em>
+<a class="jxr_linenumber" name="L673" href="#L673">673</a>         <em class="jxr_comment">// pi = C * alphai --&gt; alphai = inv(C)*pi</em>
+<a class="jxr_linenumber" name="L674" href="#L674">674</a>         <em class="jxr_comment">// However, in this form C is not invertible because it is rank deficient</em>
+<a class="jxr_linenumber" name="L675" href="#L675">675</a>         <em class="jxr_comment">// To avoid this deficiency we add the constraint that the sum of alphas</em>
+<a class="jxr_linenumber" name="L676" href="#L676">676</a>         <em class="jxr_comment">// for a point must be 1, so we can use the reduced form:</em>
+<a class="jxr_linenumber" name="L677" href="#L677">677</a>         <em class="jxr_comment">// [p1 - c4] = [(c1 - c4) (c2 - c4) (c3 - c4)]*[alpha1]</em>
+<a class="jxr_linenumber" name="L678" href="#L678">678</a>         <em class="jxr_comment">//                                             [alpha2]</em>
+<a class="jxr_linenumber" name="L679" href="#L679">679</a>         <em class="jxr_comment">//                                             [alpha3]</em>
+<a class="jxr_linenumber" name="L680" href="#L680">680</a>         <em class="jxr_comment">// and set alpha4 = 1 - alpha1 - alpha2 - alpha3</em>
+<a class="jxr_linenumber" name="L681" href="#L681">681</a> 
+<a class="jxr_linenumber" name="L682" href="#L682">682</a>         <em class="jxr_comment">// This way the equation still holds:</em>
+<a class="jxr_linenumber" name="L683" href="#L683">683</a>         <em class="jxr_comment">// p1 - c4 = (c1 - c4) * alpha1 + (c2 - c4) * alpha2 + (c3 - c4) * alpha3 =</em>
+<a class="jxr_linenumber" name="L684" href="#L684">684</a>         <em class="jxr_comment">//         = c1 * alpha1 + c2 * alpha2 + c3 * alpha3 - c4 * (alpha1 + alpha2 + alpha3)</em>
+<a class="jxr_linenumber" name="L685" href="#L685">685</a>         <em class="jxr_comment">// p1 = c1 * alpha1 + c2 * alpha2 * c3 * alpha3 + c4 * (1 - alpha1 - alpha2 - alpha3)</em>
+<a class="jxr_linenumber" name="L686" href="#L686">686</a> 
+<a class="jxr_linenumber" name="L687" href="#L687">687</a>         <em class="jxr_comment">// This way, we create reduced matrix C as having 3 rows (one for each</em>
+<a class="jxr_linenumber" name="L688" href="#L688">688</a>         <em class="jxr_comment">// inhomogeneous coordinate) and 3 columns in the general case.</em>
+<a class="jxr_linenumber" name="L689" href="#L689">689</a> 
+<a class="jxr_linenumber" name="L690" href="#L690">690</a>         <em class="jxr_comment">// In the planar case we have only 3 control points, and the last one</em>
+<a class="jxr_linenumber" name="L691" href="#L691">691</a>         <em class="jxr_comment">// (c3) is the centroid.</em>
+<a class="jxr_linenumber" name="L692" href="#L692">692</a> 
+<a class="jxr_linenumber" name="L693" href="#L693">693</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> numControl = controlWorldPoints.size();
+<a class="jxr_linenumber" name="L694" href="#L694">694</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> numDimensions = numControl - 1;
+<a class="jxr_linenumber" name="L695" href="#L695">695</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> numControlMinusTwo = numControl - 2;
+<a class="jxr_linenumber" name="L696" href="#L696">696</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> c = <strong class="jxr_keyword">new</strong> Matrix(Point3D.POINT3D_INHOMOGENEOUS_COORDINATES_LENGTH, numDimensions);
+<a class="jxr_linenumber" name="L697" href="#L697">697</a> 
+<a class="jxr_linenumber" name="L698" href="#L698">698</a>         <em class="jxr_comment">// the last control point is the centroid (or mean point)</em>
+<a class="jxr_linenumber" name="L699" href="#L699">699</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> mean = controlWorldPoints.get(numDimensions);
+<a class="jxr_linenumber" name="L700" href="#L700">700</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> meanX = mean.getInhomX();
+<a class="jxr_linenumber" name="L701" href="#L701">701</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> meanY = mean.getInhomY();
+<a class="jxr_linenumber" name="L702" href="#L702">702</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> meanZ = mean.getInhomZ();
+<a class="jxr_linenumber" name="L703" href="#L703">703</a> 
+<a class="jxr_linenumber" name="L704" href="#L704">704</a>         <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">var</strong> i = 0; i &lt; numDimensions; i++) {
+<a class="jxr_linenumber" name="L705" href="#L705">705</a>             <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> controlPoint = controlWorldPoints.get(i);
+<a class="jxr_linenumber" name="L706" href="#L706">706</a>             c.setElementAt(0, i, controlPoint.getInhomX() - meanX);
+<a class="jxr_linenumber" name="L707" href="#L707">707</a>             c.setElementAt(1, i, controlPoint.getInhomY() - meanY);
+<a class="jxr_linenumber" name="L708" href="#L708">708</a>             c.setElementAt(2, i, controlPoint.getInhomZ() - meanZ);
+<a class="jxr_linenumber" name="L709" href="#L709">709</a>         }
+<a class="jxr_linenumber" name="L710" href="#L710">710</a> 
+<a class="jxr_linenumber" name="L711" href="#L711">711</a>         <em class="jxr_comment">// to find  reduced alphas, we need to inverse the reduced C matrix and</em>
+<a class="jxr_linenumber" name="L712" href="#L712">712</a>         <em class="jxr_comment">// multiply it by [p - centroid], where centroid can be c4 or c3 in</em>
+<a class="jxr_linenumber" name="L713" href="#L713">713</a>         <em class="jxr_comment">// planar case.</em>
+<a class="jxr_linenumber" name="L714" href="#L714">714</a> 
+<a class="jxr_linenumber" name="L715" href="#L715">715</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> invC = Utils.inverse(c);
+<a class="jxr_linenumber" name="L716" href="#L716">716</a> 
+<a class="jxr_linenumber" name="L717" href="#L717">717</a>         <em class="jxr_comment">// x is p - centroid, where p is each 3D world point</em>
+<a class="jxr_linenumber" name="L718" href="#L718">718</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> n = points3D.size();
+<a class="jxr_linenumber" name="L719" href="#L719">719</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> reducedPoint = <strong class="jxr_keyword">new</strong> Matrix(Point3D.POINT3D_INHOMOGENEOUS_COORDINATES_LENGTH, 1);
+<a class="jxr_linenumber" name="L720" href="#L720">720</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> reducedAlpha = <strong class="jxr_keyword">new</strong> Matrix(numDimensions, 1);
+<a class="jxr_linenumber" name="L721" href="#L721">721</a>         <strong class="jxr_keyword">double</strong>[] buffer;
+<a class="jxr_linenumber" name="L722" href="#L722">722</a>         <a name="Point3D" href="../../../../com/irurueta/geometry/Point3D.html#Point3D">Point3D</a> worldPoint;
+<a class="jxr_linenumber" name="L723" href="#L723">723</a>         alphas = <strong class="jxr_keyword">new</strong> Matrix(n, numControl);
+<a class="jxr_linenumber" name="L724" href="#L724">724</a>         <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">var</strong> i = 0; i &lt; n; i++) {
+<a class="jxr_linenumber" name="L725" href="#L725">725</a>             worldPoint = points3D.get(i);
+<a class="jxr_linenumber" name="L726" href="#L726">726</a>             reducedPoint.setElementAtIndex(0, worldPoint.getInhomX() - meanX);
+<a class="jxr_linenumber" name="L727" href="#L727">727</a>             reducedPoint.setElementAtIndex(1, worldPoint.getInhomY() - meanY);
+<a class="jxr_linenumber" name="L728" href="#L728">728</a>             reducedPoint.setElementAtIndex(2, worldPoint.getInhomZ() - meanZ);
+<a class="jxr_linenumber" name="L729" href="#L729">729</a> 
+<a class="jxr_linenumber" name="L730" href="#L730">730</a>             invC.multiply(reducedPoint, reducedAlpha);
+<a class="jxr_linenumber" name="L731" href="#L731">731</a>             buffer = reducedAlpha.getBuffer();
+<a class="jxr_linenumber" name="L732" href="#L732">732</a> 
+<a class="jxr_linenumber" name="L733" href="#L733">733</a>             <em class="jxr_comment">// copy reducedAlpha into the former components of i-th row of alphas</em>
+<a class="jxr_linenumber" name="L734" href="#L734">734</a>             alphas.setSubmatrix(i, 0, i, numControlMinusTwo, buffer);
+<a class="jxr_linenumber" name="L735" href="#L735">735</a> 
+<a class="jxr_linenumber" name="L736" href="#L736">736</a>             <em class="jxr_comment">// The last component of each alpha for each point is computed so</em>
+<a class="jxr_linenumber" name="L737" href="#L737">737</a>             <em class="jxr_comment">// that their sum is equal to one</em>
+<a class="jxr_linenumber" name="L738" href="#L738">738</a>             <strong class="jxr_keyword">if</strong> (numControl == GENERAL_NUM_CONTROL_POINTS) {
+<a class="jxr_linenumber" name="L739" href="#L739">739</a>                 <em class="jxr_comment">// general configuration</em>
+<a class="jxr_linenumber" name="L740" href="#L740">740</a>                 alphas.setElementAt(i, numDimensions, 1.0 - buffer[0] - buffer[1] - buffer[2]);
+<a class="jxr_linenumber" name="L741" href="#L741">741</a>             } <strong class="jxr_keyword">else</strong> {
+<a class="jxr_linenumber" name="L742" href="#L742">742</a>                 <em class="jxr_comment">// planar configuration</em>
+<a class="jxr_linenumber" name="L743" href="#L743">743</a>                 alphas.setElementAt(i, numDimensions, 1.0 - buffer[0] - buffer[1]);
+<a class="jxr_linenumber" name="L744" href="#L744">744</a>             }
+<a class="jxr_linenumber" name="L745" href="#L745">745</a>         }
+<a class="jxr_linenumber" name="L746" href="#L746">746</a>     }
+<a class="jxr_linenumber" name="L747" href="#L747">747</a> 
+<a class="jxr_linenumber" name="L748" href="#L748">748</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L749" href="#L749">749</a> <em class="jxr_javadoccomment">     * Computes control points in world coordinates and determines whether</em>
+<a class="jxr_linenumber" name="L750" href="#L750">750</a> <em class="jxr_javadoccomment">     * they are located in a planar configuration or not.</em>
+<a class="jxr_linenumber" name="L751" href="#L751">751</a> <em class="jxr_javadoccomment">     * This method computes the centroid of provided 3D points and their</em>
+<a class="jxr_linenumber" name="L752" href="#L752">752</a> <em class="jxr_javadoccomment">     * covariance.</em>
+<a class="jxr_linenumber" name="L753" href="#L753">753</a> <em class="jxr_javadoccomment">     * Uses PCA by means of SVD decomposition of their covariance matrix in</em>
+<a class="jxr_linenumber" name="L754" href="#L754">754</a> <em class="jxr_javadoccomment">     * order to find the principal directions of the cloud formed by the</em>
+<a class="jxr_linenumber" name="L755" href="#L755">755</a> <em class="jxr_javadoccomment">     * collection of points and sets control points as the computed centroid</em>
+<a class="jxr_linenumber" name="L756" href="#L756">756</a> <em class="jxr_javadoccomment">     * and points along the principal axes so that they form a basis that</em>
+<a class="jxr_linenumber" name="L757" href="#L757">757</a> <em class="jxr_javadoccomment">     * can be used to express any 3D points into.</em>
+<a class="jxr_linenumber" name="L758" href="#L758">758</a> <em class="jxr_javadoccomment">     * If the smallest singular value is close to zero in comparison to the</em>
+<a class="jxr_linenumber" name="L759" href="#L759">759</a> <em class="jxr_javadoccomment">     * largest one (according to the planar threshold), or it is not larger</em>
+<a class="jxr_linenumber" name="L760" href="#L760">760</a> <em class="jxr_javadoccomment">     * than the numerical noise floor of the SVD and of the coordinates, then</em>
+<a class="jxr_linenumber" name="L761" href="#L761">761</a> <em class="jxr_javadoccomment">     * it is assumed that 3D points are in a planar</em>
+<a class="jxr_linenumber" name="L762" href="#L762">762</a> <em class="jxr_javadoccomment">     * configuration.</em>
+<a class="jxr_linenumber" name="L763" href="#L763">763</a> <em class="jxr_javadoccomment">     * If a planar configuration is allowed, then only 3 control points are</em>
+<a class="jxr_linenumber" name="L764" href="#L764">764</a> <em class="jxr_javadoccomment">     * computed along the plane using the centroid and two points on the</em>
+<a class="jxr_linenumber" name="L765" href="#L765">765</a> <em class="jxr_javadoccomment">     * principal directions of such plane.</em>
+<a class="jxr_linenumber" name="L766" href="#L766">766</a> <em class="jxr_javadoccomment">     * Otherwise, in general configuration, 4 control points are computed as</em>
+<a class="jxr_linenumber" name="L767" href="#L767">767</a> <em class="jxr_javadoccomment">     * the centroid and 3 points along the principal axes of the cloud of 3D</em>
+<a class="jxr_linenumber" name="L768" href="#L768">768</a> <em class="jxr_javadoccomment">     * points.</em>
+<a class="jxr_linenumber" name="L769" href="#L769">769</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L770" href="#L770">770</a> <em class="jxr_javadoccomment">     * @throws AlgebraException if something fails because of numerical</em>
+<a class="jxr_linenumber" name="L771" href="#L771">771</a> <em class="jxr_javadoccomment">     *                          instabilities.</em>
+<a class="jxr_linenumber" name="L772" href="#L772">772</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L773" href="#L773">773</a>     <strong class="jxr_keyword">void</strong> computeWorldControlPointsAndPointConfiguration() <strong class="jxr_keyword">throws</strong> AlgebraException {
+<a class="jxr_linenumber" name="L774" href="#L774">774</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> centroid = Point3D.centroid(points3D);
+<a class="jxr_linenumber" name="L775" href="#L775">775</a> 
+<a class="jxr_linenumber" name="L776" href="#L776">776</a>         <em class="jxr_comment">// covariance matrix elements, summed up here for speed</em>
+<a class="jxr_linenumber" name="L777" href="#L777">777</a>         <strong class="jxr_keyword">var</strong> c11 = 0.0;
+<a class="jxr_linenumber" name="L778" href="#L778">778</a>         <strong class="jxr_keyword">var</strong> c12 = 0.0;
+<a class="jxr_linenumber" name="L779" href="#L779">779</a>         <strong class="jxr_keyword">var</strong> c13 = 0.0;
+<a class="jxr_linenumber" name="L780" href="#L780">780</a>         <strong class="jxr_keyword">var</strong> c22 = 0.0;
+<a class="jxr_linenumber" name="L781" href="#L781">781</a>         <strong class="jxr_keyword">var</strong> c23 = 0.0;
+<a class="jxr_linenumber" name="L782" href="#L782">782</a>         <strong class="jxr_keyword">var</strong> c33 = 0.0;
+<a class="jxr_linenumber" name="L783" href="#L783">783</a>         <strong class="jxr_keyword">double</strong> dx;
+<a class="jxr_linenumber" name="L784" href="#L784">784</a>         <strong class="jxr_keyword">double</strong> dy;
+<a class="jxr_linenumber" name="L785" href="#L785">785</a>         <strong class="jxr_keyword">double</strong> dz;
+<a class="jxr_linenumber" name="L786" href="#L786">786</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> n = points3D.size();
+<a class="jxr_linenumber" name="L787" href="#L787">787</a>         <strong class="jxr_keyword">var</strong> scale = Math.max(Math.abs(centroid.getInhomX()),
+<a class="jxr_linenumber" name="L788" href="#L788">788</a>                 Math.max(Math.abs(centroid.getInhomY()), Math.abs(centroid.getInhomZ())));
+<a class="jxr_linenumber" name="L789" href="#L789">789</a>         <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> point : points3D) {
+<a class="jxr_linenumber" name="L790" href="#L790">790</a>             scale = Math.max(scale, Math.max(Math.abs(point.getInhomX()),
+<a class="jxr_linenumber" name="L791" href="#L791">791</a>                     Math.max(Math.abs(point.getInhomY()), Math.abs(point.getInhomZ()))));
+<a class="jxr_linenumber" name="L792" href="#L792">792</a>             dx = point.getInhomX() - centroid.getInhomX();
+<a class="jxr_linenumber" name="L793" href="#L793">793</a>             dy = point.getInhomY() - centroid.getInhomY();
+<a class="jxr_linenumber" name="L794" href="#L794">794</a>             dz = point.getInhomZ() - centroid.getInhomZ();
+<a class="jxr_linenumber" name="L795" href="#L795">795</a> 
+<a class="jxr_linenumber" name="L796" href="#L796">796</a>             c11 += dx * dx;
+<a class="jxr_linenumber" name="L797" href="#L797">797</a>             c12 += dx * dy;
+<a class="jxr_linenumber" name="L798" href="#L798">798</a>             c13 += dx * dz;
+<a class="jxr_linenumber" name="L799" href="#L799">799</a> 
+<a class="jxr_linenumber" name="L800" href="#L800">800</a>             c22 += dy * dy;
+<a class="jxr_linenumber" name="L801" href="#L801">801</a>             c23 += dy * dz;
+<a class="jxr_linenumber" name="L802" href="#L802">802</a> 
+<a class="jxr_linenumber" name="L803" href="#L803">803</a>             c33 += dz * dz;
+<a class="jxr_linenumber" name="L804" href="#L804">804</a>         }
+<a class="jxr_linenumber" name="L805" href="#L805">805</a>         c11 /= n;
+<a class="jxr_linenumber" name="L806" href="#L806">806</a>         c12 /= n;
+<a class="jxr_linenumber" name="L807" href="#L807">807</a>         c13 /= n;
+<a class="jxr_linenumber" name="L808" href="#L808">808</a>         c22 /= n;
+<a class="jxr_linenumber" name="L809" href="#L809">809</a>         c23 /= n;
+<a class="jxr_linenumber" name="L810" href="#L810">810</a>         c33 /= n;
+<a class="jxr_linenumber" name="L811" href="#L811">811</a> 
+<a class="jxr_linenumber" name="L812" href="#L812">812</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> covar = <strong class="jxr_keyword">new</strong> Matrix(3, 3);
+<a class="jxr_linenumber" name="L813" href="#L813">813</a>         covar.setElementAt(0, 0, c11);
+<a class="jxr_linenumber" name="L814" href="#L814">814</a>         covar.setElementAt(1, 0, c12);
+<a class="jxr_linenumber" name="L815" href="#L815">815</a>         covar.setElementAt(2, 0, c13);
+<a class="jxr_linenumber" name="L816" href="#L816">816</a> 
+<a class="jxr_linenumber" name="L817" href="#L817">817</a>         covar.setElementAt(0, 1, c12);
+<a class="jxr_linenumber" name="L818" href="#L818">818</a>         covar.setElementAt(1, 1, c22);
+<a class="jxr_linenumber" name="L819" href="#L819">819</a>         covar.setElementAt(2, 1, c23);
+<a class="jxr_linenumber" name="L820" href="#L820">820</a> 
+<a class="jxr_linenumber" name="L821" href="#L821">821</a>         covar.setElementAt(0, 2, c13);
+<a class="jxr_linenumber" name="L822" href="#L822">822</a>         covar.setElementAt(1, 2, c23);
+<a class="jxr_linenumber" name="L823" href="#L823">823</a>         covar.setElementAt(2, 2, c33);
+<a class="jxr_linenumber" name="L824" href="#L824">824</a> 
+<a class="jxr_linenumber" name="L825" href="#L825">825</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> decomposer = <strong class="jxr_keyword">new</strong> SingularValueDecomposer(covar);
+<a class="jxr_linenumber" name="L826" href="#L826">826</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> eps = decomposeCovariance(decomposer);
+<a class="jxr_linenumber" name="L827" href="#L827">827</a> 
+<a class="jxr_linenumber" name="L828" href="#L828">828</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> singularValues = decomposer.getSingularValues();
+<a class="jxr_linenumber" name="L829" href="#L829">829</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> v = decomposer.getV();
+<a class="jxr_linenumber" name="L830" href="#L830">830</a> 
+<a class="jxr_linenumber" name="L831" href="#L831">831</a>         <em class="jxr_comment">// planar check</em>
+<a class="jxr_linenumber" name="L832" href="#L832">832</a>         <strong class="jxr_keyword">int</strong> numControl;
+<a class="jxr_linenumber" name="L833" href="#L833">833</a>         <em class="jxr_comment">// Even for exactly planar points the smallest singular value is not zero: the SVD only converges</em>
+<a class="jxr_linenumber" name="L834" href="#L834">834</a>         <em class="jxr_comment">// up to the tolerance actually used (eps = SVD_EPS_FACTOR * ulp(1.0), or the default</em>
+<a class="jxr_linenumber" name="L835" href="#L835">835</a>         <em class="jxr_comment">// SingularValueDecomposer.EPS if the decomposition had to be retried) relative to the largest singular</em>
+<a class="jxr_linenumber" name="L836" href="#L836">836</a>         <em class="jxr_comment">// value, and coordinates carry a rounding error of about ulp(1.0) * scale.</em>
+<a class="jxr_linenumber" name="L837" href="#L837">837</a>         <em class="jxr_comment">// Hence the ratio criterion is combined with a noise floor that is relative to s0</em>
+<a class="jxr_linenumber" name="L838" href="#L838">838</a>         <em class="jxr_comment">// (and translation invariant) plus the negligible coordinate rounding.</em>
+<a class="jxr_linenumber" name="L839" href="#L839">839</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> s0 = Math.abs(singularValues[0]);
+<a class="jxr_linenumber" name="L840" href="#L840">840</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> coordinateNoise = Math.ulp(1.0) * scale;
+<a class="jxr_linenumber" name="L841" href="#L841">841</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> noiseFloor = SVD_NOISE_FACTOR * eps * s0
+<a class="jxr_linenumber" name="L842" href="#L842">842</a>                 + COORDINATE_NOISE_FACTOR * coordinateNoise * coordinateNoise;
+<a class="jxr_linenumber" name="L843" href="#L843">843</a>         <strong class="jxr_keyword">if</strong> (!planarConfigurationAllowed
+<a class="jxr_linenumber" name="L844" href="#L844">844</a>                 || Math.abs(singularValues[2]) &gt; Math.max(s0 / planarThreshold, noiseFloor)) {
+<a class="jxr_linenumber" name="L845" href="#L845">845</a>             <em class="jxr_comment">// general configuration</em>
+<a class="jxr_linenumber" name="L846" href="#L846">846</a>             numControl = GENERAL_NUM_CONTROL_POINTS;
+<a class="jxr_linenumber" name="L847" href="#L847">847</a>             isPlanar = false;
+<a class="jxr_linenumber" name="L848" href="#L848">848</a>         } <strong class="jxr_keyword">else</strong> {
+<a class="jxr_linenumber" name="L849" href="#L849">849</a>             <em class="jxr_comment">// planar configuration (only if allowed)</em>
+<a class="jxr_linenumber" name="L850" href="#L850">850</a>             numControl = PLANAR_NUM_CONTROL_POINTS;
+<a class="jxr_linenumber" name="L851" href="#L851">851</a>             isPlanar = <strong class="jxr_keyword">true</strong>;
+<a class="jxr_linenumber" name="L852" href="#L852">852</a>         }
+<a class="jxr_linenumber" name="L853" href="#L853">853</a> 
+<a class="jxr_linenumber" name="L854" href="#L854">854</a>         controlWorldPoints = <strong class="jxr_keyword">new</strong> ArrayList&lt;&gt;();
+<a class="jxr_linenumber" name="L855" href="#L855">855</a> 
+<a class="jxr_linenumber" name="L856" href="#L856">856</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> centroidX = centroid.getInhomX();
+<a class="jxr_linenumber" name="L857" href="#L857">857</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> centroidY = centroid.getInhomY();
+<a class="jxr_linenumber" name="L858" href="#L858">858</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> centroidZ = centroid.getInhomZ();
+<a class="jxr_linenumber" name="L859" href="#L859">859</a> 
+<a class="jxr_linenumber" name="L860" href="#L860">860</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> numDimensions = numControl - 1;
+<a class="jxr_linenumber" name="L861" href="#L861">861</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> k = Math.sqrt(singularValues[0] / n);
+<a class="jxr_linenumber" name="L862" href="#L862">862</a>         <strong class="jxr_keyword">double</strong> vx;
+<a class="jxr_linenumber" name="L863" href="#L863">863</a>         <strong class="jxr_keyword">double</strong> vy;
+<a class="jxr_linenumber" name="L864" href="#L864">864</a>         <strong class="jxr_keyword">double</strong> vz;
+<a class="jxr_linenumber" name="L865" href="#L865">865</a>         <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">var</strong> i = 0; i &lt; numDimensions; i++) {
+<a class="jxr_linenumber" name="L866" href="#L866">866</a>             vx = v.getElementAt(0, i) * k;
+<a class="jxr_linenumber" name="L867" href="#L867">867</a>             vy = v.getElementAt(1, i) * k;
+<a class="jxr_linenumber" name="L868" href="#L868">868</a>             vz = v.getElementAt(2, i) * k;
+<a class="jxr_linenumber" name="L869" href="#L869">869</a> 
+<a class="jxr_linenumber" name="L870" href="#L870">870</a>             controlWorldPoints.add(<strong class="jxr_keyword">new</strong> <a name="InhomogeneousPoint3D" href="../../../../com/irurueta/geometry/InhomogeneousPoint3D.html#InhomogeneousPoint3D">InhomogeneousPoint3D</a>(centroidX + vx, centroidY + vy, centroidZ + vz));
+<a class="jxr_linenumber" name="L871" href="#L871">871</a>         }
+<a class="jxr_linenumber" name="L872" href="#L872">872</a> 
+<a class="jxr_linenumber" name="L873" href="#L873">873</a>         <em class="jxr_comment">// add centroid (it will be used for the metric transformation</em>
+<a class="jxr_linenumber" name="L874" href="#L874">874</a>         <em class="jxr_comment">// estimation)</em>
+<a class="jxr_linenumber" name="L875" href="#L875">875</a>         controlWorldPoints.add(centroid);
+<a class="jxr_linenumber" name="L876" href="#L876">876</a>     }
+<a class="jxr_linenumber" name="L877" href="#L877">877</a> 
+<a class="jxr_linenumber" name="L878" href="#L878">878</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L879" href="#L879">879</a> <em class="jxr_javadoccomment">     * Decomposes the covariance matrix of the 3D points with a tight convergence</em>
+<a class="jxr_linenumber" name="L880" href="#L880">880</a> <em class="jxr_javadoccomment">     * tolerance ({@code SVD_EPS_FACTOR * Math.ulp(1.0)}), so that its smallest</em>
+<a class="jxr_linenumber" name="L881" href="#L881">881</a> <em class="jxr_javadoccomment">     * singular value is resolved finely enough for the default planar threshold.</em>
+<a class="jxr_linenumber" name="L882" href="#L882">882</a> <em class="jxr_javadoccomment">     * If the decomposition does not converge within the maximum number of</em>
+<a class="jxr_linenumber" name="L883" href="#L883">883</a> <em class="jxr_javadoccomment">     * iterations with that tolerance, it is retried once with the default</em>
+<a class="jxr_linenumber" name="L884" href="#L884">884</a> <em class="jxr_javadoccomment">     * tolerance ({@link SingularValueDecomposer#EPS}), so that the planar check</em>
+<a class="jxr_linenumber" name="L885" href="#L885">885</a> <em class="jxr_javadoccomment">     * never fails where it used to succeed (planar detection then becomes as</em>
+<a class="jxr_linenumber" name="L886" href="#L886">886</a> <em class="jxr_javadoccomment">     * coarse as before the tolerance was tightened).</em>
+<a class="jxr_linenumber" name="L887" href="#L887">887</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L888" href="#L888">888</a> <em class="jxr_javadoccomment">     * @param decomposer decomposer whose input matrix is the covariance matrix</em>
+<a class="jxr_linenumber" name="L889" href="#L889">889</a> <em class="jxr_javadoccomment">     *                   of the 3D points.</em>
+<a class="jxr_linenumber" name="L890" href="#L890">890</a> <em class="jxr_javadoccomment">     * @return convergence tolerance actually used by the decomposition.</em>
+<a class="jxr_linenumber" name="L891" href="#L891">891</a> <em class="jxr_javadoccomment">     * @throws AlgebraException if the decomposition fails even with the default</em>
+<a class="jxr_linenumber" name="L892" href="#L892">892</a> <em class="jxr_javadoccomment">     *                          tolerance.</em>
+<a class="jxr_linenumber" name="L893" href="#L893">893</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L894" href="#L894">894</a>     <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">double</strong> decomposeCovariance(<strong class="jxr_keyword">final</strong> SingularValueDecomposer decomposer) <strong class="jxr_keyword">throws</strong> AlgebraException {
+<a class="jxr_linenumber" name="L895" href="#L895">895</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> eps = SVD_EPS_FACTOR * Math.ulp(1.0);
+<a class="jxr_linenumber" name="L896" href="#L896">896</a>         decomposer.setEps(eps);
+<a class="jxr_linenumber" name="L897" href="#L897">897</a>         <strong class="jxr_keyword">try</strong> {
+<a class="jxr_linenumber" name="L898" href="#L898">898</a>             decomposer.decompose();
+<a class="jxr_linenumber" name="L899" href="#L899">899</a>             <strong class="jxr_keyword">return</strong> eps;
+<a class="jxr_linenumber" name="L900" href="#L900">900</a>         } <strong class="jxr_keyword">catch</strong> (<strong class="jxr_keyword">final</strong> NoConvergenceException e) {
+<a class="jxr_linenumber" name="L901" href="#L901">901</a>             decomposer.setEps(SingularValueDecomposer.EPS);
+<a class="jxr_linenumber" name="L902" href="#L902">902</a>             decomposer.decompose();
+<a class="jxr_linenumber" name="L903" href="#L903">903</a>             <strong class="jxr_keyword">return</strong> SingularValueDecomposer.EPS;
+<a class="jxr_linenumber" name="L904" href="#L904">904</a>         }
+<a class="jxr_linenumber" name="L905" href="#L905">905</a>     }
+<a class="jxr_linenumber" name="L906" href="#L906">906</a> 
+<a class="jxr_linenumber" name="L907" href="#L907">907</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L908" href="#L908">908</a> <em class="jxr_javadoccomment">     * Picks the solution having the smallest re-projection error.</em>
+<a class="jxr_linenumber" name="L909" href="#L909">909</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L910" href="#L910">910</a> <em class="jxr_javadoccomment">     * @return solution having the smallest re-projection error.</em>
+<a class="jxr_linenumber" name="L911" href="#L911">911</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L912" href="#L912">912</a>     <strong class="jxr_keyword">private</strong> Solution pickSmallestReprojectionError() {
+<a class="jxr_linenumber" name="L913" href="#L913">913</a>         Solution bestSolution = <strong class="jxr_keyword">null</strong>;
+<a class="jxr_linenumber" name="L914" href="#L914">914</a>         <strong class="jxr_keyword">var</strong> bestError = Double.MAX_VALUE;
+<a class="jxr_linenumber" name="L915" href="#L915">915</a>         <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> s : solutions) {
+<a class="jxr_linenumber" name="L916" href="#L916">916</a>             <strong class="jxr_keyword">if</strong> (s.reprojectionError &lt; bestError) {
+<a class="jxr_linenumber" name="L917" href="#L917">917</a>                 bestError = s.reprojectionError;
+<a class="jxr_linenumber" name="L918" href="#L918">918</a>                 bestSolution = s;
+<a class="jxr_linenumber" name="L919" href="#L919">919</a>             }
+<a class="jxr_linenumber" name="L920" href="#L920">920</a>         }
+<a class="jxr_linenumber" name="L921" href="#L921">921</a>         <strong class="jxr_keyword">return</strong> bestSolution;
+<a class="jxr_linenumber" name="L922" href="#L922">922</a>     }
+<a class="jxr_linenumber" name="L923" href="#L923">923</a> 
+<a class="jxr_linenumber" name="L924" href="#L924">924</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L925" href="#L925">925</a> <em class="jxr_javadoccomment">     * Computes the 4x4 matrix of the reflection across the plane containing the</em>
+<a class="jxr_linenumber" name="L926" href="#L926">926</a> <em class="jxr_javadoccomment">     * control points in world coordinates (only for planar configurations).</em>
+<a class="jxr_linenumber" name="L927" href="#L927">927</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L928" href="#L928">928</a> <em class="jxr_javadoccomment">     * @return reflection matrix, or null if it cannot be computed.</em>
+<a class="jxr_linenumber" name="L929" href="#L929">929</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L930" href="#L930">930</a>     <strong class="jxr_keyword">private</strong> Matrix planeReflection() {
+<a class="jxr_linenumber" name="L931" href="#L931">931</a>         <strong class="jxr_keyword">if</strong> (controlWorldPoints == <strong class="jxr_keyword">null</strong> || controlWorldPoints.size() &lt; PLANAR_NUM_CONTROL_POINTS) {
+<a class="jxr_linenumber" name="L932" href="#L932">932</a>             <strong class="jxr_keyword">return</strong> <strong class="jxr_keyword">null</strong>;
+<a class="jxr_linenumber" name="L933" href="#L933">933</a>         }
+<a class="jxr_linenumber" name="L934" href="#L934">934</a>         <em class="jxr_comment">// last control point is the centroid, and the others span the plane</em>
+<a class="jxr_linenumber" name="L935" href="#L935">935</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> origin = controlWorldPoints.get(controlWorldPoints.size() - 1);
+<a class="jxr_linenumber" name="L936" href="#L936">936</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> c0 = controlWorldPoints.get(0);
+<a class="jxr_linenumber" name="L937" href="#L937">937</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> c1 = controlWorldPoints.get(1);
+<a class="jxr_linenumber" name="L938" href="#L938">938</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> u = <strong class="jxr_keyword">new</strong> <strong class="jxr_keyword">double</strong>[]{
+<a class="jxr_linenumber" name="L939" href="#L939">939</a>                 c0.getInhomX() - origin.getInhomX(), c0.getInhomY() - origin.getInhomY(),
+<a class="jxr_linenumber" name="L940" href="#L940">940</a>                 c0.getInhomZ() - origin.getInhomZ()};
+<a class="jxr_linenumber" name="L941" href="#L941">941</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> v = <strong class="jxr_keyword">new</strong> <strong class="jxr_keyword">double</strong>[]{
+<a class="jxr_linenumber" name="L942" href="#L942">942</a>                 c1.getInhomX() - origin.getInhomX(), c1.getInhomY() - origin.getInhomY(),
+<a class="jxr_linenumber" name="L943" href="#L943">943</a>                 c1.getInhomZ() - origin.getInhomZ()};
+<a class="jxr_linenumber" name="L944" href="#L944">944</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> normal = <strong class="jxr_keyword">new</strong> <strong class="jxr_keyword">double</strong>[]{
+<a class="jxr_linenumber" name="L945" href="#L945">945</a>                 u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]};
+<a class="jxr_linenumber" name="L946" href="#L946">946</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> norm = Math.sqrt(normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2]);
+<a class="jxr_linenumber" name="L947" href="#L947">947</a>         <strong class="jxr_keyword">if</strong> (norm == 0.0 || !Double.isFinite(norm)) {
+<a class="jxr_linenumber" name="L948" href="#L948">948</a>             <strong class="jxr_keyword">return</strong> <strong class="jxr_keyword">null</strong>;
+<a class="jxr_linenumber" name="L949" href="#L949">949</a>         }
+<a class="jxr_linenumber" name="L950" href="#L950">950</a>         <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">var</strong> i = 0; i &lt; normal.length; i++) {
+<a class="jxr_linenumber" name="L951" href="#L951">951</a>             normal[i] /= norm;
+<a class="jxr_linenumber" name="L952" href="#L952">952</a>         }
+<a class="jxr_linenumber" name="L953" href="#L953">953</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> o = <strong class="jxr_keyword">new</strong> <strong class="jxr_keyword">double</strong>[]{origin.getInhomX(), origin.getInhomY(), origin.getInhomZ()};
+<a class="jxr_linenumber" name="L954" href="#L954">954</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> offset = 2.0 * (normal[0] * o[0] + normal[1] * o[1] + normal[2] * o[2]);
+<a class="jxr_linenumber" name="L955" href="#L955">955</a> 
+<a class="jxr_linenumber" name="L956" href="#L956">956</a>         <strong class="jxr_keyword">try</strong> {
+<a class="jxr_linenumber" name="L957" href="#L957">957</a>             <em class="jxr_comment">// X' = (I - 2 n n') X + 2 (n' o) n</em>
+<a class="jxr_linenumber" name="L958" href="#L958">958</a>             <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> result = Matrix.identity(HOM_COORDS, HOM_COORDS);
+<a class="jxr_linenumber" name="L959" href="#L959">959</a>             <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">var</strong> r = 0; r &lt; INHOM_COORDS; r++) {
+<a class="jxr_linenumber" name="L960" href="#L960">960</a>                 <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">var</strong> c = 0; c &lt; INHOM_COORDS; c++) {
+<a class="jxr_linenumber" name="L961" href="#L961">961</a>                     result.setElementAt(r, c, result.getElementAt(r, c) - 2.0 * normal[r] * normal[c]);
+<a class="jxr_linenumber" name="L962" href="#L962">962</a>                 }
+<a class="jxr_linenumber" name="L963" href="#L963">963</a>                 result.setElementAt(r, INHOM_COORDS, offset * normal[r]);
+<a class="jxr_linenumber" name="L964" href="#L964">964</a>             }
+<a class="jxr_linenumber" name="L965" href="#L965">965</a>             <strong class="jxr_keyword">return</strong> result;
+<a class="jxr_linenumber" name="L966" href="#L966">966</a>         } <strong class="jxr_keyword">catch</strong> (<strong class="jxr_keyword">final</strong> WrongSizeException e) {
+<a class="jxr_linenumber" name="L967" href="#L967">967</a>             <strong class="jxr_keyword">return</strong> <strong class="jxr_keyword">null</strong>;
+<a class="jxr_linenumber" name="L968" href="#L968">968</a>         }
+<a class="jxr_linenumber" name="L969" href="#L969">969</a>     }
+<a class="jxr_linenumber" name="L970" href="#L970">970</a> 
+<a class="jxr_linenumber" name="L971" href="#L971">971</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L972" href="#L972">972</a> <em class="jxr_javadoccomment">     * Computes the solution whose camera is the reflection across the plane of</em>
+<a class="jxr_linenumber" name="L973" href="#L973">973</a> <em class="jxr_javadoccomment">     * the points of the camera of provided solution, i.e. {@code -P * S}. The</em>
+<a class="jxr_linenumber" name="L974" href="#L974">974</a> <em class="jxr_javadoccomment">     * resulting camera is decomposed, so that its intrinsic parameters,</em>
+<a class="jxr_linenumber" name="L975" href="#L975">975</a> <em class="jxr_javadoccomment">     * rotation and center are available.</em>
+<a class="jxr_linenumber" name="L976" href="#L976">976</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L977" href="#L977">977</a> <em class="jxr_javadoccomment">     * @param solution   solution to be reflected.</em>
+<a class="jxr_linenumber" name="L978" href="#L978">978</a> <em class="jxr_javadoccomment">     * @param reflection 4x4 reflection across the plane.</em>
+<a class="jxr_linenumber" name="L979" href="#L979">979</a> <em class="jxr_javadoccomment">     * @return reflected solution, or null if it cannot be computed.</em>
+<a class="jxr_linenumber" name="L980" href="#L980">980</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L981" href="#L981">981</a>     <strong class="jxr_keyword">private</strong> Solution reflectedSolution(<strong class="jxr_keyword">final</strong> Solution solution, <strong class="jxr_keyword">final</strong> Matrix reflection) {
+<a class="jxr_linenumber" name="L982" href="#L982">982</a>         <strong class="jxr_keyword">try</strong> {
+<a class="jxr_linenumber" name="L983" href="#L983">983</a>             <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> matrix = solution.camera.getInternalMatrix().multiplyAndReturnNew(reflection);
+<a class="jxr_linenumber" name="L984" href="#L984">984</a>             matrix.multiplyByScalar(-1.0);
+<a class="jxr_linenumber" name="L985" href="#L985">985</a>             <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> result = <strong class="jxr_keyword">new</strong> Solution();
+<a class="jxr_linenumber" name="L986" href="#L986">986</a>             result.camera = <strong class="jxr_keyword">new</strong> <a name="PinholeCamera" href="../../../../com/irurueta/geometry/PinholeCamera.html#PinholeCamera">PinholeCamera</a>(matrix);
+<a class="jxr_linenumber" name="L987" href="#L987">987</a>             <em class="jxr_comment">// decompose so that intrinsic parameters, rotation and center are available, as for other solutions</em>
+<a class="jxr_linenumber" name="L988" href="#L988">988</a>             result.camera.decompose();
+<a class="jxr_linenumber" name="L989" href="#L989">989</a>             result.reprojectionError = reprojectionError(result.camera);
+<a class="jxr_linenumber" name="L990" href="#L990">990</a>             <strong class="jxr_keyword">return</strong> result;
+<a class="jxr_linenumber" name="L991" href="#L991">991</a>         } <strong class="jxr_keyword">catch</strong> (<strong class="jxr_keyword">final</strong> WrongSizeException | <a name="CameraException" href="../../../../com/irurueta/geometry/CameraException.html#CameraException">CameraException</a> e) {
+<a class="jxr_linenumber" name="L992" href="#L992">992</a>             <strong class="jxr_keyword">return</strong> <strong class="jxr_keyword">null</strong>;
+<a class="jxr_linenumber" name="L993" href="#L993">993</a>         }
+<a class="jxr_linenumber" name="L994" href="#L994">994</a>     }
+<a class="jxr_linenumber" name="L995" href="#L995">995</a> 
+<a class="jxr_linenumber" name="L996" href="#L996">996</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L997" href="#L997">997</a> <em class="jxr_javadoccomment">     * Indicates whether more than half of provided 3D points are located in</em>
+<a class="jxr_linenumber" name="L998" href="#L998">998</a> <em class="jxr_javadoccomment">     * front of provided camera. Provided 3D points are not modified.</em>
+<a class="jxr_linenumber" name="L999" href="#L999">999</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L1000" href="#L1000">1000</a> <em class="jxr_javadoccomment">     * @param camera camera to be checked.</em>
+<a class="jxr_linenumber" name="L1001" href="#L1001">1001</a> <em class="jxr_javadoccomment">     * @return true if most points are in front of the camera, false otherwise</em>
+<a class="jxr_linenumber" name="L1002" href="#L1002">1002</a> <em class="jxr_javadoccomment">     * (or if cheirality cannot be determined).</em>
+<a class="jxr_linenumber" name="L1003" href="#L1003">1003</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L1004" href="#L1004">1004</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">boolean</strong> areMostPointsInFront(<strong class="jxr_keyword">final</strong> <a name="PinholeCamera" href="../../../../com/irurueta/geometry/PinholeCamera.html#PinholeCamera">PinholeCamera</a> camera) {
+<a class="jxr_linenumber" name="L1005" href="#L1005">1005</a>         <strong class="jxr_keyword">if</strong> (camera == <strong class="jxr_keyword">null</strong>) {
+<a class="jxr_linenumber" name="L1006" href="#L1006">1006</a>             <strong class="jxr_keyword">return</strong> false;
+<a class="jxr_linenumber" name="L1007" href="#L1007">1007</a>         }
+<a class="jxr_linenumber" name="L1008" href="#L1008">1008</a>         <strong class="jxr_keyword">try</strong> {
+<a class="jxr_linenumber" name="L1009" href="#L1009">1009</a>             <em class="jxr_comment">// a copy is used, since computing cheirality normalizes the point</em>
+<a class="jxr_linenumber" name="L1010" href="#L1010">1010</a>             <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> copy = Point3D.create();
+<a class="jxr_linenumber" name="L1011" href="#L1011">1011</a>             <strong class="jxr_keyword">var</strong> inFront = 0;
+<a class="jxr_linenumber" name="L1012" href="#L1012">1012</a>             <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> point : points3D) {
+<a class="jxr_linenumber" name="L1013" href="#L1013">1013</a>                 copy.setHomogeneousCoordinates(point.getHomX(), point.getHomY(), point.getHomZ(), point.getHomW());
+<a class="jxr_linenumber" name="L1014" href="#L1014">1014</a>                 <strong class="jxr_keyword">if</strong> (camera.isPointInFrontOfCamera(copy)) {
+<a class="jxr_linenumber" name="L1015" href="#L1015">1015</a>                     inFront++;
+<a class="jxr_linenumber" name="L1016" href="#L1016">1016</a>                 }
+<a class="jxr_linenumber" name="L1017" href="#L1017">1017</a>             }
+<a class="jxr_linenumber" name="L1018" href="#L1018">1018</a>             <strong class="jxr_keyword">return</strong> 2 * inFront &gt; points3D.size();
+<a class="jxr_linenumber" name="L1019" href="#L1019">1019</a>         } <strong class="jxr_keyword">catch</strong> (<strong class="jxr_keyword">final</strong> <a name="CameraException" href="../../../../com/irurueta/geometry/CameraException.html#CameraException">CameraException</a> e) {
+<a class="jxr_linenumber" name="L1020" href="#L1020">1020</a>             <strong class="jxr_keyword">return</strong> false;
+<a class="jxr_linenumber" name="L1021" href="#L1021">1021</a>         }
+<a class="jxr_linenumber" name="L1022" href="#L1022">1022</a>     }
+<a class="jxr_linenumber" name="L1023" href="#L1023">1023</a> 
+<a class="jxr_linenumber" name="L1024" href="#L1024">1024</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L1025" href="#L1025">1025</a> <em class="jxr_javadoccomment">     * Normalizes provided row of m.</em>
+<a class="jxr_linenumber" name="L1026" href="#L1026">1026</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L1027" href="#L1027">1027</a> <em class="jxr_javadoccomment">     * @param m   matrix to be normalized.</em>
+<a class="jxr_linenumber" name="L1028" href="#L1028">1028</a> <em class="jxr_javadoccomment">     * @param row row to be normalized.</em>
+<a class="jxr_linenumber" name="L1029" href="#L1029">1029</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L1030" href="#L1030">1030</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> normalizeRow(<strong class="jxr_keyword">final</strong> Matrix m, <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">int</strong> row) {
+<a class="jxr_linenumber" name="L1031" href="#L1031">1031</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> cols = m.getColumns();
+<a class="jxr_linenumber" name="L1032" href="#L1032">1032</a> 
+<a class="jxr_linenumber" name="L1033" href="#L1033">1033</a>         <strong class="jxr_keyword">var</strong> norm = 0.0;
+<a class="jxr_linenumber" name="L1034" href="#L1034">1034</a>         <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">var</strong> i = 0; i &lt; cols; i++) {
+<a class="jxr_linenumber" name="L1035" href="#L1035">1035</a>             norm += Math.pow(m.getElementAt(row, i), 2.0);
+<a class="jxr_linenumber" name="L1036" href="#L1036">1036</a>         }
+<a class="jxr_linenumber" name="L1037" href="#L1037">1037</a>         norm = Math.sqrt(norm);
+<a class="jxr_linenumber" name="L1038" href="#L1038">1038</a> 
+<a class="jxr_linenumber" name="L1039" href="#L1039">1039</a>         <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">var</strong> i = 0; i &lt; cols; i++) {
+<a class="jxr_linenumber" name="L1040" href="#L1040">1040</a>             m.setElementAt(row, i, m.getElementAt(row, i) / norm);
+<a class="jxr_linenumber" name="L1041" href="#L1041">1041</a>         }
+<a class="jxr_linenumber" name="L1042" href="#L1042">1042</a>     }
+<a class="jxr_linenumber" name="L1043" href="#L1043">1043</a> 
+<a class="jxr_linenumber" name="L1044" href="#L1044">1044</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L1045" href="#L1045">1045</a> <em class="jxr_javadoccomment">     * A possible solution.</em>
+<a class="jxr_linenumber" name="L1046" href="#L1046">1046</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L1047" href="#L1047">1047</a>     <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">class</strong> Solution {
+<a class="jxr_linenumber" name="L1048" href="#L1048">1048</a>         <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L1049" href="#L1049">1049</a> <em class="jxr_javadoccomment">         * Pinhole camera using provided intrinsic parameters and estimated</em>
+<a class="jxr_linenumber" name="L1050" href="#L1050">1050</a> <em class="jxr_javadoccomment">         * transformation for this solution.</em>
+<a class="jxr_linenumber" name="L1051" href="#L1051">1051</a> <em class="jxr_javadoccomment">         */</em>
+<a class="jxr_linenumber" name="L1052" href="#L1052">1052</a>         <strong class="jxr_keyword">protected</strong> <a name="PinholeCamera" href="../../../../com/irurueta/geometry/PinholeCamera.html#PinholeCamera">PinholeCamera</a> camera;
+<a class="jxr_linenumber" name="L1053" href="#L1053">1053</a> 
+<a class="jxr_linenumber" name="L1054" href="#L1054">1054</a>         <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L1055" href="#L1055">1055</a> <em class="jxr_javadoccomment">         * Re-projection error.</em>
+<a class="jxr_linenumber" name="L1056" href="#L1056">1056</a> <em class="jxr_javadoccomment">         */</em>
+<a class="jxr_linenumber" name="L1057" href="#L1057">1057</a>         <strong class="jxr_keyword">protected</strong> <strong class="jxr_keyword">double</strong> reprojectionError;
+<a class="jxr_linenumber" name="L1058" href="#L1058">1058</a>     }
+<a class="jxr_linenumber" name="L1059" href="#L1059">1059</a> }
+</pre>
+<hr/>
+<div id="footer">© 2017–2026</div>
+</body>
+</html>

@@ -1,0 +1,245 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>HomogeneousPoint2DRefiner.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.refiners</a> &gt; <span class="el_source">HomogeneousPoint2DRefiner.java</span></div><h1>HomogeneousPoint2DRefiner.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2017 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.refiners;
+
+import com.irurueta.algebra.Matrix;
+import com.irurueta.geometry.HomogeneousPoint2D;
+import com.irurueta.geometry.Line2D;
+import com.irurueta.geometry.estimators.LockedException;
+import com.irurueta.geometry.estimators.NotReadyException;
+import com.irurueta.numerical.EvaluationException;
+import com.irurueta.numerical.GradientEstimator;
+import com.irurueta.numerical.fitting.LevenbergMarquardtMultiDimensionFitter;
+import com.irurueta.numerical.fitting.LevenbergMarquardtMultiDimensionFunctionEvaluator;
+import com.irurueta.numerical.robust.InliersData;
+
+import java.util.BitSet;
+import java.util.List;
+
+/**
+ * Refines an homogeneous 2D point by taking into account an initial estimation,
+ * inlier samples and their residuals.
+ * This class can be used to find a solution that minimizes error of inliers in
+ * LMSE terms.
+ * Typically, a refiner is used by a robust estimator, however it can also be
+ * useful in some other situations.
+ * &lt;p&gt;
+ * Points are parametrized by their homogeneous coordinates (which can represent points at infinity),
+ * and a gauge constraint keeps them at unit norm (see HomogeneousPointGauge).
+ */
+@SuppressWarnings(&quot;DuplicatedCode&quot;)
+public class HomogeneousPoint2DRefiner extends Point2DRefiner&lt;HomogeneousPoint2D&gt; {
+
+    /**
+     * Constructor.
+     */
+<span class="fc" id="L49">    public HomogeneousPoint2DRefiner() {</span>
+<span class="fc" id="L50">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param initialEstimation           initial estimation to be set.
+     * @param keepCovariance              true if covariance of estimation must be kept after
+     *                                    refinement, false otherwise.
+     * @param inliers                     set indicating which of the provided matches are inliers.
+     * @param residuals                   residuals for matched samples.
+     * @param numInliers                  number of inliers on initial estimation.
+     * @param samples                     collection of samples.
+     * @param refinementStandardDeviation standard deviation used for
+     *                                    Levenberg-Marquardt fitting.
+     */
+    public HomogeneousPoint2DRefiner(
+            final HomogeneousPoint2D initialEstimation, final boolean keepCovariance, final BitSet inliers,
+            final double[] residuals, final int numInliers, final List&lt;Line2D&gt; samples,
+            final double refinementStandardDeviation) {
+<span class="fc" id="L69">        super(initialEstimation, keepCovariance, inliers, residuals, numInliers, samples, refinementStandardDeviation);</span>
+<span class="fc" id="L70">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param initialEstimation           initial estimation to be set.
+     * @param keepCovariance              true if covariance of estimation must be kept after
+     *                                    refinement, false otherwise.
+     * @param inliersData                 inlier data, typically obtained from a robust
+     *                                    estimator.
+     * @param samples                     collection of samples.
+     * @param refinementStandardDeviation standard deviation used for
+     *                                    Levenberg-Marquardt fitting.
+     */
+    public HomogeneousPoint2DRefiner(
+            final HomogeneousPoint2D initialEstimation, final boolean keepCovariance, final InliersData inliersData,
+            final List&lt;Line2D&gt; samples, final double refinementStandardDeviation) {
+<span class="fc" id="L87">        super(initialEstimation, keepCovariance, inliersData, samples, refinementStandardDeviation);</span>
+<span class="fc" id="L88">    }</span>
+
+    /**
+     * Refines provided initial estimation.
+     *
+     * @return refined estimation.
+     * @throws NotReadyException if not enough input data has been provided.
+     * @throws LockedException   if estimator is locked because refinement is
+     *                           already in progress.
+     * @throws RefinerException  if refinement fails for some reason (e.g. unable
+     *                           to converge to a result).
+     */
+    @Override
+    public HomogeneousPoint2D refine() throws NotReadyException, LockedException, RefinerException {
+<span class="fc" id="L102">        final var result = new HomogeneousPoint2D();</span>
+<span class="fc" id="L103">        refine(result);</span>
+<span class="fc" id="L104">        return result;</span>
+    }
+
+    /**
+     * Refines provided initial estimation.
+     * This method always sets a value into provided result instance regardless
+     * of the fact that error has actually improved in LMSE terms or not.
+     *
+     * @param result instance where refined estimation will be stored.
+     * @return true if result improved (decreases) in LMSE terms respect to
+     * initial estimation, false if no improvement has been achieved.
+     * @throws NotReadyException if not enough input data has been provided.
+     * @throws LockedException   if estimator is locked because refinement is
+     *                           already in progress.
+     * @throws RefinerException  if refinement fails for some reason (e.g. unable
+     *                           to converge to a result).
+     */
+    @Override
+    public boolean refine(final HomogeneousPoint2D result) throws NotReadyException, LockedException, RefinerException {
+<span class="fc bfc" id="L123" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L124">            throw new LockedException();</span>
+        }
+<span class="pc bpc" id="L126" title="1 of 2 branches missed.">        if (!isReady()) {</span>
+<span class="nc" id="L127">            throw new NotReadyException();</span>
+        }
+
+<span class="fc" id="L130">        locked = true;</span>
+
+<span class="fc bfc" id="L132" title="All 2 branches covered.">        if (listener != null) {</span>
+<span class="fc" id="L133">            listener.onRefineStart(this, initialEstimation);</span>
+        }
+
+<span class="fc" id="L136">        final var initialTotalResidual = totalResidual(initialEstimation);</span>
+
+        try {
+<span class="fc" id="L139">            final var initParams = initialEstimation.asArray();</span>
+            // homogeneous coordinates are defined up to scale: start from a unit-norm
+            // point, which the gauge constraint below keeps during the fit
+<span class="fc" id="L142">            HomogeneousPointGauge.normalize(initParams);</span>
+
+            // output values to be fitted/optimized are the residuals of each inlier, whose
+            // ideal value is zero (the residuals of the initial estimation must not be used
+            // as target, otherwise the fit is already at its minimum and nothing is refined)
+            // An extra last sample holds the gauge constraint ||point||^2 - 1 = 0, which removes
+            // the scale ambiguity of homogeneous coordinates. Without it the normal matrix of
+            // the fit is rank-deficient and covariance estimation fails once residuals vanish.
+<span class="fc" id="L150">            final var y = new double[numInliers + 1];</span>
+            // input values will contain planes to compute residuals
+<span class="fc" id="L152">            final var nDims = Line2D.LINE_NUMBER_PARAMS;</span>
+<span class="fc" id="L153">            final var x = new Matrix(numInliers + 1, nDims);</span>
+<span class="fc" id="L154">            final var nSamples = inliers.length();</span>
+<span class="fc" id="L155">            var pos = 0;</span>
+<span class="fc bfc" id="L156" title="All 2 branches covered.">            for (var i = 0; i &lt; nSamples; i++) {</span>
+<span class="fc bfc" id="L157" title="All 2 branches covered.">                if (inliers.get(i)) {</span>
+                    // sample is inlier
+<span class="fc" id="L159">                    final var line = samples.get(i);</span>
+<span class="fc" id="L160">                    line.normalize();</span>
+<span class="fc" id="L161">                    x.setElementAt(pos, 0, line.getA());</span>
+<span class="fc" id="L162">                    x.setElementAt(pos, 1, line.getB());</span>
+<span class="fc" id="L163">                    x.setElementAt(pos, 2, line.getC());</span>
+
+<span class="fc" id="L165">                    y[pos] = 0.0;</span>
+<span class="fc" id="L166">                    pos++;</span>
+                }
+            }
+
+<span class="fc" id="L170">            final var evaluator = new LevenbergMarquardtMultiDimensionFunctionEvaluator() {</span>
+
+<span class="fc" id="L172">                private final Line2D line = new Line2D();</span>
+
+<span class="fc" id="L174">                private final HomogeneousPoint2D point = new HomogeneousPoint2D();</span>
+
+<span class="fc" id="L176">                private final GradientEstimator gradientEstimator = new GradientEstimator(p -&gt; {</span>
+<span class="fc" id="L177">                    this.point.setCoordinates(p);</span>
+<span class="fc" id="L178">                    return residual(this.point, line);</span>
+                });
+
+<span class="fc" id="L181">                private final HomogeneousPointGauge gauge = new HomogeneousPointGauge(numInliers);</span>
+
+                @Override
+                public int getNumberOfDimensions() {
+<span class="fc" id="L185">                    return nDims;</span>
+                }
+
+                @Override
+                public double[] createInitialParametersArray() {
+<span class="fc" id="L190">                    return initParams;</span>
+                }
+
+                @Override
+                public double evaluate(final int i, final double[] point, final double[] params,
+                                       final double[] derivatives) throws EvaluationException {
+<span class="fc bfc" id="L196" title="All 2 branches covered.">                    if (i == numInliers) {</span>
+<span class="fc" id="L197">                        return gauge.evaluate(params, derivatives);</span>
+                    }
+
+                    // point contains a,b,c values for line
+<span class="fc" id="L201">                    line.setParameters(point);</span>
+
+                    // params contains coordinates of point
+<span class="fc" id="L204">                    this.point.setCoordinates(params);</span>
+
+<span class="fc" id="L206">                    final var y = residual(this.point, line);</span>
+<span class="fc" id="L207">                    gradientEstimator.gradient(params, derivatives);</span>
+<span class="fc" id="L208">                    gauge.accumulate(derivatives);</span>
+
+<span class="fc" id="L210">                    return y;</span>
+                }
+            };
+
+<span class="fc" id="L214">            final var fitter = new LevenbergMarquardtMultiDimensionFitter(evaluator, x, y,</span>
+<span class="fc" id="L215">                    getRefinementStandardDeviation());</span>
+
+<span class="fc" id="L217">            fitter.fit();</span>
+
+            // obtain estimated params
+<span class="fc" id="L220">            final var params = fitter.getA();</span>
+
+            // update point
+<span class="fc" id="L223">            result.setCoordinates(params);</span>
+
+<span class="pc bpc" id="L225" title="1 of 2 branches missed.">            if (keepCovariance) {</span>
+                // keep covariance
+<span class="fc" id="L227">                covariance = fitter.getCovar();</span>
+            }
+
+<span class="fc" id="L230">            final var finalTotalResidual = totalResidual(result);</span>
+<span class="fc bfc" id="L231" title="All 2 branches covered.">            final var errorDecreased = finalTotalResidual &lt; initialTotalResidual;</span>
+
+<span class="fc bfc" id="L233" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L234">                listener.onRefineEnd(this, initialEstimation, result, errorDecreased);</span>
+            }
+
+<span class="fc" id="L237">            return errorDecreased;</span>
+<span class="nc" id="L238">        } catch (final Exception e) {</span>
+<span class="nc" id="L239">            throw new RefinerException(e);</span>
+        } finally {
+<span class="fc" id="L241">            locked = false;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

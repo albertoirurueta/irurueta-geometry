@@ -1,0 +1,422 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PointND.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry</a> &gt; <span class="el_source">PointND.java</span></div><h1>PointND.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.irurueta.geometry;
+
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.stream.IntStream;
+
+/**
+ * Abstract class defining the base interface of points in a Euclidean space of any number of dimensions
+ * {@code d &gt;= 1} (e.g. feature vectors, colour spaces or pose parameters).
+ * &lt;p&gt;
+ * Unlike {@link Point2D} and {@link Point3D}, N-dimensional points are only represented in inhomogeneous
+ * coordinates (see {@link InhomogeneousPointND}). Every concrete operation of this class is written only in
+ * terms of {@link #getDimensions()} and {@link #getInhomogeneousCoordinate(int)}, and any operation involving
+ * two points requires both of them to have the same number of dimensions.
+ * &lt;p&gt;
+ * N-dimensional points are used by {@code BoxND} and {@code KDTreeND}, as explained in the documentation page
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/boxes-kdtrees.html&quot;&gt;Boxes
+ * and KD-Trees&lt;/a&gt;.
+ * &lt;p&gt;
+ * Instances of this class are not thread-safe: they are meant to be configured and used from a single thread
+ * for performance reasons.
+ */
+public abstract class PointND implements Point&lt;PointND&gt; {
+
+    /**
+     * Defines the threshold used when comparing two values.
+     */
+    public static final double DEFAULT_COMPARISON_THRESHOLD = 1e-10;
+
+    /**
+     * Constant defining minimum threshold.
+     */
+    public static final double MIN_THRESHOLD = 0.0;
+
+    /**
+     * Prefix used by {@link #toString()}.
+     */
+    private static final String TO_STRING_PREFIX = &quot;PointND&quot;;
+
+    /**
+     * Error message used when a collection of points is null or empty.
+     */
+    private static final String EMPTY_POINTS_MESSAGE = &quot;points must be a non-empty collection&quot;;
+
+    /**
+     * Constructor of this class.
+     */
+<span class="fc" id="L64">    protected PointND() {</span>
+<span class="fc" id="L65">    }</span>
+
+    /**
+     * Creates an N-dimensional point having provided inhomogeneous coordinates.
+     *
+     * @param coordinates inhomogeneous coordinates of the point. Provided array is copied.
+     * @return created point.
+     * @throws IllegalArgumentException if provided coordinates are null or empty.
+     */
+    public static PointND create(final double... coordinates) {
+<span class="fc" id="L75">        return new InhomogeneousPointND(coordinates);</span>
+    }
+
+    /**
+     * Creates an N-dimensional point located at the origin and having provided number of dimensions.
+     *
+     * @param dimensions number of dimensions.
+     * @return created point.
+     * @throws IllegalArgumentException if provided number of dimensions is less than 1.
+     */
+    public static PointND create(final int dimensions) {
+<span class="fc" id="L86">        return new InhomogeneousPointND(dimensions);</span>
+    }
+
+    /**
+     * Computes the centroid of provided collection of points by computing the mean of their inhomogeneous
+     * coordinates, and stores the result into provided instance.
+     *
+     * @param points collection of points to compute centroid from.
+     * @param result instance where computed centroid will be stored.
+     * @throws IllegalArgumentException if provided collection is null or empty, contains null points, contains
+     *                                  points having different number of dimensions, or if result is null or
+     *                                  has a different number of dimensions than provided points.
+     */
+    public static void centroid(final Collection&lt;? extends PointND&gt; points, final PointND result) {
+<span class="fc bfc" id="L100" title="All 4 branches covered.">        if (points == null || points.isEmpty()) {</span>
+<span class="fc" id="L101">            throw new IllegalArgumentException(EMPTY_POINTS_MESSAGE);</span>
+        }
+<span class="fc bfc" id="L103" title="All 2 branches covered.">        if (result == null) {</span>
+<span class="fc" id="L104">            throw new IllegalArgumentException(&quot;result must not be null&quot;);</span>
+        }
+
+<span class="fc" id="L107">        final var dimensions = commonDimensions(points);</span>
+<span class="fc" id="L108">        final var sum = new double[dimensions];</span>
+<span class="fc bfc" id="L109" title="All 2 branches covered.">        for (final var point : points) {</span>
+<span class="fc bfc" id="L110" title="All 2 branches covered.">            for (var i = 0; i &lt; dimensions; i++) {</span>
+<span class="fc" id="L111">                sum[i] += point.getInhomogeneousCoordinate(i);</span>
+            }
+<span class="fc" id="L113">        }</span>
+
+<span class="fc" id="L115">        final var n = points.size();</span>
+<span class="fc bfc" id="L116" title="All 2 branches covered.">        for (var i = 0; i &lt; dimensions; i++) {</span>
+<span class="fc" id="L117">            sum[i] /= n;</span>
+        }
+<span class="fc" id="L119">        result.setCoordinates(sum);</span>
+<span class="fc" id="L120">    }</span>
+
+    /**
+     * Computes the centroid of provided collection of points by computing the mean of their inhomogeneous
+     * coordinates.
+     *
+     * @param points collection of points to compute centroid from.
+     * @return computed centroid.
+     * @throws IllegalArgumentException if provided collection is null or empty, contains null points or contains
+     *                                  points having different number of dimensions.
+     */
+    public static PointND centroid(final Collection&lt;? extends PointND&gt; points) {
+<span class="fc bfc" id="L132" title="All 4 branches covered.">        if (points == null || points.isEmpty()) {</span>
+<span class="fc" id="L133">            throw new IllegalArgumentException(EMPTY_POINTS_MESSAGE);</span>
+        }
+<span class="fc" id="L135">        final var result = create(commonDimensions(points));</span>
+<span class="fc" id="L136">        centroid(points, result);</span>
+<span class="fc" id="L137">        return result;</span>
+    }
+
+    /**
+     * Returns the inhomogeneous coordinates of this point as a new array.
+     *
+     * @return array containing the inhomogeneous coordinates of this point.
+     */
+    public abstract double[] asArray();
+
+    /**
+     * Stores the inhomogeneous coordinates of this point into provided array.
+     *
+     * @param result array where coordinates will be stored. Its length must be equal to the number of dimensions.
+     * @throws IllegalArgumentException if provided array length is not equal to the number of dimensions.
+     */
+    public abstract void asArray(double[] result);
+
+    /**
+     * Sets the inhomogeneous coordinates of this point.
+     *
+     * @param v inhomogeneous coordinates to be set. Its length must be equal to the number of dimensions.
+     * @throws IllegalArgumentException if provided array is null or its length is not equal to the number of
+     *                                  dimensions.
+     */
+    public abstract void setCoordinates(double... v);
+
+    /**
+     * Sets the coordinates of this point from provided point.
+     *
+     * @param point point to copy coordinates from.
+     * @throws IllegalArgumentException if provided point is null or has a different number of dimensions.
+     */
+    public abstract void setCoordinates(PointND point);
+
+    /**
+     * Determines whether this point is equal to provided one up to provided threshold on each coordinate.
+     * Points having different number of dimensions are never equal.
+     *
+     * @param point     point to compare.
+     * @param threshold maximum allowed absolute difference on each coordinate.
+     * @return true if both points are considered to be equal, false otherwise.
+     * @throws IllegalArgumentException if threshold is negative.
+     */
+    public abstract boolean equals(PointND point, double threshold);
+
+    /**
+     * Determines whether this point is equal to provided one up to {@link #DEFAULT_COMPARISON_THRESHOLD}.
+     *
+     * @param point point to compare.
+     * @return true if both points are considered to be equal, false otherwise.
+     */
+    public boolean equals(final PointND point) {
+<span class="fc" id="L190">        return equals(point, DEFAULT_COMPARISON_THRESHOLD);</span>
+    }
+
+    /**
+     * Determines whether this point is equal to provided object.
+     *
+     * @param obj object to compare.
+     * @return true if provided object is an N-dimensional point equal to this one up to
+     * {@link #DEFAULT_COMPARISON_THRESHOLD}, false otherwise.
+     */
+    @Override
+    public boolean equals(final Object obj) {
+<span class="fc bfc" id="L202" title="All 6 branches covered.">        return obj == this || (obj instanceof PointND point &amp;&amp; equals(point));</span>
+    }
+
+    /**
+     * Returns hash code value.
+     * Negative zero coordinates are hashed as positive zero, since both compare equal. Notice that
+     * {@link #equals(Object)} compares coordinates up to {@link #DEFAULT_COMPARISON_THRESHOLD}, so points that differ
+     * by less than that threshold are equal but might have different hash codes: avoid using points whose
+     * coordinates are not exactly equal as keys of hash-based collections.
+     *
+     * @return hash code value.
+     */
+    @Override
+    public int hashCode() {
+<span class="fc" id="L216">        final var dimensions = getDimensions();</span>
+<span class="fc" id="L217">        var result = 1;</span>
+<span class="fc bfc" id="L218" title="All 2 branches covered.">        for (var i = 0; i &lt; dimensions; i++) {</span>
+            // adding 0.0 turns -0.0 into 0.0
+<span class="fc" id="L220">            result = 31 * result + Double.hashCode(getInhomogeneousCoordinate(i) + 0.0);</span>
+        }
+<span class="fc" id="L222">        return result;</span>
+    }
+
+    /**
+     * Returns a textual representation of this point, e.g. {@code PointND[1.0, 2.0, 3.0]}.
+     *
+     * @return textual representation of this point.
+     */
+    @Override
+    public String toString() {
+<span class="fc" id="L232">        return TO_STRING_PREFIX + Arrays.toString(asArray());</span>
+    }
+
+    /**
+     * Returns Euclidean distance between this point and provided point.
+     *
+     * @param point point to compare.
+     * @return Euclidean distance between this point and provided point.
+     * @throws IllegalArgumentException if provided point is null or has a different number of dimensions.
+     */
+    @Override
+    public double distanceTo(final PointND point) {
+<span class="fc" id="L244">        return Math.sqrt(sqrDistanceTo(point));</span>
+    }
+
+    /**
+     * Returns squared Euclidean distance between this point and provided point.
+     *
+     * @param point point to compare.
+     * @return squared Euclidean distance between this point and provided point.
+     * @throws IllegalArgumentException if provided point is null or has a different number of dimensions.
+     */
+    @Override
+    public double sqrDistanceTo(final PointND point) {
+<span class="fc" id="L256">        checkSameDimensions(point);</span>
+<span class="fc" id="L257">        var result = 0.0;</span>
+<span class="fc" id="L258">        final var dimensions = getDimensions();</span>
+<span class="fc bfc" id="L259" title="All 2 branches covered.">        for (var i = 0; i &lt; dimensions; i++) {</span>
+<span class="fc" id="L260">            final var diff = getInhomogeneousCoordinate(i) - point.getInhomogeneousCoordinate(i);</span>
+<span class="fc" id="L261">            result += diff * diff;</span>
+        }
+<span class="fc" id="L263">        return result;</span>
+    }
+
+    /**
+     * Indicates whether every coordinate of this point is finite (neither NaN nor infinite).
+     *
+     * @return true if every coordinate is finite, false otherwise.
+     */
+    public boolean isFinite() {
+<span class="fc" id="L272">        return IntStream.range(0, getDimensions()).allMatch(i -&gt; Double.isFinite(getInhomogeneousCoordinate(i)));</span>
+    }
+
+    /**
+     * Computes the dot product of the inhomogeneous coordinates of this point and provided point.
+     *
+     * @param point point to compute dot product with.
+     * @return dot product.
+     * @throws IllegalArgumentException if provided point is null or has a different number of dimensions.
+     */
+    public double dotProduct(final PointND point) {
+<span class="fc" id="L283">        checkSameDimensions(point);</span>
+<span class="fc" id="L284">        var result = 0.0;</span>
+<span class="fc" id="L285">        final var dimensions = getDimensions();</span>
+<span class="fc bfc" id="L286" title="All 2 branches covered.">        for (var i = 0; i &lt; dimensions; i++) {</span>
+<span class="fc" id="L287">            result += getInhomogeneousCoordinate(i) * point.getInhomogeneousCoordinate(i);</span>
+        }
+<span class="fc" id="L289">        return result;</span>
+    }
+
+    /**
+     * Adds provided point to this point (coordinate-wise) and stores the result into provided instance.
+     * Result may be this same instance or provided point.
+     *
+     * @param point  point to be added.
+     * @param result instance where result will be stored.
+     * @throws IllegalArgumentException if provided point or result are null or have a different number of
+     *                                  dimensions.
+     */
+    public void add(final PointND point, final PointND result) {
+<span class="fc" id="L302">        checkSameDimensions(point);</span>
+<span class="fc" id="L303">        checkSameDimensions(result);</span>
+<span class="fc" id="L304">        final var dimensions = getDimensions();</span>
+<span class="fc bfc" id="L305" title="All 2 branches covered.">        for (var i = 0; i &lt; dimensions; i++) {</span>
+<span class="fc" id="L306">            result.setInhomogeneousCoordinate(i,</span>
+<span class="fc" id="L307">                    getInhomogeneousCoordinate(i) + point.getInhomogeneousCoordinate(i));</span>
+        }
+<span class="fc" id="L309">    }</span>
+
+    /**
+     * Adds provided point to this point (coordinate-wise) and returns the result as a new instance.
+     *
+     * @param point point to be added.
+     * @return a new point containing the result.
+     * @throws IllegalArgumentException if provided point is null or has a different number of dimensions.
+     */
+    public PointND addAndReturnNew(final PointND point) {
+<span class="fc" id="L319">        final var result = create(getDimensions());</span>
+<span class="fc" id="L320">        add(point, result);</span>
+<span class="fc" id="L321">        return result;</span>
+    }
+
+    /**
+     * Subtracts provided point from this point (coordinate-wise) and stores the result into provided instance.
+     * Result may be this same instance or provided point.
+     *
+     * @param point  point to be subtracted.
+     * @param result instance where result will be stored.
+     * @throws IllegalArgumentException if provided point or result are null or have a different number of
+     *                                  dimensions.
+     */
+    public void subtract(final PointND point, final PointND result) {
+<span class="fc" id="L334">        checkSameDimensions(point);</span>
+<span class="fc" id="L335">        checkSameDimensions(result);</span>
+<span class="fc" id="L336">        final var dimensions = getDimensions();</span>
+<span class="fc bfc" id="L337" title="All 2 branches covered.">        for (var i = 0; i &lt; dimensions; i++) {</span>
+<span class="fc" id="L338">            result.setInhomogeneousCoordinate(i,</span>
+<span class="fc" id="L339">                    getInhomogeneousCoordinate(i) - point.getInhomogeneousCoordinate(i));</span>
+        }
+<span class="fc" id="L341">    }</span>
+
+    /**
+     * Subtracts provided point from this point (coordinate-wise) and returns the result as a new instance.
+     *
+     * @param point point to be subtracted.
+     * @return a new point containing the result.
+     * @throws IllegalArgumentException if provided point is null or has a different number of dimensions.
+     */
+    public PointND subtractAndReturnNew(final PointND point) {
+<span class="fc" id="L351">        final var result = create(getDimensions());</span>
+<span class="fc" id="L352">        subtract(point, result);</span>
+<span class="fc" id="L353">        return result;</span>
+    }
+
+    /**
+     * Multiplies every coordinate of this point by provided factor and stores the result into provided instance.
+     * Result may be this same instance.
+     *
+     * @param factor scale factor.
+     * @param result instance where result will be stored.
+     * @throws IllegalArgumentException if result is null or has a different number of dimensions.
+     */
+    public void scale(final double factor, final PointND result) {
+<span class="fc" id="L365">        checkSameDimensions(result);</span>
+<span class="fc" id="L366">        final var dimensions = getDimensions();</span>
+<span class="fc bfc" id="L367" title="All 2 branches covered.">        for (var i = 0; i &lt; dimensions; i++) {</span>
+<span class="fc" id="L368">            result.setInhomogeneousCoordinate(i, factor * getInhomogeneousCoordinate(i));</span>
+        }
+<span class="fc" id="L370">    }</span>
+
+    /**
+     * Multiplies every coordinate of this point by provided factor and returns the result as a new instance.
+     *
+     * @param factor scale factor.
+     * @return a new point containing the result.
+     */
+    public PointND scaleAndReturnNew(final double factor) {
+<span class="fc" id="L379">        final var result = create(getDimensions());</span>
+<span class="fc" id="L380">        scale(factor, result);</span>
+<span class="fc" id="L381">        return result;</span>
+    }
+
+    /**
+     * Returns the number of dimensions shared by all provided points.
+     *
+     * @param points non-empty collection of points.
+     * @return common number of dimensions.
+     * @throws IllegalArgumentException if any point is null or points have different number of dimensions.
+     */
+    private static int commonDimensions(final Collection&lt;? extends PointND&gt; points) {
+<span class="fc" id="L392">        var dimensions = -1;</span>
+<span class="fc bfc" id="L393" title="All 2 branches covered.">        for (final var point : points) {</span>
+<span class="fc bfc" id="L394" title="All 2 branches covered.">            if (point == null) {</span>
+<span class="fc" id="L395">                throw new IllegalArgumentException(&quot;points must not contain null elements&quot;);</span>
+            }
+<span class="fc bfc" id="L397" title="All 2 branches covered.">            if (dimensions &lt; 0) {</span>
+<span class="fc" id="L398">                dimensions = point.getDimensions();</span>
+<span class="fc bfc" id="L399" title="All 2 branches covered.">            } else if (point.getDimensions() != dimensions) {</span>
+<span class="fc" id="L400">                throw new IllegalArgumentException(&quot;all points must have the same number of dimensions&quot;);</span>
+            }
+<span class="fc" id="L402">        }</span>
+<span class="fc" id="L403">        return dimensions;</span>
+    }
+
+    /**
+     * Checks that provided point is not null and has the same number of dimensions as this point.
+     *
+     * @param point point to be checked.
+     * @throws IllegalArgumentException if provided point is null or has a different number of dimensions.
+     */
+    private void checkSameDimensions(final PointND point) {
+<span class="fc bfc" id="L413" title="All 2 branches covered.">        if (point == null) {</span>
+<span class="fc" id="L414">            throw new IllegalArgumentException(&quot;point must not be null&quot;);</span>
+        }
+<span class="fc bfc" id="L416" title="All 2 branches covered.">        if (point.getDimensions() != getDimensions()) {</span>
+<span class="fc" id="L417">            throw new IllegalArgumentException(&quot;point dimensions &quot; + point.getDimensions()</span>
+<span class="fc" id="L418">                    + &quot; differ from expected dimensions &quot; + getDimensions());</span>
+        }
+<span class="fc" id="L420">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

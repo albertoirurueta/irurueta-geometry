@@ -1,0 +1,373 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EuclideanTransformation2DRefiner.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.refiners</a> &gt; <span class="el_source">EuclideanTransformation2DRefiner.java</span></div><h1>EuclideanTransformation2DRefiner.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2017 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.refiners;
+
+import com.irurueta.algebra.Matrix;
+import com.irurueta.algebra.WrongSizeException;
+import com.irurueta.geometry.CoordinatesType;
+import com.irurueta.geometry.EuclideanTransformation2D;
+import com.irurueta.geometry.Point2D;
+import com.irurueta.geometry.estimators.LockedException;
+import com.irurueta.geometry.estimators.NotReadyException;
+import com.irurueta.numerical.fitting.FittingException;
+import com.irurueta.numerical.fitting.LevenbergMarquardtMultiDimensionFitter;
+import com.irurueta.numerical.fitting.LevenbergMarquardtMultiDimensionFunctionEvaluator;
+import com.irurueta.numerical.robust.InliersData;
+
+import java.util.BitSet;
+import java.util.List;
+
+/**
+ * Refines a 2D Euclidean transformation by taking into account an initial
+ * estimation, inlier point matches and their residuals.
+ * This class can be used to find a solution that minimizes error of inliers in
+ * LMSE terms.
+ * Typically, a refiner is used by a robust estimator, however it can also be
+ * useful in some other situations.
+ * Instances of this class are not thread-safe: they are meant to be configured and executed from a
+ * single thread for performance reasons.
+ */
+@SuppressWarnings(&quot;DuplicatedCode&quot;)
+public class EuclideanTransformation2DRefiner extends
+        PairMatchesAndInliersDataRefiner&lt;EuclideanTransformation2D, Point2D, Point2D&gt; {
+
+    /**
+     * Number of coordinates (x and y) of the signed differences fitted for each inlier.
+     */
+    private static final int COMPONENTS = 2;
+
+    /**
+     * Tolerance used by the Levenberg-Marquardt fitter to stop iterating.
+     * It is tighter than the fitter default (1e-3), which stops too early on colinear data, but not so tight that
+     * large or noisy inlier sets risk reaching the fitter's maximum number of iterations (which would make the
+     * refinement fail and the robust estimator fall back to its non-refined estimate).
+     */
+    private static final double FITTER_TOLERANCE = 1e-6;
+
+    /**
+     * Point to be reused when computing residuals.
+     */
+<span class="fc" id="L63">    private final Point2D residualTestPoint = Point2D.create(CoordinatesType.HOMOGENEOUS_COORDINATES);</span>
+
+    /**
+     * Standard deviation used for Levenberg-Marquardt fitting during
+     * refinement.
+     * Returned value gives an indication of how much variance each residual
+     * has.
+     * Typically, this value is related to the threshold used on each robust
+     * estimation, since residuals of found inliers are within the range of
+     * such threshold.
+     */
+    private double refinementStandardDeviation;
+
+    /**
+     * Constructor.
+     */
+<span class="fc" id="L79">    public EuclideanTransformation2DRefiner() {</span>
+<span class="fc" id="L80">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param initialEstimation           initial estimation to be set.
+     * @param keepCovariance              true if covariance of estimation must be kept after
+     *                                    refinement, false otherwise.
+     * @param inliers                     set indicating which of the provided matches are inliers.
+     * @param residuals                   residuals for matched samples.
+     * @param numInliers                  number of inliers on initial estimation.
+     * @param samples1                    1st set of paired samples.
+     * @param samples2                    2nd set of paired samples.
+     * @param refinementStandardDeviation standard deviation used for
+     *                                    Levenberg-Marquardt fitting.
+     */
+    public EuclideanTransformation2DRefiner(
+            final EuclideanTransformation2D initialEstimation, final boolean keepCovariance, final BitSet inliers,
+            final double[] residuals, final int numInliers, final List&lt;Point2D&gt; samples1, final List&lt;Point2D&gt; samples2,
+            final double refinementStandardDeviation) {
+<span class="fc" id="L100">        super(initialEstimation, keepCovariance, inliers, residuals, numInliers, samples1, samples2);</span>
+<span class="fc" id="L101">        this.refinementStandardDeviation = refinementStandardDeviation;</span>
+<span class="fc" id="L102">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param initialEstimation           initial estimation to be set.
+     * @param keepCovariance              true if covariance of estimation must be kept after
+     *                                    refinement, false otherwise.
+     * @param inliersData                 inlier data, typically obtained from a robust
+     *                                    estimator.
+     * @param samples1                    1st set of paired samples.
+     * @param samples2                    2nd set of paired samples.
+     * @param refinementStandardDeviation standard deviation used for
+     *                                    Levenberg-Marquardt fitting.
+     */
+    public EuclideanTransformation2DRefiner(
+            final EuclideanTransformation2D initialEstimation, final boolean keepCovariance,
+            final InliersData inliersData, final List&lt;Point2D&gt; samples1, final List&lt;Point2D&gt; samples2,
+            final double refinementStandardDeviation) {
+<span class="fc" id="L121">        super(initialEstimation, keepCovariance, inliersData, samples1, samples2);</span>
+<span class="fc" id="L122">        this.refinementStandardDeviation = refinementStandardDeviation;</span>
+<span class="fc" id="L123">    }</span>
+
+    /**
+     * Gets standard deviation used for Levenberg-Marquardt fitting during
+     * refinement.
+     * Returned value gives an indication of how much variance each residual
+     * has.
+     * Typically, this value is related to the threshold used on each robust
+     * estimation, since residuals of found inliers are within the range of
+     * such threshold.
+     *
+     * @return standard deviation used for refinement.
+     */
+    public double getRefinementStandardDeviation() {
+<span class="fc" id="L137">        return refinementStandardDeviation;</span>
+    }
+
+    /**
+     * Sets standard deviation used for Levenberg-Marquardt fitting during
+     * refinement.
+     * Returned value gives an indication of how much variance each residual
+     * has.
+     * Typically, this value is related to the threshold used on each robust
+     * estimation, since residuals of found inliers are within the range of such
+     * threshold.
+     *
+     * @param refinementStandardDeviation standard deviation used for
+     *                                    refinement.
+     * @throws LockedException if estimator is locked.
+     */
+    public void setRefinementStandardDeviation(final double refinementStandardDeviation) throws LockedException {
+<span class="fc bfc" id="L154" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L155">            throw new LockedException();</span>
+        }
+<span class="fc" id="L157">        this.refinementStandardDeviation = refinementStandardDeviation;</span>
+<span class="fc" id="L158">    }</span>
+
+    /**
+     * Refines provided initial estimation.
+     *
+     * @return refines estimation.
+     * @throws NotReadyException if not enough input data has been provided.
+     * @throws LockedException   if estimator is locked because refinement is
+     *                           already in progress.
+     * @throws RefinerException  if refinement fails for some reason (e.g. unable
+     *                           to converge to a result).
+     */
+    @Override
+    public EuclideanTransformation2D refine() throws NotReadyException, LockedException, RefinerException {
+<span class="fc" id="L172">        final var result = new EuclideanTransformation2D();</span>
+<span class="fc" id="L173">        refine(result);</span>
+<span class="fc" id="L174">        return result;</span>
+    }
+
+    /**
+     * Refines provided initial estimation.
+     * This method always sets a value into provided result instance regardless
+     * of the fact that error has actually improved in LMSE terms or not.
+     *
+     * @param result instance where refined estimation will be stored.
+     * @return true if result improves (error decreases) in LMSE terms respect
+     * to initial estimation, false if no improvement has been achieved.
+     * @throws NotReadyException if not enough input data has been provided.
+     * @throws LockedException   if estimator is locked because refinement is
+     *                           already in progress.
+     * @throws RefinerException  if refinement fails for some reason (e.g. unable
+     *                           to converge to a result).
+     */
+    @Override
+    public boolean refine(final EuclideanTransformation2D result) throws NotReadyException, LockedException,
+            RefinerException {
+<span class="fc bfc" id="L194" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L195">            throw new LockedException();</span>
+        }
+<span class="pc bpc" id="L197" title="1 of 2 branches missed.">        if (!isReady()) {</span>
+<span class="nc" id="L198">            throw new NotReadyException();</span>
+        }
+
+<span class="fc" id="L201">        locked = true;</span>
+
+<span class="fc bfc" id="L203" title="All 2 branches covered.">        if (listener != null) {</span>
+<span class="fc" id="L204">            listener.onRefineStart(this, initialEstimation);</span>
+        }
+
+<span class="fc" id="L207">        final var initialTotalResidual = totalResidual(initialEstimation);</span>
+
+        try {
+            // parameters: rotation angle + translation
+<span class="fc" id="L211">            final var initParams = new double[1 + EuclideanTransformation2D.NUM_TRANSLATION_COORDS];</span>
+            // copy values
+<span class="fc" id="L213">            initParams[0] = initialEstimation.getRotation().getTheta();</span>
+<span class="fc" id="L214">            System.arraycopy(initialEstimation.getTranslation(), 0, initParams,</span>
+                    1, EuclideanTransformation2D.NUM_TRANSLATION_COORDS);
+
+            // The fitted outputs are the signed coordinate differences (x and y) between each transformed
+            // input point and its matched output point, whose ideal value is zero (the residuals of the
+            // initial estimation must not be used as target, otherwise the fit is already at its minimum
+            // and nothing is refined). Fitting signed differences (smooth, linear in the translation) instead
+            // of Euclidean distances (non-smooth at zero) lets Levenberg-Marquardt converge accurately, even
+            // when inlier points are colinear.
+<span class="fc" id="L223">            final var nOutputs = COMPONENTS * numInliers;</span>
+<span class="fc" id="L224">            final var y = new double[nOutputs];</span>
+            // input values contain 2 sets of 2D points plus the component (0 = x, 1 = y) of each output
+<span class="fc" id="L226">            final var nDims = 2 * Point2D.POINT2D_HOMOGENEOUS_COORDINATES_LENGTH + 1;</span>
+<span class="fc" id="L227">            final var x = new Matrix(nOutputs, nDims);</span>
+<span class="fc" id="L228">            final var nSamples = inliers.length();</span>
+<span class="fc" id="L229">            var pos = 0;</span>
+<span class="fc bfc" id="L230" title="All 2 branches covered.">            for (var i = 0; i &lt; nSamples; i++) {</span>
+<span class="fc bfc" id="L231" title="All 2 branches covered.">                if (inliers.get(i)) {</span>
+                    // sample is inlier
+<span class="fc" id="L233">                    final var inputPoint = samples1.get(i);</span>
+<span class="fc" id="L234">                    final var outputPoint = samples2.get(i);</span>
+<span class="fc" id="L235">                    inputPoint.normalize();</span>
+<span class="fc" id="L236">                    outputPoint.normalize();</span>
+<span class="fc bfc" id="L237" title="All 2 branches covered.">                    for (var component = 0; component &lt; COMPONENTS; component++) {</span>
+<span class="fc" id="L238">                        final var row = COMPONENTS * pos + component;</span>
+<span class="fc" id="L239">                        x.setElementAt(row, 0, inputPoint.getInhomX());</span>
+<span class="fc" id="L240">                        x.setElementAt(row, 1, inputPoint.getInhomY());</span>
+<span class="fc" id="L241">                        x.setElementAt(row, 2, 1.0);</span>
+<span class="fc" id="L242">                        x.setElementAt(row, 3, outputPoint.getInhomX());</span>
+<span class="fc" id="L243">                        x.setElementAt(row, 4, outputPoint.getInhomY());</span>
+<span class="fc" id="L244">                        x.setElementAt(row, 5, 1.0);</span>
+<span class="fc" id="L245">                        x.setElementAt(row, 6, component);</span>
+                        // y[row] is already 0.0
+                    }
+<span class="fc" id="L248">                    pos++;</span>
+                }
+            }
+
+<span class="fc" id="L252">            final var evaluator = new LevenbergMarquardtMultiDimensionFunctionEvaluator() {</span>
+
+                @Override
+                public int getNumberOfDimensions() {
+<span class="fc" id="L256">                    return nDims;</span>
+                }
+
+                @Override
+                public double[] createInitialParametersArray() {
+<span class="fc" id="L261">                    return initParams;</span>
+                }
+
+                @Override
+                public double evaluate(final int i, final double[] point, final double[] params,
+                                       final double[] derivatives) {
+                    // columns 0, 1 and 3, 4 hold inhomogeneous coordinates of input and output points
+                    // (columns 2 and 5 are w = 1)
+<span class="fc" id="L269">                    final var px = point[0];</span>
+<span class="fc" id="L270">                    final var py = point[1];</span>
+<span class="fc" id="L271">                    final var qx = point[3];</span>
+<span class="fc" id="L272">                    final var qy = point[4];</span>
+<span class="fc" id="L273">                    final var sin = Math.sin(params[0]);</span>
+<span class="fc" id="L274">                    final var cos = Math.cos(params[0]);</span>
+
+                    // derivatives of the signed difference respect to (theta, tx, ty)
+<span class="fc bfc" id="L277" title="All 2 branches covered.">                    if (point[6] == 0.0) {</span>
+<span class="fc" id="L278">                        derivatives[0] = -sin * px - cos * py;</span>
+<span class="fc" id="L279">                        derivatives[1] = 1.0;</span>
+<span class="fc" id="L280">                        derivatives[2] = 0.0;</span>
+<span class="fc" id="L281">                        return cos * px - sin * py + params[1] - qx;</span>
+                    } else {
+<span class="fc" id="L283">                        derivatives[0] = cos * px - sin * py;</span>
+<span class="fc" id="L284">                        derivatives[1] = 0.0;</span>
+<span class="fc" id="L285">                        derivatives[2] = 1.0;</span>
+<span class="fc" id="L286">                        return sin * px + cos * py + params[2] - qy;</span>
+                    }
+                }
+            };
+
+<span class="fc" id="L291">            final var fitter = new LevenbergMarquardtMultiDimensionFitter(evaluator, x, y,</span>
+<span class="fc" id="L292">                    getRefinementStandardDeviation());</span>
+            // The default tolerance (1e-3) is an absolute/relative change of chi-square, which stops the
+            // iterations too early when residuals are tiny (e.g. colinear data), leaving the translation
+            // inaccurate. A tighter tolerance (FITTER_TOLERANCE) is used; dependency tolerance is not scaled by sigma.
+<span class="fc" id="L296">            fitter.setTol(FITTER_TOLERANCE);</span>
+
+<span class="fc" id="L298">            fitter.fit();</span>
+
+            // obtain estimated params
+<span class="fc" id="L301">            final var params = fitter.getA();</span>
+
+            // update transformation
+<span class="fc" id="L304">            result.getRotation().setTheta(params[0]);</span>
+<span class="fc" id="L305">            System.arraycopy(params, 1, result.getTranslation(), 0,</span>
+                    EuclideanTransformation2D.NUM_TRANSLATION_COORDS);
+
+<span class="fc bfc" id="L308" title="All 2 branches covered.">            if (keepCovariance) {</span>
+                // keep covariance
+<span class="fc" id="L310">                covariance = fitter.getCovar();</span>
+            }
+
+<span class="fc" id="L313">            final var finalTotalResidual = totalResidual(result);</span>
+<span class="pc bpc" id="L314" title="1 of 2 branches missed.">            final var errorDecreased = finalTotalResidual &lt; initialTotalResidual;</span>
+
+<span class="fc bfc" id="L316" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L317">                listener.onRefineEnd(this, initialEstimation, result, errorDecreased);</span>
+            }
+
+<span class="fc" id="L320">            return errorDecreased;</span>
+
+<span class="fc" id="L322">        } catch (final WrongSizeException | FittingException | com.irurueta.numerical.NotReadyException</span>
+
+                | RuntimeException e) {
+<span class="fc" id="L325">            throw new RefinerException(e);</span>
+        } finally {
+<span class="fc" id="L327">            locked = false;</span>
+        }
+    }
+
+    /**
+     * Computes the residual between the Euclidean transformation and a pair or
+     * matched points.
+     *
+     * @param transformation a transformation.
+     * @param inputPoint     input 2D point.
+     * @param outputPoint    output 2D point.
+     * @return residual.
+     */
+    private double residual(final EuclideanTransformation2D transformation, final Point2D inputPoint,
+                            final Point2D outputPoint) {
+<span class="fc" id="L342">        inputPoint.normalize();</span>
+<span class="fc" id="L343">        outputPoint.normalize();</span>
+
+<span class="fc" id="L345">        transformation.transform(inputPoint, residualTestPoint);</span>
+<span class="fc" id="L346">        return residualTestPoint.distanceTo(outputPoint);</span>
+    }
+
+    /**
+     * Computes total residual among all provided inlier samples.
+     *
+     * @param transformation a transformation.
+     * @return total residual.
+     */
+    private double totalResidual(final EuclideanTransformation2D transformation) {
+<span class="fc" id="L356">        var result = 0.0;</span>
+
+<span class="fc" id="L358">        final var nSamples = inliers.length();</span>
+<span class="fc bfc" id="L359" title="All 2 branches covered.">        for (var i = 0; i &lt; nSamples; i++) {</span>
+<span class="fc bfc" id="L360" title="All 2 branches covered.">            if (inliers.get(i)) {</span>
+                // sample is inlier
+<span class="fc" id="L362">                final var inputPoint = samples1.get(i);</span>
+<span class="fc" id="L363">                final var outputPoint = samples2.get(i);</span>
+<span class="fc" id="L364">                inputPoint.normalize();</span>
+<span class="fc" id="L365">                outputPoint.normalize();</span>
+<span class="fc" id="L366">                result += residual(transformation, inputPoint, outputPoint);</span>
+            }
+        }
+
+<span class="fc" id="L370">        return result;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

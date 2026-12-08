@@ -1,0 +1,502 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PROSACPlaneCorrespondenceMetricTransformation3DRobustEstimator.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.estimators</a> &gt; <span class="el_source">PROSACPlaneCorrespondenceMetricTransformation3DRobustEstimator.java</span></div><h1>PROSACPlaneCorrespondenceMetricTransformation3DRobustEstimator.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.estimators;
+
+import com.irurueta.geometry.MetricTransformation3D;
+import com.irurueta.geometry.Plane;
+import com.irurueta.numerical.robust.PROSACRobustEstimator;
+import com.irurueta.numerical.robust.RobustEstimatorException;
+import com.irurueta.numerical.robust.RobustEstimatorMethod;
+
+import java.util.List;
+
+/**
+ * Finds the best metric 3D transformation for provided collections of matched
+ * planes using PROSAC algorithm.
+ */
+@SuppressWarnings(&quot;DuplicatedCode&quot;)
+public class PROSACPlaneCorrespondenceMetricTransformation3DRobustEstimator
+        extends PlaneCorrespondenceMetricTransformation3DRobustEstimator {
+
+    /**
+     * Constant defining default threshold to determine whether planes are
+     * inliers or not.
+     * Residuals to determine whether planes are inliers or not are computed by
+     * comparing two planes algebraically (e.g. doing the dot product of their
+     * parameters).
+     * A residual of 0 indicates that dot product was 1 or -1 and planes were
+     * equal.
+     * A residual of 1 indicates that dot product was 0 and planes were
+     * orthogonal.
+     * If dot product between planes is -1, then although their director vectors
+     * are opposed, planes are considered equal, since sign changes are not
+     * taken into account and their residuals will be 0.
+     */
+    public static final double DEFAULT_THRESHOLD = 1e-6;
+
+    /**
+     * Minimum value that can be set as threshold.
+     * Threshold must be strictly greater than 0.0.
+     */
+    public static final double MIN_THRESHOLD = 0.0;
+
+    /**
+     * Indicates that by default inliers will only be computed but not kept.
+     */
+    public static final boolean DEFAULT_COMPUTE_AND_KEEP_INLIERS = false;
+
+    /**
+     * Indicates that by default residuals will only be computed but not kept.
+     */
+    public static final boolean DEFAULT_COMPUTE_AND_KEEP_RESIDUALS = false;
+
+    /**
+     * Threshold to determine whether planes are inliers or not when testing
+     * possible estimation solutions.
+     * The threshold refers to the amount of error (i.e. distance and director
+     * vector angle difference) a possible solution has on a matched pair of
+     * planes.
+     */
+    private double threshold;
+
+    /**
+     * Quality scores corresponding to each pair of matched planes.
+     * The larger the score value the better the quality of the matching.
+     */
+    private double[] qualityScores;
+
+    /**
+     * Indicates whether inliers must be computed and kept.
+     */
+    private boolean computeAndKeepInliers;
+
+    /**
+     * Indicates whether residuals must be computed and kept.
+     */
+    private boolean computeAndKeepResiduals;
+
+    /**
+     * Constructor.
+     */
+    public PROSACPlaneCorrespondenceMetricTransformation3DRobustEstimator() {
+<span class="fc" id="L95">        super();</span>
+<span class="fc" id="L96">        threshold = DEFAULT_THRESHOLD;</span>
+<span class="fc" id="L97">        computeAndKeepInliers = DEFAULT_COMPUTE_AND_KEEP_INLIERS;</span>
+<span class="fc" id="L98">        computeAndKeepResiduals = DEFAULT_COMPUTE_AND_KEEP_RESIDUALS;</span>
+<span class="fc" id="L99">    }</span>
+
+    /**
+     * Constructor with lists of planes to be used to estimate a metric 3D
+     * transformation.
+     * Planes in the list located at the same position are considered to be
+     * matched. Hence, both lists must have the same size, and their size must
+     * be greater or equal than MINIMUM_SIZE.
+     *
+     * @param inputPlanes  list of input planes to be used to estimate a metric
+     *                     3D transformation.
+     * @param outputPlanes list of output planes to be used to estimate a metric
+     *                     3D transformation.
+     * @throws IllegalArgumentException if provided lists of planes don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public PROSACPlaneCorrespondenceMetricTransformation3DRobustEstimator(
+            final List&lt;Plane&gt; inputPlanes, final List&lt;Plane&gt; outputPlanes) {
+<span class="fc" id="L117">        super(inputPlanes, outputPlanes);</span>
+<span class="fc" id="L118">        threshold = DEFAULT_THRESHOLD;</span>
+<span class="fc" id="L119">        computeAndKeepInliers = DEFAULT_COMPUTE_AND_KEEP_INLIERS;</span>
+<span class="fc" id="L120">        computeAndKeepResiduals = DEFAULT_COMPUTE_AND_KEEP_RESIDUALS;</span>
+<span class="fc" id="L121">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     */
+    public PROSACPlaneCorrespondenceMetricTransformation3DRobustEstimator(
+            final PlaneCorrespondenceMetricTransformation3DRobustEstimatorListener listener) {
+<span class="fc" id="L131">        super(listener);</span>
+<span class="fc" id="L132">        threshold = DEFAULT_THRESHOLD;</span>
+<span class="fc" id="L133">        computeAndKeepInliers = DEFAULT_COMPUTE_AND_KEEP_INLIERS;</span>
+<span class="fc" id="L134">        computeAndKeepResiduals = DEFAULT_COMPUTE_AND_KEEP_RESIDUALS;</span>
+<span class="fc" id="L135">    }</span>
+
+    /**
+     * Constructor with listener and lists of planes to be used to estimate a
+     * metric 3D transformation.
+     * Planes in the list located at the same position are considered to be
+     * matched. Hence, both lists must have the same size, and their size must
+     * be greater or equal than MINIMUM_SIZE.
+     *
+     * @param listener     listener to be notified of events such as when estimation
+     *                     starts, ends or its progress significantly changes.
+     * @param inputPlanes  list of input planes to be used to estimate a metric
+     *                     3D transformation.
+     * @param outputPlanes list of output planes to be used to estimate a metric
+     *                     3D transformation.
+     * @throws IllegalArgumentException if provided lists of planes don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public PROSACPlaneCorrespondenceMetricTransformation3DRobustEstimator(
+            final PlaneCorrespondenceMetricTransformation3DRobustEstimatorListener listener,
+            final List&lt;Plane&gt; inputPlanes, final List&lt;Plane&gt; outputPlanes) {
+<span class="fc" id="L156">        super(listener, inputPlanes, outputPlanes);</span>
+<span class="fc" id="L157">        threshold = DEFAULT_THRESHOLD;</span>
+<span class="fc" id="L158">        computeAndKeepInliers = DEFAULT_COMPUTE_AND_KEEP_INLIERS;</span>
+<span class="fc" id="L159">        computeAndKeepResiduals = DEFAULT_COMPUTE_AND_KEEP_RESIDUALS;</span>
+<span class="fc" id="L160">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than MINIMUM_SIZE (i.e. 4 samples).
+     */
+    public PROSACPlaneCorrespondenceMetricTransformation3DRobustEstimator(final double[] qualityScores) {
+<span class="fc" id="L171">        super();</span>
+<span class="fc" id="L172">        threshold = DEFAULT_THRESHOLD;</span>
+<span class="fc" id="L173">        internalSetQualityScores(qualityScores);</span>
+<span class="fc" id="L174">        computeAndKeepInliers = DEFAULT_COMPUTE_AND_KEEP_INLIERS;</span>
+<span class="fc" id="L175">        computeAndKeepResiduals = DEFAULT_COMPUTE_AND_KEEP_RESIDUALS;</span>
+<span class="fc" id="L176">    }</span>
+
+    /**
+     * Constructor with lists of planes to be used to estimate a metric 2D
+     * transformation.
+     * Planes in the list located at the same position are considered to be
+     * matched. Hence, both lists must have the same size, and their size must
+     * be greater or equal than MINIMUM_SIZE.
+     *
+     * @param inputPlanes   list of input planes to be used to estimate a metric
+     *                      3D transformation.
+     * @param outputPlanes  list of output planes to be used to estimate a metric
+     *                      3D transformation.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      planes.
+     * @throws IllegalArgumentException if provided lists of planes and array
+     *                                  of quality scores don't have the same size or their size is smaller than
+     *                                  MINIMUM_SIZE.
+     */
+    public PROSACPlaneCorrespondenceMetricTransformation3DRobustEstimator(
+            final List&lt;Plane&gt; inputPlanes, final List&lt;Plane&gt; outputPlanes, final double[] qualityScores) {
+<span class="fc" id="L197">        super(inputPlanes, outputPlanes);</span>
+
+<span class="fc bfc" id="L199" title="All 2 branches covered.">        if (qualityScores.length != inputPlanes.size()) {</span>
+<span class="fc" id="L200">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L203">        threshold = DEFAULT_THRESHOLD;</span>
+<span class="fc" id="L204">        internalSetQualityScores(qualityScores);</span>
+<span class="fc" id="L205">        computeAndKeepInliers = DEFAULT_COMPUTE_AND_KEEP_INLIERS;</span>
+<span class="fc" id="L206">        computeAndKeepResiduals = DEFAULT_COMPUTE_AND_KEEP_RESIDUALS;</span>
+<span class="fc" id="L207">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      planes.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than MINIMUM_SIZE (i.e. 4 samples).
+     */
+    public PROSACPlaneCorrespondenceMetricTransformation3DRobustEstimator(
+            final PlaneCorrespondenceMetricTransformation3DRobustEstimatorListener listener,
+            final double[] qualityScores) {
+<span class="fc" id="L222">        super(listener);</span>
+<span class="fc" id="L223">        threshold = DEFAULT_THRESHOLD;</span>
+<span class="fc" id="L224">        internalSetQualityScores(qualityScores);</span>
+<span class="fc" id="L225">        computeAndKeepInliers = DEFAULT_COMPUTE_AND_KEEP_INLIERS;</span>
+<span class="fc" id="L226">        computeAndKeepResiduals = DEFAULT_COMPUTE_AND_KEEP_RESIDUALS;</span>
+<span class="fc" id="L227">    }</span>
+
+    /**
+     * Constructor with listener and lists of planes to be used to estimate a
+     * metric 3D transformation.
+     * Planes in the list located at the same position are considered to be
+     * matched. Hence, both lists must have the same size, and their size must
+     * be greater or equal than MINIMUM_SIZE.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param inputPlanes   list of input planes to be used to estimate a metric
+     *                      3D transformation.
+     * @param outputPlanes  list of output planes to be used to estimate a metric
+     *                      3D transformation.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      planes.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public PROSACPlaneCorrespondenceMetricTransformation3DRobustEstimator(
+            final PlaneCorrespondenceMetricTransformation3DRobustEstimatorListener listener,
+            final List&lt;Plane&gt; inputPlanes, final List&lt;Plane&gt; outputPlanes, final double[] qualityScores) {
+<span class="fc" id="L250">        super(listener, inputPlanes, outputPlanes);</span>
+
+<span class="fc bfc" id="L252" title="All 2 branches covered.">        if (qualityScores.length != inputPlanes.size()) {</span>
+<span class="fc" id="L253">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L256">        threshold = DEFAULT_THRESHOLD;</span>
+<span class="fc" id="L257">        internalSetQualityScores(qualityScores);</span>
+<span class="fc" id="L258">        computeAndKeepInliers = DEFAULT_COMPUTE_AND_KEEP_INLIERS;</span>
+<span class="fc" id="L259">        computeAndKeepResiduals = DEFAULT_COMPUTE_AND_KEEP_RESIDUALS;</span>
+<span class="fc" id="L260">    }</span>
+
+    /**
+     * Returns threshold to determine whether planes are inliers or not when
+     * testing possible estimation solutions.
+     * Residuals to determine whether planes are inliers or not are computed by
+     * comparing two planes algebraically (e.g. doing the dot product of their
+     * parameters).
+     * A residual of 0 indicates that dot product was 1 or -1 and planes were
+     * equal.
+     * A residual of 1 indicates that dot product was 0 and planes were
+     * orthogonal.
+     * If dot product between planes is -1, then although their director vectors
+     * are opposed, planes are considered equal, since sign changes are not
+     * taken into account and their residuals will be 0.
+     *
+     * @return threshold to determine whether matched planes are inliers or not.
+     */
+    public double getThreshold() {
+<span class="fc" id="L279">        return threshold;</span>
+    }
+
+    /**
+     * Sets threshold to determine whether planes are inliers or not when
+     * testing possible estimation solutions.
+     * Residuals to determine whether planes are inliers or not are computed by
+     * comparing two planes algebraically (e.g. doing the dot product of their
+     * parameters).
+     * A residual of 0 indicates that dot product was 1 or -1 and planes were
+     * equal.
+     * A residual of 1 indicates that dot product was 0 and planes were
+     * orthogonal.
+     * If dot product between planes is -1, then although their director vectors
+     * are opposed, planes are considered equal, since sign changes are not
+     * taken into account and their residuals will be 0.
+     *
+     * @param threshold threshold to determine whether matched planes are
+     *                  inliers or not.
+     * @throws IllegalArgumentException if provided value is equal or less than
+     *                                  zero.
+     * @throws LockedException          if robust estimator is locked because an
+     *                                  estimation is already in progress.
+     */
+    public void setThreshold(final double threshold) throws LockedException {
+<span class="fc bfc" id="L304" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L305">            throw new LockedException();</span>
+        }
+<span class="fc bfc" id="L307" title="All 2 branches covered.">        if (threshold &lt;= MIN_THRESHOLD) {</span>
+<span class="fc" id="L308">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L310">        this.threshold = threshold;</span>
+<span class="fc" id="L311">    }</span>
+
+    /**
+     * Returns quality scores corresponding to each pair of matched planes.
+     * The larger the score value the better the quality of the matching.
+     *
+     * @return quality scores corresponding to each pair of matched planes.
+     */
+    @Override
+    public double[] getQualityScores() {
+<span class="fc" id="L321">        return qualityScores;</span>
+    }
+
+    /**
+     * Sets quality scores corresponding to each pair of matched planes.
+     * The larger the score value the better the quality of the matching.
+     *
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      planes.
+     * @throws LockedException          if robust estimator is locked because an
+     *                                  estimation is already in progress.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than MINIMUM_SIZE (i.e. 4 samples).
+     */
+    @Override
+    public void setQualityScores(final double[] qualityScores) throws LockedException {
+<span class="fc bfc" id="L337" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L338">            throw new LockedException();</span>
+        }
+<span class="fc" id="L340">        internalSetQualityScores(qualityScores);</span>
+<span class="fc" id="L341">    }</span>
+
+    /**
+     * Indicates if estimator is ready to start the metric 3D transformation
+     * estimation.
+     * This is true when input data (i.e. lists of matched planes and quality
+     * scores) are provided and a minimum of MINIMUM_SIZE planes are available.
+     *
+     * @return true if estimator is ready, false otherwise.
+     */
+    @Override
+    public boolean isReady() {
+<span class="fc bfc" id="L353" title="All 6 branches covered.">        return super.isReady() &amp;&amp; qualityScores != null &amp;&amp; qualityScores.length == inputPlanes.size();</span>
+    }
+
+    /**
+     * Indicates whether inliers must be computed and kept.
+     *
+     * @return true if inliers must be computed and kept, false if inliers
+     * only need to be computed but not kept.
+     */
+    public boolean isComputeAndKeepInliersEnabled() {
+<span class="fc" id="L363">        return computeAndKeepInliers;</span>
+    }
+
+    /**
+     * Specifies whether inliers must be computed and kept.
+     *
+     * @param computeAndKeepInliers true if inliers must be computed and kept,
+     *                              false if inliers only need to be computed but not kept.
+     * @throws LockedException if estimator is locked.
+     */
+    public void setComputeAndKeepInliersEnabled(final boolean computeAndKeepInliers) throws LockedException {
+<span class="fc bfc" id="L374" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L375">            throw new LockedException();</span>
+        }
+<span class="fc" id="L377">        this.computeAndKeepInliers = computeAndKeepInliers;</span>
+<span class="fc" id="L378">    }</span>
+
+    /**
+     * Indicates whether residuals must be computed and kept.
+     *
+     * @return true if residuals must be computed and kept, false if residuals
+     * only need to be computed but not kept.
+     */
+    public boolean isComputeAndKeepResidualsEnabled() {
+<span class="fc" id="L387">        return computeAndKeepResiduals;</span>
+    }
+
+    /**
+     * Specifies whether residuals must be computed and kept.
+     *
+     * @param computeAndKeepResiduals true if residuals must be computed and
+     *                                kept, false if residuals only need to be computed but not kept.
+     * @throws LockedException if estimator is locked.
+     */
+    public void setComputeAndKeepResidualsEnabled(final boolean computeAndKeepResiduals) throws LockedException {
+<span class="fc bfc" id="L398" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L399">            throw new LockedException();</span>
+        }
+<span class="fc" id="L401">        this.computeAndKeepResiduals = computeAndKeepResiduals;</span>
+<span class="fc" id="L402">    }</span>
+
+    /**
+     * Estimates a metric 3D transformation using a robust estimator and
+     * the best set of matched 3D planes correspondences found using the robust
+     * estimator.
+     *
+     * @return a metric 3D transformation.
+     * @throws LockedException          if robust estimator is locked because an
+     *                                  estimation is already in progress.
+     * @throws NotReadyException        if provided input data is not enough to start
+     *                                  the estimation.
+     * @throws RobustEstimatorException if estimation fails for any reason
+     *                                  (i.e. numerical instability, no solution available, etc).
+     */
+    @Override
+    public MetricTransformation3D estimate() throws LockedException, NotReadyException, RobustEstimatorException {
+<span class="fc bfc" id="L419" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L420">            throw new LockedException();</span>
+        }
+<span class="fc bfc" id="L422" title="All 2 branches covered.">        if (!isReady()) {</span>
+<span class="fc" id="L423">            throw new NotReadyException();</span>
+        }
+
+<span class="fc" id="L426">        final var innerEstimator = new PROSACRobustEstimator&lt;&gt;(new RobustListener() {</span>
+
+            @Override
+            public double getThreshold() {
+<span class="fc" id="L430">                return threshold;</span>
+            }
+
+            @Override
+            public double[] getQualityScores() {
+<span class="fc" id="L435">                return qualityScores;</span>
+            }
+        });
+
+        try {
+<span class="fc" id="L440">            locked = true;</span>
+<span class="fc" id="L441">            inliersData = null;</span>
+<span class="fc bfc" id="L442" title="All 4 branches covered.">            innerEstimator.setComputeAndKeepInliersEnabled(computeAndKeepInliers || refineResult);</span>
+<span class="fc bfc" id="L443" title="All 4 branches covered.">            innerEstimator.setComputeAndKeepResidualsEnabled(computeAndKeepResiduals || refineResult);</span>
+<span class="fc" id="L444">            innerEstimator.setConfidence(confidence);</span>
+<span class="fc" id="L445">            innerEstimator.setMaxIterations(maxIterations);</span>
+<span class="fc" id="L446">            innerEstimator.setProgressDelta(progressDelta);</span>
+<span class="fc" id="L447">            final var transformation = innerEstimator.estimate();</span>
+<span class="fc" id="L448">            inliersData = innerEstimator.getInliersData();</span>
+<span class="fc" id="L449">            return attemptRefine(transformation);</span>
+<span class="nc" id="L450">        } catch (final com.irurueta.numerical.LockedException e) {</span>
+<span class="nc" id="L451">            throw new LockedException(e);</span>
+<span class="nc" id="L452">        } catch (final com.irurueta.numerical.NotReadyException e) {</span>
+<span class="nc" id="L453">            throw new NotReadyException(e);</span>
+        } finally {
+<span class="fc" id="L455">            locked = false;</span>
+        }
+    }
+
+    /**
+     * Returns method being used for robust estimation.
+     *
+     * @return method being used for robust estimation.
+     */
+    @Override
+    public RobustEstimatorMethod getMethod() {
+<span class="fc" id="L466">        return RobustEstimatorMethod.PROSAC;</span>
+    }
+
+    /**
+     * Gets standard deviation used for Levenberg-Marquardt fitting during
+     * refinement.
+     * Returned value gives an indication of how much variance each residual
+     * has.
+     * Typically, this value is related to the threshold used on each robust
+     * estimation, since residuals of found inliers are within the range of
+     * such threshold.
+     *
+     * @return standard deviation used for refinement.
+     */
+    @Override
+    protected double getRefinementStandardDeviation() {
+<span class="fc" id="L482">        return threshold;</span>
+    }
+
+    /**
+     * Sets quality scores corresponding to each pair of matched planes.
+     * This method is used internally and does not check whether instance is
+     * locked or not.
+     *
+     * @param qualityScores quality scores to be set.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than MINIMUM_SIZE.
+     */
+    private void internalSetQualityScores(final double[] qualityScores) {
+<span class="fc bfc" id="L495" title="All 2 branches covered.">        if (qualityScores.length &lt; MINIMUM_SIZE) {</span>
+<span class="fc" id="L496">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L499">        this.qualityScores = qualityScores;</span>
+<span class="fc" id="L500">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

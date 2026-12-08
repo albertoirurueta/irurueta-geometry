@@ -1,0 +1,1639 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Conic.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry</a> &gt; <span class="el_source">Conic.java</span></div><h1>Conic.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2012 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry;
+
+import com.irurueta.algebra.AlgebraException;
+import com.irurueta.algebra.Complex;
+import com.irurueta.algebra.Matrix;
+import com.irurueta.algebra.SingularValueDecomposer;
+import com.irurueta.algebra.Utils;
+import com.irurueta.algebra.WrongSizeException;
+import com.irurueta.numerical.NumericalException;
+import com.irurueta.numerical.roots.LaguerrePolynomialRootsEstimator;
+import com.irurueta.numerical.roots.RootEstimationException;
+
+import java.io.Serializable;
+import java.util.Arrays;
+
+
+/**
+ * This class contains the implementation of a conic.
+ */
+@SuppressWarnings(&quot;DuplicatedCode&quot;)
+public class Conic extends BaseConic implements Serializable {
+
+    /**
+     * Minimum absolute value of a denominator (1 + lambda * eigenvalue) or of
+     * an eigenvalue for it to be considered non-zero when computing closest
+     * points.
+     */
+    private static final double POLE_THRESHOLD = 1e-10;
+
+    /**
+     * Maximum number of Newton steps used to project onto the conic a candidate that does not satisfy the residual
+     * check.
+     */
+    private static final int MAX_PROJECTION_STEPS = 10;
+
+    /**
+     * Maximum relative displacement allowed when projecting an inaccurate candidate onto the conic.
+     */
+    private static final double MAX_PROJECTION_DISPLACEMENT = 1e-3;
+
+    /**
+     * Maximum number of Newton steps used to polish the roots of the polynomial in lambda.
+     */
+    private static final int MAX_NEWTON_STEPS = 100;
+
+    /**
+     * Relative threshold to consider that a component of the right hand side of
+     * the stationarity condition vanishes (hard case). It is deliberately loose (1e-6): when the query point is
+     * that close to a symmetry axis the roots of the polynomial in lambda are almost double and only accurate to
+     * about sqrt(machine epsilon), so the closed form candidates of the hard case are also evaluated to make sure
+     * that the symmetric solutions are always tried.
+     */
+    private static final double HARD_CASE_THRESHOLD = 1e-6;
+
+    /**
+     * Maximum relative residual of the conic equation for a candidate point to
+     * be accepted as locus of the conic.
+     */
+    private static final double RESIDUAL_THRESHOLD = 1e-6;
+
+    /**
+     * Ratio between the smallest and largest (in absolute value) eigenvalues of
+     * the quadratic part of a conic below which the conic is treated as a
+     * parabola when computing closest points.
+     */
+    private static final double PARABOLA_THRESHOLD = 1e-9;
+
+    /**
+     * Constructor.
+     */
+    public Conic() {
+<span class="fc" id="L87">        super();</span>
+<span class="fc" id="L88">    }</span>
+
+    /**
+     * Constructor of this class. This constructor accepts every parameter
+     * describing a conic (parameters a, b, c, d, e, f).
+     *
+     * @param a Parameter A of the conic.
+     * @param b Parameter B of the conic.
+     * @param c Parameter C of the conic.
+     * @param d Parameter D of the conic.
+     * @param e Parameter E of the conic.
+     * @param f Parameter F of the conic.
+     */
+    public Conic(final double a, final double b, final double c, final double d, final double e, final double f) {
+<span class="fc" id="L102">        super(a, b, c, d, e, f);</span>
+<span class="fc" id="L103">    }</span>
+
+    /**
+     * This method sets the matrix used to describe a conic.
+     * This matrix must be 3x3 and symmetric.
+     *
+     * @param m 3x3 Matrix describing the conic.
+     * @throws IllegalArgumentException    Raised when the size of the matrix is
+     *                                     not 3x3.
+     * @throws NonSymmetricMatrixException Raised when the conic matrix is not
+     *                                     symmetric.
+     */
+    public Conic(final Matrix m) throws NonSymmetricMatrixException {
+<span class="fc" id="L116">        super(m);</span>
+<span class="fc" id="L117">    }</span>
+
+    /**
+     * Creates conic where provided points are contained (are locus).
+     *
+     * @param point1 1st point.
+     * @param point2 2nd point.
+     * @param point3 3rd point.
+     * @param point4 4th point.
+     * @param point5 5th point.
+     * @throws CoincidentPointsException Raised if points are coincident or
+     *                                   produce a degenerated configuration.
+     */
+    public Conic(final Point2D point1, final Point2D point2, final Point2D point3, final Point2D point4,
+<span class="fc" id="L131">                 final Point2D point5) throws CoincidentPointsException {</span>
+<span class="fc" id="L132">        setParametersFromPoints(point1, point2, point3, point4, point5);</span>
+<span class="fc" id="L133">    }</span>
+
+    /**
+     * Checks if the given point is locus (lies within) this conic.
+     *
+     * @param point     Point to be checked.
+     * @param threshold Threshold of distance to determine whether the
+     *                  point is locus of the conic or not. Threshold might be needed because of
+     *                  machine precision issues. If not provided DEFAULT_LOCUS_THRESHOLD will be
+     *                  used instead.
+     * @return True if the point lies within this conic, false otherwise.
+     * @throws IllegalArgumentException Raised if threshold is negative.
+     */
+    public boolean isLocus(final Point2D point, final double threshold) {
+<span class="pc bpc" id="L147" title="1 of 2 branches missed.">        if (threshold &lt; MIN_THRESHOLD) {</span>
+<span class="nc" id="L148">            throw new IllegalArgumentException();</span>
+        }
+
+        try {
+<span class="fc" id="L152">            normalize();</span>
+<span class="fc" id="L153">            final var c = asMatrix();</span>
+<span class="fc" id="L154">            final var homPoint = new Matrix(Point2D.POINT2D_HOMOGENEOUS_COORDINATES_LENGTH, 1);</span>
+<span class="fc" id="L155">            point.normalize();</span>
+<span class="fc" id="L156">            homPoint.setElementAt(0, 0, point.getHomX());</span>
+<span class="fc" id="L157">            homPoint.setElementAt(1, 0, point.getHomY());</span>
+<span class="fc" id="L158">            homPoint.setElementAt(2, 0, point.getHomW());</span>
+<span class="fc" id="L159">            final var locusMatrix = homPoint.transposeAndReturnNew();</span>
+<span class="fc" id="L160">            locusMatrix.multiply(c);</span>
+<span class="fc" id="L161">            locusMatrix.multiply(homPoint);</span>
+
+<span class="fc bfc" id="L163" title="All 2 branches covered.">            return Math.abs(locusMatrix.getElementAt(0, 0)) &lt; threshold;</span>
+<span class="nc" id="L164">        } catch (final WrongSizeException ignore) {</span>
+<span class="nc" id="L165">            return false;</span>
+        }
+    }
+
+    /**
+     * Checks if the given point is locus (lies within) this conic.
+     *
+     * @param point Point to be checked.
+     * @return True if the point lies within this conic, false otherwise.
+     * @see #isLocus(Point2D, double)
+     */
+    public boolean isLocus(final Point2D point) {
+<span class="fc" id="L177">        return isLocus(point, DEFAULT_LOCUS_THRESHOLD);</span>
+    }
+
+    /**
+     * Computes the angle between two 2D points using this conic as a geometry
+     * base.
+     *
+     * @param pointA First point.
+     * @param pointB Second point.
+     * @return Angle between provided points given in radians..
+     */
+    public double angleBetweenPoints(final Point2D pointA, final Point2D pointB) {
+        try {
+            // retrieve conic as matrix
+<span class="fc" id="L191">            normalize();</span>
+<span class="fc" id="L192">            final var c = asMatrix();</span>
+<span class="fc" id="L193">            final var transHomPointA = new Matrix(1, Point2D.POINT2D_HOMOGENEOUS_COORDINATES_LENGTH);</span>
+<span class="fc" id="L194">            pointA.normalize();</span>
+<span class="fc" id="L195">            transHomPointA.setElementAt(0, 0, pointA.getHomX());</span>
+<span class="fc" id="L196">            transHomPointA.setElementAt(0, 1, pointA.getHomY());</span>
+<span class="fc" id="L197">            transHomPointA.setElementAt(0, 2, pointA.getHomW());</span>
+
+<span class="fc" id="L199">            final var tmp = transHomPointA.multiplyAndReturnNew(c);</span>
+            // This is
+            // homPointA' * C * homPointA
+<span class="fc" id="L202">            tmp.multiply(transHomPointA.transposeAndReturnNew());</span>
+
+<span class="fc" id="L204">            final var normA = tmp.getElementAt(0, 0);</span>
+
+<span class="fc" id="L206">            final var homPointB = new Matrix(Point2D.POINT2D_HOMOGENEOUS_COORDINATES_LENGTH, 1);</span>
+<span class="fc" id="L207">            pointB.normalize();</span>
+<span class="fc" id="L208">            homPointB.setElementAt(0, 0, pointB.getHomX());</span>
+<span class="fc" id="L209">            homPointB.setElementAt(1, 0, pointB.getHomY());</span>
+<span class="fc" id="L210">            homPointB.setElementAt(2, 0, pointB.getHomW());</span>
+
+<span class="fc" id="L212">            homPointB.transpose(tmp);</span>
+<span class="fc" id="L213">            tmp.multiply(c);</span>
+<span class="fc" id="L214">            tmp.multiply(homPointB);</span>
+
+<span class="fc" id="L216">            final var normB = tmp.getElementAt(0, 0);</span>
+
+<span class="fc" id="L218">            transHomPointA.multiply(c);</span>
+<span class="fc" id="L219">            transHomPointA.multiply(homPointB);</span>
+            // This is homPointA' * C * homPointB
+
+<span class="fc" id="L222">            final var angleNumerator = transHomPointA.getElementAt(0, 0);</span>
+
+<span class="fc" id="L224">            final var cosTheta = angleNumerator / Math.sqrt(normA * normB);</span>
+<span class="fc" id="L225">            return Math.acos(cosTheta);</span>
+<span class="nc" id="L226">        } catch (final WrongSizeException ignore) {</span>
+            // This will never happen
+<span class="nc" id="L228">            return 0.0;</span>
+        }
+    }
+
+    /**
+     * Checks if two points are perpendicular in the geometry base generated by
+     * this conic.
+     *
+     * @param pointA    First point.
+     * @param pointB    Second point.
+     * @param threshold Threshold to determine whether the points are
+     *                  perpendicular or not. If the dot product between provided points and this
+     *                  conic is greater than provided threshold, then points won't be assumed to
+     *                  be perpendicular. Threshold is provided because of machine precision
+     *                  limits, if not provided DEFAULT_PERPENDICULAR_THRESHOLD will be used
+     *                  instead.
+     * @return True if points are perpendicular, false otherwise.
+     * @throws IllegalArgumentException Raised if threshold is negative.
+     */
+    public boolean arePerpendicularPoints(final Point2D pointA, final Point2D pointB, final double threshold) {
+        try {
+            // retrieve conic as matrix
+<span class="fc" id="L250">            final var transHomPointA = new Matrix(1, Point2D.POINT2D_HOMOGENEOUS_COORDINATES_LENGTH);</span>
+<span class="fc" id="L251">            pointA.normalize();</span>
+<span class="fc" id="L252">            transHomPointA.setElementAt(0, 0, pointA.getHomX());</span>
+<span class="fc" id="L253">            transHomPointA.setElementAt(0, 1, pointA.getHomY());</span>
+<span class="fc" id="L254">            transHomPointA.setElementAt(0, 2, pointA.getHomW());</span>
+
+<span class="fc" id="L256">            final var homPointB = new Matrix(Point2D.POINT2D_HOMOGENEOUS_COORDINATES_LENGTH, 1);</span>
+<span class="fc" id="L257">            pointB.normalize();</span>
+<span class="fc" id="L258">            homPointB.setElementAt(0, 0, pointB.getHomX());</span>
+<span class="fc" id="L259">            homPointB.setElementAt(1, 0, pointB.getHomY());</span>
+<span class="fc" id="L260">            homPointB.setElementAt(2, 0, pointB.getHomW());</span>
+
+<span class="fc" id="L262">            normalize();</span>
+<span class="fc" id="L263">            final var c = asMatrix();</span>
+<span class="fc" id="L264">            transHomPointA.multiply(c);</span>
+<span class="fc" id="L265">            transHomPointA.multiply(homPointB);</span>
+            // This is homPointA' * C * homPointB
+
+<span class="fc" id="L268">            final var perpend = transHomPointA.getElementAt(0, 0);</span>
+
+<span class="fc bfc" id="L270" title="All 2 branches covered.">            return Math.abs(perpend) &lt; threshold;</span>
+<span class="nc" id="L271">        } catch (final WrongSizeException ignore) {</span>
+            // This will never happen
+<span class="nc" id="L273">            return false;</span>
+        }
+    }
+
+    /**
+     * Sets the values of the dual conic corresponding to this conic instance
+     * into provided dualConic instance.
+     * The dual conic is equal to the inverse of the conic matrix.
+     *
+     * @param dualConic Dual conic instance where the values of the dual conic
+     *                  of this conic instance will be stored.
+     * @throws DualConicNotAvailableException Raised if the dual conic does not
+     *                                        exist because this conic instance is degenerate (its inverse cannot be
+     *                                        computed).
+     */
+    public void dualConic(final DualConic dualConic) throws DualConicNotAvailableException {
+
+<span class="fc" id="L290">        final var conicMatrix = asMatrix();</span>
+        try {
+<span class="fc" id="L292">            final var invMatrix = Utils.inverse(conicMatrix);</span>
+
+            // ensure that resulting matrix after inversion is symmetric
+            // by computing the mean of off-diagonal elements
+<span class="fc" id="L296">            final var a = invMatrix.getElementAt(0, 0);</span>
+<span class="fc" id="L297">            final var b = 0.5 * (invMatrix.getElementAt(0, 1) + invMatrix.getElementAt(1, 0));</span>
+<span class="fc" id="L298">            final var c = invMatrix.getElementAt(1, 1);</span>
+<span class="fc" id="L299">            final var d = 0.5 * (invMatrix.getElementAt(0, 2) + invMatrix.getElementAt(2, 0));</span>
+<span class="fc" id="L300">            final var e = 0.5 * (invMatrix.getElementAt(1, 2) + invMatrix.getElementAt(2, 1));</span>
+<span class="fc" id="L301">            final var f = invMatrix.getElementAt(2, 2);</span>
+<span class="fc" id="L302">            dualConic.setParameters(a, b, c, d, e, f);</span>
+<span class="nc" id="L303">        } catch (final AlgebraException e) {</span>
+<span class="nc" id="L304">            throw new DualConicNotAvailableException(e);</span>
+<span class="fc" id="L305">        }</span>
+<span class="fc" id="L306">    }</span>
+
+    /**
+     * Computes the dual conic of this conic.
+     * The dual conic is equal to the inverse of the conic matrix.
+     *
+     * @return A new DualConic corresponding to the dual conic of this instance.
+     * @throws DualConicNotAvailableException Raised if the dual conic does not
+     *                                        exist because this conic instance is degenerate (its inverse cannot be
+     *                                        computed).
+     */
+    public DualConic getDualConic() throws DualConicNotAvailableException {
+<span class="fc" id="L318">        final var dualConic = new DualConic();</span>
+<span class="fc" id="L319">        dualConic(dualConic);</span>
+<span class="fc" id="L320">        return dualConic;</span>
+    }
+
+    /**
+     * Returns the ConicType of this conic.
+     *
+     * @return A ConicType describing the type of this conic. It can be
+     * one of the following: ELLIPSE_CONIC_TYPE, CIRCLE_CONIC_TYPE,
+     * PARABOLA_CONIC_TYPE, HYPERBOLA_CONIC_TYPE and
+     * RECTANGULAR_HYPERBOLA_CONIC_TYPE.
+     */
+    public ConicType getConicType() {
+        // computes and evaluates the following expression: b^2 - 4ac
+<span class="fc" id="L333">        final var expression = (b * b) - (a * c);</span>
+
+<span class="fc bfc" id="L335" title="All 2 branches covered.">        if (expression &lt; 0) {</span>
+            // conics are homogeneous, so a tolerance relative to the magnitude of the
+            // conic parameters is used to keep the result independent of scale
+<span class="fc" id="L338">            final var tolerance = DEFAULT_LOCUS_THRESHOLD * Math.max(Math.abs(a), Math.abs(c));</span>
+<span class="pc bpc" id="L339" title="1 of 4 branches missed.">            if (Math.abs(a - c) &lt;= tolerance &amp;&amp; Math.abs(b) &lt;= tolerance) {</span>
+<span class="fc" id="L340">                return ConicType.CIRCLE_CONIC_TYPE;</span>
+            } else {
+<span class="fc" id="L342">                return ConicType.ELLIPSE_CONIC_TYPE;</span>
+            }
+<span class="fc bfc" id="L344" title="All 2 branches covered.">        } else if (expression == 0) {</span>
+<span class="fc" id="L345">            return ConicType.PARABOLA_CONIC_TYPE;</span>
+        } else {
+            // expression &gt; 0
+<span class="fc bfc" id="L348" title="All 2 branches covered.">            if ((a + c) == 0) {</span>
+<span class="fc" id="L349">                return ConicType.RECTANGULAR_HYPERBOLA_CONIC_TYPE;</span>
+            } else {
+<span class="fc" id="L351">                return ConicType.HYPERBOLA_CONIC_TYPE;</span>
+            }
+        }
+    }
+
+    /**
+     * Sets parameters of this conic so that provided points lie within it (are
+     * locus).
+     *
+     * @param point1 1st point.
+     * @param point2 2nd point.
+     * @param point3 3rd point.
+     * @param point4 4th point.
+     * @param point5 5th point.
+     * @throws CoincidentPointsException Raised if points are coincident or
+     *                                   produce a degenerated configuration.
+     */
+    public final void setParametersFromPoints(
+            final Point2D point1, final Point2D point2, final Point2D point3, final Point2D point4,
+            final Point2D point5) throws CoincidentPointsException {
+
+        // normalize points to increase accuracy
+<span class="fc" id="L373">        point1.normalize();</span>
+<span class="fc" id="L374">        point2.normalize();</span>
+<span class="fc" id="L375">        point3.normalize();</span>
+<span class="fc" id="L376">        point4.normalize();</span>
+<span class="fc" id="L377">        point5.normalize();</span>
+
+        try {
+            // each point belonging to a conic follows equation:
+            // p' * C * p = 0 ==&gt;
+            // x^2 + y^2 + w^2 + 2*x*y + 2*x*w + 2*y*w = 0
+<span class="fc" id="L383">            final var m = new Matrix(5, 6);</span>
+<span class="fc" id="L384">            var x = point1.getHomX();</span>
+<span class="fc" id="L385">            var y = point1.getHomY();</span>
+<span class="fc" id="L386">            var w = point1.getHomW();</span>
+<span class="fc" id="L387">            m.setElementAt(0, 0, x * x);</span>
+<span class="fc" id="L388">            m.setElementAt(0, 1, 2.0 * x * y);</span>
+<span class="fc" id="L389">            m.setElementAt(0, 2, y * y);</span>
+<span class="fc" id="L390">            m.setElementAt(0, 3, 2.0 * x * w);</span>
+<span class="fc" id="L391">            m.setElementAt(0, 4, 2.0 * y * w);</span>
+<span class="fc" id="L392">            m.setElementAt(0, 5, w * w);</span>
+<span class="fc" id="L393">            x = point2.getHomX();</span>
+<span class="fc" id="L394">            y = point2.getHomY();</span>
+<span class="fc" id="L395">            w = point2.getHomW();</span>
+<span class="fc" id="L396">            m.setElementAt(1, 0, x * x);</span>
+<span class="fc" id="L397">            m.setElementAt(1, 1, 2.0 * x * y);</span>
+<span class="fc" id="L398">            m.setElementAt(1, 2, y * y);</span>
+<span class="fc" id="L399">            m.setElementAt(1, 3, 2.0 * x * w);</span>
+<span class="fc" id="L400">            m.setElementAt(1, 4, 2.0 * y * w);</span>
+<span class="fc" id="L401">            m.setElementAt(1, 5, w * w);</span>
+<span class="fc" id="L402">            x = point3.getHomX();</span>
+<span class="fc" id="L403">            y = point3.getHomY();</span>
+<span class="fc" id="L404">            w = point3.getHomW();</span>
+<span class="fc" id="L405">            m.setElementAt(2, 0, x * x);</span>
+<span class="fc" id="L406">            m.setElementAt(2, 1, 2.0 * x * y);</span>
+<span class="fc" id="L407">            m.setElementAt(2, 2, y * y);</span>
+<span class="fc" id="L408">            m.setElementAt(2, 3, 2.0 * x * w);</span>
+<span class="fc" id="L409">            m.setElementAt(2, 4, 2.0 * y * w);</span>
+<span class="fc" id="L410">            m.setElementAt(2, 5, w * w);</span>
+<span class="fc" id="L411">            x = point4.getHomX();</span>
+<span class="fc" id="L412">            y = point4.getHomY();</span>
+<span class="fc" id="L413">            w = point4.getHomW();</span>
+<span class="fc" id="L414">            m.setElementAt(3, 0, x * x);</span>
+<span class="fc" id="L415">            m.setElementAt(3, 1, 2.0 * x * y);</span>
+<span class="fc" id="L416">            m.setElementAt(3, 2, y * y);</span>
+<span class="fc" id="L417">            m.setElementAt(3, 3, 2.0 * x * w);</span>
+<span class="fc" id="L418">            m.setElementAt(3, 4, 2.0 * y * w);</span>
+<span class="fc" id="L419">            m.setElementAt(3, 5, w * w);</span>
+<span class="fc" id="L420">            x = point5.getHomX();</span>
+<span class="fc" id="L421">            y = point5.getHomY();</span>
+<span class="fc" id="L422">            w = point5.getHomW();</span>
+<span class="fc" id="L423">            m.setElementAt(4, 0, x * x);</span>
+<span class="fc" id="L424">            m.setElementAt(4, 1, 2.0 * x * y);</span>
+<span class="fc" id="L425">            m.setElementAt(4, 2, y * y);</span>
+<span class="fc" id="L426">            m.setElementAt(4, 3, 2.0 * x * w);</span>
+<span class="fc" id="L427">            m.setElementAt(4, 4, 2.0 * y * w);</span>
+<span class="fc" id="L428">            m.setElementAt(4, 5, w * w);</span>
+
+            // normalize each row to increase accuracy
+<span class="fc" id="L431">            final var row = new double[6];</span>
+            double rowNorm;
+
+<span class="fc bfc" id="L434" title="All 2 branches covered.">            for (var j = 0; j &lt; 5; j++) {</span>
+<span class="fc" id="L435">                m.getSubmatrixAsArray(j, 0, j, 5, row);</span>
+<span class="fc" id="L436">                rowNorm = Utils.normF(row);</span>
+<span class="fc bfc" id="L437" title="All 2 branches covered.">                for (var i = 0; i &lt; 6; i++) {</span>
+<span class="fc" id="L438">                    m.setElementAt(j, i, m.getElementAt(j, i) / rowNorm);</span>
+                }
+            }
+
+<span class="fc" id="L442">            final var decomposer = new SingularValueDecomposer(m);</span>
+<span class="fc" id="L443">            decomposer.decompose();</span>
+
+<span class="fc bfc" id="L445" title="All 2 branches covered.">            if (decomposer.getRank() &lt; 5) {</span>
+<span class="fc" id="L446">                throw new CoincidentPointsException();</span>
+            }
+
+            // the right null-space of m contains the parameters a, b, c, d, e ,f
+            // of the conic
+<span class="fc" id="L451">            final var v = decomposer.getV();</span>
+
+<span class="fc" id="L453">            final var a = v.getElementAt(0, 5);</span>
+<span class="fc" id="L454">            final var b = v.getElementAt(1, 5);</span>
+<span class="fc" id="L455">            final var c = v.getElementAt(2, 5);</span>
+<span class="fc" id="L456">            final var d = v.getElementAt(3, 5);</span>
+<span class="fc" id="L457">            final var e = v.getElementAt(4, 5);</span>
+<span class="fc" id="L458">            final var f = v.getElementAt(5, 5);</span>
+
+<span class="fc" id="L460">            setParameters(a, b, c, d, e, f);</span>
+<span class="nc" id="L461">        } catch (final AlgebraException ex) {</span>
+<span class="nc" id="L462">            throw new CoincidentPointsException(ex);</span>
+<span class="fc" id="L463">        }</span>
+<span class="fc" id="L464">    }</span>
+
+    /**
+     * Returns a line tangent to this conic at provided point. Provided point
+     * must be locus of this conic, otherwise a NotLocusException will be thrown.
+     *
+     * @param point a locus point of this conic.
+     * @return A 2D line tangent to this conic at provided point.
+     * @throws NotLocusException if provided point is not locus of this conic up
+     *                           to DEFAULT_LOCUS_THRESHOLD.
+     */
+    public Line2D getTangentLineAt(final Point2D point) throws NotLocusException {
+<span class="fc" id="L476">        final var line = new Line2D();</span>
+<span class="fc" id="L477">        tangentLineAt(point, line, DEFAULT_LOCUS_THRESHOLD);</span>
+<span class="fc" id="L478">        return line;</span>
+    }
+
+    /**
+     * Computes a line tangent to this conic at provided point. Provided point
+     * must be locus of this conic, otherwise a NotLocusException will be thrown.
+     *
+     * @param point     a locus point of this conic.
+     * @param line      instance of a 2D line where result will be stored.
+     * @param threshold threshold to determine if provided point is locus.
+     * @throws NotLocusException        if provided point is not locus of this conic up
+     *                                  to provided threshold.
+     * @throws IllegalArgumentException if provided threshold is negative.
+     */
+    public void tangentLineAt(final Point2D point, final Line2D line, final double threshold) throws NotLocusException {
+<span class="pc bpc" id="L493" title="1 of 2 branches missed.">        if (!isLocus(point, threshold)) {</span>
+<span class="nc" id="L494">            throw new NotLocusException();</span>
+        }
+
+<span class="fc" id="L497">        point.normalize();</span>
+<span class="fc" id="L498">        normalize();</span>
+
+<span class="fc" id="L500">        final var c = asMatrix();</span>
+
+        try {
+<span class="fc" id="L503">            final var p = new Matrix(Point2D.POINT2D_HOMOGENEOUS_COORDINATES_LENGTH, 1);</span>
+<span class="fc" id="L504">            p.setElementAt(0, 0, point.getHomX());</span>
+<span class="fc" id="L505">            p.setElementAt(1, 0, point.getHomY());</span>
+<span class="fc" id="L506">            p.setElementAt(2, 0, point.getHomW());</span>
+
+<span class="fc" id="L508">            c.multiply(p);</span>
+<span class="nc" id="L509">        } catch (final WrongSizeException ignore) {</span>
+            // never happens
+<span class="fc" id="L511">        }</span>
+
+<span class="fc" id="L513">        line.setParameters(c.getElementAt(0, 0), c.getElementAt(1, 0),</span>
+<span class="fc" id="L514">                c.getElementAt(2, 0));</span>
+<span class="fc" id="L515">    }</span>
+
+    /**
+     * Gets the intersections of provided line with this conic, using
+     * {@link #DEFAULT_LOCUS_THRESHOLD} as threshold to detect tangent lines and
+     * lines contained in the conic.
+     * &lt;p&gt;
+     * See {@link #intersections(Line2D, Point2D, Point2D, double)} for details
+     * about the algorithm, outcomes and references.
+     *
+     * @param line line to be intersected with this conic.
+     * @return array containing one point (tangent line) or two points
+     * (secant line) where the line meets this conic. Returned points are
+     * {@link HomogeneousPoint2D} instances, so they can be at infinity.
+     * @throws NoIntersectionException if the line does not intersect this conic
+     *                                 on real points, or the line is contained in this conic (which
+     *                                 is then degenerate), so that the intersection is not a set of
+     *                                 up to two points.
+     * @throws NullPointerException    if provided line is null.
+     */
+    public Point2D[] getIntersections(final Line2D line) throws NoIntersectionException {
+<span class="fc" id="L536">        return getIntersections(line, DEFAULT_LOCUS_THRESHOLD);</span>
+    }
+
+    /**
+     * Gets the intersections of provided line with this conic.
+     * &lt;p&gt;
+     * See {@link #intersections(Line2D, Point2D, Point2D, double)} for details
+     * about the algorithm, outcomes and references.
+     *
+     * @param line      line to be intersected with this conic.
+     * @param threshold threshold (relative to the scale of the quadratic
+     *                  equation described in
+     *                  {@link #intersections(Line2D, Point2D, Point2D, double)})
+     *                  to determine whether the line is tangent to this conic
+     *                  or is contained in it.
+     * @return array containing one point (tangent line) or two points
+     * (secant line) where the line meets this conic. Returned points are
+     * {@link HomogeneousPoint2D} instances, so they can be at infinity.
+     * @throws NoIntersectionException  if the line does not intersect this conic
+     *                                  on real points, or the line is contained in this conic (which
+     *                                  is then degenerate), so that the intersection is not a set of
+     *                                  up to two points.
+     * @throws IllegalArgumentException if provided threshold is negative.
+     * @throws NullPointerException     if provided line is null.
+     */
+    public Point2D[] getIntersections(final Line2D line, final double threshold) throws NoIntersectionException {
+<span class="fc" id="L562">        final var result1 = new HomogeneousPoint2D();</span>
+<span class="fc" id="L563">        final var result2 = new HomogeneousPoint2D();</span>
+<span class="fc" id="L564">        final var count = intersections(line, result1, result2, threshold);</span>
+<span class="fc bfc" id="L565" title="All 2 branches covered.">        return count == 1 ? new Point2D[]{result1} : new Point2D[]{result1, result2};</span>
+    }
+
+    /**
+     * Computes the intersections of provided line with this conic, which are
+     * up to two points.
+     * &lt;p&gt;
+     * A line {@code l} meets a conic {@code C} at the points {@code p} that
+     * fulfill both {@code l'p = 0} and {@code p'Cp = 0}. Let {@code p1} and
+     * {@code p2} be an orthonormal basis of the null-space of {@code l'}, so
+     * that any point of the line (including its point at infinity) can be
+     * written, in homogeneous coordinates, as {@code p = s*p1 + t*p2}. Using
+     * the symmetry of {@code C}, the conic equation becomes the homogeneous
+     * quadratic equation
+     * &lt;pre&gt;
+     *     s^2 * S(p1, p1) + 2 * s * t * S(p1, p2) + t^2 * S(p2, p2) = 0
+     * &lt;/pre&gt;
+     * where {@code S(u, v) = u'Cv}. This is the homogeneous version of
+     * equation 1.44 of the reference below (which uses {@code m + lambda*m'}
+     * and thus requires {@code t != 0}). Its discriminant
+     * {@code S(p1, p2)^2 - S(p1, p1) * S(p2, p2)} determines the outcome:
+     * &lt;ul&gt;
+     *     &lt;li&gt;positive: the line is secant and meets the conic at two distinct
+     *     real points, which are returned in {@code result1} and
+     *     {@code result2}. The method returns 2.&lt;/li&gt;
+     *     &lt;li&gt;zero up to provided threshold: the line is tangent to the conic
+     *     (double root) and the single point of contact is returned in
+     *     {@code result1}; {@code result2} is left untouched. The method
+     *     returns 1.&lt;/li&gt;
+     *     &lt;li&gt;negative: the roots are complex, so the line does not meet the
+     *     conic on real points and a {@link NoIntersectionException} is
+     *     thrown.&lt;/li&gt;
+     *     &lt;li&gt;zero up to provided threshold, and additionally the trace of the
+     *     quadratic's matrix ({@code S(p1, p1) + S(p2, p2)}) is also zero up to
+     *     the same threshold: the quadratic is identically zero, so the whole
+     *     line is contained in this conic, which is then degenerate. The
+     *     intersection is not a set of up to two points, so a
+     *     {@link NoIntersectionException} is thrown. This is checked only once
+     *     the discriminant itself is already within the tangency threshold, so
+     *     it can never override a robustly secant or tangent classification.&lt;/li&gt;
+     * &lt;/ul&gt;
+     * Because the line is parametrized in homogeneous coordinates, points at
+     * infinity (e.g. a line parallel to the axis of a parabola or to an
+     * asymptote of a hyperbola) need no special treatment: they are returned
+     * as points whose homogeneous {@code w} coordinate is (almost) zero.
+     * &lt;p&gt;
+     * Both the conic and the line are scaled to unit norm on private copies in
+     * order to assess the threshold, so the outcome does not depend on the
+     * scale of their parameters and neither this conic nor provided line are
+     * modified.
+     * &lt;p&gt;
+     * Reference: A. Irurueta. &quot;Fixed Scene 3D Reconstruction for Mobile
+     * Applications&quot; (PhD thesis, unpublished), section 1.2.6.1 &quot;Line-conic
+     * intersections&quot;, Proof 1.2, equations 1.34 to 1.44, printed pages 8-9
+     * (the repository documentation lists it as the PhD report).
+     *
+     * @param line      line to be intersected with this conic.
+     * @param result1   point where the first intersection will be stored. For
+     *                  greater accuracy it is recommended to use an
+     *                  {@link HomogeneousPoint2D} instance.
+     * @param result2   point where the second intersection will be stored when
+     *                  the line is secant to the conic. It is left untouched
+     *                  otherwise. For greater accuracy it is recommended to use
+     *                  an {@link HomogeneousPoint2D} instance.
+     * @param threshold threshold (relative to the scale of the coefficients of
+     *                  the quadratic equation described above) to determine
+     *                  whether the line is tangent to this conic or is
+     *                  contained in it.
+     * @return number of intersections found (1 for a tangent line or 2 for a
+     * secant line).
+     * @throws NoIntersectionException  if the line does not intersect this conic
+     *                                  on real points, or the line is contained in this conic.
+     * @throws IllegalArgumentException if provided threshold is negative, or if
+     *                                  {@code result1} and {@code result2} are the same instance (aliasing
+     *                                  them would silently lose the first intersection point when the line
+     *                                  is secant).
+     * @throws NullPointerException     if provided line is null.
+     */
+    @SuppressWarnings(&quot;PMD.CompareObjectsWithEquals&quot;)
+    public int intersections(
+            final Line2D line, final Point2D result1, final Point2D result2, final double threshold)
+            throws NoIntersectionException {
+<span class="fc bfc" id="L647" title="All 2 branches covered.">        if (threshold &lt; MIN_THRESHOLD) {</span>
+<span class="fc" id="L648">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc bfc" id="L650" title="All 2 branches covered.">        if (result1 == result2) {</span>
+<span class="fc" id="L651">            throw new IllegalArgumentException(&quot;result1 and result2 must be distinct instances&quot;);</span>
+        }
+
+<span class="fc" id="L654">        final var points = computeLineIntersections(line, threshold);</span>
+
+<span class="fc" id="L656">        result1.setHomogeneousCoordinates(points[0][0], points[0][1], points[0][2]);</span>
+<span class="fc bfc" id="L657" title="All 2 branches covered.">        if (points.length &gt; 1) {</span>
+<span class="fc" id="L658">            result2.setHomogeneousCoordinates(points[1][0], points[1][1], points[1][2]);</span>
+        }
+<span class="fc" id="L660">        return points.length;</span>
+    }
+
+    /**
+     * Gets the point of this conic that is closest to provided point, using
+     * {@link #DEFAULT_LOCUS_THRESHOLD} as threshold to detect degenerate
+     * conics.
+     * &lt;p&gt;
+     * See {@link #closestPoint(Point2D, Point2D, double)} for details about the
+     * algorithm and its references. Provided point is not modified.
+     *
+     * @param point point whose closest point on this conic is wanted. It must be
+     *              a finite point (i.e. not at infinity).
+     * @return a new point containing the closest point of this conic.
+     * @throws DegenerateConicException if this conic is degenerate or has no real
+     *                                  points.
+     * @throws IllegalArgumentException if provided point is not finite.
+     */
+    public Point2D getClosestPoint(final Point2D point) throws DegenerateConicException {
+<span class="fc" id="L679">        return getClosestPoint(point, DEFAULT_LOCUS_THRESHOLD);</span>
+    }
+
+    /**
+     * Gets the point of this conic that is closest to provided point.
+     * &lt;p&gt;
+     * See {@link #closestPoint(Point2D, Point2D, double)} for details about the
+     * algorithm and its references. Provided point is not modified.
+     *
+     * @param point     point whose closest point on this conic is wanted. It must
+     *                  be a finite point (i.e. not at infinity).
+     * @param threshold relative threshold used to detect degenerate conics.
+     * @return a new point containing the closest point of this conic.
+     * @throws DegenerateConicException if this conic is degenerate or has no real
+     *                                  points.
+     * @throws IllegalArgumentException if provided threshold is negative or
+     *                                  provided point is not finite.
+     */
+    public Point2D getClosestPoint(final Point2D point, final double threshold) throws DegenerateConicException {
+<span class="fc" id="L698">        final var result = Point2D.create();</span>
+<span class="fc" id="L699">        closestPoint(point, result, threshold);</span>
+<span class="fc" id="L700">        return result;</span>
+    }
+
+    /**
+     * Computes the point of this conic that is closest to provided point.
+     * &lt;p&gt;
+     * The conic is expressed as {@code x'Ax + 2g'x + f = 0}, where
+     * {@code A = [[a, b], [b, c]]}, {@code g = (d, e)} and {@code x} are
+     * inhomogeneous coordinates. The closest point {@code x} to a point
+     * {@code p} is a stationary point of {@code |x - p|^2} subject to the conic
+     * constraint, so the Lagrange multiplier method gives
+     * {@code (I + lambda * A) x = p - lambda * g}.
+     * &lt;p&gt;
+     * Diagonalizing {@code A = R diag(m1, m2) R'} (closed form for a 2x2
+     * matrix) and expressing {@code p} and {@code g} in the rotated frame
+     * ({@code q = R'p}, {@code h = R'g}) gives
+     * {@code u_i = (q_i - lambda * h_i) / (1 + lambda * m_i)}, and replacing
+     * those values into the conic equation
+     * {@code m1 u1^2 + m2 u2^2 + 2 h1 u1 + 2 h2 u2 + f = 0} yields, after
+     * clearing denominators, a polynomial of degree at most 4 in
+     * {@code lambda}. Its real roots (found with
+     * {@link LaguerrePolynomialRootsEstimator}) give the candidate points; the
+     * &quot;hard case&quot; where {@code 1 + lambda * m_i = 0} and {@code q_i - lambda *
+     * h_i = 0} (e.g. a point on an axis of an ellipse near its center) is
+     * handled separately, and the candidate nearest to {@code p} is
+     * returned. Circles are solved in closed form (if the point is the center,
+     * any point of the circle is equally close and the one along the positive
+     * x axis from the center is returned). This formulation handles ellipses,
+     * circles, parabolas and hyperbolas uniformly.
+     * &lt;p&gt;
+     * To make results and tolerances independent of the size and position of
+     * the conic, the computation is done in a canonical frame whose origin is
+     * the center (ellipses, hyperbolas) or the vertex (parabolas) of the conic
+     * and whose unit length is a characteristic length of the conic (largest
+     * semi-axis or focal parameter).
+     * &lt;p&gt;
+     * References:
+     * &lt;ul&gt;
+     * &lt;li&gt;D. Eberly. &quot;Distance from a Point to an Ellipse, an Ellipsoid, or a
+     * Hyperellipsoid&quot;. Geometric Tools, 2013 (last modified 2020).
+     * &lt;a href=&quot;https://www.geometrictools.com/Documentation/DistancePointEllipseEllipsoid.pdf&quot;&gt;
+     * https://www.geometrictools.com/Documentation/DistancePointEllipseEllipsoid.pdf&lt;/a&gt;
+     * (normal of the closest point directed towards the query point,
+     * stationarity condition in terms of a scalar multiplier, hard case of
+     * points on the axes of the ellipse).&lt;/li&gt;
+     * &lt;li&gt;&quot;Conic section&quot;. Wikipedia.
+     * &lt;a href=&quot;https://en.wikipedia.org/wiki/Conic_section&quot;&gt;
+     * https://en.wikipedia.org/wiki/Conic_section&lt;/a&gt; (matrix form of a conic
+     * and classification of conics and degenerate conics).&lt;/li&gt;
+     * &lt;/ul&gt;
+     * Provided point is not modified.
+     *
+     * @param point     point whose closest point on this conic is wanted. It must
+     *                  be a finite point (i.e. not at infinity).
+     * @param result    instance where the closest point will be stored.
+     * @param threshold relative threshold used to detect degenerate conics (the
+     *                  value of the conic equation at its center, or the linear
+     *                  term along the axis of a parabola, must be larger than
+     *                  this fraction of the terms it is computed from) and
+     *                  circles.
+     * @throws DegenerateConicException if this conic is degenerate (singular
+     *                                  matrix, such as a point or a pair of lines)
+     *                                  or has no real points (imaginary ellipse).
+     * @throws IllegalArgumentException if provided threshold is negative or
+     *                                  provided point is not finite.
+     */
+    public void closestPoint(final Point2D point, final Point2D result, final double threshold)
+            throws DegenerateConicException {
+<span class="fc bfc" id="L768" title="All 2 branches covered.">        if (threshold &lt; MIN_THRESHOLD) {</span>
+<span class="fc" id="L769">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L772">        final var px = point.getInhomX();</span>
+<span class="fc" id="L773">        final var py = point.getInhomY();</span>
+<span class="pc bpc" id="L774" title="1 of 4 branches missed.">        if (!Double.isFinite(px) || !Double.isFinite(py)) {</span>
+<span class="fc" id="L775">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L778">        final var x = computeClosestPoint(px, py, threshold);</span>
+<span class="fc" id="L779">        result.setInhomogeneousCoordinates(x[0], x[1]);</span>
+<span class="fc" id="L780">    }</span>
+
+    /**
+     * Gets the shortest (euclidean) distance from provided point to this conic,
+     * using {@link #DEFAULT_LOCUS_THRESHOLD} as threshold to detect degenerate
+     * conics.
+     * &lt;p&gt;
+     * See {@link #closestPoint(Point2D, Point2D, double)} for details about the
+     * algorithm and its references.
+     *
+     * @param point point to compute the distance from. It must be a finite
+     *              point (i.e. not at infinity).
+     * @return shortest distance to this conic (non-negative).
+     * @throws DegenerateConicException if this conic is degenerate or has no real
+     *                                  points.
+     * @throws IllegalArgumentException if provided point is not finite.
+     */
+    public double getShortestDistance(final Point2D point) throws DegenerateConicException {
+<span class="fc" id="L798">        return getShortestDistance(point, DEFAULT_LOCUS_THRESHOLD);</span>
+    }
+
+    /**
+     * Gets the shortest (euclidean) distance from provided point to this conic.
+     * &lt;p&gt;
+     * See {@link #closestPoint(Point2D, Point2D, double)} for details about the
+     * algorithm and its references.
+     *
+     * @param point     point to compute the distance from. It must be a finite
+     *                  point (i.e. not at infinity).
+     * @param threshold relative threshold used to detect degenerate conics.
+     * @return shortest distance to this conic (non-negative).
+     * @throws DegenerateConicException if this conic is degenerate or has no real
+     *                                  points.
+     * @throws IllegalArgumentException if provided threshold is negative or
+     *                                  provided point is not finite.
+     */
+    public double getShortestDistance(final Point2D point, final double threshold) throws DegenerateConicException {
+<span class="fc" id="L817">        final var closest = getClosestPoint(point, threshold);</span>
+<span class="fc" id="L818">        return point.distanceTo(closest);</span>
+    }
+
+    /**
+     * Creates a canonical instance of the absolute conic in the metric stratum.
+     * The absolute conic in the metric stratum is the intersection of the
+     * absolute quadric with the plane at the infinity.
+     * Both the absolute conic and the dual absolute conic define orthogonality
+     * in the metric stratum, and in a purely metric stratum (i.e. when camera
+     * is correctly calibrated), their canonical value is equal to the identity.
+     *
+     * @return a canonical instance of the absolute conic.
+     */
+    public static Conic createCanonicalAbsoluteConic() {
+<span class="fc" id="L832">        return new Conic(1.0, 0.0, 1.0, 0.0, 0.0, 1.0);</span>
+    }
+
+    /**
+     * Polishes a real root of a polynomial with Newton steps.
+     * Near double roots (which appear when a query point is almost on an axis of
+     * a conic) Laguerre's roots are only accurate to about the square root of
+     * the machine precision and Newton converges slowly, so many steps may be
+     * needed. A step is only accepted while it is finite and does not increase
+     * the absolute value of the polynomial, so that a step overshooting where
+     * the derivative is tiny cannot move the root to a neighbouring root or make
+     * it diverge: the best value found is returned instead.
+     * Package-private so that its safeguards can be tested.
+     *
+     * @param poly   polynomial coefficients (ascending powers).
+     * @param lambda initial estimate of the root.
+     * @return polished root.
+     */
+    static double polishRoot(final double[] poly, final double lambda) {
+<span class="fc" id="L851">        var current = lambda;</span>
+<span class="fc" id="L852">        var ev = evaluatePolynomial(poly, current);</span>
+<span class="fc bfc" id="L853" title="All 6 branches covered.">        for (var i = 0; i &lt; MAX_NEWTON_STEPS &amp;&amp; ev[0] != 0.0 &amp;&amp; ev[1] != 0.0; i++) {</span>
+<span class="fc" id="L854">            final var step = ev[0] / ev[1];</span>
+<span class="fc" id="L855">            final var next = current - step;</span>
+<span class="fc bfc" id="L856" title="All 2 branches covered.">            if (!Double.isFinite(next)) {</span>
+<span class="fc" id="L857">                break;</span>
+            }
+<span class="fc" id="L859">            final var nextEv = evaluatePolynomial(poly, next);</span>
+<span class="pc bpc" id="L860" title="1 of 4 branches missed.">            if (Double.isNaN(nextEv[0]) || Math.abs(nextEv[0]) &gt; Math.abs(ev[0])) {</span>
+                // step overshoots (or yields NaN): keep the best value so far
+<span class="fc" id="L862">                break;</span>
+            }
+<span class="fc" id="L864">            current = next;</span>
+<span class="fc" id="L865">            ev = nextEv;</span>
+<span class="fc bfc" id="L866" title="All 2 branches covered.">            if (Math.abs(step) &lt;= 1e-15 * Math.max(1.0, Math.abs(current))) {</span>
+<span class="fc" id="L867">                break;</span>
+            }
+        }
+<span class="fc" id="L870">        return current;</span>
+    }
+
+    /**
+     * Computes inhomogeneous coordinates of the point of a conic closest to
+     * provided inhomogeneous coordinates, both expressed in the canonical frame
+     * of the conic (see {@link #computeCanonicalFrame}), where the conic has
+     * approximately unit size and is centered at the origin.
+     * Package-private so that its handling of degenerate and near-axis cases can be tested.
+     *
+     * @param px        x coordinate of the query point.
+     * @param py        y coordinate of the query point.
+     * @param conic     conic parameters (a, b, c, d, e, f) in the canonical
+     *                  frame.
+     * @param threshold relative threshold to detect circles.
+     * @return array containing x and y coordinates of the closest point.
+     * @throws DegenerateConicException if no candidate point can be found.
+     */
+    static double[] computeClosestPointInCanonicalFrame(
+            final double px, final double py, final double[] conic, final double threshold)
+            throws DegenerateConicException {
+<span class="fc" id="L891">        var norm = 0.0;</span>
+<span class="fc bfc" id="L892" title="All 2 branches covered.">        for (final var value : conic) {</span>
+<span class="fc" id="L893">            norm += value * value;</span>
+        }
+<span class="fc" id="L895">        norm = Math.sqrt(norm);</span>
+<span class="pc bpc" id="L896" title="1 of 4 branches missed.">        if (norm == 0.0 || !Double.isFinite(norm)) {</span>
+<span class="fc" id="L897">            throw new DegenerateConicException();</span>
+        }
+<span class="fc" id="L899">        final var na = conic[0] / norm;</span>
+<span class="fc" id="L900">        final var nb = conic[1] / norm;</span>
+<span class="fc" id="L901">        final var nc = conic[2] / norm;</span>
+<span class="fc" id="L902">        final var nd = conic[3] / norm;</span>
+<span class="fc" id="L903">        final var ne = conic[4] / norm;</span>
+<span class="fc" id="L904">        final var nf = conic[5] / norm;</span>
+
+        // eigen decomposition of A = [[a, b], [b, c]]
+<span class="fc" id="L907">        final var mean = 0.5 * (na + nc);</span>
+<span class="fc" id="L908">        final var rad = Math.hypot(0.5 * (na - nc), nb);</span>
+<span class="fc bfc" id="L909" title="All 2 branches covered.">        if (rad &lt;= threshold * Math.abs(mean)) {</span>
+<span class="fc" id="L910">            return closestPointOfCircle(px, py, mean, nd, ne, nf);</span>
+        }
+
+<span class="fc" id="L913">        final var m1 = mean + rad;</span>
+<span class="fc" id="L914">        final var m2 = mean - rad;</span>
+<span class="fc" id="L915">        final var theta = 0.5 * Math.atan2(2.0 * nb, na - nc);</span>
+<span class="fc" id="L916">        final var cs = Math.cos(theta);</span>
+<span class="fc" id="L917">        final var sn = Math.sin(theta);</span>
+
+        // query point and linear term in the rotated frame
+<span class="fc" id="L920">        final var q1 = cs * px + sn * py;</span>
+<span class="fc" id="L921">        final var q2 = -sn * px + cs * py;</span>
+<span class="fc" id="L922">        final var h1 = cs * nd + sn * ne;</span>
+<span class="fc" id="L923">        final var h2 = -sn * nd + cs * ne;</span>
+
+<span class="fc" id="L925">        final var poly = buildLambdaPolynomial(m1, m2, q1, q2, h1, h2, nf);</span>
+<span class="fc" id="L926">        final var best = new double[]{Double.NaN, Double.NaN, Double.POSITIVE_INFINITY};</span>
+
+        // closed form candidates of the hard case go first so that exact ties with the (less accurate) roots of the
+        // polynomial in lambda are resolved in favor of the exact ones
+<span class="fc" id="L930">        addHardCaseCandidates(m1, m2, q1, q2, h1, h2, nf, cs, sn, px, py, best);</span>
+        try {
+<span class="fc" id="L932">            addCandidatesFromPolynomialRoots(poly, m1, m2, q1, q2, h1, h2, cs, sn, px, py,</span>
+                    new double[]{na, nb, nc, nd, ne, nf}, best);
+<span class="nc" id="L934">        } catch (final NumericalException ex) {</span>
+<span class="nc" id="L935">            throw new DegenerateConicException(ex);</span>
+<span class="fc" id="L936">        }</span>
+
+<span class="fc bfc" id="L938" title="All 2 branches covered.">        if (Double.isNaN(best[0])) {</span>
+<span class="fc" id="L939">            throw new DegenerateConicException();</span>
+        }
+
+        // refine the result by projecting it onto the conic (Newton steps)
+<span class="fc" id="L943">        var x = best[0];</span>
+<span class="fc" id="L944">        var y = best[1];</span>
+<span class="fc bfc" id="L945" title="All 2 branches covered.">        for (var i = 0; i &lt; 3; i++) {</span>
+<span class="fc" id="L946">            final var value = evaluate(na, nb, nc, nd, ne, nf, x, y);</span>
+<span class="fc" id="L947">            final var gx = 2.0 * (na * x + nb * y + nd);</span>
+<span class="fc" id="L948">            final var gy = 2.0 * (nb * x + nc * y + ne);</span>
+<span class="fc" id="L949">            final var g2 = gx * gx + gy * gy;</span>
+<span class="pc bpc" id="L950" title="1 of 2 branches missed.">            if (g2 == 0.0) {</span>
+<span class="nc" id="L951">                break;</span>
+            }
+<span class="fc" id="L953">            x -= value * gx / g2;</span>
+<span class="fc" id="L954">            y -= value * gy / g2;</span>
+        }
+
+<span class="fc" id="L957">        return new double[]{x, y};</span>
+    }
+
+    /**
+     * Converts a candidate expressed in the rotated frame to the original frame,
+     * optionally verifies it lies on the conic and, if it is closer to the
+     * query point than the best one so far, stores it as the best candidate.
+     * Package-private so that the projection of inaccurate candidates onto the conic can be tested.
+     *
+     * @param u1     first coordinate of the candidate in the rotated frame.
+     * @param u2     second coordinate of the candidate in the rotated frame.
+     * @param cs     cosine of the rotation angle.
+     * @param sn     sine of the rotation angle.
+     * @param px     x coordinate of the query point.
+     * @param py     y coordinate of the query point.
+     * @param params normalized conic parameters (a, b, c, d, e, f), used when
+     *               verification is requested.
+     * @param verify true to verify that the candidate lies on the conic.
+     * @param best   array containing x, y and squared distance of the best
+     *               candidate so far.
+     */
+    static void addCandidate(
+            final double u1, final double u2, final double cs, final double sn, final double px, final double py,
+            final double[] params, final boolean verify, final double[] best) {
+<span class="fc" id="L981">        final var x = cs * u1 - sn * u2;</span>
+<span class="fc" id="L982">        final var y = sn * u1 + cs * u2;</span>
+<span class="pc bpc" id="L983" title="1 of 4 branches missed.">        if (!Double.isFinite(x) || !Double.isFinite(y)) {</span>
+<span class="fc" id="L984">            return;</span>
+        }
+<span class="fc" id="L986">        var cx = x;</span>
+<span class="fc" id="L987">        var cy = y;</span>
+<span class="fc bfc" id="L988" title="All 2 branches covered.">        if (verify) {</span>
+            // Roots of the polynomial in lambda that are (almost) double are only accurate to about
+            // sqrt(machine epsilon), so their residual can exceed the threshold even though the candidate is
+            // close to a valid solution. Any point of the conic is a valid candidate (its distance is an upper
+            // bound of the minimum and the true closest points are also candidates), hence inaccurate candidates are
+            // projected onto the conic with Newton steps instead of being discarded.
+<span class="fc" id="L994">            var accepted = isOnConic(params, cx, cy);</span>
+<span class="fc bfc" id="L995" title="All 4 branches covered.">            for (var i = 0; i &lt; MAX_PROJECTION_STEPS &amp;&amp; !accepted; i++) {</span>
+<span class="fc" id="L996">                final var gx = 2.0 * (params[0] * cx + params[1] * cy + params[3]);</span>
+<span class="fc" id="L997">                final var gy = 2.0 * (params[1] * cx + params[2] * cy + params[4]);</span>
+<span class="fc" id="L998">                final var g2 = gx * gx + gy * gy;</span>
+<span class="fc bfc" id="L999" title="All 4 branches covered.">                if (g2 == 0.0 || !Double.isFinite(g2)) {</span>
+<span class="fc" id="L1000">                    break;</span>
+                }
+<span class="fc" id="L1002">                final var value = evaluate(params[0], params[1], params[2], params[3], params[4], params[5], cx, cy);</span>
+<span class="fc" id="L1003">                cx -= value * gx / g2;</span>
+<span class="fc" id="L1004">                cy -= value * gy / g2;</span>
+<span class="fc" id="L1005">                accepted = isOnConic(params, cx, cy);</span>
+            }
+            // candidates that need a large correction are not near-double roots but wrong ones
+<span class="fc bfc" id="L1008" title="All 4 branches covered.">            if (!accepted || Math.hypot(cx - x, cy - y) &gt; MAX_PROJECTION_DISPLACEMENT * (1.0 + Math.hypot(x, y))) {</span>
+<span class="fc" id="L1009">                return;</span>
+            }
+        }
+<span class="fc" id="L1012">        final var dx = cx - px;</span>
+<span class="fc" id="L1013">        final var dy = cy - py;</span>
+<span class="fc" id="L1014">        final var sqrDist = dx * dx + dy * dy;</span>
+<span class="fc bfc" id="L1015" title="All 2 branches covered.">        if (sqrDist &lt; best[2]) {</span>
+<span class="fc" id="L1016">            best[0] = cx;</span>
+<span class="fc" id="L1017">            best[1] = cy;</span>
+<span class="fc" id="L1018">            best[2] = sqrDist;</span>
+        }
+<span class="fc" id="L1020">    }</span>
+
+    /**
+     * Computes inhomogeneous coordinates of the point of this conic closest to
+     * provided inhomogeneous coordinates.
+     * &lt;p&gt;
+     * To make the computation independent of the size and position of the
+     * conic, coordinates are first expressed in a canonical frame whose origin
+     * is the center of the conic (ellipses and hyperbolas) or its vertex
+     * (parabolas), and whose unit length is a characteristic length of the
+     * conic (largest semi-axis or focal parameter).
+     *
+     * @param px        x coordinate of the query point.
+     * @param py        y coordinate of the query point.
+     * @param threshold relative threshold to detect degenerate conics.
+     * @return array containing x and y coordinates of the closest point.
+     * @throws DegenerateConicException if this conic is degenerate or has no real
+     *                                  points.
+     */
+    private double[] computeClosestPoint(final double px, final double py, final double threshold)
+            throws DegenerateConicException {
+        // normalize parameters so that the conic matrix has unit Frobenius norm
+<span class="fc" id="L1042">        final var norm = Math.sqrt(a * a + 2.0 * b * b + c * c + 2.0 * getD() * getD() + 2.0 * getE() * getE()</span>
+<span class="fc" id="L1043">                + getF() * getF());</span>
+<span class="fc bfc" id="L1044" title="All 4 branches covered.">        if (norm == 0.0 || !Double.isFinite(norm)) {</span>
+<span class="fc" id="L1045">            throw new DegenerateConicException();</span>
+        }
+<span class="fc" id="L1047">        final var na = a / norm;</span>
+<span class="fc" id="L1048">        final var nb = b / norm;</span>
+<span class="fc" id="L1049">        final var nc = c / norm;</span>
+<span class="fc" id="L1050">        final var nd = getD() / norm;</span>
+<span class="fc" id="L1051">        final var ne = getE() / norm;</span>
+<span class="fc" id="L1052">        final var nf = getF() / norm;</span>
+
+<span class="fc" id="L1054">        final var frame = computeCanonicalFrame(na, nb, nc, nd, ne, nf, threshold);</span>
+<span class="fc" id="L1055">        final var tx = frame[0];</span>
+<span class="fc" id="L1056">        final var ty = frame[1];</span>
+<span class="fc" id="L1057">        final var length = frame[2];</span>
+
+        // conic expressed in canonical coordinates x' such that x = t + length * x'
+<span class="fc" id="L1060">        final var length2 = length * length;</span>
+<span class="fc" id="L1061">        final var ta = na * length2;</span>
+<span class="fc" id="L1062">        final var tb = nb * length2;</span>
+<span class="fc" id="L1063">        final var tc = nc * length2;</span>
+<span class="fc" id="L1064">        final var td = length * (na * tx + nb * ty + nd);</span>
+<span class="fc" id="L1065">        final var te = length * (nb * tx + nc * ty + ne);</span>
+<span class="fc" id="L1066">        final var tf = evaluate(na, nb, nc, nd, ne, nf, tx, ty);</span>
+<span class="fc" id="L1067">        final var params = new double[]{ta, tb, tc, td, te, tf};</span>
+
+<span class="fc" id="L1069">        final var x = computeClosestPointInCanonicalFrame((px - tx) / length, (py - ty) / length, params,</span>
+                threshold);
+<span class="fc" id="L1071">        return new double[]{tx + length * x[0], ty + length * x[1]};</span>
+    }
+
+    /**
+     * Computes the origin and unit length of a canonical frame of a conic, and
+     * checks that the conic is not degenerate and has real points.
+     * For ellipses and hyperbolas the origin is the center of the conic and the
+     * unit length its largest semi-axis. For parabolas the origin is the vertex
+     * and the unit length the focal parameter. Degeneracy is detected with
+     * relative tests (cancellation of the terms evaluating the conic at its
+     * center, or vanishing linear term along the axis of a parabola), so that it
+     * does not depend on the size or position of the conic.
+     *
+     * @param na        normalized conic parameter a.
+     * @param nb        normalized conic parameter b.
+     * @param nc        normalized conic parameter c.
+     * @param nd        normalized conic parameter d.
+     * @param ne        normalized conic parameter e.
+     * @param nf        normalized conic parameter f.
+     * @param threshold relative threshold to detect degenerate conics.
+     * @return array containing x and y coordinates of the origin and the unit
+     * length of the canonical frame.
+     * @throws DegenerateConicException if conic is degenerate or has no real
+     *                                  points.
+     */
+    private static double[] computeCanonicalFrame(
+            final double na, final double nb, final double nc, final double nd, final double ne, final double nf,
+            final double threshold) throws DegenerateConicException {
+<span class="fc" id="L1099">        final var mean = 0.5 * (na + nc);</span>
+<span class="fc" id="L1100">        final var rad = Math.hypot(0.5 * (na - nc), nb);</span>
+<span class="fc" id="L1101">        final var m1 = mean + rad;</span>
+<span class="fc" id="L1102">        final var m2 = mean - rad;</span>
+<span class="fc" id="L1103">        final var mBig = Math.max(Math.abs(m1), Math.abs(m2));</span>
+<span class="fc" id="L1104">        final var mSmall = Math.min(Math.abs(m1), Math.abs(m2));</span>
+<span class="pc bpc" id="L1105" title="1 of 2 branches missed.">        if (mBig == 0.0) {</span>
+            // no quadratic terms: a line or no points at all
+<span class="nc" id="L1107">            throw new DegenerateConicException();</span>
+        }
+
+        final double tx;
+        final double ty;
+        final double length;
+<span class="fc bfc" id="L1113" title="All 2 branches covered.">        if (mSmall &gt; PARABOLA_THRESHOLD * mBig) {</span>
+            // ellipse or hyperbola: origin at center t = -A^-1 * g
+<span class="fc" id="L1115">            final var det2 = na * nc - nb * nb;</span>
+<span class="fc" id="L1116">            tx = (nb * ne - nc * nd) / det2;</span>
+<span class="fc" id="L1117">            ty = (nb * nd - na * ne) / det2;</span>
+
+            // value of the conic equation at its center: f + g't
+<span class="fc" id="L1120">            final var gt = nd * tx + ne * ty;</span>
+<span class="fc" id="L1121">            final var k = nf + gt;</span>
+<span class="fc bfc" id="L1122" title="All 2 branches covered.">            if (Math.abs(k) &lt;= threshold * Math.max(Math.abs(nf), Math.abs(gt))) {</span>
+                // a point or a pair of intersecting lines
+<span class="fc" id="L1124">                throw new DegenerateConicException();</span>
+            }
+<span class="fc bfc" id="L1126" title="All 4 branches covered.">            if (det2 &gt; 0.0 &amp;&amp; k * (na + nc) &gt; 0.0) {</span>
+                // imaginary ellipse
+<span class="fc" id="L1128">                throw new DegenerateConicException();</span>
+            }
+<span class="fc" id="L1130">            length = Math.sqrt(Math.abs(k) / mSmall);</span>
+<span class="fc" id="L1131">        } else {</span>
+            // parabola: origin at vertex
+<span class="fc" id="L1133">            final var theta = 0.5 * Math.atan2(2.0 * nb, na - nc);</span>
+<span class="fc" id="L1134">            final var cs = Math.cos(theta);</span>
+<span class="fc" id="L1135">            final var sn = Math.sin(theta);</span>
+            // (cs, sn) is the eigenvector of m1 and (-sn, cs) the one of m2
+<span class="pc bpc" id="L1137" title="1 of 2 branches missed.">            final var bigFirst = Math.abs(m1) &gt;= Math.abs(m2);</span>
+<span class="pc bpc" id="L1138" title="1 of 2 branches missed.">            final var mb = bigFirst ? m1 : m2;</span>
+<span class="pc bpc" id="L1139" title="1 of 2 branches missed.">            final var bx = bigFirst ? cs : -sn;</span>
+<span class="pc bpc" id="L1140" title="1 of 2 branches missed.">            final var by = bigFirst ? sn : cs;</span>
+<span class="pc bpc" id="L1141" title="1 of 2 branches missed.">            final var sx = bigFirst ? -sn : cs;</span>
+<span class="pc bpc" id="L1142" title="1 of 2 branches missed.">            final var sy = bigFirst ? cs : sn;</span>
+<span class="fc" id="L1143">            final var hb = bx * nd + by * ne;</span>
+<span class="fc" id="L1144">            final var hs = sx * nd + sy * ne;</span>
+<span class="fc bfc" id="L1145" title="All 2 branches covered.">            if (Math.abs(hs) &lt;= threshold * Math.hypot(nd, ne)) {</span>
+                // a pair of parallel lines, a single line or no points at all
+<span class="fc" id="L1147">                throw new DegenerateConicException();</span>
+            }
+<span class="fc" id="L1149">            final var ub = -hb / mb;</span>
+<span class="fc" id="L1150">            final var us = (hb * hb / mb - nf) / (2.0 * hs);</span>
+<span class="fc" id="L1151">            tx = ub * bx + us * sx;</span>
+<span class="fc" id="L1152">            ty = ub * by + us * sy;</span>
+<span class="fc" id="L1153">            length = Math.abs(hs / mb);</span>
+        }
+
+<span class="pc bpc" id="L1156" title="4 of 8 branches missed.">        if (!Double.isFinite(tx) || !Double.isFinite(ty) || !Double.isFinite(length) || length == 0.0) {</span>
+<span class="nc" id="L1157">            throw new DegenerateConicException();</span>
+        }
+<span class="fc" id="L1159">        return new double[]{tx, ty, length};</span>
+    }
+
+    /**
+     * Computes closest point of a circle in closed form.
+     *
+     * @param px   x coordinate of the query point.
+     * @param py   y coordinate of the query point.
+     * @param mean value of a (and c) parameters of the circle.
+     * @param d    normalized d parameter.
+     * @param e    normalized e parameter.
+     * @param f    normalized f parameter.
+     * @return closest point.
+     */
+    private static double[] closestPointOfCircle(
+            final double px, final double py, final double mean, final double d, final double e, final double f) {
+<span class="fc" id="L1175">        final var cx = -d / mean;</span>
+<span class="fc" id="L1176">        final var cy = -e / mean;</span>
+<span class="fc" id="L1177">        final var radius = Math.sqrt((d * d + e * e) / (mean * mean) - f / mean);</span>
+<span class="fc" id="L1178">        final var dx = px - cx;</span>
+<span class="fc" id="L1179">        final var dy = py - cy;</span>
+<span class="fc" id="L1180">        final var dist = Math.hypot(dx, dy);</span>
+<span class="pc bpc" id="L1181" title="1 of 4 branches missed.">        if (dist &lt;= Math.ulp(radius) * 4.0 || dist == 0.0) {</span>
+            // query point is the center: any point is equally close
+<span class="fc" id="L1183">            return new double[]{cx + radius, cy};</span>
+        }
+<span class="fc" id="L1185">        final var s = radius / dist;</span>
+<span class="fc" id="L1186">        return new double[]{cx + dx * s, cy + dy * s};</span>
+    }
+
+    /**
+     * Builds the polynomial in lambda (ascending order of powers) whose roots
+     * are the Lagrange multipliers of the stationary points.
+     *
+     * @param m1 first eigenvalue of A.
+     * @param m2 second eigenvalue of A.
+     * @param q1 first coordinate of the query point in the rotated frame.
+     * @param q2 second coordinate of the query point in the rotated frame.
+     * @param h1 first coordinate of the linear term in the rotated frame.
+     * @param h2 second coordinate of the linear term in the rotated frame.
+     * @param f  conic parameter f.
+     * @return polynomial coefficients (5 values, ascending powers).
+     */
+    private static double[] buildLambdaPolynomial(
+            final double m1, final double m2, final double q1, final double q2, final double h1, final double h2,
+            final double f) {
+<span class="fc" id="L1205">        final var p1 = new double[]{q1, -h1};</span>
+<span class="fc" id="L1206">        final var p2 = new double[]{q2, -h2};</span>
+<span class="fc" id="L1207">        final var d1 = new double[]{1.0, m1};</span>
+<span class="fc" id="L1208">        final var d2 = new double[]{1.0, m2};</span>
+
+<span class="fc" id="L1210">        final var d1Sqr = multiply(d1, d1);</span>
+<span class="fc" id="L1211">        final var d2Sqr = multiply(d2, d2);</span>
+
+<span class="fc" id="L1213">        final var p1Sqr = multiply(p1, p1);</span>
+<span class="fc" id="L1214">        final var p1d1 = multiply(p1, d1);</span>
+<span class="fc" id="L1215">        final var p2Sqr = multiply(p2, p2);</span>
+<span class="fc" id="L1216">        final var p2d2 = multiply(p2, d2);</span>
+
+<span class="fc" id="L1218">        final var inner1 = new double[3];</span>
+<span class="fc" id="L1219">        final var inner2 = new double[3];</span>
+<span class="fc bfc" id="L1220" title="All 2 branches covered.">        for (var i = 0; i &lt; 3; i++) {</span>
+<span class="fc" id="L1221">            inner1[i] = m1 * p1Sqr[i] + 2.0 * h1 * p1d1[i];</span>
+<span class="fc" id="L1222">            inner2[i] = m2 * p2Sqr[i] + 2.0 * h2 * p2d2[i];</span>
+        }
+
+<span class="fc" id="L1225">        final var t1 = multiply(inner1, d2Sqr);</span>
+<span class="fc" id="L1226">        final var t2 = multiply(inner2, d1Sqr);</span>
+<span class="fc" id="L1227">        final var t3 = multiply(d1Sqr, d2Sqr);</span>
+
+<span class="fc" id="L1229">        final var result = new double[5];</span>
+<span class="fc bfc" id="L1230" title="All 2 branches covered.">        for (var i = 0; i &lt; 5; i++) {</span>
+<span class="fc" id="L1231">            result[i] = t1[i] + t2[i] + f * t3[i];</span>
+        }
+<span class="fc" id="L1233">        return result;</span>
+    }
+
+    /**
+     * Multiplies two polynomials (ascending order of powers).
+     *
+     * @param u first polynomial.
+     * @param v second polynomial.
+     * @return product polynomial.
+     */
+    private static double[] multiply(final double[] u, final double[] v) {
+<span class="fc" id="L1244">        final var result = new double[u.length + v.length - 1];</span>
+<span class="fc bfc" id="L1245" title="All 2 branches covered.">        for (var i = 0; i &lt; u.length; i++) {</span>
+<span class="fc bfc" id="L1246" title="All 2 branches covered.">            for (var j = 0; j &lt; v.length; j++) {</span>
+<span class="fc" id="L1247">                result[i + j] += u[i] * v[j];</span>
+            }
+        }
+<span class="fc" id="L1250">        return result;</span>
+    }
+
+    /**
+     * Evaluates a polynomial (ascending order of powers) and its derivative.
+     *
+     * @param poly   polynomial coefficients.
+     * @param lambda value where polynomial is evaluated.
+     * @return array containing the value and the derivative.
+     */
+    private static double[] evaluatePolynomial(final double[] poly, final double lambda) {
+<span class="fc" id="L1261">        var value = 0.0;</span>
+<span class="fc" id="L1262">        var derivative = 0.0;</span>
+<span class="fc bfc" id="L1263" title="All 2 branches covered.">        for (var i = poly.length - 1; i &gt;= 0; i--) {</span>
+<span class="fc" id="L1264">            derivative = derivative * lambda + value;</span>
+<span class="fc" id="L1265">            value = value * lambda + poly[i];</span>
+        }
+<span class="fc" id="L1267">        return new double[]{value, derivative};</span>
+    }
+
+    /**
+     * Finds real roots of the polynomial in lambda and adds the resulting
+     * candidates to the best result found so far.
+     *
+     * @param poly   polynomial coefficients in lambda (ascending powers).
+     * @param m1     first eigenvalue of A.
+     * @param m2     second eigenvalue of A.
+     * @param q1     first coordinate of the query point in the rotated frame.
+     * @param q2     second coordinate of the query point in the rotated frame.
+     * @param h1     first coordinate of the linear term in the rotated frame.
+     * @param h2     second coordinate of the linear term in the rotated frame.
+     * @param cs     cosine of the rotation angle.
+     * @param sn     sine of the rotation angle.
+     * @param px     x coordinate of the query point.
+     * @param py     y coordinate of the query point.
+     * @param params normalized conic parameters (a, b, c, d, e, f).
+     * @param best   array containing x, y and squared distance of the best
+     *               candidate so far.
+     * @throws NumericalException if roots cannot be estimated.
+     */
+    private static void addCandidatesFromPolynomialRoots(
+            final double[] poly, final double m1, final double m2, final double q1, final double q2,
+            final double h1, final double h2, final double cs, final double sn, final double px, final double py,
+            final double[] params, final double[] best) throws NumericalException {
+<span class="fc" id="L1294">        var maxCoeff = 0.0;</span>
+<span class="fc bfc" id="L1295" title="All 2 branches covered.">        for (final var coeff : poly) {</span>
+<span class="fc" id="L1296">            maxCoeff = Math.max(maxCoeff, Math.abs(coeff));</span>
+        }
+<span class="fc" id="L1298">        var length = poly.length;</span>
+<span class="pc bpc" id="L1299" title="1 of 4 branches missed.">        while (length &gt; 1 &amp;&amp; Math.abs(poly[length - 1]) &lt;= 1e-14 * maxCoeff) {</span>
+<span class="fc" id="L1300">            length--;</span>
+        }
+<span class="pc bpc" id="L1302" title="1 of 2 branches missed.">        if (length &lt; 2) {</span>
+<span class="nc" id="L1303">            return;</span>
+        }
+
+<span class="fc" id="L1306">        final var trimmed = Arrays.copyOf(poly, length);</span>
+<span class="fc bfc" id="L1307" title="All 2 branches covered.">        for (final var root : estimateRoots(trimmed, maxCoeff)) {</span>
+<span class="fc" id="L1308">            final var estimated = root.getReal();</span>
+<span class="fc bfc" id="L1309" title="All 2 branches covered.">            if (Math.abs(root.getImaginary()) &gt; 1e-6 * Math.max(1.0, Math.abs(estimated))) {</span>
+<span class="fc" id="L1310">                continue;</span>
+            }
+
+<span class="fc" id="L1313">            final var lambda = polishRoot(trimmed, estimated);</span>
+
+<span class="fc" id="L1315">            final var den1 = 1.0 + lambda * m1;</span>
+<span class="fc" id="L1316">            final var den2 = 1.0 + lambda * m2;</span>
+<span class="fc bfc" id="L1317" title="All 4 branches covered.">            if (Math.abs(den1) &lt; POLE_THRESHOLD || Math.abs(den2) &lt; POLE_THRESHOLD) {</span>
+                // handled by hard case
+<span class="fc" id="L1319">                continue;</span>
+            }
+
+<span class="fc" id="L1322">            final var u1 = (q1 - lambda * h1) / den1;</span>
+<span class="fc" id="L1323">            final var u2 = (q2 - lambda * h2) / den2;</span>
+<span class="fc" id="L1324">            addCandidate(u1, u2, cs, sn, px, py, params, true, best);</span>
+        }
+<span class="fc" id="L1326">    }</span>
+
+    /**
+     * Estimates the roots of a polynomial (ascending order of powers) with
+     * {@link LaguerrePolynomialRootsEstimator}.
+     * Laguerre's method occasionally fails to converge for well-conditioned
+     * polynomials (the same polynomial with reversed coefficients converges),
+     * so when it fails the roots are computed again from the reversed
+     * polynomial, whose roots are the inverses of the original ones. Roots equal
+     * to zero (vanishing low order coefficients) are not found by the reversed
+     * polynomial and are added explicitly.
+     *
+     * @param poly     polynomial coefficients (ascending powers, at least 2).
+     * @param maxCoeff largest absolute value of the polynomial coefficients.
+     * @return roots of the polynomial.
+     * @throws NumericalException if roots cannot be estimated.
+     */
+    private static Complex[] estimateRoots(final double[] poly, final double maxCoeff) throws NumericalException {
+        try {
+<span class="fc" id="L1345">            return estimateRootsDirectly(poly);</span>
+<span class="fc" id="L1346">        } catch (final RootEstimationException ex) {</span>
+            // number of zero roots
+<span class="fc" id="L1348">            var zeros = 0;</span>
+<span class="pc bpc" id="L1349" title="2 of 4 branches missed.">            while (zeros &lt; poly.length - 1 &amp;&amp; Math.abs(poly[zeros]) &lt;= 1e-14 * maxCoeff) {</span>
+<span class="nc" id="L1350">                zeros++;</span>
+            }
+
+<span class="fc" id="L1353">            final var reducedLength = poly.length - zeros;</span>
+<span class="fc" id="L1354">            final var result = new Complex[poly.length - 1];</span>
+<span class="fc" id="L1355">            Arrays.fill(result, new Complex());</span>
+<span class="pc bpc" id="L1356" title="1 of 2 branches missed.">            if (reducedLength &gt;= 2) {</span>
+<span class="fc" id="L1357">                final var reversed = new double[reducedLength];</span>
+<span class="fc bfc" id="L1358" title="All 2 branches covered.">                for (var i = 0; i &lt; reducedLength; i++) {</span>
+<span class="fc" id="L1359">                    reversed[i] = poly[poly.length - 1 - i];</span>
+                }
+<span class="fc" id="L1361">                final var inverses = estimateRootsDirectly(reversed);</span>
+<span class="fc bfc" id="L1362" title="All 2 branches covered.">                for (var i = 0; i &lt; inverses.length; i++) {</span>
+<span class="fc" id="L1363">                    final var re = inverses[i].getReal();</span>
+<span class="fc" id="L1364">                    final var im = inverses[i].getImaginary();</span>
+<span class="fc" id="L1365">                    final var mod2 = re * re + im * im;</span>
+<span class="fc" id="L1366">                    result[i] = new Complex(re / mod2, -im / mod2);</span>
+                }
+            }
+<span class="fc" id="L1369">            return result;</span>
+        }
+    }
+
+    /**
+     * Estimates the roots of a polynomial (ascending order of powers) using
+     * Laguerre's method.
+     *
+     * @param poly polynomial coefficients (ascending powers, at least 2).
+     * @return roots of the polynomial.
+     * @throws NumericalException if roots cannot be estimated.
+     */
+    private static Complex[] estimateRootsDirectly(final double[] poly) throws NumericalException {
+<span class="fc" id="L1382">        final var complexPoly = new Complex[poly.length];</span>
+<span class="fc bfc" id="L1383" title="All 2 branches covered.">        for (var i = 0; i &lt; poly.length; i++) {</span>
+<span class="fc" id="L1384">            complexPoly[i] = new Complex(poly[i]);</span>
+        }
+<span class="fc" id="L1386">        final var estimator = new LaguerrePolynomialRootsEstimator(complexPoly);</span>
+<span class="fc" id="L1387">        estimator.estimate();</span>
+<span class="fc" id="L1388">        return estimator.getRoots();</span>
+    }
+
+    /**
+     * Adds candidates for the hard case, where the multiplier is the inverse of
+     * an eigenvalue of A (negated) and the corresponding component of the right
+     * hand side vanishes, so that such component is not determined by the
+     * stationarity condition.
+     *
+     * @param m1   first eigenvalue of A.
+     * @param m2   second eigenvalue of A.
+     * @param q1   first coordinate of the query point in the rotated frame.
+     * @param q2   second coordinate of the query point in the rotated frame.
+     * @param h1   first coordinate of the linear term in the rotated frame.
+     * @param h2   second coordinate of the linear term in the rotated frame.
+     * @param f    conic parameter f.
+     * @param cs   cosine of the rotation angle.
+     * @param sn   sine of the rotation angle.
+     * @param px   x coordinate of the query point.
+     * @param py   y coordinate of the query point.
+     * @param best array containing x, y and squared distance of the best
+     *             candidate so far.
+     */
+    private static void addHardCaseCandidates(
+            final double m1, final double m2, final double q1, final double q2, final double h1, final double h2,
+            final double f, final double cs, final double sn, final double px, final double py,
+            final double[] best) {
+<span class="fc bfc" id="L1415" title="All 2 branches covered.">        for (var k = 0; k &lt; 2; k++) {</span>
+<span class="fc bfc" id="L1416" title="All 2 branches covered.">            final var mi = k == 0 ? m1 : m2;</span>
+<span class="fc bfc" id="L1417" title="All 2 branches covered.">            final var mj = k == 0 ? m2 : m1;</span>
+<span class="fc bfc" id="L1418" title="All 2 branches covered.">            final var qi = k == 0 ? q1 : q2;</span>
+<span class="fc bfc" id="L1419" title="All 2 branches covered.">            final var qj = k == 0 ? q2 : q1;</span>
+<span class="fc bfc" id="L1420" title="All 2 branches covered.">            final var hi = k == 0 ? h1 : h2;</span>
+<span class="fc bfc" id="L1421" title="All 2 branches covered.">            final var hj = k == 0 ? h2 : h1;</span>
+<span class="fc bfc" id="L1422" title="All 2 branches covered.">            if (Math.abs(mi) &lt;= POLE_THRESHOLD) {</span>
+<span class="fc" id="L1423">                continue;</span>
+            }
+
+<span class="fc" id="L1426">            final var lambda = -1.0 / mi;</span>
+<span class="fc" id="L1427">            final var pi = qi - lambda * hi;</span>
+            // the canonical frame has approximately unit size, so 1.0 is added to avoid a vanishing scale when both
+            // the query point and the linear term are (almost) null
+<span class="fc" id="L1430">            final var scale = 1.0 + Math.hypot(q1, q2) + Math.abs(lambda) * Math.hypot(h1, h2);</span>
+<span class="fc bfc" id="L1431" title="All 2 branches covered.">            if (Math.abs(pi) &gt; HARD_CASE_THRESHOLD * scale) {</span>
+<span class="fc" id="L1432">                continue;</span>
+            }
+
+<span class="fc" id="L1435">            final var denJ = 1.0 + lambda * mj;</span>
+<span class="pc bpc" id="L1436" title="1 of 2 branches missed.">            if (Math.abs(denJ) &lt; POLE_THRESHOLD) {</span>
+<span class="nc" id="L1437">                continue;</span>
+            }
+
+<span class="fc" id="L1440">            final var uj = (qj - lambda * hj) / denJ;</span>
+<span class="fc" id="L1441">            final var constant = mj * uj * uj + 2.0 * hj * uj + f;</span>
+<span class="fc" id="L1442">            final var disc = hi * hi - mi * constant;</span>
+<span class="fc bfc" id="L1443" title="All 2 branches covered.">            if (disc &lt; 0.0) {</span>
+<span class="fc" id="L1444">                continue;</span>
+            }
+
+<span class="fc" id="L1447">            final var sqrtDisc = Math.sqrt(disc);</span>
+<span class="fc" id="L1448">            final var ui1 = (-hi + sqrtDisc) / mi;</span>
+<span class="fc" id="L1449">            final var ui2 = (-hi - sqrtDisc) / mi;</span>
+<span class="fc bfc" id="L1450" title="All 2 branches covered.">            if (k == 0) {</span>
+<span class="fc" id="L1451">                addCandidate(ui1, uj, cs, sn, px, py, null, false, best);</span>
+<span class="fc" id="L1452">                addCandidate(ui2, uj, cs, sn, px, py, null, false, best);</span>
+            } else {
+<span class="fc" id="L1454">                addCandidate(uj, ui1, cs, sn, px, py, null, false, best);</span>
+<span class="fc" id="L1455">                addCandidate(uj, ui2, cs, sn, px, py, null, false, best);</span>
+            }
+        }
+<span class="fc" id="L1458">    }</span>
+
+    /**
+     * Checks whether a point satisfies the conic equation up to the relative residual threshold.
+     *
+     * @param params normalized conic parameters (a, b, c, d, e, f).
+     * @param x      x coordinate.
+     * @param y      y coordinate.
+     * @return true if the point lies on the conic, false otherwise.
+     */
+    private static boolean isOnConic(final double[] params, final double x, final double y) {
+<span class="fc" id="L1469">        final var value = evaluate(params[0], params[1], params[2], params[3], params[4], params[5], x, y);</span>
+<span class="fc bfc" id="L1470" title="All 2 branches covered.">        return Math.abs(value) &lt;= RESIDUAL_THRESHOLD * (1.0 + x * x + y * y);</span>
+    }
+
+    /**
+     * Evaluates conic equation at provided inhomogeneous coordinates.
+     *
+     * @param a conic parameter a.
+     * @param b conic parameter b.
+     * @param c conic parameter c.
+     * @param d conic parameter d.
+     * @param e conic parameter e.
+     * @param f conic parameter f.
+     * @param x x coordinate.
+     * @param y y coordinate.
+     * @return value of the conic equation.
+     */
+    private static double evaluate(
+            final double a, final double b, final double c, final double d, final double e, final double f,
+            final double x, final double y) {
+<span class="fc" id="L1489">        return a * x * x + 2.0 * b * x * y + c * y * y + 2.0 * d * x + 2.0 * e * y + f;</span>
+    }
+
+    /**
+     * Computes the intersections of provided line with this conic as
+     * homogeneous coordinates (see
+     * {@link #intersections(Line2D, Point2D, Point2D, double)}).
+     * Neither this conic nor provided line are modified.
+     *
+     * @param line      line to be intersected with this conic.
+     * @param threshold non-negative threshold relative to the scale of the
+     *                  quadratic equation.
+     * @return array with one (tangent) or two (secant) points, each one
+     * containing homogeneous coordinates (x, y, w) of unit norm.
+     * @throws NoIntersectionException if the line does not meet this conic or
+     *                                 is contained in it.
+     */
+    private double[][] computeLineIntersections(final Line2D line, final double threshold)
+            throws NoIntersectionException {
+        try {
+            // line normalized on a clone (reusing Line2D's own normalize(), including its
+            // precision guard), so provided line is not modified
+<span class="fc" id="L1511">            final var normalizedLine = new Line2D(line.getA(), line.getB(), line.getC());</span>
+<span class="fc" id="L1512">            normalizedLine.normalize();</span>
+<span class="fc bfc" id="L1513" title="All 2 branches covered.">            if (!normalizedLine.isNormalized()) {</span>
+<span class="fc" id="L1514">                throw new NoIntersectionException(&quot;Line parameters are not valid&quot;);</span>
+            }
+<span class="fc" id="L1516">            final var l = new double[]{normalizedLine.getA(), normalizedLine.getB(), normalizedLine.getC()};</span>
+
+            // conic scaled to unit Frobenius norm (only used to assess thresholds); asMatrix()
+            // builds a new matrix, so this conic is not modified either
+<span class="fc" id="L1520">            final var conicNorm = Utils.normF(asMatrix());</span>
+<span class="fc bfc" id="L1521" title="All 4 branches covered.">            if (conicNorm &lt;= 0.0 || !Double.isFinite(conicNorm)) {</span>
+<span class="fc" id="L1522">                throw new NoIntersectionException(&quot;Conic parameters are not valid&quot;);</span>
+            }
+<span class="fc" id="L1524">            final var params = new double[]{getA(), getB(), getC(), getD(), getE(), getF()};</span>
+
+            // orthonormal basis p1, p2 of the null-space of the line: p1 is the normalized
+            // cross product of the line and the coordinate axis that is less aligned with it
+            // (for numerical conditioning), p2 is the cross product of the line and p1
+            final double[] axis;
+<span class="fc" id="L1530">            final var absA = Math.abs(l[0]);</span>
+<span class="fc" id="L1531">            final var absB = Math.abs(l[1]);</span>
+<span class="fc" id="L1532">            final var absC = Math.abs(l[2]);</span>
+<span class="fc bfc" id="L1533" title="All 4 branches covered.">            if (absA &lt;= absB &amp;&amp; absA &lt;= absC) {</span>
+<span class="fc" id="L1534">                axis = new double[]{1.0, 0.0, 0.0};</span>
+<span class="fc bfc" id="L1535" title="All 2 branches covered.">            } else if (absB &lt;= absC) {</span>
+<span class="fc" id="L1536">                axis = new double[]{0.0, 1.0, 0.0};</span>
+            } else {
+<span class="fc" id="L1538">                axis = new double[]{0.0, 0.0, 1.0};</span>
+            }
+
+<span class="fc" id="L1541">            final var p1 = Utils.crossProduct(l, axis);</span>
+<span class="fc" id="L1542">            final var p1Norm = Utils.normF(p1);</span>
+<span class="fc" id="L1543">            p1[0] /= p1Norm;</span>
+<span class="fc" id="L1544">            p1[1] /= p1Norm;</span>
+<span class="fc" id="L1545">            p1[2] /= p1Norm;</span>
+<span class="fc" id="L1546">            final var p2 = Utils.crossProduct(l, p1);</span>
+
+            // coefficients of the homogeneous quadratic s^2 * s11 + 2 * s * t * s12 + t^2 * s22 = 0,
+            // where sij = pi' * C * pj / conicNorm. Because pi are unit vectors, |sij| &lt;= 1
+<span class="fc" id="L1550">            final var s11 = bilinear(params, p1, p1) / conicNorm;</span>
+<span class="fc" id="L1551">            final var s12 = bilinear(params, p1, p2) / conicNorm;</span>
+<span class="fc" id="L1552">            final var s22 = bilinear(params, p2, p2) / conicNorm;</span>
+
+<span class="fc" id="L1554">            final var scale = Math.max(Math.abs(s11), Math.max(Math.abs(s12), Math.abs(s22)));</span>
+<span class="fc" id="L1555">            final var discriminant = s12 * s12 - s11 * s22;</span>
+<span class="fc bfc" id="L1556" title="All 2 branches covered.">            if (Double.isNaN(discriminant)) {</span>
+<span class="fc" id="L1557">                throw new NoIntersectionException(&quot;Line or conic parameters are not valid&quot;);</span>
+            }
+<span class="fc" id="L1559">            final var tolerance = threshold * scale * scale;</span>
+<span class="fc bfc" id="L1560" title="All 2 branches covered.">            if (discriminant &lt; -tolerance) {</span>
+                // complex roots: the line does not meet the conic
+<span class="fc" id="L1562">                throw new NoIntersectionException(&quot;Line does not intersect the conic&quot;);</span>
+            }
+
+<span class="fc bfc" id="L1565" title="All 2 branches covered.">            if (discriminant &lt;= tolerance) {</span>
+                // the quadratic restricted to the line is singular (rank &lt;= 1). This branch is
+                // only reached once the discriminant itself is within tolerance, so it can never
+                // override a robustly secant classification regardless of how small s11, s12 or
+                // s22 individually are. Within it, distinguish a genuine tangency (rank 1, one
+                // nonzero eigenvalue) from the line being contained in a degenerate conic (rank 0,
+                // i.e. s11, s12 and s22 all zero): that happens exactly when the trace s11 + s22
+                // (the surviving eigenvalue once the other one vanishes with the discriminant) is
+                // also zero up to the same threshold.
+<span class="fc" id="L1574">                final var trace = s11 + s22;</span>
+<span class="fc bfc" id="L1575" title="All 2 branches covered.">                if (Math.abs(trace) &lt;= threshold) {</span>
+<span class="fc" id="L1576">                    throw new NoIntersectionException(&quot;Line is contained in the conic&quot;);</span>
+                }
+                // double root (tangent line). Roots are (s, t) = (-s12, s11) or (-s22, s12);
+                // choose the better conditioned one
+<span class="fc bfc" id="L1580" title="All 2 branches covered.">                if (Math.abs(s11) &gt;= Math.abs(s22)) {</span>
+<span class="fc" id="L1581">                    return new double[][]{toPoint(p1, p2, -s12, s11)};</span>
+                } else {
+<span class="fc" id="L1583">                    return new double[][]{toPoint(p1, p2, -s22, s12)};</span>
+                }
+            }
+
+            // two distinct real roots. Numerically stable solution that avoids
+            // cancellation: w has the same sign as s12 and roots are
+            // (s, t) = (-w, s11) and (-s22, w)
+<span class="fc" id="L1590">            final var sqrtDiscriminant = Math.sqrt(discriminant);</span>
+<span class="fc bfc" id="L1591" title="All 2 branches covered.">            final var w = s12 &gt;= 0.0 ? s12 + sqrtDiscriminant : s12 - sqrtDiscriminant;</span>
+<span class="fc" id="L1592">            return new double[][]{toPoint(p1, p2, -w, s11), toPoint(p1, p2, -s22, w)};</span>
+<span class="nc" id="L1593">        } catch (final AlgebraException e) {</span>
+            // line or conic parameters are numerically unstable
+<span class="nc" id="L1595">            throw new NoIntersectionException(e);</span>
+        }
+    }
+
+    /**
+     * Computes the bilinear form u' * C * v for a conic with provided parameters.
+     *
+     * @param params conic parameters (a, b, c, d, e, f).
+     * @param u      first vector (3 homogeneous coordinates).
+     * @param v      second vector (3 homogeneous coordinates).
+     * @return value of the bilinear form.
+     */
+    private static double bilinear(final double[] params, final double[] u, final double[] v) {
+<span class="fc" id="L1608">        final var pa = params[0];</span>
+<span class="fc" id="L1609">        final var pb = params[1];</span>
+<span class="fc" id="L1610">        final var pc = params[2];</span>
+<span class="fc" id="L1611">        final var pd = params[3];</span>
+<span class="fc" id="L1612">        final var pe = params[4];</span>
+<span class="fc" id="L1613">        final var pf = params[5];</span>
+<span class="fc" id="L1614">        return u[0] * (pa * v[0] + pb * v[1] + pd * v[2])</span>
+                + u[1] * (pb * v[0] + pc * v[1] + pe * v[2])
+                + u[2] * (pd * v[0] + pe * v[1] + pf * v[2]);
+    }
+
+    /**
+     * Computes the homogeneous point s * p1 + t * p2 normalized to unit norm.
+     *
+     * @param p1 first basis vector.
+     * @param p2 second basis vector.
+     * @param s  coefficient of the first basis vector.
+     * @param t  coefficient of the second basis vector.
+     * @return homogeneous coordinates of the point.
+     */
+    private static double[] toPoint(final double[] p1, final double[] p2, final double s, final double t) {
+<span class="fc" id="L1629">        final var norm = Math.hypot(s, t);</span>
+<span class="fc" id="L1630">        final var sn = s / norm;</span>
+<span class="fc" id="L1631">        final var tn = t / norm;</span>
+<span class="fc" id="L1632">        return new double[]{</span>
+            sn * p1[0] + tn * p2[0],
+            sn * p1[1] + tn * p2[1],
+            sn * p1[2] + tn * p2[2]
+        };
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

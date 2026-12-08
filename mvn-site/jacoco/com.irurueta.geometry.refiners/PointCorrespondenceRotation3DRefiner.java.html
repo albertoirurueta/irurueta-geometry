@@ -1,0 +1,347 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PointCorrespondenceRotation3DRefiner.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.refiners</a> &gt; <span class="el_source">PointCorrespondenceRotation3DRefiner.java</span></div><h1>PointCorrespondenceRotation3DRefiner.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.refiners;
+
+import com.irurueta.algebra.Matrix;
+import com.irurueta.algebra.WrongSizeException;
+import com.irurueta.geometry.CoordinatesType;
+import com.irurueta.geometry.Point3D;
+import com.irurueta.geometry.Quaternion;
+import com.irurueta.geometry.Rotation3D;
+import com.irurueta.geometry.estimators.LockedException;
+import com.irurueta.geometry.estimators.NotReadyException;
+import com.irurueta.numerical.EvaluationException;
+import com.irurueta.numerical.GradientEstimator;
+import com.irurueta.numerical.fitting.FittingException;
+import com.irurueta.numerical.fitting.LevenbergMarquardtMultiDimensionFitter;
+import com.irurueta.numerical.fitting.LevenbergMarquardtMultiDimensionFunctionEvaluator;
+import com.irurueta.numerical.robust.InliersData;
+
+import java.util.BitSet;
+import java.util.List;
+
+/**
+ * Refines a 3D rotation (about the origin) by taking into account an initial estimation, inlier point matches and
+ * their residuals.
+ * This class finds the rotation (parameterized as a quaternion) that minimizes the error of inliers in LMSE terms.
+ * Note that, for point correspondences, the closed form solution of the rotation estimator is already the least
+ * squares optimum. This refiner exists for API symmetry with the rest of transformations and to provide the covariance
+ * of the estimated quaternion.
+ * Typically, a refiner is used by a robust estimator, however it can also be useful in some other situations.
+ * The initial estimation is never modified: its quaternion is copied before being normalized.
+ * Instances of this class are not thread-safe: they are meant to be configured and executed from a
+ * single thread for performance reasons.
+ */
+@SuppressWarnings(&quot;DuplicatedCode&quot;)
+public class PointCorrespondenceRotation3DRefiner extends
+        PairMatchesAndInliersDataRefiner&lt;Rotation3D, Point3D, Point3D&gt; {
+
+    /**
+     * Number of coordinates (x, y and z) of the signed differences fitted for each inlier.
+     */
+    private static final int COMPONENTS = 3;
+
+    /**
+     * Tolerance used by the Levenberg-Marquardt fitter to stop iterating.
+     */
+    private static final double FITTER_TOLERANCE = 1e-6;
+
+    /**
+     * Point to be reused when computing residuals.
+     */
+<span class="fc" id="L65">    private final Point3D residualTestPoint = Point3D.create(CoordinatesType.HOMOGENEOUS_COORDINATES);</span>
+
+    /**
+     * Standard deviation used for Levenberg-Marquardt fitting during refinement.
+     * Returned value gives an indication of how much variance each residual has.
+     * Typically, this value is related to the threshold used on each robust estimation, since residuals of found
+     * inliers are within the range of such threshold.
+     */
+    private double refinementStandardDeviation;
+
+    /**
+     * Constructor.
+     */
+<span class="fc" id="L78">    public PointCorrespondenceRotation3DRefiner() {</span>
+<span class="fc" id="L79">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param initialEstimation           initial estimation to be set.
+     * @param keepCovariance              true if covariance of estimation must be kept after refinement, false
+     *                                    otherwise.
+     * @param inliers                     set indicating which of the provided matches are inliers.
+     * @param residuals                   residuals for matched samples.
+     * @param numInliers                  number of inliers on initial estimation.
+     * @param samples1                    1st set of paired samples.
+     * @param samples2                    2nd set of paired samples.
+     * @param refinementStandardDeviation standard deviation used for Levenberg-Marquardt fitting.
+     */
+    public PointCorrespondenceRotation3DRefiner(
+            final Rotation3D initialEstimation, final boolean keepCovariance, final BitSet inliers,
+            final double[] residuals, final int numInliers, final List&lt;Point3D&gt; samples1, final List&lt;Point3D&gt; samples2,
+            final double refinementStandardDeviation) {
+<span class="fc" id="L98">        super(initialEstimation, keepCovariance, inliers, residuals, numInliers, samples1, samples2);</span>
+<span class="fc" id="L99">        this.refinementStandardDeviation = refinementStandardDeviation;</span>
+<span class="fc" id="L100">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param initialEstimation           initial estimation to be set.
+     * @param keepCovariance              true if covariance of estimation must be kept after refinement, false
+     *                                    otherwise.
+     * @param inliersData                 inlier data, typically obtained from a robust estimator.
+     * @param samples1                    1st set of paired samples.
+     * @param samples2                    2nd set of paired samples.
+     * @param refinementStandardDeviation standard deviation used for Levenberg-Marquardt fitting.
+     */
+    public PointCorrespondenceRotation3DRefiner(
+            final Rotation3D initialEstimation, final boolean keepCovariance, final InliersData inliersData,
+            final List&lt;Point3D&gt; samples1, final List&lt;Point3D&gt; samples2, final double refinementStandardDeviation) {
+<span class="fc" id="L116">        super(initialEstimation, keepCovariance, inliersData, samples1, samples2);</span>
+<span class="fc" id="L117">        this.refinementStandardDeviation = refinementStandardDeviation;</span>
+<span class="fc" id="L118">    }</span>
+
+    /**
+     * Gets standard deviation used for Levenberg-Marquardt fitting during refinement.
+     * Returned value gives an indication of how much variance each residual has.
+     *
+     * @return standard deviation used for refinement.
+     */
+    public double getRefinementStandardDeviation() {
+<span class="fc" id="L127">        return refinementStandardDeviation;</span>
+    }
+
+    /**
+     * Sets standard deviation used for Levenberg-Marquardt fitting during refinement.
+     *
+     * @param refinementStandardDeviation standard deviation used for refinement.
+     * @throws LockedException if refiner is locked.
+     */
+    public void setRefinementStandardDeviation(final double refinementStandardDeviation) throws LockedException {
+<span class="pc bpc" id="L137" title="1 of 2 branches missed.">        if (isLocked()) {</span>
+<span class="nc" id="L138">            throw new LockedException();</span>
+        }
+<span class="fc" id="L140">        this.refinementStandardDeviation = refinementStandardDeviation;</span>
+<span class="fc" id="L141">    }</span>
+
+    /**
+     * Refines provided initial estimation.
+     *
+     * @return refined estimation, expressed as a quaternion.
+     * @throws NotReadyException if not enough input data has been provided.
+     * @throws LockedException   if refiner is locked because refinement is already in progress.
+     * @throws RefinerException  if refinement fails for some reason (e.g. unable to converge to a result).
+     */
+    @Override
+    public Rotation3D refine() throws NotReadyException, LockedException, RefinerException {
+<span class="fc" id="L153">        final var result = new Quaternion();</span>
+<span class="fc" id="L154">        refine(result);</span>
+<span class="fc" id="L155">        return result;</span>
+    }
+
+    /**
+     * Refines provided initial estimation.
+     * This method always sets a value into provided result instance regardless of the fact that error has actually
+     * improved in LMSE terms or not. The initial estimation is never modified.
+     *
+     * @param result instance where refined estimation will be stored.
+     * @return true if result improves (error decreases) in LMSE terms respect to initial estimation, false if no
+     * improvement has been achieved.
+     * @throws NotReadyException if not enough input data has been provided.
+     * @throws LockedException   if refiner is locked because refinement is already in progress.
+     * @throws RefinerException  if refinement fails for some reason (e.g. unable to converge to a result). Unchecked
+     *                           numerical failures are also reported this way, so they never escape this method.
+     */
+    @Override
+    public boolean refine(final Rotation3D result) throws NotReadyException, LockedException, RefinerException {
+<span class="pc bpc" id="L173" title="1 of 2 branches missed.">        if (isLocked()) {</span>
+<span class="nc" id="L174">            throw new LockedException();</span>
+        }
+<span class="fc bfc" id="L176" title="All 2 branches covered.">        if (!isReady()) {</span>
+<span class="fc" id="L177">            throw new NotReadyException();</span>
+        }
+
+<span class="fc" id="L180">        locked = true;</span>
+
+        try {
+<span class="pc bpc" id="L183" title="1 of 2 branches missed.">            if (listener != null) {</span>
+<span class="nc" id="L184">                listener.onRefineStart(this, initialEstimation);</span>
+            }
+
+<span class="fc" id="L187">            final var initialTotalResidual = totalResidual(initialEstimation);</span>
+
+            // always work on a copy so that the caller's rotation is never modified
+<span class="fc" id="L190">            final var initialQuaternion = new Quaternion();</span>
+<span class="fc" id="L191">            initialEstimation.toQuaternion(initialQuaternion);</span>
+<span class="fc" id="L192">            initialQuaternion.normalize();</span>
+
+<span class="fc" id="L194">            final var initParams = new double[]{initialQuaternion.getA(), initialQuaternion.getB(),</span>
+<span class="fc" id="L195">                    initialQuaternion.getC(), initialQuaternion.getD()};</span>
+
+            // fitted outputs are the signed coordinate differences between each rotated input point and its
+            // matched output point, whose ideal value is zero
+            // an additional output (component == COMPONENTS) constrains the quaternion norm to one, since the
+            // rotation is invariant to the quaternion scale, which would otherwise make the normal equations of the
+            // Levenberg-Marquardt fitter singular (zero gradient along the radial direction)
+<span class="fc" id="L202">            final var nOutputs = COMPONENTS * numInliers + 1;</span>
+<span class="fc" id="L203">            final var y = new double[nOutputs];</span>
+            // input values contain the input and output point plus the component (0 = x, 1 = y, 2 = z)
+<span class="fc" id="L205">            final var nDims = 7;</span>
+<span class="fc" id="L206">            final var x = new Matrix(nOutputs, nDims);</span>
+<span class="fc" id="L207">            final var nSamples = inliers.length();</span>
+<span class="fc" id="L208">            var pos = 0;</span>
+<span class="fc bfc" id="L209" title="All 2 branches covered.">            for (var i = 0; i &lt; nSamples; i++) {</span>
+<span class="fc bfc" id="L210" title="All 2 branches covered.">                if (inliers.get(i)) {</span>
+<span class="fc" id="L211">                    final var inputPoint = samples1.get(i);</span>
+<span class="fc" id="L212">                    final var outputPoint = samples2.get(i);</span>
+<span class="fc" id="L213">                    inputPoint.normalize();</span>
+<span class="fc" id="L214">                    outputPoint.normalize();</span>
+<span class="fc bfc" id="L215" title="All 2 branches covered.">                    for (var component = 0; component &lt; COMPONENTS; component++) {</span>
+<span class="fc" id="L216">                        final var row = COMPONENTS * pos + component;</span>
+<span class="fc" id="L217">                        x.setElementAt(row, 0, inputPoint.getInhomX());</span>
+<span class="fc" id="L218">                        x.setElementAt(row, 1, inputPoint.getInhomY());</span>
+<span class="fc" id="L219">                        x.setElementAt(row, 2, inputPoint.getInhomZ());</span>
+<span class="fc" id="L220">                        x.setElementAt(row, 3, outputPoint.getInhomX());</span>
+<span class="fc" id="L221">                        x.setElementAt(row, 4, outputPoint.getInhomY());</span>
+<span class="fc" id="L222">                        x.setElementAt(row, 5, outputPoint.getInhomZ());</span>
+<span class="fc" id="L223">                        x.setElementAt(row, 6, component);</span>
+                    }
+<span class="fc" id="L225">                    pos++;</span>
+                }
+            }
+            // last row corresponds to the quaternion norm constraint, whose ideal value is zero
+<span class="fc" id="L229">            x.setElementAt(nOutputs - 1, nDims - 1, COMPONENTS);</span>
+
+<span class="fc" id="L231">            final var evaluator = new LevenbergMarquardtMultiDimensionFunctionEvaluator() {</span>
+
+<span class="fc" id="L233">                private final Point3D inputPoint = Point3D.create(CoordinatesType.INHOMOGENEOUS_COORDINATES);</span>
+
+<span class="fc" id="L235">                private final Point3D rotatedPoint = Point3D.create(CoordinatesType.INHOMOGENEOUS_COORDINATES);</span>
+
+<span class="fc" id="L237">                private final Quaternion quaternion = new Quaternion();</span>
+
+<span class="fc" id="L239">                private final double[] target = new double[COMPONENTS];</span>
+
+                private int component;
+
+<span class="fc" id="L243">                private final GradientEstimator gradientEstimator = new GradientEstimator(</span>
+                        this::signedDifference);
+
+                @Override
+                public int getNumberOfDimensions() {
+<span class="fc" id="L248">                    return nDims;</span>
+                }
+
+                @Override
+                public double[] createInitialParametersArray() {
+<span class="fc" id="L253">                    return initParams;</span>
+                }
+
+                @Override
+                public double evaluate(final int i, final double[] point, final double[] params,
+                                       final double[] derivatives) throws EvaluationException {
+<span class="fc" id="L259">                    inputPoint.setInhomogeneousCoordinates(point[0], point[1], point[2]);</span>
+<span class="fc" id="L260">                    target[0] = point[3];</span>
+<span class="fc" id="L261">                    target[1] = point[4];</span>
+<span class="fc" id="L262">                    target[2] = point[5];</span>
+<span class="fc" id="L263">                    component = (int) point[6];</span>
+
+<span class="fc" id="L265">                    final var value = signedDifference(params);</span>
+<span class="fc" id="L266">                    gradientEstimator.gradient(params, derivatives);</span>
+<span class="fc" id="L267">                    return value;</span>
+                }
+
+                private double signedDifference(final double[] params) {
+                    // the quaternion is normalized so that any parameters represent a valid rotation
+<span class="fc" id="L272">                    final var norm = Math.sqrt(params[0] * params[0] + params[1] * params[1]</span>
+                            + params[2] * params[2] + params[3] * params[3]);
+<span class="fc bfc" id="L274" title="All 2 branches covered.">                    if (component == COMPONENTS) {</span>
+                        // unit norm constraint
+<span class="fc" id="L276">                        return norm - 1.0;</span>
+                    }
+<span class="fc" id="L278">                    quaternion.setA(params[0] / norm);</span>
+<span class="fc" id="L279">                    quaternion.setB(params[1] / norm);</span>
+<span class="fc" id="L280">                    quaternion.setC(params[2] / norm);</span>
+<span class="fc" id="L281">                    quaternion.setD(params[3] / norm);</span>
+<span class="fc" id="L282">                    quaternion.rotate(inputPoint, rotatedPoint);</span>
+
+<span class="fc bfc" id="L284" title="All 3 branches covered.">                    final var rotated = switch (component) {</span>
+<span class="fc" id="L285">                        case 0 -&gt; rotatedPoint.getInhomX();</span>
+<span class="fc" id="L286">                        case 1 -&gt; rotatedPoint.getInhomY();</span>
+<span class="fc" id="L287">                        default -&gt; rotatedPoint.getInhomZ();</span>
+                    };
+<span class="fc" id="L289">                    return rotated - target[component];</span>
+                }
+            };
+
+<span class="fc" id="L293">            final var fitter = new LevenbergMarquardtMultiDimensionFitter(evaluator, x, y,</span>
+<span class="fc" id="L294">                    getRefinementStandardDeviation());</span>
+<span class="fc" id="L295">            fitter.setTol(FITTER_TOLERANCE);</span>
+<span class="fc" id="L296">            fitter.fit();</span>
+
+<span class="fc" id="L298">            final var params = fitter.getA();</span>
+<span class="fc" id="L299">            final var refined = new Quaternion(params[0], params[1], params[2], params[3]);</span>
+<span class="fc" id="L300">            refined.normalize();</span>
+<span class="fc" id="L301">            result.fromRotation(refined);</span>
+
+<span class="fc bfc" id="L303" title="All 2 branches covered.">            if (keepCovariance) {</span>
+<span class="fc" id="L304">                covariance = fitter.getCovar();</span>
+            }
+
+<span class="fc" id="L307">            final var finalTotalResidual = totalResidual(result);</span>
+<span class="fc bfc" id="L308" title="All 2 branches covered.">            final var errorDecreased = finalTotalResidual &lt; initialTotalResidual;</span>
+
+<span class="pc bpc" id="L310" title="1 of 2 branches missed.">            if (listener != null) {</span>
+<span class="nc" id="L311">                listener.onRefineEnd(this, initialEstimation, result, errorDecreased);</span>
+            }
+
+<span class="fc" id="L314">            return errorDecreased;</span>
+<span class="fc" id="L315">        } catch (final WrongSizeException | FittingException | com.irurueta.numerical.NotReadyException</span>
+                       | RuntimeException e) {
+<span class="fc" id="L317">            throw new RefinerException(e);</span>
+        } finally {
+<span class="fc" id="L319">            locked = false;</span>
+        }
+    }
+
+    /**
+     * Computes total residual among all provided inlier samples.
+     *
+     * @param rotation a rotation.
+     * @return total residual.
+     */
+    private double totalResidual(final Rotation3D rotation) {
+<span class="fc" id="L330">        var result = 0.0;</span>
+
+<span class="fc" id="L332">        final var nSamples = inliers.length();</span>
+<span class="fc bfc" id="L333" title="All 2 branches covered.">        for (var i = 0; i &lt; nSamples; i++) {</span>
+<span class="fc bfc" id="L334" title="All 2 branches covered.">            if (inliers.get(i)) {</span>
+<span class="fc" id="L335">                final var inputPoint = samples1.get(i);</span>
+<span class="fc" id="L336">                final var outputPoint = samples2.get(i);</span>
+<span class="fc" id="L337">                inputPoint.normalize();</span>
+<span class="fc" id="L338">                outputPoint.normalize();</span>
+<span class="fc" id="L339">                rotation.rotate(inputPoint, residualTestPoint);</span>
+<span class="fc" id="L340">                result += residualTestPoint.distanceTo(outputPoint);</span>
+            }
+        }
+
+<span class="fc" id="L344">        return result;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

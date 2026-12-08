@@ -1,0 +1,203 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ConvexHullTriangulator3D.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry</a> &gt; <span class="el_source">ConvexHullTriangulator3D.java</span></div><h1>ConvexHullTriangulator3D.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry;
+
+import com.irurueta.geometry.DelaunayTetrahedralizer3D.Tetrahedralization;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.IntPredicate;
+
+/**
+ * Triangulator of 3D vertices that returns the boundary surface of their convex hull.
+ * &lt;p&gt;
+ * The vertices are tetrahedralized using {@link DelaunayTetrahedralizer3D}, and the triangles of the result are
+ * the faces of the tetrahedra that have no neighbour (they lie on the hull). Each triangle uses the original
+ * vertex instances (no Steiner points) and is oriented counter-clockwise when seen from outside of the hull, so
+ * that its normal points outwards. Duplicated points are merged and points inside the hull are not part of the
+ * result.
+ * &lt;p&gt;
+ * If there are fewer than four vertices, or all of them are coplanar, the hull encloses no volume, and the
+ * triangulation falls back to {@link DelaunayTriangulator3D}. The {@link #triangulate(Polygon3D)} overload
+ * preserves the polygon boundary and delegates to {@link ConstrainedDelaunayTriangulator3D}.
+ * &lt;p&gt;
+ * Instances of this class are not thread-safe: they are meant to be configured and executed from a single thread
+ * for performance reasons.
+ * &lt;p&gt;
+ * See the documentation page
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/triangles-polygons.html#convex-hull-3d&quot;&gt;Triangles
+ * and Polygons&lt;/a&gt; and the bibliography entries
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-bowyer&quot;&gt;bib-bowyer&lt;/a&gt;,
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-watson&quot;&gt;bib-watson&lt;/a&gt;.
+ */
+<span class="fc" id="L46">public class ConvexHullTriangulator3D extends Triangulator3D {</span>
+
+    /**
+     * Face vertices (positions within a tetrahedron) of the face opposite to the vertex at each position, so that
+     * the face is seen counter-clockwise from outside of a positively oriented tetrahedron.
+     */
+<span class="fc" id="L52">    static final int[][] OUTWARD_FACES = {{1, 3, 2}, {0, 2, 3}, {0, 3, 1}, {0, 1, 2}};</span>
+
+    /**
+     * Tetrahedralizer, reused between calls.
+     */
+<span class="fc" id="L57">    private final DelaunayTetrahedralizer3D tetrahedralizer = new DelaunayTetrahedralizer3D();</span>
+
+    /**
+     * Fallback triangulator for coplanar vertices.
+     */
+<span class="fc" id="L62">    private final DelaunayTriangulator3D coplanarTriangulator = new DelaunayTriangulator3D();</span>
+
+    /**
+     * Triangulator used for polygons.
+     */
+<span class="fc" id="L67">    private final ConstrainedDelaunayTriangulator3D polygonTriangulator = new ConstrainedDelaunayTriangulator3D();</span>
+
+    /**
+     * Returns triangulator method.
+     *
+     * @return Triangulator method.
+     */
+    @Override
+    public TriangulatorMethod getMethod() {
+<span class="fc" id="L76">        return TriangulatorMethod.CONVEX_HULL_TRIANGULATOR;</span>
+    }
+
+    /**
+     * Triangulates provided polygon by dividing it into a set of triangles, preserving its boundary (delegates to
+     * {@link ConstrainedDelaunayTriangulator3D}).
+     *
+     * @param polygon Polygon to be triangulated.
+     * @return List of triangles forming the polygon that has been triangulated.
+     * @throws TriangulatorException Raised if triangulation cannot be done.
+     *                               Usually this indicates numerical instability or polygon degeneracy.
+     */
+    @Override
+    public List&lt;Triangle3D&gt; triangulate(final Polygon3D polygon) throws TriangulatorException {
+<span class="fc" id="L90">        return polygonTriangulator.triangulate(polygon);</span>
+    }
+
+    /**
+     * Computes the triangles of the convex hull of a set of vertices.
+     *
+     * @param vertices List of 3D points.
+     * @return List of outward oriented triangles using the original vertices.
+     * @throws TriangulatorException Raised if triangulation cannot be done (less than {@link #MIN_VERTICES}
+     *                               vertices, non-finite vertices or degenerate vertices).
+     */
+    @Override
+    public List&lt;Triangle3D&gt; triangulate(final List&lt;Point3D&gt; vertices) throws TriangulatorException {
+<span class="fc" id="L103">        return triangulate(vertices, null);</span>
+    }
+
+    /**
+     * Computes the triangles of the convex hull of a set of vertices.
+     *
+     * @param vertices List of 3D points.
+     * @param indices  List where indices of original vertices of each triangle will be stored (cleared first).
+     *                 If null, indices won't be stored.
+     * @return List of outward oriented triangles using the original vertices. If there are fewer than four
+     * vertices or all of them are coplanar, the result of {@link DelaunayTriangulator3D} is returned instead.
+     * @throws TriangulatorException Raised if triangulation cannot be done (less than {@link #MIN_VERTICES}
+     *                               vertices, non-finite vertices or degenerate vertices).
+     */
+    @Override
+    public List&lt;Triangle3D&gt; triangulate(final List&lt;Point3D&gt; vertices, final List&lt;int[]&gt; indices)
+            throws TriangulatorException {
+<span class="fc" id="L120">        final var tetrahedralization = tetrahedralizeVolume(tetrahedralizer, vertices);</span>
+<span class="fc bfc" id="L121" title="All 2 branches covered.">        if (tetrahedralization == null) {</span>
+<span class="fc" id="L122">            return coplanarTriangulator.triangulate(vertices, indices);</span>
+        }
+
+<span class="fc" id="L125">        return buildTriangles(vertices, boundaryFaces(tetrahedralization, null), indices);</span>
+    }
+
+    /**
+     * Tetrahedralizes a set of vertices enclosing a volume.
+     *
+     * @param tetrahedralizer tetrahedralizer to be used.
+     * @param vertices        vertices to be tetrahedralized.
+     * @return tetrahedralization, or null if there are fewer than four vertices or they are coplanar (they enclose
+     * no volume).
+     * @throws TriangulatorException if vertices are not valid or the tetrahedralization cannot be computed.
+     */
+    static Tetrahedralization tetrahedralizeVolume(final DelaunayTetrahedralizer3D tetrahedralizer,
+                                                   final List&lt;Point3D&gt; vertices) throws TriangulatorException {
+<span class="fc bfc" id="L139" title="All 2 branches covered.">        if (vertices.size() &lt; DelaunayTetrahedralizer3D.MIN_POINTS) {</span>
+<span class="fc" id="L140">            return null;</span>
+        }
+        try {
+<span class="fc" id="L143">            return tetrahedralizer.tetrahedralize(vertices);</span>
+<span class="fc" id="L144">        } catch (final CoplanarPointsException e) {</span>
+<span class="fc" id="L145">            return null;</span>
+        }
+    }
+
+    /**
+     * Gets the boundary faces of the region formed by a subset of the tetrahedra of a tetrahedralization. A face
+     * of a kept tetrahedron is on the boundary if it lies on the convex hull or its neighbour is not kept.
+     * Faces are oriented counter-clockwise when seen from outside of the region.
+     *
+     * @param tetrahedralization tetrahedralization.
+     * @param keep               predicate receiving the index of a tetrahedron and telling whether it belongs to
+     *                           the region. If null, all tetrahedra are kept (convex hull).
+     * @return list of boundary faces, each one containing three indices of the points provided to the
+     * tetrahedralizer.
+     */
+    static List&lt;int[]&gt; boundaryFaces(final Tetrahedralization tetrahedralization, final IntPredicate keep) {
+<span class="fc" id="L161">        final var tetrahedra = tetrahedralization.tetrahedra();</span>
+<span class="fc" id="L162">        final var neighbours = tetrahedralization.neighbours();</span>
+<span class="fc" id="L163">        final var result = new ArrayList&lt;int[]&gt;();</span>
+<span class="fc bfc" id="L164" title="All 2 branches covered.">        for (var t = 0; t &lt; tetrahedra.size(); t++) {</span>
+<span class="fc bfc" id="L165" title="All 4 branches covered.">            if (keep != null &amp;&amp; !keep.test(t)) {</span>
+<span class="fc" id="L166">                continue;</span>
+            }
+<span class="fc" id="L168">            final var tetrahedron = tetrahedra.get(t);</span>
+<span class="fc" id="L169">            final var tetrahedronNeighbours = neighbours.get(t);</span>
+<span class="fc bfc" id="L170" title="All 2 branches covered.">            for (var i = 0; i &lt; OUTWARD_FACES.length; i++) {</span>
+<span class="fc" id="L171">                final var neighbour = tetrahedronNeighbours[i];</span>
+<span class="fc bfc" id="L172" title="All 6 branches covered.">                if (neighbour &gt;= 0 &amp;&amp; (keep == null || keep.test(neighbour))) {</span>
+<span class="fc" id="L173">                    continue;</span>
+                }
+<span class="fc" id="L175">                final var face = OUTWARD_FACES[i];</span>
+<span class="fc" id="L176">                result.add(new int[]{tetrahedron[face[0]], tetrahedron[face[1]], tetrahedron[face[2]]});</span>
+            }
+        }
+<span class="fc" id="L179">        return result;</span>
+    }
+
+    /**
+     * Builds the triangles of a list of faces using the original vertex instances.
+     *
+     * @param vertices vertices referred to by the faces.
+     * @param faces    faces, each one containing three indices of the vertices.
+     * @param indices  list where the faces are stored (cleared first). If null, faces are not stored.
+     * @return triangles of the faces, in the same order and orientation.
+     */
+    static List&lt;Triangle3D&gt; buildTriangles(final List&lt;Point3D&gt; vertices, final List&lt;int[]&gt; faces,
+                                           final List&lt;int[]&gt; indices) {
+<span class="fc bfc" id="L192" title="All 2 branches covered.">        if (indices != null) {</span>
+<span class="fc" id="L193">            indices.clear();</span>
+<span class="fc" id="L194">            indices.addAll(faces);</span>
+        }
+<span class="fc" id="L196">        final var result = new ArrayList&lt;Triangle3D&gt;(faces.size());</span>
+<span class="fc bfc" id="L197" title="All 2 branches covered.">        for (final var face : faces) {</span>
+<span class="fc" id="L198">            result.add(new Triangle3D(vertices.get(face[0]), vertices.get(face[1]), vertices.get(face[2])));</span>
+<span class="fc" id="L199">        }</span>
+<span class="fc" id="L200">        return result;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

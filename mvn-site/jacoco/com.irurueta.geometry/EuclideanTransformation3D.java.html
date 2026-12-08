@@ -1,0 +1,828 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EuclideanTransformation3D.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry</a> &gt; <span class="el_source">EuclideanTransformation3D.java</span></div><h1>EuclideanTransformation3D.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2012 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry;
+
+import com.irurueta.algebra.ArrayUtils;
+import com.irurueta.algebra.Matrix;
+import com.irurueta.algebra.WrongSizeException;
+import com.irurueta.geometry.estimators.EuclideanTransformation3DEstimator;
+import com.irurueta.geometry.estimators.LockedException;
+import com.irurueta.geometry.estimators.NotReadyException;
+import com.irurueta.geometry.estimators.PlaneCorrespondenceEuclideanTransformation3DEstimator;
+
+import java.io.Serializable;
+import java.util.ArrayList;
+
+/**
+ * This class performs Euclidean transformations on 3D space.
+ * Euclidean transformations include transformations related to rotations and
+ * translations.
+ * Scale cannot be modified on Euclidean transformation.
+ * &lt;p&gt;
+ * A Euclidean transformation combines a rotation and a translation, preserving distances and angles, see
+ * Hartley and Zisserman, Multiple View Geometry in Computer Vision, 2nd ed., Cambridge University Press,
+ * 2003, sections 3.4 to 3.7 (hierarchy of 3D transformations and its invariants). The mathematical details
+ * are explained in the documentation page
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html&quot;&gt;Transformations&lt;/a&gt;.
+ */
+@SuppressWarnings(&quot;DuplicatedCode&quot;)
+public class EuclideanTransformation3D extends Transformation3D implements Serializable {
+
+    /**
+     * Constant indicating number of coordinates required in translation arrays.
+     */
+    public static final int NUM_TRANSLATION_COORDS = 3;
+
+    /**
+     * Constant defining number of homogeneous coordinates in 3D space.
+     */
+    public static final int HOM_COORDS = 4;
+
+    /**
+     * 3D rotation to be performed on geometric objects.
+     */
+    private Rotation3D rotation;
+
+    /**
+     * 3D translation to be performed on geometric objects.
+     * Translation is specified using inhomogeneous coordinates.
+     */
+    private double[] translation;
+
+    /**
+     * Empty constructor.
+     * Creates transformation that has no effect.
+     */
+<span class="fc" id="L69">    public EuclideanTransformation3D() {</span>
+<span class="fc" id="L70">        rotation = Rotation3D.create();</span>
+<span class="fc" id="L71">        translation = new double[NUM_TRANSLATION_COORDS];</span>
+<span class="fc" id="L72">    }</span>
+
+    /**
+     * Creates transformation with provided rotation.
+     *
+     * @param rotation A 2D rotation.
+     * @throws NullPointerException Raised if provided rotation is null.
+     */
+<span class="fc" id="L80">    public EuclideanTransformation3D(final Rotation3D rotation) {</span>
+<span class="fc bfc" id="L81" title="All 2 branches covered.">        if (rotation == null) {</span>
+<span class="fc" id="L82">            throw new NullPointerException();</span>
+        }
+
+<span class="fc" id="L85">        this.rotation = rotation;</span>
+<span class="fc" id="L86">        translation = new double[NUM_TRANSLATION_COORDS];</span>
+<span class="fc" id="L87">    }</span>
+
+    /**
+     * Creates transformation with provided 3D translation.
+     *
+     * @param translation Array indicating 3D translation using in-homogenous
+     *                    coordinates.
+     * @throws NullPointerException     Raised if provided array is null.
+     * @throws IllegalArgumentException Raised if length of array is not equal
+     *                                  to NUM_TRANSLATION_COORDS.
+     */
+<span class="fc" id="L98">    public EuclideanTransformation3D(final double[] translation) {</span>
+<span class="fc bfc" id="L99" title="All 2 branches covered.">        if (translation.length != NUM_TRANSLATION_COORDS) {</span>
+<span class="fc" id="L100">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L103">        rotation = Rotation3D.create();</span>
+<span class="fc" id="L104">        this.translation = translation;</span>
+<span class="fc" id="L105">    }</span>
+
+    /**
+     * Creates transformation with provided 3D rotation and translation.
+     *
+     * @param rotation    A 3D rotation.
+     * @param translation Array indicating 3D translation using inhomogeneous
+     *                    coordinates.
+     * @throws NullPointerException     Raised if provided array is null.
+     * @throws IllegalArgumentException Raised if length of array is not equal
+     *                                  to NUM_TRANSLATION_COORDS.
+     */
+<span class="fc" id="L117">    public EuclideanTransformation3D(final Rotation3D rotation, final double[] translation) {</span>
+<span class="fc bfc" id="L118" title="All 2 branches covered.">        if (rotation == null) {</span>
+<span class="fc" id="L119">            throw new NullPointerException();</span>
+        }
+<span class="fc bfc" id="L121" title="All 2 branches covered.">        if (translation.length != NUM_TRANSLATION_COORDS) {</span>
+<span class="fc" id="L122">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L125">        this.rotation = rotation;</span>
+<span class="fc" id="L126">        this.translation = translation;</span>
+<span class="fc" id="L127">    }</span>
+
+    /**
+     * Creates transformation by estimating its internal values using provided 4
+     * corresponding original and transformed points.
+     *
+     * @param inputPoint1  1st input point.
+     * @param inputPoint2  2nd input point.
+     * @param inputPoint3  3rd input point.
+     * @param inputPoint4  4th input point.
+     * @param outputPoint1 1st transformed point corresponding to 1st input
+     *                     point.
+     * @param outputPoint2 2nd transformed point corresponding to 2nd input
+     *                     point.
+     * @param outputPoint3 3rd transformed point corresponding to 3rd input
+     *                     point.
+     * @param outputPoint4 4th transformed point corresponding to 4th input
+     *                     point.
+     * @throws CoincidentPointsException raised if transformation cannot be
+     *                                   estimated for some reason (point configuration degeneracy, duplicate
+     *                                   points or numerical instabilities).
+     */
+    public EuclideanTransformation3D(
+            final Point3D inputPoint1, final Point3D inputPoint2, final Point3D inputPoint3, final Point3D inputPoint4,
+            final Point3D outputPoint1, final Point3D outputPoint2, final Point3D outputPoint3,
+<span class="fc" id="L152">            final Point3D outputPoint4) throws CoincidentPointsException {</span>
+<span class="fc" id="L153">        internalSetTransformationFromPoints(inputPoint1, inputPoint2, inputPoint3, inputPoint4, outputPoint1,</span>
+                outputPoint2, outputPoint3, outputPoint4);
+<span class="fc" id="L155">    }</span>
+
+    /**
+     * Creates transformation by estimating its internal values by using 3
+     * corresponding original and transformed planes.
+     * A minimum of 3 plane correspondences is required. Planes are degenerate when their normals do not span the
+     * whole 3D space (e.g. all of them parallel to the same direction). Notice that, unlike
+     * {@link MetricTransformation3D}, which needs 4 planes to observe the scale, three planes meeting at a single
+     * point are valid for a Euclidean transformation. For some symmetric configurations (e.g. the faces of a box
+     * corner) more than one solution is consistent with the data, and any valid one is returned.
+     * The sign of each output plane is irrelevant (planes are homogeneous). Provided planes are not modified.
+     *
+     * @param inputPlane1  1st input plane.
+     * @param inputPlane2  2nd input plane.
+     * @param inputPlane3  3rd input plane.
+     * @param outputPlane1 1st transformed plane corresponding to 1st input plane.
+     * @param outputPlane2 2nd transformed plane corresponding to 2nd input plane.
+     * @param outputPlane3 3rd transformed plane corresponding to 3rd input plane.
+     * @throws CoincidentPlanesException raised if transformation cannot be estimated for some reason (plane
+     *                                   configuration degeneracy, normals not spanning 3D space or numerical
+     *                                   instabilities).
+     */
+    public EuclideanTransformation3D(
+            final Plane inputPlane1, final Plane inputPlane2, final Plane inputPlane3, final Plane outputPlane1,
+            final Plane outputPlane2, final Plane outputPlane3) throws CoincidentPlanesException {
+<span class="fc" id="L180">        this();</span>
+<span class="fc" id="L181">        internalSetTransformationFromPlanes(inputPlane1, inputPlane2, inputPlane3, outputPlane1, outputPlane2,</span>
+                outputPlane3);
+<span class="fc" id="L183">    }</span>
+
+    /**
+     * Returns 3D rotation assigned to this transformation.
+     *
+     * @return 3D rotation.
+     */
+    public Rotation3D getRotation() {
+<span class="fc" id="L191">        return rotation;</span>
+    }
+
+    /**
+     * Sets 3D rotation for this transformation.
+     *
+     * @param rotation A 3D rotation.
+     * @throws NullPointerException Raised if provided rotation is null.
+     */
+    public void setRotation(final Rotation3D rotation) {
+<span class="fc bfc" id="L201" title="All 2 branches covered.">        if (rotation == null) {</span>
+<span class="fc" id="L202">            throw new NullPointerException();</span>
+        }
+<span class="fc" id="L204">        this.rotation = rotation;</span>
+<span class="fc" id="L205">    }</span>
+
+    /**
+     * Adds provided rotation to current rotation assigned to this
+     * transformation.
+     *
+     * @param rotation 3D rotation to be added.
+     */
+    public void addRotation(final Rotation3D rotation) {
+<span class="fc" id="L214">        this.rotation.combine(rotation);</span>
+<span class="fc" id="L215">    }</span>
+
+    /**
+     * Returns 3D translation assigned to this transformation as an array
+     * expressed in inhomogeneous coordinates.
+     *
+     * @return 3D translation array.
+     */
+    public double[] getTranslation() {
+<span class="fc" id="L224">        return translation;</span>
+    }
+
+    /**
+     * Sets 3D translation assigned to this transformation as an array expressed
+     * in inhomogeneous coordinates.
+     *
+     * @param translation 3D translation array.
+     * @throws IllegalArgumentException raised if provided array does not have
+     *                                  length equal to NUM_TRANSLATION_COORDS.
+     */
+    public void setTranslation(final double[] translation) {
+<span class="fc bfc" id="L236" title="All 2 branches covered.">        if (translation.length != NUM_TRANSLATION_COORDS) {</span>
+<span class="fc" id="L237">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L240">        this.translation = translation;</span>
+<span class="fc" id="L241">    }</span>
+
+    /**
+     * Sets x, y, z coordinates of translation to be made by this
+     * transformation.
+     *
+     * @param translationX translation x coordinate to be set.
+     * @param translationY translation y coordinate to be set.
+     * @param translationZ translation z coordinate to be set.
+     */
+    public void setTranslation(
+            final double translationX, final double translationY, final double translationZ) {
+<span class="fc" id="L253">        translation[0] = translationX;</span>
+<span class="fc" id="L254">        translation[1] = translationY;</span>
+<span class="fc" id="L255">        translation[2] = translationZ;</span>
+<span class="fc" id="L256">    }</span>
+
+    /**
+     * Sets x, y, z coordinates of translation to be made by this
+     * transformation.
+     *
+     * @param translation translation to be set.
+     */
+    public void setTranslation(final Point3D translation) {
+<span class="fc" id="L265">        setTranslation(translation.getInhomX(), translation.getInhomY(), translation.getInhomZ());</span>
+<span class="fc" id="L266">    }</span>
+
+    /**
+     * Adds provided translation to current translation on this transformation.
+     * Provided translation must be expressed as an array of inhomogeneous
+     * coordinates.
+     *
+     * @param translation 3D translation array.
+     * @throws IllegalArgumentException raised if provided array does not have
+     *                                  length equal to NUM_TRANSLATION_COORDS.
+     */
+    public void addTranslation(final double[] translation) {
+<span class="fc" id="L278">        ArrayUtils.sum(this.translation, translation, this.translation);</span>
+<span class="fc" id="L279">    }</span>
+
+    /**
+     * Adds provided coordinates to current translation assigned to this
+     * transformation.
+     *
+     * @param translationX x coordinate to be added to current translation.
+     * @param translationY y coordinate to be added to current translation.
+     * @param translationZ z coordinate to be added to current translation.
+     */
+    public void addTranslation(
+            final double translationX, final double translationY, final double translationZ) {
+<span class="fc" id="L291">        translation[0] += translationX;</span>
+<span class="fc" id="L292">        translation[1] += translationY;</span>
+<span class="fc" id="L293">        translation[2] += translationZ;</span>
+<span class="fc" id="L294">    }</span>
+
+    /**
+     * Adds provided coordinates to current translation assigned to this
+     * transformation.
+     *
+     * @param translation x, y, z coordinates to be added to current
+     *                    translation.
+     */
+    public void addTranslation(final Point3D translation) {
+<span class="fc" id="L304">        addTranslation(translation.getInhomX(), translation.getInhomY(), translation.getInhomZ());</span>
+<span class="fc" id="L305">    }</span>
+
+    /**
+     * Returns current x coordinate translation assigned to this transformation.
+     *
+     * @return X coordinate translation.
+     */
+    public double getTranslationX() {
+<span class="fc" id="L313">        return translation[0];</span>
+    }
+
+    /**
+     * Sets x coordinate translation to be made by this transformation.
+     *
+     * @param translationX X coordinate translation to be set.
+     */
+    public void setTranslationX(final double translationX) {
+<span class="fc" id="L322">        translation[0] = translationX;</span>
+<span class="fc" id="L323">    }</span>
+
+    /**
+     * Returns current y coordinate translation assigned to this transformation.
+     *
+     * @return Y coordinate translation.
+     */
+    public double getTranslationY() {
+<span class="fc" id="L331">        return translation[1];</span>
+    }
+
+    /**
+     * Sets y coordinate translation to be made by this transformation.
+     *
+     * @param translationY Y coordinate translation to be set.
+     */
+    public void setTranslationY(final double translationY) {
+<span class="fc" id="L340">        translation[1] = translationY;</span>
+<span class="fc" id="L341">    }</span>
+
+    /**
+     * Returns current z coordinate translation assigned to this transformation.
+     *
+     * @return Z coordinate translation.
+     */
+    public double getTranslationZ() {
+<span class="fc" id="L349">        return translation[2];</span>
+    }
+
+    /**
+     * Sets z coordinate translation to be made by this transformation.
+     *
+     * @param translationZ Z coordinate translation to be set.
+     */
+    public void setTranslationZ(final double translationZ) {
+<span class="fc" id="L358">        translation[2] = translationZ;</span>
+<span class="fc" id="L359">    }</span>
+
+    /**
+     * Gets x, y, z coordinates of translation to be made by this transformation
+     * as a new point.
+     *
+     * @return a new point containing translation coordinates.
+     */
+    public Point3D getTranslationPoint() {
+<span class="fc" id="L368">        final var out = Point3D.create();</span>
+<span class="fc" id="L369">        getTranslationPoint(out);</span>
+<span class="fc" id="L370">        return out;</span>
+    }
+
+    /**
+     * Gets x, y, z coordinates of translation to be made by this transformation
+     * and stores them into provided point.
+     *
+     * @param out point where translation coordinates will be stored.
+     */
+    public void getTranslationPoint(final Point3D out) {
+<span class="fc" id="L380">        out.setInhomogeneousCoordinates(translation[0], translation[1], translation[2]);</span>
+<span class="fc" id="L381">    }</span>
+
+    /**
+     * Adds provided x coordinate to current translation assigned to this
+     * transformation.
+     *
+     * @param translationX X coordinate to be added to current translation.
+     */
+    public void addTranslationX(final double translationX) {
+<span class="fc" id="L390">        translation[0] += translationX;</span>
+<span class="fc" id="L391">    }</span>
+
+    /**
+     * Adds provided y coordinate to current translation assigned to this
+     * transformation.
+     *
+     * @param translationY Y coordinate to be added to current translation.
+     */
+    public void addTranslationY(final double translationY) {
+<span class="fc" id="L400">        translation[1] += translationY;</span>
+<span class="fc" id="L401">    }</span>
+
+    /**
+     * Adds provided z coordinate to current translation assigned to this
+     * transformation.
+     *
+     * @param translationZ Z coordinate to be added to current translation.
+     */
+    public void addTranslationZ(final double translationZ) {
+<span class="fc" id="L410">        translation[2] += translationZ;</span>
+<span class="fc" id="L411">    }</span>
+
+    /**
+     * Represents this transformation as a 4x4 matrix.
+     * A point can be transformed as T * p, where T is the transformation matrix
+     * and p is a point expressed as an homogeneous vector.
+     *
+     * @return This transformation in matrix form.
+     */
+    @Override
+    public Matrix asMatrix() {
+<span class="fc" id="L422">        Matrix m = null;</span>
+        try {
+<span class="fc" id="L424">            m = new Matrix(HOM_COORDS, HOM_COORDS);</span>
+<span class="fc" id="L425">            asMatrix(m);</span>
+<span class="nc" id="L426">        } catch (final WrongSizeException ignore) {</span>
+            // never happens
+<span class="fc" id="L428">        }</span>
+<span class="fc" id="L429">        return m;</span>
+    }
+
+    /**
+     * Represents this transformation as a 4x4 matrix and stores the result in
+     * provided instance.
+     *
+     * @param m instance where transformation matrix will be stored.
+     * @throws IllegalArgumentException raised if provided instance is not a 4x4
+     *                                  matrix.
+     */
+    @Override
+    public void asMatrix(final Matrix m) {
+<span class="pc bpc" id="L442" title="1 of 4 branches missed.">        if (m.getRows() != HOM_COORDS || m.getColumns() != HOM_COORDS) {</span>
+<span class="fc" id="L443">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L446">        m.initialize(0.0);</span>
+
+        // set rotation
+<span class="fc" id="L449">        m.setSubmatrix(0, 0, Rotation3D.INHOM_COORDS - 1,</span>
+<span class="fc" id="L450">                Rotation3D.INHOM_COORDS - 1, rotation.asInhomogeneousMatrix());</span>
+
+        // set translation
+<span class="fc" id="L453">        m.setSubmatrix(0, HOM_COORDS - 1, translation.length - 1,</span>
+                HOM_COORDS - 1, translation);
+
+        // set last element
+<span class="fc" id="L457">        m.setElementAt(HOM_COORDS - 1, HOM_COORDS - 1, 1.0);</span>
+<span class="fc" id="L458">    }</span>
+
+    /**
+     * Transforms input point using this transformation and stores the result
+     * in provided output points.
+     *
+     * @param inputPoint  point to be transformed.
+     * @param outputPoint instance where transformed point data will be stored.
+     */
+    @Override
+    public void transform(final Point3D inputPoint, final Point3D outputPoint) {
+<span class="fc" id="L469">        inputPoint.normalize();</span>
+<span class="fc" id="L470">        rotation.rotate(inputPoint, outputPoint);</span>
+<span class="fc" id="L471">        outputPoint.setInhomogeneousCoordinates(outputPoint.getInhomX() + translation[0],</span>
+<span class="fc" id="L472">                outputPoint.getInhomY() + translation[1], outputPoint.getInhomZ() + translation[2]);</span>
+<span class="fc" id="L473">    }</span>
+
+    /**
+     * Transforms a quadric using this transformation and stores the result into
+     * provided output quadric.
+     *
+     * @param inputQuadric  Quadric to be transformed.
+     * @param outputQuadric instance where data of transformed quadric will be
+     *                      stored.
+     * @throws NonSymmetricMatrixException raised if due to numerical precision
+     *                                     the resulting output quadric matrix is not considered to be symmetric.
+     */
+    @Override
+    public void transform(final Quadric inputQuadric, final Quadric outputQuadric) throws NonSymmetricMatrixException {
+        // point' * quadric * point = 0
+        // point' * T' * transformedQuadric * T * point = 0
+        // where:
+        // - transformedPoint = T * point
+
+        // Hence:
+        // transformedQuadric = T^-1' * quadric * T^-1
+
+<span class="fc" id="L495">        inputQuadric.normalize();</span>
+
+<span class="fc" id="L497">        final var q = inputQuadric.asMatrix();</span>
+<span class="fc" id="L498">        final var invT = inverseAndReturnNew().asMatrix();</span>
+<span class="fc" id="L499">        outputQuadric.setParameters(TransformationMatrixHelper.transformQuadricMatrix(q, invT));</span>
+<span class="fc" id="L500">    }</span>
+
+    /**
+     * Transforms a dual quadric using this transformation and stores the result
+     * into provided output dual quadric.
+     *
+     * @param inputDualQuadric  dual quadric to be transformed.
+     * @param outputDualQuadric instance where data of transformed dual quadric
+     *                          will be stored.
+     * @throws NonSymmetricMatrixException raised if due to numerical precision.
+     *                                     the resulting output dual quadric matrix is not considered to be
+     *                                     symmetric.
+     */
+    @Override
+    public void transform(final DualQuadric inputDualQuadric, final DualQuadric outputDualQuadric)
+            throws NonSymmetricMatrixException {
+        // plane' * dualQuadric * plane = 0
+        // plane' * T^-1 * T * dualQuadric * T' * T^-1'*plane
+
+        // Hence:
+        // transformed plane: T^-1'*plane
+        // transformed dual quadric: T * dualQuadric * T'
+
+<span class="fc" id="L523">        inputDualQuadric.normalize();</span>
+
+<span class="fc" id="L525">        final var dualQ = inputDualQuadric.asMatrix();</span>
+<span class="fc" id="L526">        outputDualQuadric.setParameters(TransformationMatrixHelper.transformDualQuadricMatrix(asMatrix(), dualQ, true));</span>
+<span class="fc" id="L527">    }</span>
+
+    /**
+     * Transforms provided input plane using this transformation and stores the
+     * result into provided output plane instance.
+     *
+     * @param inputPlane  plane to be transformed.
+     * @param outputPlane instance where data of transformed plane will be
+     *                    stored.
+     */
+    @Override
+    public void transform(final Plane inputPlane, final Plane outputPlane) {
+        // plane' * point = 0 --&gt; plane' * T^-1 * T * point
+        // (plane' * T^-1)*(T*point) = (T^-1'*plane)'*(T*point)
+        // where:
+        // - transformedPlane = T^-1'*plane
+        // - transformedPoint = T*point
+
+<span class="fc" id="L545">        inputPlane.normalize();</span>
+
+<span class="fc" id="L547">        final var invT = inverseAndReturnNew().asMatrix();</span>
+<span class="fc" id="L548">        outputPlane.setParameters(TransformationMatrixHelper.transformHyperplane(invT, inputPlane.asArray(), true));</span>
+<span class="fc" id="L549">    }</span>
+
+    /**
+     * Transforms a camera using this transformation and stores the result into
+     * provided output camera.
+     *
+     * @param inputCamera  camera to be transformed.
+     * @param outputCamera instance where data of transformed camera will be
+     *                     stored.
+     */
+    @Override
+    public void transform(final PinholeCamera inputCamera, final PinholeCamera outputCamera) {
+<span class="fc" id="L561">        inputCamera.normalize();</span>
+
+<span class="fc" id="L563">        final var invT = inverseAndReturnNew().asMatrix();</span>
+<span class="fc" id="L564">        final var c = inputCamera.getInternalMatrix();</span>
+        try {
+<span class="fc" id="L566">            c.multiply(invT);</span>
+<span class="fc" id="L567">            outputCamera.setInternalMatrix(c);</span>
+<span class="nc" id="L568">        } catch (final WrongSizeException ignore) {</span>
+            // never thrown
+<span class="fc" id="L570">        }</span>
+<span class="fc" id="L571">    }</span>
+
+    /**
+     * Converts this transformation into a metric transformation.
+     *
+     * @return this transformation converted into a metric transformation.
+     */
+    public MetricTransformation3D toMetric() {
+<span class="fc" id="L579">        return new MetricTransformation3D(rotation, translation, MetricTransformation3D.DEFAULT_SCALE);</span>
+    }
+
+    /**
+     * Inverses this transformation.
+     */
+    public void inverse() {
+<span class="fc" id="L586">        inverse(this);</span>
+<span class="fc" id="L587">    }</span>
+
+    /**
+     * Computes the inverse of this transformation and returns the result as a
+     * new transformation instance.
+     *
+     * @return inverse transformation.
+     */
+    public Transformation3D inverseAndReturnNew() {
+<span class="fc" id="L596">        final var result = new EuclideanTransformation3D();</span>
+<span class="fc" id="L597">        inverse(result);</span>
+<span class="fc" id="L598">        return result;</span>
+    }
+
+    /**
+     * Combines this transformation with provided transformation.
+     * The combination is equivalent to multiplying the matrix of this
+     * transformation with the matrix of provided transformation.
+     *
+     * @param transformation Transformation to be combined with.
+     */
+    public void combine(final EuclideanTransformation3D transformation) {
+<span class="fc" id="L609">        combine(transformation, this);</span>
+<span class="fc" id="L610">    }</span>
+
+    /**
+     * Combines this transformation with provided transformation and returns
+     * the result as a new transformation instance.
+     * The combination is equivalent to multiplying the matrix of this
+     * transformation with the matrix pf provided transformation.
+     *
+     * @param transformation Transformation to be combined with.
+     * @return A new transformation resulting of the combination with this
+     * transformation and provided transformation.
+     */
+    public EuclideanTransformation3D combineAndReturnNew(final EuclideanTransformation3D transformation) {
+<span class="fc" id="L623">        final var result = new EuclideanTransformation3D();</span>
+<span class="fc" id="L624">        combine(transformation, result);</span>
+<span class="fc" id="L625">        return result;</span>
+    }
+
+    /**
+     * Estimates this transformation internal parameters by using 4
+     * corresponding original and transformed points.
+     *
+     * @param inputPoint1  1st input point.
+     * @param inputPoint2  2nd input point.
+     * @param inputPoint3  3rd input point.
+     * @param inputPoint4  4th input point.
+     * @param outputPoint1 1st transformed point corresponding to 1st input
+     *                     point.
+     * @param outputPoint2 2nd transformed point corresponding to 2nd input
+     *                     point.
+     * @param outputPoint3 3rd transformed point corresponding to 3rd input
+     *                     point.
+     * @param outputPoint4 4th transformed point corresponding to 4th input
+     *                     point.
+     * @throws CoincidentPointsException raised if transformation cannot be
+     *                                   estimated for some reason (point configuration degeneracy, duplicate
+     *                                   points or numerical instabilities).
+     */
+    public void setTransformationFromPoints(
+            final Point3D inputPoint1, final Point3D inputPoint2, final Point3D inputPoint3, final Point3D inputPoint4,
+            final Point3D outputPoint1, final Point3D outputPoint2, final Point3D outputPoint3,
+            final Point3D outputPoint4) throws CoincidentPointsException {
+<span class="fc" id="L652">        internalSetTransformationFromPoints(inputPoint1, inputPoint2, inputPoint3, inputPoint4, outputPoint1,</span>
+                outputPoint2, outputPoint3, outputPoint4);
+<span class="fc" id="L654">    }</span>
+
+    /**
+     * Estimates this transformation internal parameters by using 3
+     * corresponding original and transformed planes.
+     * A minimum of 3 plane correspondences is required. Planes are degenerate when their normals do not span the
+     * whole 3D space (e.g. all of them parallel to the same direction). Notice that, unlike
+     * {@link MetricTransformation3D}, which needs 4 planes to observe the scale, three planes meeting at a single
+     * point are valid for a Euclidean transformation. For some symmetric configurations (e.g. the faces of a box
+     * corner) more than one solution is consistent with the data, and any valid one is returned.
+     * The sign of each output plane is irrelevant (planes are homogeneous). Provided planes are not modified.
+     *
+     * @param inputPlane1  1st input plane.
+     * @param inputPlane2  2nd input plane.
+     * @param inputPlane3  3rd input plane.
+     * @param outputPlane1 1st transformed plane corresponding to 1st input plane.
+     * @param outputPlane2 2nd transformed plane corresponding to 2nd input plane.
+     * @param outputPlane3 3rd transformed plane corresponding to 3rd input plane.
+     * @throws CoincidentPlanesException raised if transformation cannot be estimated for some reason (plane
+     *                                   configuration degeneracy, normals not spanning 3D space or numerical
+     *                                   instabilities).
+     */
+    public void setTransformationFromPlanes(
+            final Plane inputPlane1, final Plane inputPlane2, final Plane inputPlane3, final Plane outputPlane1,
+            final Plane outputPlane2, final Plane outputPlane3) throws CoincidentPlanesException {
+<span class="fc" id="L679">        internalSetTransformationFromPlanes(inputPlane1, inputPlane2, inputPlane3, outputPlane1, outputPlane2,</span>
+                outputPlane3);
+<span class="fc" id="L681">    }</span>
+
+    /**
+     * Computes the inverse of this transformation and stores the result in
+     * provided instance.
+     *
+     * @param result instance where inverse transformation will be stored.
+     */
+    protected void inverse(final EuclideanTransformation3D result) {
+        // Transformation is as follows: x' = R* x + t
+        // Then inverse transformation is: R'* x' = R' * R * x + R'*t = x + R'*t
+        // --&gt; x = R'*x' - R'*t
+
+        // reverse rotation
+<span class="fc" id="L695">        result.rotation = rotation.inverseRotationAndReturnNew();</span>
+
+        // reverse translation
+<span class="fc" id="L698">        final var t = Matrix.newFromArray(translation, true);</span>
+<span class="fc" id="L699">        t.multiplyByScalar(-1.0);</span>
+<span class="fc" id="L700">        final var invRot = result.rotation.asInhomogeneousMatrix();</span>
+        try {
+<span class="fc" id="L702">            invRot.multiply(t);</span>
+<span class="nc" id="L703">        } catch (final WrongSizeException ignore) {</span>
+            // never happens
+<span class="fc" id="L705">        }</span>
+
+<span class="fc" id="L707">        result.translation = invRot.toArray();</span>
+<span class="fc" id="L708">    }</span>
+
+    /**
+     * Combines this transformation with provided input transformation and
+     * stores the result into provided output transformation.
+     * The combination is equivalent to multiplying the matrix of this
+     * transformation with the matrix of provided input transformation.
+     *
+     * @param inputTransformation  transformation to be combined with.
+     * @param outputTransformation transformation where result will be stored.
+     */
+    private void combine(final EuclideanTransformation3D inputTransformation,
+                         final EuclideanTransformation3D outputTransformation) {
+        // combination in matrix representation is:
+        // [R1 t1] * [R2 t2] = [R1*R2 + t1*0T  R1*t2 + t1*1] = [R1*R2 R1*t2 + t1]
+        // [0T 1 ]   [0T 1 ]   [0T*R2 + 1*0T   0T*t2 + 1*1 ]   [0T    1         ]
+
+        try {
+            // we do translation first, because this.rotation might change later
+<span class="fc" id="L727">            final var r1 = this.rotation.asInhomogeneousMatrix();</span>
+<span class="fc" id="L728">            final var t2 = Matrix.newFromArray(inputTransformation.translation, true);</span>
+            // this is R1 * t2
+<span class="fc" id="L730">            r1.multiply(t2);</span>
+
+<span class="fc" id="L732">            ArrayUtils.sum(r1.toArray(), this.translation, outputTransformation.translation);</span>
+
+<span class="fc" id="L734">            outputTransformation.rotation = this.rotation.combineAndReturnNew(inputTransformation.rotation);</span>
+
+<span class="nc" id="L736">        } catch (final WrongSizeException ignore) {</span>
+            // never happens
+<span class="fc" id="L738">        }</span>
+<span class="fc" id="L739">    }</span>
+
+    /**
+     * Estimates this transformation internal parameters by using 4
+     * corresponding original and transformed points.
+     *
+     * @param inputPoint1  1st input point.
+     * @param inputPoint2  2nd input point.
+     * @param inputPoint3  3rd input point.
+     * @param inputPoint4  4th input point.
+     * @param outputPoint1 1st transformed point corresponding to 1st input
+     *                     point.
+     * @param outputPoint2 2nd transformed point corresponding to 2nd input
+     *                     point.
+     * @param outputPoint3 3rd transformed point corresponding to 3rd input
+     *                     point.
+     * @param outputPoint4 4th transformed point corresponding to 4th input
+     *                     point.
+     * @throws CoincidentPointsException raised if transformation cannot be
+     *                                   estimated for some reason (point configuration degeneracy, duplicate
+     *                                   points or numerical instabilities).
+     */
+    private void internalSetTransformationFromPoints(
+            final Point3D inputPoint1, final Point3D inputPoint2, final Point3D inputPoint3, final Point3D inputPoint4,
+            final Point3D outputPoint1, final Point3D outputPoint2, final Point3D outputPoint3,
+            final Point3D outputPoint4) throws CoincidentPointsException {
+<span class="fc" id="L765">        final var inputPoints = new ArrayList&lt;Point3D&gt;();</span>
+<span class="fc" id="L766">        inputPoints.add(inputPoint1);</span>
+<span class="fc" id="L767">        inputPoints.add(inputPoint2);</span>
+<span class="fc" id="L768">        inputPoints.add(inputPoint3);</span>
+<span class="fc" id="L769">        inputPoints.add(inputPoint4);</span>
+
+<span class="fc" id="L771">        final var outputPoints = new ArrayList&lt;Point3D&gt;();</span>
+<span class="fc" id="L772">        outputPoints.add(outputPoint1);</span>
+<span class="fc" id="L773">        outputPoints.add(outputPoint2);</span>
+<span class="fc" id="L774">        outputPoints.add(outputPoint3);</span>
+<span class="fc" id="L775">        outputPoints.add(outputPoint4);</span>
+
+<span class="fc" id="L777">        final var estimator = new EuclideanTransformation3DEstimator(inputPoints, outputPoints);</span>
+
+        try {
+<span class="fc" id="L780">            estimator.estimate(this);</span>
+<span class="nc" id="L781">        } catch (final LockedException | NotReadyException ignore) {</span>
+            // never thrown
+<span class="fc" id="L783">        }</span>
+<span class="fc" id="L784">    }</span>
+
+    /**
+     * Estimates this transformation internal parameters by using 3
+     * corresponding original and transformed planes.
+     * A minimum of 3 plane correspondences is required. Planes are degenerate when their normals do not span the
+     * whole 3D space (e.g. all of them parallel to the same direction). Notice that, unlike
+     * {@link MetricTransformation3D}, which needs 4 planes to observe the scale, three planes meeting at a single
+     * point are valid for a Euclidean transformation. For some symmetric configurations (e.g. the faces of a box
+     * corner) more than one solution is consistent with the data, and any valid one is returned.
+     * The sign of each output plane is irrelevant (planes are homogeneous). Provided planes are not modified.
+     *
+     * @param inputPlane1  1st input plane.
+     * @param inputPlane2  2nd input plane.
+     * @param inputPlane3  3rd input plane.
+     * @param outputPlane1 1st transformed plane corresponding to 1st input plane.
+     * @param outputPlane2 2nd transformed plane corresponding to 2nd input plane.
+     * @param outputPlane3 3rd transformed plane corresponding to 3rd input plane.
+     * @throws CoincidentPlanesException raised if transformation cannot be estimated for some reason (plane
+     *                                   configuration degeneracy, normals not spanning 3D space or numerical
+     *                                   instabilities).
+     */
+    private void internalSetTransformationFromPlanes(
+            final Plane inputPlane1, final Plane inputPlane2, final Plane inputPlane3, final Plane outputPlane1,
+            final Plane outputPlane2, final Plane outputPlane3) throws CoincidentPlanesException {
+<span class="fc" id="L809">        final var inputPlanes = new ArrayList&lt;Plane&gt;();</span>
+<span class="fc" id="L810">        inputPlanes.add(inputPlane1);</span>
+<span class="fc" id="L811">        inputPlanes.add(inputPlane2);</span>
+<span class="fc" id="L812">        inputPlanes.add(inputPlane3);</span>
+
+<span class="fc" id="L814">        final var outputPlanes = new ArrayList&lt;Plane&gt;();</span>
+<span class="fc" id="L815">        outputPlanes.add(outputPlane1);</span>
+<span class="fc" id="L816">        outputPlanes.add(outputPlane2);</span>
+<span class="fc" id="L817">        outputPlanes.add(outputPlane3);</span>
+
+<span class="fc" id="L819">        final var estimator = new PlaneCorrespondenceEuclideanTransformation3DEstimator(inputPlanes, outputPlanes);</span>
+
+        try {
+<span class="fc" id="L822">            estimator.estimate(this);</span>
+<span class="nc" id="L823">        } catch (final LockedException | NotReadyException ignore) {</span>
+            // never thrown
+<span class="fc" id="L825">        }</span>
+<span class="fc" id="L826">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

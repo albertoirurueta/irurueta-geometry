@@ -1,0 +1,225 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AlphaShapeTriangulator3D.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry</a> &gt; <span class="el_source">AlphaShapeTriangulator3D.java</span></div><h1>AlphaShapeTriangulator3D.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.irurueta.geometry;
+
+import java.util.List;
+
+/**
+ * Triangulates a cloud of 3D points keeping only the Delaunay tetrahedra whose circumsphere radius is not larger
+ * than a given alpha value, which yields the alpha shape of the points, and returns the triangles of its boundary
+ * surface. Small alpha values produce shapes that follow the points closely (concavities and holes appear),
+ * whereas an infinite alpha value produces the convex hull of the points.
+ * &lt;p&gt;
+ * The result is regularised: only the solid part of the alpha shape is considered, so the returned triangles are
+ * the faces of exactly one kept tetrahedron (their neighbour is absent or not kept), and they are oriented
+ * counter-clockwise when seen from outside, so that their normal points outwards. Points that are not a vertex of
+ * any kept tetrahedron do not appear in the result.
+ * &lt;p&gt;
+ * Unless a value is set with {@link #setAlpha(double)}, alpha is computed automatically on each call from the
+ * points to triangulate using {@link AutomaticAlpha#forPoints3D(List)}, hence results are deterministic.
+ * &lt;p&gt;
+ * If there are fewer than four vertices, or all of them are coplanar, there is no volume and the triangulation
+ * falls back to {@link DelaunayTriangulator3D}. Polygons are triangulated by delegating to
+ * {@link ConstrainedDelaunayTriangulator3D}, since the alpha shape concept only applies to point clouds.
+ * &lt;p&gt;
+ * Instances of this class are not thread-safe: they are meant to be configured and executed from a single thread
+ * for performance reasons.
+ * &lt;p&gt;
+ * See the documentation page
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/triangles-polygons.html#alpha-shapes&quot;&gt;Triangles and Polygons&lt;/a&gt; and the bibliography entries
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-edelsbrunner-alpha-3d&quot;&gt;bib-edelsbrunner-alpha-3d&lt;/a&gt;.
+ */
+<span class="fc" id="L46">public class AlphaShapeTriangulator3D extends Triangulator3D {</span>
+
+    /**
+     * Alpha value, or NaN when it must be computed automatically on each call.
+     */
+<span class="fc" id="L51">    private double alpha = Double.NaN;</span>
+
+    /**
+     * Tetrahedralizer, reused between calls.
+     */
+<span class="fc" id="L56">    private final DelaunayTetrahedralizer3D tetrahedralizer = new DelaunayTetrahedralizer3D();</span>
+
+    /**
+     * Fallback triangulator for coplanar vertices.
+     */
+<span class="fc" id="L61">    private final DelaunayTriangulator3D coplanarTriangulator = new DelaunayTriangulator3D();</span>
+
+    /**
+     * Triangulator used to triangulate polygons.
+     */
+<span class="fc" id="L66">    private final ConstrainedDelaunayTriangulator3D polygonTriangulator = new ConstrainedDelaunayTriangulator3D();</span>
+
+    /**
+     * Gets the alpha value, which is the maximum circumsphere radius of the kept tetrahedra.
+     *
+     * @return alpha value, or NaN if it is computed automatically on each call.
+     */
+    public double getAlpha() {
+<span class="fc" id="L74">        return alpha;</span>
+    }
+
+    /**
+     * Sets the alpha value, which is the maximum circumsphere radius of the kept tetrahedra.
+     *
+     * @param alpha alpha value, must be strictly positive (positive infinity is allowed).
+     * @throws IllegalArgumentException if alpha is not strictly positive (or is NaN).
+     */
+    public void setAlpha(final double alpha) {
+<span class="fc bfc" id="L84" title="All 4 branches covered.">        if (alpha &lt;= 0.0 || Double.isNaN(alpha)) {</span>
+<span class="fc" id="L85">            throw new IllegalArgumentException(&quot;alpha must be strictly positive&quot;);</span>
+        }
+<span class="fc" id="L87">        this.alpha = alpha;</span>
+<span class="fc" id="L88">    }</span>
+
+    /**
+     * Indicates whether alpha is computed automatically on each call, which is the default.
+     *
+     * @return true if alpha is computed automatically, false if a value has been set.
+     */
+    public boolean isAutomaticAlpha() {
+<span class="fc" id="L96">        return Double.isNaN(alpha);</span>
+    }
+
+    /**
+     * Makes alpha be computed automatically on each call from the points to triangulate, discarding any value
+     * previously set.
+     */
+    public void setAutomaticAlpha() {
+<span class="fc" id="L104">        alpha = Double.NaN;</span>
+<span class="fc" id="L105">    }</span>
+
+    /**
+     * Returns triangulator method.
+     *
+     * @return Triangulator method.
+     */
+    @Override
+    public TriangulatorMethod getMethod() {
+<span class="fc" id="L114">        return TriangulatorMethod.ALPHA_SHAPE_TRIANGULATOR;</span>
+    }
+
+    /**
+     * Triangulates a polygon delegating to {@link ConstrainedDelaunayTriangulator3D}.
+     *
+     * @param polygon Polygon to be triangulated.
+     * @return List of triangles forming the polygon that has been triangulated.
+     * @throws TriangulatorException Raised if triangulation cannot be done.
+     */
+    @Override
+    public List&lt;Triangle3D&gt; triangulate(final Polygon3D polygon) throws TriangulatorException {
+<span class="fc" id="L126">        return polygonTriangulator.triangulate(polygon);</span>
+    }
+
+    /**
+     * Computes the boundary triangles of the alpha shape of a set of vertices.
+     *
+     * @param vertices List of 3D points.
+     * @return List of outward oriented triangles using the original vertices.
+     * @throws TriangulatorException Raised if triangulation cannot be done or no tetrahedron remains for the
+     *                               alpha value.
+     */
+    @Override
+    public List&lt;Triangle3D&gt; triangulate(final List&lt;Point3D&gt; vertices) throws TriangulatorException {
+<span class="nc" id="L139">        return triangulate(vertices, null);</span>
+    }
+
+    /**
+     * Computes the boundary triangles of the alpha shape of a set of vertices.
+     *
+     * @param vertices List of 3D points.
+     * @param indices  List where indices of original vertices of each triangle will be stored (cleared first).
+     *                 If null, indices won't be stored.
+     * @return List of outward oriented triangles using the original vertices. If there are fewer than four
+     * vertices or all of them are coplanar, the result of {@link DelaunayTriangulator3D} is returned instead.
+     * @throws TriangulatorException Raised if triangulation cannot be done or no tetrahedron remains for the
+     *                               alpha value.
+     */
+    @Override
+    public List&lt;Triangle3D&gt; triangulate(final List&lt;Point3D&gt; vertices, final List&lt;int[]&gt; indices)
+            throws TriangulatorException {
+<span class="fc" id="L156">        final var tetrahedralization = ConvexHullTriangulator3D.tetrahedralizeVolume(tetrahedralizer, vertices);</span>
+<span class="fc bfc" id="L157" title="All 2 branches covered.">        if (tetrahedralization == null) {</span>
+<span class="fc" id="L158">            return coplanarTriangulator.triangulate(vertices, indices);</span>
+        }
+
+<span class="fc bfc" id="L161" title="All 2 branches covered.">        final var maxRadius = !isAutomaticAlpha() ? alpha : AutomaticAlpha.forPoints3D(vertices);</span>
+<span class="fc" id="L162">        final var tetrahedra = tetrahedralization.tetrahedra();</span>
+<span class="fc" id="L163">        final var kept = new boolean[tetrahedra.size()];</span>
+<span class="fc" id="L164">        var anyKept = false;</span>
+<span class="fc bfc" id="L165" title="All 2 branches covered.">        for (var t = 0; t &lt; kept.length; t++) {</span>
+<span class="fc" id="L166">            final var tetrahedron = tetrahedra.get(t);</span>
+<span class="fc bfc" id="L167" title="All 2 branches covered.">            if (circumradius(vertices.get(tetrahedron[0]), vertices.get(tetrahedron[1]),</span>
+<span class="fc" id="L168">                    vertices.get(tetrahedron[2]), vertices.get(tetrahedron[3])) &lt;= maxRadius) {</span>
+<span class="fc" id="L169">                kept[t] = true;</span>
+<span class="fc" id="L170">                anyKept = true;</span>
+            }
+        }
+<span class="fc bfc" id="L173" title="All 2 branches covered.">        if (!anyKept) {</span>
+<span class="fc" id="L174">            throw new TriangulatorException(&quot;no tetrahedron has a circumradius not larger than alpha &quot; + maxRadius);</span>
+        }
+
+<span class="fc" id="L177">        return ConvexHullTriangulator3D.buildTriangles(vertices,</span>
+<span class="fc" id="L178">                ConvexHullTriangulator3D.boundaryFaces(tetrahedralization, t -&gt; kept[t]), indices);</span>
+    }
+
+    /**
+     * Computes the circumsphere radius of a tetrahedron.
+     *
+     * @param p1 first vertex.
+     * @param p2 second vertex.
+     * @param p3 third vertex.
+     * @param p4 fourth vertex.
+     * @return circumradius or positive infinity for degenerate tetrahedra.
+     */
+    private static double circumradius(final Point3D p1, final Point3D p2, final Point3D p3, final Point3D p4) {
+<span class="fc" id="L191">        final var ax = p1.getInhomX() - p4.getInhomX();</span>
+<span class="fc" id="L192">        final var ay = p1.getInhomY() - p4.getInhomY();</span>
+<span class="fc" id="L193">        final var az = p1.getInhomZ() - p4.getInhomZ();</span>
+<span class="fc" id="L194">        final var bx = p2.getInhomX() - p4.getInhomX();</span>
+<span class="fc" id="L195">        final var by = p2.getInhomY() - p4.getInhomY();</span>
+<span class="fc" id="L196">        final var bz = p2.getInhomZ() - p4.getInhomZ();</span>
+<span class="fc" id="L197">        final var cx = p3.getInhomX() - p4.getInhomX();</span>
+<span class="fc" id="L198">        final var cy = p3.getInhomY() - p4.getInhomY();</span>
+<span class="fc" id="L199">        final var cz = p3.getInhomZ() - p4.getInhomZ();</span>
+
+        // b x c, c x a, a x b
+<span class="fc" id="L202">        final var bcx = by * cz - bz * cy;</span>
+<span class="fc" id="L203">        final var bcy = bz * cx - bx * cz;</span>
+<span class="fc" id="L204">        final var bcz = bx * cy - by * cx;</span>
+<span class="fc" id="L205">        final var cax = cy * az - cz * ay;</span>
+<span class="fc" id="L206">        final var cay = cz * ax - cx * az;</span>
+<span class="fc" id="L207">        final var caz = cx * ay - cy * ax;</span>
+<span class="fc" id="L208">        final var abx = ay * bz - az * by;</span>
+<span class="fc" id="L209">        final var aby = az * bx - ax * bz;</span>
+<span class="fc" id="L210">        final var abz = ax * by - ay * bx;</span>
+
+<span class="fc" id="L212">        final var denominator = 2.0 * (ax * bcx + ay * bcy + az * bcz);</span>
+<span class="pc bpc" id="L213" title="1 of 2 branches missed.">        if (denominator == 0.0) {</span>
+<span class="nc" id="L214">            return Double.POSITIVE_INFINITY;</span>
+        }
+<span class="fc" id="L216">        final var a2 = ax * ax + ay * ay + az * az;</span>
+<span class="fc" id="L217">        final var b2 = bx * bx + by * by + bz * bz;</span>
+<span class="fc" id="L218">        final var c2 = cx * cx + cy * cy + cz * cz;</span>
+<span class="fc" id="L219">        final var ux = (a2 * bcx + b2 * cax + c2 * abx) / denominator;</span>
+<span class="fc" id="L220">        final var uy = (a2 * bcy + b2 * cay + c2 * aby) / denominator;</span>
+<span class="fc" id="L221">        final var uz = (a2 * bcz + b2 * caz + c2 * abz) / denominator;</span>
+<span class="fc" id="L222">        return Math.sqrt(ux * ux + uy * uy + uz * uz);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>
