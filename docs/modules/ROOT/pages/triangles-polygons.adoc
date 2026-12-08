@@ -1,6 +1,6 @@
 = Triangles and Polygons
-:description: Triangle2D/Triangle3D and Polygon2D/Polygon3D composite entities explained mathematically: signed area, point-in-triangle by area sums, circumcircle and incircle, shoelace area, Newell normal and planar projection, ear clipping (Van Gogh) and Delaunay triangulation with the in-circle determinant, edge flips and the constrained variant.
-:keywords: Triangle2D, Polygon2D, ear clipping triangulation, point in polygon, Delaunay triangulation, in-circle test, edge flip, Newell normal, shoelace formula, computational geometry, Van Gogh triangulator
+:description: Triangle2D/Triangle3D and Polygon2D/Polygon3D composite entities explained mathematically: signed area, point-in-triangle by area sums, circumcircle and incircle, shoelace area, Newell normal and planar projection, ear clipping (Van Gogh) and Delaunay triangulation with the in-circle determinant, edge flips and the constrained variant, and the truly 3D surface methods: convex hull, alpha shapes and Cocone.
+:keywords: Triangle2D, Polygon2D, ear clipping triangulation, point in polygon, Delaunay triangulation, in-circle test, edge flip, Newell normal, shoelace formula, computational geometry, Van Gogh triangulator, convex hull, alpha shape, Cocone surface reconstruction
 
 NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
 
@@ -384,9 +384,13 @@ available in 2D and 3D through `Triangulator2D.create(method)`/`Triangulator3D.c
 |Concave polygons where triangle quality matters.
 |===
 
+The methods `CONVEX_HULL_TRIANGULATOR`, `ALPHA_SHAPE_TRIANGULATOR` and `COCONE_TRIANGULATOR`, which reconstruct
+surfaces from truly 3D point clouds, are described in <<surface-3d>>.
+
 NOTE: `DelaunayTriangulator3D` is a *projected surface* triangulation: it fits a plane to a (nearly) planar 3D point set
 (<<planar-projection>>), triangulates in that plane and returns triangles. It is not a volumetric Delaunay
-tetrahedralization. For the Delaunay decomposition of the convex hull of a 3D point cloud into tetrahedra use
+tetrahedralization, and it cannot represent a cloud that spreads in 3D: see <<surface-3d>> for the truly 3D
+surface methods. For the Delaunay decomposition of the convex hull of a 3D point cloud into tetrahedra use
 `DelaunayTetrahedralizer3D`, and for the dual Voronoi diagrams of 2D and 3D point sets (built on the Delaunay
 triangulation described here) see xref:voronoi-diagrams.adoc[].
 
@@ -397,7 +401,11 @@ for a concave polygon: for the concave pentagon of the example below, `getTriang
 area 16 (the hull) whereas `Triangulator2D.create(DELAUNAY_TRIANGULATOR).triangulate(polygon)` returns the 3 triangles of
 area 10 of the polygon itself (delegating to the constrained method). Use `CONSTRAINED_DELAUNAY_TRIANGULATOR` (or call
 `triangulate(polygon)` directly) when the polygon boundary must be preserved. This is a behavior to review separately; it
-is documented here as it is.
+is documented here as it is. The same holds for the methods of <<surface-3d>>: through `Polygon3D` the vertices are
+treated as an unordered point cloud, so `CONVEX_HULL_TRIANGULATOR`, `ALPHA_SHAPE_TRIANGULATOR` and
+`COCONE_TRIANGULATOR` return the hull, alpha shape or reconstructed surface of the vertices (a closed surface, not
+the polygon), and `Polygon2D` with `ALPHA_SHAPE_TRIANGULATOR` returns the alpha shape of its vertices, which can raise
+`TriangulatorException` when alpha is too small; only `triangulate(polygon)` preserves the boundary.
 
 [#delaunay-property]
 === The Delaunay property
@@ -562,14 +570,24 @@ flowchart TD
     D -->|VAN_GOGH| E["ear clipping: requires counterclockwise vertices"]
     D -->|CONSTRAINED_DELAUNAY| F["ear clipping, then Lawson flips of interior diagonals"]
     D -->|DELAUNAY| G["point-set Delaunay: convex hull of the vertices"]
+    D -->|CONVEX_HULL, COCONE in 2D| G
+    D -->|ALPHA_SHAPE in 2D| J["Delaunay triangles with circumradius not larger than alpha"]
+    D -->|CONVEX_HULL, ALPHA_SHAPE, COCONE in 3D| K["tetrahedralization: hull, alpha-shape boundary or Cocone surface"]
     G --> H["engine: super-triangle, random insertion, in-circle flips"]
     H --> I["hull pockets filled, final flip pass"]
     E --> R
     F --> R
     I --> R
+    J --> R
+    K --> R
 ....
 
-The same flow holds for `Polygon3D` with the `Triangulator3D` classes and the projection step. The cache is filled once;
+In 2D, `CONVEX_HULL_TRIANGULATOR` and `COCONE_TRIANGULATOR` map explicitly to `DelaunayTriangulator2D`, whose result already
+covers the convex hull, and `ALPHA_SHAPE_TRIANGULATOR` to `AlphaShapeTriangulator2D`. In 3D the three new methods map to
+`ConvexHullTriangulator3D`, `AlphaShapeTriangulator3D` and `CoconeTriangulator3D` (<<surface-3d>>), which fall back to
+`DelaunayTriangulator3D` for coplanar points and whose polygon overload delegates to
+`ConstrainedDelaunayTriangulator3D`. The default method stays `VAN_GOGH_TRIANGULATOR`; any value not mapped explicitly
+falls back to it. The same flow holds for `Polygon3D` with the `Triangulator3D` classes and the projection step. The cache is filled once;
 `setVertices` clears it, but `setTriangulatorMethod` does *not*, so changing the method after the first `getTriangles()`
 has no effect until the vertices are set again. A triangulator can also be used directly, which bypasses the cache:
 
@@ -611,6 +629,194 @@ for (final var triangle : delaunay) {
 System.out.println(delaunay.size());
 ----
 
+[#surface-3d]
+== Truly 3D surface triangulations
+
+`DelaunayTriangulator3D` and the other 3D methods above are *planar*: they project a (nearly) planar set of 3D points
+onto a plane (<<planar-projection>>), triangulate there and lift the triangles back. For a cloud of points that spreads
+in all three directions, such as the samples of a sphere or of a statue, the projection collapses the cloud and the
+result is meaningless. Three further methods work directly in 3D. They are built on the volumetric Delaunay
+tetrahedralization `DelaunayTetrahedralizer3D` and on `VoronoiDiagram3D` described in xref:voronoi-diagrams.adoc[], and
+return the triangles of a *surface* made only of the original points (no Steiner points), oriented counter-clockwise
+when seen from outside so that the normal of each triangle points outwards:
+
+[cols="2,3,3"]
+|===
+|Method |Behavior |When to use
+
+|`CONVEX_HULL_TRIANGULATOR`
+|`ConvexHullTriangulator3D`: the boundary of the convex hull of the points. Points strictly inside the hull and
+ duplicated points do not appear in the result.
+|The outer envelope of a point cloud, bounding volumes, convexity tests.
+
+|`ALPHA_SHAPE_TRIANGULATOR`
+|`AlphaShapeTriangulator2D`/`3D`: the (regularised) alpha shape of the points. Keeps the Delaunay triangles
+ (2D) or tetrahedra (3D) whose circumradius is not larger than alpha, and returns the triangles (2D) or the
+ boundary triangles (3D) of what is kept. `setAlpha(null)`, the default, computes alpha automatically.
+|Non-convex clouds with concavities and holes, when the point spacing is known or roughly uniform.
+
+|`COCONE_TRIANGULATOR`
+|`CoconeTriangulator3D`: Cocone surface reconstruction. Selects the Delaunay triangles whose dual Voronoi edge is
+ nearly perpendicular to the estimated surface normal of its vertices, and extracts a closed surface from them.
+|Dense samples of a smooth closed surface, when no length scale is known in advance.
+|===
+
+[#convex-hull-3d]
+=== Convex hull as the boundary of the tetrahedralization
+
+The Delaunay tetrahedralization of a point set covers its convex hull. Each tetrahedron has four faces; a face shared
+by two tetrahedra is interior, and a face that has no neighbour lies on the hull. The hull is therefore the set of
+neighbourless faces, which is what `ConvexHullTriangulator3D` returns (`neighbours` of the `Tetrahedralization` record
+holds `-1` for them). The orientation is fixed by a table of outward faces of a positively oriented tetrahedron, so
+that every triangle is counter-clockwise seen from outside. Because only boundary faces are returned, the number of
+triangles of the hull of stem:[n] hull vertices is stem:[2n-4] when the hull is simplicial (Euler's relation for a
+closed triangulated surface of genus 0); this count is a consequence of Euler's formula, not something the library
+checks.
+
+image::convex-hull-3d.svg[Convex hull of 30 random points: the 17 hull vertices and 30 boundary triangles, with the 13 interior points absent from the result]
+
+If all the points are coplanar there is no volume, and the tetrahedralizer raises `CoplanarPointsException`; the three
+methods then fall back to `DelaunayTriangulator3D` (a flat hull triangulated once), mirroring what
+`VoronoiDiagram3D` does with its extruded 2D diagram.
+
+[#alpha-shapes]
+=== Alpha shapes
+
+The convex hull ignores every concavity. An *alpha shape* (Edelsbrunner, Kirkpatrick and Seidel for the plane,
+xref:reference.adoc#bib-edelsbrunner-alpha-2d[original paper]; Edelsbrunner and Mücke for 3D,
+xref:reference.adoc#bib-edelsbrunner-alpha-3d[original paper]) is a family of shapes indexed by a radius
+stem:[\alpha\ge 0] that goes from the bare point set (stem:[\alpha\to 0]) to the convex hull
+(stem:[\alpha\to\infty]). Intuitively, a ball of radius stem:[\alpha] is carved away from the space wherever it can
+move without touching a point; what remains is the shape. Those papers were not consulted for this page, so the
+definition above is stated without proof, and the library implements the following criterion on the Delaunay
+simplices, which follows from it.
+
+*Alpha-ball / circumradius filter.* The circumscribed ball of every Delaunay simplex is empty of other points
+(<<delaunay-property>>). Such a simplex therefore lies in the alpha shape when that empty ball, whose radius is the
+*circumradius* stem:[R] of the simplex, is not larger than stem:[\alpha]:
+
+[stem]
+++++
+\text{keep the simplex}\iff R\le\alpha
+++++
+
+The 2D circumradius of a triangle with sides stem:[a,b,c] and area stem:[A] is stem:[R=\dfrac{abc}{4A}] (the
+degenerate case stem:[A=0] gives stem:[R=\infty]). In 3D, with stem:[\mathbf{a}=\mathbf{p}_1-\mathbf{p}_4],
+stem:[\mathbf{b}=\mathbf{p}_2-\mathbf{p}_4] and stem:[\mathbf{c}=\mathbf{p}_3-\mathbf{p}_4], the circumcenter relative to
+stem:[\mathbf{p}_4] is
+
+[stem]
+++++
+\mathbf{u}=\frac{\lVert\mathbf{a}\rVert^2(\mathbf{b}\times\mathbf{c})+\lVert\mathbf{b}\rVert^2(\mathbf{c}\times\mathbf{a})+\lVert\mathbf{c}\rVert^2(\mathbf{a}\times\mathbf{b})}{2\,\mathbf{a}\cdot(\mathbf{b}\times\mathbf{c})},\qquad R=\lVert\mathbf{u}\rVert
+++++
+
+(a flat tetrahedron has stem:[\mathbf{a}\cdot(\mathbf{b}\times\mathbf{c})=0] and stem:[R=\infty]). Both classes compute
+these closed forms directly.
+
+*Regularised variant.* The full alpha shape also contains lower-dimensional pieces: isolated points, dangling edges and
+triangles that bound no kept tetrahedron. The library implements the *regularised* shape, which keeps only the solid
+part: the kept triangles in 2D, and in 3D the faces of exactly one kept tetrahedron (faces on the convex hull or whose
+neighbour is not kept). Points that belong to no kept simplex are absent from the result, as are the flat parts of the
+unregularised shape.
+
+image::alpha-shape-2d.svg[The same cloud of 110 points filtered with alpha 0.12, 0.25 and infinity: the small alpha leaves fragments, the intermediate alpha follows the C shape, and infinity fills the whole convex hull]
+
+*Choosing alpha.* Alpha is a length: points closer than roughly stem:[\alpha] are connected, and gaps wider than it open
+holes. A value much smaller than the point spacing keeps nothing; the triangulator then throws a
+`TriangulatorException` whose message names the alpha used ("no triangle/tetrahedron has a circumradius not larger
+than alpha"). A value larger than every circumradius reproduces the convex hull (2D: the Delaunay triangulation).
+`setAlpha(Double.POSITIVE_INFINITY)` is accepted for that purpose; alpha must otherwise be strictly positive, and
+`setAlpha(null)` selects the automatic value.
+
+*Automatic alpha.* `AutomaticAlpha` (package-private) computes, from the points to triangulate on each call,
+
+[stem]
+++++
+\alpha=3\cdot\frac1N\sum_{i=1}^{N}\min_{j\ne i}\lVert\mathbf{p}_i-\mathbf{p}_j\rVert
+++++
+
+that is, `FACTOR = 3` times the mean nearest-neighbour distance of the distinct points, found with `KDTree2D`/`KDTree3D`
+(xref:boxes-kdtrees.adoc[]). The factor is a heuristic: it is large enough not to discard the circumradius of simplices of
+regularly sampled surfaces and volumes, and small enough to remove the long simplices spanning concavities and gaps. For
+strongly non-uniform samples choose alpha explicitly. The result only depends on the geometry of the points, hence it is
+deterministic.
+
+[#cocone]
+=== Cocone surface reconstruction
+
+Alpha shapes need a length scale. The *Cocone* algorithm (Amenta, Choi, Dey and Leekha,
+xref:reference.adoc#bib-amenta-cocone-2002[the paper]; see also Amenta, Bern and Kamvysselis,
+xref:reference.adoc#bib-amenta-cocone-1998[the earlier Voronoi-based algorithm]) reconstructs the surface of a dense
+sample without one, from the Voronoi diagram of the points. The papers were not consulted: the steps below describe
+`CoconeTriangulator3D`, as documented in its Javadoc and implemented in its source, and its guarantees are not claimed
+here.
+
+. *Poles and axes.* The Voronoi cell of a sample of a smooth surface is long and thin, and its long direction
+  approximates the surface normal. The *pole* of a point is the Voronoi vertex of its cell farthest from the point, and the
+  *axis* is the line from the point to its pole. Cells of points on the convex hull are unbounded and have no pole; their
+  axis is the average of the outward normals of the adjacent hull triangles.
+. *Cocone.* With the *cocone angle* stem:[\theta=\pi/8] (`COCONE_ANGLE`), the cocone of a point stem:[\mathbf{p}] with
+  unit axis stem:[\mathbf{n}] is the complement of the double cone around the axis with half-opening angle
+  stem:[\pi/2-\theta]:
++
+[stem]
+++++
+\mathrm{Cocone}(\mathbf{p})=\left\{\mathbf{x}:\ \lvert\mathbf{n}\cdot(\mathbf{x}-\mathbf{p})\rvert\le\sin\theta\,\lVert\mathbf{x}-\mathbf{p}\rVert\right\}
+++++
++
+It is a thick double wedge around the tangent plane at stem:[\mathbf{p}].
+. *Candidate triangles.* A Delaunay triangle is a candidate if its dual Voronoi edge (a segment, or a ray for triangles
+  on the convex hull) intersects the cocones of *all three* of its vertices. Such an edge is roughly perpendicular to
+  the surface normals of its vertices, i.e. the triangle is roughly tangent to the surface.
+. *Manifold extraction.* The candidates may still contain triangles inside the surface or spurious sharp ones. The
+  algorithm walks from the outside of the cloud through the Delaunay tetrahedra without crossing a candidate triangle;
+  the boundary of the tetrahedra that are *not* reached is the outer surface. If that boundary is not a manifold (the
+  triangles around some vertex do not form a single fan), the outside tetrahedra around the offending vertices are
+  absorbed and the extraction is repeated, up to 50 times (`MAX_REPAIRS`).
+
+image::cocone.svg[A torus sampled by 511 points, its Cocone reconstruction with 1022 triangles, and for comparison the 660 triangles of the convex hull of the same points]
+
+The result is a closed surface, so the number of triangles of a genus-stem:[g] surface with stem:[V] vertices is
+stem:[2V+4(g-1)]; for the torus of the figure stem:[g=1] and the 511 points give 1022 triangles. Points that are not
+on the reconstructed surface (for instance points inside it) do not appear. The points must sample the surface densely
+enough: otherwise a `TriangulatorException` is thrown or the surface can contain holes. Cocone is meaningful only for
+3D clouds, so in 2D `COCONE_TRIANGULATOR` simply maps to the Delaunay triangulator (see <<pipeline>>).
+
+[#surface-3d-usage]
+=== Selection, fallbacks and examples
+
+* `triangulate(Polygon3D)` of the three 3D classes, which only makes sense for an ordered boundary, delegates to
+  `ConstrainedDelaunayTriangulator3D`; so does `AlphaShapeTriangulator2D.triangulate(Polygon2D)` to
+  `ConstrainedDelaunayTriangulator2D`.
+* In 2D `CONVEX_HULL_TRIANGULATOR` and `COCONE_TRIANGULATOR` map to `DelaunayTriangulator2D`, whose result already covers
+  the convex hull, and `ALPHA_SHAPE_TRIANGULATOR` maps to `AlphaShapeTriangulator2D`.
+* Coplanar 3D input falls back to `DelaunayTriangulator3D` in all three methods.
+* Fewer than the minimum number of points, non-finite points and an empty alpha shape raise `TriangulatorException`.
+
+[source,java]
+----
+// 8 corners of the unit cube plus its center
+final var cloud = new ArrayList<Point3D>();
+for (var i = 0; i < 8; i++) {
+    cloud.add(new InhomogeneousPoint3D(i & 1, (i >> 1) & 1, (i >> 2) & 1));
+}
+cloud.add(new InhomogeneousPoint3D(0.5, 0.5, 0.5));
+
+// boundary of the convex hull: 12 triangles of total area 6; the center is not used
+final var hull = Triangulator3D.create(TriangulatorMethod.CONVEX_HULL_TRIANGULATOR).triangulate(cloud);
+
+// 2D alpha shape of the 6-point set of the example above
+final var alphaTriangulator = new AlphaShapeTriangulator2D();
+alphaTriangulator.setAlpha(2.0);
+// the 6 Delaunay triangles have circumradii 1.18, 1.53, 1.58, 1.85, 1.86 and 3.06: 5 are kept
+final var five = alphaTriangulator.triangulate(points);
+alphaTriangulator.setAlpha(Double.POSITIVE_INFINITY);
+final var six = alphaTriangulator.triangulate(points); // the whole Delaunay triangulation
+
+// automatic alpha (3 x mean nearest-neighbour distance) when not configured
+final var automatic = Triangulator2D.create(TriangulatorMethod.ALPHA_SHAPE_TRIANGULATOR).triangulate(points);
+----
+
 Instances of these triangulators are not thread-safe.
 
 == References
@@ -626,11 +832,16 @@ Instances of these triangulators are not thread-safe.
   xref:reference.adoc#bib-mathworld-circumcircle[MathWorld, "Circumcircle"] for the circumcircle, and
   xref:reference.adoc#bib-wikipedia-incircle[Wikipedia, "Incircle and excircles"] and
   xref:reference.adoc#bib-mathworld-incircle[MathWorld, "Incircle"] for the incircle.
+* Alpha shapes and Cocone (<<surface-3d>>): xref:reference.adoc#bib-edelsbrunner-alpha-2d[Edelsbrunner, Kirkpatrick and Seidel],
+  xref:reference.adoc#bib-edelsbrunner-alpha-3d[Edelsbrunner and Mücke],
+  xref:reference.adoc#bib-amenta-cocone-1998[Amenta, Bern and Kamvysselis] and
+  xref:reference.adoc#bib-amenta-cocone-2002[Amenta, Choi, Dey and Leekha]. Bibliographic details only; the definitions
+  and algorithm steps are taken from the library's source and Javadoc.
 * xref:reference.adoc#bib-openflipper-newell[OpenFlipper documentation] (Newell normal), cited in the 3D Delaunay
   javadoc; xref:reference.adoc#bib-mei-ear-clipping[Mei, Tipper and Xu], cited in `ConstrainedDelaunayTriangulator2D`.
 
 Not consulted, and therefore not cited for any statement: the original papers on the two-ears theorem, Lawson flips,
-Bowyer-Watson insertion, constrained Delaunay triangulations and robust geometric predicates, nor O'Rourke,
+Bowyer-Watson insertion, constrained Delaunay triangulations, robust geometric predicates, alpha shapes and Cocone, nor O'Rourke,
 _Computational Geometry in C_. The shoelace formula, the area-sum test, the vector area and the in-circle determinant
 are derived above from first principles. See the xref:reference.adoc#bibliography[full bibliography].
 
@@ -640,6 +851,8 @@ are derived above from first principles. See the xref:reference.adoc#bibliograph
 * `Triangulator2D`, `Triangulator3D`, `TriangulatorMethod`, `TriangulatorException`
 * `VanGoghTriangulator2D`, `VanGoghTriangulator3D`
 * `DelaunayTriangulator2D`, `DelaunayTriangulator3D`, `ConstrainedDelaunayTriangulator2D`, `ConstrainedDelaunayTriangulator3D`
+* `ConvexHullTriangulator3D`, `AlphaShapeTriangulator2D`, `AlphaShapeTriangulator3D`, `CoconeTriangulator3D`, and the
+  package-private `AutomaticAlpha`
 * `DelaunayEngine`, `PlanarProjection`, `ProjectedTriangulation` (package-private helpers)
 * `DelaunayTetrahedralizer3D` (volumetric 3D Delaunay, see xref:voronoi-diagrams.adoc[]), `VoronoiDiagram2D`, `VoronoiDiagram3D`
 

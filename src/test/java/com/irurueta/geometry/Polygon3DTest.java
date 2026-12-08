@@ -110,6 +110,12 @@ class Polygon3DTest {
         polygon.setTriangulatorMethod(TriangulatorMethod.VAN_GOGH_TRIANGULATOR);
         // check correctness
         assertEquals(TriangulatorMethod.VAN_GOGH_TRIANGULATOR, polygon.getTriangulatorMethod());
+
+        // every method can be set
+        for (final var method : TriangulatorMethod.values()) {
+            polygon.setTriangulatorMethod(method);
+            assertEquals(method, polygon.getTriangulatorMethod());
+        }
     }
 
     @Test

@@ -63,6 +63,8 @@ citations, rather than restating the theory from memory.
 // books: bib-de-berg, bib-szeliski, bib-golub-van-loan, bib-nocedal-wright
 // papers: bib-hartley-eight-point, bib-umeyama, bib-rousseeuw-lms, bib-meisters, bib-lawson, bib-bowyer, bib-watson,
 //         bib-chew-cdt, bib-shewchuk, bib-bentley-kdtree, bib-friedman-bentley-finkel
+// papers added for the truly 3D surface triangulations (issue #82): bib-edelsbrunner-alpha-2d,
+//         bib-edelsbrunner-alpha-3d, bib-amenta-cocone-1998, bib-amenta-cocone-2002
 // web: bib-wikipedia-rodrigues, bib-wikipedia-shoelace, bib-wikipedia-delaunay, bib-wikipedia-polygon-triangulation,
 //      bib-wikipedia-kdtree, bib-wikipedia-levenberg-marquardt, bib-wikipedia-rq-decomposition
 // Existing anchors are unchanged; the thesis is bib-phd-report (chapters by section in its table).
@@ -382,6 +384,36 @@ is detailed in <<bib-nr-voronoi>>.
   Bibliographic details verified against the Crossref record (the paper itself was not consulted). Reference for
   robust in-circle and orientation predicates. Used by: xref:voronoi-diagrams.adoc[] (mentioned as the robust
   alternative to the plain `orient3D`/in-sphere determinants; bibliographic details only).
+
+[[bib-edelsbrunner-alpha-2d]]
+* Herbert Edelsbrunner, David G. Kirkpatrick and Raimund Seidel, "On the shape of a set of points in the plane",
+  _IEEE Transactions on Information Theory_, 29(4), 1983, pp. 551-559.
+  https://doi.org/10.1109/TIT.1983.1056714[DOI 10.1109/TIT.1983.1056714]. +
+  Bibliographic details verified against the Crossref record (the paper itself was not consulted). Introduces the
+  alpha shape of a planar point set. Used by: xref:triangles-polygons.adoc#alpha-shapes[] (bibliographic details only).
+
+[[bib-edelsbrunner-alpha-3d]]
+* Herbert Edelsbrunner and Ernst P. M&#252;cke, "Three-dimensional alpha shapes", _ACM Transactions on Graphics_, 13(1),
+  1994, pp. 43-72. https://doi.org/10.1145/174462.156635[DOI 10.1145/174462.156635]. +
+  Bibliographic details verified against the Crossref record (the paper itself was not consulted). Extends alpha
+  shapes to 3D through the Delaunay tetrahedralization. Used by: xref:triangles-polygons.adoc#alpha-shapes[]
+  (bibliographic details only).
+
+[[bib-amenta-cocone-1998]]
+* Nina Amenta, Marshall Bern and Manolis Kamvysselis, "A new Voronoi-based surface reconstruction algorithm",
+  _Proceedings of the 25th annual conference on Computer graphics and interactive techniques (SIGGRAPH '98)_, 1998,
+  pp. 415-421. https://doi.org/10.1145/280814.280947[DOI 10.1145/280814.280947]. +
+  Bibliographic details verified against the Crossref record (the paper itself was not consulted). A Voronoi-based
+  surface reconstruction algorithm, listed as background for the use of the Voronoi diagram in `CoconeTriangulator3D`. Used by:
+  xref:triangles-polygons.adoc#cocone[] (bibliographic details only).
+
+[[bib-amenta-cocone-2002]]
+* Nina Amenta, Sunghee Choi, Tamal K. Dey and Naveen Leekha, "A simple algorithm for homeomorphic surface
+  reconstruction", _International Journal of Computational Geometry & Applications_, 12(1-2), 2002, pp. 125-141.
+  https://doi.org/10.1142/S0218195902000773[DOI 10.1142/S0218195902000773]. +
+  Bibliographic details verified against the Crossref record (the paper itself was not consulted). The Cocone
+  algorithm cited in the `CoconeTriangulator3D` javadoc. Used by: xref:triangles-polygons.adoc#cocone[]
+  (bibliographic details only).
 
 [[bib-bentley-kdtree]]
 * Jon Louis Bentley, "Multidimensional binary search trees used for associative searching", _Communications of the

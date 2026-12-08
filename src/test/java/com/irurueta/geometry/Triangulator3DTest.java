@@ -58,11 +58,20 @@ class Triangulator3DTest {
         assertEquals(TriangulatorMethod.VAN_GOGH_TRIANGULATOR, triangulator.getMethod());
         assertInstanceOf(VanGoghTriangulator3D.class, triangulator);
 
-        // all enum values
+        // every enum value is wired
         for (final var method : TriangulatorMethod.values()) {
             final var t = Triangulator3D.create(method);
             assertEquals(method, t.getMethod());
         }
+
+        triangulator = Triangulator3D.create(TriangulatorMethod.CONVEX_HULL_TRIANGULATOR);
+        assertInstanceOf(ConvexHullTriangulator3D.class, triangulator);
+
+        triangulator = Triangulator3D.create(TriangulatorMethod.ALPHA_SHAPE_TRIANGULATOR);
+        assertInstanceOf(AlphaShapeTriangulator3D.class, triangulator);
+
+        triangulator = Triangulator3D.create(TriangulatorMethod.COCONE_TRIANGULATOR);
+        assertInstanceOf(CoconeTriangulator3D.class, triangulator);
 
         triangulator = Triangulator3D.create(TriangulatorMethod.DELAUNAY_TRIANGULATOR);
         assertInstanceOf(DelaunayTriangulator3D.class, triangulator);
