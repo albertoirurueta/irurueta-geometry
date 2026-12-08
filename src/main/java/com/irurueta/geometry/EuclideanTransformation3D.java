@@ -21,6 +21,7 @@ import com.irurueta.algebra.WrongSizeException;
 import com.irurueta.geometry.estimators.EuclideanTransformation3DEstimator;
 import com.irurueta.geometry.estimators.LockedException;
 import com.irurueta.geometry.estimators.NotReadyException;
+import com.irurueta.geometry.estimators.PlaneCorrespondenceEuclideanTransformation3DEstimator;
 
 import java.io.Serializable;
 import java.util.ArrayList;
@@ -151,6 +152,34 @@ public class EuclideanTransformation3D extends Transformation3D implements Seria
             final Point3D outputPoint4) throws CoincidentPointsException {
         internalSetTransformationFromPoints(inputPoint1, inputPoint2, inputPoint3, inputPoint4, outputPoint1,
                 outputPoint2, outputPoint3, outputPoint4);
+    }
+
+    /**
+     * Creates transformation by estimating its internal values by using 3
+     * corresponding original and transformed planes.
+     * A minimum of 3 plane correspondences is required. Planes are degenerate when their normals do not span the
+     * whole 3D space (e.g. all of them parallel to the same direction). Notice that, unlike
+     * {@link MetricTransformation3D}, which needs 4 planes to observe the scale, three planes meeting at a single
+     * point are valid for a Euclidean transformation. For some symmetric configurations (e.g. the faces of a box
+     * corner) more than one solution is consistent with the data, and any valid one is returned.
+     * The sign of each output plane is irrelevant (planes are homogeneous). Provided planes are not modified.
+     *
+     * @param inputPlane1  1st input plane.
+     * @param inputPlane2  2nd input plane.
+     * @param inputPlane3  3rd input plane.
+     * @param outputPlane1 1st transformed plane corresponding to 1st input plane.
+     * @param outputPlane2 2nd transformed plane corresponding to 2nd input plane.
+     * @param outputPlane3 3rd transformed plane corresponding to 3rd input plane.
+     * @throws CoincidentPlanesException raised if transformation cannot be estimated for some reason (plane
+     *                                   configuration degeneracy, normals not spanning 3D space or numerical
+     *                                   instabilities).
+     */
+    public EuclideanTransformation3D(
+            final Plane inputPlane1, final Plane inputPlane2, final Plane inputPlane3, final Plane outputPlane1,
+            final Plane outputPlane2, final Plane outputPlane3) throws CoincidentPlanesException {
+        this();
+        internalSetTransformationFromPlanes(inputPlane1, inputPlane2, inputPlane3, outputPlane1, outputPlane2,
+                outputPlane3);
     }
 
     /**
@@ -625,6 +654,33 @@ public class EuclideanTransformation3D extends Transformation3D implements Seria
     }
 
     /**
+     * Estimates this transformation internal parameters by using 3
+     * corresponding original and transformed planes.
+     * A minimum of 3 plane correspondences is required. Planes are degenerate when their normals do not span the
+     * whole 3D space (e.g. all of them parallel to the same direction). Notice that, unlike
+     * {@link MetricTransformation3D}, which needs 4 planes to observe the scale, three planes meeting at a single
+     * point are valid for a Euclidean transformation. For some symmetric configurations (e.g. the faces of a box
+     * corner) more than one solution is consistent with the data, and any valid one is returned.
+     * The sign of each output plane is irrelevant (planes are homogeneous). Provided planes are not modified.
+     *
+     * @param inputPlane1  1st input plane.
+     * @param inputPlane2  2nd input plane.
+     * @param inputPlane3  3rd input plane.
+     * @param outputPlane1 1st transformed plane corresponding to 1st input plane.
+     * @param outputPlane2 2nd transformed plane corresponding to 2nd input plane.
+     * @param outputPlane3 3rd transformed plane corresponding to 3rd input plane.
+     * @throws CoincidentPlanesException raised if transformation cannot be estimated for some reason (plane
+     *                                   configuration degeneracy, normals not spanning 3D space or numerical
+     *                                   instabilities).
+     */
+    public void setTransformationFromPlanes(
+            final Plane inputPlane1, final Plane inputPlane2, final Plane inputPlane3, final Plane outputPlane1,
+            final Plane outputPlane2, final Plane outputPlane3) throws CoincidentPlanesException {
+        internalSetTransformationFromPlanes(inputPlane1, inputPlane2, inputPlane3, outputPlane1, outputPlane2,
+                outputPlane3);
+    }
+
+    /**
      * Computes the inverse of this transformation and stores the result in
      * provided instance.
      *
@@ -719,6 +775,48 @@ public class EuclideanTransformation3D extends Transformation3D implements Seria
         outputPoints.add(outputPoint4);
 
         final var estimator = new EuclideanTransformation3DEstimator(inputPoints, outputPoints);
+
+        try {
+            estimator.estimate(this);
+        } catch (final LockedException | NotReadyException ignore) {
+            // never thrown
+        }
+    }
+
+    /**
+     * Estimates this transformation internal parameters by using 3
+     * corresponding original and transformed planes.
+     * A minimum of 3 plane correspondences is required. Planes are degenerate when their normals do not span the
+     * whole 3D space (e.g. all of them parallel to the same direction). Notice that, unlike
+     * {@link MetricTransformation3D}, which needs 4 planes to observe the scale, three planes meeting at a single
+     * point are valid for a Euclidean transformation. For some symmetric configurations (e.g. the faces of a box
+     * corner) more than one solution is consistent with the data, and any valid one is returned.
+     * The sign of each output plane is irrelevant (planes are homogeneous). Provided planes are not modified.
+     *
+     * @param inputPlane1  1st input plane.
+     * @param inputPlane2  2nd input plane.
+     * @param inputPlane3  3rd input plane.
+     * @param outputPlane1 1st transformed plane corresponding to 1st input plane.
+     * @param outputPlane2 2nd transformed plane corresponding to 2nd input plane.
+     * @param outputPlane3 3rd transformed plane corresponding to 3rd input plane.
+     * @throws CoincidentPlanesException raised if transformation cannot be estimated for some reason (plane
+     *                                   configuration degeneracy, normals not spanning 3D space or numerical
+     *                                   instabilities).
+     */
+    private void internalSetTransformationFromPlanes(
+            final Plane inputPlane1, final Plane inputPlane2, final Plane inputPlane3, final Plane outputPlane1,
+            final Plane outputPlane2, final Plane outputPlane3) throws CoincidentPlanesException {
+        final var inputPlanes = new ArrayList<Plane>();
+        inputPlanes.add(inputPlane1);
+        inputPlanes.add(inputPlane2);
+        inputPlanes.add(inputPlane3);
+
+        final var outputPlanes = new ArrayList<Plane>();
+        outputPlanes.add(outputPlane1);
+        outputPlanes.add(outputPlane2);
+        outputPlanes.add(outputPlane3);
+
+        final var estimator = new PlaneCorrespondenceEuclideanTransformation3DEstimator(inputPlanes, outputPlanes);
 
         try {
             estimator.estimate(this);

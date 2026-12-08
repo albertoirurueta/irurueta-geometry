@@ -473,8 +473,12 @@ specific minimal-sample algorithm, distance/residual formula, and any book equat
 |xref:conic-quadric-estimators.adoc[] (5&#215;2)
 
 |`EuclideanTransformation2D`/`3D`
-|Kabsch algorithm
-|xref:transformation-estimators.adoc[] (5&#215;2)
+|Kabsch algorithm (points); closed-form 3-line / 3-plane least squares
+|xref:transformation-estimators.adoc[] (5&#215;4)
+
+|`Rotation2D`/`Rotation3D`
+|closed-form pure rotation from points, lines (2D) or planes (3D)
+|xref:transformation-estimators.adoc#rotation-estimators[Transformation Estimators] (5&#215;3)
 
 |`MetricTransformation2D`/`3D`
 |similarity least-squares (points); closed-form 3-line / 4-plane least squares

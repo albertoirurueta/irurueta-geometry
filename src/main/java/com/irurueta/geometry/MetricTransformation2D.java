@@ -379,6 +379,7 @@ public class MetricTransformation2D extends EuclideanTransformation2D implements
      *                                  estimated for some reason (line configuration degeneracy, duplicate
      *                                  lines or numerical instabilities).
      */
+    @Override
     public void setTransformationFromLines(
             final Line2D inputLine1, final Line2D inputLine2, final Line2D inputLine3, final Line2D outputLine1,
             final Line2D outputLine2, final Line2D outputLine3) throws CoincidentLinesException {

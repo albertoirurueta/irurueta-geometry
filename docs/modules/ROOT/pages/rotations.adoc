@@ -523,5 +523,7 @@ https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/iruruet
 * xref:notation.adoc[] -- symbols and the section template used on this page.
 * xref:transformations.adoc[] -- Euclidean and metric transformations embed a `Rotation2D`/`Rotation3D`; rotations of
   points, lines, planes, conics and cameras follow the general transform rules.
+* xref:transformation-estimators.adoc#rotation-estimators[Transformation Estimators] -- estimating a `Rotation2D`/`Rotation3D`
+  from point, line or plane correspondences, with the robust RANSAC/LMedS/MSAC/PROSAC/PROMedS wrappers.
 * xref:pinhole-camera.adoc[] -- camera orientation is stored as a `Rotation3D` (`MatrixRotation3D` after RQ
   decomposition of the camera matrix).
