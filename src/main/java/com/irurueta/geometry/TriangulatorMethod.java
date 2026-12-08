@@ -40,5 +40,35 @@ public enum TriangulatorMethod {
      * Triangulator that preserves the boundary of any simple polygon (concave ones included) and produces a
      * near-Delaunay triangulation by flipping interior diagonals of an ear clipping triangulation.
      */
-    CONSTRAINED_DELAUNAY_TRIANGULATOR
+    CONSTRAINED_DELAUNAY_TRIANGULATOR,
+
+    /**
+     * Triangulator returning the boundary surface of the convex hull of a point set, built from the faces of the
+     * Delaunay tetrahedralization that lie on the hull.
+     * <p>
+     * It is only a truly 3D method: in 2D it is mapped to {@link #DELAUNAY_TRIANGULATOR}, which triangulates the
+     * convex hull of the points. In 3D, coplanar point sets fall back to the Delaunay triangulator (a flat hull,
+     * triangulated once) and polygons fall back to the {@link #CONSTRAINED_DELAUNAY_TRIANGULATOR} method.
+     */
+    CONVEX_HULL_TRIANGULATOR,
+
+    /**
+     * Triangulator returning the (regularised) alpha shape of a point set: the Delaunay simplices whose circumradius
+     * is not greater than alpha (triangles in 2D, tetrahedra in 3D), which allows recovering concavities that the
+     * convex hull hides. In 3D the boundary triangles of the kept tetrahedra are returned.
+     * <p>
+     * It supports both 2D and 3D. In 3D, coplanar point sets fall back to the Delaunay triangulator and, in both
+     * dimensions, polygons fall back to the {@link #CONSTRAINED_DELAUNAY_TRIANGULATOR} method.
+     */
+    ALPHA_SHAPE_TRIANGULATOR,
+
+    /**
+     * Triangulator reconstructing a surface from a 3D point cloud using the cocone algorithm, which relies on the
+     * Voronoi diagram of the points.
+     * <p>
+     * It is only a truly 3D method: in 2D it is mapped to {@link #DELAUNAY_TRIANGULATOR}. In 3D, coplanar point
+     * sets fall back to the Delaunay triangulator and polygons fall back to the
+     * {@link #CONSTRAINED_DELAUNAY_TRIANGULATOR} method.
+     */
+    COCONE_TRIANGULATOR
 }

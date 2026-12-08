@@ -105,7 +105,10 @@ public abstract class Triangulator3D {
      * Supported methods are {@link TriangulatorMethod#VAN_GOGH_TRIANGULATOR} (ear clipping),
      * {@link TriangulatorMethod#DELAUNAY_TRIANGULATOR} (Delaunay triangulation) and
      * {@link TriangulatorMethod#CONSTRAINED_DELAUNAY_TRIANGULATOR} (boundary preserving near-Delaunay
-     * triangulation). Any other (future) value falls back to the Van Gogh method.
+     * triangulation), {@link TriangulatorMethod#CONVEX_HULL_TRIANGULATOR} (convex hull of the vertices),
+     * {@link TriangulatorMethod#ALPHA_SHAPE_TRIANGULATOR} (alpha shape) and
+     * {@link TriangulatorMethod#COCONE_TRIANGULATOR} (Cocone surface reconstruction). Any other (future) value
+     * falls back to the Van Gogh method.
      *
      * @param method A triangulator method.
      * @return A triangulator for 3D polygons.
@@ -114,6 +117,9 @@ public abstract class Triangulator3D {
         return switch (method) {
             case DELAUNAY_TRIANGULATOR -> new DelaunayTriangulator3D();
             case CONSTRAINED_DELAUNAY_TRIANGULATOR -> new ConstrainedDelaunayTriangulator3D();
+            case CONVEX_HULL_TRIANGULATOR -> new ConvexHullTriangulator3D();
+            case ALPHA_SHAPE_TRIANGULATOR -> new AlphaShapeTriangulator3D();
+            case COCONE_TRIANGULATOR -> new CoconeTriangulator3D();
             case VAN_GOGH_TRIANGULATOR -> new VanGoghTriangulator3D();
             default -> new VanGoghTriangulator3D();
         };

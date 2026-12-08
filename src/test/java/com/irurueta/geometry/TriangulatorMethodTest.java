@@ -27,7 +27,10 @@ class TriangulatorMethodTest {
         assertArrayEquals(new TriangulatorMethod[]{
                 TriangulatorMethod.VAN_GOGH_TRIANGULATOR,
                 TriangulatorMethod.DELAUNAY_TRIANGULATOR,
-                TriangulatorMethod.CONSTRAINED_DELAUNAY_TRIANGULATOR}, TriangulatorMethod.values());
+                TriangulatorMethod.CONSTRAINED_DELAUNAY_TRIANGULATOR,
+                TriangulatorMethod.CONVEX_HULL_TRIANGULATOR,
+                TriangulatorMethod.ALPHA_SHAPE_TRIANGULATOR,
+                TriangulatorMethod.COCONE_TRIANGULATOR}, TriangulatorMethod.values());
         assertEquals(0, TriangulatorMethod.VAN_GOGH_TRIANGULATOR.ordinal());
     }
 
@@ -37,5 +40,10 @@ class TriangulatorMethodTest {
         assertEquals(TriangulatorMethod.DELAUNAY_TRIANGULATOR, TriangulatorMethod.valueOf("DELAUNAY_TRIANGULATOR"));
         assertEquals(TriangulatorMethod.CONSTRAINED_DELAUNAY_TRIANGULATOR,
                 TriangulatorMethod.valueOf("CONSTRAINED_DELAUNAY_TRIANGULATOR"));
+        assertEquals(TriangulatorMethod.CONVEX_HULL_TRIANGULATOR,
+                TriangulatorMethod.valueOf("CONVEX_HULL_TRIANGULATOR"));
+        assertEquals(TriangulatorMethod.ALPHA_SHAPE_TRIANGULATOR,
+                TriangulatorMethod.valueOf("ALPHA_SHAPE_TRIANGULATOR"));
+        assertEquals(TriangulatorMethod.COCONE_TRIANGULATOR, TriangulatorMethod.valueOf("COCONE_TRIANGULATOR"));
     }
 }

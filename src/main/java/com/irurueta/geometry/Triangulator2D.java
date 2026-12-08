@@ -105,7 +105,11 @@ public abstract class Triangulator2D {
      * Supported methods are {@link TriangulatorMethod#VAN_GOGH_TRIANGULATOR} (ear clipping),
      * {@link TriangulatorMethod#DELAUNAY_TRIANGULATOR} (Delaunay triangulation) and
      * {@link TriangulatorMethod#CONSTRAINED_DELAUNAY_TRIANGULATOR} (boundary preserving near-Delaunay
-     * triangulation). Any other (future) value falls back to the Van Gogh method.
+     * triangulation) and {@link TriangulatorMethod#ALPHA_SHAPE_TRIANGULATOR} (alpha shape). Because the convex
+     * hull of 2D points is triangulated by the Delaunay method, both
+     * {@link TriangulatorMethod#CONVEX_HULL_TRIANGULATOR} and {@link TriangulatorMethod#COCONE_TRIANGULATOR}
+     * (a surface reconstruction method that only makes sense in 3D) return a {@link DelaunayTriangulator2D}.
+     * Any other (future) value falls back to the Van Gogh method.
      *
      * @param method A triangulator method.
      * @return A triangulator for 2D polygons.
@@ -114,6 +118,8 @@ public abstract class Triangulator2D {
         return switch (method) {
             case DELAUNAY_TRIANGULATOR -> new DelaunayTriangulator2D();
             case CONSTRAINED_DELAUNAY_TRIANGULATOR -> new ConstrainedDelaunayTriangulator2D();
+            case CONVEX_HULL_TRIANGULATOR, COCONE_TRIANGULATOR -> new DelaunayTriangulator2D();
+            case ALPHA_SHAPE_TRIANGULATOR -> new AlphaShapeTriangulator2D();
             case VAN_GOGH_TRIANGULATOR -> new VanGoghTriangulator2D();
             default -> new VanGoghTriangulator2D();
         };

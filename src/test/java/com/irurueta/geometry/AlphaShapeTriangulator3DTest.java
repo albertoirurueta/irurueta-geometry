@@ -1,0 +1,309 @@
+/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.irurueta.geometry;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Random;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Tests for {@link AlphaShapeTriangulator3D}.
+ */
+class AlphaShapeTriangulator3DTest {
+
+    private static final double ABSOLUTE_ERROR = 1e-9;
+
+    @Test
+    void constructor_whenCreated_hasAutomaticAlphaAndExpectedMethod() {
+        final var triangulator = new AlphaShapeTriangulator3D();
+
+        assertTrue(triangulator.isAutomaticAlpha());
+        assertTrue(Double.isNaN(triangulator.getAlpha()));
+        assertEquals(TriangulatorMethod.ALPHA_SHAPE_TRIANGULATOR, triangulator.getMethod());
+    }
+
+    @Test
+    void setAlpha_whenValid_getAlphaReturnsValue() {
+        final var triangulator = new AlphaShapeTriangulator3D();
+
+        triangulator.setAlpha(2.5);
+        assertEquals(2.5, triangulator.getAlpha(), 0.0);
+        assertFalse(triangulator.isAutomaticAlpha());
+
+        triangulator.setAlpha(Double.POSITIVE_INFINITY);
+        assertEquals(Double.POSITIVE_INFINITY, triangulator.getAlpha(), 0.0);
+
+        triangulator.setAutomaticAlpha();
+        assertTrue(triangulator.isAutomaticAlpha());
+        assertTrue(Double.isNaN(triangulator.getAlpha()));
+    }
+
+    @Test
+    void setAlpha_whenNotStrictlyPositive_throwsIllegalArgumentException() {
+        final var triangulator = new AlphaShapeTriangulator3D();
+
+        assertThrows(IllegalArgumentException.class, () -> triangulator.setAlpha(0.0));
+        assertThrows(IllegalArgumentException.class, () -> triangulator.setAlpha(-1.0));
+        assertThrows(IllegalArgumentException.class, () -> triangulator.setAlpha(Double.NaN));
+    }
+
+    @Test
+    void triangulate_whenAlphaIsInfinity_equalsConvexHull() throws TriangulatorException {
+        final var vertices = randomCloud(3, 60);
+        final var triangulator = new AlphaShapeTriangulator3D();
+        triangulator.setAlpha(Double.POSITIVE_INFINITY);
+
+        final var indices = new ArrayList<int[]>();
+        final var expectedIndices = new ArrayList<int[]>();
+        final var triangles = triangulator.triangulate(vertices, indices);
+        final var expected = new ConvexHullTriangulator3D().triangulate(vertices, expectedIndices);
+
+        assertEquals(expected.size(), triangles.size());
+        assertEquals(faceSet(expectedIndices), faceSet(indices));
+        assertEquals(signedVolume(expected), signedVolume(triangles), ABSOLUTE_ERROR);
+    }
+
+    @Test
+    void triangulate_whenAlphaBelowMinimumCircumradius_throwsTriangulatorException() {
+        final var vertices = randomCloud(4, 30);
+        final var triangulator = new AlphaShapeTriangulator3D();
+        triangulator.setAlpha(1e-6);
+
+        assertThrows(TriangulatorException.class, () -> triangulator.triangulate(vertices));
+    }
+
+    @Test
+    void triangulate_whenCShapedCloudAndSmallAlpha_recoversConcavity() throws TriangulatorException {
+        final var vertices = cCloud();
+        final var hull = new ConvexHullTriangulator3D().triangulate(vertices);
+        final var triangulator = new AlphaShapeTriangulator3D();
+        triangulator.setAlpha(1.2);
+
+        final var indices = new ArrayList<int[]>();
+        final var triangles = triangulator.triangulate(vertices, indices);
+
+        final var hullVolume = signedVolume(hull);
+        final var volume = signedVolume(triangles);
+        assertTrue(volume > 0.0);
+        assertTrue(volume < 0.85 * hullVolume);
+        assertTrue(triangles.size() > hull.size());
+        assertClosedSurface(indices);
+    }
+
+    @Test
+    void triangulate_whenAlphaKeepsSolidPart_surfaceIsClosedAndOutward() throws TriangulatorException {
+        final var vertices = randomCloud(7, 120);
+        final var triangulator = new AlphaShapeTriangulator3D();
+        triangulator.setAlpha(1.0);
+
+        final var indices = new ArrayList<int[]>();
+        final var triangles = triangulator.triangulate(vertices, indices);
+
+        assertEquals(triangles.size(), indices.size());
+        assertEdgesBalanced(indices);
+        assertTrue(signedVolume(triangles) > 0.0);
+        for (var i = 0; i < triangles.size(); i++) {
+            assertTrue(triangles.get(i).getVertex1() == vertices.get(indices.get(i)[0]));
+            assertTrue(triangles.get(i).getVertex2() == vertices.get(indices.get(i)[1]));
+            assertTrue(triangles.get(i).getVertex3() == vertices.get(indices.get(i)[2]));
+        }
+    }
+
+    @Test
+    void triangulate_whenAlphaUnset_isDeterministicAndEqualsExplicitAutomaticAlpha() throws TriangulatorException {
+        final var vertices = cCloud();
+        final var automatic = new AlphaShapeTriangulator3D();
+
+        final var indices1 = new ArrayList<int[]>();
+        final var indices2 = new ArrayList<int[]>();
+        automatic.triangulate(vertices, indices1);
+        automatic.triangulate(vertices, indices2);
+
+        final var explicit = new AlphaShapeTriangulator3D();
+        explicit.setAlpha(AutomaticAlpha.forPoints3D(vertices));
+        final var indices3 = new ArrayList<int[]>();
+        explicit.triangulate(vertices, indices3);
+
+        assertEquals(faceSet(indices1), faceSet(indices2));
+        assertEquals(faceSet(indices1), faceSet(indices3));
+        assertClosedSurface(indices1);
+    }
+
+    @Test
+    void triangulate_whenIndicesProvidedWithPreviousContent_clearsThem() throws TriangulatorException {
+        final var indices = new ArrayList<int[]>();
+        indices.add(new int[]{9, 9, 9});
+        final var triangulator = new AlphaShapeTriangulator3D();
+        triangulator.setAlpha(Double.POSITIVE_INFINITY);
+
+        final var triangles = triangulator.triangulate(randomCloud(5, 20), indices);
+
+        assertEquals(triangles.size(), indices.size());
+        for (final var face : indices) {
+            assertTrue(face[0] != 9 || face[1] != 9 || face[2] != 9);
+        }
+    }
+
+    @Test
+    void triangulate_whenCoplanarPoints_fallsBackToDelaunay() throws TriangulatorException {
+        final var random = new Random(5);
+        final var vertices = new ArrayList<Point3D>();
+        for (var i = 0; i < 20; i++) {
+            vertices.add(new InhomogeneousPoint3D(random.nextDouble(), random.nextDouble(), 0.0));
+        }
+
+        final var indices = new ArrayList<int[]>();
+        final var expectedIndices = new ArrayList<int[]>();
+        final var triangles = new AlphaShapeTriangulator3D().triangulate(vertices, indices);
+        final var expected = new DelaunayTriangulator3D().triangulate(vertices, expectedIndices);
+
+        assertEquals(expected.size(), triangles.size());
+        assertEquals(faceSet(expectedIndices), faceSet(indices));
+    }
+
+    @Test
+    void triangulate_whenThreePoints_fallsBackToDelaunay() throws TriangulatorException {
+        final var vertices = List.<Point3D>of(new InhomogeneousPoint3D(0, 0, 0), new InhomogeneousPoint3D(1, 0, 0),
+                new InhomogeneousPoint3D(0, 1, 0));
+        final var indices = new ArrayList<int[]>();
+
+        final var triangles = new AlphaShapeTriangulator3D().triangulate(vertices, indices);
+
+        assertEquals(1, triangles.size());
+        assertEquals(1, indices.size());
+    }
+
+    @Test
+    void triangulate_whenLessThanThreePoints_throwsTriangulatorException() {
+        final var vertices = List.<Point3D>of(new InhomogeneousPoint3D(0, 0, 0), new InhomogeneousPoint3D(1, 0, 0));
+        final var triangulator = new AlphaShapeTriangulator3D();
+
+        assertThrows(TriangulatorException.class, () -> triangulator.triangulate(vertices));
+    }
+
+    @Test
+    void triangulate_whenPolygon_delegatesToConstrainedDelaunay() throws Exception {
+        final var vertices = List.<Point3D>of(new InhomogeneousPoint3D(0, 0, 0), new InhomogeneousPoint3D(2, 0, 0),
+                new InhomogeneousPoint3D(2, 1, 0), new InhomogeneousPoint3D(1, 1, 0),
+                new InhomogeneousPoint3D(1, 2, 0), new InhomogeneousPoint3D(0, 2, 0));
+        final var polygon = new Polygon3D(vertices);
+
+        final var triangles = new AlphaShapeTriangulator3D().triangulate(polygon);
+        final var expected = new ConstrainedDelaunayTriangulator3D().triangulate(polygon);
+
+        assertEquals(expected.size(), triangles.size());
+        var area = 0.0;
+        for (final var triangle : triangles) {
+            area += triangle.getArea();
+        }
+        assertEquals(3.0, area, ABSOLUTE_ERROR);
+    }
+
+    private static List<Point3D> randomCloud(final long seed, final int n) {
+        final var random = new Random(seed);
+        final var result = new ArrayList<Point3D>(n);
+        for (var i = 0; i < n; i++) {
+            result.add(new InhomogeneousPoint3D(random.nextDouble() * 4.0 - 2.0, random.nextDouble() * 4.0 - 2.0,
+                    random.nextDouble() * 4.0 - 2.0));
+        }
+        return result;
+    }
+
+    /**
+     * Jittered grid forming a C-shaped slab: 6x6x2 points minus a 4x2 notch open towards +x.
+     */
+    private static List<Point3D> cCloud() {
+        final var random = new Random(13);
+        final var result = new ArrayList<Point3D>();
+        for (var x = 0; x < 6; x++) {
+            for (var y = 0; y < 6; y++) {
+                if (x >= 2 && (y == 2 || y == 3)) {
+                    continue;
+                }
+                for (var z = 0; z < 2; z++) {
+                    result.add(new InhomogeneousPoint3D(x + 0.05 * random.nextDouble(),
+                            y + 0.05 * random.nextDouble(), z + 0.05 * random.nextDouble()));
+                }
+            }
+        }
+        return result;
+    }
+
+    private static Set<List<Integer>> faceSet(final List<int[]> indices) {
+        final var result = new HashSet<List<Integer>>();
+        for (final var face : indices) {
+            final var sorted = new int[]{face[0], face[1], face[2]};
+            Arrays.sort(sorted);
+            result.add(List.of(sorted[0], sorted[1], sorted[2]));
+        }
+        return result;
+    }
+
+    private static void assertClosedSurface(final List<int[]> indices) {
+        final var counts = new HashMap<List<Integer>, Integer>();
+        for (final var face : indices) {
+            for (var i = 0; i < 3; i++) {
+                counts.merge(List.of(face[i], face[(i + 1) % 3]), 1, Integer::sum);
+            }
+        }
+        for (final var entry : counts.entrySet()) {
+            assertEquals(1, entry.getValue());
+            assertEquals(1, counts.getOrDefault(List.of(entry.getKey().get(1), entry.getKey().get(0)), 0));
+        }
+    }
+
+    /**
+     * Checks that each directed edge is matched by its reverse, which holds for closed oriented surfaces even if
+     * they touch themselves along an edge (non-manifold).
+     */
+    private static void assertEdgesBalanced(final List<int[]> indices) {
+        final var counts = new HashMap<List<Integer>, Integer>();
+        for (final var face : indices) {
+            for (var i = 0; i < 3; i++) {
+                counts.merge(List.of(face[i], face[(i + 1) % 3]), 1, Integer::sum);
+            }
+        }
+        for (final var entry : counts.entrySet()) {
+            assertEquals(entry.getValue(),
+                    counts.getOrDefault(List.of(entry.getKey().get(1), entry.getKey().get(0)), 0));
+        }
+    }
+
+    private static double signedVolume(final List<Triangle3D> triangles) {
+        var volume = 0.0;
+        for (final var triangle : triangles) {
+            final var a = triangle.getVertex1();
+            final var b = triangle.getVertex2();
+            final var c = triangle.getVertex3();
+            volume += (a.getInhomX() * (b.getInhomY() * c.getInhomZ() - b.getInhomZ() * c.getInhomY())
+                    - a.getInhomY() * (b.getInhomX() * c.getInhomZ() - b.getInhomZ() * c.getInhomX())
+                    + a.getInhomZ() * (b.getInhomX() * c.getInhomY() - b.getInhomY() * c.getInhomX())) / 6.0;
+        }
+        return volume;
+    }
+}

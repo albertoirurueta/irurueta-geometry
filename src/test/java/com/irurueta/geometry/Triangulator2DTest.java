@@ -57,11 +57,27 @@ class Triangulator2DTest {
         assertEquals(TriangulatorMethod.VAN_GOGH_TRIANGULATOR, triangulator.getMethod());
         assertInstanceOf(VanGoghTriangulator2D.class, triangulator);
 
-        // all enum values
+        // every enum value is wired
         for (final var method : TriangulatorMethod.values()) {
             final var t = Triangulator2D.create(method);
-            assertEquals(method, t.getMethod());
+            assertNotNull(t);
+            if (method == TriangulatorMethod.CONVEX_HULL_TRIANGULATOR
+                    || method == TriangulatorMethod.COCONE_TRIANGULATOR) {
+                // these methods are served by the Delaunay triangulator in 2D
+                assertEquals(TriangulatorMethod.DELAUNAY_TRIANGULATOR, t.getMethod());
+            } else {
+                assertEquals(method, t.getMethod());
+            }
         }
+
+        triangulator = Triangulator2D.create(TriangulatorMethod.CONVEX_HULL_TRIANGULATOR);
+        assertInstanceOf(DelaunayTriangulator2D.class, triangulator);
+
+        triangulator = Triangulator2D.create(TriangulatorMethod.COCONE_TRIANGULATOR);
+        assertInstanceOf(DelaunayTriangulator2D.class, triangulator);
+
+        triangulator = Triangulator2D.create(TriangulatorMethod.ALPHA_SHAPE_TRIANGULATOR);
+        assertInstanceOf(AlphaShapeTriangulator2D.class, triangulator);
 
         triangulator = Triangulator2D.create(TriangulatorMethod.DELAUNAY_TRIANGULATOR);
         assertInstanceOf(DelaunayTriangulator2D.class, triangulator);

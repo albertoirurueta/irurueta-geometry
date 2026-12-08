@@ -6,6 +6,13 @@ NOTE: This documentation was generated with the assistance of AI. Please report 
 
 == Unreleased
 
+* ✨ Added truly 3D surface triangulation methods to the triangulator family:
+  `TriangulatorMethod.CONVEX_HULL_TRIANGULATOR` (`ConvexHullTriangulator3D`, the boundary of the convex hull),
+  `ALPHA_SHAPE_TRIANGULATOR` (`AlphaShapeTriangulator2D` and `AlphaShapeTriangulator3D`, regularised alpha shapes with
+  a configurable or automatic alpha) and `COCONE_TRIANGULATOR` (`CoconeTriangulator3D`, Cocone surface
+  reconstruction), available through `Triangulator2D`/`3D.create` and `Polygon2D`/`Polygon3D.setTriangulatorMethod`.
+  They return outward oriented triangles built on the original points, coplanar 3D input falls back to
+  `DelaunayTriangulator3D`, and in 2D the convex hull and Cocone methods map to the Delaunay triangulator.
 * 📝 Documentation now explains the algorithms in depth: step-by-step derivations, equations and figures for the
   geometric primitives, transformations, camera model and robust estimators, a new Notation page, and literature
   references in the Javadoc that link to the published pages.
