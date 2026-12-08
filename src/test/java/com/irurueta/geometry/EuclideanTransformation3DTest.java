@@ -44,6 +44,8 @@ class EuclideanTransformation3DTest {
 
     private static final double ABSOLUTE_ERROR = 1e-8;
 
+    private static final double LINE_ABSOLUTE_ERROR = 1e-6;
+
     private static final double MIN_ANGLE_DEGREES2 = -90.0;
     private static final double MAX_ANGLE_DEGREES2 = 90.0;
 
@@ -2296,6 +2298,86 @@ class EuclideanTransformation3DTest {
     }
 
     @Test
+    void setTransformationFromPlanes_whenValidPlanes_setsExpectedTransformation() throws AlgebraException,
+            CoincidentPlanesException {
+        final var randomizer = new UniformRandomizer();
+        final var roll = com.irurueta.geometry.Utils.convertToRadians(
+                randomizer.nextDouble(MIN_ANGLE_DEGREES2, MAX_ANGLE_DEGREES2));
+        final var pitch = com.irurueta.geometry.Utils.convertToRadians(
+                randomizer.nextDouble(MIN_ANGLE_DEGREES2, MAX_ANGLE_DEGREES2));
+        final var yaw = com.irurueta.geometry.Utils.convertToRadians(
+                randomizer.nextDouble(MIN_ANGLE_DEGREES2, MAX_ANGLE_DEGREES2));
+        final var q = new Quaternion(roll, pitch, yaw);
+        q.normalize();
+        final var translation = new double[3];
+        randomizer.fill(translation, MIN_TRANSLATION2, MAX_TRANSLATION2);
+        final var transformation = new EuclideanTransformation3D(q, translation);
+
+        final var inputPlanes = new Plane[]{
+                new Plane(1.0, 0.2, 0.1, randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE)),
+                new Plane(0.1, 1.0, 0.3, randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE)),
+                new Plane(0.2, 0.1, 1.0, randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE))
+        };
+        final var outputPlanes = new Plane[inputPlanes.length];
+        for (var i = 0; i < inputPlanes.length; i++) {
+            outputPlanes[i] = transformation.transformAndReturnNew(inputPlanes[i]);
+        }
+        // homogeneous sign of output planes is irrelevant
+        outputPlanes[1] = new Plane(-outputPlanes[1].getA(), -outputPlanes[1].getB(), -outputPlanes[1].getC(),
+                -outputPlanes[1].getD());
+
+        final var inputCopies = copyPlanes(inputPlanes);
+        final var outputCopies = copyPlanes(outputPlanes);
+
+        final var transformation2 = new EuclideanTransformation3D();
+        transformation2.setTransformationFromPlanes(inputPlanes[0], inputPlanes[1], inputPlanes[2], outputPlanes[0],
+                outputPlanes[1], outputPlanes[2]);
+        final var transformation3 = new EuclideanTransformation3D(inputPlanes[0], inputPlanes[1], inputPlanes[2],
+                outputPlanes[0], outputPlanes[1], outputPlanes[2]);
+
+        // transformed planes must match output planes up to sign
+        for (final var t : new EuclideanTransformation3D[]{transformation2, transformation3}) {
+            for (var i = 0; i < inputPlanes.length; i++) {
+                final var estimated = t.transformAndReturnNew(inputPlanes[i]);
+                estimated.normalize();
+                final var expected = copyPlanes(new Plane[]{outputPlanes[i]})[0];
+                expected.normalize();
+                final var sign = Math.signum(estimated.getA() * expected.getA() + estimated.getB() * expected.getB()
+                        + estimated.getC() * expected.getC());
+                assertEquals(expected.getA(), sign * estimated.getA(), LINE_ABSOLUTE_ERROR);
+                assertEquals(expected.getB(), sign * estimated.getB(), LINE_ABSOLUTE_ERROR);
+                assertEquals(expected.getC(), sign * estimated.getC(), LINE_ABSOLUTE_ERROR);
+                assertEquals(expected.getD(), sign * estimated.getD(), LINE_ABSOLUTE_ERROR);
+            }
+        }
+        assertArrayEquals(translation, transformation2.getTranslation(), LINE_ABSOLUTE_ERROR);
+        assertEquals(1.0, Utils.det(transformation2.getRotation().asInhomogeneousMatrix()), LINE_ABSOLUTE_ERROR);
+        assertArrayEquals(transformation2.getTranslation(), transformation3.getTranslation(), ABSOLUTE_ERROR);
+
+        // provided planes have not been modified
+        for (var i = 0; i < inputPlanes.length; i++) {
+            assertArrayEquals(inputCopies[i].asArray(), inputPlanes[i].asArray(), 0.0);
+            assertArrayEquals(outputCopies[i].asArray(), outputPlanes[i].asArray(), 0.0);
+        }
+    }
+
+    @Test
+    void setTransformationFromPlanes_whenParallelNormals_throwsCoincidentPlanesException() {
+        final var transformation = new EuclideanTransformation3D();
+        final var plane1 = new Plane(1.0, 2.0, 3.0, 1.0);
+        final var plane2 = new Plane(2.0, 4.0, 6.0, -3.0);
+        final var plane3 = new Plane(-1.0, -2.0, -3.0, 5.0);
+        final var out1 = new Plane(0.0, 1.0, 0.0, 1.0);
+        final var out2 = new Plane(0.0, 1.0, 0.0, 2.0);
+        final var out3 = new Plane(0.0, 1.0, 0.0, 3.0);
+
+        assertThrows(CoincidentPlanesException.class,
+                () -> transformation.setTransformationFromPlanes(plane1, plane2, plane3, out1, out2, out3));
+        assertThrows(CoincidentPlanesException.class,
+                () -> new EuclideanTransformation3D(plane1, plane2, plane3, out1, out2, out3));
+    }
+
+    @Test
     void serialize_whenDeserialized_returnsEqualInstance() throws IOException, ClassNotFoundException {
         final var randomizer = new UniformRandomizer();
         final var theta = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
@@ -2413,5 +2495,13 @@ class EuclideanTransformation3DTest {
         transformPlane(inputPlane2, outputPlane2, transformation);
 
         outputLine.setPlanes(outputPlane1, outputPlane2);
+    }
+
+    private static Plane[] copyPlanes(final Plane[] planes) {
+        final var result = new Plane[planes.length];
+        for (var i = 0; i < planes.length; i++) {
+            result[i] = new Plane(planes[i].getA(), planes[i].getB(), planes[i].getC(), planes[i].getD());
+        }
+        return result;
     }
 }

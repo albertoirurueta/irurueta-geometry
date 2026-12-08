@@ -312,25 +312,6 @@ public class LineCorrespondenceMetricTransformation2DEstimator {
     }
 
     /**
-     * Normalizes the parameters of provided line so that its normal vector
-     * (a, b) has unit norm, without modifying provided line.
-     *
-     * @param line line to be normalized.
-     * @return array containing normalized parameters a, b and c.
-     * @throws CoincidentLinesException if line is located at infinity, and
-     *                                  hence it has no defined normal.
-     */
-    private static double[] normalizedParameters(final Line2D line) throws CoincidentLinesException {
-        final var a = line.getA();
-        final var b = line.getB();
-        final var norm = Math.sqrt(a * a + b * b);
-        if (norm == 0.0) {
-            throw new CoincidentLinesException();
-        }
-        return new double[]{a / norm, b / norm, line.getC() / norm};
-    }
-
-    /**
      * Internal method to estimate the transformation without checking whether
      * the estimator is locked or ready.
      *
@@ -347,23 +328,14 @@ public class LineCorrespondenceMetricTransformation2DEstimator {
         final var inputParams = new double[n][];
         final var outputParams = new double[n][];
         for (var i = 0; i < n; i++) {
-            inputParams[i] = normalizedParameters(inputLines.get(i));
-            outputParams[i] = normalizedParameters(outputLines.get(i));
+            inputParams[i] = LineEstimationHelper.normalizedParameters(inputLines.get(i));
+            outputParams[i] = LineEstimationHelper.normalizedParameters(outputLines.get(i));
         }
 
         // rotation from the average of doubled angle differences between
         // output and input normals, which is invariant to the unknown sign of
         // each line
-        var sumSin = 0.0;
-        var sumCos = 0.0;
-        for (var i = 0; i < n; i++) {
-            final var in = inputParams[i];
-            final var out = outputParams[i];
-            final var delta = Math.atan2(out[1], out[0]) - Math.atan2(in[1], in[0]);
-            sumSin += Math.sin(2.0 * delta);
-            sumCos += Math.cos(2.0 * delta);
-        }
-        var theta = 0.5 * Math.atan2(sumSin, sumCos);
+        var theta = LineEstimationHelper.averageRotationAngle(inputParams, outputParams);
         final var cosTheta = Math.cos(theta);
         final var sinTheta = Math.sin(theta);
 

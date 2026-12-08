@@ -6,6 +6,13 @@ NOTE: This documentation was generated with the assistance of AI. Please report 
 
 == Unreleased
 
+* ✨ Added estimation of Euclidean transformations from line (2D) and plane (3D) correspondences (3 lines or 3 planes):
+  `LineCorrespondenceEuclideanTransformation2DEstimator`, `PlaneCorrespondenceEuclideanTransformation3DEstimator`,
+  their refiners and robust estimators (RANSAC, LMedS, MSAC, PROSAC, PROMedS), plus the new constructors and
+  `setTransformationFromLines`/`setTransformationFromPlanes` of `EuclideanTransformation2D`/`3D`.
+* ✨ Added estimation of pure rotations (`Rotation2D`, `Rotation3D`) from point correspondences and from line (2D) or
+  plane (3D) correspondences, with non-robust estimators, Levenberg-Marquardt refiners and the five robust estimator
+  methods (`Rotation2DRobustEstimator`, `Rotation3DRobustEstimator` and their point/line/plane subclasses).
 * ✨ Added points, boxes and k-d trees of any number of dimensions: `PointND` (implemented by
   `InhomogeneousPointND`, inhomogeneous coordinates only), `BoxND` (point-to-box distance, inclusive `contains` and
   `getVolume`) and `KDTreeND` (nearest-neighbor, k-nearest and radius searches over at least 3 points sharing one

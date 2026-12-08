@@ -572,6 +572,33 @@ final var rotation = affine.getRotation();     // Q
 final var rebuilt = parameters.asMatrix().multiplyAndReturnNew(rotation.asInhomogeneousMatrix()); // equals a
 ----
 
+[#euclidean-from-correspondences]
+== Building a Euclidean transformation from lines or planes
+
+`EuclideanTransformation2D` and `EuclideanTransformation3D` can also be built from line (2D) or plane (3D)
+correspondences:
+
+[cols="2,3,2",options="header"]
+|===
+|Class |Constructor / setter |Throws when degenerate
+
+|`EuclideanTransformation2D`
+|`EuclideanTransformation2D(Line2D x 3 input, Line2D x 3 output)`, `setTransformationFromLines(...)` (same 6 arguments)
+|`CoincidentLinesException`
+
+|`EuclideanTransformation3D`
+|`EuclideanTransformation3D(Plane x 3 input, Plane x 3 output)`, `setTransformationFromPlanes(...)` (same 6 arguments)
+|`CoincidentPlanesException`
+|===
+
+They delegate to `LineCorrespondenceEuclideanTransformation2DEstimator` and
+`PlaneCorrespondenceEuclideanTransformation3DEstimator` (see
+xref:transformation-estimators.adoc#euclidean-lines-planes[Transformation Estimators]). Exactly 3 lines or 3 planes are
+needed: 2 lines meet in one point, so a rotation about it is indistinguishable from a translation. The caller's lines and
+planes are never modified. `MetricTransformation2D.setTransformationFromLines(...)` has the same signature as the new
+`EuclideanTransformation2D` method and overrides it, keeping the metric semantics (it also estimates the scale), while
+`MetricTransformation3D.setTransformationFromPlanes(...)` takes 4 + 4 planes and is an overload, not an override.
+
 [#from-correspondences]
 == Building a metric transformation from correspondences
 

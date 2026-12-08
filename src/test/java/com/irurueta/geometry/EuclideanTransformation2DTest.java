@@ -41,6 +41,8 @@ class EuclideanTransformation2DTest {
 
     private static final double ABSOLUTE_ERROR = 1e-8;
 
+    private static final double LINE_ABSOLUTE_ERROR = 1e-6;
+
     private static final double MIN_ANGLE_DEGREES2 = -90.0;
     private static final double MAX_ANGLE_DEGREES2 = 90.0;
 
@@ -1407,6 +1409,63 @@ class EuclideanTransformation2DTest {
     }
 
     @Test
+    void setTransformationFromLines_whenValidLines_setsExpectedTransformation() throws AlgebraException,
+            CoincidentLinesException {
+        final var randomizer = new UniformRandomizer();
+        final var theta = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
+        final var translation = new double[EuclideanTransformation2D.NUM_TRANSLATION_COORDS];
+        randomizer.fill(translation, MIN_TRANSLATION2, MAX_TRANSLATION2);
+        final var transformation = new EuclideanTransformation2D(new Rotation2D(theta), translation);
+
+        final var inputLines = createLines(randomizer);
+        final var outputLines = new Line2D[inputLines.length];
+        for (var i = 0; i < inputLines.length; i++) {
+            outputLines[i] = transformation.transformAndReturnNew(inputLines[i]);
+        }
+        // homogeneous sign of output lines is irrelevant
+        outputLines[1].setParameters(-outputLines[1].getA(), -outputLines[1].getB(), -outputLines[1].getC());
+
+        final var inputCopies = copyLines(inputLines);
+        final var outputCopies = copyLines(outputLines);
+
+        final var transformation2 = new EuclideanTransformation2D();
+        transformation2.setTransformationFromLines(inputLines[0], inputLines[1], inputLines[2], outputLines[0],
+                outputLines[1], outputLines[2]);
+        final var transformation3 = new EuclideanTransformation2D(inputLines[0], inputLines[1], inputLines[2],
+                outputLines[0], outputLines[1], outputLines[2]);
+
+        assertEquals(0.0, Math.sin(transformation2.getRotation().getTheta() - theta), LINE_ABSOLUTE_ERROR);
+        assertEquals(1.0, Math.cos(transformation2.getRotation().getTheta() - theta), LINE_ABSOLUTE_ERROR);
+        assertArrayEquals(translation, transformation2.getTranslation(), LINE_ABSOLUTE_ERROR);
+
+        assertEquals(transformation2.getRotation().getTheta(), transformation3.getRotation().getTheta(),
+                ABSOLUTE_ERROR);
+        assertArrayEquals(transformation2.getTranslation(), transformation3.getTranslation(), ABSOLUTE_ERROR);
+
+        // provided lines have not been modified
+        for (var i = 0; i < inputLines.length; i++) {
+            assertArrayEquals(inputCopies[i].asArray(), inputLines[i].asArray(), 0.0);
+            assertArrayEquals(outputCopies[i].asArray(), outputLines[i].asArray(), 0.0);
+        }
+    }
+
+    @Test
+    void setTransformationFromLines_whenParallelLines_throwsCoincidentLinesException() {
+        final var transformation = new EuclideanTransformation2D();
+        final var line1 = new Line2D(1.0, 2.0, 3.0);
+        final var line2 = new Line2D(2.0, 4.0, -1.0);
+        final var line3 = new Line2D(-1.0, -2.0, 7.0);
+        final var out1 = new Line2D(2.0, -1.0, 3.0);
+        final var out2 = new Line2D(2.0, -1.0, 5.0);
+        final var out3 = new Line2D(-2.0, 1.0, 2.0);
+
+        assertThrows(CoincidentLinesException.class,
+                () -> transformation.setTransformationFromLines(line1, line2, line3, out1, out2, out3));
+        assertThrows(CoincidentLinesException.class,
+                () -> new EuclideanTransformation2D(line1, line2, line3, out1, out2, out3));
+    }
+
+    @Test
     void serialize_whenDeserialized_returnsEqualInstance() throws IOException, ClassNotFoundException {
         final var randomizer = new UniformRandomizer();
         final var theta = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
@@ -1498,5 +1557,21 @@ class EuclideanTransformation2DTest {
         transDualC.multiplyByScalar(1.0 / norm);
 
         outputDualConic.setParameters(transDualC);
+    }
+
+    private static Line2D[] createLines(final UniformRandomizer randomizer) {
+        return new Line2D[]{
+                new Line2D(1.0, 0.0, randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE)),
+                new Line2D(0.0, 1.0, randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE)),
+                new Line2D(1.0, 1.0, randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE))
+        };
+    }
+
+    private static Line2D[] copyLines(final Line2D[] lines) {
+        final var result = new Line2D[lines.length];
+        for (var i = 0; i < lines.length; i++) {
+            result[i] = new Line2D(lines[i].getA(), lines[i].getB(), lines[i].getC());
+        }
+        return result;
     }
 }

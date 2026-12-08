@@ -424,6 +424,36 @@ public class MetricTransformation3D extends EuclideanTransformation3D implements
     }
 
     /**
+     * Estimates this transformation internal parameters by using 3
+     * corresponding original and transformed planes.
+     * Three planes always meet at a single point (or along a line), so the
+     * scale cannot be observed from them: a Euclidean transformation (rotation
+     * and translation) is estimated and the scale is reset to
+     * {@link #DEFAULT_SCALE}. Use
+     * {@link #setTransformationFromPlanes(Plane, Plane, Plane, Plane, Plane, Plane, Plane, Plane)}
+     * to also estimate the scale.
+     * If estimation fails, this transformation is left unchanged.
+     *
+     * @param inputPlane1  1st input plane.
+     * @param inputPlane2  2nd input plane.
+     * @param inputPlane3  3rd input plane.
+     * @param outputPlane1 1st transformed plane corresponding to 1st input plane.
+     * @param outputPlane2 2nd transformed plane corresponding to 2nd input plane.
+     * @param outputPlane3 3rd transformed plane corresponding to 3rd input plane.
+     * @throws CoincidentPlanesException raised if transformation cannot be estimated for some reason (plane
+     *                                   configuration degeneracy, normals not spanning 3D space or numerical
+     *                                   instabilities).
+     */
+    @Override
+    public void setTransformationFromPlanes(
+            final Plane inputPlane1, final Plane inputPlane2, final Plane inputPlane3, final Plane outputPlane1,
+            final Plane outputPlane2, final Plane outputPlane3) throws CoincidentPlanesException {
+        super.setTransformationFromPlanes(inputPlane1, inputPlane2, inputPlane3, outputPlane1, outputPlane2,
+                outputPlane3);
+        scale = DEFAULT_SCALE;
+    }
+
+    /**
      * Computes the inverse of this transformation and stores the result in
      * provided instance.
      *

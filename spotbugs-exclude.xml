@@ -31,4 +31,12 @@
 	<Match>
 		<Bug pattern="AT_STALE_THREAD_WRITE_OF_PRIMITIVE,AT_NONATOMIC_64BIT_PRIMITIVE,AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE"/>
 	</Match>
+	<!--
+	Protected fields of the abstract rotation robust estimators (inliers data and covariance) are written by their
+	subclasses, which are not part of the same compilation unit.
+	-->
+	<Match>
+		<Class name="~com\.irurueta\.geometry\.estimators\.Rotation[23]DRobustEstimator"/>
+		<Bug pattern="UWF_UNWRITTEN_PUBLIC_OR_PROTECTED_FIELD"/>
+	</Match>
 </FindBugsFilter>

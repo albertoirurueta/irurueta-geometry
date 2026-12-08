@@ -2504,6 +2504,57 @@ class MetricTransformation3DTest {
     }
 
     /**
+     * Checks that setting the transformation from 3 plane correspondences
+     * estimates a Euclidean transformation and resets any previous scale to
+     * the default one.
+     *
+     * @throws CoincidentPlanesException never thrown for generic random planes.
+     */
+    @Test
+    void setTransformationFromPlanes_whenThreePlanes_resetsScaleToDefault() throws CoincidentPlanesException {
+        final var randomizer = new UniformRandomizer();
+        for (var t = 0; t < TIMES; t++) {
+            final var random = createRandomTransformation(randomizer);
+            final var transformation = new MetricTransformation3D(random.getRotation(), random.getTranslation(),
+                    MetricTransformation3D.DEFAULT_SCALE);
+
+            final var inputPlanes = createRandomPlanes(randomizer);
+            final var outputPlanes = transformPlanes(inputPlanes, transformation);
+
+            final var estimated = new MetricTransformation3D(randomizer.nextDouble(MIN_SCALE2, MAX_SCALE2) + 1.0);
+            estimated.setTransformationFromPlanes(inputPlanes[0], inputPlanes[1], inputPlanes[2], outputPlanes[0],
+                    outputPlanes[1], outputPlanes[2]);
+
+            assertEquals(MetricTransformation3D.DEFAULT_SCALE, estimated.getScale(), 0.0);
+            assertTransformationEquals(transformation, estimated);
+        }
+    }
+
+    /**
+     * Checks that a failed estimation from 3 plane correspondences leaves the
+     * scale of the transformation unchanged.
+     */
+    @Test
+    void setTransformationFromPlanes_whenThreePlanesAreDegenerate_keepsScale() {
+        final var randomizer = new UniformRandomizer();
+
+        // all normals are perpendicular to the z axis
+        final var inputPlanes = new Plane[3];
+        for (var i = 0; i < inputPlanes.length; i++) {
+            inputPlanes[i] = new Plane(randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE), 0.0,
+                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
+        }
+        final var outputPlanes = transformPlanes(inputPlanes, createRandomTransformation(randomizer));
+
+        final var scale = randomizer.nextDouble(MIN_SCALE2, MAX_SCALE2) + 1.0;
+        final var estimated = new MetricTransformation3D(scale);
+        assertThrows(CoincidentPlanesException.class, () -> estimated.setTransformationFromPlanes(inputPlanes[0],
+                inputPlanes[1], inputPlanes[2], outputPlanes[0], outputPlanes[1], outputPlanes[2]));
+        assertEquals(scale, estimated.getScale(), 0.0);
+    }
+
+    /**
      * Checks that setting the transformation from planes does not modify the
      * provided input and output planes.
      *

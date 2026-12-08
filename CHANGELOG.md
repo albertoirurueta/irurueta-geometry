@@ -9,6 +9,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Added estimation of Euclidean transformations from line (2D) and plane (3D) correspondences
+  (`LineCorrespondenceEuclideanTransformation2DEstimator`, `PlaneCorrespondenceEuclideanTransformation3DEstimator`,
+  refiners and RANSAC/LMedS/MSAC/PROSAC/PROMedS robust estimators; new constructors and
+  `setTransformationFromLines`/`setTransformationFromPlanes` on `EuclideanTransformation2D`/`3D`), and estimation
+  of pure 2D and 3D rotations from point and line/plane correspondences (`PointCorrespondenceRotation2D/3D…`,
+  `LineCorrespondenceRotation2D…`, `PlaneCorrespondenceRotation3D…` estimators, refiners and robust estimators,
+  with the abstract `Rotation2DRobustEstimator`/`Rotation3DRobustEstimator`) (#80).
 - Added N-dimensional geometry for any number of dimensions `d >= 1`: `PointND` and its implementation
   `InhomogeneousPointND` (inhomogeneous coordinates only; distances, dot product, add/subtract, centroid),
   `BoxND` (axis-aligned box with point-to-box distance, inclusive `contains` and `getVolume`) and `KDTreeND`

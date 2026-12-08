@@ -18,7 +18,6 @@ package com.irurueta.geometry.estimators;
 import com.irurueta.algebra.AlgebraException;
 import com.irurueta.algebra.Matrix;
 import com.irurueta.algebra.SingularValueDecomposer;
-import com.irurueta.algebra.Utils;
 import com.irurueta.geometry.CoincidentPlanesException;
 import com.irurueta.geometry.InvalidRotationMatrixException;
 import com.irurueta.geometry.MatrixRotation3D;
@@ -75,7 +74,7 @@ public class PlaneCorrespondenceMetricTransformation3DEstimator {
     /**
      * Number of components of a plane normal vector.
      */
-    private static final int NORMAL_LENGTH = 3;
+    private static final int NORMAL_LENGTH = PlaneEstimationHelper.NORMAL_LENGTH;
 
     /**
      * Number of unknowns of the linear system used to estimate scale and
@@ -92,19 +91,6 @@ public class PlaneCorrespondenceMetricTransformation3DEstimator {
      * the planes and not on the units of the data.
      */
     private static final double MIN_RECIPROCAL_CONDITION_NUMBER = 1e-10;
-
-    /**
-     * Minimum ratio between the norm of the normal vector of a plane and the
-     * norm of all its parameters. Planes below this value are (close to) the
-     * plane at infinity and cannot be used.
-     */
-    private static final double MIN_RELATIVE_NORMAL_NORM = 1e-12;
-
-    /**
-     * Possible signs of the output planes used to compute the initial rotation
-     * hypotheses.
-     */
-    private static final double[] SIGNS = {1.0, -1.0};
 
     /**
      * 3D input planes.
@@ -363,11 +349,11 @@ public class PlaneCorrespondenceMetricTransformation3DEstimator {
 
         final var inNormals = new Matrix(n, NORMAL_LENGTH);
         final var inDistances = new double[n];
-        normalizePlanes(inputPlanes, inNormals, inDistances);
+        PlaneEstimationHelper.normalizePlanes(inputPlanes, inNormals, inDistances);
 
         final var outNormals = new Matrix(n, NORMAL_LENGTH);
         final var outDistances = new double[n];
-        normalizePlanes(outputPlanes, outNormals, outDistances);
+        PlaneEstimationHelper.normalizePlanes(outputPlanes, outNormals, outDistances);
 
         // root-mean-square of input offsets, used to normalize the scale column
         // of the linear system so that its conditioning does not depend on
@@ -400,7 +386,7 @@ public class PlaneCorrespondenceMetricTransformation3DEstimator {
             throw new CoincidentPlanesException();
         }
 
-        final var reference = findLeastParallelNormal(inNormals);
+        final var reference = PlaneEstimationHelper.findLeastParallelNormal(inNormals);
 
         final var signs = new double[n];
         final var b = new double[n];
@@ -414,24 +400,12 @@ public class PlaneCorrespondenceMetricTransformation3DEstimator {
         var bestScale = 0.0;
         final var bestY = new double[NUMBER_OF_LINEAR_UNKNOWNS];
 
-        for (final var sign0 : SIGNS) {
-            for (final var signRef : SIGNS) {
-                // initial rotation from the two least parallel normals
-                pairM.initialize(0.0);
-                addOuterProduct(inNormals, outNormals, 0, sign0, pairM);
-                addOuterProduct(inNormals, outNormals, reference, signRef, pairM);
-                final var pairRotation = computeRotation(pairM);
-
-                // orient output planes with respect to initial rotation
-                m.initialize(0.0);
-                for (var k = 0; k < n; k++) {
-                    rotate(pairRotation, inNormals, k, rotated);
-                    signs[k] = dotProduct(outNormals, k, rotated) >= 0.0 ? 1.0 : -1.0;
-                    addOuterProduct(inNormals, outNormals, k, signs[k], m);
-                }
-
-                // optimal rotation for all oriented normals
-                final var rotation = computeRotation(m);
+        for (final var sign0 : PlaneEstimationHelper.SIGNS) {
+            for (final var signRef : PlaneEstimationHelper.SIGNS) {
+                // optimal rotation for all normals oriented with respect to the initial
+                // rotation computed from the two least parallel normals
+                final var rotation = PlaneEstimationHelper.orientationHypothesis(inNormals, outNormals, reference,
+                        sign0, signRef, signs, rotated, pairM, m);
 
                 // scale and translation
                 for (var k = 0; k < n; k++) {
@@ -475,159 +449,6 @@ public class PlaneCorrespondenceMetricTransformation3DEstimator {
     }
 
     /**
-     * Copies the parameters of provided planes into a matrix of unit normals
-     * (one per row) and an array of offsets, so that for each plane
-     * {@code n·x + d = 0} with {@code |n| = 1}.
-     * Provided planes are not modified.
-     *
-     * @param planes    planes to be read.
-     * @param normals   matrix where unit normals will be stored, one per row.
-     * @param distances array where offsets will be stored.
-     * @throws CoincidentPlanesException if any plane has a null (or negligible)
-     *                                   normal vector (i.e. it is the plane at infinity).
-     */
-    private static void normalizePlanes(final List<Plane> planes, final Matrix normals, final double[] distances)
-            throws CoincidentPlanesException {
-        var k = 0;
-        for (final var plane : planes) {
-            final var a = plane.getA();
-            final var b = plane.getB();
-            final var c = plane.getC();
-            final var d = plane.getD();
-
-            final var normalNorm = Math.sqrt(a * a + b * b + c * c);
-            final var norm = Math.sqrt(a * a + b * b + c * c + d * d);
-            if (normalNorm <= MIN_RELATIVE_NORMAL_NORM * norm) {
-                throw new CoincidentPlanesException();
-            }
-
-            normals.setElementAt(k, 0, a / normalNorm);
-            normals.setElementAt(k, 1, b / normalNorm);
-            normals.setElementAt(k, 2, c / normalNorm);
-            distances[k] = d / normalNorm;
-            k++;
-        }
-    }
-
-    /**
-     * Finds the row of provided matrix of unit normals whose normal is the
-     * least parallel to the normal at the first row (i.e. the one having the
-     * largest cross product norm with it).
-     *
-     * @param normals matrix of unit normals, one per row.
-     * @return position of the least parallel normal.
-     */
-    private static int findLeastParallelNormal(final Matrix normals) {
-        final var x0 = normals.getElementAt(0, 0);
-        final var y0 = normals.getElementAt(0, 1);
-        final var z0 = normals.getElementAt(0, 2);
-
-        var best = 1;
-        var bestNorm = -1.0;
-        for (var k = 1; k < normals.getRows(); k++) {
-            final var x = normals.getElementAt(k, 0);
-            final var y = normals.getElementAt(k, 1);
-            final var z = normals.getElementAt(k, 2);
-
-            final var cx = y0 * z - z0 * y;
-            final var cy = z0 * x - x0 * z;
-            final var cz = x0 * y - y0 * x;
-            final var sqrNorm = cx * cx + cy * cy + cz * cz;
-            if (sqrNorm > bestNorm) {
-                bestNorm = sqrNorm;
-                best = k;
-            }
-        }
-        return best;
-    }
-
-    /**
-     * Adds {@code sign * inputNormal * outputNormal^T} to provided 3x3 matrix.
-     *
-     * @param inNormals  matrix of input unit normals, one per row.
-     * @param outNormals matrix of output unit normals, one per row.
-     * @param row        row of the normals to be used.
-     * @param sign       sign of the output normal.
-     * @param m          matrix where outer product will be accumulated.
-     */
-    private static void addOuterProduct(final Matrix inNormals, final Matrix outNormals, final int row,
-                                        final double sign, final Matrix m) {
-        for (var i = 0; i < NORMAL_LENGTH; i++) {
-            final var in = sign * inNormals.getElementAt(row, i);
-            for (var j = 0; j < NORMAL_LENGTH; j++) {
-                m.setElementAt(i, j, m.getElementAt(i, j) + in * outNormals.getElementAt(row, j));
-            }
-        }
-    }
-
-    /**
-     * Computes the rotation R maximizing {@code trace(R * M)}, where
-     * {@code M = sum(input * output^T)}, using SVD (Kabsch algorithm).
-     * If the resulting matrix is a reflection, the sign of the singular vector
-     * associated to the smallest singular value is changed, as done in
-     * {@link MetricTransformation3DEstimator}.
-     *
-     * @param m accumulated 3x3 correlation matrix between input and output
-     *          normals.
-     * @return estimated rotation matrix.
-     * @throws AlgebraException if SVD fails.
-     */
-    private static Matrix computeRotation(final Matrix m) throws AlgebraException {
-        final var decomposer = new SingularValueDecomposer(m);
-        decomposer.decompose();
-
-        final var u = decomposer.getU();
-        final var v = decomposer.getV();
-        final var ut = u.transposeAndReturnNew();
-
-        // rotation R = V*U^T
-        final var r = v.multiplyAndReturnNew(ut);
-        if (Utils.det(r) < 0.0) {
-            // rotation is V*diag(1, 1, -1)*U^T
-            for (var i = 0; i < NORMAL_LENGTH; i++) {
-                v.setElementAt(i, 2, -v.getElementAt(i, 2));
-            }
-            v.multiply(ut, r);
-        }
-        return r;
-    }
-
-    /**
-     * Rotates the normal at provided row.
-     *
-     * @param rotation rotation matrix.
-     * @param normals  matrix of unit normals, one per row.
-     * @param row      row of the normal to be rotated.
-     * @param result   array where rotated normal will be stored.
-     */
-    private static void rotate(final Matrix rotation, final Matrix normals, final int row, final double[] result) {
-        for (var i = 0; i < NORMAL_LENGTH; i++) {
-            var value = 0.0;
-            for (var j = 0; j < NORMAL_LENGTH; j++) {
-                value += rotation.getElementAt(i, j) * normals.getElementAt(row, j);
-            }
-            result[i] = value;
-        }
-    }
-
-    /**
-     * Computes the dot product between the normal at provided row and provided
-     * vector.
-     *
-     * @param normals matrix of unit normals, one per row.
-     * @param row     row of the normal.
-     * @param vector  3D vector.
-     * @return dot product.
-     */
-    private static double dotProduct(final Matrix normals, final int row, final double[] vector) {
-        var result = 0.0;
-        for (var i = 0; i < NORMAL_LENGTH; i++) {
-            result += normals.getElementAt(row, i) * vector[i];
-        }
-        return result;
-    }
-
-    /**
      * Computes the residual of a hypothesis as the sum of the squared
      * differences between oriented output normals and rotated input normals,
      * plus the sum of squared residuals of the linear system for scale and
@@ -651,7 +472,7 @@ public class PlaneCorrespondenceMetricTransformation3DEstimator {
         var normalResidual = 0.0;
         var distanceResidual = 0.0;
         for (var k = 0; k < signs.length; k++) {
-            rotate(rotation, inNormals, k, rotated);
+            PlaneEstimationHelper.rotate(rotation, inNormals, k, rotated);
             for (var i = 0; i < NORMAL_LENGTH; i++) {
                 final var diff = signs[k] * outNormals.getElementAt(k, i) - rotated[i];
                 normalResidual += diff * diff;

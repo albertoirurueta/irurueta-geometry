@@ -33,11 +33,11 @@ What is specific to these four hierarchies is where they split into two architec
 |`RobustListener` of the abstract per-correspondence-type class (`PointCorrespondence...`, `LineCorrespondence...`, `PlaneCorrespondence...`) calls the transformation constructor on every minimal sample
 
 |Correspondence types
-|Euclidean: point only. Metric: point, *and* line (2D) / plane (3D) (<<metric-lines-planes>>)
+|Euclidean and metric: point, *and* line (2D) / plane (3D) (<<metric-lines-planes>>, <<euclidean-lines-planes>>); pure rotations: point, *and* line (2D) / plane (3D) (<<rotation-estimators>>)
 |point, *and* line (2D) / plane (3D)
 
 |Minimal sample size (2D / 3D)
-|points: 3 / 4 (weak minimum 2 / 3); metric lines/planes: 3 lines / 4 planes (no weak minimum)
+|points: 3 / 4 (weak minimum 2 / 3); metric lines/planes: 3 lines / 4 planes; Euclidean lines/planes: 3 lines / 3 planes; rotations: 1 / 2 (no weak minimum for lines/planes)
 |3 / 4 (affine), 4 / 5 (projective) -- same count for the line/plane variant as the point one
 
 |Residual used to score a hypothesis
@@ -288,7 +288,7 @@ public double computeResidual(final MetricTransformation3D currentEstimation, fi
 
 The default weak-minimum flag is `false`, the default method is `RobustEstimatorMethod.PROMEDS`
 (`DEFAULT_ROBUST_METHOD`) and the point-based thresholds default to `1.0` (RANSAC, MSAC, PROSAC) and `1.0` for the
-LMedS/PROMedS stop threshold. Euclidean transformations only have the point-correspondence variant. Metric
+LMedS/PROMedS stop threshold. The point-based Euclidean estimators only cover points; Euclidean lines/planes have their own family (<<euclidean-lines-planes>>). Metric
 transformations also have a line (2D) and plane (3D) correspondence flavor, described next, which delegates to its
 own non-robust estimator in the same way. 30 concrete robust subclasses in total (5 algorithms &#215;
 {Euclidean2D, Euclidean3D, Metric2D, Metric3D, MetricLine2D, MetricPlane3D}).
@@ -450,6 +450,126 @@ refinement fails; `attemptRefine` catches it (and unchecked exceptions), returns
 covariance, so a numerical failure never escapes `estimate()`. The plane refiner fits `[s, qa, qb, qc, qd, tx, ty, tz]`
 and propagates the kept covariance through the quaternion normalization, so it has no variance along the
 unobservable quaternion norm (rank at most 7).
+
+[#euclidean-lines-planes]
+=== Euclidean transformations from line and plane correspondences
+
+A Euclidean transformation stem:[\mathbf{x}'=\mathbf{R}\mathbf{x}+\mathbf{t}] can be estimated from matched lines in
+2D or planes in 3D. This is the metric case with stem:[s=1]: with unit-norm normals the matched output satisfies
+stem:[\mathbf{n}'=\lambda\,\mathbf{R}\,\mathbf{n}] and stem:[d'=\lambda\,(d-(\mathbf{R}\,\mathbf{n})\cdot\mathbf{t})], with
+stem:[\lambda=\pm1] the unknown homogeneous sign. The estimators reuse the package-private helpers
+(`LineEstimationHelper`, `PlaneEstimationHelper`) extracted from the metric estimators and never modify the
+caller's lines or planes.
+
+[cols="1,2,2",options="header"]
+|===
+|Role |2D (lines) |3D (planes)
+
+|Non-robust estimator (+ listener)
+|`LineCorrespondenceEuclideanTransformation2DEstimator`
+|`PlaneCorrespondenceEuclideanTransformation3DEstimator`
+
+|Refiner
+|`LineCorrespondenceEuclideanTransformation2DRefiner` (stem:[\lbrack\theta,t_x,t_y\rbrack])
+|`PlaneCorrespondenceEuclideanTransformation3DRefiner` (quaternion and translation)
+
+|Abstract robust estimator
+|`LineCorrespondenceEuclideanTransformation2DRobustEstimator`
+|`PlaneCorrespondenceEuclideanTransformation3DRobustEstimator`
+
+|Concrete robust estimators
+|`{RANSAC\|LMedS\|MSAC\|PROSAC\|PROMedS}LineCorrespondenceEuclideanTransformation2DRobustEstimator`
+|`{RANSAC\|LMedS\|MSAC\|PROSAC\|PROMedS}PlaneCorrespondenceEuclideanTransformation3DRobustEstimator`
+|===
+
+*Minimum size.* Both need 3 correspondences (`MINIMUM_SIZE = 3`, no weak minimum). In 2D a Euclidean transformation
+has 3 degrees of freedom and each line gives 2 equations, but 2 lines meet in a point (or are parallel) and a rotation about
+that point can be compensated by a translation along the lines, so two lines do not determine the transformation.
+Parallel or concurrent lines are rejected with `CoincidentLinesException`. In 3D the normals must span
+stem:[\mathbb{R}^3] (three planes are enough, unlike the metric case, so planes meeting in one point are valid),
+otherwise `CoincidentPlanesException` is thrown.
+
+*2D algorithm.* The angle stem:[\theta] modulo stem:[\pi] comes from the doubled-angle average, as in the metric case.
+For each candidate in stem:[\{\theta,\theta+\pi\}] the signs stem:[\lambda_i] are fixed, the 2 translation unknowns are
+solved from stem:[-(\mathbf{R}\mathbf{n}_i)\cdot\mathbf{t}=\lambda_i d'_i-d_i] by SVD and the candidate with the smaller
+residual is kept; stem:[\theta] is normalized to stem:[(-\pi,\pi\rbrack].
+
+*3D algorithm.* For each of the sign hypotheses of two output planes (as in the metric estimator) the normals are oriented
+and Kabsch gives the rotation with the optimal reflection fix
+stem:[\mathbf{V}\,\mathrm{diag}(1,\dots,\det(\mathbf{V}\mathbf{U}^{\mathsf T}))\,\mathbf{U}^{\mathsf T}]. Then
+stem:[\mathbf{R}^{\mathsf T}\mathbf{t}] is obtained from
+stem:[-\mathbf{n}_i\cdot(\mathbf{R}^{\mathsf T}\mathbf{t})=\lambda_i d'_i-d_i] and
+stem:[\mathbf{t}=\mathbf{R}(\mathbf{R}^{\mathsf T}\mathbf{t})]. The hypothesis with the smallest residual wins.
+
+*Box-corner ambiguity.* Planes such as stem:[x=0], stem:[y=0], stem:[z=0] (the corner of a box) are mapped onto themselves
+by several rotations, so several valid solutions exist and the non-robust estimator returns any one of them. The robust
+estimator adds every hypothesis within tolerance of the best as a preliminary solution of the sample, so the scoring
+picks the one that fits the rest of the data.
+
+The residual is algebraic, stem:[1-\lvert\mathbf{l}'\cdot T(\mathbf{l})\rvert], with `DEFAULT_THRESHOLD = 1e-6` and
+`DEFAULT_ROBUST_METHOD = PROMEDS`. The point-based `EuclideanTransformation2D/3DEstimator` keep their known
+reflection limitation; the new estimators do not copy it.
+
+[#rotation-estimators]
+== Pure rotations: points, lines and planes
+
+A pure rotation stem:[\mathbf{x}'=\mathbf{R}\mathbf{x}] (rotation about the origin, no translation) can be estimated in
+2D (`Rotation2D`) and 3D (`Rotation3D`) from point correspondences and from line (2D) or plane (3D) correspondences. The
+robust wrappers live in new standalone hierarchies: `Rotation2DRobustEstimator` and `Rotation3DRobustEstimator`
+(abstract, with their listeners), the abstract `PointCorrespondenceRotation2D/3DRobustEstimator`,
+`LineCorrespondenceRotation2DRobustEstimator` and `PlaneCorrespondenceRotation3DRobustEstimator`, and the five
+RANSAC/LMedS/MSAC/PROSAC/PROMedS subclasses of each. The non-robust solvers are
+`PointCorrespondenceRotation2D/3DEstimator`, `LineCorrespondenceRotation2DEstimator` and
+`PlaneCorrespondenceRotation3DEstimator`; the refiners are `PointCorrespondenceRotation2D/3DRefiner`,
+`LineCorrespondenceRotation2DRefiner` and `PlaneCorrespondenceRotation3DRefiner`. They do not extend or rename the
+Euclidean point-based families.
+
+[cols="2,1,1,3",options="header"]
+|===
+|Estimator |Minimum size |Default threshold |Degenerate configuration (exception)
+
+|`PointCorrespondenceRotation2DEstimator`
+|1 point
+|1.0 (distance)
+|all points at the origin: `CoincidentPointsException`
+
+|`PointCorrespondenceRotation3DEstimator`
+|2 points
+|1.0 (distance)
+|rank of the cross-covariance below 2, i.e. points collinear with the origin: `CoincidentPointsException`
+
+|`LineCorrespondenceRotation2DEstimator`
+|1 line
+|1e-6 (algebraic)
+|all lines through the origin (all offsets zero): `CoincidentLinesException`
+
+|`PlaneCorrespondenceRotation3DEstimator`
+|2 planes
+|1e-6 (algebraic)
+|all normals parallel: `CoincidentPlanesException`
+|===
+
+*2D points.* stem:[\theta=\operatorname{atan2}\bigl(\sum_i\mathbf{p}_i\times\mathbf{q}_i,\ \sum_i\mathbf{p}_i\cdot\mathbf{q}_i\bigr)]
+on inhomogeneous coordinates, the closed-form least-squares optimum.
+
+*3D points.* Uncentered Kabsch: stem:[\mathbf{M}=\sum_i\mathbf{p}_i\mathbf{q}_i^{\mathsf T}=\mathbf{U}\boldsymbol{\Sigma}\mathbf{V}^{\mathsf T}] and
+stem:[\mathbf{R}=\mathbf{V}\,\mathrm{diag}(1,1,\det(\mathbf{V}\mathbf{U}^{\mathsf T}))\,\mathbf{U}^{\mathsf T}]. Two points not collinear with the
+origin give rank 2, which is enough because the determinant constraint fixes the third direction. Since the closed form is already
+the least-squares optimum, the point refiners exist for API symmetry and for covariance propagation.
+
+*2D lines.* With unit normals stem:[\mathbf{n}'=\lambda\mathbf{R}\mathbf{n}] and stem:[d'=\lambda d] (a rotation about the origin keeps the
+offset up to sign). The angle modulo stem:[\pi] comes from doubled angles; the choice between stem:[\theta] and
+stem:[\theta+\pi] is made by minimizing stem:[\sum(\lambda d'-d)^2], which requires offsets different from zero.
+
+*3D planes.* The sign stem:[\lambda=\operatorname{sign}(d\,d')] is known for planes with non-negligible offset. With at least two oriented
+planes of non-parallel normals, Kabsch on them gives a rotation that orients the remaining planes, and Kabsch is repeated on all.
+Otherwise the four sign hypotheses are scored by normal residual plus stem:[\sum(\lambda d'-d)^2].
+
+*The stem:[\pi] ambiguity and planes through the origin.* If every plane passes through the origin, the offsets carry no
+sign information and several rotations are exact; two such planes admit two valid solutions, and the non-robust estimator returns
+one that maps the inputs onto the outputs. In 2D, lines through the origin cannot distinguish stem:[\theta] from
+stem:[\theta+\pi], hence the exception above when no line has an offset. The robust plane estimator adds every exact hypothesis
+as a preliminary solution so the scoring resolves the ambiguity from the other correspondences.
 
 [#affine]
 == Affine transformations from points, lines and planes

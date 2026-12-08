@@ -19,6 +19,7 @@ import com.irurueta.algebra.ArrayUtils;
 import com.irurueta.algebra.Matrix;
 import com.irurueta.algebra.WrongSizeException;
 import com.irurueta.geometry.estimators.EuclideanTransformation2DEstimator;
+import com.irurueta.geometry.estimators.LineCorrespondenceEuclideanTransformation2DEstimator;
 import com.irurueta.geometry.estimators.LockedException;
 import com.irurueta.geometry.estimators.NotReadyException;
 
@@ -147,6 +148,33 @@ public class EuclideanTransformation2D extends Transformation2D implements Seria
             final Point2D outputPoint2, final Point2D outputPoint3) throws CoincidentPointsException {
         internalSetTransformationFromPoints(inputPoint1, inputPoint2, inputPoint3, outputPoint1, outputPoint2,
                 outputPoint3);
+    }
+
+    /**
+     * Creates transformation by estimating its internal values by using 3
+     * corresponding original and transformed lines.
+     * A minimum of 3 line correspondences is required: each line only constrains the component of the translation
+     * along its normal, and the rotation is fixed (modulo the sign of each line) by the line directions, so 2 lines
+     * (which meet in a single point) leave the transformation under-determined in the general case.
+     * Degenerate configurations, such as parallel or coincident lines, lines concurrent at a single point or lines
+     * located at infinity, make the estimation fail.
+     * The sign of each output line is irrelevant (lines are homogeneous). Provided lines are not modified.
+     *
+     * @param inputLine1  1st input line.
+     * @param inputLine2  2nd input line.
+     * @param inputLine3  3rd input line.
+     * @param outputLine1 1st transformed line corresponding to 1st input line.
+     * @param outputLine2 2nd transformed line corresponding to 2nd input line.
+     * @param outputLine3 3rd transformed line corresponding to 3rd input line.
+     * @throws CoincidentLinesException raised if transformation cannot be estimated for some reason (line
+     *                                  configuration degeneracy, duplicate lines or numerical instabilities).
+     */
+    public EuclideanTransformation2D(
+            final Line2D inputLine1, final Line2D inputLine2, final Line2D inputLine3, final Line2D outputLine1,
+            final Line2D outputLine2, final Line2D outputLine3) throws CoincidentLinesException {
+        this();
+        internalSetTransformationFromLines(inputLine1, inputLine2, inputLine3, outputLine1, outputLine2,
+                outputLine3);
     }
 
     /**
@@ -557,6 +585,32 @@ public class EuclideanTransformation2D extends Transformation2D implements Seria
     }
 
     /**
+     * Estimates this transformation internal parameters by using 3
+     * corresponding original and transformed lines.
+     * A minimum of 3 line correspondences is required: each line only constrains the component of the translation
+     * along its normal, and the rotation is fixed (modulo the sign of each line) by the line directions, so 2 lines
+     * (which meet in a single point) leave the transformation under-determined in the general case.
+     * Degenerate configurations, such as parallel or coincident lines, lines concurrent at a single point or lines
+     * located at infinity, make the estimation fail.
+     * The sign of each output line is irrelevant (lines are homogeneous). Provided lines are not modified.
+     *
+     * @param inputLine1  1st input line.
+     * @param inputLine2  2nd input line.
+     * @param inputLine3  3rd input line.
+     * @param outputLine1 1st transformed line corresponding to 1st input line.
+     * @param outputLine2 2nd transformed line corresponding to 2nd input line.
+     * @param outputLine3 3rd transformed line corresponding to 3rd input line.
+     * @throws CoincidentLinesException raised if transformation cannot be estimated for some reason (line
+     *                                  configuration degeneracy, duplicate lines or numerical instabilities).
+     */
+    public void setTransformationFromLines(
+            final Line2D inputLine1, final Line2D inputLine2, final Line2D inputLine3, final Line2D outputLine1,
+            final Line2D outputLine2, final Line2D outputLine3) throws CoincidentLinesException {
+        internalSetTransformationFromLines(inputLine1, inputLine2, inputLine3, outputLine1, outputLine2,
+                outputLine3);
+    }
+
+    /**
      * Computes the inverse of this transformation and stores the result in
      * provided instance.
      *
@@ -645,6 +699,47 @@ public class EuclideanTransformation2D extends Transformation2D implements Seria
         outputPoints.add(outputPoint3);
 
         final var estimator = new EuclideanTransformation2DEstimator(inputPoints, outputPoints);
+
+        try {
+            estimator.estimate(this);
+        } catch (final LockedException | NotReadyException ignore) {
+            // never thrown
+        }
+    }
+
+    /**
+     * Estimates this transformation internal parameters by using 3
+     * corresponding original and transformed lines.
+     * A minimum of 3 line correspondences is required: each line only constrains the component of the translation
+     * along its normal, and the rotation is fixed (modulo the sign of each line) by the line directions, so 2 lines
+     * (which meet in a single point) leave the transformation under-determined in the general case.
+     * Degenerate configurations, such as parallel or coincident lines, lines concurrent at a single point or lines
+     * located at infinity, make the estimation fail.
+     * The sign of each output line is irrelevant (lines are homogeneous). Provided lines are not modified.
+     *
+     * @param inputLine1  1st input line.
+     * @param inputLine2  2nd input line.
+     * @param inputLine3  3rd input line.
+     * @param outputLine1 1st transformed line corresponding to 1st input line.
+     * @param outputLine2 2nd transformed line corresponding to 2nd input line.
+     * @param outputLine3 3rd transformed line corresponding to 3rd input line.
+     * @throws CoincidentLinesException raised if transformation cannot be estimated for some reason (line
+     *                                  configuration degeneracy, duplicate lines or numerical instabilities).
+     */
+    private void internalSetTransformationFromLines(
+            final Line2D inputLine1, final Line2D inputLine2, final Line2D inputLine3, final Line2D outputLine1,
+            final Line2D outputLine2, final Line2D outputLine3) throws CoincidentLinesException {
+        final var inputLines = new ArrayList<Line2D>();
+        inputLines.add(inputLine1);
+        inputLines.add(inputLine2);
+        inputLines.add(inputLine3);
+
+        final var outputLines = new ArrayList<Line2D>();
+        outputLines.add(outputLine1);
+        outputLines.add(outputLine2);
+        outputLines.add(outputLine3);
+
+        final var estimator = new LineCorrespondenceEuclideanTransformation2DEstimator(inputLines, outputLines);
 
         try {
             estimator.estimate(this);
