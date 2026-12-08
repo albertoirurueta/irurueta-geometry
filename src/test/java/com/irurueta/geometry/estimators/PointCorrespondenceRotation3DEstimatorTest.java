@@ -352,6 +352,31 @@ class PointCorrespondenceRotation3DEstimatorTest implements PointCorrespondenceR
         assertFalse(estimator.isLocked());
     }
 
+    @Test
+    void estimate_whenListenerThrows_propagatesListenerException() throws Exception {
+        final var random = new Random(SEED);
+        final var rotation = randomRotation(random);
+        final var input = randomPoints(random, 5);
+        final var output = rotate(rotation, input);
+        final var failure = new IllegalStateException();
+        final var estimator = new PointCorrespondenceRotation3DEstimator(input, output);
+        estimator.setListener(new PointCorrespondenceRotation3DEstimatorListener() {
+            @Override
+            public void onEstimateStart(final PointCorrespondenceRotation3DEstimator estimator) {
+                // no action needed
+            }
+
+            @Override
+            public void onEstimateEnd(final PointCorrespondenceRotation3DEstimator estimator) {
+                throw failure;
+            }
+        });
+
+        final var thrown = assertThrows(IllegalStateException.class, estimator::estimate);
+        assertSame(failure, thrown);
+        assertFalse(estimator.isLocked());
+    }
+
     private static Rotation3D randomRotation(final Random random) throws Exception {
         final var axis = new double[]{random.nextDouble() - 0.5, random.nextDouble() - 0.5,
                 random.nextDouble() - 0.5};

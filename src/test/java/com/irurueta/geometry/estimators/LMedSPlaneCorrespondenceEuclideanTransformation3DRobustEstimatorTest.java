@@ -103,6 +103,16 @@ class LMedSPlaneCorrespondenceEuclideanTransformation3DRobustEstimatorTest
     private static final double MIN_OUTLIER_RESIDUAL = 1e-2;
 
     /**
+     * Number of faces of a box.
+     */
+    private static final int BOX_FACES = 6;
+
+    /**
+     * Confidence used for the box test, high enough to draw a non-degenerate sample with practical certainty.
+     */
+    private static final double BOX_CONFIDENCE = 0.999999;
+
+    /**
      * Absolute error to compare estimated transformation parameters with the
      * ground truth. Inliers are exact, hence errors only come from rounding
      * amplified by the conditioning of random 3-plane samples, which is well
@@ -549,15 +559,24 @@ class LMedSPlaneCorrespondenceEuclideanTransformation3DRobustEstimatorTest
     }
 
     /**
-     * Checks that estimation of three faces of a box meeting at a corner (a symmetric configuration, since three
-     * mutually orthogonal planes admit several valid rotations) returns a solution consistent with every face.
+     * Checks that estimation of the 6 faces of a box (a symmetric configuration, since any sample of three mutually
+     * orthogonal faces admits 4 transformations consistent with it, and each wrong one also fits the opposite face
+     * of its unflipped axis) returns the transformation consistent with every face, discarding outliers.
+     * The data set is chosen so that the test is deterministic in practice although samples are random:
+     * <ul>
+     *     <li>2 outliers keep wrong hypotheses (fitting 4 of 8 planes) below half the data, so that median based
+     *     methods can tell them apart from the true one (fitting 6 of 8 planes).</li>
+     *     <li>Only samples with one face of each axis are non-degenerate (8 of 56). Since adaptive iteration counts
+     *     assume that every all-inlier sample yields the true model, a high confidence is used to draw enough
+     *     samples.</li>
+     * </ul>
      *
      * @throws LockedException          never happens.
      * @throws NotReadyException        never happens.
      * @throws RobustEstimatorException if estimation fails.
      */
     @Test
-    void estimate_whenPlanesAreBoxCorner_returnsTransformationConsistentWithAllFaces() throws LockedException,
+    void estimate_whenPlanesAreBoxFaces_returnsTransformationConsistentWithAllFaces() throws LockedException,
             NotReadyException, RobustEstimatorException {
         final var transformation = new EuclideanTransformation3D(
                 new Quaternion(new double[]{0.0, 0.0, 1.0}, Math.PI / 2.0), new double[]{1.0, -2.0, 0.5});
@@ -569,9 +588,16 @@ class LMedSPlaneCorrespondenceEuclideanTransformation3DRobustEstimatorTest
             outputPlanes.add(outputPlane);
         }
 
+        // outliers: correspondences not related by the transformation
+        inputPlanes.add(new Plane(1.0, 2.0, 3.0, 4.0));
+        outputPlanes.add(new Plane(0.3, -1.0, 2.0, 5.0));
+        inputPlanes.add(new Plane(-2.0, 1.0, 0.5, -1.0));
+        outputPlanes.add(new Plane(1.0, 1.0, -1.0, 2.0));
+
         final var estimator = new LMedSPlaneCorrespondenceEuclideanTransformation3DRobustEstimator(this,
                 inputPlanes, outputPlanes);
         estimator.setStopThreshold(THRESHOLD);
+        estimator.setConfidence(BOX_CONFIDENCE);
         estimator.setResultRefined(false);
 
         final var result = estimator.estimate();
@@ -579,21 +605,29 @@ class LMedSPlaneCorrespondenceEuclideanTransformation3DRobustEstimatorTest
         for (var i = 0; i < inputPlanes.size(); i++) {
             final var transformed = new Plane();
             result.transform(new Plane(inputPlanes.get(i).asArray()), transformed);
-            assertTrue(residual(outputPlanes.get(i), transformed) < THRESHOLD);
+            final var residual = residual(outputPlanes.get(i), transformed);
+            if (i < BOX_FACES) {
+                assertTrue(residual < THRESHOLD);
+            } else {
+                assertTrue(residual > MIN_OUTLIER_RESIDUAL);
+            }
         }
     }
 
     /**
-     * Creates the 3 faces of a unit box meeting at one of its corners (three mutually orthogonal planes, whose
-     * symmetric configuration admits several valid rotations).
+     * Creates the 6 faces of a unit box with one corner at the origin. Its symmetric configuration makes every
+     * sample of three mutually orthogonal faces admit several valid transformations.
      *
-     * @return planes of the box faces meeting at a corner.
+     * @return modifiable list of planes of the box faces.
      */
     private static List<Plane> createBoxPlanes() {
         final var result = new ArrayList<Plane>();
         result.add(new Plane(1.0, 0.0, 0.0, 0.0));
+        result.add(new Plane(1.0, 0.0, 0.0, -1.0));
         result.add(new Plane(0.0, 1.0, 0.0, 0.0));
+        result.add(new Plane(0.0, 1.0, 0.0, -1.0));
         result.add(new Plane(0.0, 0.0, 1.0, 0.0));
+        result.add(new Plane(0.0, 0.0, 1.0, -1.0));
         return result;
     }
 

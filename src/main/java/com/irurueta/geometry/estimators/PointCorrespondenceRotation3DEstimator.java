@@ -303,7 +303,7 @@ public class PointCorrespondenceRotation3DEstimator {
             if (listener != null) {
                 listener.onEstimateEnd(this);
             }
-        } catch (final AlgebraException | InvalidRotationMatrixException | RuntimeException e) {
+        } catch (final AlgebraException | InvalidRotationMatrixException e) {
             throw new CoincidentPointsException(e);
         } finally {
             locked = false;

@@ -44,10 +44,14 @@ public class LineCorrespondenceRotation2DEstimator {
     public static final int MINIMUM_SIZE = 1;
 
     /**
-     * Relative tolerance below which offsets are considered to be zero.
-     * Offsets are compared against the largest offset magnitude and 1.0 (the magnitude of normalized normals).
+     * Relative tolerance used to decide whether the two candidate angles (θ and θ + π) can be told apart.
+     * Both candidates explain line directions equally well, and only offsets distinguish them. When the
+     * difference of their offset costs is below this fraction of the sum of both costs (which includes the case
+     * where all offsets are zero), the configuration is degenerate. Comparing costs against each other, instead
+     * of comparing offsets against an absolute threshold, makes the decision independent of the units of the
+     * data.
      */
-    private static final double OFFSET_TOLERANCE = 1e-10;
+    private static final double RELATIVE_COST_TOLERANCE = 1e-10;
 
     /**
      * 2D input lines.
@@ -265,22 +269,24 @@ public class LineCorrespondenceRotation2DEstimator {
         // normalized copies of line parameters (provided lines are never modified)
         final var inputParams = new double[n][];
         final var outputParams = new double[n][];
-        var maxOffset = 0.0;
         for (var i = 0; i < n; i++) {
             inputParams[i] = LineEstimationHelper.normalizedParameters(inputLines.get(i));
             outputParams[i] = LineEstimationHelper.normalizedParameters(outputLines.get(i));
-            maxOffset = Math.max(maxOffset, Math.max(Math.abs(inputParams[i][2]), Math.abs(outputParams[i][2])));
-        }
-        if (maxOffset <= OFFSET_TOLERANCE) {
-            // all lines pass through the origin
-            throw new CoincidentLinesException();
         }
 
         final var theta = LineEstimationHelper.averageRotationAngle(inputParams, outputParams);
         final var alternative = theta > 0.0 ? theta - Math.PI : theta + Math.PI;
 
-        result.setTheta(cost(theta, inputParams, outputParams) <= cost(alternative, inputParams, outputParams)
-                ? theta : alternative);
+        final var thetaCost = cost(theta, inputParams, outputParams);
+        final var alternativeCost = cost(alternative, inputParams, outputParams);
+        final var difference = Math.abs(alternativeCost - thetaCost);
+        // NaN costs (e.g. lines containing NaN values) are also reported as degenerate
+        if (Double.isNaN(difference) || difference <= RELATIVE_COST_TOLERANCE * (thetaCost + alternativeCost)) {
+            // all lines pass through the origin, so θ and θ + π cannot be told apart
+            throw new CoincidentLinesException();
+        }
+
+        result.setTheta(thetaCost <= alternativeCost ? theta : alternative);
     }
 
     /**

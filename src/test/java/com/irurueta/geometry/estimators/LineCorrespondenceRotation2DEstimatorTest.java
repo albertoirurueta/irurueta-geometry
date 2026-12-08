@@ -290,6 +290,18 @@ class LineCorrespondenceRotation2DEstimatorTest implements LineCorrespondenceRot
     }
 
     @Test
+    void estimate_whenOffsetsAreVerySmallInDataUnits_returnsExpectedRotation() throws Exception {
+        // same configuration expressed in very large units, so that offsets are tiny but still meaningful
+        final var rotation = new Rotation2D(2.5);
+        final var inputs = List.of(new Line2D(3.0, 4.0, 1e-12), new Line2D(-1.0, 2.0, -3e-12));
+        final var outputs = List.of(rotation.rotate(inputs.get(0)), rotation.rotate(inputs.get(1)));
+
+        final var result = new LineCorrespondenceRotation2DEstimator(inputs, outputs).estimate();
+
+        assertAngleEquals(2.5, result.getTheta(), EXACT_ERROR);
+    }
+
+    @Test
     void estimate_whenLinesThroughOrigin_throwsCoincidentLinesException() {
         final var inputs = List.of(new Line2D(1.0, 0.0, 0.0), new Line2D(1.0, 1.0, 0.0));
         final var outputs = List.of(new Line2D(0.0, 1.0, 0.0), new Line2D(-1.0, 1.0, 0.0));

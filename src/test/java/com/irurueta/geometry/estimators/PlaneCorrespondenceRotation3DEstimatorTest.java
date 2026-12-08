@@ -76,6 +76,11 @@ class PlaneCorrespondenceRotation3DEstimatorTest implements PlaneCorrespondenceR
     private static final double MAX_NORMAL_COMPONENT = 1.0;
 
     /**
+     * Offset of a plane that almost passes through the origin, comparable to measurement noise.
+     */
+    private static final double NOISE_LEVEL_OFFSET = 1e-4;
+
+    /**
      * Minimum norm of generated normals before normalization.
      */
     private static final double MIN_NORMAL_NORM = 0.1;
@@ -515,6 +520,59 @@ class PlaneCorrespondenceRotation3DEstimatorTest implements PlaneCorrespondenceR
 
         assertThrows(CoincidentPlanesException.class, estimator::estimate);
         assertFalse(estimator.isLocked());
+    }
+
+    /**
+     * Checks that a plane whose offset is at noise level, with an output offset of the wrong sign, does not flip
+     * its normal in the final solution.
+     *
+     * @throws Exception if estimation unexpectedly fails.
+     */
+    @Test
+    void estimate_whenOffsetSignFlippedByNoise_returnsExpectedRotation() throws Exception {
+        final var randomizer = new UniformRandomizer(new Random(SEED));
+        for (var t = 0; t < TIMES; t++) {
+            final var rotation = createRotation(randomizer);
+            final var inputPlanes = new ArrayList<>(createPlanes(randomizer, 2, true));
+            final var outputPlanes = new ArrayList<>(rotatePlanes(rotation, inputPlanes, randomizer, false));
+
+            // plane almost through the origin, whose tiny output offset has the opposite sign
+            final var throughOrigin = createPlanes(randomizer, 1, false).get(0);
+            final var input = new Plane(throughOrigin.getA(), throughOrigin.getB(), throughOrigin.getC(),
+                    NOISE_LEVEL_OFFSET);
+            final var rotated = rotatePlanes(rotation, List.of(throughOrigin), randomizer, false).get(0);
+            final var output = new Plane(rotated.getA(), rotated.getB(), rotated.getC(), -NOISE_LEVEL_OFFSET);
+            inputPlanes.add(input);
+            outputPlanes.add(output);
+
+            final var result = new PlaneCorrespondenceRotation3DEstimator(inputPlanes, outputPlanes).estimate();
+
+            assertRotationEquals(rotation, result, ABSOLUTE_ERROR);
+            assertEquals(1.0, com.irurueta.algebra.Utils.det(result.getInternalMatrix()), ABSOLUTE_ERROR);
+        }
+    }
+
+    /**
+     * Checks that planes containing NaN values are reported as degenerate instead of failing with an unchecked
+     * exception.
+     */
+    @Test
+    void estimate_whenPlaneContainsNaN_throwsCoincidentPlanesException() {
+        final var inputPlanes = List.of(new Plane(1.0, 0.0, 0.0, 1.0), new Plane(0.0, 1.0, 0.0, 2.0),
+                new Plane(0.0, 0.0, 1.0, Double.NaN));
+        final var outputPlanes = List.of(new Plane(0.0, 1.0, 0.0, 1.0), new Plane(1.0, 0.0, 0.0, 2.0),
+                new Plane(0.0, 0.0, 1.0, 3.0));
+        final var estimator = new PlaneCorrespondenceRotation3DEstimator(inputPlanes, outputPlanes);
+
+        assertThrows(CoincidentPlanesException.class, estimator::estimate);
+        assertFalse(estimator.isLocked());
+
+        final var nanNormals = List.of(new Plane(Double.NaN, 0.0, 0.0, 1.0), new Plane(0.0, 1.0, 0.0, 2.0));
+        final var outputs = List.of(new Plane(0.0, 1.0, 0.0, 1.0), new Plane(1.0, 0.0, 0.0, 2.0));
+        final var estimator2 = new PlaneCorrespondenceRotation3DEstimator(nanNormals, outputs);
+
+        assertThrows(CoincidentPlanesException.class, estimator2::estimate);
+        assertFalse(estimator2.isLocked());
     }
 
     /**

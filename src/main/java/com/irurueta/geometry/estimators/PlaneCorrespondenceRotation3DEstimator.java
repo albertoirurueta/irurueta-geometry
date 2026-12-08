@@ -76,6 +76,11 @@ public class PlaneCorrespondenceRotation3DEstimator {
     private static final double RELATIVE_NEGLIGIBLE_OFFSET = 1e-9;
 
     /**
+     * Maximum number of times plane signs are re-derived from normal alignment once an initial rotation is known.
+     */
+    private static final int MAX_SIGN_ITERATIONS = 5;
+
+    /**
      * 3D input planes.
      */
     private List<Plane> inputPlanes;
@@ -349,15 +354,38 @@ public class PlaneCorrespondenceRotation3DEstimator {
                 }
             }
             if (second >= 0) {
-                return orientedEstimate(inNormals, outNormals, signs);
+                // Offsets close to noise level can yield a wrong sign. The oriented solution re-derives every sign
+                // from the alignment of normals, and is kept only when it explains the data at least as well as
+                // the best hypothesis obtained without using offset signs at all.
+                final var oriented = orientedEstimate(inNormals, outNormals, signs);
+                final var orientedResidual = residual(oriented, inNormals, outNormals, inDistances, outDistances);
+                final var fallback = fallbackEstimate(inNormals, outNormals, inDistances, outDistances, reference);
+                if (fallback == null) {
+                    if (!Double.isFinite(orientedResidual)) {
+                        // planes containing NaN or infinite values
+                        throw new CoincidentPlanesException();
+                    }
+                    return oriented;
+                }
+                return orientedResidual <= residual(fallback, inNormals, outNormals, inDistances, outDistances)
+                        ? oriented : fallback;
             }
         }
 
-        return fallbackEstimate(inNormals, outNormals, inDistances, outDistances, reference);
+        final var result = fallbackEstimate(inNormals, outNormals, inDistances, outDistances, reference);
+        if (result == null) {
+            // no hypothesis had a finite residual (e.g. planes containing NaN or infinite values)
+            throw new CoincidentPlanesException();
+        }
+        return result;
     }
 
     /**
      * Estimates the rotation when the sign of at least two output planes with non-parallel normals is known.
+     * Signs deduced from offsets only provide an initial rotation. Afterwards, the sign of every plane is
+     * re-derived from the alignment between its output normal and its rotated input normal, and the rotation is
+     * recomputed until signs no longer change, so that a sign wrongly deduced from an offset close to noise level
+     * does not flip a normal in the final solution.
      *
      * @param inNormals  matrix of input unit normals, one per row.
      * @param outNormals matrix of output unit normals, one per row.
@@ -374,19 +402,29 @@ public class PlaneCorrespondenceRotation3DEstimator {
                 PlaneEstimationHelper.addOuterProduct(inNormals, outNormals, k, signs[k], initialM);
             }
         }
-        final var initialRotation = PlaneEstimationHelper.computeRotation(initialM);
+        var rotation = PlaneEstimationHelper.computeRotation(initialM);
 
+        final var currentSigns = signs.clone();
         final var rotated = new double[NORMAL_LENGTH];
         final var m = new Matrix(NORMAL_LENGTH, NORMAL_LENGTH);
-        for (var k = 0; k < n; k++) {
-            var sign = signs[k];
-            if (sign == 0.0) {
-                PlaneEstimationHelper.rotate(initialRotation, inNormals, k, rotated);
-                sign = PlaneEstimationHelper.dotProduct(outNormals, k, rotated) >= 0.0 ? 1.0 : -1.0;
+        for (var iteration = 0; iteration < MAX_SIGN_ITERATIONS; iteration++) {
+            var changed = false;
+            m.initialize(0.0);
+            for (var k = 0; k < n; k++) {
+                PlaneEstimationHelper.rotate(rotation, inNormals, k, rotated);
+                final var sign = PlaneEstimationHelper.dotProduct(outNormals, k, rotated) >= 0.0 ? 1.0 : -1.0;
+                if (sign != currentSigns[k]) {
+                    currentSigns[k] = sign;
+                    changed = true;
+                }
+                PlaneEstimationHelper.addOuterProduct(inNormals, outNormals, k, sign, m);
             }
-            PlaneEstimationHelper.addOuterProduct(inNormals, outNormals, k, sign, m);
+            rotation = PlaneEstimationHelper.computeRotation(m);
+            if (!changed) {
+                break;
+            }
         }
-        return PlaneEstimationHelper.computeRotation(m);
+        return rotation;
     }
 
     /**
@@ -398,7 +436,7 @@ public class PlaneCorrespondenceRotation3DEstimator {
      * @param inDistances  input offsets.
      * @param outDistances output offsets.
      * @param reference    row of the input normal least parallel to the one at row 0.
-     * @return estimated rotation matrix.
+     * @return estimated rotation matrix, or null if no hypothesis has a finite residual.
      * @throws AlgebraException if SVD fails.
      */
     private static Matrix fallbackEstimate(
@@ -417,17 +455,7 @@ public class PlaneCorrespondenceRotation3DEstimator {
                 final var rotation = PlaneEstimationHelper.orientationHypothesis(inNormals, outNormals, reference,
                         sign0, signRef, signs, rotated, pairM, m);
 
-                var residual = 0.0;
-                for (var k = 0; k < n; k++) {
-                    PlaneEstimationHelper.rotate(rotation, inNormals, k, rotated);
-                    for (var i = 0; i < NORMAL_LENGTH; i++) {
-                        final var diff = signs[k] * outNormals.getElementAt(k, i) - rotated[i];
-                        residual += diff * diff;
-                    }
-                    final var distanceDiff = signs[k] * outDistances[k] - inDistances[k];
-                    residual += distanceDiff * distanceDiff;
-                }
-
+                final var residual = residual(rotation, inNormals, outNormals, inDistances, outDistances);
                 if (residual < bestResidual) {
                     bestResidual = residual;
                     bestRotation = rotation;
@@ -435,6 +463,36 @@ public class PlaneCorrespondenceRotation3DEstimator {
             }
         }
         return bestRotation;
+    }
+
+    /**
+     * Computes the residual of a rotation with respect to the planes. The sign of each output plane is the one
+     * that best aligns its normal with the rotated input normal, and both normal and offset differences are
+     * accumulated.
+     *
+     * @param rotation     rotation matrix to evaluate.
+     * @param inNormals    matrix of input unit normals, one per row.
+     * @param outNormals   matrix of output unit normals, one per row.
+     * @param inDistances  input offsets.
+     * @param outDistances output offsets.
+     * @return sum of squared differences.
+     */
+    private static double residual(
+            final Matrix rotation, final Matrix inNormals, final Matrix outNormals, final double[] inDistances,
+            final double[] outDistances) {
+        final var rotated = new double[NORMAL_LENGTH];
+        var residual = 0.0;
+        for (var k = 0; k < inDistances.length; k++) {
+            PlaneEstimationHelper.rotate(rotation, inNormals, k, rotated);
+            final var sign = PlaneEstimationHelper.dotProduct(outNormals, k, rotated) >= 0.0 ? 1.0 : -1.0;
+            for (var i = 0; i < NORMAL_LENGTH; i++) {
+                final var diff = sign * outNormals.getElementAt(k, i) - rotated[i];
+                residual += diff * diff;
+            }
+            final var distanceDiff = sign * outDistances[k] - inDistances[k];
+            residual += distanceDiff * distanceDiff;
+        }
+        return residual;
     }
 
     /**
