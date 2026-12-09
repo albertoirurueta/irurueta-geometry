@@ -598,7 +598,7 @@ public class EuclideanTransformation3D extends Transformation3D implements Seria
      */
     public void toMetric(final MetricTransformation3D result) {
         result.setRotation(copyRotation());
-        result.setTranslation(translation[0], translation[1], translation[2]);
+        result.setTranslation(translation.clone());
         result.setScale(MetricTransformation3D.DEFAULT_SCALE);
     }
 
@@ -664,17 +664,23 @@ public class EuclideanTransformation3D extends Transformation3D implements Seria
             throw new InvalidTransformationMatrixException();
         }
 
+        // new instances are created (keeping the rotation type of this instance) instead of updating the current
+        // ones in place, because they may be shared with other transformations or with the caller
+        final Rotation3D newRotation;
         try {
             final var r = TransformationMatrixHelper.closestRotation(a, 1.0);
-            rotation.fromInhomogeneousMatrix(r, Rotation3D.DEFAULT_VALID_THRESHOLD);
+            newRotation = Rotation3D.create(rotation.getType());
+            newRotation.fromInhomogeneousMatrix(r, Rotation3D.DEFAULT_VALID_THRESHOLD);
         } catch (final AlgebraException | InvalidRotationMatrixException e) {
             throw new InvalidTransformationMatrixException(e);
         }
 
         final var w = m.getElementAt(HOM_COORDS - 1, HOM_COORDS - 1);
-        translation[0] = m.getElementAt(0, HOM_COORDS - 1) / w;
-        translation[1] = m.getElementAt(1, HOM_COORDS - 1) / w;
-        translation[2] = m.getElementAt(2, HOM_COORDS - 1) / w;
+        rotation = newRotation;
+        translation = new double[]{
+                m.getElementAt(0, HOM_COORDS - 1) / w,
+                m.getElementAt(1, HOM_COORDS - 1) / w,
+                m.getElementAt(2, HOM_COORDS - 1) / w};
     }
 
     /**

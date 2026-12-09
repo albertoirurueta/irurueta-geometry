@@ -394,8 +394,9 @@ public class MetricTransformation2D extends EuclideanTransformation2D implements
     }
 
     /**
-     * Indicates whether this transformation is Euclidean, which happens when |scale - 1| is not greater than
-     * provided threshold.
+     * Indicates whether this transformation is Euclidean, which happens when ||scale| - 1| is not greater than
+     * provided threshold. In 2D a scale of -1 is equivalent to a rotation of 180 degrees, hence it is also
+     * Euclidean.
      *
      * @param threshold threshold used to compare the scale with one.
      * @return true if scale is one, false otherwise.
@@ -405,7 +406,7 @@ public class MetricTransformation2D extends EuclideanTransformation2D implements
         if (threshold < 0.0) {
             throw new IllegalArgumentException();
         }
-        return Math.abs(scale - 1.0) <= threshold;
+        return Math.abs(Math.abs(scale) - 1.0) <= threshold;
     }
 
     /**
@@ -424,7 +425,7 @@ public class MetricTransformation2D extends EuclideanTransformation2D implements
      *
      * @param threshold threshold used to compare the scale with one.
      * @return new Euclidean transformation.
-     * @throws InvalidTransformationMatrixException if |scale - 1| is greater than threshold.
+     * @throws InvalidTransformationMatrixException if ||scale| - 1| is greater than threshold.
      * @throws IllegalArgumentException             if threshold is negative.
      * @see <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations">Converting between transformations</a>
      */
@@ -452,7 +453,7 @@ public class MetricTransformation2D extends EuclideanTransformation2D implements
      *
      * @param result    instance where the Euclidean transformation will be stored.
      * @param threshold threshold used to compare the scale with one.
-     * @throws InvalidTransformationMatrixException if |scale - 1| is greater than threshold.
+     * @throws InvalidTransformationMatrixException if ||scale| - 1| is greater than threshold.
      * @throws IllegalArgumentException             if threshold is negative.
      * @see <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations">Converting between transformations</a>
      */
@@ -461,8 +462,13 @@ public class MetricTransformation2D extends EuclideanTransformation2D implements
         if (!isEuclidean(threshold)) {
             throw new InvalidTransformationMatrixException();
         }
-        result.setRotation(new Rotation2D(getRotation()));
+        // a negative scale (-1) is equivalent to an additional rotation of 180 degrees
+        result.setRotation(scale < 0.0 ? new Rotation2D(getRotation().getTheta() + Math.PI)
+                : new Rotation2D(getRotation()));
         result.setTranslation(getTranslation().clone());
+        if (result instanceof MetricTransformation2D metricResult) {
+            metricResult.setScale(DEFAULT_SCALE);
+        }
     }
 
     /**

@@ -2567,6 +2567,38 @@ class EuclideanTransformation3DTest {
         assertThrows(IllegalArgumentException.class, () -> EuclideanTransformation3D.isValidMatrix(m, -1.0));
     }
 
+    @Test
+    void fromMatrix_whenRotationAndTranslationAreShared_doesNotModifySharedInstances()
+            throws InvalidTransformationMatrixException {
+        final var rotation = Rotation3D.create(0.0, 0.0, 1.0, 0.3);
+        final var rotationMatrix = rotation.asInhomogeneousMatrix();
+        final var translation = new double[]{1.0, 2.0, 3.0};
+        final var transformation = new EuclideanTransformation3D(rotation, translation);
+        final var other = new EuclideanTransformation3D(Rotation3D.create(1.0, 0.0, 0.0, 0.5),
+                new double[]{-1.0, 0.0, 4.0});
+
+        transformation.fromMatrix(other.asMatrix());
+
+        assertTrue(rotationMatrix.equals(rotation.asInhomogeneousMatrix(), ABSOLUTE_ERROR));
+        assertArrayEquals(new double[]{1.0, 2.0, 3.0}, translation, 0.0);
+        assertEquals(rotation.getType(), transformation.getRotation().getType());
+        assertTrue(other.asMatrix().equals(transformation.asMatrix(), ABSOLUTE_ERROR));
+    }
+
+    @Test
+    void toMetric_whenResultSharesTranslation_doesNotModifySharedArray() {
+        final var sharedTranslation = new double[]{1.0, 2.0, 3.0};
+        final var result = new MetricTransformation3D(Rotation3D.create(), sharedTranslation, 2.0);
+        final var transformation = new EuclideanTransformation3D(Rotation3D.create(0.0, 0.0, 1.0, 0.3),
+                new double[]{-1.0, 0.0, 4.0});
+
+        transformation.toMetric(result);
+
+        assertArrayEquals(new double[]{1.0, 2.0, 3.0}, sharedTranslation, 0.0);
+        assertArrayEquals(transformation.getTranslation(), result.getTranslation(), 0.0);
+        assertNotSame(transformation.getTranslation(), result.getTranslation());
+    }
+
     private static EuclideanTransformation3D createConversionSample() {
         return new EuclideanTransformation3D(
                 Rotation3D.create(new double[]{0.0, 0.6, 0.8}, 0.9), new double[]{1.0, -2.0, 3.0});

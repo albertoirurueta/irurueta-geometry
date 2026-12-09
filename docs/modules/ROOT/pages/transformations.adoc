@@ -502,8 +502,10 @@ The conversion proceeds in the following steps, for an stem:[(n+1)\times(n+1)] m
   matrix is divided by its last element (negative values are allowed and simply flip the sign of the whole matrix). If
   stem:[|T_{n,n}| \le \varepsilon\,\lVert\mathbf{T}\rVert_F] the matrix has no finite affine representation and the
   conversion fails.
-. *Last-row test.* The row stem:[[T_{n,0}, \dots, T_{n,n-1}]] must vanish (again relative to
-  stem:[\lVert\mathbf{T}\rVert_F]); otherwise the matrix is a true projective transformation, which moves the plane
+. *Last-row test.* The row stem:[[T_{n,0}, \dots, T_{n,n-1}]] must vanish, relative to
+  stem:[|T_{n,n}| + \lVert\mathbf{A}\rVert_F] (the last element plus the norm of the linear block). The
+  translation is left out of this tolerance on purpose: with stem:[\lVert\mathbf{T}\rVert_F] a large translation would
+  let significant projective terms pass as zero. Otherwise the matrix is a true projective transformation, which moves the plane
   (or line) at infinity, and it is not affine (see <<_the_plane_at_infinity_fixes_the_affine_stratum>>).
 . *Similarity test.* The upper-left block stem:[\mathbf{A}] is a similarity, stem:[\mathbf{A} = s\,\mathbf{R}], exactly
   when stem:[\mathbf{A}\mathbf{A}^{\mathsf T} = s^2\mathbf{I}], and then
@@ -522,7 +524,11 @@ The conversion proceeds in the following steps, for an stem:[(n+1)\times(n+1)] m
   defined up to the signs of the diagonal of stem:[\mathbf{R}], which makes both the sign of the scale and the
   proper-rotation property ambiguous, whereas the SVD polar factor is unique for non-singular matrices.
 . *Translation.* The translation is the last column divided by stem:[T_{n,n}].
+. *Invertibility (affine).* `AffineTransformation2D`/`3D` require stem:[|\det\mathbf{A}| > \varepsilon\,\lVert\mathbf{A}\rVert_F^n],
+  a test relative to the size of stem:[\mathbf{A}], so small but invertible linear mappings are accepted.
 . *Euclidean check.* `toEuclidean()` additionally requires stem:[|s - 1| \le \varepsilon], that is, a unit scale.
+  For `MetricTransformation2D` the test is stem:[||s| - 1| \le \varepsilon], because a scale of stem:[-1] is a
+  stem:[180^\circ] rotation; the resulting Euclidean rotation then includes that extra stem:[180^\circ].
 
 Failures are reported with the checked `InvalidTransformationMatrixException`. Thresholds are *relative*:
 

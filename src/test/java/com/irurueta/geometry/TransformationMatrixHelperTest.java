@@ -149,6 +149,18 @@ class TransformationMatrixHelperTest {
         assertEquals(-5.0, result.getElementAt(1, 1), ABSOLUTE_ERROR);
     }
 
+    @Test
+    void hasAffineForm_whenTranslationIsLargeAndProjectiveTermIsSignificant_returnsFalse() throws AlgebraException {
+        final var t = matrix(new double[][]{{1, 0, 1e7}, {0, 1, 0}, {1e-3, 0, 1}});
+        assertFalse(TransformationMatrixHelper.hasAffineForm(t, 2, THRESHOLD));
+    }
+
+    @Test
+    void hasAffineForm_whenTranslationIsLargeAndAffine_returnsTrue() throws AlgebraException {
+        final var t = matrix(new double[][]{{1, 0, 1e7}, {0, 1, -1e7}, {0, 0, 1}});
+        assertTrue(TransformationMatrixHelper.hasAffineForm(t, 2, THRESHOLD));
+    }
+
     private static Matrix rotation3D() {
         return new MatrixRotation3D(0.3, -0.2, 0.5).getInternalMatrix();
     }

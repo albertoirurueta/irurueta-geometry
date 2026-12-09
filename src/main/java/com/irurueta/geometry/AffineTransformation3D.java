@@ -1232,6 +1232,9 @@ public class AffineTransformation3D extends Transformation3D implements Serializ
         try {
             result.setRotation(closestRotation(1.0));
             result.setTranslation(translation.clone());
+            if (result instanceof MetricTransformation3D metricResult) {
+                metricResult.setScale(MetricTransformation3D.DEFAULT_SCALE);
+            }
         } catch (final AlgebraException | InvalidRotationMatrixException | RuntimeException e) {
             throw new InvalidTransformationMatrixException(e);
         }
@@ -1967,7 +1970,8 @@ public class AffineTransformation3D extends Transformation3D implements Serializ
             final var normalized = TransformationMatrixHelper.normalizeByLastElement(m);
             final var block = normalized.getSubmatrix(0, 0, INHOM_COORDS - 1, INHOM_COORDS - 1);
             final var det = Math.abs(Utils.det(block));
-            final var limit = threshold * Math.pow(Math.max(Utils.normF(block), 1.0), INHOM_COORDS);
+            // relative to the size of the block, so that small (but invertible) linear mappings are accepted
+            final var limit = threshold * Math.pow(Utils.normF(block), INHOM_COORDS);
             return Double.isFinite(det) && det > limit ? normalized : null;
         } catch (final AlgebraException | RuntimeException ignore) {
             return null;

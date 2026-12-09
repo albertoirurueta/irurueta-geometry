@@ -1898,6 +1898,35 @@ class MetricTransformation2DTest {
         assertFalse(MetricTransformation2D.isValidMatrix(m));
     }
 
+    @Test
+    void isEuclidean_whenScaleIsMinusOne_returnsTrue() {
+        final var transformation = new MetricTransformation2D(new Rotation2D(0.7), new double[]{1.0, -2.0}, -1.0);
+
+        assertTrue(transformation.isEuclidean());
+        assertTrue(EuclideanTransformation2D.isValidMatrix(transformation.asMatrix()));
+    }
+
+    @Test
+    void toEuclidean_whenScaleIsMinusOne_returnsEquivalentTransformation()
+            throws InvalidTransformationMatrixException {
+        final var transformation = new MetricTransformation2D(new Rotation2D(0.7), new double[]{1.0, -2.0}, -1.0);
+
+        final var result = transformation.toEuclidean();
+
+        assertTrue(transformation.asMatrix().equals(result.asMatrix(), ABSOLUTE_ERROR));
+    }
+
+    @Test
+    void toEuclidean_whenResultIsMetric_setsUnitScale() throws InvalidTransformationMatrixException {
+        final var transformation = new MetricTransformation2D(new Rotation2D(0.7), new double[]{1.0, -2.0}, 1.0);
+        final var result = new MetricTransformation2D(3.0);
+
+        transformation.toEuclidean(result);
+
+        assertEquals(1.0, result.getScale(), 0.0);
+        assertTrue(transformation.asMatrix().equals(result.asMatrix(), ABSOLUTE_ERROR));
+    }
+
     private static MetricTransformation2D createRandomTransformation() {
         final var randomizer = new UniformRandomizer();
         final var theta = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES2, MAX_ANGLE_DEGREES2));

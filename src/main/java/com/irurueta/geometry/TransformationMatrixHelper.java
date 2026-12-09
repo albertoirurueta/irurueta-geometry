@@ -44,7 +44,11 @@ final class TransformationMatrixHelper {
     /**
      * Indicates whether provided homogeneous matrix has the form of an affine transformation, that is, its last
      * element is not zero and its last row is [0 ... 0 t(n,n)], where n is the size of the inhomogeneous block.
-     * Both conditions are checked using a threshold relative to the Frobenius norm of the matrix.
+     * The last element is compared against the Frobenius norm of the whole matrix, while the remaining elements of
+     * the last row are compared against |t(n,n)| plus the Frobenius norm of the linear (upper-left n x n) block.
+     * The translation is deliberately left out of the second tolerance: otherwise a large translation would let
+     * significant projective terms pass as zero. Both tolerances scale with the matrix, so the check is
+     * independent of the arbitrary scale of the homogeneous matrix.
      *
      * @param t       homogeneous transformation matrix (size (n + 1) x (n + 1)).
      * @param inhomSz size of the inhomogeneous block (n).
@@ -52,10 +56,12 @@ final class TransformationMatrixHelper {
      * @return true if the matrix has affine form, false otherwise.
      */
     static boolean hasAffineForm(final Matrix t, final int inhomSz, final double threshold) {
-        final var limit = threshold * Utils.normF(t);
-        if (Math.abs(t.getElementAt(inhomSz, inhomSz)) <= limit) {
+        final var last = Math.abs(t.getElementAt(inhomSz, inhomSz));
+        if (last <= threshold * Utils.normF(t)) {
             return false;
         }
+        final var linearNorm = Utils.normF(t.getSubmatrix(0, 0, inhomSz - 1, inhomSz - 1));
+        final var limit = threshold * (last + linearNorm);
         for (var j = 0; j < inhomSz; j++) {
             if (Math.abs(t.getElementAt(inhomSz, j)) > limit) {
                 return false;

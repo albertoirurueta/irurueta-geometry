@@ -2568,6 +2568,32 @@ class AffineTransformation2DTest {
         assertThrows(InvalidTransformationMatrixException.class, transformation::toMetric);
     }
 
+    @Test
+    void isValidMatrix_whenLinearMappingIsSmall_returnsTrue() throws AlgebraException,
+            InvalidTransformationMatrixException {
+        final var m = Matrix.identity(3, 3);
+        m.setElementAt(0, 0, 1e-5);
+        m.setElementAt(1, 1, 1e-5);
+        m.setElementAt(0, 2, 1.0);
+
+        assertTrue(AffineTransformation2D.isValidMatrix(m));
+
+        final var transformation = new AffineTransformation2D();
+        transformation.fromMatrix(m);
+        assertEquals(1e-5, transformation.getA().getElementAt(0, 0), 0.0);
+    }
+
+    @Test
+    void toEuclidean_whenResultIsMetric_setsUnitScale() throws InvalidTransformationMatrixException {
+        final var transformation = new AffineTransformation2D(new Rotation2D(0.7), new double[]{1.0, -2.0});
+        final var result = new MetricTransformation2D(3.0);
+
+        transformation.toEuclidean(result);
+
+        assertEquals(1.0, result.getScale(), 0.0);
+        assertTrue(transformation.asMatrix().equals(result.asMatrix(), ABSOLUTE_ERROR));
+    }
+
     private static AffineTransformation2D randomAffine2D() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var a = new Matrix(2, 2);

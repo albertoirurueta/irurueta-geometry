@@ -857,7 +857,14 @@ public class ProjectiveTransformation3D extends Transformation3D implements Seri
      */
     public void toEuclidean(final EuclideanTransformation3D result, final double threshold)
             throws InvalidTransformationMatrixException {
+        // checked explicitly because result may be a MetricTransformation3D, whose fromMatrix accepts any scale
+        if (!isEuclidean(threshold)) {
+            throw new InvalidTransformationMatrixException();
+        }
         result.fromMatrix(t, threshold);
+        if (result instanceof MetricTransformation3D metricResult) {
+            metricResult.setScale(MetricTransformation3D.DEFAULT_SCALE);
+        }
     }
 
     /**

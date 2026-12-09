@@ -369,7 +369,10 @@ public class MetricTransformation3D extends EuclideanTransformation3D implements
         try {
             final var newScale = TransformationMatrixHelper.similarityScale(a, 3, threshold);
             final var r = TransformationMatrixHelper.closestRotation(a, newScale);
-            getRotation().fromInhomogeneousMatrix(r, Rotation3D.DEFAULT_VALID_THRESHOLD);
+            // a new rotation is created (keeping the rotation type) because the current one may be shared
+            final var newRotation = Rotation3D.create(getRotation().getType());
+            newRotation.fromInhomogeneousMatrix(r, Rotation3D.DEFAULT_VALID_THRESHOLD);
+            setRotation(newRotation);
             final var w = m.getElementAt(3, 3);
             final var newTranslation = new double[]{
                 m.getElementAt(0, 3) / w, m.getElementAt(1, 3) / w, m.getElementAt(2, 3) / w};
@@ -484,6 +487,9 @@ public class MetricTransformation3D extends EuclideanTransformation3D implements
         }
         result.setRotation(getRotation().combineAndReturnNew(Rotation3D.create()));
         result.setTranslation(getTranslation().clone());
+        if (result instanceof MetricTransformation3D metricResult) {
+            metricResult.setScale(DEFAULT_SCALE);
+        }
     }
 
     /**
