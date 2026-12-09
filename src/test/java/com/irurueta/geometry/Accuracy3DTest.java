@@ -16,12 +16,15 @@
 package com.irurueta.geometry;
 
 import com.irurueta.algebra.*;
+import com.irurueta.statistics.ChiSqDist;
+import com.irurueta.statistics.MaxIterationsExceededException;
 import com.irurueta.statistics.NormalDist;
 import com.irurueta.statistics.UniformRandomizer;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.util.Arrays;
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -36,8 +39,12 @@ class Accuracy3DTest {
 
     private static final int TIMES = 50;
 
+    private static final long SEED = 987654321L;
+    private static final int SAMPLES = 100000;
+    private static final double STANDARD_ERRORS = 4.0;
+
     @Test
-    void constructor_whenAllOverloads_setsExpectedValues() throws AlgebraException, GeometryException {
+    void constructor_whenAllOverloads_setsExpectedValues() throws AlgebraException, GeometryException, MaxIterationsExceededException {
         for (var t = 0; t < TIMES; t++) {
             // empty constructor
             var accuracy = new Accuracy3D();
@@ -45,9 +52,8 @@ class Accuracy3DTest {
             // check default values
             assertNull(accuracy.getCovarianceMatrix());
             assertEquals(2.0, accuracy.getStandardDeviationFactor(), 0.0);
-            assertEquals(0.9544, accuracy.getConfidence(), 1e-2);
-            assertEquals(2.0 * NormalDist.cdf(2.0, 0.0, 1.0) - 1.0, accuracy.getConfidence(),
-                    0.0);
+            assertEquals(0.7385, accuracy.getConfidence(), 1e-3);
+            assertEquals(ChiSqDist.cdf(4.0, 3), accuracy.getConfidence(), 0.0);
             assertEquals(Double.POSITIVE_INFINITY, accuracy.getSmallestAccuracy(), 0.0);
             assertEquals(Double.POSITIVE_INFINITY, accuracy.getLargestAccuracy(), 0.0);
             assertEquals(Double.POSITIVE_INFINITY, accuracy.getAverageAccuracy(), 0.0);
@@ -83,9 +89,8 @@ class Accuracy3DTest {
             // check
             assertSame(accuracy.getCovarianceMatrix(), covarianceMatrix);
             assertEquals(2.0, accuracy.getStandardDeviationFactor(), 0.0);
-            assertEquals(0.9544, accuracy.getConfidence(), 1e-2);
-            assertEquals(2.0 * NormalDist.cdf(2.0, 0.0, 1.0) - 1.0, accuracy.getConfidence(),
-                    0.0);
+            assertEquals(0.7385, accuracy.getConfidence(), 1e-3);
+            assertEquals(ChiSqDist.cdf(4.0, 3), accuracy.getConfidence(), 0.0);
             assertEquals(accuracy.getStandardDeviationFactor() * semiAxesLengths[2],
                     accuracy.getSmallestAccuracy(), ABSOLUTE_ERROR);
             assertEquals(accuracy.getStandardDeviationFactor() * semiAxesLengths[0],
@@ -120,7 +125,7 @@ class Accuracy3DTest {
             // check default values
             assertNull(accuracy.getCovarianceMatrix());
             assertTrue(accuracy.getStandardDeviationFactor() > 0.0);
-            assertEquals(NormalDist.invcdf((conf + 1.0) / 2.0, 0.0, 1.0),
+            assertEquals(Math.sqrt(ChiSqDist.invcdf(conf, 3)),
                     accuracy.getStandardDeviationFactor(), 0.0);
             assertEquals(accuracy.getConfidence(), conf, 0.0);
             assertEquals(Double.POSITIVE_INFINITY, accuracy.getSmallestAccuracy(), 0.0);
@@ -138,7 +143,7 @@ class Accuracy3DTest {
             // check
             assertSame(accuracy.getCovarianceMatrix(), covarianceMatrix);
             assertTrue(accuracy.getStandardDeviationFactor() > 0.0);
-            assertEquals(NormalDist.invcdf((conf + 1.0) / 2.0, 0.0, 1.0),
+            assertEquals(Math.sqrt(ChiSqDist.invcdf(conf, 3)),
                     accuracy.getStandardDeviationFactor(), 0.0);
             assertEquals(accuracy.getConfidence(), conf, 0.0);
             assertEquals(accuracy.getStandardDeviationFactor() * semiAxesLengths[2],
@@ -194,7 +199,7 @@ class Accuracy3DTest {
     }
 
     @Test
-    void setStandardDeviationFactor_whenValid_getStandardDeviationFactorReturnsSameValue() {
+    void setStandardDeviationFactor_whenValid_getStandardDeviationFactorReturnsSameValue() throws MaxIterationsExceededException {
         final var accuracy = new Accuracy3D();
 
         // check default value
@@ -207,21 +212,19 @@ class Accuracy3DTest {
 
         // check
         assertEquals(accuracy.getStandardDeviationFactor(), factor, 0.0);
-        assertEquals(2.0 * NormalDist.cdf(factor, 0.0, 1.0) - 1.0, accuracy.getConfidence(),
-                0.0);
+        assertEquals(ChiSqDist.cdf(factor * factor, 3), accuracy.getConfidence(), 0.0);
 
         // force IllegalArgumentException
         assertThrows(IllegalArgumentException.class, () -> accuracy.setStandardDeviationFactor(0.0));
     }
 
     @Test
-    void setConfidence_whenValid_getConfidenceReturnsSameValue() {
+    void setConfidence_whenValid_getConfidenceReturnsSameValue() throws MaxIterationsExceededException {
         final var accuracy = new Accuracy3D();
 
         // check default value
-        assertEquals(0.9544, accuracy.getConfidence(), 1e-2);
-        assertEquals(2.0 * NormalDist.cdf(2.0, 0.0, 1.0) - 1.0, accuracy.getConfidence(),
-                0.0);
+        assertEquals(0.7385, accuracy.getConfidence(), 1e-3);
+        assertEquals(ChiSqDist.cdf(4.0, 3), accuracy.getConfidence(), 0.0);
 
         // set new value
         final var randomizer = new UniformRandomizer();
@@ -230,7 +233,7 @@ class Accuracy3DTest {
 
         // check
         assertEquals(accuracy.getConfidence(), conf, 0.0);
-        assertEquals(NormalDist.invcdf((conf + 1.0) / 2.0, 0.0, 1.0), accuracy.getStandardDeviationFactor(),
+        assertEquals(Math.sqrt(ChiSqDist.invcdf(conf, 3)), accuracy.getStandardDeviationFactor(),
                 0.0);
 
         // force IllegalArgumentException
@@ -239,7 +242,8 @@ class Accuracy3DTest {
     }
 
     @Test
-    void flattenTo2D_whenValid_returnsExpectedAccuracy2D() throws AlgebraException, GeometryException {
+    void flattenTo2D_whenValid_returnsExpectedAccuracy2D() throws AlgebraException, GeometryException,
+            MaxIterationsExceededException {
         final var randomizer = new UniformRandomizer();
         final var semiAxesLengths = new double[Ellipsoid.DIMENSIONS];
         var previous = 0.0;
@@ -260,24 +264,175 @@ class Accuracy3DTest {
 
         final var rotationMatrix = rotation.asInhomogeneousMatrix();
         final var covarianceMatrix = rotationMatrix.multiplyAndReturnNew(Matrix.diagonal(sqrSemiAxesLengths)
-                .multiplyAndReturnNew(rotationMatrix));
+                .multiplyAndReturnNew(rotationMatrix.transposeAndReturnNew()));
 
         final var accuracy = new Accuracy3D(covarianceMatrix);
 
         final var flattenedAccuracy = accuracy.flattenTo2D();
 
+        // the flattened covariance is the marginal one: the top-left 2x2 block of the 3D covariance
+        assertTrue(covarianceMatrix.getSubmatrix(0, 0, 1, 1).equals(
+                flattenedAccuracy.getCovarianceMatrix(), ABSOLUTE_ERROR));
+
+        // the confidence is kept, and the factor comes from 2 degrees of freedom
+        assertEquals(accuracy.getConfidence(), flattenedAccuracy.getConfidence(), 0.0);
+        assertEquals(Math.sqrt(ChiSqDist.invcdf(accuracy.getConfidence(), 2)),
+                flattenedAccuracy.getStandardDeviationFactor(), ABSOLUTE_ERROR);
+        assertTrue(flattenedAccuracy.getStandardDeviationFactor() < accuracy.getStandardDeviationFactor());
+
         final var ellipse = accuracy.intersectWithPlane();
         final var flattenedEllipse = flattenedAccuracy.toEllipse();
 
-        assertEquals(flattenedEllipse.getSemiMajorAxis(), ellipse.getSemiMajorAxis(), ABSOLUTE_ERROR);
-        assertEquals(flattenedEllipse.getSemiMinorAxis(), ellipse.getSemiMinorAxis(), ABSOLUTE_ERROR);
-        // because ellipses are symmetric, there is a rotation ambiguity
-        assertTrue(Math.abs(ellipse.getRotationAngle() - flattenedEllipse.getRotationAngle())
-                <= ABSOLUTE_ERROR || Math.abs(Math.abs(ellipse.getRotationAngle()
-                - flattenedEllipse.getRotationAngle()) - Math.PI) <= ABSOLUTE_ERROR);
+        // the intersection with the xy plane is the conditional distribution on z, whose covariance is
+        // never larger than the marginal one, hence once both are scaled by the same factor the
+        // flattened ellipse contains the intersected one
+        final var ratio = flattenedAccuracy.getStandardDeviationFactor() / accuracy.getStandardDeviationFactor();
+        assertTrue(flattenedEllipse.getSemiMajorAxis() >= ratio * ellipse.getSemiMajorAxis() - ABSOLUTE_ERROR);
+        assertTrue(flattenedEllipse.getSemiMinorAxis() >= ratio * ellipse.getSemiMinorAxis() - ABSOLUTE_ERROR);
 
         assertEquals(ellipse.getCenter(), Point2D.create());
         assertEquals(flattenedEllipse.getCenter(), Point2D.create());
+    }
+
+    @Test
+    void setConfidence_whenNinetyFivePercent_returnsClosedFormFactor() {
+        final var accuracy = new Accuracy3D();
+
+        accuracy.setConfidence(0.95);
+
+        // k is the root of erf(k / sqrt(2)) - sqrt(2 / pi) * k * exp(-k^2 / 2) = 0.95
+        final var k = accuracy.getStandardDeviationFactor();
+        assertEquals(2.795, k, 1e-3);
+        assertEquals(0.95, erf(k / Math.sqrt(2.0)) - Math.sqrt(2.0 / Math.PI) * k * Math.exp(-0.5 * k * k), 1e-6);
+        assertEquals(0.95, accuracy.getConfidence(), 0.0);
+    }
+
+    @Test
+    void setConfidence_whenOne_returnsInfiniteFactor() {
+        final var accuracy = new Accuracy3D();
+
+        accuracy.setConfidence(1.0);
+        assertEquals(Double.POSITIVE_INFINITY, accuracy.getStandardDeviationFactor(), 0.0);
+        assertEquals(1.0, accuracy.getConfidence(), 0.0);
+
+        final var accuracy2 = new Accuracy3D(1.0);
+        assertEquals(Double.POSITIVE_INFINITY, accuracy2.getStandardDeviationFactor(), 0.0);
+        assertEquals(1.0, accuracy2.getConfidence(), 0.0);
+    }
+
+    @Test
+    void setConfidence_whenZeroOrNaN_throwsIllegalArgumentException() {
+        final var accuracy = new Accuracy3D();
+        final var factor = accuracy.getStandardDeviationFactor();
+        final var confidence = accuracy.getConfidence();
+
+        // a confidence of 0 would result in a degenerate factor of 0, which is rejected as a factor too
+        assertThrows(IllegalArgumentException.class, () -> accuracy.setConfidence(0.0));
+        assertThrows(IllegalArgumentException.class, () -> accuracy.setConfidence(Double.NaN));
+        assertThrows(IllegalArgumentException.class, () -> new Accuracy3D(0.0));
+        assertThrows(IllegalArgumentException.class, () -> new Accuracy3D(Double.NaN));
+
+        // values are left unchanged
+        assertEquals(factor, accuracy.getStandardDeviationFactor(), 0.0);
+        assertEquals(confidence, accuracy.getConfidence(), 0.0);
+    }
+
+    @Test
+    void setStandardDeviationFactor_whenNaN_throwsIllegalArgumentException() {
+        final var accuracy = new Accuracy3D();
+        final var factor = accuracy.getStandardDeviationFactor();
+        final var confidence = accuracy.getConfidence();
+
+        assertThrows(IllegalArgumentException.class, () -> accuracy.setStandardDeviationFactor(Double.NaN));
+
+        // values are left unchanged
+        assertEquals(factor, accuracy.getStandardDeviationFactor(), 0.0);
+        assertEquals(confidence, accuracy.getConfidence(), 0.0);
+    }
+
+    @Test
+    void setStandardDeviationFactor_whenInfinite_setsFullConfidence() {
+        final var accuracy = new Accuracy3D();
+
+        accuracy.setStandardDeviationFactor(Double.POSITIVE_INFINITY);
+
+        assertEquals(Double.POSITIVE_INFINITY, accuracy.getStandardDeviationFactor(), 0.0);
+        assertEquals(1.0, accuracy.getConfidence(), 0.0);
+    }
+
+    @Test
+    void toEllipsoid_whenSamplingGaussian_shareInsideMatchesConfidence() throws AlgebraException, GeometryException {
+        final var random = new Random(SEED);
+        final var a = randomFactor(random);
+
+        final var accuracy = new Accuracy3D(covarianceOf(a), 0.95);
+        final var ellipsoid = accuracy.toEllipsoid();
+
+        final var rotation = ellipsoid.getRotation().asInhomogeneousMatrix();
+        final var semiAxes = ellipsoid.getSemiAxesLengths();
+
+        var inside = 0;
+        for (var n = 0; n < SAMPLES; n++) {
+            final var x = sample(random, a);
+
+            // coordinates in the reference system of the ellipsoid axes: R' * x
+            var r = 0.0;
+            for (var i = 0; i < 3; i++) {
+                var u = 0.0;
+                for (var j = 0; j < 3; j++) {
+                    u += rotation.getElementAt(j, i) * x[j];
+                }
+                r += u * u / (semiAxes[i] * semiAxes[i]);
+            }
+            if (r <= 1.0) {
+                inside++;
+            }
+        }
+
+        final var confidence = accuracy.getConfidence();
+        final var share = (double) inside / SAMPLES;
+        final var standardError = Math.sqrt(confidence * (1.0 - confidence) / SAMPLES);
+        assertEquals(confidence, share, STANDARD_ERRORS * standardError);
+    }
+
+    @Test
+    void flattenTo2D_whenCorrelatedWithZ_shareInsideMatchesConfidence() throws AlgebraException,
+            GeometryException {
+        final var random = new Random(SEED);
+        // a strong correlation between z and x, y: the flattened ellipse must still hold the confidence
+        final var a = randomFactor(random);
+        a[0][2] = 1.0;
+        a[1][2] = -1.0;
+
+        final var accuracy = new Accuracy3D(covarianceOf(a), 0.9);
+        final var flattenedAccuracy = accuracy.flattenTo2D();
+        final var ellipse = flattenedAccuracy.toEllipse();
+
+        assertEquals(0.9, flattenedAccuracy.getConfidence(), 0.0);
+
+        final var angle = ellipse.getRotationAngle();
+        final var cos = Math.cos(angle);
+        final var sin = Math.sin(angle);
+        final var semiMajorAxis = ellipse.getSemiMajorAxis();
+        final var semiMinorAxis = ellipse.getSemiMinorAxis();
+
+        var inside = 0;
+        for (var n = 0; n < SAMPLES; n++) {
+            final var x = sample(random, a);
+
+            // projection to xy plane, in the reference system of the ellipse axes
+            final var u = cos * x[0] + sin * x[1];
+            final var v = -sin * x[0] + cos * x[1];
+            final var r = u * u / (semiMajorAxis * semiMajorAxis) + v * v / (semiMinorAxis * semiMinorAxis);
+            if (r <= 1.0) {
+                inside++;
+            }
+        }
+
+        final var confidence = accuracy.getConfidence();
+        final var share = (double) inside / SAMPLES;
+        final var standardError = Math.sqrt(confidence * (1.0 - confidence) / SAMPLES);
+        assertEquals(confidence, share, STANDARD_ERRORS * standardError);
     }
 
     @Test
@@ -425,5 +580,42 @@ class Accuracy3DTest {
         assertEquals(accuracy1.getCovarianceMatrix(), accuracy2.getCovarianceMatrix());
         assertEquals(accuracy1.getStandardDeviationFactor(), accuracy2.getStandardDeviationFactor(), 0.0);
         assertEquals(accuracy1.getConfidence(), accuracy2.getConfidence(), 0.0);
+    }
+
+    private static double[][] randomFactor(final Random random) {
+        final var a = new double[3][3];
+        for (var i = 0; i < 3; i++) {
+            for (var j = 0; j < 3; j++) {
+                a[i][j] = (i == j ? 1.5 : 0.0) + random.nextDouble() - 0.5;
+            }
+        }
+        return a;
+    }
+
+    private static Matrix covarianceOf(final double[][] a) throws AlgebraException {
+        final var m = new Matrix(3, 3);
+        for (var i = 0; i < 3; i++) {
+            for (var j = 0; j < 3; j++) {
+                m.setElementAt(i, j, a[i][j]);
+            }
+        }
+        return m.multiplyAndReturnNew(m.transposeAndReturnNew());
+    }
+
+    // x = A * z, with z ~ N(0, I), is distributed as N(0, A * A')
+    private static double[] sample(final Random random, final double[][] a) {
+        final var z = new double[]{random.nextGaussian(), random.nextGaussian(), random.nextGaussian()};
+        final var x = new double[3];
+        for (var i = 0; i < 3; i++) {
+            for (var j = 0; j < 3; j++) {
+                x[i] += a[i][j] * z[j];
+            }
+        }
+        return x;
+    }
+
+    private static double erf(final double x) {
+        // erf(x) = 2 * Phi(x * sqrt(2)) - 1
+        return 2.0 * NormalDist.cdf(x * Math.sqrt(2.0), 0.0, 1.0) - 1.0;
     }
 }

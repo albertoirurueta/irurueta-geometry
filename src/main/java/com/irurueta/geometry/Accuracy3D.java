@@ -52,7 +52,7 @@ public class Accuracy3D extends Accuracy {
      * Constructor.
      *
      * @param confidence confidence of provided accuracy of an estimated position.
-     * @throws IllegalArgumentException if provided value is not within 0 and 1.
+     * @throws IllegalArgumentException if provided value is not greater than 0 and up to 1, or is NaN.
      */
     public Accuracy3D(final double confidence) {
         super(confidence);
@@ -66,7 +66,7 @@ public class Accuracy3D extends Accuracy {
      * @param confidence       confidence of provided accuracy of an estimated position.
      * @throws IllegalArgumentException                    if provided matrix is not square (it must also be
      *                                                     positive definite to be properly converted to an ellipsoid),
-     *                                                     or if provided confidence value is not within 0 and 1.
+     *                                                     or if provided confidence value is not greater than 0 and up to 1, or is NaN.
      * @throws NonSymmetricPositiveDefiniteMatrixException if provided matrix is not symmetric and
      *                                                     positive definite.
      */
@@ -99,34 +99,26 @@ public class Accuracy3D extends Accuracy {
     }
 
     /**
-     * Flattens accuracy representation to 2D by taking into account only x and y coordinates and
-     * ignoring variance related to z coordinates.
+     * Flattens accuracy representation to 2D by taking into account only x and y coordinates.
+     * The returned accuracy uses the marginal covariance of x and y, that is the top-left 2x2 block of
+     * the 3D covariance matrix, so that, for a Gaussian distribution, the returned ellipse contains the
+     * projection on the xy plane of the true point with the reported confidence, regardless of any
+     * correlation between x, y and z.
+     * The returned accuracy keeps the same confidence as this instance, hence its standard deviation
+     * factor is smaller than this one (it comes from a chi-square distribution of 2 degrees of freedom
+     * instead of 3).
+     * Notice that this is not the intersection of the ellipsoid with the xy plane (see
+     * {@link #intersectWithPlane()}), which corresponds to the distribution of x and y conditioned on
+     * z and is smaller whenever z is correlated with x or y.
      *
      * @return flattened accuracy representation in 2D.
      * @throws NullPointerException if covariance matrix is not defined.
-     * @throws GeometryException    if intersection cannot be computed.
+     * @throws GeometryException    if the marginal covariance matrix is not positive definite.
      */
     public Accuracy2D flattenTo2D() throws GeometryException {
-        // get intersected ellipse for unitary standard deviation
-        final var ellipse = intersectWithPlane(1.0);
-
-        final var semiMajorAxis = ellipse.getSemiMajorAxis();
-        final var semiMinorAxis = ellipse.getSemiMinorAxis();
-        final var rotation = ellipse.getRotation();
-
-        final var u = rotation.asInhomogeneousMatrix();
-        final var s2 = Matrix.diagonal(new double[]{
-            semiMajorAxis * semiMajorAxis,
-            semiMinorAxis * semiMinorAxis});
-
         try {
-            // compute covariance as the squared matrix M = U*S*V'
-            // Hence: M*M' = U*S*V'*(U*S*V')' = U*S*V'*V'*S*U' = U*S^2*U'
-
-            s2.multiply(u);
-            u.multiply(s2);
-
-            return new Accuracy2D(u, confidence);
+            final var marginalCovariance = getCovarianceMatrix().getSubmatrix(0, 0, 1, 1);
+            return new Accuracy2D(marginalCovariance, confidence);
         } catch (final AlgebraException e) {
             throw new GeometryException(e);
         }

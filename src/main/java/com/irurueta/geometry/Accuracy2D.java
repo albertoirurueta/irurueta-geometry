@@ -50,7 +50,7 @@ public class Accuracy2D extends Accuracy {
      * Constructor.
      *
      * @param confidence confidence of provided accuracy of an estimated position.
-     * @throws IllegalArgumentException if provided value is not within 0 and 1.
+     * @throws IllegalArgumentException if provided value is not greater than 0 and up to 1, or is NaN.
      */
     public Accuracy2D(final double confidence) {
         super(confidence);
@@ -64,7 +64,7 @@ public class Accuracy2D extends Accuracy {
      * @param confidence       confidence of provided accuracy of an estimated position.
      * @throws IllegalArgumentException                    if provided matrix is not square (it must also be
      *                                                     positive definite to be properly converted to an ellipse), or
-     *                                                     if provided confidence value is not within 0 and 1.
+     *                                                     if provided confidence value is not greater than 0 and up to 1, or is NaN.
      * @throws NonSymmetricPositiveDefiniteMatrixException if provided matrix is not symmetric and
      *                                                     positive definite.
      */
