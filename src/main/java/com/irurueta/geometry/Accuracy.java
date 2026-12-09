@@ -19,7 +19,8 @@ import com.irurueta.algebra.AlgebraException;
 import com.irurueta.algebra.Matrix;
 import com.irurueta.algebra.NonSymmetricPositiveDefiniteMatrixException;
 import com.irurueta.algebra.SingularValueDecomposer;
-import com.irurueta.statistics.NormalDist;
+import com.irurueta.statistics.ChiSqDist;
+import com.irurueta.statistics.MaxIterationsExceededException;
 
 import java.io.Serializable;
 
@@ -28,35 +29,49 @@ import java.io.Serializable;
  * expressed in the distance unit of such matrix.
  * This class contains utility methods to convert covariance matrices into geometric figures
  * with the requested confidence.
+ * <p>
+ * The confidence is the probability that the true value of a zero-mean Gaussian distribution of
+ * {@code n} dimensions (2 for 2D, 3 for 3D) lies inside the ellipse or ellipsoid obtained by scaling the
+ * semi-axes given by the covariance matrix by the standard deviation factor {@code k}. Such probability is
+ * the cumulative chi-square distribution with {@code n} degrees of freedom evaluated at {@code k^2}, that is
+ * {@code F(k^2; n)}. Consequently, the same factor yields a different confidence depending on the number of
+ * dimensions: a factor of 2.0 is 86.47% in 2D and 73.85% in 3D (the well-known 95.44% only holds per axis
+ * in 1D). A confidence of 95% requires a factor of approximately 2.448 in 2D and 2.795 in 3D.
+ * <p>
+ * Setters throw {@link IllegalArgumentException} if the chi-square distribution cannot be computed due to
+ * numerically unstable input.
+ * <p>
+ * Instances of this class are not thread-safe: they are meant to be configured and used from a single thread
+ * for performance reasons.
  */
 public abstract class Accuracy implements Serializable {
 
     /**
      * Default standard deviation factor to account for a given accuracy confidence.
-     * Typically, a factor of 2.0 will be used, which means that accuracy of position will
-     * be drawn as an ellipse of size equal to one time the standard deviation. Assuming a
-     * Gaussian distribution this is equivalent to providing a 95.44% of confidence on provided
-     * accuracy.
+     * A factor of 2.0 means that accuracy is drawn as an ellipse (2D) or ellipsoid (3D) whose
+     * semi-axes are two times the standard deviations. Assuming a Gaussian distribution, the
+     * resulting default confidence is the chi-square cumulative probability {@code F(4.0; n)}, which
+     * is 86.47% in 2D and 73.85% in 3D (not 95.44%, which only holds per axis in 1D).
      */
     private static final double DEFAULT_STANDARD_DEVIATION_FACTOR = 2.0;
 
     /**
      * Standard deviation factor to account for a given accuracy confidence.
-     * Typically, a factor of 2.0 will be used, which means that accuracy of a point or
-     * measure will be drawn as a geometric figure (either an ellipse in 2D or an
-     * ellipsoid in 3D) equal to two times the standard deviation. Assuming a
-     * Gaussian distribution this is equivalent to providing a 95.44% of confidence on
-     * provided accuracy.
+     * Accuracy of a point or measure is drawn as a geometric figure (either an ellipse in 2D or an
+     * ellipsoid in 3D) whose semi-axes are scaled by this factor. Assuming a Gaussian distribution,
+     * the confidence is {@code F(factor^2; n)}, where {@code F} is the chi-square cumulative distribution
+     * and {@code n} the number of dimensions.
      */
     protected double standardDeviationFactor = DEFAULT_STANDARD_DEVIATION_FACTOR;
 
     /**
-     * Confidence of provided accuracy of a point for a value located up to the standard
-     * deviation factor distance from the mean.
+     * Confidence of provided accuracy of a point, that is the probability that the real value lies
+     * inside the ellipse or ellipsoid obtained by scaling its semi-axes by the standard deviation
+     * factor, {@code F(factor^2; n)} for the chi-square distribution of {@code n} dimensions.
      * This is expressed as a value between 0 and 1, where 1 indicates a 100% confidence that
      * the real position is within provided accuracy.
      */
-    protected double confidence = 2.0 * NormalDist.cdf(DEFAULT_STANDARD_DEVIATION_FACTOR, 0.0, 1.0) - 1.0;
+    protected double confidence;
 
     /**
      * Square root of singular values of decomposed covariance matrix.
@@ -98,6 +113,7 @@ public abstract class Accuracy implements Serializable {
      * Constructor.
      */
     protected Accuracy() {
+        confidence = confidenceFromFactor(DEFAULT_STANDARD_DEVIATION_FACTOR);
     }
 
     /**
@@ -112,6 +128,7 @@ public abstract class Accuracy implements Serializable {
      *                                                     positive definite.
      */
     protected Accuracy(final Matrix covarianceMatrix) throws NonSymmetricPositiveDefiniteMatrixException {
+        confidence = confidenceFromFactor(DEFAULT_STANDARD_DEVIATION_FACTOR);
         setCovarianceMatrix(covarianceMatrix);
     }
 
@@ -122,6 +139,7 @@ public abstract class Accuracy implements Serializable {
      * @throws IllegalArgumentException if provided value is not within 0 and 1.
      */
     protected Accuracy(final double confidence) {
+        this.confidence = confidenceFromFactor(DEFAULT_STANDARD_DEVIATION_FACTOR);
         setConfidence(confidence);
     }
 
@@ -139,6 +157,7 @@ public abstract class Accuracy implements Serializable {
      */
     protected Accuracy(final Matrix covarianceMatrix, final double confidence)
             throws NonSymmetricPositiveDefiniteMatrixException {
+        this.confidence = confidenceFromFactor(DEFAULT_STANDARD_DEVIATION_FACTOR);
         setCovarianceMatrix(covarianceMatrix);
         setConfidence(confidence);
     }
@@ -215,10 +234,11 @@ public abstract class Accuracy implements Serializable {
 
     /**
      * Gets standard deviation factor to account for a given accuracy confidence.
-     * Typically, a factor of 2.0 will be used, which means that accuracy can be drawn as
-     * a geometric figure of size equal to 2 times the standard deviation. Assuming a
-     * Gaussian distribution this is equivalent to providing a 95.44% confidence on provided
-     * accuracy.
+     * Accuracy can be drawn as a geometric figure (ellipse in 2D, ellipsoid in 3D) whose semi-axes are
+     * scaled by this factor. Assuming a Gaussian distribution the confidence is
+     * {@code F(factor^2; n)}, where {@code F} is the chi-square cumulative distribution and {@code n}
+     * the number of dimensions. For instance, a factor of 2.0 is 86.47% in 2D and 73.85% in 3D, and a
+     * 95% confidence requires a factor of approximately 2.448 in 2D and 2.795 in 3D.
      *
      * @return standard deviation factor.
      */
@@ -228,24 +248,27 @@ public abstract class Accuracy implements Serializable {
 
     /**
      * Sets standard deviation factor to account for a given accuracy confidence.
-     * Typically, a factor of 2.0 will be used, which means that accuracy can be drawn as
-     * a geometric figure of size equal to 2 times the standard deviation. Assuming a
-     * Gaussian distribution this is equivalent to providing a 95.44% confidence on provided
-     * accuracy.
+     * The confidence is updated to {@code F(factor^2; n)}, where {@code F} is the chi-square
+     * cumulative distribution and {@code n} the number of dimensions. For instance, a factor of 2.0
+     * is 86.47% in 2D and 73.85% in 3D, and a 95% confidence requires a factor of approximately
+     * 2.448 in 2D and 2.795 in 3D.
      *
      * @param standardDeviationFactor standard deviation factor to be set.
-     * @throws IllegalArgumentException if provided value is zero or negative.
+     * @throws IllegalArgumentException if provided value is zero or negative, or if the confidence cannot
+     *                                  be computed due to numerically unstable input.
      */
     public void setStandardDeviationFactor(final double standardDeviationFactor) {
         if (standardDeviationFactor <= 0.0) {
             throw new IllegalArgumentException();
         }
         this.standardDeviationFactor = standardDeviationFactor;
-        confidence = 2.0 * NormalDist.cdf(this.standardDeviationFactor, 0.0, 1.0) - 1.0;
+        confidence = confidenceFromFactor(this.standardDeviationFactor);
     }
 
     /**
      * Gets confidence of provided accuracy of estimated point or measure.
+     * This is the probability that the real point or measure lies inside the ellipse (2D) or
+     * ellipsoid (3D) obtained by scaling the semi-axes by the standard deviation factor.
      * This is expressed as a value between 0 and 1, where 1 indicates a 100% confidence
      * that the real point or measure is within provided accuracy.
      *
@@ -259,16 +282,21 @@ public abstract class Accuracy implements Serializable {
      * Sets confidence of provided accuracy of estimated point or measure.
      * This is expressed as a value between 0 and 1, where 1 indicates a 100% confidence
      * that the real point or measure is within provided accuracy.
+     * The standard deviation factor is updated to {@code sqrt(F^-1(confidence; n))}, where {@code F^-1}
+     * is the inverse chi-square cumulative distribution and {@code n} the number of dimensions.
+     * A confidence of 0.0 results in a factor of 0.0, and a confidence of 1.0 in a factor of
+     * {@link Double#POSITIVE_INFINITY}.
      *
      * @param confidence confidence of provided accuracy of estimated point or measure.
-     * @throws IllegalArgumentException if provided value is not within 0 and 1.
+     * @throws IllegalArgumentException if provided value is not within 0 and 1, or if the factor cannot
+     *                                  be computed due to numerically unstable input.
      */
     public void setConfidence(final double confidence) {
         if (confidence < 0.0 || confidence > 1.0) {
             throw new IllegalArgumentException();
         }
         this.confidence = confidence;
-        standardDeviationFactor = NormalDist.invcdf((confidence + 1.0) / 2.0, 0.0, 1.0);
+        standardDeviationFactor = factorFromConfidence(confidence);
     }
 
     /**
@@ -309,4 +337,46 @@ public abstract class Accuracy implements Serializable {
      * @return number of dimensions.
      */
     public abstract int getNumberOfDimensions();
+
+    /**
+     * Converts a standard deviation factor into a confidence using the chi-square distribution
+     * with as many degrees of freedom as dimensions.
+     *
+     * @param factor standard deviation factor.
+     * @return confidence.
+     * @throws IllegalArgumentException if the distribution cannot be computed due to numerical instability.
+     */
+    private double confidenceFromFactor(final double factor) {
+        if (Double.isInfinite(factor)) {
+            return 1.0;
+        }
+        try {
+            return ChiSqDist.cdf(factor * factor, getNumberOfDimensions());
+        } catch (final MaxIterationsExceededException e) {
+            throw new IllegalArgumentException(e);
+        }
+    }
+
+    /**
+     * Converts a confidence into a standard deviation factor using the inverse chi-square distribution
+     * with as many degrees of freedom as dimensions.
+     * Edge values are handled explicitly: 0.0 results in 0.0 and 1.0 in positive infinity.
+     *
+     * @param confidence confidence, between 0 and 1.
+     * @return standard deviation factor.
+     * @throws IllegalArgumentException if the distribution cannot be computed due to numerical instability.
+     */
+    private double factorFromConfidence(final double confidence) {
+        if (confidence <= 0.0) {
+            return 0.0;
+        }
+        if (confidence >= 1.0) {
+            return Double.POSITIVE_INFINITY;
+        }
+        try {
+            return Math.sqrt(ChiSqDist.invcdf(confidence, getNumberOfDimensions()));
+        } catch (final MaxIterationsExceededException e) {
+            throw new IllegalArgumentException(e);
+        }
+    }
 }

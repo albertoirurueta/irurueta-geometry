@@ -63,6 +63,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- `Accuracy`/`Accuracy2D`/`Accuracy3D` now convert between confidence and standard-deviation factor with the
+  chi-square distribution of the number of dimensions, so the ellipse/ellipsoid holds the reported probability
+  (#88). **Behaviour change**: for the same confidence, ellipses and ellipsoids are larger; the default (factor 2.0)
+  now reports 86.47% (2D) / 73.85% (3D) instead of 95.44%. Downstream users (irurueta-navigation,
+  irurueta-navigation-indoor) are affected, so this should ship in a minor or major release.
+  `Accuracy3D.flattenTo2D()` keeps the confidence and yields the conditional covariance (intersection with the plane
+  z = 0), which equals the xy marginal only if x and y are uncorrelated with z.
 - `KDTree.locateNear` (and so `KDTree2D`/`KDTree3D`) no longer misses stored points equal to the query when the
   radius is zero and the points lie on a splitting plane of the tree (#85).
 - Fixed `PinholeCameraIntrinsicParameters.clone`, which threw `CloneNotSupportedException`.

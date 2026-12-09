@@ -101,6 +101,11 @@ public class Accuracy3D extends Accuracy {
     /**
      * Flattens accuracy representation to 2D by taking into account only x and y coordinates and
      * ignoring variance related to z coordinates.
+     * The returned accuracy keeps the same confidence as this instance, hence its standard deviation
+     * factor is smaller than this one (it comes from a chi-square distribution of 2 degrees of freedom
+     * instead of 3). The flattened covariance is the one of the intersection of the ellipsoid with the
+     * plane z = 0 (conditional on z), which matches the marginal distribution of x and y only when x and y
+     * are uncorrelated with z.
      *
      * @return flattened accuracy representation in 2D.
      * @throws NullPointerException if covariance matrix is not defined.
