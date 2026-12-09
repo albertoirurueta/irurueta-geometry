@@ -37,7 +37,6 @@ class Accuracy2DTest {
 
     private static final long SEED = 123456789L;
     private static final int SAMPLES = 100000;
-    private static final double LEGACY_CONFIDENCE = 0.9544997361036416;
     private static final double STANDARD_ERRORS = 4.0;
 
     @Test
@@ -360,36 +359,6 @@ class Accuracy2DTest {
         assertEquals(accuracy1.getCovarianceMatrix(), accuracy2.getCovarianceMatrix());
         assertEquals(accuracy1.getStandardDeviationFactor(), accuracy2.getStandardDeviationFactor(), 0.0);
         assertEquals(accuracy1.getConfidence(), accuracy2.getConfidence(), 0.0);
-    }
-
-    @Test
-    void serialize_whenStoredConfidenceIsFromNormalDistribution_recomputesConfidence() throws IOException,
-            ClassNotFoundException, MaxIterationsExceededException {
-        final var accuracy1 = new Accuracy2D();
-        // emulate an instance serialized by a version using the 1D normal distribution, which stored a
-        // confidence of 95.45% for the default factor of 2.0
-        accuracy1.confidence = LEGACY_CONFIDENCE;
-
-        final var bytes = SerializationHelper.serialize(accuracy1);
-        final var accuracy2 = SerializationHelper.<Accuracy2D>deserialize(bytes);
-
-        // the factor is kept, and the confidence is recomputed from it
-        assertEquals(2.0, accuracy2.getStandardDeviationFactor(), 0.0);
-        assertEquals(ChiSqDist.cdf(4.0, 2), accuracy2.getConfidence(), 0.0);
-    }
-
-    @Test
-    void serialize_whenStoredConfidenceIsNaN_recomputesConfidence() throws IOException, ClassNotFoundException,
-            MaxIterationsExceededException {
-        final var accuracy1 = new Accuracy2D();
-        accuracy1.setStandardDeviationFactor(3.0);
-        accuracy1.confidence = Double.NaN;
-
-        final var bytes = SerializationHelper.serialize(accuracy1);
-        final var accuracy2 = SerializationHelper.<Accuracy2D>deserialize(bytes);
-
-        assertEquals(3.0, accuracy2.getStandardDeviationFactor(), 0.0);
-        assertEquals(ChiSqDist.cdf(9.0, 2), accuracy2.getConfidence(), 0.0);
     }
 
     private static Matrix covarianceOf(final double[][] a) throws AlgebraException {

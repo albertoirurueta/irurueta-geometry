@@ -22,10 +22,6 @@ import com.irurueta.algebra.SingularValueDecomposer;
 import com.irurueta.statistics.ChiSqDist;
 import com.irurueta.statistics.MaxIterationsExceededException;
 
-import java.io.IOException;
-import java.io.InvalidObjectException;
-import java.io.ObjectInputStream;
-import java.io.Serial;
 import java.io.Serializable;
 
 /**
@@ -58,16 +54,6 @@ public abstract class Accuracy implements Serializable {
      * is 86.47% in 2D and 73.85% in 3D (not 95.44%, which only holds per axis in 1D).
      */
     private static final double DEFAULT_STANDARD_DEVIATION_FACTOR = 2.0;
-
-    /**
-     * Maximum difference allowed, when deserializing, between the stored confidence and the confidence
-     * obtained from the stored standard deviation factor. Instances serialized by versions prior to the
-     * chi-square conversion store the confidence of the one-dimensional normal distribution (e.g. 95.44% for
-     * a factor of 2.0), which differs from the chi-square confidence by far more than this tolerance, while
-     * instances serialized by this version only differ by the numerical precision of the inverse chi-square
-     * distribution.
-     */
-    private static final double CONFIDENCE_CONSISTENCY_TOLERANCE = 1e-6;
 
     /**
      * Standard deviation factor to account for a given accuracy confidence.
@@ -353,33 +339,6 @@ public abstract class Accuracy implements Serializable {
      * @return number of dimensions.
      */
     public abstract int getNumberOfDimensions();
-
-    /**
-     * Restores an instance from a serialization stream.
-     * Instances serialized by versions prior to the chi-square conversion store the confidence of the
-     * one-dimensional normal distribution, which does not match their standard deviation factor anymore.
-     * Because the factor is what determines the size of the ellipse or ellipsoid, the factor is kept and,
-     * if the stored confidence does not match it, the confidence is recomputed from it.
-     *
-     * @param in stream to read the instance from.
-     * @throws IOException            if the stream cannot be read, or if the confidence cannot be recomputed.
-     * @throws ClassNotFoundException if a class of a serialized object cannot be found.
-     */
-    @Serial
-    private void readObject(final ObjectInputStream in) throws IOException, ClassNotFoundException {
-        in.defaultReadObject();
-        try {
-            final var expectedConfidence = confidenceFromFactor(standardDeviationFactor);
-            if (Double.isNaN(confidence)
-                    || Math.abs(expectedConfidence - confidence) > CONFIDENCE_CONSISTENCY_TOLERANCE) {
-                confidence = expectedConfidence;
-            }
-        } catch (final IllegalArgumentException e) {
-            final var ex = new InvalidObjectException("Confidence cannot be computed from standard deviation factor");
-            ex.initCause(e);
-            throw ex;
-        }
-    }
 
     /**
      * Converts a standard deviation factor into a confidence using the chi-square distribution
