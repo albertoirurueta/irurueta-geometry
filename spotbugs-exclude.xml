@@ -47,4 +47,15 @@
 		<Class name="~com\.irurueta\.geometry\.MetricTransformation[23]D"/>
 		<Bug pattern="HSM_HIDING_METHOD"/>
 	</Match>
+	<!--
+	Accuracy.readObject recomputes the confidence of instances serialized by versions prior to the chi-square
+	conversion, which needs the number of dimensions. getNumberOfDimensions() is documented to return a constant
+	that does not depend on instance state (2 in Accuracy2D, 3 in Accuracy3D), and the constructors of Accuracy
+	already call it for the same reason, so calling it while deserializing is safe.
+	-->
+	<Match>
+		<Class name="com.irurueta.geometry.Accuracy"/>
+		<Method name="readObject"/>
+		<Bug pattern="MC_OVERRIDABLE_METHOD_CALL_IN_READ_OBJECT"/>
+	</Match>
 </FindBugsFilter>

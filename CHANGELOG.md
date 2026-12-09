@@ -73,6 +73,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   so the flattened ellipse holds the reported confidence even when z is correlated with x or y.
   `setStandardDeviationFactor` now rejects NaN, and `setConfidence` (and the constructors taking a confidence)
   now reject NaN and a confidence of 0, which would result in a degenerate factor of 0.
+  Instances serialized by previous versions keep their standard deviation factor and get their confidence
+  recomputed with the chi-square distribution when deserialized.
 - `KDTree.locateNear` (and so `KDTree2D`/`KDTree3D`) no longer misses stored points equal to the query when the
   radius is zero and the points lie on a splitting plane of the tree (#85).
 - Fixed `PinholeCameraIntrinsicParameters.clone`, which threw `CloneNotSupportedException`.
