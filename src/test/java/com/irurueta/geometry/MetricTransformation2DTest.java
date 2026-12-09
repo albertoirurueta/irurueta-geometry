@@ -1729,6 +1729,175 @@ class MetricTransformation2DTest {
      *
      * @return a random metric transformation.
      */
+    @Test
+    void fromMatrix_whenAsMatrixRoundTrip_restoresScaleRotationAndTranslation()
+            throws InvalidTransformationMatrixException {
+        final var original = new MetricTransformation2D(new Rotation2D(0.7), new double[]{1.0, -2.0}, 2.5);
+        final var m = original.asMatrix();
+
+        final var result = new MetricTransformation2D();
+        result.fromMatrix(m);
+
+        assertEquals(2.5, result.getScale(), ABSOLUTE_ERROR);
+        assertEquals(0.7, result.getRotation().getTheta(), ABSOLUTE_ERROR);
+        assertArrayEquals(original.getTranslation(), result.getTranslation(), ABSOLUTE_ERROR);
+        assertTrue(m.equals(result.asMatrix(), ABSOLUTE_ERROR));
+        assertTrue(MetricTransformation2D.isValidMatrix(m));
+    }
+
+    @Test
+    void fromMatrix_whenMatrixIsNotNormalized_restoresTransformation() throws InvalidTransformationMatrixException {
+        final var original = new MetricTransformation2D(new Rotation2D(0.7), new double[]{1.0, -2.0}, 0.4);
+        final var m = original.asMatrix();
+        m.multiplyByScalar(-3.0);
+
+        final var result = new MetricTransformation2D();
+        result.fromMatrix(m, MetricTransformation2D.DEFAULT_MATRIX_THRESHOLD);
+
+        assertEquals(0.4, result.getScale(), ABSOLUTE_ERROR);
+        assertTrue(original.asMatrix().equals(result.asMatrix(), ABSOLUTE_ERROR));
+    }
+
+    @Test
+    void fromMatrix_whenScaleIsOne_restoresEuclideanTransformation() throws InvalidTransformationMatrixException {
+        final var original = new EuclideanTransformation2D(new Rotation2D(0.7), new double[]{1.0, -2.0});
+
+        final var result = new MetricTransformation2D();
+        result.fromMatrix(original.asMatrix());
+
+        assertEquals(1.0, result.getScale(), ABSOLUTE_ERROR);
+        assertTrue(result.isEuclidean());
+    }
+
+    @Test
+    void fromMatrix_whenNonSimilarity_throwsInvalidTransformationMatrixException() throws WrongSizeException {
+        final var m = Matrix.identity(HOM_COORDS, HOM_COORDS);
+        m.setElementAt(0, 0, 3.0);
+
+        final var transformation = new MetricTransformation2D();
+        assertThrows(InvalidTransformationMatrixException.class, () -> transformation.fromMatrix(m));
+        assertFalse(MetricTransformation2D.isValidMatrix(m));
+    }
+
+    @Test
+    void fromMatrix_whenWrongSize_throwsInvalidTransformationMatrixException() throws WrongSizeException {
+        final var m = new Matrix(HOM_COORDS + 1, HOM_COORDS + 1);
+        final var transformation = new MetricTransformation2D();
+        assertThrows(InvalidTransformationMatrixException.class, () -> transformation.fromMatrix(m));
+    }
+
+    @Test
+    void fromMatrix_whenBadLastRow_throwsInvalidTransformationMatrixException() throws WrongSizeException {
+        final var m = Matrix.identity(HOM_COORDS, HOM_COORDS);
+        m.setElementAt(HOM_COORDS - 1, 0, 0.5);
+        final var transformation = new MetricTransformation2D();
+        assertThrows(InvalidTransformationMatrixException.class, () -> transformation.fromMatrix(m));
+    }
+
+    @Test
+    void fromMatrix_whenSingular_throwsInvalidTransformationMatrixException() throws WrongSizeException {
+        final var m = new Matrix(HOM_COORDS, HOM_COORDS);
+        m.setElementAt(HOM_COORDS - 1, HOM_COORDS - 1, 1.0);
+        final var transformation = new MetricTransformation2D();
+        assertThrows(InvalidTransformationMatrixException.class, () -> transformation.fromMatrix(m));
+    }
+
+    @Test
+    void fromMatrix_whenNegativeThreshold_throwsIllegalArgumentException() throws WrongSizeException {
+        final var m = Matrix.identity(HOM_COORDS, HOM_COORDS);
+        final var transformation = new MetricTransformation2D();
+        assertThrows(IllegalArgumentException.class, () -> transformation.fromMatrix(m, -1.0));
+        assertThrows(IllegalArgumentException.class, () -> MetricTransformation2D.isValidMatrix(m, -1.0));
+    }
+
+    @Test
+    void toMetric_whenResultProvided_storesIndependentCopyWithScale() {
+        final var original = new MetricTransformation2D(new Rotation2D(0.7), new double[]{1.0, -2.0}, 2.5);
+
+        final var result = new MetricTransformation2D();
+        original.toMetric(result);
+
+        assertEquals(2.5, result.getScale(), 0.0);
+        assertTrue(original.asMatrix().equals(result.asMatrix(), ABSOLUTE_ERROR));
+        assertNotSame(original.getTranslation(), result.getTranslation());
+        assertNotSame(original.getRotation(), result.getRotation());
+    }
+
+    @Test
+    void toAffine_whenResultProvided_usesScaleAndStoresIndependentCopy() {
+        final var original = new MetricTransformation2D(new Rotation2D(0.7), new double[]{1.0, -2.0}, 2.5);
+
+        final var result = new AffineTransformation2D();
+        original.toAffine(result);
+
+        assertTrue(original.asMatrix().equals(result.asMatrix(), ABSOLUTE_ERROR));
+        assertNotSame(original.getTranslation(), result.getTranslation());
+        assertTrue(original.asMatrix().equals(original.toAffine().asMatrix(), ABSOLUTE_ERROR));
+    }
+
+    @Test
+    void toProjective_whenCalled_usesScale() {
+        final var original = new MetricTransformation2D(new Rotation2D(0.7), new double[]{1.0, -2.0}, 2.5);
+
+        final var result = new ProjectiveTransformation2D();
+        original.toProjective(result);
+        final var returned = original.toProjective();
+
+        final var expected = original.asMatrix();
+        expected.multiplyByScalar(1.0 / Utils.normF(expected));
+        assertTrue(expected.equals(result.getT(), ABSOLUTE_ERROR));
+        assertTrue(expected.equals(returned.getT(), ABSOLUTE_ERROR));
+    }
+
+    @Test
+    void toEuclidean_whenScaleIsOne_returnsEquivalentIndependentTransformation()
+            throws InvalidTransformationMatrixException {
+        final var original = new MetricTransformation2D(new Rotation2D(0.7), new double[]{1.0, -2.0}, 1.0);
+        assertTrue(original.isEuclidean());
+        assertTrue(original.isEuclidean(1e-3));
+
+        final var result = original.toEuclidean();
+        final var other = new EuclideanTransformation2D();
+        original.toEuclidean(other);
+        final var third = original.toEuclidean(1e-3);
+
+        assertTrue(original.asMatrix().equals(result.asMatrix(), ABSOLUTE_ERROR));
+        assertTrue(original.asMatrix().equals(other.asMatrix(), ABSOLUTE_ERROR));
+        assertTrue(original.asMatrix().equals(third.asMatrix(), ABSOLUTE_ERROR));
+        assertNotSame(original.getTranslation(), result.getTranslation());
+        assertNotSame(original.getRotation(), result.getRotation());
+    }
+
+    @Test
+    void toEuclidean_whenScaleIsNotOne_throwsInvalidTransformationMatrixException() {
+        final var original = new MetricTransformation2D(new Rotation2D(0.7), new double[]{1.0, -2.0}, 2.0);
+        final var result = new EuclideanTransformation2D();
+
+        assertFalse(original.isEuclidean());
+        assertThrows(InvalidTransformationMatrixException.class, original::toEuclidean);
+        assertThrows(InvalidTransformationMatrixException.class, () -> original.toEuclidean(result));
+        assertThrows(InvalidTransformationMatrixException.class, () -> original.toEuclidean(1e-3));
+        assertTrue(original.isEuclidean(1.5));
+    }
+
+    @Test
+    void toEuclidean_whenNegativeThreshold_throwsIllegalArgumentException() {
+        final var original = new MetricTransformation2D();
+        assertThrows(IllegalArgumentException.class, () -> original.isEuclidean(-1.0));
+        assertThrows(IllegalArgumentException.class, () -> original.toEuclidean(-1.0));
+    }
+
+    @Test
+    void fromMatrix_whenReflection_throwsInvalidTransformationMatrixException() throws WrongSizeException {
+        final var m = Matrix.identity(HOM_COORDS, HOM_COORDS);
+        m.setElementAt(0, 0, -2.0);
+        m.setElementAt(1, 1, 2.0);
+
+        final var transformation = new MetricTransformation2D();
+        assertThrows(InvalidTransformationMatrixException.class, () -> transformation.fromMatrix(m));
+        assertFalse(MetricTransformation2D.isValidMatrix(m));
+    }
+
     private static MetricTransformation2D createRandomTransformation() {
         final var randomizer = new UniformRandomizer();
         final var theta = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES2, MAX_ANGLE_DEGREES2));

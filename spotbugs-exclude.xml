@@ -39,4 +39,12 @@
 		<Class name="~com\.irurueta\.geometry\.estimators\.Rotation[23]DRobustEstimator"/>
 		<Bug pattern="UWF_UNWRITTEN_PUBLIC_OR_PROTECTED_FIELD"/>
 	</Match>
+	<!--
+	MetricTransformation2D/3D extend the Euclidean ones and provide their own static isValidMatrix methods, since
+	the validity criteria differ (any isotropic scale is accepted). The hiding is intentional and documented.
+	-->
+	<Match>
+		<Class name="~com\.irurueta\.geometry\.MetricTransformation[23]D"/>
+		<Bug pattern="HSM_HIDING_METHOD"/>
+	</Match>
 </FindBugsFilter>

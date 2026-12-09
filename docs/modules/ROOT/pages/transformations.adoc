@@ -50,8 +50,8 @@ are exactly the ones that separate affine from metric from Euclidean.
 
 Each family is strictly more general than the previous one: every Euclidean transformation is also a metric
 transformation (with scale = 1), every metric transformation is also affine, and every affine transformation is
-also projective. `irurueta-geometry` exposes this with one-directional "upgrade" converters rather than a shared
-supertype:
+also projective. `irurueta-geometry` exposes this with "upgrade" converters (always exact) and "downgrade"
+converters (which succeed only when the matrix really has the simpler structure) rather than a shared supertype:
 
 [mermaid]
 ....
@@ -69,6 +69,9 @@ classDiagram
     EuclideanTransformation2D ..> MetricTransformation2D : toMetric()
     MetricTransformation2D ..> AffineTransformation2D : toAffine()
     AffineTransformation2D ..> ProjectiveTransformation2D : toProjective()
+    ProjectiveTransformation2D ..> AffineTransformation2D : toAffine()
+    AffineTransformation2D ..> MetricTransformation2D : toMetric()
+    MetricTransformation2D ..> EuclideanTransformation2D : toEuclidean()
 ....
 
 The 3D classes (`Transformation3D`, `EuclideanTransformation3D`, `MetricTransformation3D`,
@@ -77,9 +80,11 @@ The 3D classes (`Transformation3D`, `EuclideanTransformation3D`, `MetricTransfor
 * `MetricTransformation2D`/`3D` **extends** `EuclideanTransformation2D`/`3D`, adding a single `scale` field --
   metric/similarity really is "Euclidean plus scale" in the implementation, not an independent class.
 * `AffineTransformation2D`/`3D` and `ProjectiveTransformation2D`/`3D` extend `Transformation2D`/`3D` directly
-  (they do *not* extend `Metric*`/`Euclidean*`). They only expose one-way upgrade methods (`toAffine()`,
-  `toProjective()`); there is no built-in "downgrade" that tries to recover a simpler transformation from a more
-  general one.
+  (they do *not* extend `Metric*`/`Euclidean*`). Every class can be upgraded to any more general one
+  (`toMetric()`, `toAffine()`, `toProjective()`, always succeeding), and the more general classes can be
+  *downgraded* to a simpler one (`toEuclidean()`, `toMetric()`, `toAffine()`), which throws
+  `InvalidTransformationMatrixException` when the matrix does not have the simpler structure. See
+  <<converting-transformations>>.
 
 `ProjectiveTransformation2D`/`3D` makes the nesting explicit in its own javadoc: its internal matrix has an
 extra "projective parameters" row that is `[0, ..., 0, 1]` (up to scale) for every transformation that is really
@@ -466,15 +471,116 @@ stem:[4\times4] symmetric matrix. This is why, in self-calibration literature, r
 stem:[\mathbf{Q}^*_\infty] is treated as *the* way to upgrade a projective reconstruction straight to metric in one
 step, rather than recovering stem:[\boldsymbol{\Pi}_\infty] and stem:[\boldsymbol{\Omega}_\infty] separately.
 
-`irurueta-geometry` does **not** ship such a self-calibration/stratified-upgrade estimator -- there is no
-`toAffine()`/`toMetric()` on `ProjectiveTransformation2D`/`3D`, and no class under
+`irurueta-geometry` does **not** ship such a self-calibration/stratified-upgrade estimator. The
+`toAffine()`/`toMetric()`/`toEuclidean()` methods of `ProjectiveTransformation2D`/`3D` only *recognize* a matrix that
+already is affine, metric or Euclidean (see <<converting-transformations>>); they do not look for the plane at
+infinity or the absolute conic. No class under
 `com.irurueta.geometry.estimators` or `com.irurueta.geometry.refiners` computes stem:[\boldsymbol{\Pi}_\infty] or
 stem:[\mathbf{Q}^*_\infty] from image data. What the library *does* give you is exactly the algebraic building blocks
 above -- the canonical values of stem:[\boldsymbol{\Pi}_\infty], stem:[\boldsymbol{\Omega}_\infty] and stem:[\mathbf{Q}^*_\infty],
-and the one-directional Euclidean&#8594;metric&#8594;affine&#8594;projective upgrade chain -- so that, given a
+and the Euclidean&#8594;metric&#8594;affine&#8594;projective upgrade chain together with its structure-checking
+downgrades -- so that, given a
 `Plane`/`Conic`/`DualQuadric` identified by some other means (vanishing points, orthogonal-plane constraints,
 Kruppa's equations, etc.), an application can still build the matrices stem:[\mathbf{T}_{PA}]/stem:[\mathbf{T}_{PM}]
 above by hand.
+
+[#converting-transformations]
+== Converting between transformations and recovering one from a matrix
+
+Upgrading is always possible because each family is a special case of the next one: `toMetric()`, `toAffine()` and
+`toProjective()` just embed the parameters (with `result` overloads that fill an existing instance). Going the other
+way is a *recognition* problem: given a homogeneous matrix stem:[\mathbf{T}], decide whether it is (up to a scale
+factor) an affine, metric or Euclidean transformation and, if so, recover its parameters. The same logic powers
+`fromMatrix(Matrix)` and `isValidMatrix(Matrix)` on `EuclideanTransformation2D`/`3D`, `MetricTransformation2D`/`3D`,
+`AffineTransformation2D`/`3D` and `ProjectiveTransformation2D`/`3D` (the latter only checks that the matrix has the
+right size and is not degenerate), and the `isAffine()`/`isMetric()`/`isEuclidean()` and
+`toAffine()`/`toMetric()`/`toEuclidean()` methods of the more general classes.
+
+The conversion proceeds in the following steps, for an stem:[(n+1)\times(n+1)] matrix with stem:[n=2] or stem:[n=3]:
+
+. *Normalization by stem:[T_{n,n}].* A projective matrix is only defined up to a non-zero scale, so the
+  matrix is divided by its last element (negative values are allowed and simply flip the sign of the whole matrix). If
+  stem:[|T_{n,n}| \le \varepsilon\,\lVert\mathbf{T}\rVert_F] the matrix has no finite affine representation and the
+  conversion fails.
+. *Last-row test.* The row stem:[[T_{n,0}, \dots, T_{n,n-1}]] must vanish (again relative to
+  stem:[\lVert\mathbf{T}\rVert_F]); otherwise the matrix is a true projective transformation, which moves the plane
+  (or line) at infinity, and it is not affine (see <<_the_plane_at_infinity_fixes_the_affine_stratum>>).
+. *Similarity test.* The upper-left block stem:[\mathbf{A}] is a similarity, stem:[\mathbf{A} = s\,\mathbf{R}], exactly
+  when stem:[\mathbf{A}\mathbf{A}^{\mathsf T} = s^2\mathbf{I}], and then
+  stem:[s^2 = \operatorname{trace}(\mathbf{A}\mathbf{A}^{\mathsf T})/n]. Every entry of
+  stem:[\mathbf{A}\mathbf{A}^{\mathsf T} - s^2\mathbf{I}] must be within stem:[\varepsilon\,s^2] of zero. This is the
+  matrix counterpart of the dual absolute conic/quadric invariance proved in the
+  <<_the_absolute_conic_and_dual_absolute_quadric_fix_the_metric_stratum,invariants section>>.
+. *Sign of the scale.* In 3D the sign of the scale is taken from stem:[\det\mathbf{A}]: a negative determinant
+  yields a negative scale (so `MetricTransformation3D` can represent a rotation composed with a point reflection,
+  stem:[-s\,\mathbf{R}] with stem:[\mathbf{R}] a proper rotation). In 2D a negative scale cannot be told apart from a
+  stem:[180^\circ] rotation (stem:[-\mathbf{R}] is already a rotation), so the scale is always positive and
+  a negative determinant, which is a reflection, is rejected.
+. *Re-orthonormalization.* The rotation is stem:[\mathbf{A}/s], projected onto the closest orthonormal matrix with the
+  singular value decomposition: if stem:[\mathbf{A}/s = \mathbf{U}\mathbf{W}\mathbf{V}^{\mathsf T}], the rotation matrix is
+  stem:[\mathbf{U}\mathbf{V}^{\mathsf T}]. The library deliberately does not use an RQ decomposition here: its factors are only
+  defined up to the signs of the diagonal of stem:[\mathbf{R}], which makes both the sign of the scale and the
+  proper-rotation property ambiguous, whereas the SVD polar factor is unique for non-singular matrices.
+. *Translation.* The translation is the last column divided by stem:[T_{n,n}].
+. *Euclidean check.* `toEuclidean()` additionally requires stem:[|s - 1| \le \varepsilon], that is, a unit scale.
+
+Failures are reported with the checked `InvalidTransformationMatrixException`. Thresholds are *relative*:
+
+[cols="2,1,3",options="header"]
+|===
+|Class |Default |Notes
+
+|`EuclideanTransformation2D`, `AffineTransformation2D`/`3D`, `ProjectiveTransformation2D`/`3D`
+|`1e-9`
+|`DEFAULT_MATRIX_THRESHOLD`, used by every method without an explicit `threshold` argument.
+
+|`EuclideanTransformation3D`
+|`1e-12`
+|`DEFAULT_MATRIX_THRESHOLD` (stricter; inherited by `MetricTransformation3D`).
+
+|`MetricTransformation2D`
+|`1e-9`
+|Inherited from `EuclideanTransformation2D`.
+|===
+
+Every method taking a `threshold` throws `IllegalArgumentException` when it is negative. Pass a larger value
+when the matrix comes from noisy data (for instance a product of many matrices) and a smaller one to be stricter.
+
+[source,java]
+----
+// a similarity in 3D: scale 2, rotation of 30 degrees around Z, some translation
+Rotation3D rotation = new AxisRotation3D(0.0, 0.0, 1.0, Math.PI / 6.0);
+MetricTransformation3D metric = new MetricTransformation3D(rotation, new double[]{1.0, 2.0, 3.0}, 2.0);
+
+// any homogeneous matrix, possibly scaled arbitrarily (here by -5)
+Matrix m = metric.asMatrix();
+m.multiplyByScalar(-5.0);
+
+// recover a metric transformation from the matrix (undoes the global scale and keeps the sign convention)
+MetricTransformation3D recovered = new MetricTransformation3D();
+try {
+    recovered.fromMatrix(m);
+} catch (InvalidTransformationMatrixException e) {
+    // not a similarity: not affine, A * A^T != s^2 * I, ...
+}
+
+// downgrade a projective transformation known to be a rigid motion
+ProjectiveTransformation3D projective = new ProjectiveTransformation3D(m);
+if (projective.isEuclidean()) {
+    EuclideanTransformation3D euclidean = projective.toEuclidean();
+} else if (projective.isMetric()) {
+    // similarity with a scale different from 1
+    MetricTransformation3D similarity = projective.toMetric();
+}
+
+// results can also be written into an existing instance
+EuclideanTransformation3D result = new EuclideanTransformation3D();
+metric.toEuclidean(result, 1e-6); // throws InvalidTransformationMatrixException because scale is 2
+----
+
+NOTE: `Rotation2D.fromMatrix` and `Rotation3D.fromMatrix` accept any orthogonal matrix whose determinant has absolute
+value 1 (reflections included). The conversion methods above filter out reflections beforehand, as described in the
+steps, so the recovered rotation is always a proper one.
 
 == From theory to code
 
@@ -496,7 +602,7 @@ DualConic dualAbsoluteConic = DualConic.createCanonicalDualAbsoluteConic();
 DualQuadric dualAbsoluteQuadric = DualQuadric.createCanonicalDualAbsoluteQuadric();
 ----
 
-And the one-way upgrade chain (Euclidean &#8594; metric &#8594; affine &#8594; projective) walks the strata
+And the upgrade chain (Euclidean &#8594; metric &#8594; affine &#8594; projective) walks the strata
 exactly in the direction the invariants above allow -- each step *adds* a degree of freedom (scale, then general
 linear skew, then the projective row) rather than removing one:
 
@@ -515,6 +621,18 @@ AffineTransformation3D affine = metric.toAffine();
 // appends the implicit last row [0 0 0 1] -- this IS T_A from PHD eq. 1.120 / HZ table 3.2,
 // the exact matrix shape whose invariance of Pi_infinity was proved above
 ProjectiveTransformation3D projective = affine.toProjective();
+----
+
+The chain also runs backwards. Each downgrade checks, with the tests of
+<<converting-transformations>>, exactly the invariants discussed above (last row for stem:[\boldsymbol{\Pi}_\infty],
+stem:[\mathbf{A}\mathbf{A}^{\mathsf T} = s^2\mathbf{I}] for stem:[\mathbf{Q}^*_\infty]) and throws
+`InvalidTransformationMatrixException` otherwise:
+
+[source,java]
+----
+AffineTransformation3D backToAffine = projective.toAffine();
+MetricTransformation3D backToMetric = backToAffine.toMetric();
+EuclideanTransformation3D backToEuclidean = backToMetric.toEuclidean(); // scale must be 1
 ----
 
 `AffineTransformation3D.toProjective()` builds
@@ -741,6 +859,10 @@ https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/iruruet
 |`ProjectiveTransformation3D`
 |https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/ProjectiveTransformation3D.java[Source] +
 https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/ProjectiveTransformation3D.html[Javadoc]
+
+|`InvalidTransformationMatrixException`
+|https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/InvalidTransformationMatrixException.java[Source] +
+https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/InvalidTransformationMatrixException.html[Javadoc]
 |===
 
 == Related pages

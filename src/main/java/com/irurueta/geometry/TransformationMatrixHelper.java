@@ -18,6 +18,7 @@ package com.irurueta.geometry;
 import com.irurueta.algebra.AlgebraException;
 import com.irurueta.algebra.Matrix;
 import com.irurueta.algebra.RQDecomposer;
+import com.irurueta.algebra.SingularValueDecomposer;
 import com.irurueta.algebra.Utils;
 import com.irurueta.algebra.WrongSizeException;
 
@@ -38,6 +39,114 @@ final class TransformationMatrixHelper {
      * Constructor.
      */
     private TransformationMatrixHelper() {
+    }
+
+    /**
+     * Indicates whether provided homogeneous matrix has the form of an affine transformation, that is, its last
+     * element is not zero and its last row is [0 ... 0 t(n,n)], where n is the size of the inhomogeneous block.
+     * Both conditions are checked using a threshold relative to the Frobenius norm of the matrix.
+     *
+     * @param t       homogeneous transformation matrix (size (n + 1) x (n + 1)).
+     * @param inhomSz size of the inhomogeneous block (n).
+     * @param threshold relative threshold below which a value is considered zero.
+     * @return true if the matrix has affine form, false otherwise.
+     */
+    static boolean hasAffineForm(final Matrix t, final int inhomSz, final double threshold) {
+        final var limit = threshold * Utils.normF(t);
+        if (Math.abs(t.getElementAt(inhomSz, inhomSz)) <= limit) {
+            return false;
+        }
+        for (var j = 0; j < inhomSz; j++) {
+            if (Math.abs(t.getElementAt(inhomSz, j)) > limit) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Gets the scale s of an inhomogeneous block A that is a similarity, that is, A = s * R where R is orthonormal,
+     * which is equivalent to A * A' = s^2 * I with s^2 = trace(A * A') / n.
+     * <p>
+     * The sign of the scale is taken from the determinant of A in 3D (negative determinant gives a negative scale,
+     * so that R is a proper rotation). In 2D a negative scale cannot be told apart from a 180 degrees rotation, so
+     * the scale is always positive and a negative determinant (a reflection) is considered invalid.
+     * <p>
+     * RQDecomposer is deliberately not used here: the factors of an RQ decomposition are only defined up to the
+     * signs of the diagonal of R (and the matching rows of Q), so neither the sign of the scale nor a proper
+     * rotation can be recovered from them without further, ambiguous, sign normalization.
+     *
+     * @param a         inhomogeneous block (n x n).
+     * @param inhomSz   size of the inhomogeneous block (n), either 2 or 3.
+     * @param threshold relative threshold used to compare A * A' with s^2 * I.
+     * @return scale, or {@link Double#NaN} if A is not a similarity (including singular matrices and 2D
+     * reflections).
+     */
+    static double similarityScale(final Matrix a, final int inhomSz, final double threshold) {
+        try {
+            final var m = a.multiplyAndReturnNew(a.transposeAndReturnNew());
+            var trace = 0.0;
+            for (var i = 0; i < inhomSz; i++) {
+                trace += m.getElementAt(i, i);
+            }
+            final var s2 = trace / inhomSz;
+            if (!Double.isFinite(s2) || s2 <= 0.0) {
+                return Double.NaN;
+            }
+
+            final var limit = threshold * s2;
+            for (var i = 0; i < inhomSz; i++) {
+                for (var j = 0; j < inhomSz; j++) {
+                    final var expected = i == j ? s2 : 0.0;
+                    if (Math.abs(m.getElementAt(i, j) - expected) > limit) {
+                        return Double.NaN;
+                    }
+                }
+            }
+
+            final var scale = Math.sqrt(s2);
+            final var det = Utils.det(a);
+            if (det < 0.0) {
+                return inhomSz == 2 ? Double.NaN : -scale;
+            }
+            return scale;
+        } catch (final AlgebraException | RuntimeException ignore) {
+            return Double.NaN;
+        }
+    }
+
+    /**
+     * Gets the closest orthonormal matrix to A / scale, computed as U * V' where A / scale = U * W * V' is its
+     * singular value decomposition. The result is ready to be used by {@code Rotation*.fromMatrix}.
+     * <p>
+     * RQDecomposer is not used because its factors have a sign ambiguity (the diagonal of R can be negative with
+     * the corresponding rows of Q flipped), which would yield a rotation that is not the one actually contained
+     * in the matrix. The SVD based polar factor is unique for non-singular matrices.
+     *
+     * @param a     inhomogeneous block (n x n).
+     * @param scale scale of the block (non-zero).
+     * @return closest orthonormal matrix.
+     * @throws AlgebraException if decomposition fails.
+     */
+    static Matrix closestRotation(final Matrix a, final double scale) throws AlgebraException {
+        final var r = a.multiplyByScalarAndReturnNew(1.0 / scale);
+        final var decomposer = new SingularValueDecomposer(r);
+        decomposer.decompose();
+        return decomposer.getU().multiplyAndReturnNew(decomposer.getV().transposeAndReturnNew());
+    }
+
+    /**
+     * Gets a copy of provided homogeneous matrix divided by its last element t(n,n), so that the resulting last
+     * element is one. The sign of the last element is preserved by the division (negative elements are not
+     * discarded).
+     *
+     * @param t homogeneous transformation matrix.
+     * @return new normalized matrix.
+     */
+    static Matrix normalizeByLastElement(final Matrix t) {
+        final var result = new Matrix(t);
+        result.multiplyByScalar(1.0 / t.getElementAt(t.getRows() - 1, t.getColumns() - 1));
+        return result;
     }
 
     /**

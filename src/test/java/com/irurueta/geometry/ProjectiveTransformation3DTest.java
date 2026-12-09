@@ -5486,6 +5486,225 @@ class ProjectiveTransformation3DTest {
         assertEquals(transformation1.getT(), transformation2.getT());
     }
 
+    @Test
+    void fromMatrix_whenValidMatrix_setsCopyOfMatrix() throws WrongSizeException {
+        final var m = Matrix.identity(HOM_COORDS, HOM_COORDS);
+        m.setElementAt(0, HOM_COORDS - 1, 3.0);
+
+        final var transformation = new ProjectiveTransformation3D();
+        transformation.fromMatrix(m);
+
+        assertNotSame(m, transformation.getT());
+        assertEquals(m, transformation.getT());
+        assertFalse(transformation.isDegenerate());
+    }
+
+    @Test
+    void fromMatrix_whenWrongSize_throwsIllegalArgumentException() throws WrongSizeException {
+        final var transformation = new ProjectiveTransformation3D();
+        final var m = new Matrix(HOM_COORDS + 1, HOM_COORDS + 1);
+        assertThrows(IllegalArgumentException.class, () -> transformation.fromMatrix(m));
+    }
+
+    @Test
+    void fromMatrix_whenNull_throwsNullPointerException() {
+        final var transformation = new ProjectiveTransformation3D();
+        assertThrows(NullPointerException.class, () -> transformation.fromMatrix(null));
+    }
+
+    @Test
+    void toAffine_whenAffineMatrixWithArbitraryFactor_recoversAffineTransformation() throws Exception {
+        final var randomizer = new UniformRandomizer();
+        for (var i = 0; i < TIMES; i++) {
+            final var affine = new AffineTransformation3D(
+                    randomScale(randomizer), randomRotation(randomizer), randomTranslation(randomizer));
+            final var expected = affine.asMatrix();
+
+            final var transformation = projectiveWithFactor(expected, randomFactor(randomizer));
+
+            assertTrue(transformation.isAffine());
+            assertTrue(transformation.isAffine(AffineTransformation3D.DEFAULT_MATRIX_THRESHOLD));
+
+            final var result1 = transformation.toAffine();
+            final var result2 = transformation.toAffine(ProjectiveTransformation3D.DEFAULT_MATRIX_THRESHOLD);
+            final var result3 = new AffineTransformation3D();
+            transformation.toAffine(result3);
+            final var result4 = new AffineTransformation3D();
+            transformation.toAffine(result4, ProjectiveTransformation3D.DEFAULT_MATRIX_THRESHOLD);
+
+            assertTrue(expected.equals(result1.asMatrix(), ABSOLUTE_ERROR));
+            assertTrue(expected.equals(result2.asMatrix(), ABSOLUTE_ERROR));
+            assertTrue(expected.equals(result3.asMatrix(), ABSOLUTE_ERROR));
+            assertTrue(expected.equals(result4.asMatrix(), ABSOLUTE_ERROR));
+
+            // result does not share state with the transformation
+            result1.getA().setElementAt(0, 0, 1e6);
+            assertTrue(transformation.isAffine());
+        }
+    }
+
+    @Test
+    void toAffine_whenTrueProjectiveMatrix_throwsInvalidTransformationMatrixException() throws WrongSizeException {
+        final var m = Matrix.identity(HOM_COORDS, HOM_COORDS);
+        m.setElementAt(HOM_COORDS - 1, 0, 0.5);
+        final var transformation = new ProjectiveTransformation3D(m);
+
+        assertFalse(transformation.isAffine());
+        assertFalse(transformation.isMetric());
+        assertFalse(transformation.isEuclidean());
+        assertThrows(InvalidTransformationMatrixException.class, transformation::toAffine);
+        assertThrows(InvalidTransformationMatrixException.class, transformation::toMetric);
+        assertThrows(InvalidTransformationMatrixException.class, transformation::toEuclidean);
+
+        final var result = new AffineTransformation3D(2.0);
+        final var expected = result.asMatrix();
+        assertThrows(InvalidTransformationMatrixException.class, () -> transformation.toAffine(result));
+        assertEquals(expected, result.asMatrix());
+    }
+
+    @Test
+    void toAffine_whenLastElementIsZero_throwsInvalidTransformationMatrixException() throws WrongSizeException {
+        final var m = Matrix.identity(HOM_COORDS, HOM_COORDS);
+        m.setElementAt(HOM_COORDS - 1, HOM_COORDS - 1, 0.0);
+        final var transformation = new ProjectiveTransformation3D(m);
+
+        assertFalse(transformation.isAffine());
+        assertFalse(transformation.isMetric());
+        assertFalse(transformation.isEuclidean());
+        assertThrows(InvalidTransformationMatrixException.class, transformation::toAffine);
+        assertThrows(InvalidTransformationMatrixException.class, transformation::toMetric);
+        assertThrows(InvalidTransformationMatrixException.class, transformation::toEuclidean);
+    }
+
+    @Test
+    void toMetric_whenMetricMatrixWithArbitraryFactor_recoversMetricTransformation() throws Exception {
+        final var randomizer = new UniformRandomizer();
+        for (var i = 0; i < TIMES; i++) {
+            final var scale = randomScale(randomizer);
+            final var rotation = randomRotation(randomizer);
+            final var translation = randomTranslation(randomizer);
+            final var metric = new MetricTransformation3D(rotation, translation, scale);
+            final var expected = metric.asMatrix();
+
+            final var transformation = projectiveWithFactor(expected, randomFactor(randomizer));
+
+            assertTrue(transformation.isMetric());
+            assertTrue(transformation.isMetric(ProjectiveTransformation3D.DEFAULT_MATRIX_THRESHOLD));
+
+            final var result1 = transformation.toMetric();
+            final var result2 = transformation.toMetric(ProjectiveTransformation3D.DEFAULT_MATRIX_THRESHOLD);
+            final var result3 = new MetricTransformation3D();
+            transformation.toMetric(result3);
+            final var result4 = new MetricTransformation3D();
+            transformation.toMetric(result4, ProjectiveTransformation3D.DEFAULT_MATRIX_THRESHOLD);
+
+            for (final var result : new MetricTransformation3D[]{result1, result2, result3, result4}) {
+                assertEquals(scale, result.getScale(), ABSOLUTE_ERROR);
+                assertTrue(expected.equals(result.asMatrix(), ABSOLUTE_ERROR));
+                assertArrayEquals(translation, result.getTranslation(), ABSOLUTE_ERROR);
+            }
+        }
+    }
+
+    @Test
+    void toMetric_whenAffineNonSimilarityMatrix_throwsInvalidTransformationMatrixException()
+            throws WrongSizeException {
+        final var m = Matrix.identity(HOM_COORDS, HOM_COORDS);
+        m.setElementAt(0, 0, 3.0);
+        final var transformation = new ProjectiveTransformation3D(m);
+
+        assertTrue(transformation.isAffine());
+        assertFalse(transformation.isMetric());
+        assertFalse(transformation.isEuclidean());
+        assertThrows(InvalidTransformationMatrixException.class, transformation::toMetric);
+        assertThrows(InvalidTransformationMatrixException.class, transformation::toEuclidean);
+        final var result = new MetricTransformation3D();
+        assertThrows(InvalidTransformationMatrixException.class, () -> transformation.toMetric(result));
+    }
+
+    @Test
+    void toEuclidean_whenEuclideanMatrixWithArbitraryFactor_recoversEuclideanTransformation() throws Exception {
+        final var randomizer = new UniformRandomizer();
+        for (var i = 0; i < TIMES; i++) {
+            final var translation = randomTranslation(randomizer);
+            final var euclidean = new EuclideanTransformation3D(randomRotation(randomizer), translation);
+            final var expected = euclidean.asMatrix();
+
+            final var transformation = projectiveWithFactor(expected, randomFactor(randomizer));
+
+            assertTrue(transformation.isEuclidean());
+            assertTrue(transformation.isEuclidean(ProjectiveTransformation3D.DEFAULT_MATRIX_THRESHOLD));
+
+            final var result1 = transformation.toEuclidean();
+            final var result2 = transformation.toEuclidean(ProjectiveTransformation3D.DEFAULT_MATRIX_THRESHOLD);
+            final var result3 = new EuclideanTransformation3D();
+            transformation.toEuclidean(result3);
+            final var result4 = new EuclideanTransformation3D();
+            transformation.toEuclidean(result4, ProjectiveTransformation3D.DEFAULT_MATRIX_THRESHOLD);
+
+            for (final var result : new EuclideanTransformation3D[]{result1, result2, result3, result4}) {
+                assertTrue(expected.equals(result.asMatrix(), ABSOLUTE_ERROR));
+                assertArrayEquals(translation, result.getTranslation(), ABSOLUTE_ERROR);
+            }
+
+            // a Euclidean matrix is also metric and affine
+            assertTrue(transformation.isMetric());
+            assertTrue(transformation.isAffine());
+        }
+    }
+
+    @Test
+    void toEuclidean_whenMetricMatrixWithScaleDifferentFromOne_throwsInvalidTransformationMatrixException()
+            throws Exception {
+        final var randomizer = new UniformRandomizer();
+        final var metric = new MetricTransformation3D(
+                randomRotation(randomizer), randomTranslation(randomizer), 2.5);
+        final var transformation = new ProjectiveTransformation3D(metric.asMatrix());
+
+        assertTrue(transformation.isMetric());
+        assertFalse(transformation.isEuclidean());
+        assertThrows(InvalidTransformationMatrixException.class, transformation::toEuclidean);
+        final var result = new EuclideanTransformation3D();
+        assertThrows(InvalidTransformationMatrixException.class, () -> transformation.toEuclidean(result));
+    }
+
+    @Test
+    void conversions_whenNegativeThreshold_throwsIllegalArgumentException() {
+        final var transformation = new ProjectiveTransformation3D();
+        assertThrows(IllegalArgumentException.class, () -> transformation.isAffine(-1.0));
+        assertThrows(IllegalArgumentException.class, () -> transformation.isMetric(-1.0));
+        assertThrows(IllegalArgumentException.class, () -> transformation.isEuclidean(-1.0));
+        assertThrows(IllegalArgumentException.class, () -> transformation.toAffine(-1.0));
+        assertThrows(IllegalArgumentException.class, () -> transformation.toMetric(-1.0));
+        assertThrows(IllegalArgumentException.class, () -> transformation.toEuclidean(-1.0));
+    }
+
+    private static double randomScale(final UniformRandomizer randomizer) {
+        return randomizer.nextDouble(0.2, 5.0);
+    }
+
+    private static double randomFactor(final UniformRandomizer randomizer) {
+        final var factor = randomizer.nextDouble(0.1, 10.0);
+        return randomizer.nextBoolean() ? factor : -factor;
+    }
+
+    private static double[] randomTranslation(final UniformRandomizer randomizer) {
+        final var result = new double[3];
+        randomizer.fill(result, -10.0, 10.0);
+        return result;
+    }
+
+    private static ProjectiveTransformation3D projectiveWithFactor(final Matrix m, final double factor) {
+        final var scaled = m.multiplyByScalarAndReturnNew(factor);
+        return new ProjectiveTransformation3D(scaled);
+    }
+
+    private static Rotation3D randomRotation(final UniformRandomizer randomizer) {
+        return new MatrixRotation3D(Math.toRadians(randomizer.nextDouble(-90.0, 90.0)),
+                Math.toRadians(randomizer.nextDouble(-90.0, 90.0)),
+                Math.toRadians(randomizer.nextDouble(-90.0, 90.0)));
+    }
+
     private static void transformPoint(
             final Point3D inputPoint, final Point3D outputPoint, final ProjectiveTransformation3D transformation)
             throws AlgebraException {

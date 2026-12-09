@@ -15,6 +15,7 @@
  */
 package com.irurueta.geometry;
 
+import com.irurueta.algebra.AlgebraException;
 import com.irurueta.algebra.ArrayUtils;
 import com.irurueta.algebra.Matrix;
 import com.irurueta.algebra.WrongSizeException;
@@ -50,6 +51,12 @@ public class EuclideanTransformation2D extends Transformation2D implements Seria
      * Constant defining number of homogeneous coordinates in 2D space.
      */
     public static final int HOM_COORDS = 3;
+
+    /**
+     * Default relative threshold used to determine whether a matrix represents a valid Euclidean transformation
+     * (see {@link #isValidMatrix(Matrix, double)}).
+     */
+    public static final double DEFAULT_MATRIX_THRESHOLD = 1e-9;
 
     /**
      * 2D rotation to be performed on geometric objects.
@@ -508,9 +515,156 @@ public class EuclideanTransformation2D extends Transformation2D implements Seria
      * Converts this transformation into a metric transformation.
      *
      * @return this transformation converted into a metric transformation.
+     * @see <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations">Converting between transformations</a>
      */
     public MetricTransformation2D toMetric() {
         return new MetricTransformation2D(rotation, translation, MetricTransformation2D.DEFAULT_SCALE);
+    }
+
+    /**
+     * Converts this transformation into a metric transformation and stores the result in provided instance.
+     * The result has a default scale and contains independent copies of the rotation and translation of this
+     * transformation.
+     *
+     * @param result instance where the metric transformation will be stored.
+     * @see <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations">Converting between transformations</a>
+     */
+    public void toMetric(final MetricTransformation2D result) {
+        result.setRotation(new Rotation2D(rotation));
+        result.setTranslation(translation.clone());
+        result.setScale(MetricTransformation2D.DEFAULT_SCALE);
+    }
+
+    /**
+     * Converts this transformation into an affine transformation.
+     *
+     * @return this transformation converted into an affine transformation.
+     * @see <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations">Converting between transformations</a>
+     */
+    public AffineTransformation2D toAffine() {
+        final var result = new AffineTransformation2D();
+        toAffine(result);
+        return result;
+    }
+
+    /**
+     * Converts this transformation into an affine transformation and stores the result in provided instance.
+     * The result contains independent copies of the rotation and translation of this transformation.
+     *
+     * @param result instance where the affine transformation will be stored.
+     * @see <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations">Converting between transformations</a>
+     */
+    public void toAffine(final AffineTransformation2D result) {
+        result.setA(rotation.asInhomogeneousMatrix());
+        result.setTranslation(translation.clone());
+    }
+
+    /**
+     * Converts this transformation into a projective transformation.
+     *
+     * @return this transformation converted into a projective transformation.
+     */
+    public ProjectiveTransformation2D toProjective() {
+        final var result = new ProjectiveTransformation2D();
+        toProjective(result);
+        return result;
+    }
+
+    /**
+     * Converts this transformation into a projective transformation and stores the result in provided instance.
+     * The result does not share any state with this transformation.
+     *
+     * @param result instance where the projective transformation will be stored.
+     */
+    public void toProjective(final ProjectiveTransformation2D result) {
+        result.setT(asMatrix());
+        result.normalize();
+    }
+
+    /**
+     * Sets the rotation and translation of this transformation from provided 3x3 homogeneous matrix, using
+     * {@link #DEFAULT_MATRIX_THRESHOLD}.
+     *
+     * @param m homogeneous transformation matrix.
+     * @throws InvalidTransformationMatrixException if the matrix is not a valid Euclidean transformation matrix.
+     * @see #isValidMatrix(Matrix)
+     * @see <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations">Converting between transformations</a>
+     */
+    public void fromMatrix(final Matrix m) throws InvalidTransformationMatrixException {
+        fromMatrix(m, DEFAULT_MATRIX_THRESHOLD);
+    }
+
+    /**
+     * Sets the rotation and translation of this transformation from provided 3x3 homogeneous matrix.
+     * The matrix is normalized by its last element, and must have affine form (last row equal to [0 0 1]), and
+     * its upper-left 2x2 block A must be a rotation (A * A' = I and positive determinant, so that scale is one and
+     * reflections are rejected).
+     *
+     * @param m         homogeneous transformation matrix.
+     * @param threshold relative threshold used to check the matrix.
+     * @throws InvalidTransformationMatrixException if the matrix is not a valid Euclidean transformation matrix.
+     * @throws IllegalArgumentException             if threshold is negative.
+     * @see #isValidMatrix(Matrix, double)
+     * @see <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations">Converting between transformations</a>
+     */
+    public void fromMatrix(final Matrix m, final double threshold) throws InvalidTransformationMatrixException {
+        if (threshold < 0.0) {
+            throw new IllegalArgumentException();
+        }
+        if (!isValidMatrix(m, threshold)) {
+            throw new InvalidTransformationMatrixException();
+        }
+
+        try {
+            final var normalized = TransformationMatrixHelper.normalizeByLastElement(m);
+            final var a = normalized.getSubmatrix(0, 0, 1, 1);
+            final var scale = TransformationMatrixHelper.similarityScale(a, 2, threshold);
+            final var newRotation = new Rotation2D();
+            newRotation.fromMatrix(TransformationMatrixHelper.closestRotation(a, scale), threshold);
+
+            rotation = newRotation;
+            translation = new double[]{normalized.getElementAt(0, 2), normalized.getElementAt(1, 2)};
+        } catch (final AlgebraException | InvalidRotationMatrixException | RuntimeException e) {
+            throw new InvalidTransformationMatrixException(e);
+        }
+    }
+
+    /**
+     * Indicates whether provided matrix is a valid Euclidean transformation matrix, using
+     * {@link #DEFAULT_MATRIX_THRESHOLD}.
+     *
+     * @param m matrix to be checked.
+     * @return true if valid, false otherwise.
+     */
+    public static boolean isValidMatrix(final Matrix m) {
+        return isValidMatrix(m, DEFAULT_MATRIX_THRESHOLD);
+    }
+
+    /**
+     * Indicates whether provided matrix is a valid Euclidean transformation matrix: it is 3x3, has affine form,
+     * and its normalized upper-left 2x2 block is orthonormal with positive determinant (scale one).
+     *
+     * @param m         matrix to be checked.
+     * @param threshold relative threshold used to check the matrix.
+     * @return true if valid, false otherwise.
+     * @throws IllegalArgumentException if threshold is negative.
+     */
+    public static boolean isValidMatrix(final Matrix m, final double threshold) {
+        if (threshold < 0.0) {
+            throw new IllegalArgumentException();
+        }
+        if (m.getRows() != HOM_COORDS || m.getColumns() != HOM_COORDS
+                || !TransformationMatrixHelper.hasAffineForm(m, 2, threshold)) {
+            return false;
+        }
+
+        try {
+            final var a = TransformationMatrixHelper.normalizeByLastElement(m).getSubmatrix(0, 0, 1, 1);
+            final var scale = TransformationMatrixHelper.similarityScale(a, 2, threshold);
+            return Double.isFinite(scale) && Math.abs(scale - 1.0) <= threshold;
+        } catch (final RuntimeException ignore) {
+            return false;
+        }
     }
 
     /**

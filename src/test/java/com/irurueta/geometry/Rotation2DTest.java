@@ -352,6 +352,18 @@ class Rotation2DTest {
     }
 
     @Test
+    void isValidRotationMatrix_whenOrthogonalWithDeterminantDifferentFromOne_returnsFalse() throws WrongSizeException {
+        // diagonal matrix with determinant 0.25 (|det| < 1) used to be accepted
+        final var m = Matrix.identity(Rotation2D.ROTATION2D_INHOM_MATRIX_ROWS,
+                Rotation2D.ROTATION2D_INHOM_MATRIX_COLS);
+        m.multiplyByScalar(0.5);
+
+        assertFalse(Rotation2D.isValidRotationMatrix(m));
+        assertFalse(Rotation2D.isValidRotationMatrix(m, ABSOLUTE_ERROR));
+        assertThrows(InvalidRotationMatrixException.class, () -> new Rotation2D(m));
+    }
+
+    @Test
     void fromInhomogeneousMatrix_whenValidOrInvalidMatrix_validatesAndSetsRotation() throws WrongSizeException,
             InvalidRotationMatrixException {
 

@@ -6,6 +6,14 @@ NOTE: This documentation was generated with the assistance of AI. Please report 
 
 == Unreleased
 
+* ✨ Transformations can now be converted in both directions and recovered from a homogeneous matrix. Euclidean and
+  metric transformations gained `toAffine`/`toProjective` (and `result` overloads); `fromMatrix`/`isValidMatrix` were
+  added to all 2D and 3D classes; affine and projective transformations gained `isMetric`/`isEuclidean`,
+  `toMetric`/`toEuclidean` (and `isAffine`/`toAffine` for projective ones), all with optional relative thresholds. A
+  non-convertible matrix raises the new `InvalidTransformationMatrixException`. See the
+  xref:transformations.adoc#converting-transformations[Transformations] page.
+* 🐛 `Rotation2D.isValidRotationMatrix` now checks `|abs(det) - 1| < threshold` instead of accepting any matrix whose
+  determinant had an absolute value below `1 + threshold`.
 * ✨ Added estimation of Euclidean transformations from line (2D) and plane (3D) correspondences (3 lines or 3 planes):
   `LineCorrespondenceEuclideanTransformation2DEstimator`, `PlaneCorrespondenceEuclideanTransformation3DEstimator`,
   their refiners and robust estimators (RANSAC, LMedS, MSAC, PROSAC, PROMedS), plus the new constructors and

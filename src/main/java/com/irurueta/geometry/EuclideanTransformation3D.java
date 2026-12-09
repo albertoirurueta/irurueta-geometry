@@ -15,6 +15,7 @@
  */
 package com.irurueta.geometry;
 
+import com.irurueta.algebra.AlgebraException;
 import com.irurueta.algebra.ArrayUtils;
 import com.irurueta.algebra.Matrix;
 import com.irurueta.algebra.WrongSizeException;
@@ -50,6 +51,13 @@ public class EuclideanTransformation3D extends Transformation3D implements Seria
      * Constant defining number of homogeneous coordinates in 3D space.
      */
     public static final int HOM_COORDS = 4;
+
+    /**
+     * Default threshold used to determine whether a matrix is a valid Euclidean transformation matrix.
+     * The threshold is relative: it is compared against the norm of the matrix (affine form) or against the
+     * scale of the linear part (orthogonality and unit scale).
+     */
+    public static final double DEFAULT_MATRIX_THRESHOLD = 1e-12;
 
     /**
      * 3D rotation to be performed on geometric objects.
@@ -574,9 +582,136 @@ public class EuclideanTransformation3D extends Transformation3D implements Seria
      * Converts this transformation into a metric transformation.
      *
      * @return this transformation converted into a metric transformation.
+     * @see <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations">Converting between transformations</a>
      */
     public MetricTransformation3D toMetric() {
         return new MetricTransformation3D(rotation, translation, MetricTransformation3D.DEFAULT_SCALE);
+    }
+
+    /**
+     * Converts this transformation into a metric transformation and stores the result in provided instance.
+     * Rotation and translation are copied, so that the result does not share any state with this instance.
+     * The scale of the result is set to {@link MetricTransformation3D#DEFAULT_SCALE}.
+     *
+     * @param result instance where the metric transformation will be stored.
+     * @see <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations">Converting between transformations</a>
+     */
+    public void toMetric(final MetricTransformation3D result) {
+        result.setRotation(copyRotation());
+        result.setTranslation(translation[0], translation[1], translation[2]);
+        result.setScale(MetricTransformation3D.DEFAULT_SCALE);
+    }
+
+    /**
+     * Converts this transformation into an affine transformation.
+     * Rotation and translation are copied, so that the result does not share any state with this instance.
+     *
+     * @return this transformation converted into an affine transformation.
+     * @see <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations">Converting between transformations</a>
+     */
+    public AffineTransformation3D toAffine() {
+        return new AffineTransformation3D(rotation.asInhomogeneousMatrix(), translation.clone());
+    }
+
+    /**
+     * Converts this transformation into an affine transformation and stores the result in provided instance.
+     * Rotation and translation are copied, so that the result does not share any state with this instance.
+     *
+     * @param result instance where the affine transformation will be stored.
+     * @see <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations">Converting between transformations</a>
+     */
+    public void toAffine(final AffineTransformation3D result) {
+        result.setA(rotation.asInhomogeneousMatrix());
+        result.setTranslation(translation.clone());
+    }
+
+    /**
+     * Converts this transformation into a projective transformation.
+     * The result does not share any state with this instance.
+     *
+     * @return this transformation converted into a projective transformation.
+     */
+    public ProjectiveTransformation3D toProjective() {
+        return new ProjectiveTransformation3D(asMatrix());
+    }
+
+    /**
+     * Converts this transformation into a projective transformation and stores the result in provided instance.
+     * The result does not share any state with this instance.
+     *
+     * @param result instance where the projective transformation will be stored.
+     */
+    public void toProjective(final ProjectiveTransformation3D result) {
+        result.setT(asMatrix());
+    }
+
+    /**
+     * Sets rotation and translation of this transformation from provided 4x4 matrix.
+     * The matrix must have affine form (last row proportional to [0 0 0 1], after normalizing by the last
+     * element), its 3x3 linear part must be orthogonal with unit scale (A * A^T = I) and have a positive
+     * determinant (no reflections). The rotation type of this instance is kept.
+     *
+     * @param m         matrix to be converted.
+     * @param threshold relative threshold used to validate the matrix.
+     * @throws InvalidTransformationMatrixException if the matrix does not represent a Euclidean transformation.
+     * @throws IllegalArgumentException             if threshold is negative.
+     * @see #isValidMatrix(Matrix, double)
+     * @see <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations">Converting between transformations</a>
+     */
+    public void fromMatrix(final Matrix m, final double threshold) throws InvalidTransformationMatrixException {
+        final var a = validLinearPart(m, threshold);
+        if (a == null) {
+            throw new InvalidTransformationMatrixException();
+        }
+
+        try {
+            final var r = TransformationMatrixHelper.closestRotation(a, 1.0);
+            rotation.fromInhomogeneousMatrix(r, Rotation3D.DEFAULT_VALID_THRESHOLD);
+        } catch (final AlgebraException | InvalidRotationMatrixException e) {
+            throw new InvalidTransformationMatrixException(e);
+        }
+
+        final var w = m.getElementAt(HOM_COORDS - 1, HOM_COORDS - 1);
+        translation[0] = m.getElementAt(0, HOM_COORDS - 1) / w;
+        translation[1] = m.getElementAt(1, HOM_COORDS - 1) / w;
+        translation[2] = m.getElementAt(2, HOM_COORDS - 1) / w;
+    }
+
+    /**
+     * Sets rotation and translation of this transformation from provided 4x4 matrix using
+     * {@link #DEFAULT_MATRIX_THRESHOLD}.
+     *
+     * @param m matrix to be converted.
+     * @throws InvalidTransformationMatrixException if the matrix does not represent a Euclidean transformation.
+     * @see #fromMatrix(Matrix, double)
+     * @see <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations">Converting between transformations</a>
+     */
+    public void fromMatrix(final Matrix m) throws InvalidTransformationMatrixException {
+        fromMatrix(m, DEFAULT_MATRIX_THRESHOLD);
+    }
+
+    /**
+     * Indicates whether provided matrix represents a Euclidean transformation, that is, it is 4x4, has affine
+     * form, its linear part is orthogonal with unit scale and has a positive determinant.
+     *
+     * @param m         matrix to be checked.
+     * @param threshold relative threshold used to validate the matrix.
+     * @return true if the matrix is a valid Euclidean transformation matrix, false otherwise.
+     * @throws IllegalArgumentException if threshold is negative.
+     */
+    public static boolean isValidMatrix(final Matrix m, final double threshold) {
+        return validLinearPart(m, threshold) != null;
+    }
+
+    /**
+     * Indicates whether provided matrix represents a Euclidean transformation using
+     * {@link #DEFAULT_MATRIX_THRESHOLD}.
+     *
+     * @param m matrix to be checked.
+     * @return true if the matrix is a valid Euclidean transformation matrix, false otherwise.
+     */
+    public static boolean isValidMatrix(final Matrix m) {
+        return isValidMatrix(m, DEFAULT_MATRIX_THRESHOLD);
     }
 
     /**
@@ -823,5 +958,43 @@ public class EuclideanTransformation3D extends Transformation3D implements Seria
         } catch (final LockedException | NotReadyException ignore) {
             // never thrown
         }
+    }
+
+    /**
+     * Validates provided matrix as a Euclidean transformation matrix.
+     *
+     * @param m         matrix to be validated.
+     * @param threshold relative threshold.
+     * @return normalized 3x3 linear part, or null if the matrix is not valid.
+     * @throws IllegalArgumentException if threshold is negative.
+     */
+    private static Matrix validLinearPart(final Matrix m, final double threshold) {
+        if (threshold < 0.0) {
+            throw new IllegalArgumentException();
+        }
+        if (m.getRows() != HOM_COORDS || m.getColumns() != HOM_COORDS) {
+            return null;
+        }
+        if (!TransformationMatrixHelper.hasAffineForm(m, HOM_COORDS - 1, threshold)) {
+            return null;
+        }
+
+        final var a = TransformationMatrixHelper.normalizeByLastElement(m).getSubmatrix(
+                0, 0, HOM_COORDS - 2, HOM_COORDS - 2);
+        final var scale = TransformationMatrixHelper.similarityScale(a, HOM_COORDS - 1, threshold);
+        // NaN (invalid) and negative scale (reflection) both fail this comparison
+        if (Double.isNaN(scale) || scale <= 0.0 || Math.abs(scale - 1.0) > threshold) {
+            return null;
+        }
+        return a;
+    }
+
+    /**
+     * Creates an independent copy of the rotation of this transformation.
+     *
+     * @return copy of the rotation.
+     */
+    private Rotation3D copyRotation() {
+        return rotation.combineAndReturnNew(Rotation3D.create());
     }
 }
