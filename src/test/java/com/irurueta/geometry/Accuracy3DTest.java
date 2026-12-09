@@ -264,11 +264,15 @@ class Accuracy3DTest {
 
         final var rotationMatrix = rotation.asInhomogeneousMatrix();
         final var covarianceMatrix = rotationMatrix.multiplyAndReturnNew(Matrix.diagonal(sqrSemiAxesLengths)
-                .multiplyAndReturnNew(rotationMatrix));
+                .multiplyAndReturnNew(rotationMatrix.transposeAndReturnNew()));
 
         final var accuracy = new Accuracy3D(covarianceMatrix);
 
         final var flattenedAccuracy = accuracy.flattenTo2D();
+
+        // the flattened covariance is the marginal one: the top-left 2x2 block of the 3D covariance
+        assertTrue(covarianceMatrix.getSubmatrix(0, 0, 1, 1).equals(
+                flattenedAccuracy.getCovarianceMatrix(), ABSOLUTE_ERROR));
 
         // the confidence is kept, and the factor comes from 2 degrees of freedom
         assertEquals(accuracy.getConfidence(), flattenedAccuracy.getConfidence(), 0.0);
@@ -279,14 +283,12 @@ class Accuracy3DTest {
         final var ellipse = accuracy.intersectWithPlane();
         final var flattenedEllipse = flattenedAccuracy.toEllipse();
 
-        // the flattened ellipse uses the 2D factor instead of the 3D one
+        // the intersection with the xy plane is the conditional distribution on z, whose covariance is
+        // never larger than the marginal one, hence once both are scaled by the same factor the
+        // flattened ellipse contains the intersected one
         final var ratio = flattenedAccuracy.getStandardDeviationFactor() / accuracy.getStandardDeviationFactor();
-        assertEquals(flattenedEllipse.getSemiMajorAxis(), ratio * ellipse.getSemiMajorAxis(), ABSOLUTE_ERROR);
-        assertEquals(flattenedEllipse.getSemiMinorAxis(), ratio * ellipse.getSemiMinorAxis(), ABSOLUTE_ERROR);
-        // because ellipses are symmetric, there is a rotation ambiguity
-        assertTrue(Math.abs(ellipse.getRotationAngle() - flattenedEllipse.getRotationAngle())
-                <= ABSOLUTE_ERROR || Math.abs(Math.abs(ellipse.getRotationAngle()
-                - flattenedEllipse.getRotationAngle()) - Math.PI) <= ABSOLUTE_ERROR);
+        assertTrue(flattenedEllipse.getSemiMajorAxis() >= ratio * ellipse.getSemiMajorAxis() - ABSOLUTE_ERROR);
+        assertTrue(flattenedEllipse.getSemiMinorAxis() >= ratio * ellipse.getSemiMinorAxis() - ABSOLUTE_ERROR);
 
         assertEquals(ellipse.getCenter(), Point2D.create());
         assertEquals(flattenedEllipse.getCenter(), Point2D.create());
@@ -368,15 +370,13 @@ class Accuracy3DTest {
     }
 
     @Test
-    void flattenTo2D_whenNoCorrelationWithZ_shareInsideMatchesConfidence() throws AlgebraException,
+    void flattenTo2D_whenCorrelatedWithZ_shareInsideMatchesConfidence() throws AlgebraException,
             GeometryException {
         final var random = new Random(SEED);
-        // block diagonal factor: x and y are independent of z, so the flattened ellipse is the xy marginal
+        // a strong correlation between z and x, y: the flattened ellipse must still hold the confidence
         final var a = randomFactor(random);
-        for (var i = 0; i < 2; i++) {
-            a[i][2] = 0.0;
-            a[2][i] = 0.0;
-        }
+        a[0][2] = 1.0;
+        a[1][2] = -1.0;
 
         final var accuracy = new Accuracy3D(covarianceOf(a), 0.9);
         final var flattenedAccuracy = accuracy.flattenTo2D();
