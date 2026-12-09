@@ -233,12 +233,8 @@ class Accuracy2DTest {
     }
 
     @Test
-    void setConfidence_whenEdgeValues_returnsZeroAndInfiniteFactor() {
+    void setConfidence_whenOne_returnsInfiniteFactor() {
         final var accuracy = new Accuracy2D();
-
-        accuracy.setConfidence(0.0);
-        assertEquals(0.0, accuracy.getStandardDeviationFactor(), 0.0);
-        assertEquals(0.0, accuracy.getConfidence(), 0.0);
 
         accuracy.setConfidence(1.0);
         assertEquals(Double.POSITIVE_INFINITY, accuracy.getStandardDeviationFactor(), 0.0);
@@ -247,6 +243,36 @@ class Accuracy2DTest {
         final var accuracy2 = new Accuracy2D(1.0);
         assertEquals(Double.POSITIVE_INFINITY, accuracy2.getStandardDeviationFactor(), 0.0);
         assertEquals(1.0, accuracy2.getConfidence(), 0.0);
+    }
+
+    @Test
+    void setConfidence_whenZeroOrNaN_throwsIllegalArgumentException() {
+        final var accuracy = new Accuracy2D();
+        final var factor = accuracy.getStandardDeviationFactor();
+        final var confidence = accuracy.getConfidence();
+
+        // a confidence of 0 would result in a degenerate factor of 0, which is rejected as a factor too
+        assertThrows(IllegalArgumentException.class, () -> accuracy.setConfidence(0.0));
+        assertThrows(IllegalArgumentException.class, () -> accuracy.setConfidence(Double.NaN));
+        assertThrows(IllegalArgumentException.class, () -> new Accuracy2D(0.0));
+        assertThrows(IllegalArgumentException.class, () -> new Accuracy2D(Double.NaN));
+
+        // values are left unchanged
+        assertEquals(factor, accuracy.getStandardDeviationFactor(), 0.0);
+        assertEquals(confidence, accuracy.getConfidence(), 0.0);
+    }
+
+    @Test
+    void setStandardDeviationFactor_whenNaN_throwsIllegalArgumentException() {
+        final var accuracy = new Accuracy2D();
+        final var factor = accuracy.getStandardDeviationFactor();
+        final var confidence = accuracy.getConfidence();
+
+        assertThrows(IllegalArgumentException.class, () -> accuracy.setStandardDeviationFactor(Double.NaN));
+
+        // values are left unchanged
+        assertEquals(factor, accuracy.getStandardDeviationFactor(), 0.0);
+        assertEquals(confidence, accuracy.getConfidence(), 0.0);
     }
 
     @Test

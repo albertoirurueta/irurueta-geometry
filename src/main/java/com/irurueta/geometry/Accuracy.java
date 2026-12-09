@@ -136,7 +136,7 @@ public abstract class Accuracy implements Serializable {
      * Constructor.
      *
      * @param confidence confidence of provided accuracy of an estimated position.
-     * @throws IllegalArgumentException if provided value is not within 0 and 1.
+     * @throws IllegalArgumentException if provided value is not greater than 0 and up to 1, or is NaN.
      */
     protected Accuracy(final double confidence) {
         this.confidence = confidenceFromFactor(DEFAULT_STANDARD_DEVIATION_FACTOR);
@@ -151,7 +151,7 @@ public abstract class Accuracy implements Serializable {
      * @param confidence       confidence of provided accuracy of an estimated position.
      * @throws IllegalArgumentException                    if provided matrix is not square (it must also be
      *                                                     positive definite to be properly converted to a geometric figure - e.g. an ellipse or
-     *                                                     an ellipsoid), or if provided confidence value is not within 0 and 1.
+     *                                                     an ellipsoid), or if provided confidence value is not greater than 0 and up to 1, or is NaN.
      * @throws NonSymmetricPositiveDefiniteMatrixException if provided matrix is not symmetric and
      *                                                     positive definite.
      */
@@ -254,11 +254,11 @@ public abstract class Accuracy implements Serializable {
      * 2.448 in 2D and 2.795 in 3D.
      *
      * @param standardDeviationFactor standard deviation factor to be set.
-     * @throws IllegalArgumentException if provided value is zero or negative, or if the confidence cannot
-     *                                  be computed due to numerically unstable input.
+     * @throws IllegalArgumentException if provided value is zero, negative or NaN, or if the confidence
+     *                                  cannot be computed due to numerically unstable input.
      */
     public void setStandardDeviationFactor(final double standardDeviationFactor) {
-        if (standardDeviationFactor <= 0.0) {
+        if (Double.isNaN(standardDeviationFactor) || standardDeviationFactor <= 0.0) {
             throw new IllegalArgumentException();
         }
         this.standardDeviationFactor = standardDeviationFactor;
@@ -280,19 +280,20 @@ public abstract class Accuracy implements Serializable {
 
     /**
      * Sets confidence of provided accuracy of estimated point or measure.
-     * This is expressed as a value between 0 and 1, where 1 indicates a 100% confidence
+     * This is expressed as a value greater than 0 and up to 1, where 1 indicates a 100% confidence
      * that the real point or measure is within provided accuracy.
      * The standard deviation factor is updated to {@code sqrt(F^-1(confidence; n))}, where {@code F^-1}
      * is the inverse chi-square cumulative distribution and {@code n} the number of dimensions.
-     * A confidence of 0.0 results in a factor of 0.0, and a confidence of 1.0 in a factor of
-     * {@link Double#POSITIVE_INFINITY}.
+     * A confidence of 1.0 results in a factor of {@link Double#POSITIVE_INFINITY}. A confidence of 0.0 is
+     * rejected, because it would result in a factor of 0.0 (a degenerate figure), which
+     * {@link #setStandardDeviationFactor(double)} also rejects.
      *
      * @param confidence confidence of provided accuracy of estimated point or measure.
-     * @throws IllegalArgumentException if provided value is not within 0 and 1, or if the factor cannot
-     *                                  be computed due to numerically unstable input.
+     * @throws IllegalArgumentException if provided value is zero, negative, greater than 1 or NaN, or if the
+     *                                  factor cannot be computed due to numerically unstable input.
      */
     public void setConfidence(final double confidence) {
-        if (confidence < 0.0 || confidence > 1.0) {
+        if (Double.isNaN(confidence) || confidence <= 0.0 || confidence > 1.0) {
             throw new IllegalArgumentException();
         }
         this.confidence = confidence;
@@ -360,16 +361,13 @@ public abstract class Accuracy implements Serializable {
     /**
      * Converts a confidence into a standard deviation factor using the inverse chi-square distribution
      * with as many degrees of freedom as dimensions.
-     * Edge values are handled explicitly: 0.0 results in 0.0 and 1.0 in positive infinity.
+     * A confidence of 1.0 is handled explicitly and results in positive infinity.
      *
-     * @param confidence confidence, between 0 and 1.
+     * @param confidence confidence, greater than 0 and up to 1.
      * @return standard deviation factor.
      * @throws IllegalArgumentException if the distribution cannot be computed due to numerical instability.
      */
     private double factorFromConfidence(final double confidence) {
-        if (confidence <= 0.0) {
-            return 0.0;
-        }
         if (confidence >= 1.0) {
             return Double.POSITIVE_INFINITY;
         }
