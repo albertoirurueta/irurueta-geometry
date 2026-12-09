@@ -306,8 +306,9 @@ public class MetricTransformation3D extends EuclideanTransformation3D implements
 
     /**
      * Converts this transformation into a metric transformation and stores the result in provided instance.
-     * The result contains independent copies of the rotation and translation of this transformation, and the
-     * same scale.
+     * Because this method is inherited, and this instance is already metric, this method actually copies this
+     * instance into provided result: the result contains independent copies of the rotation and translation of
+     * this transformation, and the same scale.
      *
      * @param result instance where the metric transformation will be stored.
      * @see <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations">Converting between transformations</a>
