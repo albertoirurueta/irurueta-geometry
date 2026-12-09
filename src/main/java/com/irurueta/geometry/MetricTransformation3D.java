@@ -15,6 +15,7 @@
  */
 package com.irurueta.geometry;
 
+import com.irurueta.algebra.AlgebraException;
 import com.irurueta.algebra.ArrayUtils;
 import com.irurueta.algebra.Matrix;
 import com.irurueta.algebra.WrongSizeException;
@@ -285,6 +286,7 @@ public class MetricTransformation3D extends EuclideanTransformation3D implements
      * this method just returns a copy of this transformation.
      *
      * @return this transformation converted into a metric transformation.
+     * @see <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations">Converting between transformations</a>
      */
     @Override
     public MetricTransformation3D toMetric() {
@@ -295,9 +297,200 @@ public class MetricTransformation3D extends EuclideanTransformation3D implements
      * Converts this transformation into an affine transformation.
      *
      * @return this transformation converted into an affine transformation.
+     * @see <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations">Converting between transformations</a>
      */
+    @Override
     public AffineTransformation3D toAffine() {
         return new AffineTransformation3D(scale, getRotation(), getTranslation());
+    }
+
+    /**
+     * Converts this transformation into a metric transformation and stores the result in provided instance.
+     * Because this method is inherited, and this instance is already metric, this method actually copies this
+     * instance into provided result: the result contains independent copies of the rotation and translation of
+     * this transformation, and the same scale.
+     *
+     * @param result instance where the metric transformation will be stored.
+     * @see <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations">Converting between transformations</a>
+     */
+    @Override
+    public void toMetric(final MetricTransformation3D result) {
+        super.toMetric(result);
+        result.setScale(scale);
+    }
+
+    /**
+     * Converts this transformation into an affine transformation and stores the result in provided instance.
+     * The linear part of the result is the rotation multiplied by the scale. The result contains independent copies
+     * of the data of this transformation.
+     *
+     * @param result instance where the affine transformation will be stored.
+     * @see <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations">Converting between transformations</a>
+     */
+    @Override
+    public void toAffine(final AffineTransformation3D result) {
+        final var a = getRotation().asInhomogeneousMatrix();
+        a.multiplyByScalar(scale);
+        result.setA(a);
+        result.setTranslation(getTranslation().clone());
+    }
+
+    /**
+     * Converts this transformation into a projective transformation and stores the result in provided instance.
+     * The matrix of the result takes the scale of this transformation into account.
+     *
+     * @param result instance where the projective transformation will be stored.
+     */
+    @Override
+    public void toProjective(final ProjectiveTransformation3D result) {
+        result.setT(asMatrix());
+        result.normalize();
+    }
+
+    /**
+     * Sets the scale, rotation and translation of this transformation from provided 4x4 homogeneous matrix.
+     * The matrix is normalized by its last element, and must have affine form (last row equal to
+     * [0 0 0 1]) and its upper-left 3x3 block A must satisfy A * A' = s^2 * I. The scale is
+     * recovered from A and the rotation is the closest orthonormal matrix to A / s.
+     * See the documentation page Transformations for details.
+     *
+     * @param m         homogeneous transformation matrix.
+     * @param threshold relative threshold used to check the matrix.
+     * @throws InvalidTransformationMatrixException if the matrix is not a valid metric transformation matrix.
+     * @throws IllegalArgumentException             if threshold is negative.
+     * @see <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations">Converting between transformations</a>
+     */
+    @Override
+    public void fromMatrix(final Matrix m, final double threshold) throws InvalidTransformationMatrixException {
+        final var a = validLinearPart(m, threshold);
+        if (a == null) {
+            throw new InvalidTransformationMatrixException();
+        }
+
+        try {
+            final var newScale = TransformationMatrixHelper.similarityScale(a, 3, threshold);
+            final var r = TransformationMatrixHelper.closestRotation(a, newScale);
+            // a new rotation is created (keeping the rotation type) because the current one may be shared
+            final var newRotation = Rotation3D.create(getRotation().getType());
+            newRotation.fromInhomogeneousMatrix(r, Rotation3D.DEFAULT_VALID_THRESHOLD);
+            setRotation(newRotation);
+            final var w = m.getElementAt(3, 3);
+            final var newTranslation = new double[]{
+                m.getElementAt(0, 3) / w, m.getElementAt(1, 3) / w, m.getElementAt(2, 3) / w};
+            setTranslation(newTranslation);
+            scale = newScale;
+        } catch (final AlgebraException | InvalidRotationMatrixException | RuntimeException e) {
+            throw new InvalidTransformationMatrixException(e);
+        }
+    }
+
+    /**
+     * Indicates whether provided matrix is a valid metric transformation matrix, using
+     * {@link #DEFAULT_MATRIX_THRESHOLD}.
+     *
+     * @param m matrix to be checked.
+     * @return true if valid, false otherwise.
+     */
+    public static boolean isValidMatrix(final Matrix m) {
+        return isValidMatrix(m, DEFAULT_MATRIX_THRESHOLD);
+    }
+
+    /**
+     * Indicates whether provided matrix is a valid metric transformation matrix: it is 4x4, has affine form and
+     * its normalized upper-left 3x3 block A satisfies A * A' = s^2 * I (a negative determinant yields a negative scale).
+     *
+     * @param m         matrix to be checked.
+     * @param threshold relative threshold used to check the matrix.
+     * @return true if valid, false otherwise.
+     * @throws IllegalArgumentException if threshold is negative.
+     */
+    public static boolean isValidMatrix(final Matrix m, final double threshold) {
+        return validLinearPart(m, threshold) != null;
+    }
+
+    /**
+     * Indicates whether this transformation is Euclidean (scale equal to one), using
+     * {@link #DEFAULT_MATRIX_THRESHOLD}.
+     *
+     * @return true if scale is one, false otherwise.
+     */
+    public boolean isEuclidean() {
+        return isEuclidean(DEFAULT_MATRIX_THRESHOLD);
+    }
+
+    /**
+     * Indicates whether this transformation is Euclidean, which happens when |scale - 1| is not greater than
+     * provided threshold.
+     *
+     * @param threshold threshold used to compare the scale with one.
+     * @return true if scale is one, false otherwise.
+     * @throws IllegalArgumentException if threshold is negative.
+     */
+    public boolean isEuclidean(final double threshold) {
+        if (threshold < 0.0) {
+            throw new IllegalArgumentException();
+        }
+        return Math.abs(scale - 1.0) <= threshold;
+    }
+
+    /**
+     * Converts this transformation into a Euclidean one, using {@link #DEFAULT_MATRIX_THRESHOLD}.
+     *
+     * @return new Euclidean transformation.
+     * @throws InvalidTransformationMatrixException if scale is not one.
+     * @see <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations">Converting between transformations</a>
+     */
+    public EuclideanTransformation3D toEuclidean() throws InvalidTransformationMatrixException {
+        return toEuclidean(DEFAULT_MATRIX_THRESHOLD);
+    }
+
+    /**
+     * Converts this transformation into a Euclidean one.
+     *
+     * @param threshold threshold used to compare the scale with one.
+     * @return new Euclidean transformation.
+     * @throws InvalidTransformationMatrixException if |scale - 1| is greater than threshold.
+     * @throws IllegalArgumentException             if threshold is negative.
+     * @see <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations">Converting between transformations</a>
+     */
+    public EuclideanTransformation3D toEuclidean(final double threshold) throws InvalidTransformationMatrixException {
+        final var result = new EuclideanTransformation3D();
+        toEuclidean(result, threshold);
+        return result;
+    }
+
+    /**
+     * Converts this transformation into a Euclidean one and stores the result in provided instance, using
+     * {@link #DEFAULT_MATRIX_THRESHOLD}.
+     *
+     * @param result instance where the Euclidean transformation will be stored.
+     * @throws InvalidTransformationMatrixException if scale is not one.
+     * @see <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations">Converting between transformations</a>
+     */
+    public void toEuclidean(final EuclideanTransformation3D result) throws InvalidTransformationMatrixException {
+        toEuclidean(result, DEFAULT_MATRIX_THRESHOLD);
+    }
+
+    /**
+     * Converts this transformation into a Euclidean one and stores the result in provided instance. The result
+     * contains independent copies of the rotation and translation of this transformation.
+     *
+     * @param result    instance where the Euclidean transformation will be stored.
+     * @param threshold threshold used to compare the scale with one.
+     * @throws InvalidTransformationMatrixException if |scale - 1| is greater than threshold.
+     * @throws IllegalArgumentException             if threshold is negative.
+     * @see <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations">Converting between transformations</a>
+     */
+    public void toEuclidean(final EuclideanTransformation3D result, final double threshold)
+            throws InvalidTransformationMatrixException {
+        if (!isEuclidean(threshold)) {
+            throw new InvalidTransformationMatrixException();
+        }
+        result.setRotation(getRotation().combineAndReturnNew(Rotation3D.create()));
+        result.setTranslation(getTranslation().clone());
+        if (result instanceof MetricTransformation3D metricResult) {
+            metricResult.setScale(DEFAULT_SCALE);
+        }
     }
 
     /**
@@ -469,6 +662,31 @@ public class MetricTransformation3D extends EuclideanTransformation3D implements
         final var invScale = 1.0 / scale;
         ArrayUtils.multiplyByScalar(translation, invScale, translation);
         result.scale = invScale;
+    }
+
+    /**
+     * Validates provided matrix and returns its normalized linear part, or null if not a similarity.
+     *
+     * @param m         matrix to be checked.
+     * @param threshold relative threshold.
+     * @return normalized linear part, or null if not valid.
+     */
+    private static Matrix validLinearPart(final Matrix m, final double threshold) {
+        if (threshold < 0.0) {
+            throw new IllegalArgumentException();
+        }
+        if (m.getRows() != HOM_COORDS || m.getColumns() != HOM_COORDS
+                || !TransformationMatrixHelper.hasAffineForm(m, 3, threshold)) {
+            return null;
+        }
+
+        try {
+            final var a = TransformationMatrixHelper.normalizeByLastElement(m).getSubmatrix(0, 0, 2, 2);
+            final var s = TransformationMatrixHelper.similarityScale(a, 3, threshold);
+            return Double.isNaN(s) || s == 0.0 ? null : a;
+        } catch (final RuntimeException ignore) {
+            return null;
+        }
     }
 
     /**

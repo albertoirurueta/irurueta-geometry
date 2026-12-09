@@ -2409,6 +2409,205 @@ class EuclideanTransformation3DTest {
         assertNotSame(transformation1.getTranslation(), transformation2.getTranslation());
     }
 
+    @Test
+    void toMetric_whenResultProvided_copiesValuesWithoutAliasing() {
+        final var transformation = createConversionSample();
+        final var result = new MetricTransformation3D();
+        transformation.toMetric(result);
+
+        assertEquals(MetricTransformation3D.DEFAULT_SCALE, result.getScale(), 0.0);
+        assertArrayEquals(transformation.getTranslation(), result.getTranslation(), 0.0);
+        assertMatrixEquals(transformation.asMatrix(), result.asMatrix());
+        assertNotSame(transformation.getRotation(), result.getRotation());
+        assertNotSame(transformation.getTranslation(), result.getTranslation());
+
+        result.setTranslationX(result.getTranslationX() + 1.0);
+        assertNotEquals(transformation.getTranslationX(), result.getTranslationX());
+    }
+
+    @Test
+    void toAffine_whenCalled_returnsEqualIndependentCopy() {
+        final var transformation = createConversionSample();
+        final var affine = transformation.toAffine();
+
+        assertMatrixEquals(transformation.asMatrix(), affine.asMatrix());
+
+        affine.setTranslationX(affine.getTranslationX() + 1.0);
+        affine.getA().setElementAt(0, 0, 123.0);
+        assertMatrixEquals(createConversionSample().asMatrix(), transformation.asMatrix());
+    }
+
+    @Test
+    void toAffine_whenResultProvided_storesEqualIndependentCopy() {
+        final var transformation = createConversionSample();
+        final var result = new AffineTransformation3D();
+        transformation.toAffine(result);
+
+        assertMatrixEquals(transformation.asMatrix(), result.asMatrix());
+
+        result.setTranslationY(result.getTranslationY() + 1.0);
+        result.getA().setElementAt(1, 1, 123.0);
+        assertMatrixEquals(createConversionSample().asMatrix(), transformation.asMatrix());
+    }
+
+    @Test
+    void toProjective_whenCalled_returnsEqualIndependentCopy() {
+        final var transformation = createConversionSample();
+        final var projective = transformation.toProjective();
+
+        assertMatrixEquals(transformation.asMatrix(),
+                TransformationMatrixHelper.normalizeByLastElement(projective.asMatrix()));
+
+        projective.getT().setElementAt(0, 3, 123.0);
+        assertMatrixEquals(createConversionSample().asMatrix(), transformation.asMatrix());
+    }
+
+    @Test
+    void toProjective_whenResultProvided_storesEqualIndependentCopy() {
+        final var transformation = createConversionSample();
+        final var result = new ProjectiveTransformation3D();
+        transformation.toProjective(result);
+
+        assertMatrixEquals(transformation.asMatrix(),
+                TransformationMatrixHelper.normalizeByLastElement(result.asMatrix()));
+
+        result.getT().setElementAt(1, 3, 123.0);
+        assertMatrixEquals(createConversionSample().asMatrix(), transformation.asMatrix());
+    }
+
+    @Test
+    void fromMatrix_whenAsMatrixRoundTrip_restoresTransformation() throws InvalidTransformationMatrixException {
+        for (final var type : Rotation3DType.values()) {
+            final var original = new EuclideanTransformation3D(
+                    Rotation3D.create(new double[]{0.6, 0.0, -0.8}, 0.7, type), new double[]{1.0, -2.0, 3.0});
+            final var m = original.asMatrix();
+
+            final var restored = new EuclideanTransformation3D(Rotation3D.create(type));
+            restored.fromMatrix(m);
+
+            assertEquals(type, restored.getRotation().getType());
+            assertMatrixEquals(m, restored.asMatrix());
+            assertTrue(EuclideanTransformation3D.isValidMatrix(m));
+        }
+    }
+
+    @Test
+    void fromMatrix_whenNotNormalizedMatrix_restoresTransformation() throws InvalidTransformationMatrixException {
+        final var original = createConversionSample();
+        final var m = original.asMatrix();
+        m.multiplyByScalar(4.0);
+
+        final var restored = new EuclideanTransformation3D();
+        restored.fromMatrix(m, 1e-10);
+
+        assertMatrixEquals(original.asMatrix(), restored.asMatrix());
+    }
+
+    @Test
+    void fromMatrix_whenNonOrthogonal_throwsInvalidTransformationMatrixException() {
+        final var m = createConversionSample().asMatrix();
+        m.setElementAt(0, 1, m.getElementAt(0, 1) + 0.1);
+        final var transformation = new EuclideanTransformation3D();
+
+        assertFalse(EuclideanTransformation3D.isValidMatrix(m));
+        assertThrows(InvalidTransformationMatrixException.class, () -> transformation.fromMatrix(m));
+    }
+
+    @Test
+    void fromMatrix_whenScaled_throwsInvalidTransformationMatrixException() {
+        final var m = createConversionSample().asMatrix();
+        for (var i = 0; i < 3; i++) {
+            for (var j = 0; j < 3; j++) {
+                m.setElementAt(i, j, 2.0 * m.getElementAt(i, j));
+            }
+        }
+        final var transformation = new EuclideanTransformation3D();
+
+        assertFalse(EuclideanTransformation3D.isValidMatrix(m));
+        assertThrows(InvalidTransformationMatrixException.class, () -> transformation.fromMatrix(m));
+    }
+
+    @Test
+    void fromMatrix_whenReflection_throwsInvalidTransformationMatrixException() {
+        final var m = createConversionSample().asMatrix();
+        for (var j = 0; j < 3; j++) {
+            m.setElementAt(0, j, -m.getElementAt(0, j));
+        }
+        final var transformation = new EuclideanTransformation3D();
+
+        assertFalse(EuclideanTransformation3D.isValidMatrix(m));
+        assertThrows(InvalidTransformationMatrixException.class, () -> transformation.fromMatrix(m));
+    }
+
+    @Test
+    void fromMatrix_whenWrongSize_throwsInvalidTransformationMatrixException() throws WrongSizeException {
+        final var m = new Matrix(3, 3);
+        final var transformation = new EuclideanTransformation3D();
+
+        assertFalse(EuclideanTransformation3D.isValidMatrix(m));
+        assertThrows(InvalidTransformationMatrixException.class, () -> transformation.fromMatrix(m));
+    }
+
+    @Test
+    void fromMatrix_whenBadLastRow_throwsInvalidTransformationMatrixException() {
+        final var m = createConversionSample().asMatrix();
+        m.setElementAt(3, 0, 0.5);
+        final var transformation = new EuclideanTransformation3D();
+
+        assertFalse(EuclideanTransformation3D.isValidMatrix(m));
+        assertThrows(InvalidTransformationMatrixException.class, () -> transformation.fromMatrix(m));
+    }
+
+    @Test
+    void fromMatrix_whenNegativeThreshold_throwsIllegalArgumentException() {
+        final var m = createConversionSample().asMatrix();
+        final var transformation = new EuclideanTransformation3D();
+
+        assertThrows(IllegalArgumentException.class, () -> transformation.fromMatrix(m, -1.0));
+        assertThrows(IllegalArgumentException.class, () -> EuclideanTransformation3D.isValidMatrix(m, -1.0));
+    }
+
+    @Test
+    void fromMatrix_whenRotationAndTranslationAreShared_doesNotModifySharedInstances()
+            throws InvalidTransformationMatrixException {
+        final var rotation = Rotation3D.create(0.0, 0.0, 1.0, 0.3);
+        final var rotationMatrix = rotation.asInhomogeneousMatrix();
+        final var translation = new double[]{1.0, 2.0, 3.0};
+        final var transformation = new EuclideanTransformation3D(rotation, translation);
+        final var other = new EuclideanTransformation3D(Rotation3D.create(1.0, 0.0, 0.0, 0.5),
+                new double[]{-1.0, 0.0, 4.0});
+
+        transformation.fromMatrix(other.asMatrix());
+
+        assertTrue(rotationMatrix.equals(rotation.asInhomogeneousMatrix(), ABSOLUTE_ERROR));
+        assertArrayEquals(new double[]{1.0, 2.0, 3.0}, translation, 0.0);
+        assertEquals(rotation.getType(), transformation.getRotation().getType());
+        assertTrue(other.asMatrix().equals(transformation.asMatrix(), ABSOLUTE_ERROR));
+    }
+
+    @Test
+    void toMetric_whenResultSharesTranslation_doesNotModifySharedArray() {
+        final var sharedTranslation = new double[]{1.0, 2.0, 3.0};
+        final var result = new MetricTransformation3D(Rotation3D.create(), sharedTranslation, 2.0);
+        final var transformation = new EuclideanTransformation3D(Rotation3D.create(0.0, 0.0, 1.0, 0.3),
+                new double[]{-1.0, 0.0, 4.0});
+
+        transformation.toMetric(result);
+
+        assertArrayEquals(new double[]{1.0, 2.0, 3.0}, sharedTranslation, 0.0);
+        assertArrayEquals(transformation.getTranslation(), result.getTranslation(), 0.0);
+        assertNotSame(transformation.getTranslation(), result.getTranslation());
+    }
+
+    private static EuclideanTransformation3D createConversionSample() {
+        return new EuclideanTransformation3D(
+                Rotation3D.create(new double[]{0.0, 0.6, 0.8}, 0.9), new double[]{1.0, -2.0, 3.0});
+    }
+
+    private static void assertMatrixEquals(final Matrix expected, final Matrix actual) {
+        assertTrue(expected.equals(actual, 1e-9));
+    }
+
     private static void transformPoint(
             final Point3D inputPoint, final Point3D outputPoint, final Rotation3D rotation,
             final double[] translation) {

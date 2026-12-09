@@ -62,6 +62,12 @@ public class AffineTransformation2D extends Transformation2D implements Serializ
     public static final int HOM_COORDS = 3;
 
     /**
+     * Default threshold used to determine whether a matrix is a valid affine transformation matrix, or whether
+     * this transformation is metric or Euclidean. The threshold is relative to the size of the data being checked.
+     */
+    public static final double DEFAULT_MATRIX_THRESHOLD = 1e-9;
+
+    /**
      * Linear mapping.
      */
     private Matrix a;
@@ -888,12 +894,263 @@ public class AffineTransformation2D extends Transformation2D implements Serializ
     }
 
     /**
-     * Converts this transformation into a metric transformation.
+     * Converts this transformation into a projective transformation.
      *
      * @return This transformation converted into a projective transformation.
      */
     public ProjectiveTransformation2D toProjective() {
         return new ProjectiveTransformation2D(a, translation);
+    }
+
+    /**
+     * Converts this transformation into a projective transformation and stores the result in provided instance.
+     * The result does not share any state with this transformation.
+     *
+     * @param result instance where the projective transformation will be stored.
+     */
+    public void toProjective(final ProjectiveTransformation2D result) {
+        result.setT(asMatrix());
+        result.normalize();
+    }
+
+    /**
+     * Sets the linear mapping and translation of this transformation from provided 3 x 3 homogeneous matrix, using
+     * {@link #DEFAULT_MATRIX_THRESHOLD}.
+     *
+     * @param m homogeneous transformation matrix.
+     * @throws InvalidTransformationMatrixException if the matrix is not a valid affine transformation matrix.
+     * @see #isValidMatrix(Matrix)
+     * @see <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations">Converting between transformations</a>
+     */
+    public void fromMatrix(final Matrix m) throws InvalidTransformationMatrixException {
+        fromMatrix(m, DEFAULT_MATRIX_THRESHOLD);
+    }
+
+    /**
+     * Sets the linear mapping and translation of this transformation from provided 3 x 3 homogeneous matrix.
+     * The matrix is normalized by its last element, and must have affine form (last row equal to [0 ... 0 1]) and
+     * an invertible upper-left 2 x 2 block, which becomes the linear mapping of this transformation.
+     * See the documentation page Transformations for details.
+     *
+     * @param m         homogeneous transformation matrix.
+     * @param threshold relative threshold used to check the matrix.
+     * @throws InvalidTransformationMatrixException if the matrix is not a valid affine transformation matrix.
+     * @throws IllegalArgumentException             if threshold is negative.
+     * @see #isValidMatrix(Matrix, double)
+     * @see <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations">Converting between transformations</a>
+     */
+    public void fromMatrix(final Matrix m, final double threshold) throws InvalidTransformationMatrixException {
+        final var normalized = validNormalizedMatrix(m, threshold);
+        if (normalized == null) {
+            throw new InvalidTransformationMatrixException();
+        }
+
+        a = normalized.getSubmatrix(0, 0, INHOM_COORDS - 1, INHOM_COORDS - 1);
+        translation = new double[]{normalized.getElementAt(0, 2), normalized.getElementAt(1, 2)};
+    }
+
+    /**
+     * Indicates whether provided matrix is a valid affine transformation matrix, using
+     * {@link #DEFAULT_MATRIX_THRESHOLD}.
+     *
+     * @param m matrix to be checked.
+     * @return true if valid, false otherwise.
+     */
+    public static boolean isValidMatrix(final Matrix m) {
+        return isValidMatrix(m, DEFAULT_MATRIX_THRESHOLD);
+    }
+
+    /**
+     * Indicates whether provided matrix is a valid affine transformation matrix: it is 3 x 3, has affine form and
+     * its normalized upper-left 2 x 2 block is invertible.
+     *
+     * @param m         matrix to be checked.
+     * @param threshold relative threshold used to check the matrix.
+     * @return true if valid, false otherwise.
+     * @throws IllegalArgumentException if threshold is negative.
+     */
+    public static boolean isValidMatrix(final Matrix m, final double threshold) {
+        return validNormalizedMatrix(m, threshold) != null;
+    }
+
+    /**
+     * Indicates whether this transformation is metric (its linear mapping is a scaled rotation), using
+     * {@link #DEFAULT_MATRIX_THRESHOLD}.
+     *
+     * @return true if metric, false otherwise.
+     */
+    public boolean isMetric() {
+        return isMetric(DEFAULT_MATRIX_THRESHOLD);
+    }
+
+    /**
+     * Indicates whether this transformation is metric, that is, its linear mapping A satisfies
+     * A * A' = s^2 * I for some non-zero scale s (positive in 2D, where reflections are not accepted).
+     *
+     * @param threshold relative threshold used to check the linear mapping.
+     * @return true if metric, false otherwise.
+     * @throws IllegalArgumentException if threshold is negative.
+     */
+    public boolean isMetric(final double threshold) {
+        checkThreshold(threshold);
+        final var s = TransformationMatrixHelper.similarityScale(a, INHOM_COORDS, threshold);
+        return !Double.isNaN(s) && s != 0.0;
+    }
+
+    /**
+     * Converts this transformation into a metric one, using {@link #DEFAULT_MATRIX_THRESHOLD}.
+     *
+     * @return new metric transformation.
+     * @throws InvalidTransformationMatrixException if this transformation is not metric.
+     * @see <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations">Converting between transformations</a>
+     */
+    public MetricTransformation2D toMetric() throws InvalidTransformationMatrixException {
+        return toMetric(DEFAULT_MATRIX_THRESHOLD);
+    }
+
+    /**
+     * Converts this transformation into a metric one.
+     *
+     * @param threshold relative threshold used to check the linear mapping.
+     * @return new metric transformation.
+     * @throws InvalidTransformationMatrixException if this transformation is not metric.
+     * @throws IllegalArgumentException             if threshold is negative.
+     * @see <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations">Converting between transformations</a>
+     */
+    public MetricTransformation2D toMetric(final double threshold) throws InvalidTransformationMatrixException {
+        final var result = new MetricTransformation2D();
+        toMetric(result, threshold);
+        return result;
+    }
+
+    /**
+     * Converts this transformation into a metric one and stores the result in provided instance, using
+     * {@link #DEFAULT_MATRIX_THRESHOLD}.
+     *
+     * @param result instance where the metric transformation will be stored.
+     * @throws InvalidTransformationMatrixException if this transformation is not metric.
+     * @see <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations">Converting between transformations</a>
+     */
+    public void toMetric(final MetricTransformation2D result) throws InvalidTransformationMatrixException {
+        toMetric(result, DEFAULT_MATRIX_THRESHOLD);
+    }
+
+    /**
+     * Converts this transformation into a metric one and stores the result in provided instance. The scale is
+     * recovered from the linear mapping and the rotation is the closest orthonormal matrix to the linear mapping
+     * divided by the scale. The result does not share any state with this transformation.
+     *
+     * @param result    instance where the metric transformation will be stored.
+     * @param threshold relative threshold used to check the linear mapping.
+     * @throws InvalidTransformationMatrixException if this transformation is not metric.
+     * @throws IllegalArgumentException             if threshold is negative.
+     * @see <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations">Converting between transformations</a>
+     */
+    public void toMetric(final MetricTransformation2D result, final double threshold)
+            throws InvalidTransformationMatrixException {
+        checkThreshold(threshold);
+        final var s = TransformationMatrixHelper.similarityScale(a, INHOM_COORDS, threshold);
+        if (Double.isNaN(s) || s == 0.0) {
+            throw new InvalidTransformationMatrixException();
+        }
+
+        try {
+            final var newRotation = closestRotation(s, threshold);
+            result.setRotation(newRotation);
+            result.setScale(s);
+            result.setTranslation(translation.clone());
+        } catch (final AlgebraException | InvalidRotationMatrixException | RuntimeException e) {
+            throw new InvalidTransformationMatrixException(e);
+        }
+    }
+
+    /**
+     * Indicates whether this transformation is Euclidean (its linear mapping is a rotation), using
+     * {@link #DEFAULT_MATRIX_THRESHOLD}.
+     *
+     * @return true if Euclidean, false otherwise.
+     */
+    public boolean isEuclidean() {
+        return isEuclidean(DEFAULT_MATRIX_THRESHOLD);
+    }
+
+    /**
+     * Indicates whether this transformation is Euclidean, that is, it is metric and its scale is one.
+     *
+     * @param threshold relative threshold used to check the linear mapping.
+     * @return true if Euclidean, false otherwise.
+     * @throws IllegalArgumentException if threshold is negative.
+     */
+    public boolean isEuclidean(final double threshold) {
+        checkThreshold(threshold);
+        final var s = TransformationMatrixHelper.similarityScale(a, INHOM_COORDS, threshold);
+        return !Double.isNaN(s) && Math.abs(s - 1.0) <= threshold;
+    }
+
+    /**
+     * Converts this transformation into a Euclidean one, using {@link #DEFAULT_MATRIX_THRESHOLD}.
+     *
+     * @return new Euclidean transformation.
+     * @throws InvalidTransformationMatrixException if this transformation is not Euclidean.
+     * @see <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations">Converting between transformations</a>
+     */
+    public EuclideanTransformation2D toEuclidean() throws InvalidTransformationMatrixException {
+        return toEuclidean(DEFAULT_MATRIX_THRESHOLD);
+    }
+
+    /**
+     * Converts this transformation into a Euclidean one.
+     *
+     * @param threshold relative threshold used to check the linear mapping.
+     * @return new Euclidean transformation.
+     * @throws InvalidTransformationMatrixException if this transformation is not Euclidean.
+     * @throws IllegalArgumentException             if threshold is negative.
+     * @see <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations">Converting between transformations</a>
+     */
+    public EuclideanTransformation2D toEuclidean(final double threshold)
+            throws InvalidTransformationMatrixException {
+        final var result = new EuclideanTransformation2D();
+        toEuclidean(result, threshold);
+        return result;
+    }
+
+    /**
+     * Converts this transformation into a Euclidean one and stores the result in provided instance, using
+     * {@link #DEFAULT_MATRIX_THRESHOLD}.
+     *
+     * @param result instance where the Euclidean transformation will be stored.
+     * @throws InvalidTransformationMatrixException if this transformation is not Euclidean.
+     * @see <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations">Converting between transformations</a>
+     */
+    public void toEuclidean(final EuclideanTransformation2D result) throws InvalidTransformationMatrixException {
+        toEuclidean(result, DEFAULT_MATRIX_THRESHOLD);
+    }
+
+    /**
+     * Converts this transformation into a Euclidean one and stores the result in provided instance. The result
+     * does not share any state with this transformation.
+     *
+     * @param result    instance where the Euclidean transformation will be stored.
+     * @param threshold relative threshold used to check the linear mapping.
+     * @throws InvalidTransformationMatrixException if this transformation is not Euclidean.
+     * @throws IllegalArgumentException             if threshold is negative.
+     * @see <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations">Converting between transformations</a>
+     */
+    public void toEuclidean(final EuclideanTransformation2D result, final double threshold)
+            throws InvalidTransformationMatrixException {
+        if (!isEuclidean(threshold)) {
+            throw new InvalidTransformationMatrixException();
+        }
+
+        try {
+            result.setRotation(closestRotation(1.0, threshold));
+            result.setTranslation(translation.clone());
+            if (result instanceof MetricTransformation2D metricResult) {
+                metricResult.setScale(MetricTransformation2D.DEFAULT_SCALE);
+            }
+        } catch (final AlgebraException | InvalidRotationMatrixException | RuntimeException e) {
+            throw new InvalidTransformationMatrixException(e);
+        }
     }
 
     /**
@@ -1317,6 +1574,62 @@ public class AffineTransformation2D extends Transformation2D implements Serializ
 
         } catch (final WrongSizeException ignore) {
             // never happens
+        }
+    }
+
+    /**
+     * Gets the closest rotation to the linear mapping divided by provided scale.
+     *
+     * @param scale     scale of the linear mapping.
+     * @param threshold relative threshold used to validate the rotation.
+     * @return rotation.
+     * @throws AlgebraException                if decomposition fails.
+     * @throws InvalidRotationMatrixException if the resulting matrix is not a valid rotation.
+     */
+    private Rotation2D closestRotation(final double scale, final double threshold)
+            throws AlgebraException, InvalidRotationMatrixException {
+        final var r = TransformationMatrixHelper.closestRotation(a, scale);
+        final var rotation = new Rotation2D();
+        rotation.fromMatrix(r, threshold);
+        return rotation;
+    }
+
+    /**
+     * Checks that provided threshold is not negative.
+     *
+     * @param threshold threshold to be checked.
+     * @throws IllegalArgumentException if threshold is negative.
+     */
+    private static void checkThreshold(final double threshold) {
+        if (threshold < 0.0) {
+            throw new IllegalArgumentException();
+        }
+    }
+
+    /**
+     * Validates provided matrix and returns it normalized by its last element.
+     *
+     * @param m         matrix to be validated.
+     * @param threshold relative threshold used to check the matrix.
+     * @return normalized matrix, or null if the matrix is not a valid affine transformation matrix.
+     * @throws IllegalArgumentException if threshold is negative.
+     */
+    private static Matrix validNormalizedMatrix(final Matrix m, final double threshold) {
+        checkThreshold(threshold);
+        if (m.getRows() != HOM_COORDS || m.getColumns() != HOM_COORDS
+                || !TransformationMatrixHelper.hasAffineForm(m, INHOM_COORDS, threshold)) {
+            return null;
+        }
+
+        try {
+            final var normalized = TransformationMatrixHelper.normalizeByLastElement(m);
+            final var block = normalized.getSubmatrix(0, 0, INHOM_COORDS - 1, INHOM_COORDS - 1);
+            final var det = Math.abs(Utils.det(block));
+            // relative to the size of the block, so that small (but invertible) linear mappings are accepted
+            final var limit = threshold * Math.pow(Utils.normF(block), INHOM_COORDS);
+            return Double.isFinite(det) && det > limit ? normalized : null;
+        } catch (final AlgebraException | RuntimeException ignore) {
+            return null;
         }
     }
 }

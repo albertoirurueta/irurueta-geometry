@@ -529,7 +529,7 @@ public class Rotation2D implements Serializable {
         }
 
         try {
-            return Utils.isOrthogonal(m, threshold) && (Math.abs(Utils.det(m)) - 1.0) < threshold;
+            return Utils.isOrthogonal(m, threshold) && Math.abs(Math.abs(Utils.det(m)) - 1.0) < threshold;
         } catch (final AlgebraException e) {
             return false;
         }

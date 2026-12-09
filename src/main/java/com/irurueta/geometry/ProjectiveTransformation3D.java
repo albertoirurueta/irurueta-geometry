@@ -67,6 +67,11 @@ public class ProjectiveTransformation3D extends Transformation3D implements Seri
     public static final double EPS = 1e-12;
 
     /**
+     * Default relative threshold used to check whether a matrix has the form of a simpler transformation.
+     */
+    public static final double DEFAULT_MATRIX_THRESHOLD = 1e-9;
+
+    /**
      * Constant defining a large threshold to consider a matrix valid as
      * rotation.
      */
@@ -614,6 +619,252 @@ public class ProjectiveTransformation3D extends Transformation3D implements Seri
      */
     public boolean isDegenerate() {
         return isDegenerate(t);
+    }
+
+    /**
+     * Sets the internal matrix of this transformation from a copy of provided matrix.
+     * The same checks as in {@link #setT(Matrix)} are performed (the matrix is not required to be invertible) and
+     * the matrix will be normalized lazily, as with any other change of the internal matrix.
+     *
+     * @param m homogeneous transformation matrix.
+     * @throws NullPointerException     if provided matrix is null.
+     * @throws IllegalArgumentException if provided matrix does not have the expected size.
+     * @see <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations">Converting between transformations</a>
+     */
+    public void fromMatrix(final Matrix m) {
+        setT(new Matrix(m));
+    }
+
+    /**
+     * Indicates whether this transformation is affine, using {@link #DEFAULT_MATRIX_THRESHOLD}.
+     *
+     * @return true if affine, false otherwise.
+     */
+    public boolean isAffine() {
+        return isAffine(DEFAULT_MATRIX_THRESHOLD);
+    }
+
+    /**
+     * Indicates whether this transformation is affine. The internal matrix is conceptually divided by its last
+     * element, which must not be zero (up to the threshold), and its last row must then be [0 ... 0 1].
+     * See the documentation page Transformations for details.
+     *
+     * @param threshold relative threshold used to check the matrix.
+     * @return true if affine, false otherwise.
+     * @throws IllegalArgumentException if threshold is negative.
+     */
+    public boolean isAffine(final double threshold) {
+        return AffineTransformation3D.isValidMatrix(t, threshold);
+    }
+
+    /**
+     * Converts this transformation into an affine one, using {@link #DEFAULT_MATRIX_THRESHOLD}.
+     *
+     * @return new affine transformation.
+     * @throws InvalidTransformationMatrixException if this transformation is not affine.
+     * @see <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations">Converting between transformations</a>
+     */
+    public AffineTransformation3D toAffine() throws InvalidTransformationMatrixException {
+        return toAffine(DEFAULT_MATRIX_THRESHOLD);
+    }
+
+    /**
+     * Converts this transformation into an affine one.
+     *
+     * @param threshold relative threshold used to check the matrix.
+     * @return new affine transformation.
+     * @throws InvalidTransformationMatrixException if this transformation is not affine.
+     * @throws IllegalArgumentException             if threshold is negative.
+     * @see <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations">Converting between transformations</a>
+     */
+    public AffineTransformation3D toAffine(final double threshold) throws InvalidTransformationMatrixException {
+        final var result = new AffineTransformation3D();
+        toAffine(result, threshold);
+        return result;
+    }
+
+    /**
+     * Converts this transformation into an affine one and stores the result in provided instance, using
+     * {@link #DEFAULT_MATRIX_THRESHOLD}.
+     *
+     * @param result instance where the affine transformation will be stored.
+     * @throws InvalidTransformationMatrixException if this transformation is not affine.
+     * @see <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations">Converting between transformations</a>
+     */
+    public void toAffine(final AffineTransformation3D result) throws InvalidTransformationMatrixException {
+        toAffine(result, DEFAULT_MATRIX_THRESHOLD);
+    }
+
+    /**
+     * Converts this transformation into an affine one and stores the result in provided instance. The result
+     * does not share any state with this transformation, and it is left unchanged if this transformation is not
+     * affine.
+     *
+     * @param result    instance where the affine transformation will be stored.
+     * @param threshold relative threshold used to check the matrix.
+     * @throws InvalidTransformationMatrixException if this transformation is not affine.
+     * @throws IllegalArgumentException             if threshold is negative.
+     * @see <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations">Converting between transformations</a>
+     */
+    public void toAffine(final AffineTransformation3D result, final double threshold)
+            throws InvalidTransformationMatrixException {
+        result.fromMatrix(t, threshold);
+    }
+
+    /**
+     * Indicates whether this transformation is metric, using {@link #DEFAULT_MATRIX_THRESHOLD}.
+     *
+     * @return true if metric, false otherwise.
+     */
+    public boolean isMetric() {
+        return isMetric(DEFAULT_MATRIX_THRESHOLD);
+    }
+
+    /**
+     * Indicates whether this transformation is metric, that is, it is affine and its linear mapping is a scaled
+     * rotation (after dividing the internal matrix by its last element).
+     *
+     * @param threshold relative threshold used to check the matrix.
+     * @return true if metric, false otherwise.
+     * @throws IllegalArgumentException if threshold is negative.
+     */
+    public boolean isMetric(final double threshold) {
+        return MetricTransformation3D.isValidMatrix(t, threshold);
+    }
+
+    /**
+     * Converts this transformation into a metric one, using {@link #DEFAULT_MATRIX_THRESHOLD}.
+     *
+     * @return new metric transformation.
+     * @throws InvalidTransformationMatrixException if this transformation is not metric.
+     * @see <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations">Converting between transformations</a>
+     */
+    public MetricTransformation3D toMetric() throws InvalidTransformationMatrixException {
+        return toMetric(DEFAULT_MATRIX_THRESHOLD);
+    }
+
+    /**
+     * Converts this transformation into a metric one.
+     *
+     * @param threshold relative threshold used to check the matrix.
+     * @return new metric transformation.
+     * @throws InvalidTransformationMatrixException if this transformation is not metric.
+     * @throws IllegalArgumentException             if threshold is negative.
+     * @see <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations">Converting between transformations</a>
+     */
+    public MetricTransformation3D toMetric(final double threshold) throws InvalidTransformationMatrixException {
+        final var result = new MetricTransformation3D();
+        toMetric(result, threshold);
+        return result;
+    }
+
+    /**
+     * Converts this transformation into a metric one and stores the result in provided instance, using
+     * {@link #DEFAULT_MATRIX_THRESHOLD}.
+     *
+     * @param result instance where the metric transformation will be stored.
+     * @throws InvalidTransformationMatrixException if this transformation is not metric.
+     * @see <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations">Converting between transformations</a>
+     */
+    public void toMetric(final MetricTransformation3D result) throws InvalidTransformationMatrixException {
+        toMetric(result, DEFAULT_MATRIX_THRESHOLD);
+    }
+
+    /**
+     * Converts this transformation into a metric one and stores the result in provided instance. The result
+     * does not share any state with this transformation.
+     *
+     * @param result    instance where the metric transformation will be stored.
+     * @param threshold relative threshold used to check the matrix.
+     * @throws InvalidTransformationMatrixException if this transformation is not metric.
+     * @throws IllegalArgumentException             if threshold is negative.
+     * @see <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations">Converting between transformations</a>
+     */
+    public void toMetric(final MetricTransformation3D result, final double threshold)
+            throws InvalidTransformationMatrixException {
+        result.fromMatrix(t, threshold);
+    }
+
+    /**
+     * Indicates whether this transformation is Euclidean, using {@link #DEFAULT_MATRIX_THRESHOLD}.
+     *
+     * @return true if Euclidean, false otherwise.
+     */
+    public boolean isEuclidean() {
+        return isEuclidean(DEFAULT_MATRIX_THRESHOLD);
+    }
+
+    /**
+     * Indicates whether this transformation is Euclidean, that is, it is affine and its linear mapping is a
+     * rotation (after dividing the internal matrix by its last element).
+     *
+     * @param threshold relative threshold used to check the matrix.
+     * @return true if Euclidean, false otherwise.
+     * @throws IllegalArgumentException if threshold is negative.
+     */
+    public boolean isEuclidean(final double threshold) {
+        return EuclideanTransformation3D.isValidMatrix(t, threshold);
+    }
+
+    /**
+     * Converts this transformation into a Euclidean one, using {@link #DEFAULT_MATRIX_THRESHOLD}.
+     *
+     * @return new Euclidean transformation.
+     * @throws InvalidTransformationMatrixException if this transformation is not Euclidean.
+     * @see <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations">Converting between transformations</a>
+     */
+    public EuclideanTransformation3D toEuclidean() throws InvalidTransformationMatrixException {
+        return toEuclidean(DEFAULT_MATRIX_THRESHOLD);
+    }
+
+    /**
+     * Converts this transformation into a Euclidean one.
+     *
+     * @param threshold relative threshold used to check the matrix.
+     * @return new Euclidean transformation.
+     * @throws InvalidTransformationMatrixException if this transformation is not Euclidean.
+     * @throws IllegalArgumentException             if threshold is negative.
+     * @see <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations">Converting between transformations</a>
+     */
+    public EuclideanTransformation3D toEuclidean(final double threshold)
+            throws InvalidTransformationMatrixException {
+        final var result = new EuclideanTransformation3D();
+        toEuclidean(result, threshold);
+        return result;
+    }
+
+    /**
+     * Converts this transformation into a Euclidean one and stores the result in provided instance, using
+     * {@link #DEFAULT_MATRIX_THRESHOLD}.
+     *
+     * @param result instance where the Euclidean transformation will be stored.
+     * @throws InvalidTransformationMatrixException if this transformation is not Euclidean.
+     * @see <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations">Converting between transformations</a>
+     */
+    public void toEuclidean(final EuclideanTransformation3D result) throws InvalidTransformationMatrixException {
+        toEuclidean(result, DEFAULT_MATRIX_THRESHOLD);
+    }
+
+    /**
+     * Converts this transformation into a Euclidean one and stores the result in provided instance. The result
+     * does not share any state with this transformation.
+     *
+     * @param result    instance where the Euclidean transformation will be stored.
+     * @param threshold relative threshold used to check the matrix.
+     * @throws InvalidTransformationMatrixException if this transformation is not Euclidean.
+     * @throws IllegalArgumentException             if threshold is negative.
+     * @see <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations">Converting between transformations</a>
+     */
+    public void toEuclidean(final EuclideanTransformation3D result, final double threshold)
+            throws InvalidTransformationMatrixException {
+        // checked explicitly because result may be a MetricTransformation3D, whose fromMatrix accepts any scale
+        if (!isEuclidean(threshold)) {
+            throw new InvalidTransformationMatrixException();
+        }
+        result.fromMatrix(t, threshold);
+        if (result instanceof MetricTransformation3D metricResult) {
+            metricResult.setScale(MetricTransformation3D.DEFAULT_SCALE);
+        }
     }
 
     /**

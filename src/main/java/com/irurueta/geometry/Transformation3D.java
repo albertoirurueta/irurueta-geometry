@@ -31,6 +31,23 @@ import java.util.List;
  * 3.4 to 3.7 (hierarchy of 3D transformations and its invariants). The mathematical details are explained in
  * the documentation page
  * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html">Transformations</a>.
+ * <p>
+ * Conversions follow the hierarchy Euclidean &rarr; Metric &rarr; Affine &rarr; Projective:
+ * <ul>
+ *     <li>{@link EuclideanTransformation3D}: {@code toMetric}, {@code toAffine} and {@code toProjective}
+ *     (upward, with optional result instance), and {@code fromMatrix} / {@code isValidMatrix} to recover
+ *     rotation and translation from a matrix.</li>
+ *     <li>{@link MetricTransformation3D}: the same upward conversions taking the scale into account,
+ *     {@code fromMatrix} recovering scale, rotation and translation, and downward {@code isEuclidean} /
+ *     {@code toEuclidean}.</li>
+ *     <li>{@link AffineTransformation3D}: {@code toProjective}, {@code fromMatrix} and downward
+ *     {@code isMetric} / {@code toMetric} / {@code isEuclidean} / {@code toEuclidean}.</li>
+ *     <li>{@link ProjectiveTransformation3D}: {@code fromMatrix} and downward {@code isAffine} /
+ *     {@code toAffine} / {@code isMetric} / {@code toMetric} / {@code isEuclidean} /
+ *     {@code toEuclidean}.</li>
+ * </ul>
+ * Downward conversions fail with {@link InvalidTransformationMatrixException} when the internal state does not
+ * match the simpler transformation.
  */
 public abstract class Transformation3D {
 
