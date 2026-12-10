@@ -25,6 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -71,7 +72,21 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
     private static final double PLANAR_REGRESSION_CENTER_ERROR = 1e-3;
 
     private static final long PLANARITY_SEED = 7L;
+
+    private static final long LOCK_SCENE_SEED = 11L;
     private static final int PLANARITY_POINTS = 30;
+
+    private static final long SKEWNESS_REGRESSION_SEED = 1234L;
+    private static final int SKEWNESS_REGRESSION_SCENES = 10;
+    private static final int MIN_SKEWNESS_REGRESSION_POINTS = 6;
+    private static final int MAX_SKEWNESS_REGRESSION_POINTS = 100;
+    /**
+     * Skewness values relative to the focal length.
+     */
+    private static final double SKEWNESS_REGRESSION_RATIO = 0.04;
+    private static final double PLANAR_SKEWNESS_REGRESSION_RATIO = 0.09;
+    private static final double LARGE_SKEWNESS_REGRESSION_RATIO = 0.12;
+    private static final double SKEWNESS_REGRESSION_ERROR = 1e-5;
 
     private int estimateStart;
     private int estimateEnd;
@@ -1871,6 +1886,171 @@ class UPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
             estimator.computeWorldControlPointsAndPointConfiguration();
             assertFalse(estimator.isPlanar());
         }
+    }
+
+    @Test
+    @Timeout(TEST_TIMEOUT_SECONDS)
+    void estimate_whenSkewnessIsNotZeroAndPointsAreExact_returnsAccurateEstimate() throws GeometryException,
+            LockedException, NotReadyException {
+        checkSkewnessScenes(SKEWNESS_REGRESSION_RATIO, MAX_SKEWNESS_REGRESSION_POINTS, false);
+    }
+
+    @Test
+    @Timeout(TEST_TIMEOUT_SECONDS)
+    void estimate_whenSkewnessIsNotZeroAndSixExactPoints_returnsAccurateEstimate() throws GeometryException,
+            LockedException, NotReadyException {
+        checkSkewnessScenes(SKEWNESS_REGRESSION_RATIO, MIN_SKEWNESS_REGRESSION_POINTS, false);
+    }
+
+    @Test
+    @Timeout(TEST_TIMEOUT_SECONDS)
+    void estimate_whenSkewnessIsNegativeAndPointsAreExact_returnsAccurateEstimate() throws GeometryException,
+            LockedException, NotReadyException {
+        checkSkewnessScenes(-SKEWNESS_REGRESSION_RATIO, MAX_SKEWNESS_REGRESSION_POINTS, false);
+    }
+
+    @Test
+    @Timeout(TEST_TIMEOUT_SECONDS)
+    void estimate_whenSkewnessIsLargeAndPointsAreExact_returnsAccurateEstimate() throws GeometryException,
+            LockedException, NotReadyException {
+        checkSkewnessScenes(LARGE_SKEWNESS_REGRESSION_RATIO, MAX_SKEWNESS_REGRESSION_POINTS, false);
+        checkSkewnessScenes(-LARGE_SKEWNESS_REGRESSION_RATIO, MAX_SKEWNESS_REGRESSION_POINTS, false);
+    }
+
+    @Test
+    @Timeout(TEST_TIMEOUT_SECONDS)
+    void estimate_whenSkewnessIsNotZeroAndPointsArePlanarAndExact_returnsAccurateEstimate() throws GeometryException,
+            LockedException, NotReadyException {
+        checkSkewnessScenes(PLANAR_SKEWNESS_REGRESSION_RATIO, MAX_SKEWNESS_REGRESSION_POINTS, true);
+        checkSkewnessScenes(-PLANAR_SKEWNESS_REGRESSION_RATIO, MAX_SKEWNESS_REGRESSION_POINTS, true);
+    }
+
+    @Test
+    @Timeout(TEST_TIMEOUT_SECONDS)
+    void estimate_whenAllImagePointsCoincide_throwsPinholeCameraEstimatorExceptionAndIsNotLocked()
+            throws GeometryException, LockedException, NotReadyException {
+        final var points3D = lockScenePoints3D();
+        final var points2D = new ArrayList<Point2D>();
+        for (var i = 0; i < points3D.size(); i++) {
+            points2D.add(new InhomogeneousPoint2D(10.0, 20.0));
+        }
+
+        final var estimator = new UPnPPointCorrespondencePinholeCameraEstimator(points3D, points2D, this);
+        assertThrows(PinholeCameraEstimatorException.class, estimator::estimate);
+        assertFalse(estimator.isLocked());
+
+        checkSucceedsAfterFailure(estimator, points3D);
+    }
+
+    private void checkSkewnessScenes(final double ratio, final int maxPoints, final boolean planar)
+            throws GeometryException, LockedException, NotReadyException {
+        for (var scene = 0; scene < SKEWNESS_REGRESSION_SCENES; scene++) {
+            final var random = new Random(SKEWNESS_REGRESSION_SEED + scene);
+            final var nPoints = MIN_SKEWNESS_REGRESSION_POINTS
+                    + random.nextInt(maxPoints - MIN_SKEWNESS_REGRESSION_POINTS + 1);
+            checkSkewnessScene(random, nPoints, ratio, planar);
+        }
+    }
+
+    private void checkSkewnessScene(final Random random, final int nPoints, final double ratio, final boolean planar)
+            throws GeometryException, LockedException, NotReadyException {
+        final var randomizer = new UniformRandomizer(random);
+
+        final var focalLength = randomizer.nextDouble(110.0, 130.0);
+        final var skewness = ratio * focalLength;
+        final var horizontalPrincipalPoint = randomizer.nextDouble(MIN_PRINCIPAL_POINT, MAX_PRINCIPAL_POINT);
+        final var verticalPrincipalPoint = randomizer.nextDouble(MIN_PRINCIPAL_POINT, MAX_PRINCIPAL_POINT);
+
+        final var intrinsic = new PinholeCameraIntrinsicParameters(focalLength, focalLength,
+                horizontalPrincipalPoint, verticalPrincipalPoint, skewness);
+
+        final var roll = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
+        final var pitch = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
+        final var yaw = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
+        final var rotation = new Quaternion(roll, pitch, yaw);
+        rotation.normalize();
+
+        final var cameraCenterArray = new double[3];
+        randomizer.fill(cameraCenterArray, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var cameraCenter = new InhomogeneousPoint3D(cameraCenterArray);
+
+        final var camera = new PinholeCamera(intrinsic, rotation, cameraCenter);
+        camera.normalize();
+
+        final var points3D = new ArrayList<Point3D>(nPoints);
+        // points are created in camera coordinates, so that all of them are in front of the camera
+        final var inverseRotation = rotation.inverseRotationAndReturnNew();
+        for (var i = 0; i < nPoints; i++) {
+            final var x = randomizer.nextDouble(-5.0, 5.0);
+            final var y = randomizer.nextDouble(-5.0, 5.0);
+            final var z = planar ? 12.0 + 0.8 * x + 0.3 * y : randomizer.nextDouble(8.0, 16.0);
+            final var point = new InhomogeneousPoint3D(inverseRotation.rotate(new InhomogeneousPoint3D(x, y, z)));
+            points3D.add(new InhomogeneousPoint3D(point.getInhomX() + cameraCenter.getInhomX(),
+                    point.getInhomY() + cameraCenter.getInhomY(), point.getInhomZ() + cameraCenter.getInhomZ()));
+        }
+        final var points2D = camera.project(points3D);
+
+        final var estimator = new UPnPPointCorrespondencePinholeCameraEstimator(points3D, points2D, this);
+        estimator.setSkewness(skewness);
+        estimator.setHorizontalPrincipalPoint(horizontalPrincipalPoint);
+        estimator.setVerticalPrincipalPoint(verticalPrincipalPoint);
+
+        reset();
+        final var estimatedCamera = estimator.estimate();
+
+        assertEquals(planar, estimator.isPlanar());
+        assertFalse(estimator.isLocked());
+        assertEquals(1, estimateStart);
+        assertEquals(1, estimateEnd);
+        assertEquals(0, estimationProgressChange);
+
+        estimatedCamera.decompose();
+        final var estimatedIntrinsic = estimatedCamera.getIntrinsicParameters();
+
+        assertEquals(focalLength, estimatedIntrinsic.getHorizontalFocalLength(), SKEWNESS_REGRESSION_ERROR);
+        assertEquals(focalLength, estimatedIntrinsic.getVerticalFocalLength(), SKEWNESS_REGRESSION_ERROR);
+        assertEquals(skewness, estimatedIntrinsic.getSkewness(), SKEWNESS_REGRESSION_ERROR);
+        assertEquals(horizontalPrincipalPoint, estimatedIntrinsic.getHorizontalPrincipalPoint(),
+                SKEWNESS_REGRESSION_ERROR);
+        assertEquals(verticalPrincipalPoint, estimatedIntrinsic.getVerticalPrincipalPoint(),
+                SKEWNESS_REGRESSION_ERROR);
+
+        final var estimatedCenter = new InhomogeneousPoint3D(estimatedCamera.getCameraCenter());
+        assertTrue(cameraCenter.equals(estimatedCenter, SKEWNESS_REGRESSION_ERROR));
+
+        final var estimatedRotation = estimatedCamera.getCameraRotation().toQuaternion();
+        estimatedRotation.normalize();
+        assertTrue(rotation.asInhomogeneousMatrix().equals(estimatedRotation.asInhomogeneousMatrix(),
+                SKEWNESS_REGRESSION_ERROR));
+
+        final var estimatedPoints2D = estimatedCamera.project(points3D);
+        for (var i = 0; i < nPoints; i++) {
+            assertTrue(points2D.get(i).equals(estimatedPoints2D.get(i), SKEWNESS_REGRESSION_ERROR));
+        }
+    }
+
+    private void checkSucceedsAfterFailure(final UPnPPointCorrespondencePinholeCameraEstimator estimator,
+                                           final List<Point3D> points3D)
+            throws GeometryException, LockedException, NotReadyException {
+        final var intrinsic = new PinholeCameraIntrinsicParameters(120.0, 120.0, 95.0, 95.0, 0.0);
+        final var camera = new PinholeCamera(intrinsic, new Quaternion(), new InhomogeneousPoint3D(0.0, 0.0, 0.0));
+        final var validPoints2D = camera.project(points3D);
+
+        estimator.setLists(points3D, validPoints2D);
+        estimator.setHorizontalPrincipalPoint(95.0);
+        estimator.setVerticalPrincipalPoint(95.0);
+        assertNotNull(estimator.estimate());
+        assertFalse(estimator.isLocked());
+    }
+
+    private static List<Point3D> lockScenePoints3D() {
+        final var randomizer = new UniformRandomizer(new Random(LOCK_SCENE_SEED));
+        final var points3D = new ArrayList<Point3D>();
+        for (var i = 0; i < 8; i++) {
+            points3D.add(new InhomogeneousPoint3D(randomizer.nextDouble(-5.0, 5.0),
+                    randomizer.nextDouble(-5.0, 5.0), randomizer.nextDouble(8.0, 15.0)));
+        }
+        return points3D;
     }
 
     private void reset() {

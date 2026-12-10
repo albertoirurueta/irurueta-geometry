@@ -282,57 +282,60 @@ public class EPnPPointCorrespondencePinholeCameraEstimator extends AbstractPnPPi
             throw new NotReadyException();
         }
 
+        final Solution bestSolution;
         try {
-            locked = true;
+            try {
+                locked = true;
+                if (listener != null) {
+                    listener.onEstimateStart(this);
+                }
+
+                computeWorldControlPointsAndPointConfiguration();
+                computeBarycentricCoordinates();
+                buildM();
+                solveNullspace();
+            } catch (final AlgebraException e) {
+                throw new PinholeCameraEstimatorException(e);
+            }
+
+            solutions = new ArrayList<>();
+
+            // general case
+            try {
+                generalSolution1();
+            } catch (final GeometryException ignore) {
+                // continue attempting 2nd solution if 1st one fails
+            }
+            if (nullspaceDimension2Allowed) {
+                try {
+                    generalSolution2();
+                } catch (final GeometryException | AlgebraException ignore) {
+                    // continue attempting 3rd solution if 2nd one fails
+                }
+            }
+            if (nullspaceDimension3Allowed && !isPlanar) {
+                try {
+                    generalSolution3();
+                } catch (final GeometryException | AlgebraException ignore) {
+                    // 3rd solution could not be found
+                }
+            }
+
+            // pick best solution (for planar configurations, solutions with the points behind the camera are replaced
+            // by their reflection across the plane, which produces the same projections)
+            bestSolution = isPlanar ? pickBestPlanarSolution() : pickBestSolution();
+
             if (listener != null) {
-                listener.onEstimateStart(this);
+                listener.onEstimateEnd(this);
             }
 
-            computeWorldControlPointsAndPointConfiguration();
-            computeBarycentricCoordinates();
-            buildM();
-            solveNullspace();
-        } catch (final AlgebraException e) {
+            if (bestSolution == null) {
+                throw new PinholeCameraEstimatorException();
+            }
+        } finally {
             locked = false;
-            throw new PinholeCameraEstimatorException(e);
         }
 
-
-        solutions = new ArrayList<>();
-
-        // general case
-        try {
-            generalSolution1();
-        } catch (final GeometryException ignore) {
-            // continue attempting 2nd solution if 1st one fails
-        }
-        if (nullspaceDimension2Allowed) {
-            try {
-                generalSolution2();
-            } catch (final GeometryException | AlgebraException ignore) {
-                // continue attempting 3rd solution if 2nd one fails
-            }
-        }
-        if (nullspaceDimension3Allowed && !isPlanar) {
-            try {
-                generalSolution3();
-            } catch (final GeometryException | AlgebraException ignore) {
-                // 3rd solution could not be found
-            }
-        }
-
-        // pick best solution (for planar configurations, solutions with the points behind the camera are replaced
-        // by their reflection across the plane, which produces the same projections)
-        final var bestSolution = isPlanar ? pickBestPlanarSolution() : pickBestSolution();
-
-        if (listener != null) {
-            listener.onEstimateEnd(this);
-        }
-
-        if (bestSolution == null) {
-            throw new PinholeCameraEstimatorException();
-        }
-        locked = false;
         return attemptRefine(bestSolution.camera);
     }
 

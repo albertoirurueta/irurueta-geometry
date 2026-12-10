@@ -63,6 +63,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- `UPnPPointCorrespondencePinholeCameraEstimator` now applies `skewness / f` in the linear system (refined iteratively
+  with the estimated focal length), so cameras with non-zero skewness are estimated accurately (#92).
+- `UPnPPointCorrespondencePinholeCameraEstimator` and `EPnPPointCorrespondencePinholeCameraEstimator` no longer stay
+  locked after a failed estimation or an unchecked exception (#92).
+- Fixed the flaky `MSACLine2DRobustEstimatorTest` and an invalid Javadoc in `MetricTransformation2DTest` (test-only)
+  (#92).
 - `Accuracy`/`Accuracy2D`/`Accuracy3D` now convert between confidence and standard-deviation factor with the
   chi-square distribution of the number of dimensions, so the ellipse/ellipsoid holds the reported probability
   (#88). **Behaviour change**: for the same confidence, ellipses and ellipsoids are larger; the default (factor 2.0)

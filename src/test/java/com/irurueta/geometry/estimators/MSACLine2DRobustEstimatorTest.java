@@ -49,6 +49,8 @@ class MSACLine2DRobustEstimatorTest implements Line2DRobustEstimatorListener {
 
     private static final int TIMES = 10;
 
+    private static final double CONFIDENCE = 0.999999;
+
     private int estimateStart;
 
     private int estimateEnd;
@@ -372,6 +374,9 @@ class MSACLine2DRobustEstimatorTest implements Line2DRobustEstimatorListener {
             final var estimator = new MSACLine2DRobustEstimator(this, pointsWithError);
 
             estimator.setThreshold(THRESHOLD);
+            // with THRESHOLD = 1.0 and most points near the origin, a wrong line can reach a large consensus, and
+            // the default confidence (0.99) stops MSAC before the exact line is sampled
+            estimator.setConfidence(CONFIDENCE);
 
             assertEquals(0, estimateStart);
             assertEquals(0, estimateEnd);

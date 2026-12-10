@@ -61,6 +61,8 @@ class EPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
     private static final double PLANAR_REGRESSION_CENTER_ERROR = 1e-3;
 
     private static final long PLANARITY_SEED = 7L;
+
+    private static final long LOCK_SCENE_SEED = 11L;
     private static final int PLANARITY_POINTS = 30;
 
     private int estimateStart;
@@ -2000,6 +2002,29 @@ class EPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
         assertThrows(NoConvergenceException.class,
                 () -> AbstractPnPPinholeCameraEstimator.decomposeCovariance(decomposer));
         assertEquals(2, decomposer.attempts);
+    }
+
+    @Test
+    void estimate_whenAllImagePointsCoincide_throwsPinholeCameraEstimatorExceptionAndIsNotLocked()
+            throws GeometryException, LockedException, NotReadyException {
+        final var randomizer = new UniformRandomizer(new Random(LOCK_SCENE_SEED));
+        final var points3D = new ArrayList<Point3D>();
+        final var points2D = new ArrayList<Point2D>();
+        for (var i = 0; i < 8; i++) {
+            points3D.add(new InhomogeneousPoint3D(randomizer.nextDouble(-5.0, 5.0),
+                    randomizer.nextDouble(-5.0, 5.0), randomizer.nextDouble(8.0, 15.0)));
+            points2D.add(new InhomogeneousPoint2D(10.0, 20.0));
+        }
+        final var intrinsic = new PinholeCameraIntrinsicParameters(120.0, 120.0, 95.0, 95.0, 0.0);
+
+        final var estimator = new EPnPPointCorrespondencePinholeCameraEstimator(intrinsic, points3D, points2D);
+        assertThrows(PinholeCameraEstimatorException.class, estimator::estimate);
+        assertFalse(estimator.isLocked());
+
+        final var camera = new PinholeCamera(intrinsic, new Quaternion(), new InhomogeneousPoint3D(0.0, 0.0, 0.0));
+        estimator.setLists(points3D, camera.project(points3D));
+        assertNotNull(estimator.estimate());
+        assertFalse(estimator.isLocked());
     }
 
     private void reset() {
