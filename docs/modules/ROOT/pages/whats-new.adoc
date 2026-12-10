@@ -77,6 +77,9 @@ NOTE: This documentation was generated with the assistance of AI. Please report 
 * 🐛 EPnP and UPnP now resolve the smallest singular value of the 3D points covariance with a tighter SVD tolerance
   (`4 * Math.ulp(1.0)`), so `setPlanarThreshold` is no longer capped near `1e11` and the default `1e13` takes effect,
   while exactly planar scenes are still detected as planar.
+* 🐛 `UPnPPointCorrespondencePinholeCameraEstimator` now applies `skewness / f` (instead of `skewness`) in its linear
+  system, iterating with the estimated focal length when the skewness is not zero, so cameras with non-zero skewness
+  are estimated accurately. UPnP and EPnP estimators are also no longer left locked after a failed estimation.
 
 == 1.6.2 (2026-11-24)
 

@@ -1724,11 +1724,6 @@ class MetricTransformation2DTest {
         assertEquals(transformation1.getScale(), transformation2.getScale(), 0.0);
     }
 
-    /**
-     * Creates a random metric transformation.
-     *
-     * @return a random metric transformation.
-     */
     @Test
     void fromMatrix_whenAsMatrixRoundTrip_restoresScaleRotationAndTranslation()
             throws InvalidTransformationMatrixException {
@@ -1927,6 +1922,11 @@ class MetricTransformation2DTest {
         assertTrue(transformation.asMatrix().equals(result.asMatrix(), ABSOLUTE_ERROR));
     }
 
+    /**
+     * Creates a random metric transformation.
+     *
+     * @return a random metric transformation.
+     */
     private static MetricTransformation2D createRandomTransformation() {
         final var randomizer = new UniformRandomizer();
         final var theta = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES2, MAX_ANGLE_DEGREES2));
