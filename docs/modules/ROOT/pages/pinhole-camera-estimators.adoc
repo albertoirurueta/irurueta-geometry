@@ -454,8 +454,9 @@ combinations of three of them are tried (`generalSolution2`; not for planar scen
 equation by stem:[f] makes the coefficient of stem:[y_j] equal to stem:[s/f], which depends on the unknown focal length.
 With the default zero skewness a single pass is enough. With a non-zero `skewness` the solution is refined
 iteratively: the system is solved with stem:[s/f=0], the estimated focal length gives a new ratio stem:[s/f], and the
-system is solved again until the ratio is stable (a few passes; the iteration stops if the ratio is not finite or
-larger than 0.1 in absolute value).
+system is solved again until the ratio is stable (at most 30 passes; the iteration stops if the ratio is not finite or
+larger than 1 in absolute value). The pass with the smallest reprojection error is kept, preferring cameras with the
+points in front of them for planar scenes.
 
 The result is a camera with intrinsics stem:[(f,f,c_x,c_y,s)]. Observation (scratch experiment, 20 noisy trials,
 0.3 pixels of noise, true stem:[f=800]): for non-planar points the estimated focal length ranged from 765 to 832

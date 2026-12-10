@@ -92,17 +92,18 @@ public class UPnPPointCorrespondencePinholeCameraEstimator extends AbstractPnPPi
     /**
      * Maximum number of passes used to refine the focal length when skewness is not zero.
      */
-    private static final int MAX_SKEWNESS_ITERATIONS = 12;
+    private static final int MAX_SKEWNESS_ITERATIONS = 30;
 
     /**
      * Maximum absolute value of the skewness to focal length ratio for which iterations are performed.
+     * The focal length estimated on the first passes is biased, hence this is far above the ratio of real cameras.
      */
-    private static final double MAX_SKEWNESS_RATIO = 0.1;
+    private static final double MAX_SKEWNESS_RATIO = 1.0;
 
     /**
      * Relative change of the skewness to focal length ratio below which iterations are considered converged.
      */
-    private static final double SKEWNESS_RATIO_CONVERGENCE = 1e-12;
+    private static final double SKEWNESS_RATIO_CONVERGENCE = 1e-9;
 
     /**
      * Skewness value of intrinsic parameters to be used on estimated camera.
@@ -313,7 +314,8 @@ public class UPnPPointCorrespondencePinholeCameraEstimator extends AbstractPnPPi
 
             // With non-zero skewness s, the camera constraint is x + (s/f)*y + (u0 - u)*z/f = 0, where the
             // coefficient of y depends on the unknown focal length f. Hence f is estimated iteratively: the
-            // first pass assumes s/f = 0 and each following pass uses the s/f ratio of the best solution so far.
+            // first pass assumes s/f = 0 and each following pass uses the s/f ratio obtained on the previous one.
+            // Iterations might not converge (e.g. for noisy minimal samples), so the best of all passes is kept.
             final var maxIterations = skewness == 0.0 ? 1 : MAX_SKEWNESS_ITERATIONS;
             Solution solution = null;
             for (var iteration = 0; iteration < maxIterations; iteration++) {
@@ -332,14 +334,15 @@ public class UPnPPointCorrespondencePinholeCameraEstimator extends AbstractPnPPi
                 if (passSolution == null) {
                     break;
                 }
-                solution = passSolution;
+                solution = pickBestOf(solution, passSolution);
 
                 if (iteration + 1 >= maxIterations) {
                     break;
                 }
 
                 try {
-                    final var ratio = skewness / solution.camera.getIntrinsicParameters().getHorizontalFocalLength();
+                    final var ratio = skewness
+                            / passSolution.camera.getIntrinsicParameters().getHorizontalFocalLength();
                     if (!Double.isFinite(ratio) || Math.abs(ratio) > MAX_SKEWNESS_RATIO
                             || Math.abs(ratio - skewnessRatio) <= SKEWNESS_RATIO_CONVERGENCE * Math.abs(ratio)) {
                         break;
@@ -387,7 +390,33 @@ public class UPnPPointCorrespondencePinholeCameraEstimator extends AbstractPnPPi
             }
         }
 
-        // pick best solution
+        return pickBest();
+    }
+
+    /**
+     * Picks the best solution of two different passes.
+     *
+     * @param previous best solution of previous passes or null if there is none yet.
+     * @param current  best solution of current pass.
+     * @return best solution of both. If both are equally good, the previous one is returned.
+     */
+    private Solution pickBestOf(final Solution previous, final Solution current) {
+        if (previous == null) {
+            return current;
+        }
+
+        solutions = new ArrayList<>();
+        solutions.add(previous);
+        solutions.add(current);
+        return pickBest();
+    }
+
+    /**
+     * Picks the best of the available solutions.
+     *
+     * @return best solution or null if there are none.
+     */
+    private Solution pickBest() {
         return isPlanar ? pickBestPlanarSolution() : pickBestSolution();
     }
 
