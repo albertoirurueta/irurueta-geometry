@@ -60,6 +60,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   skipped with `-Dquality.skip=true`.
 - Robust estimators are documented as not thread-safe (single-thread use) and no longer use `volatile` fields.
 - Renamed members using Hungarian notation (`mListener`, `mStopThreshold`, `mGradientEstimator`) to plain camel case.
+- Updated compile-scope dependencies: `irurueta-statistics` and `irurueta-sorting` from 1.4.1 to 1.4.2,
+  `irurueta-algebra` from 1.5.0 to 1.7.0, and `irurueta-numerical` from 1.7.2 to 1.8.0-SNAPSHOT, resolved from the
+  Maven Central snapshots repository (#95).
 
 ### Fixed
 
