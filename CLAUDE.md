@@ -9,6 +9,10 @@ Java 21 geometry library built with Maven (no wrapper). Packages: `com.irurueta.
 - `mvn clean install` runs the unit tests and, at `verify`, Checkstyle (`checkstyle.xml` + `suppressions.xml`),
   PMD (`pmd-ruleset.xml`), CPD (`cpd-exclusions.txt`) and SpotBugs (`spotbugs-exclude.xml`), failing the build on
   any violation. Skip them with `-Dquality.skip=true`.
+- Any Javadoc warning fails the build too (`maven.javadoc.failOnWarnings` in `pom.xml`), so declare and document every
+  constructor, even empty no-argument ones. `-Dquality.skip=true` does not skip this check; use
+  `-Dmaven.javadoc.failOnWarnings=false`. `mvn clean install` only checks public and protected members, while `mvn site`
+  also checks private ones: run `mvn javadoc:javadoc -Dshow=private` to check them all.
 - Running the build regenerates `src/main/resources/com/irurueta/geometry/build-info.properties`; never commit
   that change (`git checkout -- src/main/resources/com/irurueta/geometry/build-info.properties`).
 
