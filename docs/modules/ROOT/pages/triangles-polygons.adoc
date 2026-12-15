@@ -216,14 +216,13 @@ A_s=\frac12\sum_{i=1}^{n}\bigl(x_i\,y_{i+1}-x_{i+1}\,y_i\bigr)
 positive for counterclockwise vertices and negative for clockwise ones, exactly like the triangle case with
 stem:[n=3]. It is exact for any simple polygon, convex or concave.
 
-WARNING: *Code versus literature.* `Polygon2D.getSignedArea()` does not evaluate the shoelace sum above. It
-evaluates stem:[\sum_i x_i\,(y_{i+1}-y_i)] (no factor stem:[\tfrac12], as its Javadoc states).
-That sum equals stem:[A_s-\tfrac12\sum_i\Delta x_i\,\Delta y_i], so it coincides with the area only when the polygon
-has symmetries that make the correction vanish, as for the regular polygons and axis-aligned rectangles used in the
-unit tests. For the triangle stem:[(0,0),(2,0),(0,2)] (area 2) it returns `4.0`, and for the quadrilateral
-stem:[(1,0),(3,1),(0,2),(-1,1)] (area 4) it returns `5.0` (both measured against the current build). This is a known limitation of
-the current version; compute the shoelace sum above when the exact area is needed.
-`getArea()` is the absolute value of that sum and `areVerticesClockwise()` its sign test, so they inherit the problem.
+`Polygon2D.getSignedArea()` evaluates this sum with the coordinates taken relative to the first vertex (the fan from
+stem:[\mathbf{v}_1] instead of the origin, which gives the same value with less cancellation for polygons far from the
+origin). `getArea()` is its absolute value and `areVerticesClockwise()` its sign test (clockwise when stem:[A_s] is below
+a threshold, zero by default). For the triangle stem:[(0,0),(2,0),(0,2)] it returns `2.0`, and for the quadrilateral
+stem:[(1,0),(3,1),(0,2),(-1,1)] it returns `4.0`. Before the fix of
+https://github.com/albertoirurueta/irurueta-geometry/issues/99[#99] it evaluated stem:[\sum_i x_i\,(y_{i+1}-y_i)]
+instead, which only matched the area for symmetric polygons (it returned `4.0` and `5.0` for those two examples).
 The triangulators do not use `getSignedArea()` (the constrained one computes the shoelace sum itself).
 
 Other operations:
