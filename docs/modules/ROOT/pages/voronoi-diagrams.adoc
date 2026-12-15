@@ -1,6 +1,6 @@
 = Voronoi Diagrams
-:description: VoronoiDiagram2D/VoronoiDiagram3D explained mathematically: Voronoi cells as intersections of bisector half-spaces, duality with the Delaunay triangulation and tetrahedralization, circumcentres as Voronoi vertices, circumnavigation of a site, rays and Box2D/Box3D clipping for unbounded cells, Bowyer-Watson tetrahedralization with the orient3D and in-sphere determinants, the coplanar fallback, tolerances and worked Java examples.
-:keywords: Voronoi diagram, Voronoi cell, Delaunay duality, VoronoiDiagram2D, VoronoiDiagram3D, DelaunayTetrahedralizer3D, bisector, circumcentre, Bowyer-Watson, in-sphere predicate, orientation predicate, unbounded cell, clipping, nearest site, computational geometry
+:description: VoronoiDiagram2D/VoronoiDiagram3D and the any-dimension VoronoiDiagramND explained mathematically: Voronoi cells as intersections of bisector half-spaces, duality with the Delaunay triangulation and tetrahedralization, circumcentres as Voronoi vertices, circumnavigation of a site, rays and Box2D/Box3D clipping for unbounded cells, Bowyer-Watson tetrahedralization with the orient3D and in-sphere determinants, the coplanar fallback, the d-dimensional Delaunay triangulation with exact predicates, clipping by constraint enumeration, volumes, complexity, tolerances and worked Java examples.
+:keywords: Voronoi diagram, Voronoi cell, Delaunay duality, VoronoiDiagram2D, VoronoiDiagram3D, VoronoiDiagramND, VoronoiCellND, DelaunayTriangulatorND, DelaunayTetrahedralizer3D, N-dimensional, bisector, circumcentre, Bowyer-Watson, in-sphere predicate, orientation predicate, unbounded cell, clipping, nearest site, computational geometry
 
 NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
 
@@ -9,7 +9,8 @@ closer to that site than to any other. `VoronoiDiagram2D` (with `VoronoiCell2D` 
 `VoronoiDiagram3D` (with `VoronoiCell3D` and `VoronoiFace3D`) build it, and `DelaunayTetrahedralizer3D` provides the 3D
 Delaunay tetrahedralization the 3D diagram is derived from. All of them live in the flat `com.irurueta.geometry`
 package. Symbols follow xref:notation.adoc[]; points are used in inhomogeneous (Cartesian) coordinates, as the classes
-do internally (`getInhomX()`, `getInhomY()`, `getInhomZ()`).
+do internally (`getInhomX()`, `getInhomY()`, `getInhomZ()`). `VoronoiDiagramND` and `DelaunayTriangulatorND` extend
+the construction to any number of dimensions, see <<any-dimensions>>.
 
 The 2D diagram ports the `Voronoi` structure of Numerical Recipes, 3rd ed., section 21.7.2 (see
 xref:reference.adoc#bib-nr-voronoi[Numerical Recipes]) on top of the existing Delaunay triangulation of
@@ -429,6 +430,148 @@ polygon or polyhedron is degenerate (then `null`).
 |Accepts points up to `DEFAULT_THRESHOLD` (`1e-9`, a distance) outside the boundary, to absorb rounding errors.
 |===
 
+[#any-dimensions]
+== Any number of dimensions
+
+`DelaunayTriangulatorND`, `VoronoiDiagramND` and `VoronoiCellND` generalize the 3D classes to stem:[d] dimensions, with
+stem:[2\le d\le 8] chosen at run time (`DelaunayTriangulatorND.MIN_DIMENSIONS` and `MAX_DIMENSIONS`). They are generic
+over the point type, `P extends Point<P>`: sites can be `Point2D`, `Point3D` or `InhomogeneousPointND` (see
+xref:boxes-kdtrees.adoc#any-dimensions[Boxes and KD-Trees]), and only `getDimensions()` and
+`getInhomogeneousCoordinate(int)` are read, copying the coordinates into flat `double[]` arrays. The 2D and 3D classes
+are unchanged and remain the specialised, faster choice for those dimensions (see <<nd-complexity>>).
+
+[#nd-predicates]
+=== The predicates in stem:[d] dimensions
+
+For stem:[d+1] points stem:[\mathbf{p}_0,\dots,\mathbf{p}_d] the orientation predicate is the generalization of
+`orient3D`:
+
+[stem]
+++++
+\operatorname{orient}(\mathbf{p}_0,\dots,\mathbf{p}_d)=\det\begin{pmatrix}\mathbf{p}_0-\mathbf{p}_d&\cdots&\mathbf{p}_{d-1}-\mathbf{p}_d\end{pmatrix}
+++++
+
+which is stem:[d!] times the signed volume of the simplex. The code keeps every simplex *positively oriented*, that is
+with a positive determinant. The in-sphere predicate lifts the points to the paraboloid stem:[x\mapsto(x,\lVert x\rVert^2)]
+exactly as in <<predicates>>: a point stem:[\mathbf{e}] is on the hypersphere through stem:[\mathbf{p}_0,\dots,\mathbf{p}_{d-1}]
+and stem:[\mathbf{p}_d] when
+
+[stem]
+++++
+\det\begin{pmatrix}
+\mathbf{p}_0-\mathbf{e} & \lVert\mathbf{p}_0-\mathbf{e}\rVert^2\\
+\vdots & \vdots\\
+\mathbf{p}_d-\mathbf{e} & \lVert\mathbf{p}_d-\mathbf{e}\rVert^2
+\end{pmatrix}=0,
+++++
+
+a stem:[(d+1)\times(d+1)] determinant. For a positively oriented simplex it is positive when stem:[\mathbf{e}] is strictly
+inside the circumsphere and negative when outside, by the same argument as in 3D.
+
+Unlike the 3D engine, these determinants are evaluated *exactly*: `DelaunayEngineND` delegates to
+`RobustPredicates.orientSign` and `RobustPredicates.inSphereSign` of `irurueta-algebra`, which evaluate a floating-point
+filter and fall back to exact arithmetic when the sign is not certain. The simplex vertices are copied into one reusable flat
+array, so the filtered path allocates nothing. `inSphereSign` accepts at most stem:[d=8], which is why
+`DelaunayTriangulatorND.MAX_DIMENSIONS` is 8 and other dimensions are rejected with `IllegalArgumentException`. To keep the
+filter on its fast path the points are translated to the centre of their bounding box before being inserted.
+
+[#nd-bowyer-watson]
+=== Bowyer-Watson in stem:[d] dimensions
+
+The algorithm of <<bowyer-watson>> does not depend on the dimension. A regular *super-simplex* whose circumradius is 1000
+times the size of the bounding box encloses the points, which are inserted in pseudo-random order with a fixed seed (so
+results are deterministic). For each point:
+
+. *Locate* the simplex that contains it with a visibility walk over the facet adjacency, starting at the last simplex
+  created.
+. *Cavity.* Collect, by a breadth-first search over adjacent simplices, the connected set of simplices whose
+  circumsphere strictly contains the point. With exact predicates this set is star-shaped with respect to the point,
+  except when the point lies exactly on the boundary of the cavity (a duplicate or a cospherical configuration).
+. *Stitch.* Remove the cavity and join the point to each of the stem:[(d-1)]-dimensional facets of its boundary, creating
+  one new simplex per facet, whose neighbours are the adjacent boundary simplices and its sibling new simplices. Slots of the
+  removed simplices are reused.
+
+If a cavity check fails, the point is displaced by a relative stem:[10^{-6}] ("fuzzed") and retried up to five times
+before a `TriangulatorException` is thrown. The simplices that remain are stored in flat `int[]` arrays with stride
+stem:[d+1] (vertices and neighbours; the neighbour at position stem:[i] shares the facet opposite vertex stem:[i], and is
+`-1` on the hull).
+
+Because the super-simplex is finite, thin simplices along the convex hull, whose circumsphere would contain a vertex of the
+super-simplex, can be missing. `DelaunayTriangulatorND` discards zero-volume simplices and then completes every boundary
+facet of the kept simplices that is not a facet of the convex hull with the simplex on its outer side (gift wrapping: the
+outer point whose circumsphere with the facet is empty), repeating until the boundary is the convex hull. Telling whether a
+facet lies on the hull scans every point, so only suspicious facets are scanned: the facets of discarded simplices, the
+facets where the boundary is not locally convex (a neighbouring boundary facet across one of its ridges has its opposite
+vertex strictly outside), and the facets created by the repair together with their ridge neighbours. A closed boundary that
+is locally convex at every ridge encloses a convex region: the convex hull of the vertices of the kept simplices. That is
+the hull of all the points only when every point is a vertex of some kept simplex, so if any point is not (all its simplices
+were lost to the super-simplex or discarded), every boundary facet is scanned instead. Otherwise every facet that is not
+scanned already lies on the hull. For cospherical points, which admit several Delaunay triangulations, one of them is
+returned. Duplicated points are merged to their first occurrence, and points that lie in an affine subspace of dimension
+lower than stem:[d] raise `DegeneratePointsException` (a `TriangulatorException`); there is no projection fallback as in
+<<coplanar>>. That check takes the singular value decomposition of the points centred at their centroid
+(`SingularValueDecomposer` of `irurueta-algebra`): the smallest singular value is the root of the sum of squared distances to
+the best fitting hyperplane, so the points are degenerate when it does not exceed stem:[10^{-12}] times the size of their
+bounding box.
+
+The result is the record `DelaunayTriangulatorND.Triangulation(simplices, neighbours, uniqueToOriginal)`, with simplices
+expressed in original point indices.
+
+[#nd-duality]
+=== Duality and the Voronoi diagram
+
+The duality of <<duality>> holds in any dimension: Voronoi vertices are the circumcentres of the Delaunay simplices, and the
+Voronoi cell of a site is the intersection of the half-spaces stem:[\{\mathbf{x}:\lVert\mathbf{x}-\mathbf{s}\rVert\le\lVert\mathbf{x}-\mathbf{s}'\rVert\}]
+of the sites stem:[\mathbf{s}'] that share a Delaunay simplex with it. In general a Voronoi stem:[k]-face is dual to a Delaunay
+stem:[(d-k)]-face; in particular vertices are dual to stem:[d]-simplices and cells to sites. `VoronoiDiagramND` does not expose
+the intermediate faces: a `VoronoiCellND` holds its site, its neighbour sites (`getNeighbors()`, `getNeighborSites()`), the
+indices of its vertices and `isBounded()`, which is false for the sites on the convex hull.
+
+The circumcentre stem:[\mathbf{o}] of a simplex satisfies stem:[2(\mathbf{p}_i-\mathbf{p}_0)^{\mathsf T}\mathbf{o}=\lVert\mathbf{p}_i\rVert^2-\lVert\mathbf{p}_0\rVert^2]
+for stem:[i=1,\dots,d]. The code solves this stem:[d\times d] system with `InPlaceLU.solveInPlace` on reusable buffers; a
+`SingularMatrixException` or a non-finite solution is reported as `VoronoiException`. Cospherical sites (for instance the corners
+of a hypercube) give the same circumcentre from different simplices up to round-off, so vertices closer than stem:[10^{-9}]
+times the size of the sites are merged. `isInside` compares the signed distance to each bisector with a threshold
+(`DEFAULT_THRESHOLD`, stem:[10^{-9}]), and `findNearestSiteIndex` queries a `KDTreeND` built over copies of the distinct sites.
+
+[#nd-clip]
+=== Clipping and volume
+
+An unbounded cell cannot be described by finitely many vertices, so `clip(Box<P>)` intersects the cell with a box and returns
+a `VoronoiCellND.ClippedCell(halfSpaces, vertices)`. Its H-representation lists the half-spaces
+stem:[\mathbf{a}\cdot\mathbf{x}\le b] (stored as stem:[d+1] values, with stem:[\lVert\mathbf{a}\rVert=1]) made of the bisectors
+with the neighbour sites and the stem:[2d] faces of the box; only those that contain at least stem:[d] vertices are kept. Its
+V-representation is obtained by *constraint enumeration*: every stem:[d]-subset of the stem:[m] constraints is treated as a
+linear system, and its solution is kept when it satisfies all the constraints (up to a tolerance of stem:[10^{-9}] times the
+largest extent of the box, so the result does not depend on the units), merging duplicates. This costs stem:[\binom{m}{d}] systems, so the method is meant for small stem:[d] and few
+neighbours; if the number of subsets exceeds `VoronoiCellND.MAX_CLIP_SUBSETS` (5,000,000) an `IllegalArgumentException` is
+thrown. `VoronoiDiagramND.getClippedCells(box)` clips every distinct cell.
+
+The volume (`VoronoiCellND.getVolume()` and `ClippedCell.getVolume()`) uses that the convex hull of a vertex set is filled by
+its own Delaunay triangulation: it triangulates the vertices with `DelaunayTriangulatorND` and adds the volumes
+stem:[\lvert\det\rvert/d!] of the simplices, where stem:[\det] is the determinant of the stem:[d] edge vectors leaving one vertex.
+Unbounded cells report `Double.POSITIVE_INFINITY`, and a set of vertices that does not span the space (or that cannot be
+triangulated) has volume zero.
+
+[#nd-complexity]
+=== Complexity, limits and when to use them
+
+The number of simplices of the Delaunay triangulation of stem:[n] points in stem:[\mathbb{R}^d] is stem:[O(n^{\lceil d/2\rceil})]
+in the worst case (it follows from the upper bound theorem of McMullen, see xref:reference.adoc#bib-mcmullen[McMullen]; that
+paper was not consulted for this page, only its bibliographic record was checked), and so is the number of Voronoi vertices. In
+the plane that is linear and in 3D quadratic in the worst case, and for well spread random points the practical size is close to
+linear but with a constant that grows quickly with stem:[d]. Each insertion also pays for its point location and
+cavity. The hull repair checks the local convexity of every boundary facet with stem:[O(d)] orientation tests and scans the
+points only for the suspicious facets, so it costs stem:[O(f\,d + s\,n)] for stem:[f] boundary facets and stem:[s]
+suspicious ones, instead of the stem:[O(f\,n)] of scanning every facet. With the current insertion engine the triangulation
+time is dominated by the Bowyer-Watson insertions, not by the repair.
+
+Use the 2D/3D classes when stem:[d\le3] and `DelaunayTriangulatorND`/`VoronoiDiagramND` for stem:[4\le d\le8]. Beyond about 6
+dimensions the size of the triangulation and of the clipping enumeration makes a full diagram impractical, and if only
+nearest-site queries are needed a `KDTreeND` over the sites is usually preferable (although k-d trees themselves degrade as the
+dimension grows). Floating-point circumcentres lose accuracy as the dimension grows, even though the combinatorial decisions
+are exact.
+
 [#complexity]
 == Complexity
 
@@ -439,6 +582,29 @@ depends on the number of tetrahedra in each cavity. As general background (not t
 a 3D Voronoi diagram can be quadratic in the number of sites in the worst case, although it is close to linear for
 points that are not adversarially placed, and the 2D diagram is always linear (stem:[T=2N-n-2], <<counts>>). The queries are
 stem:[O(k)] in the number stem:[k] of neighbours of a cell (`isInside`, `clip`); `findNearestSiteIndex` queries a `KDTree`.
+
+*Measured cost of the N-dimensional classes.* To compare them with the specialised classes, `DelaunayTriangulatorND` and
+`VoronoiDiagramND` were timed against `DelaunayTriangulator2D` / `DelaunayTetrahedralizer3D` and `VoronoiDiagram2D` /
+`VoronoiDiagram3D` on uniformly random points in stem:[[0,100\]^d] (fixed seed, 5 warm-up runs, median of 7 to 15 runs,
+single thread, Java 21, a development laptop). The figure is the time of the N-dimensional class divided by the time of the
+specialised class, so it is a slowdown factor:
+
+[cols="1,1,1,1,1,1,1",options="header"]
+|===
+|d |n |Delaunay ND (ms) |Delaunay 2D/3D (ms) |Slowdown |Voronoi ND (ms) / 2D/3D (ms) |Slowdown
+
+|2 |100 |0.82 |0.52 |1.6x |1.26 / 0.77 |1.6x
+|2 |1000 |7.26 |3.05 |2.4x |8.27 / 5.00 |1.7x
+|2 |5000 |53.46 |13.35 |4.0x |59.24 / 24.40 |2.4x
+|3 |100 |3.13 |1.13 |2.8x |2.96 / 1.94 |1.5x
+|3 |1000 |46.03 |6.40 |7.2x |51.52 / 18.71 |2.8x
+|3 |5000 |317.21 |34.60 |9.2x |353.24 / 106.93 |3.3x
+|===
+
+The N-dimensional classes are therefore between about 1.5 and 9 times slower than the 2D/3D ones on this input, and the gap
+grows with stem:[n] (the causes were not profiled). The Voronoi times include the triangulation. The numbers come from a throw-away timing program, are not part of the unit tests
+and will vary with the machine and the input; they only indicate the order of magnitude. This is the reason to prefer the
+2D/3D classes when stem:[d\le3].
 
 [#examples]
 == Worked examples
@@ -549,10 +715,46 @@ planar.getCell(0).getVolume();            // Infinity (an infinite prism)
 Only the cell of the *centre* of the cube is bounded: the corners lie on the hull, so their cells are unbounded, and
 `getVolume()` of those cells is `Double.POSITIVE_INFINITY` while `clip` returns the finite part inside the box.
 
+*Four dimensions.* The 16 corners of the hypercube stem:[[0,4\]^4] and its centre, as `InhomogeneousPointND` sites:
+
+[source,java]
+----
+final var sites = new ArrayList<PointND>();
+for (var m = 0; m < 16; m++) {
+    sites.add(new InhomogeneousPointND((m & 1) * 4.0, ((m >> 1) & 1) * 4.0,
+            ((m >> 2) & 1) * 4.0, ((m >> 3) & 1) * 4.0));
+}
+sites.add(new InhomogeneousPointND(2.0, 2.0, 2.0, 2.0));
+final var diagram = new VoronoiDiagramND<PointND>(sites);
+
+diagram.getDimensions();               // 4
+diagram.getDelaunaySimplices().size(); // 48
+diagram.getVertices().size();          // 8 (cospherical circumcentres are merged)
+
+final var centre = diagram.getCell(16);
+centre.isBounded();                    // true
+centre.getNeighbors().size();          // 16
+centre.getVolume();                    // 170.666... = 2^4 * 4^4 / 4!, a cross-polytope of radius 4
+
+final var corner = diagram.getCell(0);
+corner.isBounded();                    // false: a hull site
+corner.getVolume();                    // Infinity
+
+final var box = new BoxND(new InhomogeneousPointND(-2.0, -2.0, -2.0, -2.0),
+        new InhomogeneousPointND(6.0, 6.0, 6.0, 6.0));
+final var clipped = corner.clip(box);
+clipped.vertices().size();             // 15
+clipped.halfSpaces().size();           // 9
+clipped.getVolume();                   // 245.333...
+----
+
+The centre cell is the set of points whose stem:[\ell_1] distance to the centre is at most 4 (a cross-polytope), whose volume is
+stem:[2^d r^d/d!]. Its eight vertices are the circumcentres of the 48 simplices, merged because the sites are cospherical.
+
 [#thread-safety]
 == Thread safety
 
-Instances of `VoronoiDiagram2D`, `VoronoiDiagram3D` and `DelaunayTetrahedralizer3D` are not thread-safe: the library is
+Instances of `VoronoiDiagram2D`, `VoronoiDiagram3D`, `VoronoiDiagramND`, `DelaunayTetrahedralizer3D` and `DelaunayTriangulatorND` are not thread-safe: the library is
 meant to be used from a single thread for performance reasons. Cells, edges and faces are immutable once built, but they
 are not meant to be shared between threads while the diagram is being built.
 
@@ -568,7 +770,10 @@ are not meant to be shared between threads while the diagram is being built.
   not used by the library.
 * xref:reference.adoc#bib-bowyer[Bowyer] and xref:reference.adoc#bib-watson[Watson] (Bowyer-Watson insertion) and
   xref:reference.adoc#bib-shewchuk[Shewchuk] (robust predicates): bibliographic details checked, papers *not
-  consulted*, and therefore not cited for any statement.
+  consulted*, and therefore not cited for any statement. They also underlie <<any-dimensions>>, where the predicates come from
+  `RobustPredicates` of `irurueta-algebra`.
+* xref:reference.adoc#bib-mcmullen[McMullen (1970)]: cited only for the stem:[O(n^{\lceil d/2\rceil})] bound on the size of the
+  triangulation in <<nd-complexity>>; bibliographic record verified against Crossref, paper *not consulted*.
 
 Not consulted, and therefore not cited for any statement: the literature on 3D Voronoi diagrams and on their complexity
 (including Aurenhammer's survey of Voronoi diagrams), the algorithms for exact predicates, and the original papers of
@@ -581,13 +786,16 @@ tests rather than cited. See the xref:reference.adoc#bibliography[full bibliogra
 * `VoronoiDiagram2D`, `VoronoiCell2D`, `VoronoiEdge2D`
 * `VoronoiDiagram3D`, `VoronoiCell3D`, `VoronoiFace3D`
 * `DelaunayTetrahedralizer3D` (and its nested record `Tetrahedralization`)
+* `VoronoiDiagramND`, `VoronoiCellND` (and its nested record `ClippedCell`)
+* `DelaunayTriangulatorND` (and its nested record `Triangulation`), `DegeneratePointsException`
 * `VoronoiException`
-* `DelaunayTriangulator2D` (repaired triangulation used by the 2D diagram), `DelaunayEngine3D` (package-private helper)
+* `DelaunayTriangulator2D` (repaired triangulation used by the 2D diagram), `DelaunayEngine3D` and `DelaunayEngineND` (package-private helpers)
 
 == Related pages
 
 * xref:notation.adoc[] -- symbols and the section template used here.
 * xref:triangles-polygons.adoc[] -- the Delaunay triangulation, the in-circle predicate and circumcircles this page builds
   on.
-* xref:boxes-kdtrees.adoc[] -- `Box2D`/`Box3D` (clipping) and `KDTree2D`/`KDTree3D` (nearest site).
-* xref:points-lines-planes.adoc[] -- `Point2D`/`Point3D` and `Plane` (the bisector of a face).
+* xref:boxes-kdtrees.adoc[] -- `Box2D`/`Box3D` (clipping) and `KDTree2D`/`KDTree3D` (nearest site); `Box<P>`, `BoxND` and
+  `KDTreeND` for any dimension.
+* xref:points-lines-planes.adoc[] -- `Point2D`/`Point3D` and `Plane` (the bisector of a face); `PointND` for any dimension.

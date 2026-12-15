@@ -76,10 +76,12 @@ flowchart LR
 * xref:conics-quadrics.adoc[] -- conics/quadrics, their duals, and the `Circle`/`Ellipse`/`Sphere`/`Ellipsoid`
   specializations.
 * xref:triangles-polygons.adoc[] -- `Triangle2D`/`3D`, `Polygon2D`/`3D`, and ear-clipping triangulation.
-* xref:voronoi-diagrams.adoc[] -- `VoronoiDiagram2D`/`3D`: cells as intersections of bisector half-spaces, their duality
-  with the Delaunay triangulation, unbounded cells and box clipping, and `DelaunayTetrahedralizer3D`.
+* xref:voronoi-diagrams.adoc[] -- `VoronoiDiagram2D`/`3D` and `VoronoiDiagramND` (any dimension from 2 to 8): cells as
+  intersections of bisector half-spaces, their duality with the Delaunay triangulation, unbounded cells and box clipping,
+  and `DelaunayTetrahedralizer3D`/`DelaunayTriangulatorND`.
 * xref:pinhole-camera.adoc[] -- the pinhole camera model that ties 3D and 2D entities together.
-* xref:boxes-kdtrees.adoc[] -- `Box2D`/`3D` and the `KDTree` spatial index built on top of them.
+* xref:boxes-kdtrees.adoc[] -- `Box2D`/`3D` and the `KDTree` spatial index built on top of them, plus the
+  dimension-independent `BoxND` and `KDTreeND`.
 
 == Estimators in depth
 

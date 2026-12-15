@@ -339,6 +339,21 @@ stem:[O(N^{1-1/d} + k)] range-query bound of xref:reference.adoc#bib-de-berg[de 
 tends to stem:[O(N)] as stem:[d] increases.
 ====
 
+[#nd-voronoi]
+=== Reuse by the N-dimensional Voronoi diagram
+
+`Box<P>`, `KDTree<P>`, `BoxND` and `KDTreeND` are the dimension-independent building blocks that `VoronoiDiagramND` and
+`VoronoiCellND` reuse (see xref:voronoi-diagrams.adoc#any-dimensions[Voronoi Diagrams]):
+
+* *Nearest site.* `VoronoiDiagramND.findNearestSiteIndex` and `findNearestSite` query a `KDTreeND` that the diagram builds
+  over `InhomogeneousPointND` copies of its distinct sites, so the sites can be of any `Point<P>` type. There are always at
+  least stem:[d+1\ge3] distinct sites (`MIN_PTS`), so the tree can always be built.
+* *Clipping.* `VoronoiCellND.clip(Box<P>)` and `VoronoiDiagramND.getClippedCells(Box<P>)` accept any `Box<P>` (for instance a
+  `BoxND`, or a `Box2D`/`Box3D` for 2D/3D sites). Only its corners `getLo()` and `getHi()` are read, and they must have the
+  dimension of the sites, finite coordinates and `lo` not greater than `hi`.
+
+Because the tree is a `KDTreeND`, the warning about the curse of dimensionality above applies to those nearest-site queries.
+
 === Example in five dimensions
 
 [source,java]
@@ -405,4 +420,4 @@ public class KdNdExample {
 * xref:triangles-polygons.adoc[] -- polygons and triangles are a different kind of composite entity, not indexed by
   `KDTree` in this library.
 * xref:voronoi-diagrams.adoc[] -- `VoronoiDiagram2D`/`3D` clip their cells with a `Box2D`/`Box3D` and find the nearest site with a
-  `KDTree2D`/`KDTree3D`.
+  `KDTree2D`/`KDTree3D`; `VoronoiDiagramND` does the same for any dimension with `Box<P>`/`BoxND` and `KDTreeND` (see <<nd-voronoi>>).
