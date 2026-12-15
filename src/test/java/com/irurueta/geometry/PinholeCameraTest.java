@@ -90,6 +90,23 @@ class PinholeCameraTest {
 
     private static final int NUM_LINES = 10;
 
+    private static final double FIXED_HORIZONTAL_FOCAL_LENGTH = 120.0;
+    private static final double FIXED_VERTICAL_FOCAL_LENGTH = 125.0;
+    private static final double FIXED_SKEWNESS = 0.0005;
+    private static final double FIXED_HORIZONTAL_PRINCIPAL_POINT = 95.0;
+    private static final double FIXED_VERTICAL_PRINCIPAL_POINT = 96.0;
+    private static final double FIXED_ALPHA_DEGREES = 10.0;
+    private static final double FIXED_BETA_DEGREES = 12.0;
+    private static final double FIXED_GAMMA_DEGREES = 14.0;
+    private static final double FIXED_CENTER_X = 60.0;
+    private static final double FIXED_CENTER_Y = 70.0;
+    private static final double FIXED_CENTER_Z = 80.0;
+    private static final double FIXED_POINT_X = 75.0;
+    private static final double FIXED_POINT_Y = 85.0;
+    private static final double FIXED_POINT_Z = 95.0;
+    private static final double NEGATIVE_SCALE = -2.5;
+    private static final double FIXED_ABSOLUTE_ERROR = 1e-9;
+
     @Test
     void constants_whenChecked_haveExpectedValues() {
         assertEquals(3, PinholeCamera.PINHOLE_CAMERA_MATRIX_ROWS);
@@ -3177,5 +3194,283 @@ class PinholeCameraTest {
 
         // check
         assertEquals(camera1.getInternalMatrix(), camera2.getInternalMatrix());
+    }
+
+    @Test
+    void decompose_whenNegativeSign_returnsProperRotation() throws CameraException, NotAvailableException,
+            AlgebraException {
+        final var camera = negativeFixedCamera();
+
+        camera.decompose();
+
+        final var rotation = camera.getCameraRotation().asInhomogeneousMatrix();
+        assertEquals(1.0, com.irurueta.algebra.Utils.det(rotation), FIXED_ABSOLUTE_ERROR);
+        assertTrue(fixedRotation().asInhomogeneousMatrix().equals(rotation, ABSOLUTE_ERROR));
+    }
+
+    @Test
+    void decompose_whenOppositeSigns_returnsSameParameters() throws CameraException, NotAvailableException,
+            AlgebraException {
+        final var positive = fixedCamera();
+        final var negative = negativeFixedCamera();
+
+        positive.decompose();
+        negative.decompose();
+
+        assertSameDecomposition(positive, negative, ABSOLUTE_ERROR);
+    }
+
+    @Test
+    void decompose_whenNegativeSign_keepsMatrixSignAndSignFixedFlag() throws CameraException, WrongSizeException {
+        final var camera = negativeFixedCamera();
+        assertEquals(-1.0, camera.getCameraSign(), 0.0);
+        assertFalse(camera.isCameraSignFixed());
+
+        final var before = normalizedByLastRow(camera.getInternalMatrix());
+
+        camera.decompose();
+
+        final var after = normalizedByLastRow(camera.getInternalMatrix());
+        assertTrue(before.equals(after, FIXED_ABSOLUTE_ERROR));
+        assertEquals(-1.0, camera.getCameraSign(), 0.0);
+        assertFalse(camera.isCameraSignFixed());
+    }
+
+    @Test
+    void decompose_whenPositiveSign_returnsOriginalParameters() throws CameraException, NotAvailableException {
+        final var camera = fixedCamera();
+        assertEquals(1.0, camera.getCameraSign(), 0.0);
+
+        camera.decompose();
+
+        final var intrinsic = camera.getIntrinsicParameters();
+        final var expectedIntrinsic = fixedIntrinsic();
+        assertEquals(expectedIntrinsic.getHorizontalFocalLength(), intrinsic.getHorizontalFocalLength(),
+                FIXED_ABSOLUTE_ERROR);
+        assertEquals(expectedIntrinsic.getVerticalFocalLength(), intrinsic.getVerticalFocalLength(),
+                FIXED_ABSOLUTE_ERROR);
+        assertEquals(expectedIntrinsic.getSkewness(), intrinsic.getSkewness(), FIXED_ABSOLUTE_ERROR);
+        assertEquals(expectedIntrinsic.getHorizontalPrincipalPoint(), intrinsic.getHorizontalPrincipalPoint(),
+                FIXED_ABSOLUTE_ERROR);
+        assertEquals(expectedIntrinsic.getVerticalPrincipalPoint(), intrinsic.getVerticalPrincipalPoint(),
+                FIXED_ABSOLUTE_ERROR);
+
+        final var rotation = camera.getCameraRotation().asInhomogeneousMatrix();
+        assertTrue(fixedRotation().asInhomogeneousMatrix().equals(rotation, FIXED_ABSOLUTE_ERROR));
+
+        final var center = camera.getCameraCenter();
+        assertEquals(FIXED_CENTER_X, center.getInhomX(), FIXED_ABSOLUTE_ERROR);
+        assertEquals(FIXED_CENTER_Y, center.getInhomY(), FIXED_ABSOLUTE_ERROR);
+        assertEquals(FIXED_CENTER_Z, center.getInhomZ(), FIXED_ABSOLUTE_ERROR);
+    }
+
+    @Test
+    void setIntrinsicParameters_whenNegativeSign_keepsCenterAndProjection() throws CameraException,
+            NotAvailableException {
+        final var camera = negativeFixedCamera();
+
+        camera.setIntrinsicParameters(fixedIntrinsic());
+
+        assertCenterAndProjection(camera);
+    }
+
+    @Test
+    void setCameraRotation_whenNegativeSign_keepsCenterAndProjection() throws CameraException,
+            NotAvailableException {
+        final var camera = negativeFixedCamera();
+
+        camera.setCameraRotation(fixedRotation());
+
+        assertCenterAndProjection(camera);
+    }
+
+    @Test
+    void rotate_whenNegativeSignAndIdentity_keepsCenterAndProjection() throws CameraException,
+            NotAvailableException {
+        final var camera = negativeFixedCamera();
+
+        camera.rotate(new MatrixRotation3D());
+
+        assertCenterAndProjection(camera);
+    }
+
+    @Test
+    void setIntrinsicParametersAndRotation_whenNegativeSign_keepsCenterAndProjection() throws CameraException,
+            NotAvailableException {
+        final var camera = negativeFixedCamera();
+
+        camera.setIntrinsicParametersAndRotation(fixedIntrinsic(), fixedRotation());
+
+        assertCenterAndProjection(camera);
+    }
+
+    @Test
+    void setIntrinsicParametersAndRotation_whenNegativeSignAndDecomposed_keepsCenterAndProjection()
+            throws CameraException, NotAvailableException {
+        final var camera = negativeFixedCamera();
+        camera.decompose();
+
+        final var intrinsic = new PinholeCameraIntrinsicParameters(camera.getIntrinsicParameters());
+        final var rotation = new MatrixRotation3D(camera.getCameraRotation());
+        camera.setIntrinsicParametersAndRotation(intrinsic, rotation);
+
+        assertCenterAndProjection(camera);
+    }
+
+    @Test
+    void setIntrinsicAndExtrinsicParameters_whenNegativeSign_setsImageOfWorldOrigin() throws CameraException,
+            NotAvailableException {
+        final var origin = new InhomogeneousPoint2D(10.0, 20.0);
+        final var camera = negativeFixedCamera();
+
+        camera.setIntrinsicAndExtrinsicParameters(fixedIntrinsic(), fixedRotation(), origin);
+
+        final var expected = new PinholeCamera();
+        expected.setIntrinsicAndExtrinsicParameters(fixedIntrinsic(), fixedRotation(), origin);
+
+        final var imageOfOrigin = camera.getImageOfWorldOrigin();
+        assertEquals(10.0, imageOfOrigin.getInhomX(), ABSOLUTE_ERROR);
+        assertEquals(20.0, imageOfOrigin.getInhomY(), ABSOLUTE_ERROR);
+
+        final var point = fixedPoint();
+        final var projected = Point2D.create();
+        camera.project(point, projected);
+        final var expectedProjected = Point2D.create();
+        expected.project(point, expectedProjected);
+        assertEquals(expectedProjected.getInhomX(), projected.getInhomX(), ABSOLUTE_ERROR);
+        assertEquals(expectedProjected.getInhomY(), projected.getInhomY(), ABSOLUTE_ERROR);
+    }
+
+    @Test
+    void setIntrinsicParameters_whenPointAtWasCalled_keepsCenter() throws CameraException, NotAvailableException,
+            AlgebraException {
+        final var camera = fixedCamera();
+        camera.pointAt(new InhomogeneousPoint3D(1.0, 2.0, 3.0));
+
+        // precondition: cached rotation is improper
+        assertTrue(com.irurueta.algebra.Utils.det(camera.getCameraRotation().asInhomogeneousMatrix()) < 0.0);
+
+        final var reference = new PinholeCamera(camera.getInternalMatrix());
+        reference.decompose();
+        final var expectedCenter = reference.getCameraCenter();
+
+        camera.setIntrinsicParameters(new PinholeCameraIntrinsicParameters(camera.getIntrinsicParameters()));
+        camera.decompose();
+
+        assertCenter(expectedCenter, camera.getCameraCenter());
+    }
+
+    @Test
+    void setIntrinsicParameters_whenNegativeFocalLength_keepsCenter() throws CameraException, NotAvailableException,
+            WrongSizeException {
+        final var intrinsic = new PinholeCameraIntrinsicParameters(-FIXED_HORIZONTAL_FOCAL_LENGTH,
+                FIXED_VERTICAL_FOCAL_LENGTH, FIXED_HORIZONTAL_PRINCIPAL_POINT, FIXED_VERTICAL_PRINCIPAL_POINT,
+                FIXED_SKEWNESS);
+        final var camera = new PinholeCamera(intrinsic, fixedRotation(), fixedCenter());
+
+        final var reference = new PinholeCamera(camera.getInternalMatrix());
+        reference.decompose();
+        final var expectedCenter = reference.getCameraCenter();
+
+        camera.setIntrinsicParameters(new PinholeCameraIntrinsicParameters(intrinsic));
+        camera.decompose();
+
+        assertCenter(expectedCenter, camera.getCameraCenter());
+        assertCenter(fixedCenter(), camera.getCameraCenter());
+    }
+
+    @Test
+    void setIntrinsicParameters_whenSignFixedAfterDecomposition_keepsCenter() throws CameraException,
+            NotAvailableException {
+        final var camera = negativeFixedCamera();
+        camera.decompose();
+        camera.fixCameraSign();
+        assertTrue(camera.isCameraSignFixed());
+
+        camera.setIntrinsicParameters(new PinholeCameraIntrinsicParameters(camera.getIntrinsicParameters()));
+
+        assertCenterAndProjection(camera);
+    }
+
+    private static PinholeCameraIntrinsicParameters fixedIntrinsic() {
+        return new PinholeCameraIntrinsicParameters(FIXED_HORIZONTAL_FOCAL_LENGTH, FIXED_VERTICAL_FOCAL_LENGTH,
+                FIXED_HORIZONTAL_PRINCIPAL_POINT, FIXED_VERTICAL_PRINCIPAL_POINT, FIXED_SKEWNESS);
+    }
+
+    private static MatrixRotation3D fixedRotation() {
+        return new MatrixRotation3D(Math.toRadians(FIXED_ALPHA_DEGREES), Math.toRadians(FIXED_BETA_DEGREES),
+                Math.toRadians(FIXED_GAMMA_DEGREES));
+    }
+
+    private static InhomogeneousPoint3D fixedCenter() {
+        return new InhomogeneousPoint3D(FIXED_CENTER_X, FIXED_CENTER_Y, FIXED_CENTER_Z);
+    }
+
+    private static InhomogeneousPoint3D fixedPoint() {
+        return new InhomogeneousPoint3D(FIXED_POINT_X, FIXED_POINT_Y, FIXED_POINT_Z);
+    }
+
+    private static PinholeCamera fixedCamera() {
+        return new PinholeCamera(fixedIntrinsic(), fixedRotation(), fixedCenter());
+    }
+
+    private static PinholeCamera negativeFixedCamera() {
+        return scaledCopy(fixedCamera(), NEGATIVE_SCALE);
+    }
+
+    private static PinholeCamera scaledCopy(final PinholeCamera camera, final double scale) {
+        try {
+            final var matrix = camera.getInternalMatrix();
+            matrix.multiplyByScalar(scale);
+            return new PinholeCamera(matrix);
+        } catch (final WrongSizeException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static Matrix normalizedByLastRow(final Matrix matrix) throws WrongSizeException {
+        final var result = new Matrix(matrix);
+        final var norm = Math.sqrt(Math.pow(matrix.getElementAt(2, 0), 2.0)
+                + Math.pow(matrix.getElementAt(2, 1), 2.0) + Math.pow(matrix.getElementAt(2, 2), 2.0));
+        result.multiplyByScalar(1.0 / norm);
+        return result;
+    }
+
+    private static void assertCenter(final Point3D expected, final Point3D actual) {
+        assertEquals(expected.getInhomX(), actual.getInhomX(), ABSOLUTE_ERROR);
+        assertEquals(expected.getInhomY(), actual.getInhomY(), ABSOLUTE_ERROR);
+        assertEquals(expected.getInhomZ(), actual.getInhomZ(), ABSOLUTE_ERROR);
+    }
+
+    private static void assertSameDecomposition(
+            final PinholeCamera expected, final PinholeCamera actual, final double error)
+            throws NotAvailableException {
+        final var expectedIntrinsic = expected.getIntrinsicParameters();
+        final var actualIntrinsic = actual.getIntrinsicParameters();
+        assertEquals(expectedIntrinsic.getHorizontalFocalLength(), actualIntrinsic.getHorizontalFocalLength(), error);
+        assertEquals(expectedIntrinsic.getVerticalFocalLength(), actualIntrinsic.getVerticalFocalLength(), error);
+        assertEquals(expectedIntrinsic.getSkewness(), actualIntrinsic.getSkewness(), error);
+        assertEquals(expectedIntrinsic.getHorizontalPrincipalPoint(), actualIntrinsic.getHorizontalPrincipalPoint(),
+                error);
+        assertEquals(expectedIntrinsic.getVerticalPrincipalPoint(), actualIntrinsic.getVerticalPrincipalPoint(),
+                error);
+        assertTrue(expected.getCameraRotation().asInhomogeneousMatrix().equals(
+                actual.getCameraRotation().asInhomogeneousMatrix(), error));
+        assertCenter(expected.getCameraCenter(), actual.getCameraCenter());
+    }
+
+    private static void assertCenterAndProjection(final PinholeCamera camera) throws CameraException,
+            NotAvailableException {
+        final var expected = fixedCamera();
+        final var point = fixedPoint();
+        final var expectedProjected = Point2D.create();
+        expected.project(point, expectedProjected);
+        final var projected = Point2D.create();
+        camera.project(point, projected);
+        assertEquals(expectedProjected.getInhomX(), projected.getInhomX(), ABSOLUTE_ERROR);
+        assertEquals(expectedProjected.getInhomY(), projected.getInhomY(), ABSOLUTE_ERROR);
+
+        camera.decompose();
+        assertCenter(fixedCenter(), camera.getCameraCenter());
     }
 }

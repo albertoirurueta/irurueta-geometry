@@ -6,6 +6,11 @@ NOTE: This documentation was generated with the assistance of AI. Please report 
 
 == Unreleased
 
+* 🐛 `PinholeCamera.decompose()` now returns a proper rotation (determinant +1) for either sign of the camera matrix
+  (`P` and `-P` give the same `K`, rotation and center), and `setCameraRotation`, `setIntrinsicParameters` and
+  `setIntrinsicParametersAndRotation` keep the camera center when the matrix is negative. Calling `fixCameraSign()`
+  before `decompose()` is no longer needed. See the xref:pinhole-camera.adoc#rq-signs[Pinhole camera] page
+  (https://github.com/albertoirurueta/irurueta-geometry/issues/101[#101]).
 * 🐛 `Polygon2D.getSignedArea()` now evaluates the shoelace formula. It used to return the sum of `x_i * (y_(i+1) - y_i)`,
   which matched the area only for symmetric polygons, so `getArea()` and `areVerticesClockwise()` could be wrong for
   asymmetric ones (the triangle (0,0), (2,0), (0,2) gave an area of 4 instead of 2). See the

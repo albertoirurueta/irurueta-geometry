@@ -3988,8 +3988,6 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
             reset();
 
             // decompose estimated camera and check its parameters
-            // fix camera sign, which is arbitrary, so that the decomposed rotation is correct
-            estimatedCamera.fixCameraSign();
             estimatedCamera.decompose();
 
             // comparing rotation
@@ -4006,7 +4004,6 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
                 continue;
             }
 
-            estimatedCameraNoSuggestion.fixCameraSign();
             estimatedCameraNoSuggestion.decompose();
 
             final var estimatedQNoSuggestion = estimatedCameraNoSuggestion.getCameraRotation().toQuaternion();
@@ -4150,8 +4147,6 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
             reset();
 
             // decompose estimated camera and check its parameters
-            // fix camera sign, which is arbitrary, so that the decomposed rotation is correct
-            estimatedCamera.fixCameraSign();
             estimatedCamera.decompose();
 
             // comparing rotation
@@ -4168,7 +4163,6 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
                 continue;
             }
 
-            estimatedCameraNoSuggestion.fixCameraSign();
             estimatedCameraNoSuggestion.decompose();
 
             final var estimatedQNoSuggestion = estimatedCameraNoSuggestion.getCameraRotation().toQuaternion();
@@ -4314,8 +4308,6 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
             reset();
 
             // decompose estimated camera and check its parameters
-            // fix camera sign, which is arbitrary, so that the decomposed rotation is correct
-            estimatedCamera.fixCameraSign();
             estimatedCamera.decompose();
 
             // comparing rotation
@@ -4332,7 +4324,6 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
                 continue;
             }
 
-            estimatedCameraNoSuggestion.fixCameraSign();
             estimatedCameraNoSuggestion.decompose();
 
             final var estimatedQNoSuggestion = estimatedCameraNoSuggestion.getCameraRotation().toQuaternion();

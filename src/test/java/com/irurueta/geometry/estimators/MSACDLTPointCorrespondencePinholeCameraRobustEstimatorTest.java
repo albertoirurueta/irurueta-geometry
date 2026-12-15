@@ -3580,8 +3580,6 @@ class MSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pinh
             reset();
 
             // decompose estimated camera and check its parameters
-            // fix camera sign, which is arbitrary, so that the decomposed rotation is correct
-            estimatedCamera.fixCameraSign();
             estimatedCamera.decompose();
 
             // comparing rotation
@@ -3598,7 +3596,6 @@ class MSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pinh
                 continue;
             }
 
-            estimatedCameraNoSuggestion.fixCameraSign();
             estimatedCameraNoSuggestion.decompose();
 
             final var estimatedQNoSuggestion = estimatedCameraNoSuggestion.getCameraRotation().toQuaternion();
@@ -3736,8 +3733,6 @@ class MSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pinh
             reset();
 
             // decompose estimated camera and check its parameters
-            // fix camera sign, which is arbitrary, so that the decomposed rotation is correct
-            estimatedCamera.fixCameraSign();
             estimatedCamera.decompose();
 
             // comparing rotation
@@ -3754,7 +3749,6 @@ class MSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pinh
                 continue;
             }
 
-            estimatedCameraNoSuggestion.fixCameraSign();
             estimatedCameraNoSuggestion.decompose();
 
             final var estimatedQNoSuggestion = estimatedCameraNoSuggestion.getCameraRotation().toQuaternion();
@@ -3894,8 +3888,6 @@ class MSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pinh
             reset();
 
             // decompose estimated camera and check its parameters
-            // fix camera sign, which is arbitrary, so that the decomposed rotation is correct
-            estimatedCamera.fixCameraSign();
             estimatedCamera.decompose();
 
             // comparing rotation
@@ -3912,7 +3904,6 @@ class MSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pinh
                 continue;
             }
 
-            estimatedCameraNoSuggestion.fixCameraSign();
             estimatedCameraNoSuggestion.decompose();
 
             final var estimatedQNoSuggestion = estimatedCameraNoSuggestion.getCameraRotation().toQuaternion();

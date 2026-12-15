@@ -99,8 +99,9 @@ public void decompose(final boolean decomposeIntrinsicsAndRotation, final boolea
 ----
 
 . The top-left 3&#215;3 block `Mp` is **RQ-decomposed** (`com.irurueta.algebra.RQDecomposer`) into an
-  upper-triangular `K` (intrinsics) and an orthogonal `Q` (rotation), fixing signs so `K`'s diagonal is positive --
-  see "Decomposing `Mp`" below.
+  upper-triangular `K` (intrinsics) and an orthogonal `Q` (rotation), fixing signs so `K`'s diagonal is positive.
+  The orthogonal factor is also given determinant +1 (it is negated when `det(Mp) < 0`), so `R` is a proper rotation
+  whatever the sign of the matrix -- see "Decomposing `Mp`" below.
 . The camera center defaults to the SVD null-space method (`computeCameraCenterSVD`), but two cheaper,
   interchangeable alternatives exist -- see "The camera center" below.
 
@@ -183,8 +184,8 @@ small enough that this is both faster and better conditioned than `Utils.inverse
 
 == Decomposing `Mp`: RQ decomposition into K and R
 
-Given only `P`, recovering `K` and `R` from the top-left 3&#215;3 block `Mp = K&#183;R` is exactly the problem an
-*RQ decomposition* solves: factor an arbitrary square matrix into an upper-triangular matrix times an orthogonal
+Given only `P`, recovering `K` and `R` from the top-left 3&#215;3 block `Mp = K&#183;R` (which holds up to scale and
+sign, because `P` and `-P` are the same camera) is exactly the problem an *RQ decomposition* solves: factor an arbitrary square matrix into an upper-triangular matrix times an orthogonal
 one, stem:[\mathbf{A} = \mathbf{R}\,\mathbf{Q}] (note the unfortunate name clash -- the "R" in "RQ" is unrelated to the camera's rotation
 matrix, which happens to be the "Q" here). The constraints that `K`'s diagonal be positive and that its bottom-right
 entry be 1 pin down a unique answer, up to the camera matrix's own overall scale
@@ -249,9 +250,18 @@ stem:[|k'_{33}|=1]. The thesis writes the sign and scale correction as
 \mathbf{D}=\operatorname{diag}\!\big(\operatorname{sign}(k'_{11}),\ \operatorname{sign}(k'_{22}),\ 1/k'_{33}\big)
 ++++
 
-(xref:reference.adoc#bib-phd-report[PHD] xref:attachment$irurueta-phd-thesis.pdf#page=76[eq. 2.76-2.78]).
-Because stem:[\mathbf{D}\mathbf{D}^{-1}=\mathbf{I}] the product stem:[\mathbf{K}\mathbf{R}=\mathbf{K}'\mathbf{R}'=\mathbf{M}]
-is unchanged, stem:[\mathbf{K}] has a positive diagonal and stem:[k_{33}=1], exactly the form of the
+(xref:reference.adoc#bib-phd-report[PHD] xref:attachment$irurueta-phd-thesis.pdf#page=76[eq. 2.76-2.78]), which leaves
+stem:[\det\mathbf{R}=\operatorname{sign}(\det\mathbf{M})]. A camera is defined up to scale and sign, so the library goes one
+step further: with stem:[\sigma=\operatorname{sign}(\det\mathbf{M})] it takes
+
+[stem]
+++++
+\mathbf{K}=\mathbf{K}'\,\mathbf{D},\qquad \mathbf{R}=\sigma\,\mathbf{D}^{-1}\mathbf{R}',
+++++
+
+hence stem:[\mathbf{K}\mathbf{R}=\sigma\,\mathbf{M}] (the same camera as stem:[\mathbf{M}], since the sign of a camera is
+arbitrary) and stem:[\det\mathbf{R}=+1]. Because stem:[\mathbf{D}\mathbf{D}^{-1}=\mathbf{I}] the product
+stem:[\mathbf{K}\mathbf{R}] only changes by that sign, stem:[\mathbf{K}] has a positive diagonal and stem:[k_{33}=1], exactly the form of the
 <<intrinsic-parameters,intrinsic matrix>> (focal lengths stem:[f_x, f_y>0], skew stem:[s], principal point
 stem:[(p_x,p_y)]).
 
@@ -274,6 +284,14 @@ decomposer.decompose();
 
 final var r = decomposer.getR();
 final var q = decomposer.getQ();
+
+// ... K = r * D and the orthogonal factor = D^-1 * q are built here ...
+
+// K has a positive diagonal, so the determinant of the orthogonal factor has the sign of det(Mp).
+// The factor is negated when needed so that it is a proper rotation
+if (Utils.det(mMp) < 0.0) {
+    mDiag2.multiplyByScalar(-1.0);
+}
 ----
 
 The rest of the method builds the diagonal matrix stem:[\mathbf{D}] above (the code divides every column by `r(2,2)`
@@ -285,15 +303,15 @@ infinite threshold, so no validity exception is thrown.
 
 [NOTE]
 ====
-*What the code does that the literature glosses over.* Nothing in the recipe above makes
-stem:[\det\mathbf{R}=+1]: from stem:[\det\mathbf{M}=\det\mathbf{K}\cdot\det\mathbf{R}] and stem:[\det\mathbf{K}>0] it follows that
-stem:[\det\mathbf{R}=\operatorname{sign}(\det\mathbf{M})]. Decomposing `P` and `-P` gives the same `K` and camera center but
-rotations of determinant stem:[+1] and stem:[-1] (an orthogonal matrix that is a rotation composed with a reflection).
-This was checked with a scratch program: for a camera built from a known `K`, `R`, `C`, `decompose()` returned
-stem:[\det\mathbf{R}=1] and stem:[\det\mathbf{R}=-1] for stem:[\mathbf{P}] and stem:[-\mathbf{P}] respectively.
-Call `fixCameraSign()` (see <<cheirality,Cheirality, camera sign and depth>>) before `decompose()` when a proper
-rotation is required. A singular `Mp` (camera center at infinity) has no meaningful `K` and `R`: there the guard
-only avoids a division by zero.
+*What the code does that the literature glosses over.* The recipe of the thesis only gives
+stem:[\det\mathbf{R}=\operatorname{sign}(\det\mathbf{M})]: from stem:[\det\mathbf{M}=\det\mathbf{K}\cdot\det\mathbf{R}] and
+stem:[\det\mathbf{K}>0], decomposing `-P` would give an orthogonal matrix that is a rotation composed with a reflection.
+`decompose()` therefore negates the orthogonal factor when stem:[\det\mathbf{M}<0], so `P` and `-P` give the same `K`, the
+same camera center and the same proper rotation, and there is no need to call `fixCameraSign()` before `decompose()`.
+The matrix itself is not modified, so its sign (`getCameraSign()`) is unchanged. The setters that rebuild `Mp` as
+stem:[\mathbf{K}\mathbf{R}] take the sign of the matrix into account, negating it when needed so that the camera center
+is kept. A singular `Mp` (camera center at infinity) has no meaningful `K` and `R`: there the guard only avoids a division
+by zero, and the orthogonal factor is not negated.
 ====
 
 *Where the algorithm lives.* `com.irurueta.algebra.RQDecomposer` (in the sibling module `irurueta-algebra`)
@@ -304,7 +322,7 @@ xref:reference.adoc#bib-hartley-zisserman[HZ] Algorithm A4.1, which clears the t
 three Givens rotations (xref:reference.adoc#bib-hartley-zisserman[HZ] Appendix &#167;A4.1.1, p.&#160;579; QR via
 Householder matrices in &#167;A4.1.2, p.&#160;580). Two differences matter in practice: the Givens version returns a
 `Q` that is a proper rotation by construction, while the library's `Q` has no such guarantee (hence the sign
-discussion above); and neither fixes the signs of the diagonal of the triangular factor, which is why
+correction above); and neither fixes the signs of the diagonal of the triangular factor, which is why
 `PinholeCamera` applies the correction itself.
 
 == The camera center: three methods, one geometric fact
@@ -875,7 +893,7 @@ Both examples were compiled and run against the classes of this repository (`tar
 at stem:[10^{-12}] relative).
 
 *Decompose a camera.* Build `P` from known `K`, `R` and `C`, pretend to receive it with an arbitrary scale and sign,
-make the sign canonical and recover the parameters (the `fixCameraSign()` call is what makes `R` a proper rotation, see
+and recover the parameters (`R` is a proper rotation whatever the sign of the matrix, see
 <<rq-signs,the note on the RQ factors>>):
 
 [source,java]
@@ -902,8 +920,7 @@ public class DecomposeExample {
         p.multiplyByScalar(-2.5);
         final var received = new PinholeCamera(p);
 
-        // make the sign canonical (det M > 0) so that R is a proper rotation, then decompose
-        received.fixCameraSign();
+        // decompose: R is a proper rotation even though det M < 0 for -P
         received.decompose();
 
         final var estimatedK = received.getIntrinsicParameters();

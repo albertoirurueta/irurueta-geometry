@@ -66,6 +66,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- `PinholeCamera.decompose()` now returns a proper rotation (determinant +1) when the matrix has a negative sign
+  (`det(Mp) < 0`), instead of a rotation composed with a reflection, and `setCameraRotation`,
+  `setIntrinsicParameters` and `setIntrinsicParametersAndRotation` keep the camera center when the matrix is negative
+  (#101).
 - `UPnPPointCorrespondencePinholeCameraEstimator` now applies `skewness / f` in the linear system (refined iteratively
   with the estimated focal length), so cameras with non-zero skewness are estimated accurately (#92).
 - `UPnPPointCorrespondencePinholeCameraEstimator` and `EPnPPointCorrespondencePinholeCameraEstimator` no longer stay

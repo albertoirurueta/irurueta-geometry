@@ -1531,8 +1531,6 @@ class EPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
             assertNotNull(estimatedCamera);
 
             // decompose estimated camera and check its parameters
-            // fix camera sign, which is arbitrary, so that the decomposed rotation is correct
-            estimatedCamera.fixCameraSign();
             estimatedCamera.decompose();
 
             // comparing rotation
@@ -1549,7 +1547,6 @@ class EPnPPointCorrespondencePinholeCameraEstimatorTest implements PinholeCamera
                 continue;
             }
 
-            estimatedCameraNoSuggestion.fixCameraSign();
             estimatedCameraNoSuggestion.decompose();
 
             final var estimatedQNoSuggestion = estimatedCameraNoSuggestion.getCameraRotation().toQuaternion();
