@@ -3342,10 +3342,49 @@ class PinholeCameraTest {
     }
 
     @Test
-    void setIntrinsicParameters_whenPointAtWasCalled_keepsCenter() throws CameraException, NotAvailableException,
-            AlgebraException {
+    void pointAt_whenAnyCameraSign_looksTowardsPointWithProperRotation() throws CameraException,
+            NotAvailableException, AlgebraException {
+        // points in all directions around the camera center
+        final var offsets = new double[]{-30.0, 0.0, 50.0};
+        for (final var camera : new PinholeCamera[]{fixedCamera(), negativeFixedCamera()}) {
+            for (final var x : offsets) {
+                for (final var y : offsets) {
+                    for (final var z : offsets) {
+                        if (x != 0.0 || y != 0.0 || z != 0.0) {
+                            assertPointsAt(new PinholeCamera(new Matrix(camera.getInternalMatrix())), x, y, z);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    void pointAt_whenPointIsCameraCenter_throwsCameraException() {
+        final var camera = fixedCamera();
+        final var center = fixedCenter();
+
+        assertThrows(CameraException.class, () -> camera.pointAt(center));
+    }
+
+    @Test
+    void setIntrinsicParameters_whenPointAtWasCalled_keepsCenter() throws CameraException, NotAvailableException {
         final var camera = fixedCamera();
         camera.pointAt(new InhomogeneousPoint3D(1.0, 2.0, 3.0));
+
+        camera.setIntrinsicParameters(new PinholeCameraIntrinsicParameters(camera.getIntrinsicParameters()));
+        camera.decompose();
+
+        assertCenter(fixedCenter(), camera.getCameraCenter());
+    }
+
+    @Test
+    void setIntrinsicParameters_whenImproperRotationWasSet_keepsCenter() throws CameraException,
+            NotAvailableException, AlgebraException, InvalidRotationMatrixException {
+        final var improper = fixedRotation().asInhomogeneousMatrix();
+        improper.multiplyByScalar(-1.0);
+        final var camera = fixedCamera();
+        camera.setCameraRotation(new MatrixRotation3D(improper));
 
         // precondition: cached rotation is improper
         assertTrue(com.irurueta.algebra.Utils.det(camera.getCameraRotation().asInhomogeneousMatrix()) < 0.0);
@@ -3390,6 +3429,39 @@ class PinholeCameraTest {
         camera.setIntrinsicParameters(new PinholeCameraIntrinsicParameters(camera.getIntrinsicParameters()));
 
         assertCenterAndProjection(camera);
+    }
+
+    private static void assertPointsAt(
+            final PinholeCamera camera, final double x, final double y, final double z) throws CameraException,
+            NotAvailableException, AlgebraException {
+        final var point = new InhomogeneousPoint3D(FIXED_CENTER_X + x, FIXED_CENTER_Y + y, FIXED_CENTER_Z + z);
+        final var norm = Math.sqrt(x * x + y * y + z * z);
+        final var direction = new double[]{x / norm, y / norm, z / norm};
+
+        camera.pointAt(point);
+
+        final var rotation = camera.getCameraRotation().asInhomogeneousMatrix();
+        assertEquals(1.0, com.irurueta.algebra.Utils.det(rotation), ABSOLUTE_ERROR);
+        assertArrayEquals(direction, rotation.getSubmatrixAsArray(2, 0, 2, 2), ABSOLUTE_ERROR);
+        assertArrayEquals(direction, camera.getPrincipalAxisArray(), ABSOLUTE_ERROR);
+        assertTrue(camera.isPointInFrontOfCamera(point));
+        assertEquals(norm, camera.getDepth(point), ABSOLUTE_ERROR);
+
+        // the point is projected on the principal point
+        final var projected = camera.project(point);
+        assertEquals(FIXED_HORIZONTAL_PRINCIPAL_POINT, projected.getInhomX(), ABSOLUTE_ERROR);
+        assertEquals(FIXED_VERTICAL_PRINCIPAL_POINT, projected.getInhomY(), ABSOLUTE_ERROR);
+
+        // decomposition gives the same rotation, and center and intrinsic parameters are kept
+        camera.decompose();
+        assertTrue(rotation.equals(camera.getCameraRotation().asInhomogeneousMatrix(), ABSOLUTE_ERROR));
+        final var center = camera.getCameraCenter();
+        assertEquals(FIXED_CENTER_X, center.getInhomX(), LARGE_ABSOLUTE_ERROR);
+        assertEquals(FIXED_CENTER_Y, center.getInhomY(), LARGE_ABSOLUTE_ERROR);
+        assertEquals(FIXED_CENTER_Z, center.getInhomZ(), LARGE_ABSOLUTE_ERROR);
+        final var intrinsic = camera.getIntrinsicParameters();
+        assertEquals(FIXED_HORIZONTAL_FOCAL_LENGTH, intrinsic.getHorizontalFocalLength(), ABSOLUTE_ERROR);
+        assertEquals(FIXED_VERTICAL_FOCAL_LENGTH, intrinsic.getVerticalFocalLength(), ABSOLUTE_ERROR);
     }
 
     private static PinholeCameraIntrinsicParameters fixedIntrinsic() {

@@ -782,7 +782,10 @@ public class PinholeCamera extends Camera implements Serializable {
 
     /**
      * Modifies camera so that it points to provided point while keeping the
-     * camera center.
+     * camera center and intrinsic parameters.
+     * The new rotation is a proper rotation (determinant +1) whose last row is
+     * the unit vector going from the camera center to provided point. The
+     * rotation of the camera around that direction is arbitrary.
      *
      * @param point Point to look at.
      * @throws CameraException thrown if operation cannot be done. This happens
@@ -816,26 +819,24 @@ public class PinholeCamera extends Camera implements Serializable {
 
             // mDiff has to be the lower row of rotation matrix, we need to find
             // the remaining rows as two orthonormal vectors respect to this one,
-            // hence we use SVD of mDiff
+            // hence we use SVD of mDiff. First column of V is equal to mDiff up to
+            // sign, and the remaining ones are orthonormal to it
             final var decomposer = new SingularValueDecomposer(mDiff);
             decomposer.decompose();
 
             final var v = decomposer.getV();
 
-            // set new rotation matrix by setting mDiff (which is 1st column of
-            // V) on the last row of rotation matrix
+            // lower row is mDiff itself, so that camera looks towards the point.
+            // Middle row is the 2nd column of V, and upper row is the cross product
+            // of both, so that the matrix is a proper rotation (determinant +1)
+            final var row2 = mDiff.toArray();
+            final var row1 = v.getSubmatrixAsArray(0, 1, PINHOLE_CAMERA_MATRIX_ROWS - 1, 1);
+            final var row0 = Utils.crossProduct(row1, row2);
+
             final var r = new Matrix(PINHOLE_CAMERA_MATRIX_ROWS, PINHOLE_CAMERA_MATRIX_ROWS);
-            r.setElementAt(2, 0, v.getElementAt(0, 0));
-            r.setElementAt(2, 1, v.getElementAt(1, 0));
-            r.setElementAt(2, 2, v.getElementAt(2, 0));
-
-            r.setElementAt(1, 0, v.getElementAt(0, 1));
-            r.setElementAt(1, 1, v.getElementAt(1, 1));
-            r.setElementAt(1, 2, v.getElementAt(2, 1));
-
-            r.setElementAt(0, 0, v.getElementAt(0, 2));
-            r.setElementAt(0, 1, v.getElementAt(1, 2));
-            r.setElementAt(0, 2, v.getElementAt(2, 2));
+            r.setSubmatrix(0, 0, 0, PINHOLE_CAMERA_MATRIX_ROWS - 1, row0);
+            r.setSubmatrix(1, 0, 1, PINHOLE_CAMERA_MATRIX_ROWS - 1, row1);
+            r.setSubmatrix(2, 0, 2, PINHOLE_CAMERA_MATRIX_ROWS - 1, row2);
 
             // set new rotation
             final var rotation = new MatrixRotation3D(r);
@@ -859,8 +860,8 @@ public class PinholeCamera extends Camera implements Serializable {
             internalMatrix.setSubmatrix(0, PINHOLE_CAMERA_MATRIX_COLS - 1,
                     PINHOLE_CAMERA_MATRIX_ROWS - 1, PINHOLE_CAMERA_MATRIX_COLS - 1, mp);
 
-            // because we do not check sign of new director vector, we reset
-            // camera sign so that it is checked afterward when needed
+            // camera parameters have been modified, so we reset camera sign so that
+            // it is checked afterward when needed
             cameraSignFixed = false;
         } catch (final WrongSizeException ignore) {
             // never happens
@@ -2188,8 +2189,8 @@ public class PinholeCamera extends Camera implements Serializable {
      * consistent with the new left block, which is always written as +K·R.
      * Besides the determinant of the current left block, the determinant of the new rotation and the signs
      * of the cached focal lengths take part in the decision, because the left block can have a negative
-     * determinant even though it equals +K·R: an improper rotation might be cached (e.g. after
-     * {@link #pointAt(Point3D)}) and focal lengths might be negative.
+     * determinant even though it equals +K·R: an improper rotation might have been set (validity of rotation
+     * matrices is checked up to the sign of their determinant) and focal lengths might be negative.
      * Intrinsic parameters must still hold the previous value when this method is called.
      * If the sign cannot be determined, the matrix is left unmodified.
      *
