@@ -65,6 +65,7 @@ citations, rather than restating the theory from memory.
 //         bib-chew-cdt, bib-shewchuk, bib-bentley-kdtree, bib-friedman-bentley-finkel
 // papers added for the truly 3D surface triangulations (issue #82): bib-edelsbrunner-alpha-2d,
 //         bib-edelsbrunner-alpha-3d, bib-amenta-cocone-1998, bib-amenta-cocone-2002
+// paper added for the any-dimension Delaunay/Voronoi classes (issue #84): bib-mcmullen
 // web: bib-wikipedia-rodrigues, bib-wikipedia-shoelace, bib-wikipedia-delaunay, bib-wikipedia-polygon-triangulation,
 //      bib-wikipedia-kdtree, bib-wikipedia-levenberg-marquardt, bib-wikipedia-rq-decomposition
 // Existing anchors are unchanged; the thesis is bib-phd-report (chapters by section in its table).
@@ -383,7 +384,17 @@ is detailed in <<bib-nr-voronoi>>.
   https://doi.org/10.1007/PL00009321[DOI 10.1007/PL00009321]. +
   Bibliographic details verified against the Crossref record (the paper itself was not consulted). Reference for
   robust in-circle and orientation predicates. Used by: xref:voronoi-diagrams.adoc[] (mentioned as the robust
-  alternative to the plain `orient3D`/in-sphere determinants; bibliographic details only).
+  alternative to the plain `orient3D`/in-sphere determinants; bibliographic details only) and the section "Any number of
+  dimensions", where `DelaunayEngineND` evaluates the orientation and in-sphere predicates exactly with
+  `RobustPredicates` of `irurueta-algebra` (the paper itself is still not cited for any statement).
+
+[[bib-mcmullen]]
+* Peter McMullen, "The maximum numbers of faces of a convex polytope", _Mathematika_, 17(2), 1970, pp. 179-184.
+  https://doi.org/10.1112/S0025579300002850[DOI 10.1112/S0025579300002850]. +
+  Bibliographic details verified against the Crossref record (the paper itself was not consulted). Reference for the upper
+  bound theorem, which bounds the number of faces of a convex polytope and hence the size of a Delaunay triangulation and a
+  Voronoi diagram in stem:[d] dimensions. Used by: xref:voronoi-diagrams.adoc#nd-complexity[Voronoi Diagrams] (bound of
+  stem:[O(n^{\lceil d/2\rceil})] simplices).
 
 [[bib-edelsbrunner-alpha-2d]]
 * Herbert Edelsbrunner, David G. Kirkpatrick and Raimund Seidel, "On the shape of a set of points in the plane",

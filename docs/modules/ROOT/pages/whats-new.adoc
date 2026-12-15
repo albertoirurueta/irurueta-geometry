@@ -12,6 +12,13 @@ NOTE: This documentation was generated with the assistance of AI. Please report 
   `toMetric`/`toEuclidean` (and `isAffine`/`toAffine` for projective ones), all with optional relative thresholds. A
   non-convertible matrix raises the new `InvalidTransformationMatrixException`. See the
   xref:transformations.adoc#converting-transformations[Transformations] page.
+* ✨ Added the Delaunay triangulation and the Voronoi diagram for any number of dimensions from 2 to 8:
+  `DelaunayTriangulatorND` (Bowyer-Watson with exact orientation and in-sphere predicates from `RobustPredicates`, hull
+  repair and a `Triangulation` record), `VoronoiDiagramND` and `VoronoiCellND` (vertices, cells, `isInside`, nearest site
+  through a `KDTreeND`, boundedness, `getVolume()` and `clip(Box<P>)` returning a `ClippedCell`) and
+  `DegeneratePointsException` for points that do not span the space. They accept any `Point<P>` (`Point2D`, `Point3D`,
+  `InhomogeneousPointND`...); the 2D and 3D classes are unchanged. See the
+  xref:voronoi-diagrams.adoc#any-dimensions[Voronoi Diagrams] page.
 * 🐛 `Rotation2D.isValidRotationMatrix` now checks `|abs(det) - 1| < threshold` instead of accepting any matrix whose
   determinant had an absolute value below `1 + threshold`.
 * ✨ Added estimation of Euclidean transformations from line (2D) and plane (3D) correspondences (3 lines or 3 planes):
