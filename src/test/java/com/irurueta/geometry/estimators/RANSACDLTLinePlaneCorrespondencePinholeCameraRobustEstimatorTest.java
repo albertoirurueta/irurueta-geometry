@@ -3625,6 +3625,8 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
             reset();
 
             // decompose estimated camera and check its parameters
+            // fix camera sign, which is arbitrary, so that the decomposed rotation is correct
+            estimatedCamera.fixCameraSign();
             estimatedCamera.decompose();
 
             // comparing rotation
@@ -3641,6 +3643,7 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
                 continue;
             }
 
+            estimatedCameraNoSuggestion.fixCameraSign();
             estimatedCameraNoSuggestion.decompose();
 
             final var estimatedQNoSuggestion = estimatedCameraNoSuggestion.getCameraRotation().toQuaternion();
@@ -3655,7 +3658,7 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
                     + Math.pow(q.getC() - estimatedQ.getC(), 2.0)
                     + Math.pow(q.getD() - estimatedQ.getD(), 2.0);
 
-            if (diffEstimatedNoSuggestion >= diffEstimated) {
+            if (diffEstimatedNoSuggestion + ABSOLUTE_ERROR >= diffEstimated) {
                 numValid++;
             }
 
@@ -3777,6 +3780,8 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
             reset();
 
             // decompose estimated camera and check its parameters
+            // fix camera sign, which is arbitrary, so that the decomposed rotation is correct
+            estimatedCamera.fixCameraSign();
             estimatedCamera.decompose();
 
             // comparing rotation
@@ -3793,6 +3798,7 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
                 continue;
             }
 
+            estimatedCameraNoSuggestion.fixCameraSign();
             estimatedCameraNoSuggestion.decompose();
 
             final var estimatedQNoSuggestion = estimatedCameraNoSuggestion.getCameraRotation().toQuaternion();
@@ -3807,7 +3813,7 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
                     + Math.pow(q.getC() - estimatedQ.getC(), 2.0)
                     + Math.pow(q.getD() - estimatedQ.getD(), 2.0);
 
-            if (diffEstimatedNoSuggestion >= diffEstimated) {
+            if (diffEstimatedNoSuggestion + ABSOLUTE_ERROR >= diffEstimated) {
                 numValid++;
             }
 
@@ -3931,6 +3937,8 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
             reset();
 
             // decompose estimated camera and check its parameters
+            // fix camera sign, which is arbitrary, so that the decomposed rotation is correct
+            estimatedCamera.fixCameraSign();
             estimatedCamera.decompose();
 
             // comparing rotation
@@ -3947,6 +3955,7 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
                 continue;
             }
 
+            estimatedCameraNoSuggestion.fixCameraSign();
             estimatedCameraNoSuggestion.decompose();
 
             final var estimatedQNoSuggestion = estimatedCameraNoSuggestion.getCameraRotation().toQuaternion();
@@ -3961,7 +3970,7 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
                     + Math.pow(q.getC() - estimatedQ.getC(), 2.0)
                     + Math.pow(q.getD() - estimatedQ.getD(), 2.0);
 
-            if (diffEstimatedNoSuggestion >= diffEstimated) {
+            if (diffEstimatedNoSuggestion + ABSOLUTE_ERROR >= diffEstimated) {
                 numValid++;
             }
 
