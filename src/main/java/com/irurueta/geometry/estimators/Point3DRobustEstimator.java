@@ -993,6 +993,13 @@ public abstract class Point3DRobustEstimator {
     class RobustListener implements PROMedSRobustEstimatorListener<Point3D>,
             MSACRobustEstimatorListener<Point3D> {
 
+        /**
+         * Constructor.
+         */
+        RobustListener() {
+            // no action needed
+        }
+
         @Override
         public int getTotalSamples() {
             return planes.size();

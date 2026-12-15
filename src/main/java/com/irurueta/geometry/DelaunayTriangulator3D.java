@@ -47,6 +47,13 @@ public class DelaunayTriangulator3D extends Triangulator3D {
     private final DelaunayTriangulator2D triangulator2D = new DelaunayTriangulator2D();
 
     /**
+     * Constructor.
+     */
+    public DelaunayTriangulator3D() {
+        // no action needed
+    }
+
+    /**
      * Returns triangulator method.
      *
      * @return Triangulator method.

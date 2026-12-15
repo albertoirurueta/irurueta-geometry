@@ -788,6 +788,13 @@ public abstract class DualQuadricRobustEstimator {
     class RobustListener implements PROMedSRobustEstimatorListener<DualQuadric>,
             MSACRobustEstimatorListener<DualQuadric> {
 
+        /**
+         * Constructor.
+         */
+        RobustListener() {
+            // no action needed
+        }
+
         @Override
         public int getTotalSamples() {
             return planes.size();

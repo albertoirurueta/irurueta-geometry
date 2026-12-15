@@ -700,6 +700,13 @@ public abstract class PointCorrespondenceRotation2DRobustEstimator extends Rotat
         private final PointCorrespondenceRotation2DEstimator nonRobustEstimator =
                 new PointCorrespondenceRotation2DEstimator();
 
+        /**
+         * Constructor.
+         */
+        RobustListener() {
+            // no action needed
+        }
+
         @Override
         public int getTotalSamples() {
             return inputPoints.size();

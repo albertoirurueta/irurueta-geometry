@@ -56,6 +56,13 @@ public class AlphaShapeTriangulator2D extends Triangulator2D {
     private final ConstrainedDelaunayTriangulator2D polygonTriangulator = new ConstrainedDelaunayTriangulator2D();
 
     /**
+     * Constructor.
+     */
+    public AlphaShapeTriangulator2D() {
+        // no action needed
+    }
+
+    /**
      * Gets the alpha value, which is the maximum circumradius of the kept triangles.
      *
      * @return alpha value, or NaN if it is computed automatically on each call.

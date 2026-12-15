@@ -1509,6 +1509,13 @@ public abstract class MetricTransformation3DRobustEstimator {
          */
         private final List<Point3D> subsetOutputPoints = new ArrayList<>();
 
+        /**
+         * Constructor.
+         */
+        RobustListener() {
+            // no action needed
+        }
+
         @Override
         public int getTotalSamples() {
             return inputPoints.size();

@@ -1509,6 +1509,13 @@ public abstract class EuclideanTransformation2DRobustEstimator {
          */
         private final List<Point2D> subsetOutputPoints = new ArrayList<>();
 
+        /**
+         * Constructor.
+         */
+        RobustListener() {
+            // no action needed
+        }
+
         @Override
         public int getTotalSamples() {
             return inputPoints.size();

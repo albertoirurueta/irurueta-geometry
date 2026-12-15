@@ -1108,6 +1108,13 @@ public abstract class LineCorrespondenceMetricTransformation2DRobustEstimator {
         private final LineCorrespondenceMetricTransformation2DEstimator nonRobustEstimator =
                 new LineCorrespondenceMetricTransformation2DEstimator();
 
+        /**
+         * Constructor.
+         */
+        RobustListener() {
+            // no action needed
+        }
+
         @Override
         public int getTotalSamples() {
             return inputLines.size();

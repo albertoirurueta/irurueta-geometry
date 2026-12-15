@@ -51,6 +51,13 @@ public class ConstrainedDelaunayTriangulator2D extends Triangulator2D {
     private final VanGoghTriangulator2D earTriangulator = new VanGoghTriangulator2D();
 
     /**
+     * Constructor.
+     */
+    public ConstrainedDelaunayTriangulator2D() {
+        // no action needed
+    }
+
+    /**
      * Returns triangulator method.
      *
      * @return Triangulator method.

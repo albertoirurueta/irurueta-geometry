@@ -660,6 +660,13 @@ public abstract class LineCorrespondenceProjectiveTransformation2DRobustEstimato
          */
         private final Line2D testLine = new Line2D();
 
+        /**
+         * Constructor.
+         */
+        RobustListener() {
+            // no action needed
+        }
+
         @Override
         public int getTotalSamples() {
             return inputLines.size();

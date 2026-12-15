@@ -71,6 +71,18 @@ final class AutomaticAlpha {
         return compute(points, KDTree3D::new, 3);
     }
 
+    /**
+     * Computes the automatic alpha for a list of points, which is proportional to the average distance between each
+     * distinct point and its nearest neighbour.
+     *
+     * @param points      points to compute alpha for.
+     * @param treeFactory creates the k-D tree used to find the nearest neighbour of each point.
+     * @param dimensions  number of inhomogeneous coordinates of each point.
+     * @param <P>         type of points.
+     * @return alpha value.
+     * @throws TriangulatorException if points are null, any coordinate is not finite, there are not enough distinct
+     *                               points or a valid alpha cannot be computed.
+     */
     private static <P extends Point<P>> double compute(
             final List<P> points, final Function<List<P>, KDTree<P>> treeFactory, final int dimensions)
             throws TriangulatorException {

@@ -759,6 +759,13 @@ public abstract class CircleRobustEstimator {
     class RobustListener implements PROMedSRobustEstimatorListener<Circle>,
             MSACRobustEstimatorListener<Circle> {
 
+        /**
+         * Constructor.
+         */
+        RobustListener() {
+            // no action needed
+        }
+
         @Override
         public int getTotalSamples() {
             return points.size();

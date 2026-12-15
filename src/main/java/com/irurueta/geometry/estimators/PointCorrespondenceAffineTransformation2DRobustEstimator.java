@@ -643,6 +643,13 @@ public abstract class PointCorrespondenceAffineTransformation2DRobustEstimator
          */
         private final Point2D testPoint = Point2D.create(CoordinatesType.HOMOGENEOUS_COORDINATES);
 
+        /**
+         * Constructor.
+         */
+        RobustListener() {
+            // no action needed
+        }
+
         @Override
         public int getTotalSamples() {
             return inputPoints.size();

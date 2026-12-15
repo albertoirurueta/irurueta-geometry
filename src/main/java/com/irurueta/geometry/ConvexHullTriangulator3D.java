@@ -67,6 +67,13 @@ public class ConvexHullTriangulator3D extends Triangulator3D {
     private final ConstrainedDelaunayTriangulator3D polygonTriangulator = new ConstrainedDelaunayTriangulator3D();
 
     /**
+     * Constructor.
+     */
+    public ConvexHullTriangulator3D() {
+        // no action needed
+    }
+
+    /**
      * Returns triangulator method.
      *
      * @return Triangulator method.

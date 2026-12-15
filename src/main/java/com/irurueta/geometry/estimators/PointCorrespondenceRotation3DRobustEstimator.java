@@ -701,6 +701,13 @@ public abstract class PointCorrespondenceRotation3DRobustEstimator extends Rotat
         private final PointCorrespondenceRotation3DEstimator nonRobustEstimator =
                 new PointCorrespondenceRotation3DEstimator();
 
+        /**
+         * Constructor.
+         */
+        RobustListener() {
+            // no action needed
+        }
+
         @Override
         public int getTotalSamples() {
             return inputPoints.size();

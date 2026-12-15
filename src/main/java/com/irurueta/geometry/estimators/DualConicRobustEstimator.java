@@ -788,6 +788,13 @@ public abstract class DualConicRobustEstimator {
     class RobustListener implements PROMedSRobustEstimatorListener<DualConic>,
             MSACRobustEstimatorListener<DualConic> {
 
+        /**
+         * Constructor.
+         */
+        RobustListener() {
+            // no action needed
+        }
+
         @Override
         public int getTotalSamples() {
             return lines.size();

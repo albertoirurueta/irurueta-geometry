@@ -35,6 +35,13 @@ public abstract class Camera {
     public static final CameraType DEFAULT_CAMERA_TYPE = CameraType.PINHOLE_CAMERA;
 
     /**
+     * Constructor.
+     */
+    public Camera() {
+        // no action needed
+    }
+
+    /**
      * Projects a 3D point into a 2D point in a retinal plane.
      *
      * @param point 3D point to be projected.

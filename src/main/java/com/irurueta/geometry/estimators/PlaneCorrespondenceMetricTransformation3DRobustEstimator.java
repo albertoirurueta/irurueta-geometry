@@ -1100,6 +1100,13 @@ public abstract class PlaneCorrespondenceMetricTransformation3DRobustEstimator {
          */
         private final Plane testPlane = new Plane();
 
+        /**
+         * Constructor.
+         */
+        RobustListener() {
+            // no action needed
+        }
+
         @Override
         public int getTotalSamples() {
             return inputPlanes.size();

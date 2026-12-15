@@ -1055,5 +1055,12 @@ abstract class AbstractPnPPinholeCameraEstimator extends PointCorrespondencePinh
          * Re-projection error.
          */
         protected double reprojectionError;
+
+        /**
+         * Constructor.
+         */
+        Solution() {
+            // no action needed
+        }
     }
 }
