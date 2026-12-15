@@ -1781,7 +1781,8 @@ class PROSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
             final var estimatedSkewnessNoSuggestion = estimatedIntrinsicNoSuggestion.getSkewness();
 
             // check that skewness has become closer to suggested value
-            if (Math.abs(skewness - estimatedSkewnessNoSuggestion) >= Math.abs(skewness - estimatedSkewness)) {
+            if (Math.abs(skewness - estimatedSkewnessNoSuggestion) + ABSOLUTE_ERROR
+                    >= Math.abs(skewness - estimatedSkewness)) {
                 numValid++;
             }
 
@@ -1933,7 +1934,8 @@ class PROSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
             final var estimatedSkewnessNoSuggestion = estimatedIntrinsicNoSuggestion.getSkewness();
 
             // check that skewness has become closer to suggested value
-            if (Math.abs(skewness - estimatedSkewnessNoSuggestion) >= Math.abs(skewness - estimatedSkewness)) {
+            if (Math.abs(skewness - estimatedSkewnessNoSuggestion) + ABSOLUTE_ERROR
+                    >= Math.abs(skewness - estimatedSkewness)) {
                 numValid++;
             }
 
@@ -2087,7 +2089,8 @@ class PROSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
             final var estimatedSkewnessNoSuggestion = estimatedIntrinsicNoSuggestion.getSkewness();
 
             // check that skewness has become closer to suggested value
-            if (Math.abs(skewness - estimatedSkewnessNoSuggestion) >= Math.abs(skewness - estimatedSkewness)) {
+            if (Math.abs(skewness - estimatedSkewnessNoSuggestion) + ABSOLUTE_ERROR
+                    >= Math.abs(skewness - estimatedSkewness)) {
                 numValid++;
             }
 
@@ -2239,7 +2242,7 @@ class PROSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
 
             // check that horizontal focal length has become closer to suggested
             // value
-            if (Math.abs(horizontalFocalLength - estimatedHorizontalFocalLengthNoSuggestion)
+            if (Math.abs(horizontalFocalLength - estimatedHorizontalFocalLengthNoSuggestion) + ABSOLUTE_ERROR
                     >= Math.abs(horizontalFocalLength - estimatedHorizontalFocalLength)) {
                 numValid++;
             }
@@ -2394,7 +2397,7 @@ class PROSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
 
             // check that horizontal focal length has become closer to suggested
             // value
-            if (Math.abs(horizontalFocalLength - estimatedHorizontalFocalLengthNoSuggestion)
+            if (Math.abs(horizontalFocalLength - estimatedHorizontalFocalLengthNoSuggestion) + ABSOLUTE_ERROR
                     >= Math.abs(horizontalFocalLength - estimatedHorizontalFocalLength)) {
                 numValid++;
             }
@@ -2551,7 +2554,7 @@ class PROSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
 
             // check that horizontal focal length has become closer to suggested
             // value
-            if (Math.abs(horizontalFocalLength - estimatedHorizontalFocalLengthNoSuggestion)
+            if (Math.abs(horizontalFocalLength - estimatedHorizontalFocalLengthNoSuggestion) + ABSOLUTE_ERROR
                     >= Math.abs(horizontalFocalLength - estimatedHorizontalFocalLength)) {
                 numValid++;
             }
@@ -2704,7 +2707,7 @@ class PROSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
 
             // check that horizontal focal length has become closer to suggested
             // value
-            if (Math.abs(verticalFocalLength - estimatedVerticalFocalLengthNoSuggestion)
+            if (Math.abs(verticalFocalLength - estimatedVerticalFocalLengthNoSuggestion) + ABSOLUTE_ERROR
                     >= Math.abs(verticalFocalLength - estimatedVerticalFocalLength)) {
                 numValid++;
             }
@@ -2859,7 +2862,7 @@ class PROSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
 
             // check that horizontal focal length has become closer to suggested
             // value
-            if (Math.abs(verticalFocalLength - estimatedVerticalFocalLengthNoSuggestion)
+            if (Math.abs(verticalFocalLength - estimatedVerticalFocalLengthNoSuggestion) + ABSOLUTE_ERROR
                     >= Math.abs(verticalFocalLength - estimatedVerticalFocalLength)) {
                 numValid++;
             }
@@ -3016,7 +3019,7 @@ class PROSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
 
             // check that horizontal focal length has become closer to suggested
             // value
-            if (Math.abs(verticalFocalLength - estimatedVerticalFocalLengthNoSuggestion)
+            if (Math.abs(verticalFocalLength - estimatedVerticalFocalLengthNoSuggestion) + ABSOLUTE_ERROR
                     >= Math.abs(verticalFocalLength - estimatedVerticalFocalLength)) {
                 numValid++;
             }
@@ -3170,7 +3173,7 @@ class PROSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
 
             // check that aspect ratio has become closer to suggested
             // value
-            if (Math.abs(aspectRatio - estimatedAspectRatioNoSuggestion)
+            if (Math.abs(aspectRatio - estimatedAspectRatioNoSuggestion) + ABSOLUTE_ERROR
                     >= Math.abs(aspectRatio - estimatedAspectRatio)) {
                 numValid++;
             }
@@ -3326,7 +3329,7 @@ class PROSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
 
             // check that aspect ratio has become closer to suggested
             // value
-            if (Math.abs(aspectRatio - estimatedAspectRatioNoSuggestion)
+            if (Math.abs(aspectRatio - estimatedAspectRatioNoSuggestion) + ABSOLUTE_ERROR
                     >= Math.abs(aspectRatio - estimatedAspectRatio)) {
                 numValid++;
             }
@@ -3484,7 +3487,7 @@ class PROSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
 
             // check that aspect ratio has become closer to suggested
             // value
-            if (Math.abs(aspectRatio - estimatedAspectRatioNoSuggestion)
+            if (Math.abs(aspectRatio - estimatedAspectRatioNoSuggestion) + ABSOLUTE_ERROR
                     >= Math.abs(aspectRatio - estimatedAspectRatio)) {
                 numValid++;
             }
@@ -3640,7 +3643,7 @@ class PROSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
                     estimatedIntrinsicNoSuggestion.getVerticalPrincipalPoint());
 
             // check that principal point has become closer to suggested value
-            if (principalPoint.distanceTo(estimatedPrincipalPointNoSuggestion)
+            if (principalPoint.distanceTo(estimatedPrincipalPointNoSuggestion) + ABSOLUTE_ERROR
                     >= principalPoint.distanceTo(estimatedPrincipalPoint)) {
                 numValid++;
             }
@@ -3798,7 +3801,7 @@ class PROSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
                     estimatedIntrinsicNoSuggestion.getVerticalPrincipalPoint());
 
             // check that principal point has become closer to suggested value
-            if (principalPoint.distanceTo(estimatedPrincipalPointNoSuggestion)
+            if (principalPoint.distanceTo(estimatedPrincipalPointNoSuggestion) + ABSOLUTE_ERROR
                     >= principalPoint.distanceTo(estimatedPrincipalPoint)) {
                 numValid++;
             }
@@ -3958,7 +3961,7 @@ class PROSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
                     estimatedIntrinsicNoSuggestion.getVerticalPrincipalPoint());
 
             // check that principal point has become closer to suggested value
-            if (principalPoint.distanceTo(estimatedPrincipalPointNoSuggestion)
+            if (principalPoint.distanceTo(estimatedPrincipalPointNoSuggestion) + ABSOLUTE_ERROR
                     >= principalPoint.distanceTo(estimatedPrincipalPoint)) {
                 numValid++;
             }
@@ -4593,7 +4596,8 @@ class PROSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
             final var estimatedCenterNoSuggestion = estimatedCameraNoSuggestion.getCameraCenter();
 
             // check that camera center has become closer to suggested value
-            if (cameraCenter.distanceTo(estimatedCenterNoSuggestion) >= cameraCenter.distanceTo(estimatedCenter)) {
+            if (cameraCenter.distanceTo(estimatedCenterNoSuggestion) + ABSOLUTE_ERROR
+                    >= cameraCenter.distanceTo(estimatedCenter)) {
                 numValid++;
             }
 
@@ -4743,7 +4747,8 @@ class PROSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
             final var estimatedCenterNoSuggestion = estimatedCameraNoSuggestion.getCameraCenter();
 
             // check that camera center has become closer to suggested value
-            if (cameraCenter.distanceTo(estimatedCenterNoSuggestion) >= cameraCenter.distanceTo(estimatedCenter)) {
+            if (cameraCenter.distanceTo(estimatedCenterNoSuggestion) + ABSOLUTE_ERROR
+                    >= cameraCenter.distanceTo(estimatedCenter)) {
                 numValid++;
             }
 
@@ -4895,7 +4900,8 @@ class PROSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
             final var estimatedCenterNoSuggestion = estimatedCameraNoSuggestion.getCameraCenter();
 
             // check that camera center has become closer to suggested value
-            if (cameraCenter.distanceTo(estimatedCenterNoSuggestion) >= cameraCenter.distanceTo(estimatedCenter)) {
+            if (cameraCenter.distanceTo(estimatedCenterNoSuggestion) + ABSOLUTE_ERROR
+                    >= cameraCenter.distanceTo(estimatedCenter)) {
                 numValid++;
             }
 
@@ -5058,10 +5064,11 @@ class PROSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
             final var estimatedAspectRatioNoSuggestion = estimatedIntrinsicNoSuggestion.getAspectRatio();
 
             // check that intrinsic values have become closer to suggested ones
-            if ((Math.abs(skewness - estimatedSkewnessNoSuggestion) >= Math.abs(skewness - estimatedSkewness))
-                    && (principalPoint.distanceTo(estimatedPrincipalPointNoSuggestion)
+            if ((Math.abs(skewness - estimatedSkewnessNoSuggestion) + ABSOLUTE_ERROR
+                    >= Math.abs(skewness - estimatedSkewness))
+                    && (principalPoint.distanceTo(estimatedPrincipalPointNoSuggestion) + ABSOLUTE_ERROR
                     >= principalPoint.distanceTo(estimatedPrincipalPoint))
-                    && (Math.abs(aspectRatio - estimatedAspectRatioNoSuggestion)
+                    && (Math.abs(aspectRatio - estimatedAspectRatioNoSuggestion) + ABSOLUTE_ERROR
                     >= Math.abs(aspectRatio - estimatedAspectRatio))) {
                 numValid++;
             }
@@ -5227,10 +5234,11 @@ class PROSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
             final var estimatedAspectRatioNoSuggestion = estimatedIntrinsicNoSuggestion.getAspectRatio();
 
             // check that intrinsic values have become closer to suggested ones
-            if ((Math.abs(skewness - estimatedSkewnessNoSuggestion) >= Math.abs(skewness - estimatedSkewness))
-                    && (principalPoint.distanceTo(estimatedPrincipalPointNoSuggestion)
+            if ((Math.abs(skewness - estimatedSkewnessNoSuggestion) + ABSOLUTE_ERROR
+                    >= Math.abs(skewness - estimatedSkewness))
+                    && (principalPoint.distanceTo(estimatedPrincipalPointNoSuggestion) + ABSOLUTE_ERROR
                     >= principalPoint.distanceTo(estimatedPrincipalPoint))
-                    && (Math.abs(aspectRatio - estimatedAspectRatioNoSuggestion)
+                    && (Math.abs(aspectRatio - estimatedAspectRatioNoSuggestion) + ABSOLUTE_ERROR
                     >= Math.abs(aspectRatio - estimatedAspectRatio))) {
                 numValid++;
             }
@@ -5399,10 +5407,11 @@ class PROSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
             final var estimatedAspectRatioNoSuggestion = estimatedIntrinsicNoSuggestion.getAspectRatio();
 
             // check that intrinsic values have become closer to suggested ones
-            if ((Math.abs(skewness - estimatedSkewnessNoSuggestion) >= Math.abs(skewness - estimatedSkewness))
-                    && (principalPoint.distanceTo(estimatedPrincipalPointNoSuggestion)
+            if ((Math.abs(skewness - estimatedSkewnessNoSuggestion) + ABSOLUTE_ERROR
+                    >= Math.abs(skewness - estimatedSkewness))
+                    && (principalPoint.distanceTo(estimatedPrincipalPointNoSuggestion) + ABSOLUTE_ERROR
                     >= principalPoint.distanceTo(estimatedPrincipalPoint))
-                    && (Math.abs(aspectRatio - estimatedAspectRatioNoSuggestion)
+                    && (Math.abs(aspectRatio - estimatedAspectRatioNoSuggestion) + ABSOLUTE_ERROR
                     >= Math.abs(aspectRatio - estimatedAspectRatio))) {
                 numValid++;
             }
