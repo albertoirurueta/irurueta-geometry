@@ -66,6 +66,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- `PinholeCamera.pointAt` now always orients the camera towards the point and sets a proper rotation. It used to leave
+  the camera looking in the opposite direction in almost half of the cases, and to set a rotation composed with a
+  reflection in about three out of four.
 - `PinholeCamera.decompose()` now returns a proper rotation (determinant +1) when the matrix has a negative sign
   (`det(Mp) < 0`), instead of a rotation composed with a reflection, and `setCameraRotation`,
   `setIntrinsicParameters` and `setIntrinsicParametersAndRotation` no longer negate the camera center when the matrix
