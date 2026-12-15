@@ -274,6 +274,77 @@ class Polygon2DTest {
     }
 
     @Test
+    void getSignedArea_whenAsymmetricPolygons_returnsShoelaceArea() throws NotEnoughVerticesException {
+        // right triangle with area 2 (previously reported as 4)
+        final var triangle = new Polygon2D(points(0, 0, 2, 0, 0, 2));
+        assertEquals(2.0, triangle.getSignedArea(), ABSOLUTE_ERROR);
+        assertEquals(2.0, triangle.getArea(), ABSOLUTE_ERROR);
+
+        // quadrilateral with area 4 (previously reported as 5)
+        final var quadrilateral = new Polygon2D(points(1, 0, 3, 1, 0, 2, -1, 1));
+        assertEquals(4.0, quadrilateral.getSignedArea(), ABSOLUTE_ERROR);
+        assertEquals(4.0, quadrilateral.getArea(), ABSOLUTE_ERROR);
+
+        // concave L-shaped polygon with area 3
+        final var concave = new Polygon2D(points(0, 0, 2, 0, 2, 1, 1, 1, 1, 2, 0, 2));
+        assertEquals(3.0, concave.getSignedArea(), ABSOLUTE_ERROR);
+
+        // same triangle far away from the origin and stored in a linked list
+        final var far = new Polygon2D(new LinkedList<>(points(1e6, 1e6, 1e6 + 2, 1e6, 1e6, 1e6 + 2)));
+        assertEquals(2.0, far.getSignedArea(), ABSOLUTE_ERROR);
+    }
+
+    @Test
+    void getSignedArea_whenRandomStarShapedPolygons_matchesSumOfFanTriangles() throws NotEnoughVerticesException {
+        final var randomizer = new UniformRandomizer();
+        for (var t = 0; t < TIMES; t++) {
+            final var sides = randomizer.nextInt(3, MAX_SIDES);
+            final var centerX = randomizer.nextDouble(-MAX_RADIUS, MAX_RADIUS);
+            final var centerY = randomizer.nextDouble(-MAX_RADIUS, MAX_RADIUS);
+            final var center = new InhomogeneousPoint2D(centerX, centerY);
+
+            // increasing angles and random radii give a polygon that is star-shaped from its center
+            final var angles = new double[sides];
+            for (var i = 0; i < sides; i++) {
+                angles[i] = randomizer.nextDouble(0.0, 2.0 * Math.PI);
+            }
+            Arrays.sort(angles);
+            final var vertices = new ArrayList<Point2D>(sides);
+            for (final var angle : angles) {
+                final var radius = randomizer.nextDouble(MIN_RADIUS, MAX_RADIUS);
+                vertices.add(new InhomogeneousPoint2D(centerX + radius * Math.cos(angle),
+                        centerY + radius * Math.sin(angle)));
+            }
+
+            var expected = 0.0;
+            for (var i = 0; i < sides; i++) {
+                expected += Triangle2D.signedArea(center, vertices.get(i), vertices.get((i + 1) % sides));
+            }
+
+            final var polygon = new Polygon2D(vertices);
+            assertEquals(expected, polygon.getSignedArea(), ABSOLUTE_ERROR);
+
+            Collections.reverse(vertices);
+            polygon.setVertices(vertices);
+            assertEquals(-expected, polygon.getSignedArea(), ABSOLUTE_ERROR);
+        }
+    }
+
+    @Test
+    void areVerticesClockwise_whenAsymmetricPolygon_returnsExpectedOrientation() throws NotEnoughVerticesException {
+        // sum of x_i * (y_(i+1) - y_i) is -10 for this counterclockwise triangle (area 0.5), so the previous
+        // implementation reported it as clockwise
+        final var vertices = points(0, 0, 10, 1, 10, 1.1);
+        final var polygon = new Polygon2D(vertices);
+        assertEquals(0.5, polygon.getSignedArea(), ABSOLUTE_ERROR);
+        assertFalse(polygon.areVerticesClockwise());
+
+        Collections.reverse(vertices);
+        polygon.setVertices(vertices);
+        assertTrue(polygon.areVerticesClockwise());
+    }
+
+    @Test
     void getPerimeter_whenValid_returnsExpectedPerimeter() throws NotEnoughVerticesException {
         final var randomizer = new UniformRandomizer();
         var sides = randomizer.nextInt(MIN_SIDES, MAX_SIDES);
@@ -511,5 +582,13 @@ class Polygon2DTest {
             vertices.add(vertex);
         }
         return vertices;
+    }
+
+    private static List<Point2D> points(final double... coordinates) {
+        final var result = new ArrayList<Point2D>(coordinates.length / 2);
+        for (var i = 0; i < coordinates.length; i += 2) {
+            result.add(new InhomogeneousPoint2D(coordinates[i], coordinates[i + 1]));
+        }
+        return result;
     }
 }

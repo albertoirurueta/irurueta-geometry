@@ -171,32 +171,35 @@ public class Polygon2D implements Serializable {
      * Returns signed area of this polygon.
      * The sign of the area determines whether vertices of the polygon are
      * provided in clockwise (negative sign) or counterclockwise (positive sign) order.
-     * Notice that the returned value is the sum of x_i * (y_(i+1) - y_i) over the edges, without the
-     * factor 1/2 of the shoelace formula.
+     * It is computed with the shoelace formula, A = 1/2 * sum(x_i * y_(i+1) - x_(i+1) * y_i), which is exact
+     * for any simple polygon, convex or not. Coordinates are taken relative to the first vertex to reduce
+     * cancellation errors when the polygon is far from the origin.
      *
      * @return Signed area of this polygon.
      */
     public double getSignedArea() {
+        // iterate instead of indexing, since vertices might be stored in a linked list
         final var iterator = vertices.iterator();
 
-        // because there are at least 3
-        // vertices
-        var prevPoint = iterator.next();
-        Point2D curPoint;
-        var signedArea = 0.0;
+        // because there are at least 3 vertices
+        final var origin = iterator.next();
+        final var x0 = origin.getInhomX();
+        final var y0 = origin.getInhomY();
+        final var second = iterator.next();
+        var prevX = second.getInhomX() - x0;
+        var prevY = second.getInhomY() - y0;
 
+        var sum = 0.0;
         while (iterator.hasNext()) {
-            curPoint = iterator.next();
-
-            signedArea += prevPoint.getInhomX() * (curPoint.getInhomY() - prevPoint.getInhomY());
-            prevPoint = curPoint;
+            final var current = iterator.next();
+            final var x = current.getInhomX() - x0;
+            final var y = current.getInhomY() - y0;
+            sum += prevX * y - x * prevY;
+            prevX = x;
+            prevY = y;
         }
-        // on last point, check previous with first
-        curPoint = vertices.get(0);
-        signedArea += prevPoint.getInhomX() * (curPoint.getInhomY() - prevPoint.getInhomY());
-
-        // signed area as the sum of x_i * (y_(i+1) - y_i) over the edges (no factor 1/2)
-        return signedArea;
+        // terms involving the first vertex vanish because its relative coordinates are zero
+        return 0.5 * sum;
     }
 
     /**
