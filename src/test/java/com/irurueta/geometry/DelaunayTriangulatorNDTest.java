@@ -17,6 +17,7 @@ package com.irurueta.geometry;
 
 import com.irurueta.algebra.InPlaceLU;
 import com.irurueta.algebra.RobustPredicates;
+import com.irurueta.numerical.DoubleFactorialEstimator;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -39,6 +40,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class DelaunayTriangulatorNDTest {
 
     private static final long SEED = 987654321L;
+
+    private static final DoubleFactorialEstimator FACTORIALS =
+            new DoubleFactorialEstimator(DelaunayTriangulatorND.MAX_DIMENSIONS + 1);
 
     @Test
     void constants_whenAccessed_haveExpectedValues() {
@@ -345,6 +349,25 @@ class DelaunayTriangulatorNDTest {
         assertEquals(1, result.uniqueToOriginal().size());
     }
 
+    @Test
+    void affineRank_whenPointsSpanSubspaces_returnsTheirDimension() throws Exception {
+        // 4 points spanning 3D
+        assertEquals(3, DelaunayTriangulatorND.affineRank(new double[]{0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1}, 4, 3,
+                1e-12));
+        // points on a plane of 3D
+        assertEquals(2, DelaunayTriangulatorND.affineRank(new double[]{0, 0, 5, 1, 0, 5, 0, 1, 5, 1, 1, 5}, 4, 3,
+                1e-12));
+        // fewer points than dimensions (collinear pair in 4D)
+        assertEquals(1, DelaunayTriangulatorND.affineRank(new double[]{0, 0, 0, 0, 1, 2, 3, 4}, 2, 4, 1e-12));
+        // a single point and coincident points
+        assertEquals(0, DelaunayTriangulatorND.affineRank(new double[]{1, 2}, 1, 2, 1e-12));
+        assertEquals(0, DelaunayTriangulatorND.affineRank(new double[]{1, 2, 1, 2, 1, 2}, 3, 2, 1e-12));
+        // a slightly perturbed plane is degenerate only within the threshold
+        final var nearlyFlat = new double[]{0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 1e-6};
+        assertEquals(3, DelaunayTriangulatorND.affineRank(nearlyFlat, 4, 3, 1e-12));
+        assertEquals(2, DelaunayTriangulatorND.affineRank(nearlyFlat, 4, 3, 1e-3));
+    }
+
     private static List<PointND> pointsWith(final double bad) {
         final var points = new ArrayList<PointND>();
         points.add(new InhomogeneousPointND(0.0, 0.0));
@@ -412,21 +435,13 @@ class DelaunayTriangulatorNDTest {
         return InPlaceLU.detInPlace(matrix, d);
     }
 
-    private static double factorial(final int d) {
-        var result = 1.0;
-        for (var i = 2; i <= d; i++) {
-            result *= i;
-        }
-        return result;
-    }
-
     private static double totalVolume(final double[] coordinates, final int d,
                                       final DelaunayTriangulatorND.Triangulation result) {
         var volume = 0.0;
         for (final var simplex : result.simplices()) {
             final var det = determinant(vertices(coordinates, d, simplex), d, null);
             assertTrue(det > 0.0);
-            volume += det / factorial(d);
+            volume += det / FACTORIALS.factorial(d);
         }
         return volume;
     }
@@ -457,7 +472,8 @@ class DelaunayTriangulatorNDTest {
                         facet[k++] = simplex[i];
                     }
                 }
-                hullVolume += Math.abs(determinant(vertices(coordinates, d, facet), d, centroid)) / factorial(d);
+                hullVolume += Math.abs(determinant(vertices(coordinates, d, facet), d, centroid))
+                        / FACTORIALS.factorial(d);
             }
         }
         final var volume = totalVolume(coordinates, d, result);

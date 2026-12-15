@@ -503,10 +503,16 @@ outer point whose circumsphere with the facet is empty), repeating until the bou
 facet lies on the hull scans every point, so only suspicious facets are scanned: the facets of discarded simplices, the
 facets where the boundary is not locally convex (a neighbouring boundary facet across one of its ridges has its opposite
 vertex strictly outside), and the facets created by the repair together with their ridge neighbours. A closed boundary that
-is locally convex at every ridge encloses a convex region, so every facet that is not scanned already lies on the hull. For
-cospherical points, which admit several Delaunay triangulations, one of them is returned. Duplicated points are merged to
-their first occurrence, and points that lie in an affine subspace of dimension lower than stem:[d] raise
-`DegeneratePointsException` (a `TriangulatorException`); there is no projection fallback as in <<coplanar>>.
+is locally convex at every ridge encloses a convex region: the convex hull of the vertices of the kept simplices. That is
+the hull of all the points only when every point is a vertex of some kept simplex, so if any point is not (all its simplices
+were lost to the super-simplex or discarded), every boundary facet is scanned instead. Otherwise every facet that is not
+scanned already lies on the hull. For cospherical points, which admit several Delaunay triangulations, one of them is
+returned. Duplicated points are merged to their first occurrence, and points that lie in an affine subspace of dimension
+lower than stem:[d] raise `DegeneratePointsException` (a `TriangulatorException`); there is no projection fallback as in
+<<coplanar>>. That check takes the singular value decomposition of the points centred at their centroid
+(`SingularValueDecomposer` of `irurueta-algebra`): the smallest singular value is the root of the sum of squared distances to
+the best fitting hyperplane, so the points are degenerate when it does not exceed stem:[10^{-12}] times the size of their
+bounding box.
 
 The result is the record `DelaunayTriangulatorND.Triangulation(simplices, neighbours, uniqueToOriginal)`, with simplices
 expressed in original point indices.
@@ -536,8 +542,8 @@ a `VoronoiCellND.ClippedCell(halfSpaces, vertices)`. Its H-representation lists 
 stem:[\mathbf{a}\cdot\mathbf{x}\le b] (stored as stem:[d+1] values, with stem:[\lVert\mathbf{a}\rVert=1]) made of the bisectors
 with the neighbour sites and the stem:[2d] faces of the box; only those that contain at least stem:[d] vertices are kept. Its
 V-representation is obtained by *constraint enumeration*: every stem:[d]-subset of the stem:[m] constraints is treated as a
-linear system, and its solution is kept when it satisfies all the constraints (up to a tolerance relative to the size of the
-box), merging duplicates. This costs stem:[\binom{m}{d}] systems, so the method is meant for small stem:[d] and few
+linear system, and its solution is kept when it satisfies all the constraints (up to a tolerance of stem:[10^{-9}] times the
+largest extent of the box, so the result does not depend on the units), merging duplicates. This costs stem:[\binom{m}{d}] systems, so the method is meant for small stem:[d] and few
 neighbours; if the number of subsets exceeds `VoronoiCellND.MAX_CLIP_SUBSETS` (5,000,000) an `IllegalArgumentException` is
 thrown. `VoronoiDiagramND.getClippedCells(box)` clips every distinct cell.
 

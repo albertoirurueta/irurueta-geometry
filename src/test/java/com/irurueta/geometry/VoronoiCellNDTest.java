@@ -287,7 +287,7 @@ class VoronoiCellNDTest {
                 assertTrue(clipped.isEmpty());
             } else {
                 assertFalse(clipped.isEmpty());
-                assertEquals(shoelaceArea(polygon.getVertices()), clipped.getVolume(), 1e-9);
+                assertEquals(polygon.getArea(), clipped.getVolume(), 1e-9);
                 assertEquals(polygon.getVertices().size(), clipped.vertices().size());
             }
         }
@@ -359,6 +359,43 @@ class VoronoiCellNDTest {
         assertEquals(0.0, none.getVolume());
     }
 
+    @Test
+    void clip_whenSitesAndBoxAreSmallScale_matchesScaledClip() throws Exception {
+        final var random = new Random(SEED);
+        final var scale = 1e-7;
+        final var sites = new ArrayList<PointND>();
+        final var scaledSites = new ArrayList<PointND>();
+        for (var i = 0; i < 30; i++) {
+            final var x = random.nextDouble();
+            final var y = random.nextDouble();
+            sites.add(point(x, y));
+            scaledSites.add(point(scale * x, scale * y));
+        }
+        final var diagram = new VoronoiDiagramND<>(sites);
+        final var scaledDiagram = new VoronoiDiagramND<>(scaledSites);
+        final var box = new BoxND(new double[]{0.2, 0.1}, new double[]{0.9, 0.8});
+        final var scaledBox = new BoxND(new double[]{0.2 * scale, 0.1 * scale}, new double[]{0.9 * scale, 0.8 * scale});
+
+        var total = 0.0;
+        for (var i = 0; i < sites.size(); i++) {
+            final var clipped = diagram.getCell(i).clip(box);
+            final var scaledClipped = scaledDiagram.getCell(i).clip(scaledBox);
+            assertEquals(clipped.isEmpty(), scaledClipped.isEmpty());
+            assertEquals(clipped.vertices().size(), scaledClipped.vertices().size());
+            assertEquals(clipped.getVolume(), scaledClipped.getVolume() / (scale * scale), 1e-9);
+            total += scaledClipped.getVolume();
+        }
+        // clipped cells tile the box
+        assertEquals(0.49, total / (scale * scale), 1e-9);
+    }
+
+    @Test
+    void clip_whenBoxIsReducedToAPoint_returnsEmptyCell() throws Exception {
+        final var clipped = diagram().getCell(4).clip(new BoxND(new double[]{0.5, 0.5}, new double[]{0.5, 0.5}));
+        assertTrue(clipped.isEmpty());
+        assertEquals(0.0, clipped.getVolume());
+    }
+
     private static List<PointND> grid(final int side, final int dimensions) {
         final var result = new ArrayList<PointND>();
         var total = 1;
@@ -375,16 +412,6 @@ class VoronoiCellNDTest {
             result.add(point(coordinates));
         }
         return result;
-    }
-
-    private static double shoelaceArea(final List<Point2D> vertices) {
-        var twice = 0.0;
-        for (var i = 0; i < vertices.size(); i++) {
-            final var p = vertices.get(i);
-            final var q = vertices.get((i + 1) % vertices.size());
-            twice += p.getInhomX() * q.getInhomY() - q.getInhomX() * p.getInhomY();
-        }
-        return Math.abs(twice) / 2.0;
     }
 
     private static double polyhedronVolume(final List<Polygon3D> faces) {

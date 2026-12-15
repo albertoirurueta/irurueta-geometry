@@ -15,8 +15,11 @@
  */
 package com.irurueta.geometry;
 
+import com.irurueta.algebra.AlgebraException;
 import com.irurueta.algebra.InPlaceLU;
+import com.irurueta.algebra.Matrix;
 import com.irurueta.algebra.RobustPredicates;
+import com.irurueta.algebra.SingularValueDecomposer;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -182,7 +185,13 @@ public class DelaunayTriangulatorND<P extends Point<P>> {
         final var size = translateToCentre(coordinates, m, d);
 
         final var tolerance = RELATIVE_TOLERANCE * Math.pow(size, d);
-        if (isDegenerate(coordinates, m, d, RELATIVE_TOLERANCE * size)) {
+        final int rank;
+        try {
+            rank = affineRank(coordinates, m, d, RELATIVE_TOLERANCE * size);
+        } catch (final AlgebraException e) {
+            throw new TriangulatorException("affine rank of the points cannot be computed", e);
+        }
+        if (rank < d) {
             throw new DegeneratePointsException("points lie in an affine subspace of lower dimension");
         }
 
@@ -227,6 +236,47 @@ public class DelaunayTriangulatorND<P extends Point<P>> {
             indices.addAll(result);
         }
         return new Triangulation(result, neighbours, uniqueToOriginal);
+    }
+
+    /**
+     * Computes the affine rank of a set of points: the dimension of the smallest affine subspace containing them,
+     * up to a tolerance. It is the numerical rank of the matrix of the points centred at their centroid, computed
+     * with the singular value decomposition of {@code irurueta-algebra}: a singular value is negligible when it
+     * does not exceed {@code threshold}. Since the smallest singular value is the root of the sum of squared
+     * distances of the points to the best fitting hyperplane through the centroid, points are reported as
+     * degenerate only when all of them lie within {@code threshold} of a common hyperplane.
+     *
+     * @param coordinates row-major coordinates of the points.
+     * @param m           number of points.
+     * @param d           number of dimensions.
+     * @param threshold   distance below which a singular value is considered zero.
+     * @return affine rank, between 0 and {@code d}.
+     * @throws AlgebraException if the singular value decomposition fails.
+     */
+    static int affineRank(final double[] coordinates, final int m, final int d, final double threshold)
+            throws AlgebraException {
+        if (m < 2) {
+            return 0;
+        }
+        final var centroid = new double[d];
+        for (var i = 0; i < m; i++) {
+            for (var j = 0; j < d; j++) {
+                centroid[j] += coordinates[i * d + j];
+            }
+        }
+        for (var j = 0; j < d; j++) {
+            centroid[j] /= m;
+        }
+        // extra zero rows (when there are fewer points than dimensions) do not change the rank
+        final var matrix = new Matrix(Math.max(m, d), d);
+        for (var i = 0; i < m; i++) {
+            for (var j = 0; j < d; j++) {
+                matrix.setElementAt(i, j, coordinates[i * d + j] - centroid[j]);
+            }
+        }
+        final var decomposer = new SingularValueDecomposer(matrix);
+        decomposer.decompose();
+        return decomposer.getRank(threshold);
     }
 
     /**
@@ -326,56 +376,6 @@ public class DelaunayTriangulatorND<P extends Point<P>> {
     }
 
     /**
-     * Checks whether the points lie in an affine subspace of dimension lower than {@code d}. It greedily selects
-     * the point farthest from the affine subspace spanned by the previously selected ones (Gram-Schmidt).
-     *
-     * @param coordinates row-major coordinates.
-     * @param m           number of points.
-     * @param d           number of dimensions.
-     * @param tolerance   distance considered as zero.
-     * @return true if points are degenerate.
-     */
-    private static boolean isDegenerate(final double[] coordinates, final int m, final int d,
-                                        final double tolerance) {
-        final var basis = new double[d][d];
-        final var residual = new double[d];
-        final var best = new double[d];
-        for (var k = 0; k < d; k++) {
-            var bestNorm = 0.0;
-            for (var i = 1; i < m; i++) {
-                for (var j = 0; j < d; j++) {
-                    residual[j] = coordinates[i * d + j] - coordinates[j];
-                }
-                for (var b = 0; b < k; b++) {
-                    var dot = 0.0;
-                    for (var j = 0; j < d; j++) {
-                        dot += residual[j] * basis[b][j];
-                    }
-                    for (var j = 0; j < d; j++) {
-                        residual[j] -= dot * basis[b][j];
-                    }
-                }
-                var sqrNorm = 0.0;
-                for (var j = 0; j < d; j++) {
-                    sqrNorm += residual[j] * residual[j];
-                }
-                final var norm = Math.sqrt(sqrNorm);
-                if (norm > bestNorm) {
-                    bestNorm = norm;
-                    System.arraycopy(residual, 0, best, 0, d);
-                }
-            }
-            if (bestNorm <= tolerance) {
-                return true;
-            }
-            for (var j = 0; j < d; j++) {
-                basis[k][j] = best[j] / bestNorm;
-            }
-        }
-        return false;
-    }
-
-    /**
      * Restores the simplices missing along the convex hull. The boundary facets of the current region are
      * tracked; each one that is not a facet of the convex hull (there are points strictly on its outer side) is
      * completed with the Delaunay simplex on its outer side, which may create new boundary facets to be
@@ -386,9 +386,12 @@ public class DelaunayTriangulatorND<P extends Point<P>> {
      * neighbouring boundary facet across one of its ridges has its opposite vertex strictly outside, or the ridge
      * is not shared by exactly two boundary facets), facets created while repairing and the boundary facets
      * sharing a ridge with them. A closed boundary that is locally convex at every ridge is the boundary of a
-     * convex region, which contains every point because it contains every simplex. Hence the remaining facets
-     * already lie on the convex hull, and the cost of the repair is proportional to the number of suspicious
-     * facets times the number of points instead of the number of hull facets times the number of points.
+     * convex region, which is the convex hull of the vertices of the kept simplices. That is the convex hull of
+     * all the points only when every point is a vertex of some kept simplex, so when any point is not (all its
+     * simplices were lost to the super-simplex or discarded), every boundary facet is scanned instead. Otherwise
+     * the remaining facets already lie on the convex hull, and the cost of the repair is proportional to the
+     * number of suspicious facets times the number of points instead of the number of boundary facets times the
+     * number of points.
      *
      * @param simplices positively oriented simplices (modified in place).
      * @param dropped   discarded degenerate simplices.
@@ -415,9 +418,10 @@ public class DelaunayTriangulatorND<P extends Point<P>> {
 
         final var candidate = new int[d + 1];
         final var pending = new ArrayDeque<FacetKey>();
+        final var scanAll = hasUnusedPoints(simplices, m);
         for (final var entry : boundary.entrySet()) {
             final var key = entry.getKey();
-            if (droppedFacets.contains(key)
+            if (scanAll || droppedFacets.contains(key)
                     || !isLocallyConvex(key, entry.getValue(), simplices, ridges, geometry, candidate)) {
                 pending.add(key);
             }
@@ -480,6 +484,27 @@ public class DelaunayTriangulatorND<P extends Point<P>> {
             simplices.add(created);
             toggleFacets(created, simplices.size() - 1, boundary, ridges, pending);
         }
+    }
+
+    /**
+     * Checks whether any point is not a vertex of the provided simplices.
+     *
+     * @param simplices simplices.
+     * @param m         number of points.
+     * @return true if some point is not used by any simplex, false otherwise.
+     */
+    private static boolean hasUnusedPoints(final List<int[]> simplices, final int m) {
+        final var used = new boolean[m];
+        var count = 0;
+        for (final var simplex : simplices) {
+            for (final var vertex : simplex) {
+                if (!used[vertex]) {
+                    used[vertex] = true;
+                    count++;
+                }
+            }
+        }
+        return count < m;
     }
 
     /**

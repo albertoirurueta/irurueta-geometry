@@ -15,8 +15,10 @@
  */
 package com.irurueta.geometry;
 
+import com.irurueta.algebra.AlgebraException;
 import com.irurueta.algebra.InPlaceLU;
 import com.irurueta.algebra.SingularMatrixException;
+import com.irurueta.numerical.DoubleFactorialEstimator;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -72,10 +74,16 @@ public final class VoronoiCellND<P extends Point<P>> {
     public static final int MAX_CLIP_SUBSETS = 5_000_000;
 
     /**
-     * Tolerance, relative to the magnitude of the box, used to decide whether a candidate vertex satisfies a
+     * Tolerance, relative to the largest extent of the box, used to decide whether a candidate vertex satisfies a
      * constraint and to merge coincident vertices.
      */
     private static final double CLIP_TOLERANCE = 1e-9;
+
+    /**
+     * Factorials up to the maximum supported number of dimensions, used to compute simplex volumes.
+     */
+    private static final DoubleFactorialEstimator FACTORIALS =
+            new DoubleFactorialEstimator(DelaunayTriangulatorND.MAX_DIMENSIONS + 1);
 
     /**
      * Index of the site of this cell.
@@ -296,12 +304,19 @@ public final class VoronoiCellND<P extends Point<P>> {
         }
         final var lo = VoronoiDiagramND.readQuery(box.getLo(), dimensions);
         final var hi = VoronoiDiagramND.readQuery(box.getHi(), dimensions);
-        var scale = 1.0;
+        // tolerances are relative to the size of the box, so that clipping does not depend on the units
+        var scale = 0.0;
+        var magnitude = 0.0;
         for (var j = 0; j < dimensions; j++) {
             if (lo[j] > hi[j]) {
                 throw new IllegalArgumentException("lower bound must not be greater than upper bound");
             }
-            scale = Math.max(scale, Math.max(Math.abs(lo[j]), Math.abs(hi[j])));
+            scale = Math.max(scale, hi[j] - lo[j]);
+            magnitude = Math.max(magnitude, Math.max(Math.abs(lo[j]), Math.abs(hi[j])));
+        }
+        if (scale <= 0.0) {
+            // box reduced to a point: fall back to its magnitude
+            scale = Math.max(magnitude, Double.MIN_NORMAL);
         }
 
         final var constraints = buildConstraints(lo, hi);
@@ -356,10 +371,7 @@ public final class VoronoiCellND<P extends Point<P>> {
             return 0.0;
         }
 
-        var factorial = 1.0;
-        for (var i = 2; i <= d; i++) {
-            factorial *= i;
-        }
+        final var factorial = FACTORIALS.factorial(d);
         final var edges = new double[d * d];
         var volume = 0.0;
         for (final var simplex : triangulation.simplices()) {
@@ -376,49 +388,36 @@ public final class VoronoiCellND<P extends Point<P>> {
     }
 
     /**
-     * Computes the rank of the set of vectors that go from the first point to each other point.
+     * Computes the affine rank of a set of points (the dimension of their affine hull) with
+     * {@link DelaunayTriangulatorND#affineRank(double[], int, int, double)}, using a tolerance relative to the
+     * largest coordinate difference with respect to the first point.
      *
      * @param points points (coordinate arrays of the same length).
-     * @return rank, which is the dimension of the affine hull of the points.
+     * @return rank, which is the dimension of the affine hull of the points, or 0 if it cannot be computed.
      */
     static int affineRank(final List<double[]> points) {
         if (points.size() < 2) {
             return 0;
         }
-        final var d = points.getFirst().length;
-        final var rows = points.size() - 1;
-        final var m = new double[rows][d];
+        final var first = points.getFirst();
+        final var d = first.length;
+        final var m = points.size();
+        final var coordinates = new double[m * d];
         var max = 0.0;
-        for (var i = 0; i < rows; i++) {
+        for (var i = 0; i < m; i++) {
+            final var point = points.get(i);
+            System.arraycopy(point, 0, coordinates, i * d, d);
             for (var j = 0; j < d; j++) {
-                m[i][j] = points.get(i + 1)[j] - points.getFirst()[j];
-                max = Math.max(max, Math.abs(m[i][j]));
+                max = Math.max(max, Math.abs(point[j] - first[j]));
             }
         }
-        final var tolerance = CLIP_TOLERANCE * Math.max(max, Double.MIN_NORMAL);
-        var rank = 0;
-        for (var col = 0; col < d && rank < rows; col++) {
-            var best = rank;
-            for (var i = rank + 1; i < rows; i++) {
-                if (Math.abs(m[i][col]) > Math.abs(m[best][col])) {
-                    best = i;
-                }
-            }
-            if (Math.abs(m[best][col]) <= tolerance) {
-                continue;
-            }
-            final var tmp = m[best];
-            m[best] = m[rank];
-            m[rank] = tmp;
-            for (var i = rank + 1; i < rows; i++) {
-                final var factor = m[i][col] / m[rank][col];
-                for (var j = col; j < d; j++) {
-                    m[i][j] -= factor * m[rank][j];
-                }
-            }
-            rank++;
+        try {
+            return DelaunayTriangulatorND.affineRank(coordinates, m, d,
+                    CLIP_TOLERANCE * Math.max(max, Double.MIN_NORMAL));
+        } catch (final AlgebraException e) {
+            // the decomposition failed: treat the points as degenerate (no volume)
+            return 0;
         }
-        return rank;
     }
 
     /**
