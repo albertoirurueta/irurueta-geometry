@@ -450,7 +450,11 @@ class Polygon2DTest {
             final var randomizer = new UniformRandomizer();
             final var sides = randomizer.nextInt(MIN_SIDES, MAX_SIDES);
             final var radius = randomizer.nextDouble(MIN_RADIUS, MAX_RADIUS);
-            var dist = randomizer.nextDouble(2.0 * ABSOLUTE_ERROR, radius / 2.0);
+            // isLocus compares the sum of distances to both vertices of a side with the length of the side (at most
+            // equal to radius, since there are at least 6 sides). A point at distance dist from the side exceeds that
+            // length by at least 2 * dist^2 / radius, hence the minimum distance makes it larger than any threshold
+            // used below
+            var dist = randomizer.nextDouble(Math.sqrt(ABSOLUTE_ERROR * radius), radius / 2.0);
 
             final var theta = Math.toRadians(randomizer.nextDouble(0.0, 2.0 * MAX_ANGLE_DEGREES));
 

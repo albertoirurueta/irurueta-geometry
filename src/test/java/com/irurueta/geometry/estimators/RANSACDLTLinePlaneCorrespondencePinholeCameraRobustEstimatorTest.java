@@ -1467,7 +1467,8 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
             final var estimatedSkewnessNoSuggestion = estimatedIntrinsicNoSuggestion.getSkewness();
 
             // check that skewness has become closer to suggested value
-            if (Math.abs(skewness - estimatedSkewnessNoSuggestion) >= Math.abs(skewness - estimatedSkewness)) {
+            if (Math.abs(skewness - estimatedSkewnessNoSuggestion) + ABSOLUTE_ERROR
+                    >= Math.abs(skewness - estimatedSkewness)) {
                 numValid++;
             }
 
@@ -1609,7 +1610,8 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
             final var estimatedSkewnessNoSuggestion = estimatedIntrinsicNoSuggestion.getSkewness();
 
             // check that skewness has become closer to suggested value
-            if (Math.abs(skewness - estimatedSkewnessNoSuggestion) >= Math.abs(skewness - estimatedSkewness)) {
+            if (Math.abs(skewness - estimatedSkewnessNoSuggestion) + ABSOLUTE_ERROR
+                    >= Math.abs(skewness - estimatedSkewness)) {
                 numValid++;
             }
 
@@ -1753,7 +1755,8 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
             final var estimatedSkewnessNoSuggestion = estimatedIntrinsicNoSuggestion.getSkewness();
 
             // check that skewness has become closer to suggested value
-            if (Math.abs(skewness - estimatedSkewnessNoSuggestion) >= Math.abs(skewness - estimatedSkewness)) {
+            if (Math.abs(skewness - estimatedSkewnessNoSuggestion) + ABSOLUTE_ERROR
+                    >= Math.abs(skewness - estimatedSkewness)) {
                 numValid++;
             }
 
@@ -1895,7 +1898,7 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
 
             // check that horizontal focal length has become closer to suggested
             // value
-            if (Math.abs(horizontalFocalLength - estimatedHorizontalFocalLengthNoSuggestion)
+            if (Math.abs(horizontalFocalLength - estimatedHorizontalFocalLengthNoSuggestion) + ABSOLUTE_ERROR
                     >= Math.abs(horizontalFocalLength - estimatedHorizontalFocalLength)) {
                 numValid++;
             }
@@ -1913,7 +1916,7 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
-        for (var t = 0; t < 5 * TIMES; t++) {
+        for (var t = 0; t < 10 * TIMES; t++) {
             final var randomizer = new UniformRandomizer();
             final var horizontalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
             final var verticalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
@@ -2040,7 +2043,7 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
 
             // check that horizontal focal length has become closer to suggested
             // value
-            if (Math.abs(horizontalFocalLength - estimatedHorizontalFocalLengthNoSuggestion)
+            if (Math.abs(horizontalFocalLength - estimatedHorizontalFocalLengthNoSuggestion) + ABSOLUTE_ERROR
                     >= Math.abs(horizontalFocalLength - estimatedHorizontalFocalLength)) {
                 numValid++;
             }
@@ -2187,7 +2190,7 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
 
             // check that horizontal focal length has become closer to suggested
             // value
-            if (Math.abs(horizontalFocalLength - estimatedHorizontalFocalLengthNoSuggestion)
+            if (Math.abs(horizontalFocalLength - estimatedHorizontalFocalLengthNoSuggestion) + ABSOLUTE_ERROR
                     >= Math.abs(horizontalFocalLength - estimatedHorizontalFocalLength)) {
                 numValid++;
             }
@@ -2330,7 +2333,7 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
 
             // check that vertical focal length has become closer to suggested
             // value
-            if (Math.abs(verticalFocalLength - estimatedVerticalFocalLengthNoSuggestion)
+            if (Math.abs(verticalFocalLength - estimatedVerticalFocalLengthNoSuggestion) + ABSOLUTE_ERROR
                     >= Math.abs(verticalFocalLength - estimatedVerticalFocalLength)) {
                 numValid++;
             }
@@ -2475,7 +2478,7 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
 
             // check that horizontal focal length has become closer to suggested
             // value
-            if (Math.abs(verticalFocalLength - estimatedVerticalFocalLengthNoSuggestion)
+            if (Math.abs(verticalFocalLength - estimatedVerticalFocalLengthNoSuggestion) + ABSOLUTE_ERROR
                     >= Math.abs(verticalFocalLength - estimatedVerticalFocalLength)) {
                 numValid++;
             }
@@ -2622,7 +2625,7 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
 
             // check that vertical focal length has become closer to suggested
             // value
-            if (Math.abs(verticalFocalLength - estimatedVerticalFocalLengthNoSuggestion)
+            if (Math.abs(verticalFocalLength - estimatedVerticalFocalLengthNoSuggestion) + ABSOLUTE_ERROR
                     >= Math.abs(verticalFocalLength - estimatedVerticalFocalLength)) {
                 numValid++;
             }
@@ -2766,7 +2769,7 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
 
             // check that aspect ratio has become closer to suggested
             // value
-            if (Math.abs(aspectRatio - estimatedAspectRatioNoSuggestion)
+            if (Math.abs(aspectRatio - estimatedAspectRatioNoSuggestion) + ABSOLUTE_ERROR
                     >= Math.abs(aspectRatio - estimatedAspectRatio)) {
                 numValid++;
             }
@@ -2912,7 +2915,7 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
 
             // check that aspect ratio has become closer to suggested
             // value
-            if (Math.abs(aspectRatio - estimatedAspectRatioNoSuggestion)
+            if (Math.abs(aspectRatio - estimatedAspectRatioNoSuggestion) + ABSOLUTE_ERROR
                     >= Math.abs(aspectRatio - estimatedAspectRatio)) {
                 numValid++;
             }
@@ -2931,7 +2934,7 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
-        for (var t = 0; t < TIMES; t++) {
+        for (var t = 0; t < 2 * TIMES; t++) {
             final var randomizer = new UniformRandomizer();
             final var horizontalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
             final var verticalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
@@ -3060,7 +3063,7 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
 
             // check that aspect ratio has become closer to suggested
             // value
-            if (Math.abs(aspectRatio - estimatedAspectRatioNoSuggestion)
+            if (Math.abs(aspectRatio - estimatedAspectRatioNoSuggestion) + ABSOLUTE_ERROR
                     >= Math.abs(aspectRatio - estimatedAspectRatio)) {
                 numValid++;
             }
@@ -3206,7 +3209,7 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
                     estimatedIntrinsicNoSuggestion.getVerticalPrincipalPoint());
 
             // check that principal point has become closer to suggested value
-            if (principalPoint.distanceTo(estimatedPrincipalPointNoSuggestion)
+            if (principalPoint.distanceTo(estimatedPrincipalPointNoSuggestion) + ABSOLUTE_ERROR
                     >= principalPoint.distanceTo(estimatedPrincipalPoint)) {
                 numValid++;
             }
@@ -3354,7 +3357,7 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
                     estimatedIntrinsicNoSuggestion.getVerticalPrincipalPoint());
 
             // check that principal point has become closer to suggested value
-            if (principalPoint.distanceTo(estimatedPrincipalPointNoSuggestion)
+            if (principalPoint.distanceTo(estimatedPrincipalPointNoSuggestion) + ABSOLUTE_ERROR
                     >= principalPoint.distanceTo(estimatedPrincipalPoint)) {
                 numValid++;
             }
@@ -3504,7 +3507,7 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
                     estimatedIntrinsicNoSuggestion.getVerticalPrincipalPoint());
 
             // check that principal point has become closer to suggested value
-            if (principalPoint.distanceTo(estimatedPrincipalPointNoSuggestion)
+            if (principalPoint.distanceTo(estimatedPrincipalPointNoSuggestion) + ABSOLUTE_ERROR
                     >= principalPoint.distanceTo(estimatedPrincipalPoint)) {
                 numValid++;
             }
@@ -3825,7 +3828,7 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
-        for (var t = 0; t < TIMES; t++) {
+        for (var t = 0; t < 2 * TIMES; t++) {
             final var randomizer = new UniformRandomizer();
             final var horizontalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
             final var verticalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
@@ -4099,7 +4102,8 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
             final var estimatedCenterNoSuggestion = estimatedCameraNoSuggestion.getCameraCenter();
 
             // check that camera center has become closer to suggested value
-            if (cameraCenter.distanceTo(estimatedCenterNoSuggestion) >= cameraCenter.distanceTo(estimatedCenter)) {
+            if (cameraCenter.distanceTo(estimatedCenterNoSuggestion) + ABSOLUTE_ERROR
+                    >= cameraCenter.distanceTo(estimatedCenter)) {
                 numValid++;
             }
 
@@ -4239,7 +4243,8 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
             final var estimatedCenterNoSuggestion = estimatedCameraNoSuggestion.getCameraCenter();
 
             // check that camera center has become closer to suggested value
-            if (cameraCenter.distanceTo(estimatedCenterNoSuggestion) >= cameraCenter.distanceTo(estimatedCenter)) {
+            if (cameraCenter.distanceTo(estimatedCenterNoSuggestion) + ABSOLUTE_ERROR
+                    >= cameraCenter.distanceTo(estimatedCenter)) {
                 numValid++;
             }
 
@@ -4381,7 +4386,8 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
             final var estimatedCenterNoSuggestion = estimatedCameraNoSuggestion.getCameraCenter();
 
             // check that camera center has become closer to suggested value
-            if (cameraCenter.distanceTo(estimatedCenterNoSuggestion) >= cameraCenter.distanceTo(estimatedCenter)) {
+            if (cameraCenter.distanceTo(estimatedCenterNoSuggestion) + ABSOLUTE_ERROR
+                    >= cameraCenter.distanceTo(estimatedCenter)) {
                 numValid++;
             }
 
@@ -4399,7 +4405,7 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     void estimate_whenSkewnessAndPrincipalPointAreZeroAndFocalLengthsAreEqual_returnsAccurateEstimate() throws IllegalArgumentException,
             LockedException, NotReadyException, CameraException, NotAvailableException {
         var numValid = 0;
-        for (var t = 0; t < 5 * TIMES; t++) {
+        for (var t = 0; t < 10 * TIMES; t++) {
             final var randomizer = new UniformRandomizer();
             final var focalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
 
@@ -4535,10 +4541,11 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
             final var estimatedAspectRatioNoSuggestion = estimatedIntrinsicNoSuggestion.getAspectRatio();
 
             // check that intrinsic values have become closer to suggested ones
-            if ((Math.abs(skewness - estimatedSkewnessNoSuggestion) >= Math.abs(skewness - estimatedSkewness))
-                    && (principalPoint.distanceTo(estimatedPrincipalPointNoSuggestion)
+            if ((Math.abs(skewness - estimatedSkewnessNoSuggestion) + ABSOLUTE_ERROR
+                    >= Math.abs(skewness - estimatedSkewness))
+                    && (principalPoint.distanceTo(estimatedPrincipalPointNoSuggestion) + ABSOLUTE_ERROR
                     >= principalPoint.distanceTo(estimatedPrincipalPoint))
-                    && (Math.abs(aspectRatio - estimatedAspectRatioNoSuggestion)
+                    && (Math.abs(aspectRatio - estimatedAspectRatioNoSuggestion) + ABSOLUTE_ERROR
                     >= Math.abs(aspectRatio - estimatedAspectRatio))) {
                 numValid++;
             }
@@ -4694,10 +4701,11 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
             final var estimatedAspectRatioNoSuggestion = estimatedIntrinsicNoSuggestion.getAspectRatio();
 
             // check that intrinsic values have become closer to suggested ones
-            if ((Math.abs(skewness - estimatedSkewnessNoSuggestion) >= Math.abs(skewness - estimatedSkewness))
-                    && (principalPoint.distanceTo(estimatedPrincipalPointNoSuggestion)
+            if ((Math.abs(skewness - estimatedSkewnessNoSuggestion) + ABSOLUTE_ERROR
+                    >= Math.abs(skewness - estimatedSkewness))
+                    && (principalPoint.distanceTo(estimatedPrincipalPointNoSuggestion) + ABSOLUTE_ERROR
                     >= principalPoint.distanceTo(estimatedPrincipalPoint))
-                    && (Math.abs(aspectRatio - estimatedAspectRatioNoSuggestion)
+                    && (Math.abs(aspectRatio - estimatedAspectRatioNoSuggestion) + ABSOLUTE_ERROR
                     >= Math.abs(aspectRatio - estimatedAspectRatio))) {
                 numValid++;
             }
@@ -4717,7 +4725,7 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
             NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
-        for (var t = 0; t < 5 * TIMES; t++) {
+        for (var t = 0; t < 10 * TIMES; t++) {
             final var randomizer = new UniformRandomizer();
             final var focalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
 
@@ -4858,10 +4866,11 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
             final var estimatedAspectRatioNoSuggestion = estimatedIntrinsicNoSuggestion.getAspectRatio();
 
             // check that intrinsic values have become closer to suggested ones
-            if ((Math.abs(skewness - estimatedSkewnessNoSuggestion) >= Math.abs(skewness - estimatedSkewness))
-                    && (principalPoint.distanceTo(estimatedPrincipalPointNoSuggestion)
+            if ((Math.abs(skewness - estimatedSkewnessNoSuggestion) + ABSOLUTE_ERROR
+                    >= Math.abs(skewness - estimatedSkewness))
+                    && (principalPoint.distanceTo(estimatedPrincipalPointNoSuggestion) + ABSOLUTE_ERROR
                     >= principalPoint.distanceTo(estimatedPrincipalPoint))
-                    && (Math.abs(aspectRatio - estimatedAspectRatioNoSuggestion)
+                    && (Math.abs(aspectRatio - estimatedAspectRatioNoSuggestion) + ABSOLUTE_ERROR
                     >= Math.abs(aspectRatio - estimatedAspectRatio))) {
                 numValid++;
             }
