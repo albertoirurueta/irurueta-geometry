@@ -93,6 +93,8 @@
         <sonar.coverage.jacoco.xmlReportPaths>${project.build.directory}/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
         <!-- set -Dquality.skip=true to skip Checkstyle, PMD, CPD and SpotBugs checks at verify phase -->
         <quality.skip>false</quality.skip>
+        <!-- any javadoc warning fails the build -->
+        <maven.javadoc.failOnWarnings>true</maven.javadoc.failOnWarnings>
     </properties>
 
     <profiles>
@@ -402,6 +404,14 @@
                     <nohelp>true</nohelp>
                     <detectJavaApiLink>true</detectJavaApiLink>
                 </configuration>
+                <reportSets>
+                    <reportSet>
+                        <!-- test javadoc is not generated: test names are already descriptive -->
+                        <reports>
+                            <report>javadoc</report>
+                        </reports>
+                    </reportSet>
+                </reportSets>
             </plugin>
             <!-- adds unit tests report into site -->
             <plugin>

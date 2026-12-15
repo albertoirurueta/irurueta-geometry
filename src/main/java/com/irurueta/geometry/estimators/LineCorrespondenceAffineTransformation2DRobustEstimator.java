@@ -659,6 +659,13 @@ public abstract class LineCorrespondenceAffineTransformation2DRobustEstimator
          */
         private final Line2D testLine = new Line2D();
 
+        /**
+         * Constructor.
+         */
+        RobustListener() {
+            // no action needed
+        }
+
         @Override
         public int getTotalSamples() {
             return inputLines.size();

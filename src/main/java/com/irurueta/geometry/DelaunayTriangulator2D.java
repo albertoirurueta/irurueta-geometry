@@ -55,6 +55,13 @@ public class DelaunayTriangulator2D extends Triangulator2D {
             new ConstrainedDelaunayTriangulator2D();
 
     /**
+     * Constructor.
+     */
+    public DelaunayTriangulator2D() {
+        // no action needed
+    }
+
+    /**
      * Returns triangulator method.
      *
      * @return Triangulator method.

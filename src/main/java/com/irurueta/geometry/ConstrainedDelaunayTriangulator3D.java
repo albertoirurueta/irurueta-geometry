@@ -43,6 +43,13 @@ public class ConstrainedDelaunayTriangulator3D extends Triangulator3D {
     private final ConstrainedDelaunayTriangulator2D triangulator2D = new ConstrainedDelaunayTriangulator2D();
 
     /**
+     * Constructor.
+     */
+    public ConstrainedDelaunayTriangulator3D() {
+        // no action needed
+    }
+
+    /**
      * Returns triangulator method.
      *
      * @return Triangulator method.

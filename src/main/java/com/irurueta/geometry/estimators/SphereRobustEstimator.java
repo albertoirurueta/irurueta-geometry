@@ -754,6 +754,13 @@ public abstract class SphereRobustEstimator {
     class RobustListener implements PROMedSRobustEstimatorListener<Sphere>,
             MSACRobustEstimatorListener<Sphere> {
 
+        /**
+         * Constructor.
+         */
+        RobustListener() {
+            // no action needed
+        }
+
         @Override
         public int getTotalSamples() {
             return points.size();

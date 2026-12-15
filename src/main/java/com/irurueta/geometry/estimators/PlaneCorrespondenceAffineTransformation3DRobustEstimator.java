@@ -664,6 +664,13 @@ public abstract class PlaneCorrespondenceAffineTransformation3DRobustEstimator
          */
         protected final Plane testPlane = new Plane();
 
+        /**
+         * Constructor.
+         */
+        RobustListener() {
+            // no action needed
+        }
+
         @Override
         public int getTotalSamples() {
             return inputPlanes.size();

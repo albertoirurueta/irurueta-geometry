@@ -109,6 +109,13 @@ public class DelaunayTriangulatorND<P extends Point<P>> {
     private static final String NULL_ELEMENTS_MESSAGE = "points must not contain null elements";
 
     /**
+     * Constructor.
+     */
+    public DelaunayTriangulatorND() {
+        // no action needed
+    }
+
+    /**
      * Gets the minimum number of points needed to triangulate in a given number of dimensions.
      *
      * @param dimensions number of dimensions, between {@link #MIN_DIMENSIONS} and {@link #MAX_DIMENSIONS}.

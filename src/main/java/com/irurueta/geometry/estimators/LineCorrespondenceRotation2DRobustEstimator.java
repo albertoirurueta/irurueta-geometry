@@ -734,6 +734,13 @@ public abstract class LineCorrespondenceRotation2DRobustEstimator extends Rotati
         private final LineCorrespondenceRotation2DEstimator nonRobustEstimator =
                 new LineCorrespondenceRotation2DEstimator();
 
+        /**
+         * Constructor.
+         */
+        RobustListener() {
+            // no action needed
+        }
+
         @Override
         public int getTotalSamples() {
             return inputLines.size();

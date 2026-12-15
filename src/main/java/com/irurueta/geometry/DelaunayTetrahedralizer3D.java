@@ -88,6 +88,13 @@ public class DelaunayTetrahedralizer3D {
     private static final int MAX_REPAIR_STEPS_PER_POINT = 1000;
 
     /**
+     * Constructor.
+     */
+    public DelaunayTetrahedralizer3D() {
+        // no action needed
+    }
+
+    /**
      * Tetrahedralizes a set of points. The result is the Delaunay tetrahedralization of their convex hull.
      *
      * @param points points to be tetrahedralized.

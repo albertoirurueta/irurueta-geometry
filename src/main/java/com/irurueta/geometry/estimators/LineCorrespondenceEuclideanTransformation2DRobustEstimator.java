@@ -1110,6 +1110,13 @@ public abstract class LineCorrespondenceEuclideanTransformation2DRobustEstimator
         private final LineCorrespondenceEuclideanTransformation2DEstimator nonRobustEstimator =
                 new LineCorrespondenceEuclideanTransformation2DEstimator();
 
+        /**
+         * Constructor.
+         */
+        RobustListener() {
+            // no action needed
+        }
+
         @Override
         public int getTotalSamples() {
             return inputLines.size();

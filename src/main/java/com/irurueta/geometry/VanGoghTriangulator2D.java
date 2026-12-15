@@ -40,6 +40,13 @@ import java.util.List;
 public class VanGoghTriangulator2D extends Triangulator2D {
 
     /**
+     * Constructor.
+     */
+    public VanGoghTriangulator2D() {
+        // no action needed
+    }
+
+    /**
      * Returns triangulator method.
      * Each method implementation will divide polygons into triangles using
      * different techniques.

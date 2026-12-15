@@ -756,6 +756,13 @@ public abstract class PlaneCorrespondenceRotation3DRobustEstimator extends Rotat
          */
         private final Plane testPlane = new Plane();
 
+        /**
+         * Constructor.
+         */
+        RobustListener() {
+            // no action needed
+        }
+
         @Override
         public int getTotalSamples() {
             return inputPlanes.size();

@@ -66,6 +66,13 @@ public class AlphaShapeTriangulator3D extends Triangulator3D {
     private final ConstrainedDelaunayTriangulator3D polygonTriangulator = new ConstrainedDelaunayTriangulator3D();
 
     /**
+     * Constructor.
+     */
+    public AlphaShapeTriangulator3D() {
+        // no action needed
+    }
+
+    /**
      * Gets the alpha value, which is the maximum circumsphere radius of the kept tetrahedra.
      *
      * @return alpha value, or NaN if it is computed automatically on each call.

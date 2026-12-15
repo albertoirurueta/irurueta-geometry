@@ -788,6 +788,13 @@ public abstract class ConicRobustEstimator {
     class RobustListener implements PROMedSRobustEstimatorListener<Conic>,
             MSACRobustEstimatorListener<Conic> {
 
+        /**
+         * Constructor.
+         */
+        RobustListener() {
+            // no action needed
+        }
+
         @Override
         public int getTotalSamples() {
             return points.size();

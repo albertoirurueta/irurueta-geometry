@@ -1508,6 +1508,13 @@ public abstract class MetricTransformation2DRobustEstimator {
          */
         protected final List<Point2D> subsetOutputPoints = new ArrayList<>();
 
+        /**
+         * Constructor.
+         */
+        RobustListener() {
+            // no action needed
+        }
+
         @Override
         public int getTotalSamples() {
             return inputPoints.size();

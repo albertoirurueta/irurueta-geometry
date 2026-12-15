@@ -55,6 +55,13 @@ public class VanGoghTriangulator3D extends Triangulator3D {
     public static final int INHOM_COORDS = 3;
 
     /**
+     * Constructor.
+     */
+    public VanGoghTriangulator3D() {
+        // no action needed
+    }
+
+    /**
      * Returns triangulator method.
      * Each method implementation will divide polygons into triangles using
      * different techniques.

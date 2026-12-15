@@ -115,24 +115,54 @@ final class DecomposedPinholeCameraRefinerHelper {
         this.powellResidual = powellResidual;
     }
 
+    /**
+     * Gets minimum weight for suggestions.
+     *
+     * @return minimum suggestion weight.
+     */
     double getMinSuggestionWeight() {
         return minSuggestionWeight;
     }
 
+    /**
+     * Sets minimum weight for suggestions.
+     *
+     * @param minSuggestionWeight minimum suggestion weight.
+     * @throws LockedException if refiner is locked.
+     */
     void setMinSuggestionWeight(final double minSuggestionWeight) throws LockedException {
         checkLocked();
         this.minSuggestionWeight = minSuggestionWeight;
     }
 
+    /**
+     * Gets maximum weight for suggestions.
+     *
+     * @return maximum suggestion weight.
+     */
     double getMaxSuggestionWeight() {
         return maxSuggestionWeight;
     }
 
+    /**
+     * Sets maximum weight for suggestions.
+     *
+     * @param maxSuggestionWeight maximum suggestion weight.
+     * @throws LockedException if refiner is locked.
+     */
     void setMaxSuggestionWeight(final double maxSuggestionWeight) throws LockedException {
         checkLocked();
         this.maxSuggestionWeight = maxSuggestionWeight;
     }
 
+    /**
+     * Sets minimum and maximum weights for suggestions.
+     *
+     * @param minSuggestionWeight minimum suggestion weight.
+     * @param maxSuggestionWeight maximum suggestion weight.
+     * @throws LockedException          if refiner is locked.
+     * @throws IllegalArgumentException if minimum weight is greater than or equal to maximum weight.
+     */
     void setMinMaxSuggestionWeight(final double minSuggestionWeight, final double maxSuggestionWeight)
             throws LockedException {
         checkLocked();
@@ -144,10 +174,22 @@ final class DecomposedPinholeCameraRefinerHelper {
         this.maxSuggestionWeight = maxSuggestionWeight;
     }
 
+    /**
+     * Gets step to increase suggestion weight.
+     *
+     * @return step to increase suggestion weight.
+     */
     double getSuggestionWeightStep() {
         return suggestionWeightStep;
     }
 
+    /**
+     * Sets step to increase suggestion weight.
+     *
+     * @param suggestionWeightStep step to increase suggestion weight.
+     * @throws LockedException          if refiner is locked.
+     * @throws IllegalArgumentException if provided step is negative or zero.
+     */
     void setSuggestionWeightStep(final double suggestionWeightStep) throws LockedException {
         checkLocked();
         if (suggestionWeightStep <= 0.0) {
@@ -200,12 +242,27 @@ final class DecomposedPinholeCameraRefinerHelper {
         }
     }
 
+    /**
+     * Checks that the owning refiner is not locked.
+     *
+     * @throws LockedException if refiner is locked.
+     */
     private void checkLocked() throws LockedException {
         if (refiner.isLocked()) {
             throw new LockedException();
         }
     }
 
+    /**
+     * Estimates covariance of camera parameters by using a Levenberg-Marquardt fitter.
+     *
+     * @param pinholeCamera camera to estimate covariance for. It is normalized by this method.
+     * @param weight        weight of suggestions.
+     * @param nDims         number of values per sample.
+     * @param rowFiller     fills rows of sample matrix.
+     * @param sampleSetup   creates sample evaluators.
+     * @return estimated covariance, or null if estimation fails.
+     */
     private Matrix estimateCovarianceLevenbergMarquardt(
             final PinholeCamera pinholeCamera, final double weight, final int nDims, final RowFiller rowFiller,
             final Supplier<SampleResidual> sampleSetup) {
@@ -282,6 +339,13 @@ final class DecomposedPinholeCameraRefinerHelper {
         }
     }
 
+    /**
+     * Refines the initial estimation of the owning refiner by using Powell optimization while the weight of
+     * suggestions is progressively increased. Nothing is refined if the refiner has no suggestions.
+     *
+     * @param result instance where refined camera will be stored. It is only modified if there is an improvement.
+     * @return true if result improved, false otherwise.
+     */
     private boolean refinePowell(final PinholeCamera result) {
         var improvedAtLeastOnce = false;
         currentWeight = minSuggestionWeight;
@@ -318,6 +382,17 @@ final class DecomposedPinholeCameraRefinerHelper {
         return false;
     }
 
+    /**
+     * Executes one step of Powell optimization on the camera being refined, using a fixed weight of suggestions.
+     *
+     * @param optimizer  optimizer to be used.
+     * @param listener   listener evaluating the function minimized by the optimizer.
+     * @param startPoint array where the parameters of the camera being refined are stored to start the optimization.
+     * @param weight     weight of suggestions.
+     * @return true if residual decreased, false otherwise.
+     * @throws GeometryException  if camera parameters cannot be obtained or set.
+     * @throws NumericalException if optimization fails.
+     */
     private boolean refinementStepPowell(
             final PowellMultiOptimizer optimizer, final RefinementMultiDimensionFunctionEvaluatorListener listener,
             final double[] startPoint, final double weight) throws GeometryException, NumericalException {
@@ -390,12 +465,22 @@ final class DecomposedPinholeCameraRefinerHelper {
         void fill(Matrix x, int row, int sample);
     }
 
+    /**
+     * Evaluates the residual of the camera being refined for Powell optimization.
+     */
     private final class RefinementMultiDimensionFunctionEvaluatorListener
             implements MultiDimensionFunctionEvaluatorListener {
         /**
          * Weight of suggestions.
          */
         private double weight;
+
+        /**
+         * Constructor.
+         */
+        private RefinementMultiDimensionFunctionEvaluatorListener() {
+            // no action needed
+        }
 
         @Override
         public double evaluate(final double[] point) {

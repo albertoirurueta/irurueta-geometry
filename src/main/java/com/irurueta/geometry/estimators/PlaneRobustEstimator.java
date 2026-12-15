@@ -754,6 +754,13 @@ public abstract class PlaneRobustEstimator {
     class RobustListener implements PROMedSRobustEstimatorListener<Plane>,
             MSACRobustEstimatorListener<Plane> {
 
+        /**
+         * Constructor.
+         */
+        RobustListener() {
+            // no action needed
+        }
+
         @Override
         public int getTotalSamples() {
             return points.size();

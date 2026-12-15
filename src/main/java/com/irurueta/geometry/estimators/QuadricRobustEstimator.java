@@ -789,6 +789,13 @@ public abstract class QuadricRobustEstimator {
     class RobustListener implements PROMedSRobustEstimatorListener<Quadric>,
             MSACRobustEstimatorListener<Quadric> {
 
+        /**
+         * Constructor.
+         */
+        RobustListener() {
+            // no action needed
+        }
+
         @Override
         public int getTotalSamples() {
             return points.size();

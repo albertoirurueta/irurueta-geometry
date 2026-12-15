@@ -754,6 +754,13 @@ public abstract class Line2DRobustEstimator {
     class RobustListener implements PROMedSRobustEstimatorListener<Line2D>,
             MSACRobustEstimatorListener<Line2D> {
 
+        /**
+         * Constructor.
+         */
+        RobustListener() {
+            // no action needed
+        }
+
         @Override
         public int getTotalSamples() {
             return points.size();

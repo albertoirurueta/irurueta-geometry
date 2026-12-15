@@ -668,6 +668,13 @@ public abstract class PlaneCorrespondenceProjectiveTransformation3DRobustEstimat
          */
         private final Plane testPlane = new Plane();
 
+        /**
+         * Constructor.
+         */
+        RobustListener() {
+            // no action needed
+        }
+
         @Override
         public int getTotalSamples() {
             return inputPlanes.size();

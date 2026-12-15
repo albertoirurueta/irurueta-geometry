@@ -639,6 +639,13 @@ public abstract class PointCorrespondenceAffineTransformation3DRobustEstimator
          */
         private final Point3D testPoint = Point3D.create(CoordinatesType.HOMOGENEOUS_COORDINATES);
 
+        /**
+         * Constructor.
+         */
+        RobustListener() {
+            // no action needed
+        }
+
         @Override
         public int getTotalSamples() {
             return inputPoints.size();
