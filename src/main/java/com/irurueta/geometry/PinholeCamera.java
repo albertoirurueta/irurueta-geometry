@@ -725,7 +725,7 @@ public class PinholeCamera extends Camera implements Serializable {
      * When setting rotation the camera sign becomes unknown and the camera
      * becomes non-normalized.
      * If the camera matrix is a negative multiple of the product of intrinsic parameters and the previous
-     * rotation, it is negated first so that the camera center is kept.
+     * rotation, it is negated first so that the camera center is kept when the rotation does not change.
      *
      * @param cameraRotation Camera 3D rotation to be set.
      * @throws CameraException if there are numerical instabilities.
@@ -874,7 +874,8 @@ public class PinholeCamera extends Camera implements Serializable {
      * Intrinsic parameters are related to camera lens and sensor and contain
      * parameters such as focal length, skewness or principal point.
      * If the camera matrix is a negative multiple of the product of the previous intrinsic parameters and
-     * the rotation, it is negated first so that the camera center is kept.
+     * the rotation, it is negated first so that the camera center is kept when the intrinsic parameters do
+     * not change.
      *
      * @param intrinsicParameters intrinsic parameters to be set
      * @throws CameraException if there are numerical instabilities

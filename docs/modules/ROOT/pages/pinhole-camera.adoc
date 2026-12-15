@@ -310,7 +310,7 @@ stem:[\det\mathbf{K}>0], decomposing `-P` would give an orthogonal matrix that i
 same camera center and the same proper rotation, and there is no need to call `fixCameraSign()` before `decompose()`.
 The matrix itself is not modified, so its sign (`getCameraSign()`) is unchanged. The setters that rebuild `Mp` as
 stem:[\mathbf{K}\mathbf{R}] take the sign of the matrix into account, negating it when needed so that the camera center
-is kept. A singular `Mp` (camera center at infinity) has no meaningful `K` and `R`: there the guard only avoids a division
+is kept when `K` and `R` do not change (they keep the fourth column, so other values do move it). A singular `Mp` (camera center at infinity) has no meaningful `K` and `R`: there the guard only avoids a division
 by zero, and the orthogonal factor is not negated.
 ====
 
