@@ -509,6 +509,8 @@ public class PinholeCamera extends Camera implements Serializable {
     /**
      * Decomposes current camera matrix to determine its intrinsic and extrinsic
      * parameters (rotation and translation).
+     * Because a camera matrix is defined up to scale (and sign), the decomposed rotation is always a proper
+     * rotation (determinant +1) whatever the sign of the camera matrix. The matrix itself is not modified.
      *
      * @throws CameraException thrown if camera matrix is degenerate.
      */
@@ -631,6 +633,8 @@ public class PinholeCamera extends Camera implements Serializable {
     /**
      * Returns camera rotation if camera has already been decomposed and
      * rotation is available.
+     * Camera rotation is a proper rotation (determinant +1) whatever the sign of the camera matrix, which
+     * is not changed by decomposition.
      *
      * @return camera rotation.
      * @throws NotAvailableException if camera rotation is not available yet.
@@ -648,6 +652,10 @@ public class PinholeCamera extends Camera implements Serializable {
      * and intrinsic parameters are available.
      * Intrinsic parameters contain information related to internal parameters
      * of a camera, usually related to the camera lens and sensor.
+     * Returned instance is the one kept by this camera and must not be modified in place: doing so does not
+     * update the camera matrix, and the previous values are needed by the setters of this class to determine
+     * the sign of the matrix. To change intrinsic parameters, modify a copy and provide it to
+     * {@link #setIntrinsicParameters(PinholeCameraIntrinsicParameters)}.
      *
      * @return camera intrinsic parameters.
      * @throws NotAvailableException if camera intrinsic parameters are not
@@ -720,6 +728,8 @@ public class PinholeCamera extends Camera implements Serializable {
      * Sets camera rotation of this camera.
      * When setting rotation the camera sign becomes unknown and the camera
      * becomes non-normalized.
+     * If the camera matrix is a negative multiple of the product of intrinsic parameters and the previous
+     * rotation, it is negated first so that the camera center is kept when the rotation does not change.
      *
      * @param cameraRotation Camera 3D rotation to be set.
      * @throws CameraException if there are numerical instabilities.
@@ -733,6 +743,9 @@ public class PinholeCamera extends Camera implements Serializable {
 
             final var k = intrinsicParameters.getInternalMatrix();
             final var r = cameraRotation.asInhomogeneousMatrix();
+
+            // negate matrix if needed so that it is consistent with the new left 3x3 sub-matrix
+            fixSignForRotation(r);
 
             // compute new left 3x3 sub-matrix of pinhole camera matrix
             final var mp = k.multiplyAndReturnNew(r);
@@ -773,7 +786,10 @@ public class PinholeCamera extends Camera implements Serializable {
 
     /**
      * Modifies camera so that it points to provided point while keeping the
-     * camera center.
+     * camera center and intrinsic parameters.
+     * The new rotation is a proper rotation (determinant +1) whose last row is
+     * the unit vector going from the camera center to provided point. The
+     * rotation of the camera around that direction is arbitrary.
      *
      * @param point Point to look at.
      * @throws CameraException thrown if operation cannot be done. This happens
@@ -807,26 +823,24 @@ public class PinholeCamera extends Camera implements Serializable {
 
             // mDiff has to be the lower row of rotation matrix, we need to find
             // the remaining rows as two orthonormal vectors respect to this one,
-            // hence we use SVD of mDiff
+            // hence we use SVD of mDiff. First column of V is equal to mDiff up to
+            // sign, and the remaining ones are orthonormal to it
             final var decomposer = new SingularValueDecomposer(mDiff);
             decomposer.decompose();
 
             final var v = decomposer.getV();
 
-            // set new rotation matrix by setting mDiff (which is 1st column of
-            // V) on the last row of rotation matrix
+            // lower row is mDiff itself, so that camera looks towards the point.
+            // Middle row is the 2nd column of V, and upper row is the cross product
+            // of both, so that the matrix is a proper rotation (determinant +1)
+            final var row2 = mDiff.toArray();
+            final var row1 = v.getSubmatrixAsArray(0, 1, PINHOLE_CAMERA_MATRIX_ROWS - 1, 1);
+            final var row0 = Utils.crossProduct(row1, row2);
+
             final var r = new Matrix(PINHOLE_CAMERA_MATRIX_ROWS, PINHOLE_CAMERA_MATRIX_ROWS);
-            r.setElementAt(2, 0, v.getElementAt(0, 0));
-            r.setElementAt(2, 1, v.getElementAt(1, 0));
-            r.setElementAt(2, 2, v.getElementAt(2, 0));
-
-            r.setElementAt(1, 0, v.getElementAt(0, 1));
-            r.setElementAt(1, 1, v.getElementAt(1, 1));
-            r.setElementAt(1, 2, v.getElementAt(2, 1));
-
-            r.setElementAt(0, 0, v.getElementAt(0, 2));
-            r.setElementAt(0, 1, v.getElementAt(1, 2));
-            r.setElementAt(0, 2, v.getElementAt(2, 2));
+            r.setSubmatrix(0, 0, 0, PINHOLE_CAMERA_MATRIX_ROWS - 1, row0);
+            r.setSubmatrix(1, 0, 1, PINHOLE_CAMERA_MATRIX_ROWS - 1, row1);
+            r.setSubmatrix(2, 0, 2, PINHOLE_CAMERA_MATRIX_ROWS - 1, row2);
 
             // set new rotation
             final var rotation = new MatrixRotation3D(r);
@@ -850,8 +864,8 @@ public class PinholeCamera extends Camera implements Serializable {
             internalMatrix.setSubmatrix(0, PINHOLE_CAMERA_MATRIX_COLS - 1,
                     PINHOLE_CAMERA_MATRIX_ROWS - 1, PINHOLE_CAMERA_MATRIX_COLS - 1, mp);
 
-            // because we do not check sign of new director vector, we reset
-            // camera sign so that it is checked afterward when needed
+            // camera parameters have been modified, so we reset camera sign so that
+            // it is checked afterward when needed
             cameraSignFixed = false;
         } catch (final WrongSizeException ignore) {
             // never happens
@@ -863,7 +877,10 @@ public class PinholeCamera extends Camera implements Serializable {
     /**
      * Sets camera intrinsic parameters.
      * Intrinsic parameters are related to camera lens and sensor and contain
-     * parameters such as focal length, skewness or principal point
+     * parameters such as focal length, skewness or principal point.
+     * If the camera matrix is a negative multiple of the product of the previous intrinsic parameters and
+     * the rotation, it is negated first so that the camera center is kept when the intrinsic parameters do
+     * not change.
      *
      * @param intrinsicParameters intrinsic parameters to be set
      * @throws CameraException if there are numerical instabilities
@@ -879,6 +896,9 @@ public class PinholeCamera extends Camera implements Serializable {
         // get K and R matrices
         final var k = intrinsicParameters.getInternalMatrix();
         final var r = cameraRotation.asInhomogeneousMatrix();
+
+        // negate matrix if needed so that it is consistent with the new left 3x3 sub-matrix
+        fixSignForRotation(r);
 
         // compute now left 3x3 sub-matrix of pinhole camera matrix
         try {
@@ -963,6 +983,9 @@ public class PinholeCamera extends Camera implements Serializable {
      * Sets camera intrinsic parameters and camera 3D rotation.
      * Intrinsic parameters indicate internal camera parameters related to
      * camera lens and camera sensor and rotation indicates camera orientation.
+     * If the camera matrix is a negative multiple of the product of the previous intrinsic parameters and
+     * rotation, it is negated first so that the camera center is kept when intrinsic parameters and
+     * rotation do not change.
      *
      * @param intrinsicParameters intrinsic camera parameters to be set.
      * @param rotation            3D camera rotation to be set.
@@ -975,6 +998,9 @@ public class PinholeCamera extends Camera implements Serializable {
             // K and R are obtained
             final var k = intrinsicParameters.getInternalMatrix();
             final var r = rotation.asInhomogeneousMatrix();
+
+            // negate matrix if needed so that it is consistent with the new left 3x3 sub-matrix
+            fixSignForRotation(r);
 
             // compute new left 3x3 sub-matrix of pinhole camera matrix (also known as Mp)
             k.multiply(r);
@@ -2142,6 +2168,13 @@ public class PinholeCamera extends Camera implements Serializable {
 
             mDiag2.multiply(q);
 
+            // K has a positive diagonal, so the determinant of the orthogonal factor has the sign of det(Mp).
+            // Since the camera is defined up to scale, the factor is negated when needed so that it is a proper
+            // rotation. Cameras with a singular left 3x3 block (zero determinant) are left untouched
+            if (Utils.det(mMp) < 0.0) {
+                mDiag2.multiplyByScalar(-1.0);
+            }
+
             // thresholds should not be a problem, and so we disable the change of
             // throwing any exception by setting infinity threshold (and ignoring
             // GeometryException)
@@ -2151,6 +2184,37 @@ public class PinholeCamera extends Camera implements Serializable {
             throw new CameraException(e);
         } catch (final GeometryException ignore) {
             // never happens
+        }
+    }
+
+    /**
+     * Negates the internal camera matrix when its left 3x3 block is a negative multiple of the product
+     * K·R that is about to be written, so that the fourth column (and hence the camera center) remains
+     * consistent with the new left block, which is always written as +K·R.
+     * Besides the determinant of the current left block, the determinant of the new rotation and the signs
+     * of the cached focal lengths take part in the decision, because the left block can have a negative
+     * determinant even though it equals +K·R: an improper rotation might have been set (validity of rotation
+     * matrices is checked up to the sign of their determinant) and focal lengths might be negative.
+     * Intrinsic parameters must still hold the previous value when this method is called.
+     * If the sign cannot be determined, the matrix is left unmodified.
+     *
+     * @param rotation 3x3 rotation matrix that is about to be set.
+     */
+    private void fixSignForRotation(final Matrix rotation) {
+        try {
+            final var mp = internalMatrix.getSubmatrix(0, 0,
+                    PINHOLE_CAMERA_MATRIX_ROWS - 1, PINHOLE_CAMERA_MATRIX_ROWS - 1);
+            var sign = Math.signum(Utils.det(mp)) * Math.signum(Utils.det(rotation));
+            if (intrinsicParameters != null) {
+                // determinant of K is the product of its focal lengths, which might be negative
+                sign *= Math.signum(intrinsicParameters.getHorizontalFocalLength())
+                        * Math.signum(intrinsicParameters.getVerticalFocalLength());
+            }
+            if (sign < 0.0) {
+                internalMatrix.multiplyByScalar(-1.0);
+            }
+        } catch (final AlgebraException ignore) {
+            // sign cannot be determined, hence matrix is left unmodified
         }
     }
 }
