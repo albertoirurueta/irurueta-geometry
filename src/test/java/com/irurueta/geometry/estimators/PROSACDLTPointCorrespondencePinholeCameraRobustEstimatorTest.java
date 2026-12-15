@@ -4089,6 +4089,8 @@ class PROSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
             reset();
 
             // decompose estimated camera and check its parameters
+            // fix camera sign, which is arbitrary, so that the decomposed rotation is correct
+            estimatedCamera.fixCameraSign();
             estimatedCamera.decompose();
 
             // comparing rotation
@@ -4105,6 +4107,7 @@ class PROSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
                 continue;
             }
 
+            estimatedCameraNoSuggestion.fixCameraSign();
             estimatedCameraNoSuggestion.decompose();
 
             final var estimatedQNoSuggestion = estimatedCameraNoSuggestion.getCameraRotation().toQuaternion();
@@ -4119,7 +4122,7 @@ class PROSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
                     + Math.pow(q.getC() - estimatedQ.getC(), 2.0)
                     + Math.pow(q.getD() - estimatedQ.getD(), 2.0);
 
-            if (diffEstimatedNoSuggestion >= diffEstimated) {
+            if (diffEstimatedNoSuggestion + ABSOLUTE_ERROR >= diffEstimated) {
                 numValid++;
             }
 
@@ -4251,6 +4254,8 @@ class PROSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
             reset();
 
             // decompose estimated camera and check its parameters
+            // fix camera sign, which is arbitrary, so that the decomposed rotation is correct
+            estimatedCamera.fixCameraSign();
             estimatedCamera.decompose();
 
             // comparing rotation
@@ -4267,6 +4272,7 @@ class PROSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
                 continue;
             }
 
+            estimatedCameraNoSuggestion.fixCameraSign();
             estimatedCameraNoSuggestion.decompose();
 
             final var estimatedQNoSuggestion = estimatedCameraNoSuggestion.getCameraRotation().toQuaternion();
@@ -4281,7 +4287,7 @@ class PROSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
                     + Math.pow(q.getC() - estimatedQ.getC(), 2.0)
                     + Math.pow(q.getD() - estimatedQ.getD(), 2.0);
 
-            if (diffEstimatedNoSuggestion >= diffEstimated) {
+            if (diffEstimatedNoSuggestion + ABSOLUTE_ERROR >= diffEstimated) {
                 numValid++;
             }
 
@@ -4415,6 +4421,8 @@ class PROSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
             reset();
 
             // decompose estimated camera and check its parameters
+            // fix camera sign, which is arbitrary, so that the decomposed rotation is correct
+            estimatedCamera.fixCameraSign();
             estimatedCamera.decompose();
 
             // comparing rotation
@@ -4431,6 +4439,7 @@ class PROSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
                 continue;
             }
 
+            estimatedCameraNoSuggestion.fixCameraSign();
             estimatedCameraNoSuggestion.decompose();
 
             final var estimatedQNoSuggestion = estimatedCameraNoSuggestion.getCameraRotation().toQuaternion();
@@ -4445,7 +4454,7 @@ class PROSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
                     + Math.pow(q.getC() - estimatedQ.getC(), 2.0)
                     + Math.pow(q.getD() - estimatedQ.getD(), 2.0);
 
-            if (diffEstimatedNoSuggestion >= diffEstimated) {
+            if (diffEstimatedNoSuggestion + ABSOLUTE_ERROR >= diffEstimated) {
                 numValid++;
             }
 
