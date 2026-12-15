@@ -652,6 +652,10 @@ public class PinholeCamera extends Camera implements Serializable {
      * and intrinsic parameters are available.
      * Intrinsic parameters contain information related to internal parameters
      * of a camera, usually related to the camera lens and sensor.
+     * Returned instance is the one kept by this camera and must not be modified in place: doing so does not
+     * update the camera matrix, and the previous values are needed by the setters of this class to determine
+     * the sign of the matrix. To change intrinsic parameters, modify a copy and provide it to
+     * {@link #setIntrinsicParameters(PinholeCameraIntrinsicParameters)}.
      *
      * @return camera intrinsic parameters.
      * @throws NotAvailableException if camera intrinsic parameters are not
