@@ -165,6 +165,18 @@ class AutomaticTriangulator3DTest {
     }
 
     @Test
+    void triangulate_whenDegenerateTriangle_throwsTriangulatorException() {
+        final var triangulator = new AutomaticTriangulator3D();
+        final var colinear = points(0, 0, 1, 0, 2, 0);
+        final var repeated = points(1, 1, 1, 1, 3, 2);
+        final var nonFinite = points(Double.NaN, 0, 1, 0, 0, 1);
+        final var indices = new ArrayList<int[]>();
+        assertThrows(TriangulatorException.class, () -> triangulator.triangulate(colinear, indices));
+        assertThrows(TriangulatorException.class, () -> triangulator.triangulate(repeated, indices));
+        assertThrows(TriangulatorException.class, () -> triangulator.triangulate(nonFinite, indices));
+    }
+
+    @Test
     void triangulate_whenAllMethodsFail_throwsTriangulatorException() {
         final var vertices = points(0, 0, 1, 0, 2, 0, 3, 0, 4, 0);
         final var triangulator = new AutomaticTriangulator3D();

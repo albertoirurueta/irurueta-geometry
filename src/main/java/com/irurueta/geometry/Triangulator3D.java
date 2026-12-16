@@ -131,8 +131,8 @@ public abstract class Triangulator3D {
      * triangulation), {@link TriangulatorMethod#CONVEX_HULL_TRIANGULATOR} (convex hull of the vertices),
      * {@link TriangulatorMethod#ALPHA_SHAPE_TRIANGULATOR} (alpha shape) and
      * {@link TriangulatorMethod#COCONE_TRIANGULATOR} (Cocone surface reconstruction) and
-     * {@link TriangulatorMethod#AUTOMATIC_TRIANGULATOR} (picks the most suitable method for each polygon). Any other (future) value
-     * falls back to the Van Gogh method.
+     * {@link TriangulatorMethod#AUTOMATIC_TRIANGULATOR} (picks the most suitable method for each polygon). Any
+     * other (future) value falls back to the Van Gogh method.
      *
      * @param method A triangulator method.
      * @return A triangulator for 3D polygons.

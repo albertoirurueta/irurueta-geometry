@@ -1079,6 +1079,18 @@ class Triangle2DTest {
     }
 
     /**
+     * Checks that non-finite coordinates are treated as a degenerate triangle.
+     */
+    @Test
+    void smallestAngle_whenNonFiniteCoordinates_returnsZero() {
+        final var vertex1 = new InhomogeneousPoint2D(Double.NaN, 0.0);
+        final var vertex2 = new InhomogeneousPoint2D(1.0, 0.0);
+        final var vertex3 = new InhomogeneousPoint2D(0.0, 1.0);
+
+        assertEquals(0.0, Triangle2D.smallestAngle(vertex1, vertex2, vertex3), 0.0);
+    }
+
+    /**
      * Checks that the aspect ratio of an equilateral triangle is one.
      */
     @Test

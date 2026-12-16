@@ -24,6 +24,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -226,6 +227,67 @@ class AutomaticTriangulator2DTest {
         final var quad = points(0, 0, 2, 2, 2, 0, 0, 2);
         final var split = AutomaticTriangulator2D.selectQuadSplit(quad, (i, j, k) -> 1.0);
         assertEquals(0, split.length);
+    }
+
+    @Test
+    void selectQuadSplit_whenAsymmetricBowTie_returnsEmpty() {
+        // edges 0-1 and 2-3 cross: every diagonal yields triangles with opposite orientations
+        final var quads = List.of(points(0, 0, 3, 3, 3, 0, 0, 1), points(0, 0, 5, 1, 4, -2, 1, 3),
+                points(0, 0, 1, 3, 4, 0, -1, 1));
+        for (final var quad : quads) {
+            for (var shift = 0; shift < quad.size(); shift++) {
+                final var rotated = new ArrayList<>(quad);
+                Collections.rotate(rotated, shift);
+                assertEquals(0, AutomaticTriangulator2D.selectQuadSplit(rotated, (i, j, k) -> 1.0).length);
+            }
+        }
+    }
+
+    @Test
+    void triangulate_whenDegenerateTriangle_throwsTriangulatorException() {
+        final var triangulator = new AutomaticTriangulator2D();
+        final var colinear = points(0, 0, 1, 0, 2, 0);
+        final var repeated = points(1, 1, 1, 1, 3, 2);
+        final var nonFinite = points(Double.NaN, 0, 1, 0, 0, 1);
+        final var indices = new ArrayList<int[]>();
+        assertThrows(TriangulatorException.class, () -> triangulator.triangulate(colinear, indices));
+        assertThrows(TriangulatorException.class, () -> triangulator.triangulate(repeated, indices));
+        assertThrows(TriangulatorException.class, () -> triangulator.triangulate(nonFinite, indices));
+    }
+
+    @Test
+    void triangulateWithVanGogh_whenClockwisePolygon_reversesAndMapsIndices() throws TriangulatorException {
+        // clockwise L-shaped polygon: plain ear clipping rejects it
+        final var vertices = points(0, 0, 0, 4, 1, 4, 1, 1, 4, 1, 4, 0);
+        assertThrows(TriangulatorException.class, () -> new VanGoghTriangulator2D().triangulate(vertices));
+
+        final var indices = new ArrayList<int[]>();
+        indices.add(new int[]{7, 7, 7});
+        final var triangles = new AutomaticTriangulator2D().triangulateWithVanGogh(vertices, indices);
+
+        assertEquals(vertices.size() - 2, triangles.size());
+        assertEquals(triangles.size(), indices.size());
+        assertEquals(polygonArea(vertices), totalArea(triangles), ABSOLUTE_ERROR);
+        for (var i = 0; i < triangles.size(); i++) {
+            final var tri = indices.get(i);
+            assertSame(vertices.get(tri[0]), triangles.get(i).getVertex1());
+            assertSame(vertices.get(tri[1]), triangles.get(i).getVertex2());
+            assertSame(vertices.get(tri[2]), triangles.get(i).getVertex3());
+        }
+        assertEquals(triangles.size(),
+                new AutomaticTriangulator2D().triangulateWithVanGogh(vertices, null).size());
+    }
+
+    @Test
+    void triangulateWithVanGogh_whenCounterClockwisePolygon_usesVanGoghDirectly() throws TriangulatorException {
+        final var vertices = points(0, 0, 4, 0, 4, 1, 1, 1, 1, 4, 0, 4);
+        final var indices = new ArrayList<int[]>();
+        final var expectedIndices = new ArrayList<int[]>();
+        final var triangles = new AutomaticTriangulator2D().triangulateWithVanGogh(vertices, indices);
+        final var expected = new VanGoghTriangulator2D().triangulate(vertices, expectedIndices);
+
+        assertEquals(expected.size(), triangles.size());
+        assertSameIndices(expectedIndices, indices);
     }
 
     private static List<Point2D> points(final double... coordinates) {

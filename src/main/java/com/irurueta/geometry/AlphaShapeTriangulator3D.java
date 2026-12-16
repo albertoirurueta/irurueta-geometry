@@ -147,6 +147,19 @@ public class AlphaShapeTriangulator3D extends Triangulator3D {
      * Computes the boundary triangles of the alpha shape of a set of vertices.
      *
      * @param vertices List of 3D points.
+     * @return List of outward oriented triangles using the original vertices.
+     * @throws TriangulatorException Raised if triangulation cannot be done or no tetrahedron remains for the
+     *                               alpha value.
+     */
+    @Override
+    public List<Triangle3D> triangulate(final List<Point3D> vertices) throws TriangulatorException {
+        return triangulate(vertices, null);
+    }
+
+    /**
+     * Computes the boundary triangles of the alpha shape of a set of vertices.
+     *
+     * @param vertices List of 3D points.
      * @param indices  List where indices of original vertices of each triangle will be stored (cleared first).
      *                 If null, indices won't be stored.
      * @return List of outward oriented triangles using the original vertices. If there are fewer than four

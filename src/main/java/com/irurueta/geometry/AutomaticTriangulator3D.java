@@ -22,7 +22,8 @@ import java.util.List;
  * Triangulator for 3D polygons that automatically picks the most suitable method for each polygon.
  * Vertices are always treated as an ordered polygon (so the boundary is preserved), applying these rules:
  * <ul>
- *     <li>3 vertices: the triangle itself is returned (indices {@code {0, 1, 2}}).</li>
+ *     <li>3 vertices: the triangle itself is returned (indices {@code {0, 1, 2}}), unless it is degenerate
+ *     (zero area or non-finite coordinates), in which case a {@link TriangulatorException} is raised.</li>
  *     <li>4 vertices: the quadrilateral is split along the valid diagonal that maximises the smallest interior
  *     angle of the two resulting triangles (for a concave quadrilateral the only valid diagonal is the one
  *     through the reflex vertex). Diagonals are validated on the planar projection of the quadrilateral.</li>
@@ -114,6 +115,11 @@ public class AutomaticTriangulator3D extends Triangulator3D {
         }
 
         if (n == MIN_VERTICES) {
+            final var area = Triangle3D.area(vertices.get(0), vertices.get(1), vertices.get(2));
+            if (!Double.isFinite(area) || area == 0.0) {
+                // colinear or repeated vertices, points at infinity or non-finite coordinates
+                throw new TriangulatorException("degenerate triangle");
+            }
             return build(vertices, new int[][]{{0, 1, 2}}, indices);
         }
 

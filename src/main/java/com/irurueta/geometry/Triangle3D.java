@@ -311,16 +311,18 @@ public class Triangle3D implements Serializable {
      * @param vertex1 1st vertex of a triangle.
      * @param vertex2 2nd vertex of a triangle.
      * @param vertex3 3rd vertex of a triangle.
-     * @return smallest interior angle expressed in radians, or 0.0 if any edge has zero length (degenerate
-     * triangle).
+     * @return smallest interior angle expressed in radians, or 0.0 if any edge has zero length or any vertex has
+     * non-finite coordinates (degenerate triangle).
      */
     public static double smallestAngle(final Point3D vertex1, final Point3D vertex2, final Point3D vertex3) {
         if (vertex1.distanceTo(vertex2) == 0.0 || vertex2.distanceTo(vertex3) == 0.0
                 || vertex3.distanceTo(vertex1) == 0.0) {
             return 0.0;
         }
-        return Math.min(cornerAngle(vertex1, vertex2, vertex3),
+        final var angle = Math.min(cornerAngle(vertex1, vertex2, vertex3),
                 Math.min(cornerAngle(vertex2, vertex3, vertex1), cornerAngle(vertex3, vertex1, vertex2)));
+        // non-finite coordinates are treated as a degenerate triangle
+        return Double.isNaN(angle) ? 0.0 : angle;
     }
 
     /**

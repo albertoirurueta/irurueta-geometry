@@ -32,7 +32,8 @@ import java.util.function.IntPredicate;
  * <p>
  * If there are fewer than four vertices, or all of them are coplanar, the hull encloses no volume, and the
  * triangulation falls back to {@link DelaunayTriangulator3D}. The {@link #triangulate(Polygon3D)} and
- * {@link #triangulate(Polygon3D, List)} overloads preserve the polygon boundary and delegate to {@link ConstrainedDelaunayTriangulator3D}.
+ * {@link #triangulate(Polygon3D, List)} overloads preserve the polygon boundary and delegate to
+ * {@link ConstrainedDelaunayTriangulator3D}.
  * <p>
  * Instances of this class are not thread-safe: they are meant to be configured and executed from a single thread
  * for performance reasons.
@@ -103,6 +104,19 @@ public class ConvexHullTriangulator3D extends Triangulator3D {
     public List<Triangle3D> triangulate(final Polygon3D polygon, final List<int[]> indices)
             throws TriangulatorException {
         return polygonTriangulator.triangulate(polygon.getVertices(), indices);
+    }
+
+    /**
+     * Computes the triangles of the convex hull of a set of vertices.
+     *
+     * @param vertices List of 3D points.
+     * @return List of outward oriented triangles using the original vertices.
+     * @throws TriangulatorException Raised if triangulation cannot be done (less than {@link #MIN_VERTICES}
+     *                               vertices, non-finite vertices or degenerate vertices).
+     */
+    @Override
+    public List<Triangle3D> triangulate(final List<Point3D> vertices) throws TriangulatorException {
+        return triangulate(vertices, null);
     }
 
     /**
