@@ -49,6 +49,11 @@ public class DelaunayTriangulator2D extends Triangulator2D {
     static final double RELATIVE_TOLERANCE = 1e-12;
 
     /**
+     * Factor bounding the area error of a triangle caused by the rounding of its coordinates.
+     */
+    private static final double ROUNDING_FACTOR = 4.0;
+
+    /**
      * Triangulator used for non-convex polygons, reused between calls.
      */
     private final ConstrainedDelaunayTriangulator2D constrainedTriangulator =
@@ -266,6 +271,26 @@ public class DelaunayTriangulator2D extends Triangulator2D {
     static double minArea(final double[]... coordinates) {
         final var size = size(coordinates);
         return RELATIVE_TOLERANCE * size * size;
+    }
+
+    /**
+     * Computes the area tolerance used by ear clipping: {@link #minArea(double[]...)}, or the area error caused by
+     * the rounding of the coordinates when it is larger, which happens when points are far from the origin compared
+     * to the size of their bounding box. Rounding moves each coordinate up to half a unit in the last place, so the
+     * area error is at most {@code 4 * u * M * L}, being {@code u} the machine epsilon, {@code M} the largest
+     * absolute coordinate and {@code L} the size of the bounding box.
+     *
+     * @param coordinates coordinates of the points, one array per axis (2 or 3 axes).
+     * @return area tolerance.
+     */
+    static double areaTolerance(final double[]... coordinates) {
+        var max = 0.0;
+        for (final var axis : coordinates) {
+            for (final var value : axis) {
+                max = Math.max(max, Math.abs(value));
+            }
+        }
+        return Math.max(minArea(coordinates), ROUNDING_FACTOR * Math.ulp(1.0) * max * size(coordinates));
     }
 
     /**

@@ -39,7 +39,9 @@ import java.util.List;
  * <p>
  * Tolerances are relative to the size of the polygon, so that a polygon and any scaled copy of it produce
  * the same triangulation whatever the units of its coordinates. Being {@code L} the longest side of the
- * axis-aligned bounding box of the original polygon, the area tolerance is {@code 1e-12 * L^2} (used to
+ * axis-aligned bounding box of the original polygon, the area tolerance is {@code 1e-12 * L^2}, or the area
+ * error caused by rounding ({@code 4 * ulp(1) * M * L}, being {@code M} the largest absolute coordinate) when the
+ * polygon is so far from the origin that it is larger (used to
  * decide whether a point lies inside a triangle, to determine the orientation of polygons and whether a
  * triangle is degenerate) and the distance tolerance is {@code 1e-12 * L} (used to decide whether a polygon
  * vertex coincides with a vertex of the triangle being tested).
@@ -185,7 +187,7 @@ public class VanGoghTriangulator3D extends Triangulator3D {
      *
      * <p>
      * Tolerances are relative to the size (longest side of the axis-aligned bounding box) of the provided
-     * polygon: {@code 1e-12 * L^2} for areas and {@code 1e-12 * L} for distances, so the result does not
+     * polygon: {@code 1e-12 * L^2} for areas (or the area error caused by rounding if larger) and {@code 1e-12 * L} for distances, so the result does not
      * depend on the units of the coordinates.
      *
      * @param triangle        A triangle.
@@ -439,7 +441,8 @@ public class VanGoghTriangulator3D extends Triangulator3D {
             z[i] = p.getInhomZ();
         }
         final var size = DelaunayTriangulator2D.size(x, y, z);
-        return new double[]{DelaunayTriangulator2D.minArea(x, y, z), DelaunayTriangulator2D.RELATIVE_TOLERANCE * size};
+        return new double[]{
+                DelaunayTriangulator2D.areaTolerance(x, y, z), DelaunayTriangulator2D.RELATIVE_TOLERANCE * size};
     }
 
     /**

@@ -567,6 +567,28 @@ class DelaunayTriangulator2DTest {
     }
 
     @Test
+    void areaTolerance_whenNearOrigin_returnsMinArea() {
+        final var x = new double[]{0.0, 2.0};
+        final var y = new double[]{0.0, 1.0};
+        assertEquals(DelaunayTriangulator2D.minArea(x, y), DelaunayTriangulator2D.areaTolerance(x, y), 0.0);
+    }
+
+    @Test
+    void areaTolerance_whenFarFromOrigin_returnsRoundingError() {
+        final var x = new double[]{1e6, 1e6 + 1.0};
+        final var y = new double[]{0.0, 1.0};
+        final var expected = 4.0 * Math.ulp(1.0) * (1e6 + 1.0);
+        assertTrue(expected > DelaunayTriangulator2D.minArea(x, y));
+        assertEquals(expected, DelaunayTriangulator2D.areaTolerance(x, y), 1e-20);
+    }
+
+    @Test
+    void areaTolerance_whenNaNCoordinate_returnsNaN() {
+        assertTrue(Double.isNaN(
+                DelaunayTriangulator2D.areaTolerance(new double[]{Double.NaN, 1.0}, new double[]{0.0, 1.0})));
+    }
+
+    @Test
     void minArea_whenNaNCoordinate_returnsNaN() {
         assertTrue(Double.isNaN(DelaunayTriangulator2D.minArea(new double[]{Double.NaN, 1.0}, new double[]{0.0, 1.0})));
     }

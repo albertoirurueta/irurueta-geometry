@@ -75,13 +75,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 
 - Ear clipping (`VanGoghTriangulator2D`/`3D`, and every method delegating to it) now uses tolerances relative to the size
-  of the polygon (`1e-12 * L^2` for areas and `1e-12 * L` for distances, `L` being the longest side of its bounding box),
+  of the polygon (`1e-12 * L^2` for areas and `1e-12 * L` for distances, `L` being the longest side of its bounding box;
+  the area tolerance is never below the rounding error of the coordinates, for polygons far from the origin),
   so tiny and huge polygons give the same triangulation as scaled copies; polygon vertices are matched to triangle
   vertices with the distance tolerance, the 2D orientation test uses the area tolerance, and `Polygon3D` clamps the cosine
   before `acos`, which used to give `NaN` and let reflex corners be clipped, producing triangles outside concave 3D
   polygons. The edge flip of `ConstrainedDelaunayTriangulator2D` (shared with `DelaunayTriangulator2D`) no longer flips
   co-circular ties (relative tolerance `1e-12 * d^4`). The pure Delaunay insertion is unchanged, so the Delaunay and
   automatic methods may still pick another equally valid split of co-circular vertices at a different scale (#111).
+- `Triangle3D.getAngleBetweenTriangles` no longer returns `NaN` for parallel or antiparallel triangles (#111).
+- `VanGoghTriangulator2D` clears the provided indices list also when it throws (#111).
 - **Behaviour change:** a polygon whose vertices are all colinear or coincident (for example 3 colinear vertices) now
   makes ear clipping throw `TriangulatorException` instead of returning an empty list, so `Polygon2D`/`Polygon3D` methods
   that triangulate lazily (`getTriangles()`, `triangulate()`) throw it too (#111).

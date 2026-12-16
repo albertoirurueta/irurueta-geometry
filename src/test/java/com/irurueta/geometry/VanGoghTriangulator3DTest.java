@@ -35,6 +35,48 @@ class VanGoghTriangulator3DTest {
     }
 
     @Test
+    void triangulate_whenThreeColinearVerticesFarFromOrigin_throwsTriangulatorException() {
+        final var random = new Random(12345L);
+        final var triangulator = new VanGoghTriangulator3D();
+        for (final var offset : new double[]{1e3, 1e5, 5e6}) {
+            for (var i = 0; i < 500; i++) {
+                final var x = random.nextDouble();
+                final var y = random.nextDouble();
+                final var vertices = List.<Point3D>of(
+                        new InhomogeneousPoint3D(offset, offset, offset),
+                        new InhomogeneousPoint3D(offset + x / 3.0, offset + y / 3.0, offset),
+                        new InhomogeneousPoint3D(offset + x, offset + y, offset));
+                assertThrows(TriangulatorException.class, () -> triangulator.triangulate(vertices));
+            }
+        }
+    }
+
+    @Test
+    void triangulate_whenSmallSquareFarFromOrigin_returnsTwoTriangles() throws TriangulatorException {
+        final var offset = 1e5;
+        final var side = 1e-3;
+        final var vertices = List.<Point3D>of(
+                new InhomogeneousPoint3D(offset, offset, offset),
+                new InhomogeneousPoint3D(offset + side, offset, offset),
+                new InhomogeneousPoint3D(offset + side, offset + side, offset),
+                new InhomogeneousPoint3D(offset, offset + side, offset));
+        assertEquals(2, new VanGoghTriangulator3D().triangulate(vertices).size());
+    }
+
+    @Test
+    void triangulate_whenDegeneratePolygonAndPrefilledIndices_clearsIndices() {
+        final var vertices = List.<Point3D>of(
+                new InhomogeneousPoint3D(0.0, 0.0, 0.0),
+                new InhomogeneousPoint3D(1.0, 0.0, 0.0),
+                new InhomogeneousPoint3D(2.0, 0.0, 0.0));
+        final var indices = new ArrayList<int[]>();
+        indices.add(new int[]{7, 7, 7});
+        final var triangulator = new VanGoghTriangulator3D();
+        assertThrows(TriangulatorException.class, () -> triangulator.triangulate(vertices, indices));
+        assertTrue(indices.isEmpty());
+    }
+
+    @Test
     void triangulate_whenFourColinearVertices_throwsTriangulatorException() {
         assertDegenerate(1.0, 0.0, 0.0, 1.0, 1.0, 2.0, 2.0, 3.0, 3.0);
         assertDegenerate(1e-6, 0.0, 0.0, 1.0, 1.0, 2.0, 2.0, 3.0, 3.0);

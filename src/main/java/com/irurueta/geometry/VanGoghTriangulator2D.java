@@ -39,7 +39,9 @@ import java.util.List;
  * <p>
  * Tolerances are relative to the size of the polygon, so that a polygon and any scaled copy of it produce
  * the same triangulation whatever the units of its coordinates. Being {@code L} the longest side of the
- * axis-aligned bounding box of the original polygon, the area tolerance is {@code 1e-12 * L^2} (used to
+ * axis-aligned bounding box of the original polygon, the area tolerance is {@code 1e-12 * L^2}, or the area
+ * error caused by rounding ({@code 4 * ulp(1) * M * L}, being {@code M} the largest absolute coordinate) when the
+ * polygon is so far from the origin that it is larger (used to
  * decide whether a point lies inside a triangle, whether a corner is reflex and whether a triangle is
  * degenerate) and the distance tolerance is {@code 1e-12 * L} (used to decide whether a polygon vertex
  * coincides with a vertex of the triangle being tested).
@@ -169,6 +171,10 @@ public class VanGoghTriangulator2D extends Triangulator2D {
     private static List<Triangle2D> internalTriangulate(
             final List<Point2D> verticesCopy, final List<int[]> indices, final List<Point2D> originalVertices)
             throws TriangulatorException {
+        if (indices != null) {
+            indices.clear();
+        }
+
         if (verticesCopy.size() < MIN_VERTICES) {
             throw new TriangulatorException();
         }
@@ -183,7 +189,7 @@ public class VanGoghTriangulator2D extends Triangulator2D {
             y[i] = p.getInhomY();
         }
         final var size = DelaunayTriangulator2D.size(x, y);
-        final var areaTolerance = DelaunayTriangulator2D.minArea(x, y);
+        final var areaTolerance = DelaunayTriangulator2D.areaTolerance(x, y);
         final var distanceTolerance = DelaunayTriangulator2D.RELATIVE_TOLERANCE * size;
 
         final var result = new LinkedList<Triangle2D>();
@@ -277,7 +283,6 @@ public class VanGoghTriangulator2D extends Triangulator2D {
     private static void computeIndices(
             final List<Point2D> vertices, final List<Triangle2D> triangles, final List<int[]> indices) {
         if (indices != null) {
-            indices.clear();
             int vertexCounter;
             int triangleVertexCounter;
             int[] triangleIndices;

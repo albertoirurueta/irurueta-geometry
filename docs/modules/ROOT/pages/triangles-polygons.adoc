@@ -401,11 +401,14 @@ stem:[\varepsilon=10^{-12}] (`DelaunayTriangulator2D.RELATIVE_TOLERANCE`):
 
 [stem]
 ++++
-\tau_A=\varepsilon L^2,\qquad \tau_d=\varepsilon L
+\tau_A=\max\left(\varepsilon L^2,\;4uML\right),\qquad \tau_d=\varepsilon L
 ++++
 
 stem:[\tau_A] is the area tolerance (inside test, orientation test and degenerate triangles) and stem:[\tau_d] the distance
-tolerance (vertex matching). In 3D the bounding box has three axes.
+tolerance (vertex matching). In 3D the bounding box has three axes. The term stem:[4uML], with stem:[u=2^{-52}] and
+stem:[M] the largest absolute coordinate, bounds the area error caused by rounding the coordinates. It only matters when
+the polygon is far from the origin compared to its size (roughly stem:[M>1000\,L], for example map coordinates), where
+colinear vertices cannot be represented as exactly colinear.
 
 *As implemented* (`VanGoghTriangulator2D.internalTriangulate`):
 
