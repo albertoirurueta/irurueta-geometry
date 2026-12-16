@@ -19,6 +19,17 @@ NOTE: This documentation was generated with the assistance of AI. Please report 
 * ✨ `Triangle2D` and `Triangle3D` can measure their quality: `getSmallestAngle()` and `getAspectRatio()`, plus static
   overloads. See xref:triangles-polygons.adoc#triangle-quality[Triangle quality]
   (https://github.com/albertoirurueta/irurueta-geometry/issues/109[#109]).
+* 🐛 Ear clipping (`VanGoghTriangulator2D`/`3D` and the methods that delegate to it) now uses tolerances relative to the
+  polygon size, so a polygon and any scaled copy of it give the same triangulation, and `Polygon3D` no longer gets `NaN`
+  angles that let reflex corners be clipped. The flip of `ConstrainedDelaunayTriangulator2D` (shared with
+  `DelaunayTriangulator2D`) leaves co-circular ties unflipped; the Delaunay and automatic methods may still choose another
+  equally valid split of co-circular vertices at a different scale. See the
+  xref:triangles-polygons.adoc[Triangles and polygons] page
+  (https://github.com/albertoirurueta/irurueta-geometry/issues/111[#111]).
+* ⚠️ Behaviour change: a polygon with all its vertices colinear or coincident (for example 3 colinear vertices) now throws
+  `TriangulatorException` instead of yielding an empty triangle list, also from the lazily triangulating `Polygon2D` and
+  `Polygon3D` methods such as `getTriangles()`
+  (https://github.com/albertoirurueta/irurueta-geometry/issues/111[#111]).
 * 🐛 `PinholeCamera.pointAt` now always orients the camera towards the point and sets a proper rotation. It used to leave
   the camera looking in the opposite direction in almost half of the cases.
 * 🐛 `PinholeCamera.decompose()` now returns a proper rotation (determinant +1) for either sign of the camera matrix

@@ -20,10 +20,160 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class VanGoghTriangulator3DTest {
+
+    @Test
+    void triangulate_whenThreeColinearVertices_throwsTriangulatorException() {
+        for (final var scale : new double[]{1e-6, 1.0, 1e6}) {
+            assertDegenerate(scale, 0.0, 0.0, 1.0, 1.0, 2.0, 2.0);
+            assertDegenerate(scale, 0.1, 0.1, 0.2, 0.2, 0.3, 0.3);
+        }
+    }
+
+    @Test
+    void triangulate_whenFourColinearVertices_throwsTriangulatorException() {
+        assertDegenerate(1.0, 0.0, 0.0, 1.0, 1.0, 2.0, 2.0, 3.0, 3.0);
+        assertDegenerate(1e-6, 0.0, 0.0, 1.0, 1.0, 2.0, 2.0, 3.0, 3.0);
+    }
+
+    @Test
+    void triangulate_whenFourCoincidentVertices_throwsTriangulatorException() {
+        assertDegenerate(1.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0);
+        assertDegenerate(1e-9, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0);
+    }
+
+    @Test
+    void triangulate_whenNonFiniteVertex_throwsTriangulatorException() {
+        final var vertices = new ArrayList<>(planarVertices(1.0, new double[][]{{0, 0}, {1, 0}, {1, 1}, {0, 1}}));
+        vertices.set(2, new InhomogeneousPoint3D(Double.NaN, 1.0, 1.0));
+
+        final var triangulator = new VanGoghTriangulator3D();
+        assertThrows(TriangulatorException.class, () -> triangulator.triangulate(vertices));
+    }
+
+    @Test
+    void triangulate_whenTinySquare_returnsTwoTriangles() throws TriangulatorException {
+        final var vertices = planarVertices(1.0, new double[][]{{0, 0}, {2e-6, 0}, {2e-6, 2e-6}, {0, 2e-6}});
+
+        final var triangles = new VanGoghTriangulator3D().triangulate(vertices);
+
+        assertEquals(2, triangles.size());
+        assertEquals(4e-12, totalArea(triangles), 4e-20);
+    }
+
+    @Test
+    void triangulate_whenConcavePolygonAtDifferentScales_returnsSameIndexTriangles() throws TriangulatorException {
+        final var reference = new ArrayList<int[]>();
+        new VanGoghTriangulator3D().triangulate(planarVertices(1.0, L_SHAPE), reference);
+        assertEquals(4, reference.size());
+
+        for (final var scale : new double[]{1e-11, 1e-6, 1e6, 1e11}) {
+            final var indices = new ArrayList<int[]>();
+            final var triangles = new VanGoghTriangulator3D().triangulate(planarVertices(scale, L_SHAPE), indices);
+
+            assertEquals(reference.size(), indices.size());
+            for (var i = 0; i < reference.size(); i++) {
+                assertArrayEquals(reference.get(i), indices.get(i));
+            }
+            assertEquals(4.0 * scale * scale, totalArea(triangles), 1e-9 * scale * scale);
+        }
+    }
+
+    @Test
+    void triangulate_whenThinValidTriangle_returnsTriangle() throws TriangulatorException {
+        final var vertices = planarVertices(1.0, new double[][]{{0, 0}, {1, 0}, {0.5, 1e-10}});
+
+        final var triangles = new VanGoghTriangulator3D().triangulate(vertices);
+
+        assertEquals(1, triangles.size());
+        // coordinates are translated, so precision is limited by the offset of the plane
+        assertEquals(5e-11, triangles.get(0).getArea(), 5e-16);
+    }
+
+    @Test
+    void triangulate_whenVertexInTheMiddleOfSide_coversPolygon() throws TriangulatorException {
+        for (final var scale : new double[]{1e-6, 1.0, 1e6}) {
+            final var vertices = planarVertices(
+                    scale, new double[][]{{0, 0}, {0.5, 0}, {1, 0}, {1, 1}, {0, 1}});
+
+            final var triangles = new VanGoghTriangulator3D().triangulate(vertices);
+
+            assertFalse(triangles.isEmpty());
+            assertEquals(scale * scale, totalArea(triangles), 1e-9 * scale * scale);
+        }
+    }
+
+    @Test
+    void triangulate_whenHomogeneousPoints_returnsSameTrianglesAsInhomogeneous() throws TriangulatorException {
+        final var inhomogeneous = planarVertices(1e-3, L_SHAPE);
+        final var homogeneous = new ArrayList<Point3D>();
+        for (final var p : inhomogeneous) {
+            final var w = 3.0;
+            homogeneous.add(new HomogeneousPoint3D(p.getInhomX() * w, p.getInhomY() * w, p.getInhomZ() * w, w));
+        }
+
+        final var indices1 = new ArrayList<int[]>();
+        final var indices2 = new ArrayList<int[]>();
+        new VanGoghTriangulator3D().triangulate(inhomogeneous, indices1);
+        final var triangles = new VanGoghTriangulator3D().triangulate(homogeneous, indices2);
+
+        assertEquals(indices1.size(), indices2.size());
+        for (var i = 0; i < indices1.size(); i++) {
+            assertArrayEquals(indices1.get(i), indices2.get(i));
+        }
+        assertEquals(4e-6, totalArea(triangles), 1e-12);
+    }
+
+    @Test
+    void triangulate_whenRandomConcavePolygonsOnRandomPlanes_areasAddUp() throws TriangulatorException {
+        final var random = new Random(12345L);
+        for (var n = 0; n < 300; n++) {
+            final var numVertices = 5 + random.nextInt(8);
+            final var scale = Math.pow(10.0, random.nextInt(13) - 6);
+
+            // star shaped polygon around the origin with random radii
+            final var angles = new double[numVertices];
+            for (var i = 0; i < numVertices; i++) {
+                angles[i] = 2.0 * Math.PI * (i + 0.1 + 0.8 * random.nextDouble()) / numVertices;
+            }
+            final var coords = new double[numVertices][];
+            var area2d = 0.0;
+            for (var i = 0; i < numVertices; i++) {
+                final var radius = 0.3 + 0.7 * random.nextDouble();
+                coords[i] = new double[]{radius * Math.cos(angles[i]), radius * Math.sin(angles[i])};
+            }
+            for (var i = 0; i < numVertices; i++) {
+                final var j = (i + 1) % numVertices;
+                area2d += coords[i][0] * coords[j][1] - coords[j][0] * coords[i][1];
+            }
+            area2d = Math.abs(area2d) / 2.0;
+
+            final var vertices = randomPlaneVertices(random, scale, coords);
+            final var triangles = new VanGoghTriangulator3D().triangulate(vertices);
+
+            assertEquals(numVertices - 2, triangles.size());
+            assertEquals(area2d * scale * scale, totalArea(triangles), 1e-9 * area2d * scale * scale);
+        }
+    }
+
+    @Test
+    void isEar_whenTinyPolygon_returnsExpectedResult() throws CoincidentPointsException {
+        final var vertices = planarVertices(1e-6, L_SHAPE);
+
+        // convex corner without other vertices inside
+        assertTrue(VanGoghTriangulator3D.isEar(
+                new Triangle3D(vertices.get(0), vertices.get(1), vertices.get(2)), vertices));
+        // reflex corner
+        assertFalse(VanGoghTriangulator3D.isEar(
+                new Triangle3D(vertices.get(2), vertices.get(3), vertices.get(4)), vertices));
+        // triangle containing another vertex of the polygon
+        assertFalse(VanGoghTriangulator3D.isEar(
+                new Triangle3D(vertices.get(5), vertices.get(0), vertices.get(1)), vertices));
+    }
 
     private static final double ABSOLUTE_ERROR = 1e-8;
     private static final double DEFAULT_ORIENTATION_THRESHOLD = Math.PI / 2.0;
@@ -39,6 +189,8 @@ class VanGoghTriangulator3DTest {
 
     private static final double MIN_ANGLE_DEGREES = -180.0;
     private static final double MAX_ANGLE_DEGREES = 180.0;
+
+    private static final double[][] L_SHAPE = {{0, 0}, {3, 0}, {3, 1}, {1, 1}, {1, 2}, {0, 2}};
 
     @Test
     void constants_whenChecked_haveExpectedValues() {
@@ -533,6 +685,7 @@ class VanGoghTriangulator3DTest {
                 onTiltedPlane(1, 2), onTiltedPlane(0, 2));
     }
 
+
     /**
      * Triangulates a polygon with indices and checks that indices are consistent with the triangles.
      *
@@ -564,5 +717,87 @@ class VanGoghTriangulator3DTest {
             area += triangles.get(i).getArea();
         }
         assertEquals(Math.abs(polygon.getArea()), area, 1e-6);
+    }
+
+    /**
+     * Builds the vertices of a polygon lying on an arbitrary plane.
+     *
+     * @param scale  scale applied to the polygon and to the offset of the plane.
+     * @param coords 2D coordinates of the polygon.
+     * @return vertices of the polygon.
+     */
+    private static List<Point3D> planarVertices(final double scale, final double[][] coords) {
+        // orthonormal axes of the plane
+        final var u = new double[]{2.0 / 3.0, 1.0 / 3.0, 2.0 / 3.0};
+        final var v = new double[]{-2.0 / 3.0, 2.0 / 3.0, 1.0 / 3.0};
+        return buildVertices(scale, coords, u, v);
+    }
+
+    /**
+     * Builds the vertices of a polygon lying on a random plane.
+     *
+     * @param random random generator.
+     * @param scale  scale applied to the polygon and to the offset of the plane.
+     * @param coords 2D coordinates of the polygon.
+     * @return vertices of the polygon.
+     */
+    private static List<Point3D> randomPlaneVertices(
+            final Random random, final double scale, final double[][] coords) {
+        final var u = normalize(new double[]{random.nextGaussian(), random.nextGaussian(), random.nextGaussian()});
+        final var w = new double[]{random.nextGaussian(), random.nextGaussian(), random.nextGaussian()};
+        final var dot = u[0] * w[0] + u[1] * w[1] + u[2] * w[2];
+        final var v = normalize(new double[]{w[0] - dot * u[0], w[1] - dot * u[1], w[2] - dot * u[2]});
+        return buildVertices(scale, coords, u, v);
+    }
+
+    private static List<Point3D> buildVertices(
+            final double scale, final double[][] coords, final double[] u, final double[] v) {
+        final var result = new ArrayList<Point3D>();
+        for (final var c : coords) {
+            result.add(new InhomogeneousPoint3D(
+                    scale * (1.0 + c[0] * u[0] + c[1] * v[0]),
+                    scale * (2.0 + c[0] * u[1] + c[1] * v[1]),
+                    scale * (3.0 + c[0] * u[2] + c[1] * v[2])));
+        }
+        return result;
+    }
+
+    private static double[] normalize(final double[] vector) {
+        final var norm = Math.sqrt(vector[0] * vector[0] + vector[1] * vector[1] + vector[2] * vector[2]);
+        return new double[]{vector[0] / norm, vector[1] / norm, vector[2] / norm};
+    }
+
+    /**
+     * Sums the area of triangles.
+     *
+     * @param triangles triangles.
+     * @return total area.
+     */
+    private static double totalArea(final List<Triangle3D> triangles) {
+        var area = 0.0;
+        for (final var t : triangles) {
+            area += t.getArea();
+        }
+        return area;
+    }
+
+    /**
+     * Checks that a degenerate polygon is rejected through the four triangulate overloads.
+     *
+     * @param scale  scale applied to the coordinates.
+     * @param coords x and y coordinates of the vertices, interleaved.
+     */
+    private static void assertDegenerate(final double scale, final double... coords) {
+        final var points = new double[coords.length / 2][];
+        for (var i = 0; i < points.length; i++) {
+            points[i] = new double[]{coords[2 * i], coords[2 * i + 1]};
+        }
+        final var vertices = planarVertices(scale, points);
+        final var triangulator = new VanGoghTriangulator3D();
+        final var indices = new ArrayList<int[]>();
+        assertThrows(TriangulatorException.class, () -> triangulator.triangulate(vertices));
+        assertThrows(TriangulatorException.class, () -> triangulator.triangulate(vertices, indices));
+        assertThrows(TriangulatorException.class, () -> triangulator.triangulate(new Polygon3D(vertices)));
+        assertThrows(TriangulatorException.class, () -> triangulator.triangulate(new Polygon3D(vertices), indices));
     }
 }

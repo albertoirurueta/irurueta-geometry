@@ -26,6 +26,135 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class VanGoghTriangulator2DTest {
 
+    @Test
+    void triangulate_whenThreeColinearVertices_throwsTriangulatorException() {
+        for (final var scale : new double[]{1e-6, 1.0, 1e6}) {
+            assertDegenerate(scale, 0.0, 0.0, 1.0, 1.0, 2.0, 2.0);
+            assertDegenerate(scale, 0.0, 0.0, 1.0, 0.0, 2.0, 0.0);
+        }
+    }
+
+    @Test
+    void triangulate_whenThreeColinearVerticesWithRounding_throwsTriangulatorException() {
+        for (final var scale : new double[]{1e-6, 1.0, 1e6}) {
+            assertDegenerate(scale, 0.1, 0.1, 0.2, 0.2, 0.3, 0.3);
+        }
+    }
+
+    @Test
+    void triangulate_whenFourColinearVertices_throwsTriangulatorException() {
+        assertDegenerate(1.0, 0.0, 0.0, 1.0, 1.0, 2.0, 2.0, 3.0, 3.0);
+        assertDegenerate(1e-6, 0.0, 0.0, 1.0, 1.0, 2.0, 2.0, 3.0, 3.0);
+    }
+
+    @Test
+    void triangulate_whenFourCoincidentVertices_throwsTriangulatorException() {
+        assertDegenerate(1.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0);
+        assertDegenerate(1e-9, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0);
+    }
+
+    @Test
+    void triangulate_whenNonFiniteVertex_throwsTriangulatorException() {
+        final var vertices = new ArrayList<Point2D>();
+        vertices.add(new InhomogeneousPoint2D(0.0, 0.0));
+        vertices.add(new InhomogeneousPoint2D(1.0, 0.0));
+        vertices.add(new InhomogeneousPoint2D(Double.NaN, 1.0));
+        vertices.add(new InhomogeneousPoint2D(0.0, 1.0));
+
+        final var triangulator = new VanGoghTriangulator2D();
+        assertThrows(TriangulatorException.class, () -> triangulator.triangulate(vertices));
+    }
+
+    @Test
+    void triangulate_whenTinySquare_returnsTwoTriangles() throws TriangulatorException {
+        final var vertices = List.<Point2D>of(
+                new InhomogeneousPoint2D(0.0, 0.0), new InhomogeneousPoint2D(2e-6, 0.0),
+                new InhomogeneousPoint2D(2e-6, 2e-6), new InhomogeneousPoint2D(0.0, 2e-6));
+
+        final var triangles = new VanGoghTriangulator2D().triangulate(vertices);
+
+        assertEquals(2, triangles.size());
+        assertEquals(4e-12, totalArea(triangles), 1e-24);
+    }
+
+    @Test
+    void triangulate_whenConcavePolygonAtDifferentScales_returnsSameIndexTriangles() throws TriangulatorException {
+        final var reference = new ArrayList<int[]>();
+        new VanGoghTriangulator2D().triangulate(concaveVertices(1.0), reference);
+        assertEquals(4, reference.size());
+
+        for (final var scale : new double[]{1e-11, 1e-6, 1e6, 1e11}) {
+            final var vertices = concaveVertices(scale);
+            final var indices = new ArrayList<int[]>();
+            final var triangles = new VanGoghTriangulator2D().triangulate(vertices, indices);
+
+            assertEquals(reference.size(), indices.size());
+            for (var i = 0; i < reference.size(); i++) {
+                assertArrayEquals(reference.get(i), indices.get(i));
+            }
+            // area of the concave polygon (L shape) is 4 in unit scale
+            assertEquals(4.0 * scale * scale, totalArea(triangles), 1e-9 * scale * scale);
+        }
+    }
+
+    @Test
+    void triangulate_whenThinValidTriangle_returnsTriangle() throws TriangulatorException {
+        final var vertices = List.<Point2D>of(
+                new InhomogeneousPoint2D(0.0, 0.0), new InhomogeneousPoint2D(1.0, 0.0),
+                new InhomogeneousPoint2D(0.5, 1e-10));
+
+        final var triangles = new VanGoghTriangulator2D().triangulate(vertices);
+
+        assertEquals(1, triangles.size());
+        assertEquals(5e-11, triangles.get(0).getArea(), 1e-20);
+    }
+
+    @Test
+    void triangulate_whenVertexInTheMiddleOfSide_coversPolygon() throws TriangulatorException {
+        for (final var scale : new double[]{1e-6, 1.0, 1e6}) {
+            final var vertices = List.<Point2D>of(
+                    new InhomogeneousPoint2D(0.0, 0.0), new InhomogeneousPoint2D(0.5 * scale, 0.0),
+                    new InhomogeneousPoint2D(scale, 0.0), new InhomogeneousPoint2D(scale, scale),
+                    new InhomogeneousPoint2D(0.0, scale));
+
+            final var triangles = new VanGoghTriangulator2D().triangulate(vertices);
+
+            assertFalse(triangles.isEmpty());
+            assertEquals(scale * scale, totalArea(triangles), 1e-9 * scale * scale);
+        }
+    }
+
+    @Test
+    void triangulate_whenHomogeneousPoints_returnsSameTrianglesAsInhomogeneous() throws TriangulatorException {
+        final var inhomogeneous = concaveVertices(1e-3);
+        final var homogeneous = new ArrayList<Point2D>();
+        for (final var p : inhomogeneous) {
+            final var w = 3.0;
+            homogeneous.add(new HomogeneousPoint2D(p.getInhomX() * w, p.getInhomY() * w, w));
+        }
+
+        final var indices1 = new ArrayList<int[]>();
+        final var indices2 = new ArrayList<int[]>();
+        new VanGoghTriangulator2D().triangulate(inhomogeneous, indices1);
+        final var triangles = new VanGoghTriangulator2D().triangulate(homogeneous, indices2);
+
+        assertEquals(indices1.size(), indices2.size());
+        for (var i = 0; i < indices1.size(); i++) {
+            assertArrayEquals(indices1.get(i), indices2.get(i));
+        }
+        assertEquals(4e-6, totalArea(triangles), 1e-12);
+    }
+
+    @Test
+    void triangulate_whenHomogeneousColinearPoints_throwsTriangulatorException() {
+        final var vertices = new ArrayList<Point2D>();
+        for (var i = 0; i < 3; i++) {
+            vertices.add(new HomogeneousPoint2D(2.0 * i * 1e-3, 2.0 * i * 1e-3, 2.0));
+        }
+        final var triangulator = new VanGoghTriangulator2D();
+        assertThrows(TriangulatorException.class, () -> triangulator.triangulate(vertices));
+    }
+
     private static final int MIN_SIDES = 3;
     private static final int MAX_SIDES = 12;
 
@@ -265,6 +394,7 @@ class VanGoghTriangulator2DTest {
         return result;
     }
 
+
     /**
      * Asserts that indices are consistent with triangles and polygon vertices.
      *
@@ -283,5 +413,53 @@ class VanGoghTriangulator2DTest {
                 assertSame(vertices.get(indices.get(i)[k]), triangleVertices.get(k));
             }
         }
+    }
+
+    /**
+     * Builds an L shaped polygon of area 4 (in unit scale) with a concave vertex.
+     *
+     * @param scale scale of the polygon.
+     * @return vertices of the polygon.
+     */
+    private static List<Point2D> concaveVertices(final double scale) {
+        final var coords = new double[][]{{0, 0}, {3, 0}, {3, 1}, {1, 1}, {1, 2}, {0, 2}};
+        final var result = new ArrayList<Point2D>();
+        for (final var c : coords) {
+            result.add(new InhomogeneousPoint2D(c[0] * scale, c[1] * scale));
+        }
+        return result;
+    }
+
+    /**
+     * Sums the area of triangles.
+     *
+     * @param triangles triangles.
+     * @return total area.
+     */
+    private static double totalArea(final List<Triangle2D> triangles) {
+        var area = 0.0;
+        for (final var t : triangles) {
+            area += t.getArea();
+        }
+        return area;
+    }
+
+    /**
+     * Checks that a degenerate polygon is rejected through the four triangulate overloads.
+     *
+     * @param scale  scale applied to the coordinates.
+     * @param coords x and y coordinates of the vertices, interleaved.
+     */
+    private static void assertDegenerate(final double scale, final double... coords) {
+        final var vertices = new ArrayList<Point2D>();
+        for (var i = 0; i < coords.length; i += 2) {
+            vertices.add(new InhomogeneousPoint2D(coords[i] * scale, coords[i + 1] * scale));
+        }
+        final var triangulator = new VanGoghTriangulator2D();
+        final var indices = new ArrayList<int[]>();
+        assertThrows(TriangulatorException.class, () -> triangulator.triangulate(vertices));
+        assertThrows(TriangulatorException.class, () -> triangulator.triangulate(vertices, indices));
+        assertThrows(TriangulatorException.class, () -> triangulator.triangulate(new Polygon2D(vertices)));
+        assertThrows(TriangulatorException.class, () -> triangulator.triangulate(new Polygon2D(vertices), indices));
     }
 }

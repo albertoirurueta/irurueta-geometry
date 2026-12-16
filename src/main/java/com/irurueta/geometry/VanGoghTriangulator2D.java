@@ -36,6 +36,18 @@ import java.util.List;
  * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-de-berg">bib-de-berg</a>
  * and
  * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-mei-ear-clipping">bib-mei-ear-clipping</a>).
+ * <p>
+ * Tolerances are relative to the size of the polygon, so that a polygon and any scaled copy of it produce
+ * the same triangulation whatever the units of its coordinates. Being {@code L} the longest side of the
+ * axis-aligned bounding box of the original polygon, the area tolerance is {@code 1e-12 * L^2} (used to
+ * decide whether a point lies inside a triangle, whether a corner is reflex and whether a triangle is
+ * degenerate) and the distance tolerance is {@code 1e-12 * L} (used to decide whether a polygon vertex
+ * coincides with a vertex of the triangle being tested).
+ * <p>
+ * A degenerate polygon (all its vertices colinear or coincident, so that no resulting triangle has an area
+ * greater than the area tolerance, or with non-finite coordinates) cannot be triangulated and a
+ * {@link TriangulatorException} is thrown. A colinear final triangle is still discarded when other valid
+ * triangles exist, e.g. a square with an additional vertex in the middle of one of its sides.
  */
 public class VanGoghTriangulator2D extends Triangulator2D {
 
@@ -161,6 +173,19 @@ public class VanGoghTriangulator2D extends Triangulator2D {
             throw new TriangulatorException();
         }
 
+        // tolerances are relative to the size of the original polygon
+        final var numVertices = originalVertices.size();
+        final var x = new double[numVertices];
+        final var y = new double[numVertices];
+        for (var i = 0; i < numVertices; i++) {
+            final var p = originalVertices.get(i);
+            x[i] = p.getInhomX();
+            y[i] = p.getInhomY();
+        }
+        final var size = DelaunayTriangulator2D.size(x, y);
+        final var areaTolerance = DelaunayTriangulator2D.minArea(x, y);
+        final var distanceTolerance = DelaunayTriangulator2D.RELATIVE_TOLERANCE * size;
+
         final var result = new LinkedList<Triangle2D>();
 
         boolean madeCut;
@@ -188,7 +213,7 @@ public class VanGoghTriangulator2D extends Triangulator2D {
                     triangle.setVertices(verticesCopy.get(i - 1), verticesCopy.get(i), verticesCopy.get(i + 1));
                 }
 
-                if (isEar(triangle, verticesCopy)) {
+                if (isEar(triangle, verticesCopy, areaTolerance, distanceTolerance)) {
                     // If it is an ear, we build a face out of the triangle being
                     // cut and remove it from polygon by cutting it
                     result.add(triangle);
@@ -215,12 +240,22 @@ public class VanGoghTriangulator2D extends Triangulator2D {
         triangle = new Triangle2D(verticesCopy.get(0), verticesCopy.get(1), verticesCopy.get(2));
 
 
-        final var arePointsColinear = triangle.areVerticesColinear();
-
         // only add final triangle if not co-linear (area greater than small
         // threshold)
-        if (!arePointsColinear) {
+        if (!triangle.areVerticesColinear(areaTolerance)) {
             result.add(triangle);
+        }
+
+        // if no triangle has a significant area, the polygon is degenerate (this also covers NaN areas)
+        var valid = false;
+        for (final var t : result) {
+            if (t.getArea() > areaTolerance) {
+                valid = true;
+                break;
+            }
+        }
+        if (!valid) {
+            throw new TriangulatorException("degenerate polygon");
         }
 
         // add indices of triangles verticesCopy
@@ -273,10 +308,14 @@ public class VanGoghTriangulator2D extends Triangulator2D {
      * within the triangle and if the triangle is not convex (is concave).
      *
      * @param triangle        A triangle.
-     * @param polygonVertices A list of points forming the remaining polygon
+     * @param polygonVertices   A list of points forming the remaining polygon
+     * @param areaTolerance     Area tolerance relative to the size of the original polygon.
+     * @param distanceTolerance Distance tolerance relative to the size of the original polygon.
      * @return true if triangle is ear, false otherwise.
      */
-    private static boolean isEar(final Triangle2D triangle, final List<Point2D> polygonVertices) {
+    private static boolean isEar(
+            final Triangle2D triangle, final List<Point2D> polygonVertices, final double areaTolerance,
+            final double distanceTolerance) {
 
         boolean isInside;
         boolean isNotConvex;
@@ -291,12 +330,12 @@ public class VanGoghTriangulator2D extends Triangulator2D {
             // Do not compare with polygon elements which are triangle points
             // if end is reached then polygon and triangle is equal and hence the
             // polygon is the ear
-            if (triangleVertices.contains(testPoint)) {
+            if (isTriangleVertex(triangleVertices, testPoint, distanceTolerance)) {
                 continue;
             }
 
-            isInside = triangle.isInside(testPoint);
-            isNotConvex = triangle.areVerticesClockwise();
+            isInside = triangle.isInside(testPoint, areaTolerance);
+            isNotConvex = triangle.areVerticesClockwise(-areaTolerance);
 
             // if a point is inside the triangle or orientation is reversed, then
             // it is not an ear
@@ -308,5 +347,28 @@ public class VanGoghTriangulator2D extends Triangulator2D {
         // no points in the polygon where found inside the triangle and
         // orientation is the same, so an ear is detected
         return true;
+    }
+
+    /**
+     * Determines whether a point is one of the vertices of a triangle: either the same instance or a point
+     * whose inhomogeneous coordinates differ at most the distance tolerance. Points are not compared with
+     * {@link Point2D#equals(Point2D, double)} because for homogeneous points that compares normalized
+     * homogeneous coordinates, which is not a distance.
+     *
+     * @param triangleVertices  Vertices of the triangle.
+     * @param point             Point to be checked.
+     * @param distanceTolerance Maximum difference of each coordinate.
+     * @return true if the point is a vertex of the triangle, false otherwise.
+     */
+    @SuppressWarnings("PMD.CompareObjectsWithEquals")
+    private static boolean isTriangleVertex(
+            final List<Point2D> triangleVertices, final Point2D point, final double distanceTolerance) {
+        for (final var vertex : triangleVertices) {
+            if (vertex == point || (Math.abs(vertex.getInhomX() - point.getInhomX()) <= distanceTolerance
+                    && Math.abs(vertex.getInhomY() - point.getInhomY()) <= distanceTolerance)) {
+                return true;
+            }
+        }
+        return false;
     }
 }

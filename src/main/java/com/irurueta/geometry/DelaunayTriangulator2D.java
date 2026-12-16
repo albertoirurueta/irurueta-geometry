@@ -260,23 +260,33 @@ public class DelaunayTriangulator2D extends Triangulator2D {
      * Computes the minimum area of a non-degenerate triangle relative to the size of the bounding box of the
      * points.
      *
-     * @param x X coordinates.
-     * @param y Y coordinates.
-     * @return minimum area.
+     * @param coordinates coordinates of the points, one array per axis (e.g. X and Y for 2D, or X, Y and Z for 3D).
+     * @return minimum area ({@link #RELATIVE_TOLERANCE} times the squared size of the bounding box).
      */
-    static double minArea(final double[] x, final double[] y) {
-        var minX = Double.MAX_VALUE;
-        var maxX = -Double.MAX_VALUE;
-        var minY = Double.MAX_VALUE;
-        var maxY = -Double.MAX_VALUE;
-        for (var i = 0; i < x.length; i++) {
-            minX = Math.min(minX, x[i]);
-            maxX = Math.max(maxX, x[i]);
-            minY = Math.min(minY, y[i]);
-            maxY = Math.max(maxY, y[i]);
+    static double minArea(final double[]... coordinates) {
+        final var size = size(coordinates);
+        return RELATIVE_TOLERANCE * size * size;
+    }
+
+    /**
+     * Computes the size of the axis-aligned bounding box of the points, which is the length of its longest side.
+     * If any coordinate is {@code NaN} the result is {@code NaN}.
+     *
+     * @param coordinates coordinates of the points, one array per axis.
+     * @return size of the bounding box.
+     */
+    static double size(final double[]... coordinates) {
+        var size = 0.0;
+        for (final var axis : coordinates) {
+            var min = Double.MAX_VALUE;
+            var max = -Double.MAX_VALUE;
+            for (final var value : axis) {
+                min = Math.min(min, value);
+                max = Math.max(max, value);
+            }
+            size = Math.max(size, max - min);
         }
-        final var scale = Math.max(maxX - minX, maxY - minY);
-        return RELATIVE_TOLERANCE * scale * scale;
+        return size;
     }
 
     /**

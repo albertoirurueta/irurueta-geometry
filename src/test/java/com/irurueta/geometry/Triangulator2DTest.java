@@ -21,7 +21,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -37,6 +40,8 @@ class Triangulator2DTest {
     private static final double MAX_ANGLE_DEGREES = 180.0;
 
     private static final double ABSOLUTE_ERROR = 1e-8;
+
+    private static final double[] SCALES = {1.0, 1e-6, 1e6};
 
     @Test
     void constants_whenChecked_haveExpectedValues() {
@@ -221,6 +226,118 @@ class Triangulator2DTest {
             }
             assertEquals(polygon.getArea(), area, ABSOLUTE_ERROR);
         }
+    }
+
+    /**
+     * Checks that every method gives the same index triangles for a polygon and any scaled copy of it, and that
+     * triangle areas add up to the polygon area.
+     *
+     * @param method triangulator method.
+     * @throws NotEnoughVerticesException if polygon cannot be built.
+     * @throws TriangulatorException      if triangulation fails.
+     */
+    @ParameterizedTest
+    @EnumSource(TriangulatorMethod.class)
+    void triangulate_whenPolygonIsScaled_returnsSameTrianglesAtEveryScale(final TriangulatorMethod method)
+            throws NotEnoughVerticesException, TriangulatorException {
+        final var triangulator = Triangulator2D.create(method);
+
+        for (final var shape : scaleInvariantShapes()) {
+            Set<List<Integer>> expected = null;
+            for (final var scale : SCALES) {
+                final var polygon = new Polygon2D(scaledVertices(shape, scale));
+                final var indices = new ArrayList<int[]>();
+                final var triangles = triangulator.triangulate(polygon, indices);
+
+                assertFalse(triangles.isEmpty());
+                assertEquals(triangles.size(), indices.size());
+
+                var area = 0.0;
+                for (final var triangle : triangles) {
+                    area += triangle.getArea();
+                }
+                assertEquals(polygon.getArea(), area, 1e-9 * scale * scale);
+
+                final var current = toIndexSet(indices);
+                if (expected == null) {
+                    expected = current;
+                } else {
+                    assertEquals(expected, current);
+                }
+            }
+        }
+    }
+
+    /**
+     * Checks that every method rejects a polygon having 3 colinear vertices, both as list and as polygon.
+     *
+     * @param method triangulator method.
+     * @throws NotEnoughVerticesException if polygon cannot be built.
+     */
+    @ParameterizedTest
+    @EnumSource(TriangulatorMethod.class)
+    void triangulate_whenThreeColinearVertices_throwsTriangulatorException(final TriangulatorMethod method)
+            throws NotEnoughVerticesException {
+        final var triangulator = Triangulator2D.create(method);
+
+        for (final var scale : SCALES) {
+            final var vertices = concaveVertices(0, 0, scale, 0, 2.0 * scale, 0);
+            assertThrows(TriangulatorException.class, () -> triangulator.triangulate(vertices));
+
+            final var polygon = new Polygon2D(vertices);
+            assertThrows(TriangulatorException.class, () -> triangulator.triangulate(polygon));
+        }
+    }
+
+    /**
+     * Counter-clockwise shapes used to check scale invariance.
+     *
+     * @return shapes as flat x, y coordinates.
+     */
+    private static List<double[]> scaleInvariantShapes() {
+        final var result = new ArrayList<double[]>();
+        // square
+        result.add(new double[]{0, 0, 4, 0, 4, 4, 0, 4});
+        // irregular convex hexagon
+        result.add(new double[]{0, 0, 4, 0.3, 5.2, 2.1, 3.9, 4.4, 1.2, 4.1, -0.7, 2.2});
+        // L shape
+        result.add(new double[]{0, 0, 4, 0, 4, 2, 2, 2, 2, 4, 0, 4});
+        // U shape
+        result.add(new double[]{0, 0, 5, 0, 5, 4, 4, 4, 4, 1, 1, 1, 1, 4, 0, 4});
+        // irregular concave shape
+        result.add(new double[]{0, 0, 4, 0.3, 3.1, 1.2, 4.2, 3.7, 1.9, 2.1, 0.4, 3.3});
+        return result;
+    }
+
+    /**
+     * Scales flat coordinates and builds the vertices.
+     *
+     * @param coordinates x, y pairs.
+     * @param scale       scale factor.
+     * @return list of vertices.
+     */
+    private static List<Point2D> scaledVertices(final double[] coordinates, final double scale) {
+        final var scaled = new double[coordinates.length];
+        for (var i = 0; i < coordinates.length; i++) {
+            scaled[i] = coordinates[i] * scale;
+        }
+        return concaveVertices(scaled);
+    }
+
+    /**
+     * Converts index triples into a set of triangles ignoring triangle and vertex order.
+     *
+     * @param indices index triples.
+     * @return set of sorted index triples.
+     */
+    private static Set<List<Integer>> toIndexSet(final List<int[]> indices) {
+        final var result = new HashSet<List<Integer>>();
+        for (final var triple : indices) {
+            final var sorted = triple.clone();
+            Arrays.sort(sorted);
+            result.add(List.of(sorted[0], sorted[1], sorted[2]));
+        }
+        return result;
     }
 
     /**

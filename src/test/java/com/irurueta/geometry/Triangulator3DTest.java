@@ -21,7 +21,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -37,6 +40,8 @@ class Triangulator3DTest {
     private static final double MAX_ANGLE_DEGREES = 180.0;
 
     private static final double ABSOLUTE_ERROR = 1e-8;
+
+    private static final double[] SCALES = {1.0, 1e-6, 1e6};
 
     @Test
     void constants_whenChecked_haveExpectedValues() {
@@ -237,6 +242,121 @@ class Triangulator3DTest {
             }
             assertEquals(Math.abs(polygon.getArea()), area, ABSOLUTE_ERROR);
         }
+    }
+
+    /**
+     * Checks that every method gives the same index triangles for a polygon lying on an arbitrary plane and any
+     * scaled copy of it, and that triangle areas add up to the polygon area.
+     *
+     * @param method triangulator method.
+     * @throws Exception if triangulation fails.
+     */
+    @ParameterizedTest
+    @EnumSource(TriangulatorMethod.class)
+    void triangulate_whenPolygonIsScaled_returnsSameTrianglesAtEveryScale(final TriangulatorMethod method)
+            throws Exception {
+        final var triangulator = Triangulator3D.create(method);
+
+        for (final var shape : scaleInvariantShapes()) {
+            Set<List<Integer>> expected = null;
+            for (final var scale : SCALES) {
+                final var polygon = new Polygon3D(scaledToArbitraryPlane(shape, scale));
+                final var indices = new ArrayList<int[]>();
+                final var triangles = triangulator.triangulate(polygon, indices);
+
+                assertFalse(triangles.isEmpty());
+                assertEquals(triangles.size(), indices.size());
+
+                var area = 0.0;
+                for (final var triangle : triangles) {
+                    area += triangle.getArea();
+                }
+                assertEquals(Math.abs(polygon.getArea()), area, 1e-9 * scale * scale);
+
+                final var current = toIndexSet(indices);
+                if (expected == null) {
+                    expected = current;
+                } else {
+                    assertEquals(expected, current);
+                }
+            }
+        }
+    }
+
+    /**
+     * Checks that every method rejects a polygon having 3 colinear vertices, both as list and as polygon.
+     *
+     * @param method triangulator method.
+     * @throws Exception if polygon cannot be built.
+     */
+    @ParameterizedTest
+    @EnumSource(TriangulatorMethod.class)
+    void triangulate_whenThreeColinearVertices_throwsTriangulatorException(final TriangulatorMethod method)
+            throws Exception {
+        final var triangulator = Triangulator3D.create(method);
+
+        for (final var scale : SCALES) {
+            final var vertices = new ArrayList<Point3D>();
+            vertices.add(new InhomogeneousPoint3D(0.0, 0.0, 0.0));
+            vertices.add(new InhomogeneousPoint3D(scale, 2.0 * scale, 3.0 * scale));
+            vertices.add(new InhomogeneousPoint3D(2.0 * scale, 4.0 * scale, 6.0 * scale));
+            assertThrows(TriangulatorException.class, () -> triangulator.triangulate(vertices));
+
+            final var polygon = new Polygon3D(vertices);
+            assertThrows(TriangulatorException.class, () -> triangulator.triangulate(polygon));
+        }
+    }
+
+    /**
+     * Counter-clockwise shapes used to check scale invariance.
+     *
+     * @return shapes as 2D coordinates.
+     */
+    private static List<double[][]> scaleInvariantShapes() {
+        final var result = new ArrayList<double[][]>();
+        // square
+        result.add(new double[][]{{0, 0}, {4, 0}, {4, 4}, {0, 4}});
+        // irregular convex hexagon
+        result.add(new double[][]{{0, 0}, {4, 0.3}, {5.2, 2.1}, {3.9, 4.4}, {1.2, 4.1}, {-0.7, 2.2}});
+        // L shape
+        result.add(lShape2D());
+        // U shape
+        result.add(new double[][]{{0, 0}, {5, 0}, {5, 4}, {4, 4}, {4, 1}, {1, 1}, {1, 4}, {0, 4}});
+        // irregular concave shape
+        result.add(new double[][]{{0, 0}, {4, 0.3}, {3.1, 1.2}, {4.2, 3.7}, {1.9, 2.1}, {0.4, 3.3}});
+        return result;
+    }
+
+    /**
+     * Maps 2D coordinates onto the arbitrary plane and scales the whole result, offset included.
+     *
+     * @param coordinates 2D coordinates.
+     * @param scale       scale factor.
+     * @return scaled 3D vertices.
+     */
+    private static List<Point3D> scaledToArbitraryPlane(final double[][] coordinates, final double scale) {
+        final var result = new ArrayList<Point3D>();
+        for (final var p : toArbitraryPlane(coordinates)) {
+            result.add(new InhomogeneousPoint3D(p.getInhomX() * scale, p.getInhomY() * scale,
+                    p.getInhomZ() * scale));
+        }
+        return result;
+    }
+
+    /**
+     * Converts index triples into a set of triangles ignoring triangle and vertex order.
+     *
+     * @param indices index triples.
+     * @return set of sorted index triples.
+     */
+    private static Set<List<Integer>> toIndexSet(final List<int[]> indices) {
+        final var result = new HashSet<List<Integer>>();
+        for (final var triple : indices) {
+            final var sorted = triple.clone();
+            Arrays.sort(sorted);
+            result.add(List.of(sorted[0], sorted[1], sorted[2]));
+        }
+        return result;
     }
 
     private static List<Point3D> buildPolygonVertices(

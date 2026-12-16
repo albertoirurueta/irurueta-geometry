@@ -116,6 +116,70 @@ class ConstrainedDelaunayTriangulator2DTest {
     }
 
     @Test
+    void triangulate_whenRegularPolygon_returnsSameTrianglesAsEarClipping() throws TriangulatorException {
+        for (final var sides : new int[]{4, 6, 8, 12}) {
+            for (final var scale : new double[]{1e-6, 1.0, 1e6}) {
+                final var polygon = new ArrayList<Point2D>();
+                for (var i = 0; i < sides; i++) {
+                    final var angle = 2.0 * Math.PI * i / sides;
+                    polygon.add(pt(scale * Math.cos(angle), scale * Math.sin(angle)));
+                }
+
+                final var earIndices = new ArrayList<int[]>();
+                new VanGoghTriangulator2D().triangulate(polygon, earIndices);
+                final var indices = new ArrayList<int[]>();
+                new ConstrainedDelaunayTriangulator2D().triangulate(polygon, indices);
+
+                // co-circular vertices are ties, so no edge is flipped
+                assertEquals(earIndices.size(), indices.size());
+                for (var t = 0; t < earIndices.size(); t++) {
+                    assertArrayEquals(earIndices.get(t), indices.get(t));
+                }
+            }
+        }
+    }
+
+    @Test
+    void flip_whenCoCircularQuadrilateral_doesNotFlip() {
+        for (final var scale : new double[]{1e-6, 1.0, 1e6}) {
+            final var x = new double[]{0.0, scale, scale, 0.0};
+            final var y = new double[]{0.0, 0.0, scale, scale};
+            final var tris = new ArrayList<int[]>();
+            tris.add(new int[]{0, 1, 2});
+            tris.add(new int[]{0, 2, 3});
+
+            ConstrainedDelaunayTriangulator2D.flip(tris, new HashSet<>(), x, y, 0.0);
+
+            assertArrayEquals(new int[]{0, 1, 2}, tris.get(0));
+            assertArrayEquals(new int[]{0, 2, 3}, tris.get(1));
+        }
+    }
+
+    @Test
+    void flip_whenNonDelaunayEdgeMuchSmallerThanPolygon_flipsEdge() {
+        // vertices 0 to 3 form a kite whose diagonal 0-2 violates the Delaunay condition, whereas vertex 4 is
+        // very far away (as if the polygon was much larger than the kite)
+        final var scale = 1e-6;
+        final var x = new double[]{0.0, 10.0 * scale, 20.0 * scale, 10.0 * scale, 1e6};
+        final var y = new double[]{0.0, -scale, 0.0, scale, 1e6};
+        final var tris = new ArrayList<int[]>();
+        tris.add(new int[]{0, 1, 2});
+        tris.add(new int[]{0, 2, 3});
+
+        ConstrainedDelaunayTriangulator2D.flip(tris, new HashSet<>(), x, y, 0.0);
+
+        // new diagonal is 1-3, which is shared by both triangles
+        for (final var tri : tris) {
+            final var vertices = new HashSet<Integer>();
+            for (final var v : tri) {
+                vertices.add(v);
+            }
+            assertTrue(vertices.contains(1));
+            assertTrue(vertices.contains(3));
+        }
+    }
+
+    @Test
     void triangulate_whenIndicesOverload_clearsList() throws TriangulatorException {
         final var indices = new ArrayList<int[]>();
         indices.add(new int[]{9, 9, 9});

@@ -489,6 +489,88 @@ class DelaunayTriangulator2DTest {
         assertEquals(triangles.size(), withoutIndices.size());
     }
 
+    @Test
+    void size_whenTwoAxes_returnsLongestSide() {
+        assertEquals(4.0, DelaunayTriangulator2D.size(new double[]{0.0, 1.0, 3.0}, new double[]{2.0, 6.0, 4.0}),
+                0.0);
+        assertEquals(5.0, DelaunayTriangulator2D.size(new double[]{0.0, 5.0}, new double[]{1.0, 2.0}), 0.0);
+    }
+
+    @Test
+    void size_whenThreeAxes_returnsLongestSide() {
+        assertEquals(9.0, DelaunayTriangulator2D.size(
+                new double[]{0.0, 1.0}, new double[]{0.0, 2.0}, new double[]{-4.0, 5.0}), 0.0);
+    }
+
+    @Test
+    void size_whenTranslated_isUnchanged() {
+        final var x = new double[]{0.0, 2.0, 1.0};
+        final var y = new double[]{0.0, 1.0, 3.0};
+        final var tx = new double[]{1e3, 1e3 + 2.0, 1e3 + 1.0};
+        final var ty = new double[]{-1e3, -1e3 + 1.0, -1e3 + 3.0};
+
+        assertEquals(DelaunayTriangulator2D.size(x, y), DelaunayTriangulator2D.size(tx, ty), 1e-9);
+    }
+
+    @Test
+    void size_whenScaled_scalesLinearly() {
+        for (final var scale : new double[]{1e-6, 1e6}) {
+            final var x = new double[]{0.0, 2.0 * scale};
+            final var y = new double[]{0.0, scale};
+            assertEquals(2.0 * scale, DelaunayTriangulator2D.size(x, y), 1e-12 * scale);
+        }
+    }
+
+    @Test
+    void size_whenCoincidentPoints_returnsZero() {
+        assertEquals(0.0, DelaunayTriangulator2D.size(new double[]{1.0, 1.0}, new double[]{2.0, 2.0}), 0.0);
+        assertEquals(0.0, DelaunayTriangulator2D.size(
+                new double[]{1.0, 1.0}, new double[]{2.0, 2.0}, new double[]{3.0, 3.0}), 0.0);
+    }
+
+    @Test
+    void size_whenNaNCoordinate_returnsNaN() {
+        assertTrue(Double.isNaN(DelaunayTriangulator2D.size(new double[]{0.0, Double.NaN}, new double[]{0.0, 1.0})));
+        assertTrue(Double.isNaN(DelaunayTriangulator2D.size(
+                new double[]{0.0, 1.0}, new double[]{0.0, 1.0}, new double[]{Double.NaN, 1.0})));
+    }
+
+    @Test
+    void minArea_whenTwoAndThreeAxes_isRelativeToSquaredSize() {
+        final var x = new double[]{0.0, 2.0};
+        final var y = new double[]{0.0, 1.0};
+        final var z = new double[]{0.0, 4.0};
+
+        assertEquals(DelaunayTriangulator2D.RELATIVE_TOLERANCE * 4.0, DelaunayTriangulator2D.minArea(x, y), 1e-24);
+        assertEquals(DelaunayTriangulator2D.RELATIVE_TOLERANCE * 16.0, DelaunayTriangulator2D.minArea(x, y, z),
+                1e-24);
+    }
+
+    @Test
+    void minArea_whenTranslatedOrScaled_followsSize() {
+        final var x = new double[]{1e3, 1e3 + 1.0};
+        final var y = new double[]{1e3, 1e3 + 1.0};
+        assertEquals(DelaunayTriangulator2D.RELATIVE_TOLERANCE, DelaunayTriangulator2D.minArea(x, y), 1e-20);
+
+        for (final var scale : new double[]{1e-6, 1e6}) {
+            final var sx = new double[]{0.0, scale};
+            final var sy = new double[]{0.0, scale};
+            assertEquals(DelaunayTriangulator2D.RELATIVE_TOLERANCE * scale * scale,
+                    DelaunayTriangulator2D.minArea(sx, sy),
+                    DelaunayTriangulator2D.RELATIVE_TOLERANCE * scale * scale * 1e-9);
+        }
+    }
+
+    @Test
+    void minArea_whenCoincidentPoints_returnsZero() {
+        assertEquals(0.0, DelaunayTriangulator2D.minArea(new double[]{1.0, 1.0}, new double[]{2.0, 2.0}), 0.0);
+    }
+
+    @Test
+    void minArea_whenNaNCoordinate_returnsNaN() {
+        assertTrue(Double.isNaN(DelaunayTriangulator2D.minArea(new double[]{Double.NaN, 1.0}, new double[]{0.0, 1.0})));
+    }
+
     /**
      * Checks that concave U shape polygon is triangulated providing indices that match the triangles, that the
      * boundary is preserved (triangle areas add up to polygon area), that a pre-filled list is cleared and that a

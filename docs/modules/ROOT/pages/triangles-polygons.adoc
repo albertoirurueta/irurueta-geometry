@@ -394,16 +394,37 @@ one being the polygon with 3 vertices left.
 
 image::ear-clipping-step.svg[The ear test for the concave pentagon v0 v1 v2 v3 v4: candidate v1 rejected because v3 lies inside the triangle, candidate v3 rejected because it is reflex, candidate v2 accepted and clipped]
 
+*Tolerances.* Every threshold of the ear test is relative to the size of the polygon, so a polygon and any scaled copy
+of it give the same triangulation whatever the units of the coordinates. Being stem:[L] the longest side of the
+axis-aligned bounding box of the _original_ polygon (computed once, before any ear is cut) and
+stem:[\varepsilon=10^{-12}] (`DelaunayTriangulator2D.RELATIVE_TOLERANCE`):
+
+[stem]
+++++
+\tau_A=\varepsilon L^2,\qquad \tau_d=\varepsilon L
+++++
+
+stem:[\tau_A] is the area tolerance (inside test, orientation test and degenerate triangles) and stem:[\tau_d] the distance
+tolerance (vertex matching). In 3D the bounding box has three axes.
+
 *As implemented* (`VanGoghTriangulator2D.internalTriangulate`):
 
 . Work on a copy of the vertex list. While more than 3 vertices remain, scan the list from index 0; for index
   stem:[i] form the candidate triangle with its two cyclic neighbors.
-. A candidate is an **ear** if, for every polygon vertex that is not (by value, `equals`) one of the triangle vertices,
-  (a) it is not inside the triangle (inclusive area-sum test of <<triangle-inside>>) and (b) the triangle is not clockwise
-  (`areVerticesClockwise()` is false, i.e. stem:[A_s\ge0]).
+. A candidate is an **ear** if, for every polygon vertex that is not one of the triangle vertices, (a) it is not inside the
+  triangle and (b) the triangle is not clockwise. A polygon vertex _is_ a triangle vertex when it is the same instance or
+  when each of its inhomogeneous coordinates differs from those of a triangle vertex by at most stem:[\tau_d] (not by
+  `equals`, whose absolute tolerance would break for tiny polygons). Test (a) is the inclusive area-sum test of
+  <<triangle-inside>> with tolerance stem:[\tau_A]. Test (b) rejects the candidate when its signed area is below
+  stem:[-\tau_A] (`areVerticesClockwise(-areaTolerance)`), so a colinear corner (area within stem:[\pm\tau_A]) is not
+  reflex and rounding cannot flip its classification.
 . The first ear found is emitted, its middle vertex is removed from the working list and the scan restarts from index 0.
   If a full scan finds no ear, `TriangulatorException` is thrown.
-. With 3 vertices left, they form the final triangle, which is added unless it is colinear (`areVerticesColinear()`).
+. With 3 vertices left, they form the final triangle, which is added unless it is colinear within stem:[\tau_A]
+  (`areVerticesColinear(areaTolerance)`).
+. If no emitted triangle has an area above stem:[\tau_A] (all vertices colinear or coincident, for example 3 colinear
+  vertices, or non-finite coordinates), the polygon is degenerate and `TriangulatorException` is thrown instead of
+  returning an empty list. A colinear final triangle is still dropped when other valid triangles exist.
 . If vertex indices were requested, each output vertex is matched to its index by *identity* (`==`) in the original list.
 
 Consequences worth knowing:
@@ -422,15 +443,26 @@ Consequences worth knowing:
 * *Holes are not supported* (the vertex list is a single boundary).
 * *Colinear intermediate vertices* are not removed beforehand; the test only discards a colinear *final* triangle.
 
-*3D (`VanGoghTriangulator3D`).* The 3D version does *not* project: the same loop is run on 3D points. Condition (a)
-uses `Triangle3D.isInside`, which is false for any point off the plane of the candidate (see <<triangle-inside>>), and
+*3D (`VanGoghTriangulator3D`).* The 3D version does *not* project: the same loop is run on 3D points, with the same
+stem:[\tau_A] and stem:[\tau_d] computed from the 3D bounding box of the original polygon. Vertex matching compares the three
+inhomogeneous coordinates with stem:[\tau_d]. Condition (a)
+uses `Triangle3D.isInside` with tolerance stem:[\tau_A], which is false for any point off the plane of the candidate (see
+<<triangle-inside>>), and
 condition (b) becomes "the angle between the normal of the candidate triangle and the orientation of the remaining
 polygon is not greater than stem:[\pi/2]" (`isPolygonOrientationReversed`, with `DEFAULT_ORIENTATION_THRESHOLD`
 stem:[=\pi/2]); equivalently, the dot product of the two unit normals is non-negative. The polygon orientation is the
-normalised vector area stem:[\mathbf{S}] of <<polygon-3d>>, recomputed for the remaining polygon. A candidate with a
+normalised vector area stem:[\mathbf{S}] of <<polygon-3d>>, recomputed for the remaining polygon; a normal whose norm is
+below stem:[\tau_A] counts as degenerate (`Polygon3D.getAngleBetweenPolygons(v1, v2, threshold)`), and the cosine is clamped to
+stem:[[-1,1]] before `acos`, because rounding used to give `NaN` for antiparallel normals and a reflex corner was then accepted as
+an ear. A candidate with a
 degenerate normal (`CoincidentPointsException`) is simply not an ear. For a planar polygon this is the 2D algorithm in the
 polygon's plane; for a non-planar one the "inside" test never triggers (off-plane vertices are never inside), so only the
-orientation test filters candidates and the result is an approximation.
+orientation test filters candidates and the result is an approximation. Degenerate polygons throw
+`TriangulatorException` as in 2D.
+
+NOTE: `Polygon2D`/`Polygon3D` methods that triangulate lazily (for example `getTriangles()` and the ones that depend on it)
+therefore throw `TriangulatorException` for a polygon with 3 colinear vertices, where they used to return an empty
+list.
 
 [#delaunay]
 == Triangulation: Delaunay methods
@@ -608,10 +640,17 @@ the *interior diagonals only*; the polygon edges are *locked* and never flipped.
 stem:[(\mathbf{p}_i,\mathbf{p}_j,\mathbf{p}_a)] and stem:[(\mathbf{p}_j,\mathbf{p}_i,\mathbf{p}_b)] is replaced by
 stem:[\mathbf{p}_a\mathbf{p}_b] when
 
-. stem:[\text{inCircle}(\mathbf{p}_i,\mathbf{p}_j,\mathbf{p}_a;\mathbf{p}_b)>0] (the edge is illegal), and
+. stem:[\text{inCircle}(\mathbf{p}_i,\mathbf{p}_j,\mathbf{p}_a;\mathbf{p}_b)>\varepsilon d^4] (the edge is illegal beyond
+  rounding), being stem:[\varepsilon=10^{-12}] and stem:[d] the largest distance from stem:[\mathbf{p}_b] to the other
+  three points of the quadrilateral. The tolerance is local to the four points of each flip, not relative to the polygon
+  (which would stop flipping real violations in dense inputs), and it makes co-circular ties (regular polygons, for
+  example) stay unflipped instead of being decided by rounding; and
 . both new triangles stem:[(\mathbf{p}_i,\mathbf{p}_b,\mathbf{p}_a)] and stem:[(\mathbf{p}_b,\mathbf{p}_j,\mathbf{p}_a)] have area above the
   tolerance, which is the condition that the quadrilateral stem:[\mathbf{p}_i\mathbf{p}_b\mathbf{p}_j\mathbf{p}_a] is strictly convex (an illegal edge always bounds a convex quadrilateral,
   de Berg et al., Lemma 9.4 and remark, p. 195, but a rounding-level degenerate case is guarded).
+
+NOTE: `ConstrainedDelaunayTriangulator2D.flip` is shared with `DelaunayTriangulator2D`, so this tie tolerance applies to the
+flips of the pure Delaunay method too. The in-circle predicate of the Delaunay insertion itself is unchanged.
 
 Sweeps over the triangles are repeated until no flip occurs, capped at 10 stem:[\times] the number of triangles
 (`SWEEPS_PER_TRIANGLE`); the flips strictly improve the angle vector, so the cap is only a safeguard.
@@ -767,6 +806,12 @@ makes sense for a boundary:
 |Any `TriangulatorException` of the previous rules
 |Retried with `VanGoghTriangulator2D`/`3D`; the exception is rethrown if that fails too.
 |===
+
+*Limit on co-circular ties.* When 4 or more vertices lie on one circle several triangulations are equally valid. Ear
+clipping is scale independent, and the constrained flips leave ties unflipped, so regular polygons give the same result at
+every scale; in rare cases, when a polygon combines ties with colinear or nearly colinear vertices, rounding can still select
+another valid split. The pure Delaunay insertion engine is not changed: `DELAUNAY_TRIANGULATOR`, `AUTOMATIC_TRIANGULATOR` and the 2D methods that fall back to them may pick a
+different, equally valid split of such a polygon at another scale.
 
 In 3D the quad diagonals are validated on the `PlanarProjection` of the quad. `DEFAULT_TRIANGULATOR_METHOD` remains
 `VAN_GOGH_TRIANGULATOR`. Instances are not thread-safe.
