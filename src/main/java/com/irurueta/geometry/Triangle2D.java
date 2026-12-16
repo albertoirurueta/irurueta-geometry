@@ -327,6 +327,99 @@ public class Triangle2D implements Serializable {
     }
 
     /**
+     * Computes the smallest interior angle of the triangle formed by provided vertices.
+     * Each corner angle is computed as {@code atan2(|cross|, dot)} of its two edges, which is numerically robust
+     * for very thin triangles. The result is in the range [0, &pi;/3], where &pi;/3 is attained by an equilateral
+     * triangle.
+     *
+     * @param vertex1 1st vertex of a triangle.
+     * @param vertex2 2nd vertex of a triangle.
+     * @param vertex3 3rd vertex of a triangle.
+     * @return smallest interior angle expressed in radians, or 0.0 if any edge has zero length (degenerate
+     * triangle).
+     */
+    public static double smallestAngle(final Point2D vertex1, final Point2D vertex2, final Point2D vertex3) {
+        if (vertex1.distanceTo(vertex2) == 0.0 || vertex2.distanceTo(vertex3) == 0.0
+                || vertex3.distanceTo(vertex1) == 0.0) {
+            return 0.0;
+        }
+        return Math.min(cornerAngle(vertex1, vertex2, vertex3),
+                Math.min(cornerAngle(vertex2, vertex3, vertex1), cornerAngle(vertex3, vertex1, vertex2)));
+    }
+
+    /**
+     * Computes the smallest interior angle of provided triangle.
+     *
+     * @param triangle a triangle.
+     * @return smallest interior angle expressed in radians (in the range [0, &pi;/3]), or 0.0 if the triangle is
+     * degenerate.
+     * @see #smallestAngle(Point2D, Point2D, Point2D)
+     */
+    public static double smallestAngle(final Triangle2D triangle) {
+        return smallestAngle(triangle.getVertex1(), triangle.getVertex2(), triangle.getVertex3());
+    }
+
+    /**
+     * Gets the smallest interior angle of this triangle.
+     *
+     * @return smallest interior angle expressed in radians (in the range [0, &pi;/3]), or 0.0 if this triangle is
+     * degenerate.
+     * @see #smallestAngle(Point2D, Point2D, Point2D)
+     */
+    public double getSmallestAngle() {
+        return smallestAngle(this);
+    }
+
+    /**
+     * Computes the aspect ratio of the triangle formed by provided vertices.
+     * The aspect ratio is defined as the circumradius R divided by twice the inradius r, that is R / (2r), which
+     * can be computed from the side lengths a, b, c as {@code a*b*c / (8*(s-a)*(s-b)*(s-c))}, where s is the
+     * semi-perimeter. Its range is [1, +&infin;]: 1 for an equilateral triangle, growing as the triangle quality
+     * degrades, and {@link Double#POSITIVE_INFINITY} for a degenerate triangle.
+     *
+     * @param vertex1 1st vertex of a triangle.
+     * @param vertex2 2nd vertex of a triangle.
+     * @param vertex3 3rd vertex of a triangle.
+     * @return aspect ratio, or {@link Double#POSITIVE_INFINITY} if the triangle is degenerate (the denominator is
+     * not positive).
+     */
+    public static double aspectRatio(final Point2D vertex1, final Point2D vertex2, final Point2D vertex3) {
+        final var a = vertex2.distanceTo(vertex3);
+        final var b = vertex3.distanceTo(vertex1);
+        final var c = vertex1.distanceTo(vertex2);
+        final var s = (a + b + c) / 2.0;
+        final var denominator = 8.0 * (s - a) * (s - b) * (s - c);
+        if (denominator > 0.0) {
+            return a * b * c / denominator;
+        }
+        // degenerate triangle (or NaN coordinates)
+        return Double.POSITIVE_INFINITY;
+    }
+
+    /**
+     * Computes the aspect ratio (circumradius / (2 * inradius)) of provided triangle.
+     *
+     * @param triangle a triangle.
+     * @return aspect ratio in the range [1, +&infin;], or {@link Double#POSITIVE_INFINITY} if the triangle is
+     * degenerate.
+     * @see #aspectRatio(Point2D, Point2D, Point2D)
+     */
+    public static double aspectRatio(final Triangle2D triangle) {
+        return aspectRatio(triangle.getVertex1(), triangle.getVertex2(), triangle.getVertex3());
+    }
+
+    /**
+     * Gets the aspect ratio (circumradius / (2 * inradius)) of this triangle.
+     *
+     * @return aspect ratio in the range [1, +&infin;], or {@link Double#POSITIVE_INFINITY} if this triangle is
+     * degenerate.
+     * @see #aspectRatio(Point2D, Point2D, Point2D)
+     */
+    public double getAspectRatio() {
+        return aspectRatio(this);
+    }
+
+    /**
      * Indicates whether provided point lies inside this triangle or not.
      *
      * @param point Point to be checked.
@@ -1322,5 +1415,21 @@ public class Triangle2D implements Serializable {
             throw new ColinearPointsException();
         }
         return area;
+    }
+
+    /**
+     * Computes the interior angle at a corner of a triangle as {@code atan2(|cross|, dot)} of its two edges.
+     *
+     * @param a corner whose angle is computed.
+     * @param b other end of the 1st edge starting at the corner.
+     * @param c other end of the 2nd edge starting at the corner.
+     * @return angle at the corner expressed in radians.
+     */
+    private static double cornerAngle(final Point2D a, final Point2D b, final Point2D c) {
+        final var ax = b.getInhomX() - a.getInhomX();
+        final var ay = b.getInhomY() - a.getInhomY();
+        final var bx = c.getInhomX() - a.getInhomX();
+        final var by = c.getInhomY() - a.getInhomY();
+        return Math.atan2(Math.abs(ax * by - ay * bx), ax * bx + ay * by);
     }
 }

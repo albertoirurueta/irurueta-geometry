@@ -24,7 +24,7 @@ package com.irurueta.geometry;
  */
 public enum TriangulatorMethod {
     /**
-     * Trangulator using Vang Gogh (aka ear cutting) algorithm.
+     * Triangulator using Van Gogh (aka ear cutting) algorithm.
      */
     VAN_GOGH_TRIANGULATOR,
 
@@ -70,5 +70,19 @@ public enum TriangulatorMethod {
      * sets fall back to the Delaunay triangulator and polygons fall back to the
      * {@link #CONSTRAINED_DELAUNAY_TRIANGULATOR} method.
      */
-    COCONE_TRIANGULATOR
+    COCONE_TRIANGULATOR,
+
+    /**
+     * Triangulator that automatically picks the most suitable method for each polygon, which is always treated as
+     * an ordered polygon whose boundary is preserved:
+     * <ul>
+     *     <li>3 vertices: the triangle itself.</li>
+     *     <li>4 vertices: split along the valid diagonal that maximises the smallest interior angle of the two
+     *     triangles (the one through the reflex vertex for concave quadrilaterals).</li>
+     *     <li>Convex polygons with more vertices: {@link #DELAUNAY_TRIANGULATOR}.</li>
+     *     <li>Other polygons: {@link #CONSTRAINED_DELAUNAY_TRIANGULATOR}.</li>
+     *     <li>If any of them fails: {@link #VAN_GOGH_TRIANGULATOR} as a fallback.</li>
+     * </ul>
+     */
+    AUTOMATIC_TRIANGULATOR
 }

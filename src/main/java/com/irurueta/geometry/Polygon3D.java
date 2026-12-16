@@ -390,6 +390,60 @@ public class Polygon3D implements Serializable {
     }
 
     /**
+     * Checks whether a polygon defined by ordered 3D vertices is strictly convex.
+     * Vertices are projected onto the plane orthogonal to the Newell normal of the polygon (the same projection
+     * used by the Delaunay triangulator), and the projected polygon is checked with
+     * {@link Polygon2D#isConvex(List, double)}, so "convex" means the same as in that triangulator.
+     * Non-planar polygons are judged on that projection: strongly non-planar polygons might be reported as convex
+     * even though their triangulation is not flat.
+     * A degenerate polygon (e.g. all vertices colinear), less than {@link #MIN_VERTICES} vertices, or points at
+     * infinity or with non-finite coordinates produce false.
+     * See the "Polygon2D / Polygon3D" section of the triangles and polygons documentation page.
+     *
+     * @param vertices  ordered polygon vertices.
+     * @param threshold relative tolerance on the sine of the turning angle of each projected corner.
+     * @return true if the polygon is convex, false otherwise.
+     * @throws IllegalArgumentException if provided threshold is negative.
+     */
+    public static boolean isConvex(final List<Point3D> vertices, final double threshold) {
+        if (threshold < MIN_THRESHOLD) {
+            throw new IllegalArgumentException();
+        }
+        if (vertices == null || vertices.size() < MIN_VERTICES || vertices.contains(null)) {
+            return false;
+        }
+
+        try {
+            final var projected = new PlanarProjection(vertices).project(vertices);
+            return Polygon2D.isConvex(projected, threshold);
+        } catch (final TriangulatorException e) {
+            return false;
+        }
+    }
+
+    /**
+     * Determines whether this polygon is strictly convex.
+     * See {@link #isConvex(List, double)} for the exact rule.
+     *
+     * @param threshold relative tolerance on the sine of the turning angle of each projected corner.
+     * @return true if this polygon is convex, false otherwise.
+     * @throws IllegalArgumentException if provided threshold is negative.
+     */
+    public boolean isConvex(final double threshold) {
+        return isConvex(vertices, threshold);
+    }
+
+    /**
+     * Determines whether this polygon is strictly convex using {@link #DEFAULT_THRESHOLD}.
+     * See {@link #isConvex(List, double)} for the exact rule.
+     *
+     * @return true if this polygon is convex, false otherwise.
+     */
+    public boolean isConvex() {
+        return isConvex(DEFAULT_THRESHOLD);
+    }
+
+    /**
      * Returns the shortest distance from provided point to a border of this
      * polygon. Note that borders are segments defined by consecutive vertices
      *

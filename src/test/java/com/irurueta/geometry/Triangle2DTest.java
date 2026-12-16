@@ -1022,6 +1022,136 @@ class Triangle2DTest {
         assertEquals(expectedRadius, incircle.getRadius(), 1e-18);
     }
 
+    /**
+     * Checks that the smallest angle of an equilateral triangle is pi / 3.
+     */
+    @Test
+    void smallestAngle_whenEquilateral_returnsPiOverThree() {
+        final var triangle = new Triangle2D(new InhomogeneousPoint2D(0.0, 0.0),
+                new InhomogeneousPoint2D(1.0, 0.0),
+                new InhomogeneousPoint2D(0.5, Math.sqrt(3.0) / 2.0));
+
+        assertEquals(Math.PI / 3.0, triangle.getSmallestAngle(), ABSOLUTE_ERROR);
+        assertEquals(Math.PI / 3.0, Triangle2D.smallestAngle(triangle), ABSOLUTE_ERROR);
+        assertEquals(Math.PI / 3.0, Triangle2D.smallestAngle(triangle.getVertex1(), triangle.getVertex2(),
+                triangle.getVertex3()), ABSOLUTE_ERROR);
+    }
+
+    /**
+     * Checks that the smallest angle of a right isosceles triangle is pi / 4.
+     */
+    @Test
+    void smallestAngle_whenRightIsosceles_returnsPiOverFour() {
+        final var triangle = new Triangle2D(new InhomogeneousPoint2D(0.0, 0.0),
+                new InhomogeneousPoint2D(1.0, 0.0),
+                new InhomogeneousPoint2D(0.0, 1.0));
+
+        assertEquals(Math.PI / 4.0, triangle.getSmallestAngle(), ABSOLUTE_ERROR);
+    }
+
+    /**
+     * Checks that a thin sliver triangle has a very small smallest angle.
+     */
+    @Test
+    void smallestAngle_whenSliver_returnsSmallAngle() {
+        final var triangle = new Triangle2D(new InhomogeneousPoint2D(0.0, 0.0),
+                new InhomogeneousPoint2D(1.0, 0.0),
+                new InhomogeneousPoint2D(0.5, 1e-4));
+
+        assertEquals(Math.atan2(1e-4, 0.5), triangle.getSmallestAngle(), ABSOLUTE_ERROR);
+        assertTrue(triangle.getSmallestAngle() < 1e-3);
+    }
+
+    /**
+     * Checks that colinear or repeated vertices yield a zero smallest angle.
+     */
+    @Test
+    void smallestAngle_whenDegenerate_returnsZero() {
+        final var colinear = new Triangle2D(new InhomogeneousPoint2D(0.0, 0.0),
+                new InhomogeneousPoint2D(1.0, 0.0),
+                new InhomogeneousPoint2D(2.0, 0.0));
+        final var repeated = new Triangle2D(new InhomogeneousPoint2D(1.0, 1.0),
+                new InhomogeneousPoint2D(1.0, 1.0),
+                new InhomogeneousPoint2D(3.0, 2.0));
+
+        assertEquals(0.0, colinear.getSmallestAngle(), ABSOLUTE_ERROR);
+        assertEquals(0.0, repeated.getSmallestAngle(), 0.0);
+    }
+
+    /**
+     * Checks that the aspect ratio of an equilateral triangle is one.
+     */
+    @Test
+    void aspectRatio_whenEquilateral_returnsOne() {
+        final var triangle = new Triangle2D(new InhomogeneousPoint2D(0.0, 0.0),
+                new InhomogeneousPoint2D(1.0, 0.0),
+                new InhomogeneousPoint2D(0.5, Math.sqrt(3.0) / 2.0));
+
+        assertEquals(1.0, triangle.getAspectRatio(), ABSOLUTE_ERROR);
+        assertEquals(1.0, Triangle2D.aspectRatio(triangle), ABSOLUTE_ERROR);
+        assertEquals(1.0, Triangle2D.aspectRatio(triangle.getVertex1(), triangle.getVertex2(),
+                triangle.getVertex3()), ABSOLUTE_ERROR);
+    }
+
+    /**
+     * Checks the aspect ratio of a right isosceles triangle, which is 1 / (2 (sqrt(2) - 1)).
+     */
+    @Test
+    void aspectRatio_whenRightIsosceles_returnsExpectedValue() {
+        final var triangle = new Triangle2D(new InhomogeneousPoint2D(0.0, 0.0),
+                new InhomogeneousPoint2D(1.0, 0.0),
+                new InhomogeneousPoint2D(0.0, 1.0));
+
+        assertEquals(1.0 / (2.0 * (Math.sqrt(2.0) - 1.0)), triangle.getAspectRatio(), ABSOLUTE_ERROR);
+        assertEquals(1.2071, triangle.getAspectRatio(), 1e-4);
+    }
+
+    /**
+     * Checks that a thin sliver triangle has a large aspect ratio.
+     */
+    @Test
+    void aspectRatio_whenSliver_returnsLargeValue() {
+        final var triangle = new Triangle2D(new InhomogeneousPoint2D(0.0, 0.0),
+                new InhomogeneousPoint2D(1.0, 0.0),
+                new InhomogeneousPoint2D(0.5, 1e-4));
+
+        assertTrue(triangle.getAspectRatio() > 1e3);
+    }
+
+    /**
+     * Checks that colinear or repeated vertices yield an infinite aspect ratio.
+     */
+    @Test
+    void aspectRatio_whenDegenerate_returnsPositiveInfinity() {
+        final var colinear = new Triangle2D(new InhomogeneousPoint2D(0.0, 0.0),
+                new InhomogeneousPoint2D(1.0, 0.0),
+                new InhomogeneousPoint2D(2.0, 0.0));
+        final var repeated = new Triangle2D(new InhomogeneousPoint2D(1.0, 1.0),
+                new InhomogeneousPoint2D(1.0, 1.0),
+                new InhomogeneousPoint2D(3.0, 2.0));
+
+        assertEquals(Double.POSITIVE_INFINITY, colinear.getAspectRatio());
+        assertEquals(Double.POSITIVE_INFINITY, repeated.getAspectRatio());
+    }
+
+    /**
+     * Checks that the aspect ratio matches circumradius / (2 * inradius) for random triangles.
+     */
+    @Test
+    void getAspectRatio_whenRandomTriangle_isConsistentWithCircles() throws ColinearPointsException {
+        final var randomizer = new UniformRandomizer();
+        for (var i = 0; i < TIMES; i++) {
+            final var triangle = randomTriangle(randomizer);
+
+            final var expected = triangle.getCircumscribedCircle().getRadius()
+                    / (2.0 * triangle.getInscribedCircle().getRadius());
+
+            assertEquals(expected, triangle.getAspectRatio(), 1e-6 * expected);
+            assertTrue(triangle.getAspectRatio() >= 1.0 - ABSOLUTE_ERROR);
+            assertTrue(triangle.getSmallestAngle() <= Math.PI / 3.0 + ABSOLUTE_ERROR);
+        }
+    }
+
     private static Triangle2D randomTriangle(final UniformRandomizer randomizer) {
         while (true) {
             final var triangle = new Triangle2D(

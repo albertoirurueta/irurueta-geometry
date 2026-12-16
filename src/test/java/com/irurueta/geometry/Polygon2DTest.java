@@ -124,7 +124,8 @@ class Polygon2DTest {
         final var inside = reference.getTriangles().get(0).getCenter();
 
         for (final var method : new TriangulatorMethod[]{TriangulatorMethod.DELAUNAY_TRIANGULATOR,
-                TriangulatorMethod.CONSTRAINED_DELAUNAY_TRIANGULATOR}) {
+                TriangulatorMethod.CONSTRAINED_DELAUNAY_TRIANGULATOR,
+                TriangulatorMethod.AUTOMATIC_TRIANGULATOR}) {
             final var polygon = new Polygon2D(vertices);
             polygon.setTriangulatorMethod(method);
             assertEquals(method, polygon.getTriangulatorMethod());
@@ -576,6 +577,90 @@ class Polygon2DTest {
         assertEquals(polygon1.getVertices(), polygon2.getVertices());
         assertNotSame(polygon1.getVertices(), polygon2.getVertices());
         assertEquals(polygon1.getTriangles().size(), polygon2.getTriangles().size());
+    }
+
+    @Test
+    void isConvex_whenConvexPolygons_returnsTrueForBothOrientations() throws NotEnoughVerticesException {
+        final var triangle = points(0, 0, 4, 0, 0, 3);
+        final var square = points(0, 0, 2, 0, 2, 2, 0, 2);
+        assertTrue(Polygon2D.isConvex(triangle, Polygon2D.DEFAULT_THRESHOLD));
+        assertTrue(Polygon2D.isConvex(square, Polygon2D.DEFAULT_THRESHOLD));
+        assertTrue(new Polygon2D(square).isConvex());
+        assertTrue(new Polygon2D(square).isConvex(1e-12));
+
+        for (var sides = 3; sides <= MAX_SIDES; sides++) {
+            final var ccw = buildPolygonVertices(sides, 2.0);
+            assertTrue(Polygon2D.isConvex(ccw, Polygon2D.DEFAULT_THRESHOLD));
+
+            final var cw = new ArrayList<>(ccw);
+            Collections.reverse(cw);
+            assertTrue(Polygon2D.isConvex(cw, Polygon2D.DEFAULT_THRESHOLD));
+            assertTrue(new Polygon2D(cw).isConvex());
+        }
+    }
+
+    @Test
+    void isConvex_whenConcavePolygons_returnsFalse() throws NotEnoughVerticesException {
+        final var lShape = points(0, 0, 2, 0, 2, 1, 1, 1, 1, 2, 0, 2);
+        final var arrow = points(0, 0, 2, 1, 4, 0, 2, 4);
+
+        assertFalse(Polygon2D.isConvex(lShape, Polygon2D.DEFAULT_THRESHOLD));
+        assertFalse(Polygon2D.isConvex(arrow, Polygon2D.DEFAULT_THRESHOLD));
+        assertFalse(new Polygon2D(lShape).isConvex());
+        assertFalse(new Polygon2D(arrow).isConvex(1e-6));
+    }
+
+    @Test
+    void isConvex_whenColinearVertices_returnsFalse() {
+        final var squareWithMidpoint = points(0, 0, 1, 0, 2, 0, 2, 2, 0, 2);
+        final var colinear = points(0, 0, 1, 1, 2, 2, 3, 3);
+
+        assertFalse(Polygon2D.isConvex(squareWithMidpoint, Polygon2D.DEFAULT_THRESHOLD));
+        assertFalse(Polygon2D.isConvex(colinear, Polygon2D.DEFAULT_THRESHOLD));
+    }
+
+    @Test
+    void isConvex_whenRepeatedVertex_returnsFalse() {
+        final var vertices = points(0, 0, 2, 0, 2, 0, 2, 2, 0, 2);
+
+        assertFalse(Polygon2D.isConvex(vertices, Polygon2D.DEFAULT_THRESHOLD));
+    }
+
+    @Test
+    void isConvex_whenSelfIntersectingPentagram_returnsFalse() {
+        final var vertices = new ArrayList<Point2D>();
+        for (var i = 0; i < 5; i++) {
+            final var angle = 2.0 * Math.PI * ((i * 2) % 5) / 5.0;
+            vertices.add(new InhomogeneousPoint2D(Math.cos(angle), Math.sin(angle)));
+        }
+
+        assertFalse(Polygon2D.isConvex(vertices, Polygon2D.DEFAULT_THRESHOLD));
+    }
+
+    @Test
+    void isConvex_whenNegativeThreshold_throwsIllegalArgumentException() throws NotEnoughVerticesException {
+        final var vertices = points(0, 0, 2, 0, 2, 2, 0, 2);
+        final var polygon = new Polygon2D(vertices);
+
+        assertThrows(IllegalArgumentException.class, () -> Polygon2D.isConvex(vertices, -1.0));
+        assertThrows(IllegalArgumentException.class, () -> polygon.isConvex(-1.0));
+    }
+
+    @Test
+    void isConvex_whenInvalidVertices_returnsFalse() {
+        assertFalse(Polygon2D.isConvex(null, Polygon2D.DEFAULT_THRESHOLD));
+        assertFalse(Polygon2D.isConvex(points(0, 0, 1, 0), Polygon2D.DEFAULT_THRESHOLD));
+        assertFalse(Polygon2D.isConvex(points(0, 0, 2, 0, Double.NaN, 2), Polygon2D.DEFAULT_THRESHOLD));
+        assertFalse(Polygon2D.isConvex(points(0, 0, 2, 0, Double.POSITIVE_INFINITY, 2),
+                Polygon2D.DEFAULT_THRESHOLD));
+
+        final var withNull = points(0, 0, 2, 0, 2, 2);
+        withNull.add(null);
+        assertFalse(Polygon2D.isConvex(withNull, Polygon2D.DEFAULT_THRESHOLD));
+
+        final var atInfinity = points(0, 0, 2, 0, 2, 2);
+        atInfinity.add(new HomogeneousPoint2D(1.0, 1.0, 0.0));
+        assertFalse(Polygon2D.isConvex(atInfinity, Polygon2D.DEFAULT_THRESHOLD));
     }
 
     private static List<Point2D> buildPolygonVertices(final int sides, final double radius) {

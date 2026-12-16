@@ -20,8 +20,9 @@ import java.util.List;
 /**
  * Triangulator of 3D vertices using a Delaunay triangulation. The list overloads treat the vertices as a point
  * set (Delaunay triangulation of their convex hull, see {@link DelaunayTriangulator2D}), whereas the
- * {@link #triangulate(Polygon3D)} overload preserves the polygon boundary: a polygon whose projection is convex
- * uses the pure algorithm and a non-convex one uses the boundary preserving constrained algorithm.
+ * {@link #triangulate(Polygon3D)} and {@link #triangulate(Polygon3D, List)} overloads preserve the polygon
+ * boundary: a polygon whose projection is convex uses the pure algorithm and a non-convex one uses the boundary
+ * preserving constrained algorithm.
  * <p>
  * Polygon vertices (planar or not) are projected onto the plane orthogonal to their Newell normal (see Newell
  * method as described in the OpenFlipper {@code Triangulator} documentation). Point sets (list overloads) are
@@ -73,7 +74,29 @@ public class DelaunayTriangulator3D extends Triangulator3D {
      */
     @Override
     public List<Triangle3D> triangulate(final Polygon3D polygon) throws TriangulatorException {
-        return ProjectedTriangulation.triangulatePolygon(triangulator2D, polygon.getVertices(), null);
+        return triangulate(polygon, null);
+    }
+
+    /**
+     * Triangulates provided polygon by dividing it into a set of triangles, also reporting the vertex indices
+     * of each triangle.
+     * The polygon boundary is preserved.
+     *
+     * @param polygon Polygon to be triangulated.
+     * @param indices List where indices of original vertices will be stored. The list is cleared first and
+     *                one {@code int[3]} is added per resulting triangle, in the same order as the returned
+     *                triangles. Each index refers to a position in {@code polygon.getVertices()}. Notice
+     *                that vertices indices might be repeated because vertices might appear in
+     *                more than one triangle after triangulation. If this parameter is null,
+     *                indices won't be stored in this list.
+     * @return List of triangles forming the polygon that has been triangulated.
+     * @throws TriangulatorException Raised if triangulation cannot be done.
+     *                               Usually this indicates numerical instability or polygon degeneracy.
+     */
+    @Override
+    public List<Triangle3D> triangulate(final Polygon3D polygon, final List<int[]> indices)
+            throws TriangulatorException {
+        return ProjectedTriangulation.triangulatePolygon(triangulator2D, polygon.getVertices(), indices);
     }
 
     /**

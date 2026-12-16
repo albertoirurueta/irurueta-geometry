@@ -30,7 +30,8 @@ class TriangulatorMethodTest {
                 TriangulatorMethod.CONSTRAINED_DELAUNAY_TRIANGULATOR,
                 TriangulatorMethod.CONVEX_HULL_TRIANGULATOR,
                 TriangulatorMethod.ALPHA_SHAPE_TRIANGULATOR,
-                TriangulatorMethod.COCONE_TRIANGULATOR}, TriangulatorMethod.values());
+                TriangulatorMethod.COCONE_TRIANGULATOR,
+                TriangulatorMethod.AUTOMATIC_TRIANGULATOR}, TriangulatorMethod.values());
         assertEquals(0, TriangulatorMethod.VAN_GOGH_TRIANGULATOR.ordinal());
     }
 
@@ -45,5 +46,7 @@ class TriangulatorMethodTest {
         assertEquals(TriangulatorMethod.ALPHA_SHAPE_TRIANGULATOR,
                 TriangulatorMethod.valueOf("ALPHA_SHAPE_TRIANGULATOR"));
         assertEquals(TriangulatorMethod.COCONE_TRIANGULATOR, TriangulatorMethod.valueOf("COCONE_TRIANGULATOR"));
+        assertEquals(TriangulatorMethod.AUTOMATIC_TRIANGULATOR,
+                TriangulatorMethod.valueOf("AUTOMATIC_TRIANGULATOR"));
     }
 }

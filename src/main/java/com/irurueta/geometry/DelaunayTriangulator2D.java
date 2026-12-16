@@ -83,7 +83,24 @@ public class DelaunayTriangulator2D extends Triangulator2D {
      */
     @Override
     public List<Triangle2D> triangulate(final Polygon2D polygon) throws TriangulatorException {
-        return triangulatePolygon(polygon.getVertices(), null);
+        return triangulate(polygon, null);
+    }
+
+    /**
+     * Triangulates provided polygon by dividing it into a set of triangles, also providing the indices of the
+     * vertices of each triangle.
+     *
+     * @param polygon Polygon to be triangulated.
+     * @param indices List where indices of original polygon vertices will be stored (cleared first, one
+     *                {@code int[3]} per returned triangle, in the same order). If null, indices won't be stored.
+     * @return List of triangles forming the polygon that has been triangulated.
+     * @throws TriangulatorException Raised if triangulation cannot be done.
+     *                               Usually this indicates numerical instability or polygon degeneracy.
+     */
+    @Override
+    public List<Triangle2D> triangulate(final Polygon2D polygon, final List<int[]> indices)
+            throws TriangulatorException {
+        return triangulatePolygon(polygon.getVertices(), indices);
     }
 
     /**
@@ -206,37 +223,7 @@ public class DelaunayTriangulator2D extends Triangulator2D {
      * @return true if the polygon is convex, false otherwise.
      */
     static boolean isConvex(final List<Point2D> vertices) {
-        final var n = vertices.size();
-        if (n < MIN_VERTICES) {
-            return false;
-        }
-
-        var sign = 0;
-        var totalAngle = 0.0;
-        for (var i = 0; i < n; i++) {
-            final var p0 = vertices.get(i);
-            final var p1 = vertices.get((i + 1) % n);
-            final var p2 = vertices.get((i + 2) % n);
-            final var e1x = p1.getInhomX() - p0.getInhomX();
-            final var e1y = p1.getInhomY() - p0.getInhomY();
-            final var e2x = p2.getInhomX() - p1.getInhomX();
-            final var e2y = p2.getInhomY() - p1.getInhomY();
-            final var cross = e1x * e2y - e1y * e2x;
-            final var dot = e1x * e2x + e1y * e2y;
-            final var norm = Math.hypot(e1x, e1y) * Math.hypot(e2x, e2y);
-            if (Double.isNaN(cross) || Math.abs(cross) <= RELATIVE_TOLERANCE * norm) {
-                return false;
-            }
-            final var currentSign = cross > 0.0 ? 1 : -1;
-            if (sign == 0) {
-                sign = currentSign;
-            } else if (sign != currentSign) {
-                return false;
-            }
-            totalAngle += Math.atan2(cross, dot);
-        }
-        // a convex polygon turns exactly once (2 * PI), star shaped polygons turn more
-        return Math.abs(Math.abs(totalAngle) - 2.0 * Math.PI) < 1e-6;
+        return Polygon2D.isConvex(vertices, RELATIVE_TOLERANCE);
     }
 
     /**

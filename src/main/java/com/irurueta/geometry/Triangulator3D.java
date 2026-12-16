@@ -63,7 +63,28 @@ public abstract class Triangulator3D {
      * @throws TriangulatorException Raised if triangulation cannot be done.
      *                               Usually this indicates numerical instability or polygon degeneracy.
      */
-    public abstract List<Triangle3D> triangulate(Polygon3D polygon) throws TriangulatorException;
+    public List<Triangle3D> triangulate(final Polygon3D polygon) throws TriangulatorException {
+        return triangulate(polygon, null);
+    }
+
+    /**
+     * Triangulates provided polygon by dividing it into a set of triangles, also reporting the vertex indices
+     * of each triangle.
+     * The polygon boundary is preserved.
+     *
+     * @param polygon Polygon to be triangulated.
+     * @param indices List where indices of original vertices will be stored. The list is cleared first and
+     *                one {@code int[3]} is added per resulting triangle, in the same order as the returned
+     *                triangles. Each index refers to a position in {@code polygon.getVertices()}. Notice
+     *                that vertices indices might be repeated because vertices might appear in
+     *                more than one triangle after triangulation. If this parameter is null,
+     *                indices won't be stored in this list.
+     * @return List of triangles forming the polygon that has been triangulated.
+     * @throws TriangulatorException Raised if triangulation cannot be done.
+     *                               Usually this indicates numerical instability or polygon degeneracy.
+     */
+    public abstract List<Triangle3D> triangulate(Polygon3D polygon, List<int[]> indices)
+            throws TriangulatorException;
 
     /**
      * Triangulates a polygon formed by provided vertices.
@@ -73,7 +94,9 @@ public abstract class Triangulator3D {
      * @throws TriangulatorException Raised if triangulation cannot be done.
      *                               Usually this indicates numerical instability or polygon degeneracy.
      */
-    public abstract List<Triangle3D> triangulate(List<Point3D> vertices) throws TriangulatorException;
+    public List<Triangle3D> triangulate(final List<Point3D> vertices) throws TriangulatorException {
+        return triangulate(vertices, null);
+    }
 
     /**
      * Triangulates a polygon formed by provided vertices.
@@ -107,7 +130,8 @@ public abstract class Triangulator3D {
      * {@link TriangulatorMethod#CONSTRAINED_DELAUNAY_TRIANGULATOR} (boundary preserving near-Delaunay
      * triangulation), {@link TriangulatorMethod#CONVEX_HULL_TRIANGULATOR} (convex hull of the vertices),
      * {@link TriangulatorMethod#ALPHA_SHAPE_TRIANGULATOR} (alpha shape) and
-     * {@link TriangulatorMethod#COCONE_TRIANGULATOR} (Cocone surface reconstruction). Any other (future) value
+     * {@link TriangulatorMethod#COCONE_TRIANGULATOR} (Cocone surface reconstruction) and
+     * {@link TriangulatorMethod#AUTOMATIC_TRIANGULATOR} (picks the most suitable method for each polygon). Any other (future) value
      * falls back to the Van Gogh method.
      *
      * @param method A triangulator method.
@@ -120,6 +144,7 @@ public abstract class Triangulator3D {
             case CONVEX_HULL_TRIANGULATOR -> new ConvexHullTriangulator3D();
             case ALPHA_SHAPE_TRIANGULATOR -> new AlphaShapeTriangulator3D();
             case COCONE_TRIANGULATOR -> new CoconeTriangulator3D();
+            case AUTOMATIC_TRIANGULATOR -> new AutomaticTriangulator3D();
             case VAN_GOGH_TRIANGULATOR -> new VanGoghTriangulator3D();
             default -> new VanGoghTriangulator3D();
         };

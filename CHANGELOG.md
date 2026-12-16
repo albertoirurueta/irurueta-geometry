@@ -9,6 +9,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Added `triangulate(polygon, indices)` to `Triangulator2D`/`Triangulator3D` (abstract, implemented by every
+  triangulator): it keeps the boundary of concave polygons and fills the vertex indices of each triangle (#109).
+- Added public strict convexity tests `isConvex()`, `isConvex(threshold)` and static `isConvex(vertices, threshold)` to
+  `Polygon2D` and `Polygon3D` (#109).
+- Added `TriangulatorMethod.AUTOMATIC_TRIANGULATOR`, implemented by `AutomaticTriangulator2D`/`3D`, which selects the
+  algorithm for each polygon (#109).
+- Added triangle quality measures `getSmallestAngle()`, `getAspectRatio()` and static `smallestAngle`/`aspectRatio`
+  overloads to `Triangle2D` and `Triangle3D` (#109).
 - Added estimation of Euclidean transformations from line (2D) and plane (3D) correspondences
   (`LineCorrespondenceEuclideanTransformation2DEstimator`, `PlaneCorrespondenceEuclideanTransformation3DEstimator`,
   refiners and RANSAC/LMedS/MSAC/PROSAC/PROMedS robust estimators; new constructors and

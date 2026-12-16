@@ -66,6 +66,24 @@ public abstract class Triangulator2D {
     public abstract List<Triangle2D> triangulate(Polygon2D polygon) throws TriangulatorException;
 
     /**
+     * Triangulates provided polygon by dividing it into a set of triangles, also providing the indices of the
+     * vertices of each triangle.
+     * The polygon boundary is preserved.
+     *
+     * @param polygon Polygon to be triangulated.
+     * @param indices List where indices of original polygon vertices will be stored. The list is cleared first and
+     *                then one {@code int[3]} is added per resulting triangle, in the same order as the returned
+     *                triangles. Each array contains the indices of the triangle vertices within
+     *                {@code polygon.getVertices()}. Notice that vertex indices might be repeated because vertices
+     *                might appear in more than one triangle. If this parameter is null, indices won't be stored.
+     * @return List of triangles forming the polygon that has been triangulated.
+     * @throws TriangulatorException Raised if triangulation cannot be done.
+     *                               Usually this indicates numerical instability or polygon degeneracy.
+     */
+    public abstract List<Triangle2D> triangulate(Polygon2D polygon, List<int[]> indices)
+            throws TriangulatorException;
+
+    /**
      * Triangulates a polygon formed by provided vertices.
      *
      * @param vertices List of points considered as vertices of a polygon.
@@ -109,6 +127,8 @@ public abstract class Triangulator2D {
      * hull of 2D points is triangulated by the Delaunay method, both
      * {@link TriangulatorMethod#CONVEX_HULL_TRIANGULATOR} and {@link TriangulatorMethod#COCONE_TRIANGULATOR}
      * (a surface reconstruction method that only makes sense in 3D) return a {@link DelaunayTriangulator2D}.
+     * {@link TriangulatorMethod#AUTOMATIC_TRIANGULATOR} returns an {@link AutomaticTriangulator2D}, which picks the
+     * most suitable method for each polygon.
      * Any other (future) value falls back to the Van Gogh method.
      *
      * @param method A triangulator method.
@@ -120,6 +140,7 @@ public abstract class Triangulator2D {
             case CONSTRAINED_DELAUNAY_TRIANGULATOR -> new ConstrainedDelaunayTriangulator2D();
             case CONVEX_HULL_TRIANGULATOR, COCONE_TRIANGULATOR -> new DelaunayTriangulator2D();
             case ALPHA_SHAPE_TRIANGULATOR -> new AlphaShapeTriangulator2D();
+            case AUTOMATIC_TRIANGULATOR -> new AutomaticTriangulator2D();
             case VAN_GOGH_TRIANGULATOR -> new VanGoghTriangulator2D();
             default -> new VanGoghTriangulator2D();
         };

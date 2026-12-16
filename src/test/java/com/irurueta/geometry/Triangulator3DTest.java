@@ -17,6 +17,8 @@ package com.irurueta.geometry;
 
 import com.irurueta.statistics.UniformRandomizer;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -78,6 +80,9 @@ class Triangulator3DTest {
 
         triangulator = Triangulator3D.create(TriangulatorMethod.CONSTRAINED_DELAUNAY_TRIANGULATOR);
         assertInstanceOf(ConstrainedDelaunayTriangulator3D.class, triangulator);
+
+        triangulator = Triangulator3D.create(TriangulatorMethod.AUTOMATIC_TRIANGULATOR);
+        assertInstanceOf(AutomaticTriangulator3D.class, triangulator);
 
         // default still Van Gogh
         assertInstanceOf(VanGoghTriangulator3D.class, Triangulator3D.create());
@@ -183,6 +188,57 @@ class Triangulator3DTest {
         assertFalse(indices.isEmpty());
     }
 
+    /**
+     * Checks that every triangulator method triangulates concave planar polygons lying on an arbitrary plane,
+     * covering exactly the polygon with consistent indices.
+     *
+     * @param method triangulator method.
+     * @throws Exception if triangulation fails.
+     */
+    @ParameterizedTest
+    @EnumSource(TriangulatorMethod.class)
+    void triangulate_whenConcavePolygonOnArbitraryPlaneAndIndices_coversPolygon(final TriangulatorMethod method)
+            throws Exception {
+        final var triangulator = Triangulator3D.create(method);
+        for (final var concave2D : new double[][][]{lShape2D(), arrowShape2D()}) {
+            final var vertices = toArbitraryPlane(concave2D);
+            final var polygon = new Polygon3D(vertices);
+            final var polygonVertices = polygon.getVertices();
+            final var normal = planeNormal();
+            final var origin = polygonVertices.get(0);
+
+            final var indices = new ArrayList<int[]>();
+            indices.add(new int[]{7, 7, 7});
+            final var triangles = triangulator.triangulate(polygon, indices);
+
+            assertFalse(triangles.isEmpty());
+            assertEquals(triangles.size(), indices.size());
+
+            var area = 0.0;
+            for (var i = 0; i < triangles.size(); i++) {
+                final var triangle = triangles.get(i);
+                final var triangleVertices = triangle.getVertices();
+                var cx = 0.0;
+                var cy = 0.0;
+                var cz = 0.0;
+                for (var k = 0; k < 3; k++) {
+                    final var p = triangleVertices.get(k);
+                    assertSame(polygonVertices.get(indices.get(i)[k]), p);
+                    final var distance = (p.getInhomX() - origin.getInhomX()) * normal[0]
+                            + (p.getInhomY() - origin.getInhomY()) * normal[1]
+                            + (p.getInhomZ() - origin.getInhomZ()) * normal[2];
+                    assertEquals(0.0, distance, ABSOLUTE_ERROR);
+                    cx += p.getInhomX() / 3.0;
+                    cy += p.getInhomY() / 3.0;
+                    cz += p.getInhomZ() / 3.0;
+                }
+                assertTrue(polygon.isInside(new InhomogeneousPoint3D(cx, cy, cz)));
+                area += triangle.getArea();
+            }
+            assertEquals(Math.abs(polygon.getArea()), area, ABSOLUTE_ERROR);
+        }
+    }
+
     private static List<Point3D> buildPolygonVertices(
             final int sides, final double radius, final double theta) {
         final var vertices = new ArrayList<Point3D>(sides);
@@ -195,5 +251,63 @@ class Triangulator3DTest {
             vertices.add(vertex);
         }
         return vertices;
+    }
+
+    /**
+     * Returns the unit normal of the arbitrary plane used by tests.
+     *
+     * @return unit normal.
+     */
+    private static double[] planeNormal() {
+        final var n = new double[]{0.3, -0.5, 0.8};
+        final var norm = Math.sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+        return new double[]{n[0] / norm, n[1] / norm, n[2] / norm};
+    }
+
+    /**
+     * Returns a counter-clockwise L shaped concave 2D polygon.
+     *
+     * @return 2D coordinates of vertices.
+     */
+    private static double[][] lShape2D() {
+        return new double[][]{{0, 0}, {4, 0}, {4, 2}, {2, 2}, {2, 4}, {0, 4}};
+    }
+
+    /**
+     * Returns a counter-clockwise concave arrow shaped 2D polygon.
+     *
+     * @return 2D coordinates of vertices.
+     */
+    private static double[][] arrowShape2D() {
+        return new double[][]{{0, 0}, {2, 1}, {4, 0}, {2, 4}};
+    }
+
+    /**
+     * Maps 2D coordinates onto the arbitrary plane used by tests.
+     *
+     * @param coordinates 2D coordinates.
+     * @return 3D vertices lying on the plane.
+     */
+    private static List<Point3D> toArbitraryPlane(final double[][] coordinates) {
+        final var n = planeNormal();
+        // first axis: normal x z-axis (normalized), second axis: normal x first axis
+        var ux = n[1];
+        var uy = -n[0];
+        var uz = 0.0;
+        final var un = Math.sqrt(ux * ux + uy * uy + uz * uz);
+        ux /= un;
+        uy /= un;
+        uz /= un;
+        final var vx = n[1] * uz - n[2] * uy;
+        final var vy = n[2] * ux - n[0] * uz;
+        final var vz = n[0] * uy - n[1] * ux;
+        final var result = new ArrayList<Point3D>();
+        for (final var c : coordinates) {
+            result.add(new InhomogeneousPoint3D(
+                    1.0 + c[0] * ux + c[1] * vx,
+                    -2.0 + c[0] * uy + c[1] * vy,
+                    3.0 + c[0] * uz + c[1] * vz));
+        }
+        return result;
     }
 }

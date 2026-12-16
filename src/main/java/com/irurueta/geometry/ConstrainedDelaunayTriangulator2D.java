@@ -77,7 +77,24 @@ public class ConstrainedDelaunayTriangulator2D extends Triangulator2D {
      */
     @Override
     public List<Triangle2D> triangulate(final Polygon2D polygon) throws TriangulatorException {
-        return triangulate(polygon.getVertices(), null);
+        return triangulate(polygon, null);
+    }
+
+    /**
+     * Triangulates provided polygon by dividing it into a set of triangles, also providing the indices of the
+     * vertices of each triangle.
+     *
+     * @param polygon Polygon to be triangulated.
+     * @param indices List where indices of original polygon vertices will be stored (cleared first, one
+     *                {@code int[3]} per returned triangle, in the same order). If null, indices won't be stored.
+     * @return List of triangles forming the polygon that has been triangulated.
+     * @throws TriangulatorException Raised if triangulation cannot be done.
+     *                               Usually this indicates numerical instability or polygon degeneracy.
+     */
+    @Override
+    public List<Triangle2D> triangulate(final Polygon2D polygon, final List<int[]> indices)
+            throws TriangulatorException {
+        return triangulate(polygon.getVertices(), indices);
     }
 
     /**
