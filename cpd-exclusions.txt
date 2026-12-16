@@ -52,6 +52,7 @@ com.irurueta.geometry.Quaternion
 com.irurueta.geometry.RotationUtils
 com.irurueta.geometry.Triangle2D,com.irurueta.geometry.Triangle3D
 com.irurueta.geometry.VanGoghTriangulator2D,com.irurueta.geometry.VanGoghTriangulator3D
+com.irurueta.geometry.AutomaticTriangulator2D,com.irurueta.geometry.ConstrainedDelaunayTriangulator2D
 
 # Refiners (com.irurueta.geometry.refiners)
 com.irurueta.geometry.refiners.DecomposedLinePlaneCorrespondencePinholeCameraRefiner,com.irurueta.geometry.refiners.DecomposedPointCorrespondencePinholeCameraRefiner

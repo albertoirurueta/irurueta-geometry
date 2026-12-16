@@ -946,4 +946,147 @@ class Triangle3DTest {
         assertEquals(triangle1.getVertex2(), triangle2.getVertex2());
         assertEquals(triangle1.getVertex3(), triangle2.getVertex3());
     }
+
+    /**
+     * Checks that the smallest angle of an equilateral triangle is pi / 3.
+     */
+    @Test
+    void smallestAngle_whenEquilateral_returnsPiOverThree() {
+        final var triangle = new Triangle3D(point(0.0, 0.0),
+                point(1.0, 0.0),
+                point(0.5, Math.sqrt(3.0) / 2.0));
+
+        assertEquals(Math.PI / 3.0, triangle.getSmallestAngle(), ABSOLUTE_ERROR);
+        assertEquals(Math.PI / 3.0, Triangle3D.smallestAngle(triangle), ABSOLUTE_ERROR);
+        assertEquals(Math.PI / 3.0, Triangle3D.smallestAngle(triangle.getVertex1(), triangle.getVertex2(),
+                triangle.getVertex3()), ABSOLUTE_ERROR);
+    }
+
+    /**
+     * Checks that the smallest angle of a right isosceles triangle is pi / 4.
+     */
+    @Test
+    void smallestAngle_whenRightIsosceles_returnsPiOverFour() {
+        final var triangle = new Triangle3D(point(0.0, 0.0),
+                point(1.0, 0.0),
+                point(0.0, 1.0));
+
+        assertEquals(Math.PI / 4.0, triangle.getSmallestAngle(), ABSOLUTE_ERROR);
+    }
+
+    /**
+     * Checks that a thin sliver triangle has a very small smallest angle.
+     */
+    @Test
+    void smallestAngle_whenSliver_returnsSmallAngle() {
+        final var triangle = new Triangle3D(point(0.0, 0.0),
+                point(1.0, 0.0),
+                point(0.5, 1e-4));
+
+        assertEquals(Math.atan2(1e-4, 0.5), triangle.getSmallestAngle(), ABSOLUTE_ERROR);
+        assertTrue(triangle.getSmallestAngle() < 1e-3);
+    }
+
+    /**
+     * Checks that colinear or repeated vertices yield a zero smallest angle.
+     */
+    @Test
+    void smallestAngle_whenDegenerate_returnsZero() {
+        final var colinear = new Triangle3D(point(0.0, 0.0),
+                point(1.0, 0.0),
+                point(2.0, 0.0));
+        final var repeated = new Triangle3D(point(1.0, 1.0),
+                point(1.0, 1.0),
+                point(3.0, 2.0));
+
+        assertEquals(0.0, colinear.getSmallestAngle(), ABSOLUTE_ERROR);
+        assertEquals(0.0, repeated.getSmallestAngle(), 0.0);
+    }
+
+    /**
+     * Checks that non-finite coordinates are treated as a degenerate triangle.
+     */
+    @Test
+    void smallestAngle_whenNonFiniteCoordinates_returnsZero() {
+        final var vertex1 = new InhomogeneousPoint3D(Double.NaN, 0.0, 0.0);
+
+        assertEquals(0.0, Triangle3D.smallestAngle(vertex1, point(1.0, 0.0), point(0.0, 1.0)), 0.0);
+    }
+
+    /**
+     * Checks that the aspect ratio of an equilateral triangle is one.
+     */
+    @Test
+    void aspectRatio_whenEquilateral_returnsOne() {
+        final var triangle = new Triangle3D(point(0.0, 0.0),
+                point(1.0, 0.0),
+                point(0.5, Math.sqrt(3.0) / 2.0));
+
+        assertEquals(1.0, triangle.getAspectRatio(), ABSOLUTE_ERROR);
+        assertEquals(1.0, Triangle3D.aspectRatio(triangle), ABSOLUTE_ERROR);
+        assertEquals(1.0, Triangle3D.aspectRatio(triangle.getVertex1(), triangle.getVertex2(),
+                triangle.getVertex3()), ABSOLUTE_ERROR);
+    }
+
+    /**
+     * Checks the aspect ratio of a right isosceles triangle, which is 1 / (2 (sqrt(2) - 1)).
+     */
+    @Test
+    void aspectRatio_whenRightIsosceles_returnsExpectedValue() {
+        final var triangle = new Triangle3D(point(0.0, 0.0),
+                point(1.0, 0.0),
+                point(0.0, 1.0));
+
+        assertEquals(1.0 / (2.0 * (Math.sqrt(2.0) - 1.0)), triangle.getAspectRatio(), ABSOLUTE_ERROR);
+        assertEquals(1.2071, triangle.getAspectRatio(), 1e-4);
+    }
+
+    /**
+     * Checks that a thin sliver triangle has a large aspect ratio.
+     */
+    @Test
+    void aspectRatio_whenSliver_returnsLargeValue() {
+        final var triangle = new Triangle3D(point(0.0, 0.0),
+                point(1.0, 0.0),
+                point(0.5, 1e-4));
+
+        assertTrue(triangle.getAspectRatio() > 1e3);
+    }
+
+    /**
+     * Checks that colinear or repeated vertices yield an infinite aspect ratio.
+     */
+    @Test
+    void aspectRatio_whenDegenerate_returnsPositiveInfinity() {
+        final var colinear = new Triangle3D(point(0.0, 0.0),
+                point(1.0, 0.0),
+                point(2.0, 0.0));
+        final var repeated = new Triangle3D(point(1.0, 1.0),
+                point(1.0, 1.0),
+                point(3.0, 2.0));
+
+        assertEquals(Double.POSITIVE_INFINITY, colinear.getAspectRatio());
+        assertEquals(Double.POSITIVE_INFINITY, repeated.getAspectRatio());
+    }
+
+    /**
+     * Checks that a triangle tilted in 3D space has the same measures as its planar counterpart.
+     */
+    @Test
+    void getAspectRatio_whenTriangleIsTiltedInSpace_matchesPlanarTriangle() {
+        final var planar = new Triangle3D(point(0.0, 0.0),
+                point(3.0, 0.0),
+                point(1.0, 2.0));
+        final var tilted = new Triangle3D(
+                new InhomogeneousPoint3D(0.0, 0.0, 0.0),
+                new InhomogeneousPoint3D(3.0, 0.0, 0.0),
+                new InhomogeneousPoint3D(1.0, 2.0 * 0.6, 2.0 * 0.8));
+
+        assertEquals(planar.getAspectRatio(), tilted.getAspectRatio(), ABSOLUTE_ERROR);
+        assertEquals(planar.getSmallestAngle(), tilted.getSmallestAngle(), ABSOLUTE_ERROR);
+    }
+
+    private static InhomogeneousPoint3D point(final double x, final double y) {
+        return new InhomogeneousPoint3D(x, y, 0.0);
+    }
 }

@@ -133,7 +133,8 @@ class Polygon3DTest {
         final var inside = reference.getTriangles().get(0).getCenter();
 
         for (final var method : new TriangulatorMethod[]{TriangulatorMethod.DELAUNAY_TRIANGULATOR,
-                TriangulatorMethod.CONSTRAINED_DELAUNAY_TRIANGULATOR}) {
+                TriangulatorMethod.CONSTRAINED_DELAUNAY_TRIANGULATOR,
+                TriangulatorMethod.AUTOMATIC_TRIANGULATOR}) {
             final var polygon = new Polygon3D(vertices);
             polygon.setTriangulatorMethod(method);
             assertEquals(method, polygon.getTriangulatorMethod());
@@ -729,6 +730,108 @@ class Polygon3DTest {
         assertEquals(polygon1.getTriangles().size(), polygon2.getTriangles().size());
     }
 
+    @Test
+    void isConvex_whenConvexPolygonsInArbitraryPlane_returnsTrueForBothOrientations()
+            throws NotEnoughVerticesException {
+        final var triangle = toPlane(0, 0, 4, 0, 0, 3);
+        final var square = toPlane(0, 0, 2, 0, 2, 2, 0, 2);
+        assertTrue(Polygon3D.isConvex(triangle, Polygon3D.DEFAULT_THRESHOLD));
+        assertTrue(Polygon3D.isConvex(square, Polygon3D.DEFAULT_THRESHOLD));
+        assertTrue(new Polygon3D(square).isConvex());
+        assertTrue(new Polygon3D(square).isConvex(1e-12));
+
+        final var reversed = new ArrayList<>(square);
+        java.util.Collections.reverse(reversed);
+        assertTrue(Polygon3D.isConvex(reversed, Polygon3D.DEFAULT_THRESHOLD));
+
+        for (var sides = 3; sides <= MAX_SIDES; sides++) {
+            final var vertices = buildPolygonVertices(sides, 2.0, 0.3);
+            assertTrue(Polygon3D.isConvex(vertices, Polygon3D.DEFAULT_THRESHOLD));
+        }
+    }
+
+    @Test
+    void isConvex_whenConcavePolygonsInArbitraryPlane_returnsFalse() throws NotEnoughVerticesException {
+        final var lShape = toPlane(0, 0, 2, 0, 2, 1, 1, 1, 1, 2, 0, 2);
+        final var arrow = toPlane(0, 0, 2, 1, 4, 0, 2, 4);
+
+        assertFalse(Polygon3D.isConvex(lShape, Polygon3D.DEFAULT_THRESHOLD));
+        assertFalse(Polygon3D.isConvex(arrow, Polygon3D.DEFAULT_THRESHOLD));
+        assertFalse(new Polygon3D(lShape).isConvex());
+        assertFalse(new Polygon3D(arrow).isConvex(1e-6));
+    }
+
+    @Test
+    void isConvex_whenColinearRepeatedOrSelfIntersectingVertices_returnsFalse() {
+        assertFalse(Polygon3D.isConvex(toPlane(0, 0, 1, 0, 2, 0, 2, 2, 0, 2), Polygon3D.DEFAULT_THRESHOLD));
+        assertFalse(Polygon3D.isConvex(toPlane(0, 0, 2, 0, 2, 0, 2, 2, 0, 2), Polygon3D.DEFAULT_THRESHOLD));
+
+        final var pentagram = new double[10];
+        for (var i = 0; i < 5; i++) {
+            final var angle = 2.0 * Math.PI * ((i * 2) % 5) / 5.0;
+            pentagram[2 * i] = Math.cos(angle);
+            pentagram[2 * i + 1] = Math.sin(angle);
+        }
+        assertFalse(Polygon3D.isConvex(toPlane(pentagram), Polygon3D.DEFAULT_THRESHOLD));
+    }
+
+    @Test
+    void isConvex_whenSlightlyNonPlanarConvexQuad_returnsTrue() {
+        final var vertices = new ArrayList<Point3D>();
+        vertices.add(new InhomogeneousPoint3D(0.0, 0.0, 0.0));
+        vertices.add(new InhomogeneousPoint3D(2.0, 0.0, 0.0));
+        vertices.add(new InhomogeneousPoint3D(2.0, 2.0, 0.0));
+        vertices.add(new InhomogeneousPoint3D(0.0, 2.0, 0.01));
+
+        assertTrue(Polygon3D.isConvex(vertices, Polygon3D.DEFAULT_THRESHOLD));
+    }
+
+    @Test
+    void isConvex_whenFoldedPolygonWithConcaveProjection_returnsFalse() {
+        final var vertices = new ArrayList<Point3D>();
+        vertices.add(new InhomogeneousPoint3D(0.0, 0.0, 0.0));
+        vertices.add(new InhomogeneousPoint3D(2.0, 1.0, 1.0));
+        vertices.add(new InhomogeneousPoint3D(4.0, 0.0, 0.0));
+        vertices.add(new InhomogeneousPoint3D(2.0, 4.0, 1.0));
+
+        assertFalse(Polygon3D.isConvex(vertices, Polygon3D.DEFAULT_THRESHOLD));
+    }
+
+    @Test
+    void isConvex_whenDegenerateColinearVertices_returnsFalse() {
+        final var vertices = new ArrayList<Point3D>();
+        vertices.add(new InhomogeneousPoint3D(0.0, 0.0, 0.0));
+        vertices.add(new InhomogeneousPoint3D(1.0, 1.0, 1.0));
+        vertices.add(new InhomogeneousPoint3D(2.0, 2.0, 2.0));
+        vertices.add(new InhomogeneousPoint3D(3.0, 3.0, 3.0));
+
+        assertFalse(Polygon3D.isConvex(vertices, Polygon3D.DEFAULT_THRESHOLD));
+    }
+
+    @Test
+    void isConvex_whenNegativeThreshold_throwsIllegalArgumentException() throws NotEnoughVerticesException {
+        final var vertices = toPlane(0, 0, 2, 0, 2, 2, 0, 2);
+        final var polygon = new Polygon3D(vertices);
+
+        assertThrows(IllegalArgumentException.class, () -> Polygon3D.isConvex(vertices, -1.0));
+        assertThrows(IllegalArgumentException.class, () -> polygon.isConvex(-1.0));
+    }
+
+    @Test
+    void isConvex_whenInvalidVertices_returnsFalse() {
+        assertFalse(Polygon3D.isConvex(null, Polygon3D.DEFAULT_THRESHOLD));
+        assertFalse(Polygon3D.isConvex(toPlane(0, 0, 1, 0), Polygon3D.DEFAULT_THRESHOLD));
+        assertFalse(Polygon3D.isConvex(toPlane(0, 0, 2, 0, Double.NaN, 2), Polygon3D.DEFAULT_THRESHOLD));
+
+        final var withNull = toPlane(0, 0, 2, 0, 2, 2);
+        withNull.add(null);
+        assertFalse(Polygon3D.isConvex(withNull, Polygon3D.DEFAULT_THRESHOLD));
+
+        final var atInfinity = toPlane(0, 0, 2, 0, 2, 2);
+        atInfinity.add(new HomogeneousPoint3D(1.0, 1.0, 1.0, 0.0));
+        assertFalse(Polygon3D.isConvex(atInfinity, Polygon3D.DEFAULT_THRESHOLD));
+    }
+
     private static List<Point3D> buildPolygonVertices(
             final int sides, final double radius, final double theta) {
         final var vertices = new ArrayList<Point3D>(sides);
@@ -741,6 +844,20 @@ class Polygon3DTest {
             vertices.add(vertex);
         }
         return vertices;
+    }
+
+    private static List<Point3D> toPlane(final double... coordinates) {
+        // arbitrary plane: origin + x * u + y * v, with u and v orthonormal
+        final var u = new double[]{2.0 / 3.0, 2.0 / 3.0, 1.0 / 3.0};
+        final var v = new double[]{-2.0 / 3.0, 1.0 / 3.0, 2.0 / 3.0};
+        final var result = new ArrayList<Point3D>(coordinates.length / 2);
+        for (var i = 0; i < coordinates.length; i += 2) {
+            final var x = coordinates[i];
+            final var y = coordinates[i + 1];
+            result.add(new InhomogeneousPoint3D(
+                    5.0 + x * u[0] + y * v[0], -3.0 + x * u[1] + y * v[1], 7.0 + x * u[2] + y * v[2]));
+        }
+        return result;
     }
 
     private static double[] absArray(final double[] array) {

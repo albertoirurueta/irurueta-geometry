@@ -191,6 +191,128 @@ class AlphaShapeTriangulator2DTest {
         assertEquals(3.0, area(result), ABSOLUTE_ERROR);
     }
 
+
+    /**
+     * Checks that convex polygon is triangulated providing indices that match the triangles, that the
+     * boundary is preserved (triangle areas add up to polygon area), that a pre-filled list is cleared and that a
+     * null list is accepted.
+     *
+     * @throws NotEnoughVerticesException if polygon cannot be built.
+     * @throws TriangulatorException      if triangulation fails.
+     */
+    @Test
+    void triangulate_whenPolygonAndIndicesForConvex_returnsMatchingIndices()
+            throws NotEnoughVerticesException, TriangulatorException {
+        final var polygon = new Polygon2D(vertices(0, 0, 4, 0, 4, 3, 0, 3));
+        final var triangulator = new AlphaShapeTriangulator2D();
+
+        final var indices = new ArrayList<int[]>();
+        indices.add(new int[]{-1, -1, -1});
+        final var triangles = triangulator.triangulate(polygon, indices);
+
+        assertFalse(triangles.isEmpty());
+        assertIndicesMatch(polygon, triangles, indices);
+        var area = 0.0;
+        for (final var triangle : triangles) {
+            area += triangle.getArea();
+        }
+        assertEquals(polygon.getArea(), area, ABSOLUTE_ERROR);
+
+        final var withoutIndices = triangulator.triangulate(polygon, null);
+        assertEquals(triangles.size(), withoutIndices.size());
+    }
+
+    /**
+     * Checks that concave L shape polygon is triangulated providing indices that match the triangles, that the
+     * boundary is preserved (triangle areas add up to polygon area), that a pre-filled list is cleared and that a
+     * null list is accepted.
+     *
+     * @throws NotEnoughVerticesException if polygon cannot be built.
+     * @throws TriangulatorException      if triangulation fails.
+     */
+    @Test
+    void triangulate_whenPolygonAndIndicesForConcaveLShape_returnsMatchingIndices()
+            throws NotEnoughVerticesException, TriangulatorException {
+        final var polygon = new Polygon2D(vertices(0, 0, 4, 0, 4, 2, 2, 2, 2, 4, 0, 4));
+        final var triangulator = new AlphaShapeTriangulator2D();
+
+        final var indices = new ArrayList<int[]>();
+        indices.add(new int[]{-1, -1, -1});
+        final var triangles = triangulator.triangulate(polygon, indices);
+
+        assertFalse(triangles.isEmpty());
+        assertIndicesMatch(polygon, triangles, indices);
+        var area = 0.0;
+        for (final var triangle : triangles) {
+            area += triangle.getArea();
+        }
+        assertEquals(polygon.getArea(), area, ABSOLUTE_ERROR);
+
+        final var withoutIndices = triangulator.triangulate(polygon, null);
+        assertEquals(triangles.size(), withoutIndices.size());
+    }
+
+    /**
+     * Checks that clockwise concave L shape polygon is triangulated providing indices that match the triangles, that the
+     * boundary is preserved (triangle areas add up to polygon area), that a pre-filled list is cleared and that a
+     * null list is accepted.
+     *
+     * @throws NotEnoughVerticesException if polygon cannot be built.
+     * @throws TriangulatorException      if triangulation fails.
+     */
+    @Test
+    void triangulate_whenPolygonAndIndicesForClockwiseConcaveLShape_returnsMatchingIndices()
+            throws NotEnoughVerticesException, TriangulatorException {
+        final var polygon = new Polygon2D(vertices(0, 0, 0, 4, 2, 4, 2, 2, 4, 2, 4, 0));
+        final var triangulator = new AlphaShapeTriangulator2D();
+
+        final var indices = new ArrayList<int[]>();
+        indices.add(new int[]{-1, -1, -1});
+        final var triangles = triangulator.triangulate(polygon, indices);
+
+        assertFalse(triangles.isEmpty());
+        assertIndicesMatch(polygon, triangles, indices);
+        var area = 0.0;
+        for (final var triangle : triangles) {
+            area += triangle.getArea();
+        }
+        assertEquals(polygon.getArea(), area, ABSOLUTE_ERROR);
+
+        final var withoutIndices = triangulator.triangulate(polygon, null);
+        assertEquals(triangles.size(), withoutIndices.size());
+    }
+
+    /**
+     * Checks that concave U shape polygon is triangulated providing indices that match the triangles, that the
+     * boundary is preserved (triangle areas add up to polygon area), that a pre-filled list is cleared and that a
+     * null list is accepted.
+     *
+     * @throws NotEnoughVerticesException if polygon cannot be built.
+     * @throws TriangulatorException      if triangulation fails.
+     */
+    @Test
+    void triangulate_whenPolygonAndIndicesForConcaveUShape_returnsMatchingIndices()
+            throws NotEnoughVerticesException, TriangulatorException {
+        final var polygon = new Polygon2D(vertices(0, 0, 5, 0, 5, 4, 4, 4, 4, 1, 1, 1, 1, 4, 0, 4));
+        final var triangulator = new AlphaShapeTriangulator2D();
+
+        final var indices = new ArrayList<int[]>();
+        indices.add(new int[]{-1, -1, -1});
+        final var triangles = triangulator.triangulate(polygon, indices);
+
+        assertFalse(triangles.isEmpty());
+        assertIndicesMatch(polygon, triangles, indices);
+        var area = 0.0;
+        for (final var triangle : triangles) {
+            area += triangle.getArea();
+        }
+        assertEquals(polygon.getArea(), area, ABSOLUTE_ERROR);
+
+        final var withoutIndices = triangulator.triangulate(polygon, null);
+        assertEquals(triangles.size(), withoutIndices.size());
+    }
+
+
     private static double area(final List<Triangle2D> triangles) {
         var sum = 0.0;
         for (final var triangle : triangles) {
@@ -233,5 +355,39 @@ class AlphaShapeTriangulator2DTest {
             }
         }
         return points;
+    }
+
+    /**
+     * Builds a polygon from flat coordinates.
+     *
+     * @param coordinates x, y pairs.
+     * @return list of vertices.
+     */
+    private static List<Point2D> vertices(final double... coordinates) {
+        final var result = new ArrayList<Point2D>();
+        for (var i = 0; i < coordinates.length; i += 2) {
+            result.add(new InhomogeneousPoint2D(coordinates[i], coordinates[i + 1]));
+        }
+        return result;
+    }
+
+    /**
+     * Asserts that indices are consistent with triangles and polygon vertices.
+     *
+     * @param polygon   polygon that was triangulated.
+     * @param triangles resulting triangles.
+     * @param indices   resulting indices.
+     */
+    private static void assertIndicesMatch(
+            final Polygon2D polygon, final List<Triangle2D> triangles, final List<int[]> indices) {
+        final var vertices = polygon.getVertices();
+        assertEquals(triangles.size(), indices.size());
+        for (var i = 0; i < triangles.size(); i++) {
+            final var triangleVertices = triangles.get(i).getVertices();
+            assertEquals(Triangle2D.NUM_VERTICES, indices.get(i).length);
+            for (var k = 0; k < Triangle2D.NUM_VERTICES; k++) {
+                assertSame(vertices.get(indices.get(i)[k]), triangleVertices.get(k));
+            }
+        }
     }
 }

@@ -69,6 +69,50 @@ class ConstrainedDelaunayTriangulator3DTest {
         assertThrows(TriangulatorException.class, () -> triangulator.triangulate(colinear, null));
     }
 
+    /**
+     * Checks that a convex polygon in a tilted plane is triangulated reporting consistent indices.
+     *
+     * @throws Exception if triangulation fails.
+     */
+    @Test
+    void triangulate_whenPolygonAndIndicesAndConvexPolygon_returnsConsistentIndices() throws Exception {
+        assertPolygonIndices(new ConstrainedDelaunayTriangulator3D(), convexTiltedPolygon(), false);
+    }
+
+    /**
+     * Checks that a concave polygon in a tilted plane is triangulated reporting consistent indices.
+     *
+     * @throws Exception if triangulation fails.
+     */
+    @Test
+    void triangulate_whenPolygonAndIndicesAndConcavePolygon_returnsConsistentIndices() throws Exception {
+        assertPolygonIndices(new ConstrainedDelaunayTriangulator3D(), concaveTiltedPolygon(), false);
+    }
+
+    /**
+     * Checks that a pre-filled indices list is cleared before storing indices.
+     *
+     * @throws Exception if triangulation fails.
+     */
+    @Test
+    void triangulate_whenPolygonAndPrefilledIndices_clearsListFirst() throws Exception {
+        assertPolygonIndices(new ConstrainedDelaunayTriangulator3D(), concaveTiltedPolygon(), true);
+    }
+
+    /**
+     * Checks that a null indices list is accepted and the triangles match the overload without indices.
+     *
+     * @throws Exception if triangulation fails.
+     */
+    @Test
+    void triangulate_whenPolygonAndNullIndices_returnsTriangles() throws Exception {
+        final var triangulator = new ConstrainedDelaunayTriangulator3D();
+        final var polygon = new Polygon3D(concaveTiltedPolygon());
+        final var triangles = triangulator.triangulate(polygon, null);
+        assertEquals(triangulator.triangulate(polygon).size(), triangles.size());
+        assertTrue(!triangles.isEmpty());
+    }
+
     private static Point3D tilt(final double x, final double y) {
         // plane z = 0.5 x + 0.25 y + 1
         return new InhomogeneousPoint3D(x, y, 0.5 * x + 0.25 * y + 1.0);
@@ -115,5 +159,69 @@ class ConstrainedDelaunayTriangulator3DTest {
                 assertSame(vertices.get(indices.get(t)[k]), tv.get(k));
             }
         }
+    }
+
+    /**
+     * Builds a point lying on the plane z = 0.5 x + 0.25 y + 1.
+     *
+     * @param x x coordinate.
+     * @param y y coordinate.
+     * @return point on the tilted plane.
+     */
+    private static Point3D onTiltedPlane(final double x, final double y) {
+        return new InhomogeneousPoint3D(x, y, 0.5 * x + 0.25 * y + 1.0);
+    }
+
+    /**
+     * Builds a convex polygon on a tilted plane.
+     *
+     * @return polygon vertices.
+     */
+    private static List<Point3D> convexTiltedPolygon() {
+        return List.of(onTiltedPlane(0, 0), onTiltedPlane(2, 0), onTiltedPlane(3, 1.5), onTiltedPlane(1, 3),
+                onTiltedPlane(-1, 1.5));
+    }
+
+    /**
+     * Builds an L shaped concave polygon on a tilted plane.
+     *
+     * @return polygon vertices.
+     */
+    private static List<Point3D> concaveTiltedPolygon() {
+        return List.of(onTiltedPlane(0, 0), onTiltedPlane(2, 0), onTiltedPlane(2, 1), onTiltedPlane(1, 1),
+                onTiltedPlane(1, 2), onTiltedPlane(0, 2));
+    }
+
+    /**
+     * Triangulates a polygon with indices and checks that indices are consistent with the triangles.
+     *
+     * @param triangulator triangulator to be used.
+     * @param vertices     polygon vertices.
+     * @param prefill      true to provide a pre-filled indices list.
+     * @throws Exception if triangulation fails.
+     */
+    private static void assertPolygonIndices(final Triangulator3D triangulator, final List<Point3D> vertices,
+                                             final boolean prefill) throws Exception {
+        final var polygon = new Polygon3D(vertices);
+        final var indices = new ArrayList<int[]>();
+        if (prefill) {
+            indices.add(new int[]{9, 9, 9});
+            indices.add(new int[]{9, 9, 9});
+        }
+        final var triangles = triangulator.triangulate(polygon, indices);
+        assertTrue(!triangles.isEmpty());
+        assertEquals(triangles.size(), indices.size());
+        assertEquals(triangulator.triangulate(polygon).size(), triangles.size());
+        final var polygonVertices = polygon.getVertices();
+        var area = 0.0;
+        for (var i = 0; i < triangles.size(); i++) {
+            assertEquals(3, indices.get(i).length);
+            final var triangleVertices = triangles.get(i).getVertices();
+            for (var k = 0; k < 3; k++) {
+                assertSame(polygonVertices.get(indices.get(i)[k]), triangleVertices.get(k));
+            }
+            area += triangles.get(i).getArea();
+        }
+        assertEquals(Math.abs(polygon.getArea()), area, 1e-6);
     }
 }

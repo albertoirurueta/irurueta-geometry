@@ -194,6 +194,49 @@ The vertices are not modified. Degenerate (colinear or coincident) triangles, an
 or with non-finite coordinates, throw `ColinearPointsException`. The threshold is an absolute area in squared
 coordinate units (not scale invariant), so very small triangles need a smaller threshold than the default `1e-9`.
 
+[#triangle-quality]
+=== Triangle quality: smallest angle and aspect ratio
+
+Both classes measure how close a triangle is to equilateral, which is what the Delaunay methods try to maximise
+(<<delaunay-property>>). They are computed from the side lengths and the corner angles only, so they are identical in 2D
+and 3D and need no circle construction (`Triangle3D` has no circumsphere helpers):
+
+[cols="1,3",options="header"]
+|===
+|Operation |Notes
+
+|`getSmallestAngle()`, static `smallestAngle(v1, v2, v3)` and `smallestAngle(triangle)`
+|Smallest interior angle in radians, between `0` and stem:[\pi/3] (equilateral). `0.0` for a degenerate triangle
+ (any edge of zero length, or colinear vertices).
+
+|`getAspectRatio()`, static `aspectRatio(v1, v2, v3)` and `aspectRatio(triangle)`
+|stem:[R/(2r)], `1.0` for an equilateral triangle and growing as the triangle degrades.
+ `Double.POSITIVE_INFINITY` for a degenerate triangle.
+|===
+
+The angle of each corner is stem:[\operatorname{atan2}(\lVert\mathbf{e}_1\times\mathbf{e}_2\rVert,\ \mathbf{e}_1\cdot\mathbf{e}_2)]
+for its two edge vectors, which stays accurate for very small and very flat angles, where an `acos` of a dot product would
+lose precision. For the aspect ratio, with side lengths stem:[a,b,c] and semi-perimeter stem:[s=(a+b+c)/2], the
+circumradius is stem:[R=\dfrac{abc}{4A}] and the inradius stem:[r=\dfrac{A}{s}] (see <<triangle-circles>>), and Heron's
+formula stem:[A=\sqrt{s(s-a)(s-b)(s-c)}] gives
+
+[stem]
+++++
+\frac{R}{2r}=\frac{abc}{8\,(s-a)(s-b)(s-c)}
+++++
+
+The value is `1` only for the equilateral triangle (Euler's inequality stem:[R\ge 2r]). A right isosceles triangle gives
+stem:[1/(2(\sqrt2-1))\approx1.207], and a thin sliver gives a large value. When stem:[(s-a)(s-b)(s-c)\le 0] (colinear or
+repeated vertices) the result is `Double.POSITIVE_INFINITY`.
+
+[source,java]
+----
+final var triangle = new Triangle2D(new InhomogeneousPoint2D(0.0, 0.0),
+        new InhomogeneousPoint2D(1.0, 0.0), new InhomogeneousPoint2D(0.0, 1.0));
+final var angle = triangle.getSmallestAngle();   // pi / 4
+final var ratio = triangle.getAspectRatio();     // approximately 1.2071
+----
+
 [#polygon]
 == Polygon2D / Polygon3D
 
@@ -237,8 +280,39 @@ Other operations:
 * **`getShortestDistance(point)` / `getClosestPoint(point)`** -- distance to and nearest point of the polygon boundary:
   the nearest orthogonal projection onto a boundary segment, or the nearest vertex if no projection falls inside its
   segment (as for the triangle, the result is on the boundary even for interior points).
-* There is **no dedicated `isConvex()`** method on either class -- convexity is only tested implicitly, and
-  locally, inside the triangulators (see below).
+* **`isConvex()`** -- strict convexity test, see <<polygon-convex>>.
+
+[#polygon-convex]
+=== Convexity test
+
+`Polygon2D` and `Polygon3D` provide `isConvex()`, `isConvex(threshold)` and the static
+`isConvex(vertices, threshold)` (`Polygon2D.isConvex(List<Point2D>, double)`, `Polygon3D.isConvex(List<Point3D>, double)`).
+The same test is used by `DelaunayTriangulator2D` to decide between pure and constrained Delaunay, and by the automatic
+method (<<automatic>>). The rule is *strict*:
+
+* at every corner, with edge vectors stem:[\mathbf{e}_1] (incoming) and stem:[\mathbf{e}_2] (outgoing), the cross product
+  must have the same sign for all corners and satisfy
++
+[stem]
+++++
+\lvert\mathbf{e}_1\times\mathbf{e}_2\rvert>\text{threshold}\;\lVert\mathbf{e}_1\rVert\,\lVert\mathbf{e}_2\rVert
+++++
++
+that is, the threshold is a *relative* tolerance on the sine of the turning angle (`isConvex()` uses
+`DEFAULT_THRESHOLD`, `1e-9`; the Delaunay triangulators use `1e-12`). It is therefore scale invariant;
+* the total turning must be exactly one turn, which rejects self-intersecting and star-shaped boundaries such as a
+  pentagram;
+* consecutive *colinear* or repeated vertices make the polygon *not convex* (the corner has no turn), so a square with an
+  extra vertex in the middle of an edge is reported as not convex;
+* both orientations (clockwise and counterclockwise) count as convex;
+* fewer than 3 vertices, non-finite coordinates and points at infinity return `false`; a negative threshold throws
+  `IllegalArgumentException`.
+
+*3D.* `Polygon3D.isConvex` projects the vertices onto the plane orthogonal to the Newell normal (<<planar-projection>>),
+exactly as `DelaunayTriangulator3D.triangulate(Polygon3D)` does, and applies the 2D test to the projection, so "convex"
+means the same in both. A degenerate polygon (zero Newell normal, for instance all vertices colinear) returns `false`. A
+non-planar polygon is judged on its projection only: a slightly non-planar convex quad is convex, and a strongly
+non-planar polygon can be reported convex even though its 3D triangulation is not flat.
 
 [#polygon-3d]
 === Polygon3D: vector area, orientation and the Newell normal
@@ -299,8 +373,9 @@ may overlap or invert regions.
 [#ear-clipping]
 == Triangulation: ear clipping ("Van Gogh" algorithm)
 
-`TriangulatorMethod` supports three values: `VAN_GOGH_TRIANGULATOR` (the default), `DELAUNAY_TRIANGULATOR` and
-`CONSTRAINED_DELAUNAY_TRIANGULATOR` (see <<delaunay,Delaunay triangulation>> below).
+`TriangulatorMethod` supports `VAN_GOGH_TRIANGULATOR` (the default), `DELAUNAY_TRIANGULATOR`,
+`CONSTRAINED_DELAUNAY_TRIANGULATOR` (see <<delaunay,Delaunay triangulation>> below), the 3D surface methods of
+<<surface-3d>> and `AUTOMATIC_TRIANGULATOR` (<<automatic>>).
 `VanGoghTriangulator2D`/`3D` implement the classic **ear-clipping** algorithm.
 
 *Problem.* Given a simple polygon with stem:[n] vertices, split it into triangles whose vertices are polygon vertices and
@@ -572,6 +647,7 @@ flowchart TD
     D -->|CONVEX_HULL, COCONE in 2D| G
     D -->|ALPHA_SHAPE in 2D| J["Delaunay triangles with circumradius not larger than alpha"]
     D -->|CONVEX_HULL, ALPHA_SHAPE, COCONE in 3D| K["tetrahedralization: hull, alpha-shape boundary or Cocone surface"]
+    D -->|AUTOMATIC| L["per polygon: triangle, quad split, Delaunay or constrained, Van Gogh fallback"]
     G --> H["engine: super-triangle, random insertion, in-circle flips"]
     H --> I["hull pockets filled, final flip pass"]
     E --> R
@@ -579,6 +655,7 @@ flowchart TD
     I --> R
     J --> R
     K --> R
+    L --> R
 ....
 
 In 2D, `CONVEX_HULL_TRIANGULATOR` and `COCONE_TRIANGULATOR` map explicitly to `DelaunayTriangulator2D`, whose result already
@@ -627,6 +704,72 @@ for (final var triangle : delaunay) {
 // N = 6 points, n = 4 on the convex hull: T = 2N - n - 2 = 6 triangles
 System.out.println(delaunay.size());
 ----
+
+[#polygon-indices]
+=== Polygon overload with vertex indices
+
+Every triangulator has `triangulate(polygon)` and `triangulate(polygon, indices)`, for `Polygon2D` and `Polygon3D`
+(`Triangulator2D`/`Triangulator3D` declare it abstract, so it is implemented by every subclass; the plain overload
+delegates to it with `null`). For every `TriangulatorMethod` the polygon boundary is kept: no triangle lies outside a
+concave polygon. The `indices` contract is the one of the list overloads:
+
+* the list is cleared first, then one `int[3]` is added per returned triangle, in the same order;
+* each entry holds the positions of the triangle vertices in `polygon.getVertices()`, in the triangle's own vertex order;
+* nothing is stored when `indices` is `null`.
+
+The point-cloud methods (`CONVEX_HULL_TRIANGULATOR`, `ALPHA_SHAPE_TRIANGULATOR`, `COCONE_TRIANGULATOR`) delegate to their
+`ConstrainedDelaunayTriangulator2D`/`3D`, as their `triangulate(polygon)` already did.
+
+[source,java]
+----
+// polygon read from a file: the vertex i of the polygon is the record i of the file
+final var polygon = new Polygon2D(vertices);
+final var indices = new ArrayList<int[]>();
+final var triangles = Triangulator2D.create(TriangulatorMethod.CONSTRAINED_DELAUNAY_TRIANGULATOR)
+        .triangulate(polygon, indices);
+for (var i = 0; i < triangles.size(); i++) {
+    final var triangle = triangles.get(i);
+    final var fileRecords = indices.get(i); // e.g. {0, 1, 4}: records of the three corners
+    // triangle.getVertex1() equals vertices.get(fileRecords[0]), and so on
+}
+----
+
+[#automatic]
+=== Automatic method
+
+`AUTOMATIC_TRIANGULATOR` (appended last to `TriangulatorMethod`, so the ordinals of the other values do not change) is
+implemented by `AutomaticTriangulator2D`/`3D` and is available through `Triangulator2D/3D.create(method)` and
+`Polygon2D/3D.setTriangulatorMethod`. It selects the algorithm for each polygon. All its overloads, including the list
+ones, treat the vertices as an *ordered polygon* (like the constrained method), since selection per polygon only
+makes sense for a boundary:
+
+[cols="2,4",options="header"]
+|===
+|Polygon |Result
+
+|Fewer than 3 vertices
+|`TriangulatorException`
+
+|3 vertices
+|The triangle as is, with indices `{0, 1, 2}`.
+
+|4 vertices
+|Split along the diagonal that maximises the smallest interior angle of the two triangles (<<triangle-quality>>). In a
+ concave quad the only valid diagonal is the one through the reflex vertex. A diagonal is valid when both of its triangles
+ keep the orientation of the quad.
+
+|More than 4 vertices, convex (<<polygon-convex>>, tolerance `1e-12`)
+|`DelaunayTriangulator2D`/`3D`.
+
+|Otherwise (concave)
+|`ConstrainedDelaunayTriangulator2D`/`3D`.
+
+|Any `TriangulatorException` of the previous rules
+|Retried with `VanGoghTriangulator2D`/`3D`; the exception is rethrown if that fails too.
+|===
+
+In 3D the quad diagonals are validated on the `PlanarProjection` of the quad. `DEFAULT_TRIANGULATOR_METHOD` remains
+`VAN_GOGH_TRIANGULATOR`. Instances are not thread-safe.
 
 [#surface-3d]
 == Truly 3D surface triangulations
@@ -853,7 +996,7 @@ are derived above from first principles. See the xref:reference.adoc#bibliograph
 
 * `Triangle2D`, `Triangle3D`, `Polygon2D`, `Polygon3D`
 * `Triangulator2D`, `Triangulator3D`, `TriangulatorMethod`, `TriangulatorException`
-* `VanGoghTriangulator2D`, `VanGoghTriangulator3D`
+* `VanGoghTriangulator2D`, `VanGoghTriangulator3D`, `AutomaticTriangulator2D`, `AutomaticTriangulator3D`
 * `DelaunayTriangulator2D`, `DelaunayTriangulator3D`, `ConstrainedDelaunayTriangulator2D`, `ConstrainedDelaunayTriangulator3D`
 * `ConvexHullTriangulator3D`, `AlphaShapeTriangulator2D`, `AlphaShapeTriangulator3D`, `CoconeTriangulator3D`, and the
   package-private `AutomaticAlpha`

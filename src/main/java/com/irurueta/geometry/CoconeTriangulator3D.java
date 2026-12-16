@@ -126,15 +126,25 @@ public class CoconeTriangulator3D extends Triangulator3D {
     }
 
     /**
-     * Triangulates a polygon delegating to {@link ConstrainedDelaunayTriangulator3D}.
+     * Triangulates provided polygon by dividing it into a set of triangles, also reporting the vertex indices
+     * of each triangle.
+     * The polygon boundary is preserved.
      *
      * @param polygon Polygon to be triangulated.
+     * @param indices List where indices of original vertices will be stored. The list is cleared first and
+     *                one {@code int[3]} is added per resulting triangle, in the same order as the returned
+     *                triangles. Each index refers to a position in {@code polygon.getVertices()}. Notice
+     *                that vertices indices might be repeated because vertices might appear in
+     *                more than one triangle after triangulation. If this parameter is null,
+     *                indices won't be stored in this list.
      * @return List of triangles forming the polygon that has been triangulated.
      * @throws TriangulatorException Raised if triangulation cannot be done.
+     *                               Usually this indicates numerical instability or polygon degeneracy.
      */
     @Override
-    public List<Triangle3D> triangulate(final Polygon3D polygon) throws TriangulatorException {
-        return polygonTriangulator.triangulate(polygon);
+    public List<Triangle3D> triangulate(final Polygon3D polygon, final List<int[]> indices)
+            throws TriangulatorException {
+        return polygonTriangulator.triangulate(polygon.getVertices(), indices);
     }
 
     /**

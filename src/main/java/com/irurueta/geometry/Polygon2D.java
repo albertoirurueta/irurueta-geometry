@@ -386,6 +386,91 @@ public class Polygon2D implements Serializable {
     }
 
     /**
+     * Checks whether a polygon defined by ordered vertices is strictly convex.
+     * A polygon is convex when every corner turns to the same side (both clockwise and counterclockwise
+     * orientations are accepted) and the boundary winds exactly once around its interior, so self-intersecting or
+     * star-shaped boundaries are rejected.
+     * The rule is strict: a corner is accepted only if {@code |cross| > threshold * |e1| * |e2|}, where
+     * {@code e1} and {@code e2} are the edges meeting at the corner, so {@code threshold} is a relative tolerance on
+     * the sine of the turning angle. Hence consecutive colinear or repeated vertices make the polygon not convex.
+     * See the "Polygon2D / Polygon3D" section of the triangles and polygons documentation page.
+     *
+     * @param vertices  ordered polygon vertices.
+     * @param threshold relative tolerance on the sine of the turning angle of each corner.
+     * @return true if the polygon is convex, false otherwise (including when there are less than
+     * {@link #MIN_VERTICES} vertices, or any vertex is null, at infinity or has non-finite coordinates).
+     * @throws IllegalArgumentException if provided threshold is negative.
+     */
+    public static boolean isConvex(final List<Point2D> vertices, final double threshold) {
+        if (threshold < MIN_THRESHOLD) {
+            throw new IllegalArgumentException();
+        }
+        if (vertices == null) {
+            return false;
+        }
+        final var n = vertices.size();
+        if (n < MIN_VERTICES) {
+            return false;
+        }
+
+        for (final var vertex : vertices) {
+            if (vertex == null || vertex.isAtInfinity()
+                    || !Double.isFinite(vertex.getInhomX()) || !Double.isFinite(vertex.getInhomY())) {
+                return false;
+            }
+        }
+
+        var sign = 0;
+        var totalAngle = 0.0;
+        for (var i = 0; i < n; i++) {
+            final var p0 = vertices.get(i);
+            final var p1 = vertices.get((i + 1) % n);
+            final var p2 = vertices.get((i + 2) % n);
+            final var e1x = p1.getInhomX() - p0.getInhomX();
+            final var e1y = p1.getInhomY() - p0.getInhomY();
+            final var e2x = p2.getInhomX() - p1.getInhomX();
+            final var e2y = p2.getInhomY() - p1.getInhomY();
+            final var cross = e1x * e2y - e1y * e2x;
+            final var dot = e1x * e2x + e1y * e2y;
+            final var norm = Math.hypot(e1x, e1y) * Math.hypot(e2x, e2y);
+            if (Double.isNaN(cross) || Math.abs(cross) <= threshold * norm) {
+                return false;
+            }
+            final var currentSign = cross > 0.0 ? 1 : -1;
+            if (sign == 0) {
+                sign = currentSign;
+            } else if (sign != currentSign) {
+                return false;
+            }
+            totalAngle += Math.atan2(cross, dot);
+        }
+        // a convex polygon turns exactly once (2 * PI), star shaped polygons turn more
+        return Math.abs(Math.abs(totalAngle) - 2.0 * Math.PI) < 1e-6;
+    }
+
+    /**
+     * Determines whether this polygon is strictly convex.
+     * See {@link #isConvex(List, double)} for the exact rule.
+     *
+     * @param threshold relative tolerance on the sine of the turning angle of each corner.
+     * @return true if this polygon is convex, false otherwise.
+     * @throws IllegalArgumentException if provided threshold is negative.
+     */
+    public boolean isConvex(final double threshold) {
+        return isConvex(vertices, threshold);
+    }
+
+    /**
+     * Determines whether this polygon is strictly convex using {@link #DEFAULT_THRESHOLD}.
+     * See {@link #isConvex(List, double)} for the exact rule.
+     *
+     * @return true if this polygon is convex, false otherwise.
+     */
+    public boolean isConvex() {
+        return isConvex(DEFAULT_THRESHOLD);
+    }
+
+    /**
      * Returns the shortest distance from provided point to a border of this
      * polygon. Note that borders are segments defined by consecutive vertices.
      *

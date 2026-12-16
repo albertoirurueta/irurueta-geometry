@@ -17,6 +17,8 @@ package com.irurueta.geometry;
 
 import com.irurueta.statistics.UniformRandomizer;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -84,6 +86,9 @@ class Triangulator2DTest {
 
         triangulator = Triangulator2D.create(TriangulatorMethod.CONSTRAINED_DELAUNAY_TRIANGULATOR);
         assertInstanceOf(ConstrainedDelaunayTriangulator2D.class, triangulator);
+
+        triangulator = Triangulator2D.create(TriangulatorMethod.AUTOMATIC_TRIANGULATOR);
+        assertInstanceOf(AutomaticTriangulator2D.class, triangulator);
 
         // default still Van Gogh
         assertInstanceOf(VanGoghTriangulator2D.class, Triangulator2D.create());
@@ -165,6 +170,95 @@ class Triangulator2DTest {
 
         assertFalse(polygon.isInside(point2));
         assertFalse(inside2);
+    }
+
+    /**
+     * Checks that every method triangulates concave polygons (L and U shapes, in both orientations when supported)
+     * preserving the boundary: triangle areas add up to the polygon area, triangle centroids are inside the
+     * polygon and indices match the triangles.
+     *
+     * @param method triangulator method.
+     * @throws NotEnoughVerticesException if polygon cannot be built.
+     * @throws TriangulatorException      if triangulation fails.
+     */
+    @ParameterizedTest
+    @EnumSource(TriangulatorMethod.class)
+    void triangulate_whenConcavePolygonAndIndices_preservesBoundaryAndReturnsMatchingIndices(
+            final TriangulatorMethod method) throws NotEnoughVerticesException, TriangulatorException {
+        final var triangulator = Triangulator2D.create(method);
+
+        // ear clipping only supports counter-clockwise polygons
+        final var shapes = new ArrayList<List<Point2D>>();
+        shapes.add(concaveVertices(0, 0, 4, 0, 4, 2, 2, 2, 2, 4, 0, 4));
+        shapes.add(concaveVertices(0, 0, 5, 0, 5, 4, 4, 4, 4, 1, 1, 1, 1, 4, 0, 4));
+        if (method != TriangulatorMethod.VAN_GOGH_TRIANGULATOR) {
+            shapes.add(concaveVertices(0, 0, 0, 4, 2, 4, 2, 2, 4, 2, 4, 0));
+            shapes.add(concaveVertices(0, 0, 0, 4, 1, 4, 1, 1, 4, 1, 4, 4, 5, 4, 5, 0));
+        }
+        for (final var shape : shapes) {
+            final var polygon = new Polygon2D(shape);
+            final var indices = new ArrayList<int[]>();
+            indices.add(new int[]{-1, -1, -1});
+
+            final var triangles = triangulator.triangulate(polygon, indices);
+
+            assertFalse(triangles.isEmpty());
+            assertEquals(triangles.size(), indices.size());
+            var area = 0.0;
+            for (var i = 0; i < triangles.size(); i++) {
+                final var triangle = triangles.get(i);
+                area += triangle.getArea();
+
+                final var v = triangle.getVertices();
+                final var centroid = new InhomogeneousPoint2D(
+                        (v.get(0).getInhomX() + v.get(1).getInhomX() + v.get(2).getInhomX()) / 3.0,
+                        (v.get(0).getInhomY() + v.get(1).getInhomY() + v.get(2).getInhomY()) / 3.0);
+                assertTrue(isInside(shape, centroid));
+
+                for (var k = 0; k < Triangle2D.NUM_VERTICES; k++) {
+                    assertSame(shape.get(indices.get(i)[k]), v.get(k));
+                }
+            }
+            assertEquals(polygon.getArea(), area, ABSOLUTE_ERROR);
+        }
+    }
+
+    /**
+     * Ray casting point in polygon test, valid for any polygon orientation.
+     *
+     * @param polygon polygon vertices.
+     * @param point   point to be checked.
+     * @return true if point is inside polygon.
+     */
+    private static boolean isInside(final List<Point2D> polygon, final Point2D point) {
+        var inside = false;
+        final var n = polygon.size();
+        var j = n - 1;
+        for (var i = 0; i < n; i++) {
+            final var pi = polygon.get(i);
+            final var pj = polygon.get(j);
+            if ((pi.getInhomY() > point.getInhomY()) != (pj.getInhomY() > point.getInhomY())
+                    && point.getInhomX() < (pj.getInhomX() - pi.getInhomX()) * (point.getInhomY() - pi.getInhomY())
+                    / (pj.getInhomY() - pi.getInhomY()) + pi.getInhomX()) {
+                inside = !inside;
+            }
+            j = i;
+        }
+        return inside;
+    }
+
+    /**
+     * Builds polygon vertices from flat coordinates.
+     *
+     * @param coordinates x, y pairs.
+     * @return list of vertices.
+     */
+    private static List<Point2D> concaveVertices(final double... coordinates) {
+        final var result = new ArrayList<Point2D>();
+        for (var i = 0; i < coordinates.length; i += 2) {
+            result.add(new InhomogeneousPoint2D(coordinates[i], coordinates[i + 1]));
+        }
+        return result;
     }
 
     private static List<Point2D> buildPolygonVertices(final int sides, final double radius) {
