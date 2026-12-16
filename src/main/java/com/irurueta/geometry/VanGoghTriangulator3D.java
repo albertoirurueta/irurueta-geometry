@@ -36,6 +36,20 @@ import java.util.List;
  * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-de-berg">bib-de-berg</a>
  * and
  * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-mei-ear-clipping">bib-mei-ear-clipping</a>).
+ * <p>
+ * Tolerances are relative to the size of the polygon, so that a polygon and any scaled copy of it produce
+ * the same triangulation whatever the units of its coordinates. Being {@code L} the longest side of the
+ * axis-aligned bounding box of the original polygon, the area tolerance is {@code 1e-12 * L^2}, or the area
+ * error caused by rounding ({@code 4 * ulp(1) * M * L}, being {@code M} the largest absolute coordinate) when the
+ * polygon is so far from the origin that it is larger (used to
+ * decide whether a point lies inside a triangle, to determine the orientation of polygons and whether a
+ * triangle is degenerate) and the distance tolerance is {@code 1e-12 * L} (used to decide whether a polygon
+ * vertex coincides with a vertex of the triangle being tested).
+ * <p>
+ * A degenerate polygon (all its vertices colinear or coincident, so that no resulting triangle has an area
+ * greater than the area tolerance, or with non-finite coordinates) cannot be triangulated and a
+ * {@link TriangulatorException} is thrown. A colinear final triangle is still discarded when other valid
+ * triangles exist, e.g. a square with an additional vertex in the middle of one of its sides.
  */
 public class VanGoghTriangulator3D extends Triangulator3D {
 
@@ -171,6 +185,11 @@ public class VanGoghTriangulator3D extends Triangulator3D {
      * A triangle is considered an ear if no other vertex of the polygon lies
      * within the triangle and if the triangle is not convex (is concave).
      *
+     * <p>
+     * Tolerances are relative to the size (longest side of the axis-aligned bounding box) of the provided
+     * polygon: {@code 1e-12 * L^2} for areas (or the area error caused by rounding if larger) and {@code 1e-12 * L} for distances, so the result does not
+     * depend on the units of the coordinates.
+     *
      * @param triangle        A triangle.
      * @param polygonVertices A list of points forming the remaining polygon
      * @return true if triangle is ear, false otherwise.
@@ -180,38 +199,8 @@ public class VanGoghTriangulator3D extends Triangulator3D {
      */
     public static boolean isEar(final Triangle3D triangle, final List<Point3D> polygonVertices)
             throws CoincidentPointsException {
-
-        boolean isInside;
-        boolean isReversed;
-        // in a counterclockwise polygon, reversed orientation means that
-        // triangle is not convex and cannot be an ear
-
-        final var triangleVertices = triangle.getVertices();
-
-        // check that no points in the polygon (aside from points belonging to
-        // the triangle) lie inside the triangle
-        for (final var testPoint : polygonVertices) {
-            // Do not compare with polygon elements which are triangle points
-            // if end is reached then polygon and triangle is equal and hence the
-            // polygon is the ear
-            if (triangleVertices.contains(testPoint)) {
-                continue;
-            }
-
-            isInside = triangle.isInside(testPoint);
-            isReversed = isPolygonOrientationReversed(triangleVertices, polygonVertices);
-
-            // if a point is inside the triangle or orientation is reversed, then
-            // it is not an ear
-            if (isInside || isReversed) {
-                return false;
-            }
-        }
-
-        // no points in the polygon where found inside the triangle and
-        // orientation is the same, so an ear is detected
-        return true;
-
+        final var tolerances = tolerances(polygonVertices);
+        return isEar(triangle, polygonVertices, tolerances[0], tolerances[1]);
     }
 
     /**
@@ -312,6 +301,10 @@ public class VanGoghTriangulator3D extends Triangulator3D {
             throw new TriangulatorException();
         }
 
+        final var tolerances = tolerances(originalVertices);
+        final var areaTolerance = tolerances[0];
+        final var distanceTolerance = tolerances[1];
+
         final var result = new LinkedList<Triangle3D>();
 
         boolean isEar;
@@ -341,7 +334,7 @@ public class VanGoghTriangulator3D extends Triangulator3D {
                 }
 
                 try {
-                    isEar = isEar(triangle, verticesCopy);
+                    isEar = isEar(triangle, verticesCopy, areaTolerance, distanceTolerance);
                 } catch (CoincidentPointsException e) {
                     isEar = false;
                 }
@@ -372,12 +365,22 @@ public class VanGoghTriangulator3D extends Triangulator3D {
         // instantiate final triangle
         triangle = new Triangle3D(verticesCopy.get(0), verticesCopy.get(1), verticesCopy.get(2));
 
-        final var arePointsColinear = triangle.areVerticesColinear();
-
         // only add final triangle if not co-linear (area greater than small
         // threshold)
-        if (!arePointsColinear) {
+        if (!triangle.areVerticesColinear(areaTolerance)) {
             result.add(triangle);
+        }
+
+        // if no triangle has a significant area, the polygon is degenerate (this also covers NaN areas)
+        var valid = false;
+        for (final var t : result) {
+            if (t.getArea() > areaTolerance) {
+                valid = true;
+                break;
+            }
+        }
+        if (!valid) {
+            throw new TriangulatorException("degenerate polygon");
         }
 
         // add indices of triangles verticesCopy
@@ -418,5 +421,92 @@ public class VanGoghTriangulator3D extends Triangulator3D {
                 indices.add(triangleIndices);
             }
         }
+    }
+
+    /**
+     * Computes the tolerances relative to the size of a polygon.
+     *
+     * @param vertices Vertices of the polygon.
+     * @return array containing the area tolerance and the distance tolerance.
+     */
+    private static double[] tolerances(final List<Point3D> vertices) {
+        final var numVertices = vertices.size();
+        final var x = new double[numVertices];
+        final var y = new double[numVertices];
+        final var z = new double[numVertices];
+        for (var i = 0; i < numVertices; i++) {
+            final var p = vertices.get(i);
+            x[i] = p.getInhomX();
+            y[i] = p.getInhomY();
+            z[i] = p.getInhomZ();
+        }
+        final var size = DelaunayTriangulator2D.size(x, y, z);
+        return new double[]{
+                DelaunayTriangulator2D.areaTolerance(x, y, z), DelaunayTriangulator2D.RELATIVE_TOLERANCE * size};
+    }
+
+    /**
+     * Determines if provided triangle can be considered as an ear of the remaining polygon, using the
+     * provided tolerances.
+     *
+     * @param triangle          A triangle.
+     * @param polygonVertices   A list of points forming the remaining polygon.
+     * @param areaTolerance     Area tolerance relative to the size of the original polygon.
+     * @param distanceTolerance Distance tolerance relative to the size of the original polygon.
+     * @return true if triangle is ear, false otherwise.
+     * @throws CoincidentPointsException Raised if orientation of polygons cannot be determined.
+     */
+    private static boolean isEar(
+            final Triangle3D triangle, final List<Point3D> polygonVertices, final double areaTolerance,
+            final double distanceTolerance) throws CoincidentPointsException {
+
+        final var triangleVertices = triangle.getVertices();
+
+        // check that no points in the polygon (aside from points belonging to
+        // the triangle) lie inside the triangle
+        for (final var testPoint : polygonVertices) {
+            // Do not compare with polygon elements which are triangle points
+            if (isTriangleVertex(triangleVertices, testPoint, distanceTolerance)) {
+                continue;
+            }
+
+            // in a counterclockwise polygon, reversed orientation means that
+            // triangle is not convex and cannot be an ear
+            final var isInside = triangle.isInside(testPoint, areaTolerance);
+            final var isReversed = isOrientationReversed(
+                    Polygon3D.getAngleBetweenPolygons(triangleVertices, polygonVertices, areaTolerance));
+
+            // if a point is inside the triangle or orientation is reversed, then
+            // it is not an ear
+            if (isInside || isReversed) {
+                return false;
+            }
+        }
+
+        // no points in the polygon where found inside the triangle and
+        // orientation is the same, so an ear is detected
+        return true;
+    }
+
+    /**
+     * Determines whether a point is one of the vertices of a triangle: either the same instance or a point
+     * whose inhomogeneous coordinates differ at most the distance tolerance.
+     *
+     * @param triangleVertices  Vertices of the triangle.
+     * @param point             Point to be checked.
+     * @param distanceTolerance Maximum difference of each coordinate.
+     * @return true if the point is a vertex of the triangle, false otherwise.
+     */
+    @SuppressWarnings("PMD.CompareObjectsWithEquals")
+    private static boolean isTriangleVertex(
+            final List<Point3D> triangleVertices, final Point3D point, final double distanceTolerance) {
+        for (final var vertex : triangleVertices) {
+            if (vertex == point || (Math.abs(vertex.getInhomX() - point.getInhomX()) <= distanceTolerance
+                    && Math.abs(vertex.getInhomY() - point.getInhomY()) <= distanceTolerance
+                    && Math.abs(vertex.getInhomZ() - point.getInhomZ()) <= distanceTolerance)) {
+                return true;
+            }
+        }
+        return false;
     }
 }

@@ -22,8 +22,10 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -44,6 +46,10 @@ class Polygon3DTest {
     private static final int INHOM_COORDS = 3;
 
     private static final int TIMES = 100;
+
+    private static final long RANDOM_SEED = 12345L;
+    private static final int RANDOM_PLANES = 10000;
+    private static final double ANGLE_ERROR = 1e-6;
 
     @Test
     void constants_whenChecked_haveExpectedValues() {
@@ -703,6 +709,36 @@ class Polygon3DTest {
     }
 
     @Test
+    void getAngleBetweenPolygons_whenSamePolygonOnRandomPlanes_returnsZeroNeverNaN()
+            throws CoincidentPointsException {
+        final var random = new Random(RANDOM_SEED);
+        for (var i = 0; i < RANDOM_PLANES; i++) {
+            final var vertices = randomTriangle(random);
+
+            final var angle = Polygon3D.getAngleBetweenPolygons(vertices, vertices);
+
+            assertFalse(Double.isNaN(angle));
+            assertEquals(0.0, angle, ANGLE_ERROR);
+        }
+    }
+
+    @Test
+    void getAngleBetweenPolygons_whenReversedPolygonOnRandomPlanes_returnsPiNeverNaN()
+            throws CoincidentPointsException {
+        final var random = new Random(RANDOM_SEED);
+        for (var i = 0; i < RANDOM_PLANES; i++) {
+            final var vertices = randomTriangle(random);
+            final var reversed = new ArrayList<>(vertices);
+            Collections.reverse(reversed);
+
+            final var angle = Polygon3D.getAngleBetweenPolygons(vertices, reversed);
+
+            assertFalse(Double.isNaN(angle));
+            assertEquals(Math.PI, angle, ANGLE_ERROR);
+        }
+    }
+
+    @Test
     void serialize_whenDeserialized_returnsEqualInstance() throws NotEnoughVerticesException, TriangulatorException, IOException,
             ClassNotFoundException {
         final var randomizer = new UniformRandomizer();
@@ -866,5 +902,15 @@ class Polygon3DTest {
             out[i] = Math.abs(array[i]);
         }
         return out;
+    }
+
+    private static List<Point3D> randomTriangle(final Random random) {
+        final var vertices = new ArrayList<Point3D>();
+        for (var k = 0; k < 3; k++) {
+            vertices.add(new InhomogeneousPoint3D(
+                    random.nextDouble() * 20.0 - 10.0, random.nextDouble() * 20.0 - 10.0,
+                    random.nextDouble() * 20.0 - 10.0));
+        }
+        return vertices;
     }
 }

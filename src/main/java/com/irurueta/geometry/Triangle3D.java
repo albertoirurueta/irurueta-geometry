@@ -1382,7 +1382,9 @@ public class Triangle3D implements Serializable {
 
         final var dotProduct = (x1 * x2 + y1 * y2 + z1 * z2) / (norm1 * norm2);
 
-        return Math.acos(dotProduct);
+        // rounding can push the dot product of (anti)parallel normals slightly out of [-1, 1], which made
+        // acos return NaN
+        return Math.acos(Math.max(-1.0, Math.min(1.0, dotProduct)));
     }
 
     /**

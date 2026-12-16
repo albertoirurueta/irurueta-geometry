@@ -31,6 +31,12 @@ import java.util.Set;
  * triangle lies strictly inside the circumcircle and the quadrilateral formed by both triangles is strictly
  * convex. No Steiner points are added, so the result is Delaunay only where the polygon boundary allows it.
  * <p>
+ * Co-circular ties are not flipped: a diagonal is flipped only when the in-circle predicate exceeds
+ * {@code 1e-12 * d^4}, being {@code d} the largest distance from the vertex opposite to the diagonal to the other
+ * three vertices of the quadrilateral. This tolerance is local to the four points of each flip and not relative to
+ * the polygon, so that rounding does not select one among several equally valid triangulations of, for
+ * example, a regular polygon at different scales.
+ * <p>
  * Reference: Mei, Tipper, Xu, "Ear-clipping Based Algorithms of Generating High-quality Polygon Triangulation"
  * (arXiv:1212.6038).
  * <p>
@@ -257,8 +263,10 @@ public class ConstrainedDelaunayTriangulator2D extends Triangulator2D {
                 b = v;
             }
         }
-        // inCircle is the in-circle predicate shared with the pure Delaunay algorithm
-        if (DelaunayEngine.inCircle(x[i], y[i], x[j], y[j], x[a], y[a], x[b], y[b]) <= 0.0
+        // inCircle is the in-circle predicate shared with the pure Delaunay algorithm. Co-circular ties (within a
+        // relative tolerance) are not flipped, so that rounding does not select one of the equally valid splits
+        if (DelaunayEngine.inCircle(x[i], y[i], x[j], y[j], x[a], y[a], x[b], y[b])
+                <= inCircleTolerance(x, y, i, j, a, b)
                 || DelaunayTriangulator2D.area(x, y, i, b, a) <= minArea
                 || DelaunayTriangulator2D.area(x, y, b, j, a) <= minArea) {
             return false;
@@ -273,6 +281,43 @@ public class ConstrainedDelaunayTriangulator2D extends Triangulator2D {
         addEdges(edges, first, t);
         addEdges(edges, second, u);
         return true;
+    }
+
+    /**
+     * Computes the tolerance of the in-circle predicate for the four points of a flip. The predicate scales with
+     * the fourth power of the distances, so the tolerance is {@link DelaunayTriangulator2D#RELATIVE_TOLERANCE}
+     * times {@code d^4}, being {@code d} the largest distance from {@code b} to {@code i}, {@code j} and
+     * {@code a}. It is relative to these four points and not to the whole polygon on purpose: with the polygon
+     * size, dense inputs (edges much shorter than the polygon) would stop flipping real violations.
+     *
+     * @param x X coordinates of vertices.
+     * @param y Y coordinates of vertices.
+     * @param i first vertex of the shared edge.
+     * @param j second vertex of the shared edge.
+     * @param a vertex of the triangle being checked opposite to the shared edge.
+     * @param b vertex of the adjacent triangle opposite to the shared edge.
+     * @return tolerance.
+     */
+    private static double inCircleTolerance(
+            final double[] x, final double[] y, final int i, final int j, final int a, final int b) {
+        final var squaredDistance = Math.max(Math.max(squaredDistance(x, y, b, i), squaredDistance(x, y, b, j)),
+                squaredDistance(x, y, b, a));
+        return DelaunayTriangulator2D.RELATIVE_TOLERANCE * squaredDistance * squaredDistance;
+    }
+
+    /**
+     * Computes the squared distance between two vertices.
+     *
+     * @param x X coordinates of vertices.
+     * @param y Y coordinates of vertices.
+     * @param p first vertex.
+     * @param q second vertex.
+     * @return squared distance.
+     */
+    private static double squaredDistance(final double[] x, final double[] y, final int p, final int q) {
+        final var dx = x[p] - x[q];
+        final var dy = y[p] - y[q];
+        return dx * dx + dy * dy;
     }
 
     /**

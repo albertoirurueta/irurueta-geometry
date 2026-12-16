@@ -24,6 +24,7 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -861,6 +862,23 @@ class Triangle3DTest {
                 orientation11));
         assertThrows(CoincidentPointsException.class, () -> Triangle3D.orientation(point1, point1, point2,
                 orientation12, ABSOLUTE_ERROR));
+    }
+
+    @Test
+    void getAngleBetweenTriangles_whenParallelOrAntiparallel_neverReturnsNaN() throws CoincidentPointsException {
+        final var random = new Random(12345L);
+        for (var i = 0; i < 10000; i++) {
+            final var points = new Point3D[3];
+            for (var k = 0; k < 3; k++) {
+                points[k] = new InhomogeneousPoint3D(random.nextDouble() * 20.0 - 10.0,
+                        random.nextDouble() * 20.0 - 10.0, random.nextDouble() * 20.0 - 10.0);
+            }
+            final var triangle = new Triangle3D(points[0], points[1], points[2]);
+            final var reversed = new Triangle3D(points[2], points[1], points[0]);
+
+            assertEquals(0.0, Triangle3D.getAngleBetweenTriangles(triangle, triangle), 1e-6);
+            assertEquals(Math.PI, Triangle3D.getAngleBetweenTriangles(triangle, reversed), 1e-6);
+        }
     }
 
     @Test

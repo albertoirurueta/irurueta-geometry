@@ -49,6 +49,11 @@ public class DelaunayTriangulator2D extends Triangulator2D {
     static final double RELATIVE_TOLERANCE = 1e-12;
 
     /**
+     * Factor bounding the area error of a triangle caused by the rounding of its coordinates.
+     */
+    private static final double ROUNDING_FACTOR = 4.0;
+
+    /**
      * Triangulator used for non-convex polygons, reused between calls.
      */
     private final ConstrainedDelaunayTriangulator2D constrainedTriangulator =
@@ -260,23 +265,53 @@ public class DelaunayTriangulator2D extends Triangulator2D {
      * Computes the minimum area of a non-degenerate triangle relative to the size of the bounding box of the
      * points.
      *
-     * @param x X coordinates.
-     * @param y Y coordinates.
-     * @return minimum area.
+     * @param coordinates coordinates of the points, one array per axis (e.g. X and Y for 2D, or X, Y and Z for 3D).
+     * @return minimum area ({@link #RELATIVE_TOLERANCE} times the squared size of the bounding box).
      */
-    static double minArea(final double[] x, final double[] y) {
-        var minX = Double.MAX_VALUE;
-        var maxX = -Double.MAX_VALUE;
-        var minY = Double.MAX_VALUE;
-        var maxY = -Double.MAX_VALUE;
-        for (var i = 0; i < x.length; i++) {
-            minX = Math.min(minX, x[i]);
-            maxX = Math.max(maxX, x[i]);
-            minY = Math.min(minY, y[i]);
-            maxY = Math.max(maxY, y[i]);
+    static double minArea(final double[]... coordinates) {
+        final var size = size(coordinates);
+        return RELATIVE_TOLERANCE * size * size;
+    }
+
+    /**
+     * Computes the area tolerance used by ear clipping: {@link #minArea(double[]...)}, or the area error caused by
+     * the rounding of the coordinates when it is larger, which happens when points are far from the origin compared
+     * to the size of their bounding box. Rounding moves each coordinate up to half a unit in the last place, so the
+     * area error is at most {@code 4 * u * M * L}, being {@code u} the machine epsilon, {@code M} the largest
+     * absolute coordinate and {@code L} the size of the bounding box.
+     *
+     * @param coordinates coordinates of the points, one array per axis (2 or 3 axes).
+     * @return area tolerance.
+     */
+    static double areaTolerance(final double[]... coordinates) {
+        var max = 0.0;
+        for (final var axis : coordinates) {
+            for (final var value : axis) {
+                max = Math.max(max, Math.abs(value));
+            }
         }
-        final var scale = Math.max(maxX - minX, maxY - minY);
-        return RELATIVE_TOLERANCE * scale * scale;
+        return Math.max(minArea(coordinates), ROUNDING_FACTOR * Math.ulp(1.0) * max * size(coordinates));
+    }
+
+    /**
+     * Computes the size of the axis-aligned bounding box of the points, which is the length of its longest side.
+     * If any coordinate is {@code NaN} the result is {@code NaN}.
+     *
+     * @param coordinates coordinates of the points, one array per axis.
+     * @return size of the bounding box.
+     */
+    static double size(final double[]... coordinates) {
+        var size = 0.0;
+        for (final var axis : coordinates) {
+            var min = Double.MAX_VALUE;
+            var max = -Double.MAX_VALUE;
+            for (final var value : axis) {
+                min = Math.min(min, value);
+                max = Math.max(max, value);
+            }
+            size = Math.max(size, max - min);
+        }
+        return size;
     }
 
     /**
