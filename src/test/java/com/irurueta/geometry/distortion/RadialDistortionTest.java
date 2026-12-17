@@ -312,6 +312,37 @@ class RadialDistortionTest {
     }
 
     @Test
+    void setFromPointsAndCenter_whenNoisyPoints_minimizesSumOfSquaredDistances() throws NotSupportedException,
+            DistortionException {
+        final var center = new InhomogeneousPoint2D(0.1, -0.05);
+        final var original = new RadialDistortion(new double[]{-0.2, 0.05}, center, 1.0, 1.0, 0.0);
+
+        final var undistortedPoint1 = new InhomogeneousPoint2D(0.5, -0.4);
+        final var undistortedPoint2 = new InhomogeneousPoint2D(-0.6, 0.7);
+        final var exact1 = original.distort(undistortedPoint1);
+        final var exact2 = original.distort(undistortedPoint2);
+        final var distortedPoint1 = new InhomogeneousPoint2D(exact1.getInhomX() + 0.01, exact1.getInhomY() - 0.02);
+        final var distortedPoint2 = new InhomogeneousPoint2D(exact2.getInhomX() - 0.03, exact2.getInhomY() + 0.01);
+
+        final var distortion = new RadialDistortion();
+        distortion.setFromPointsAndCenter(distortedPoint1, distortedPoint2, undistortedPoint1, undistortedPoint2,
+                center);
+
+        final var undistorted = List.<Point2D>of(undistortedPoint1, undistortedPoint2);
+        final var distorted = List.<Point2D>of(distortedPoint1, distortedPoint2);
+        final var k = distortion.getKParams();
+        final var best = sumOfSquaredDistances(k, center, undistorted, distorted);
+        final var delta = 1e-4;
+        for (var i = 0; i < k.length; i++) {
+            for (final var sign : new double[]{-1.0, 1.0}) {
+                final var modified = k.clone();
+                modified[i] += sign * delta;
+                assertTrue(sumOfSquaredDistances(modified, center, undistorted, distorted) >= best);
+            }
+        }
+    }
+
+    @Test
     void getCenter_whenSet_returnsSameCenter() {
         final var distortion = new RadialDistortion();
 
@@ -740,5 +771,19 @@ class RadialDistortionTest {
         assertTrue(distortion.canDistort());
         assertTrue(distortion.canUndistort());
         assertEquals(DistortionKind.BROWN_RADIAL_DISTORTION, distortion.getKind());
+    }
+
+    private static double sumOfSquaredDistances(
+            final double[] kParams, final Point2D center, final List<Point2D> undistorted,
+            final List<Point2D> distorted) throws NotSupportedException, DistortionException {
+        final var distortion = new RadialDistortion(kParams, center, 1.0, 1.0, 0.0);
+        var sum = 0.0;
+        for (var i = 0; i < undistorted.size(); i++) {
+            final var predicted = distortion.distort(undistorted.get(i));
+            final var dx = predicted.getInhomX() - distorted.get(i).getInhomX();
+            final var dy = predicted.getInhomY() - distorted.get(i).getInhomY();
+            sum += dx * dx + dy * dy;
+        }
+        return sum;
     }
 }

@@ -26,10 +26,14 @@ import com.irurueta.geometry.Point2D;
 import com.irurueta.geometry.estimators.LockedException;
 import com.irurueta.geometry.estimators.NotReadyException;
 import com.irurueta.statistics.UniformRandomizer;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Random;
 
+import static com.irurueta.geometry.distortion.estimators.RadialDistortionNoiseTestSupport.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class LMSERadialDistortionEstimatorTest implements RadialDistortionEstimatorListener {
@@ -711,6 +715,88 @@ class LMSERadialDistortionEstimatorTest implements RadialDistortionEstimatorList
 
         assertEquals(-0.2, distortion.getK1(), ABSOLUTE_ERROR);
         assertEquals(0.05, distortion.getK2(), ABSOLUTE_ERROR);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"1, false", "2, false", "3, false", "1, true", "2, true", "3, true"})
+    void estimate_whenNoisyPoints_errorIsMuchSmallerThanNoise(final int numKParams, final boolean pixels)
+            throws Exception {
+        final var scenario = scenario(numKParams, pixels);
+        final var errors = new double[SEEDS.length];
+        for (var i = 0; i < SEEDS.length; i++) {
+            final var data = generate(scenario, new Random(SEEDS[i]), NOISY_POINTS, scenario.noiseStd());
+            final var estimator = new LMSERadialDistortionEstimator(data.measuredPoints(), data.undistortedPoints());
+            configure(estimator, scenario);
+            estimator.setLMSESolutionAllowed(true);
+
+            errors[i] = rmsDifference(estimator.estimate(), scenario.distortion(), scenario) / scenario.noiseStd();
+        }
+
+        final var ratio = median(errors);
+        assertTrue(ratio < 0.2, "ratio " + ratio);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"1, false", "2, false", "3, false", "1, true", "2, true", "3, true"})
+    void estimate_whenNoisyPoints_matchesUnweightedLeastSquaresFit(final int numKParams, final boolean pixels)
+            throws Exception {
+        final var scenario = scenario(numKParams, pixels);
+        for (final var seed : SEEDS) {
+            final var data = generate(scenario, new Random(seed), NOISY_POINTS, scenario.noiseStd());
+            final var estimator = new LMSERadialDistortionEstimator(data.measuredPoints(), data.undistortedPoints());
+            configure(estimator, scenario);
+            estimator.setLMSESolutionAllowed(true);
+
+            final var estimated = estimator.estimate();
+            final var fitted = refine(scenario, data.undistortedPoints(), data.measuredPoints());
+
+            assertTrue(rmsDifference(estimated, fitted, scenario) < 0.01 * scenario.noiseStd());
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"1", "2", "3"})
+    void estimate_whenPixelCoordinatesWithDefaultIntrinsic_recoversExactDistortion(final int numKParams)
+            throws Exception {
+        // with the default focal length (1) r^2 is about 1e6, so coefficients are tiny
+        final var kParams = new double[numKParams];
+        var scale = 1e-6;
+        for (var i = 0; i < numKParams; i++) {
+            kParams[i] = (i % 2 == 0 ? -0.1 : 0.02) * scale;
+            scale *= 1e-6;
+        }
+        final var distortion = new RadialDistortion(kParams);
+        final var data = RadialDistortionTestData.generate(new Random(SEEDS[0]), distortion, -1000.0, 1000.0,
+                -1000.0, 1000.0, NOISY_POINTS, 0, 0.0, 0.0);
+
+        final var estimator = new LMSERadialDistortionEstimator(data.exactPoints(), data.undistortedPoints());
+        estimator.setNumKParams(numKParams);
+        estimator.setLMSESolutionAllowed(true);
+        final var estimated = estimator.estimate();
+
+        for (final var point : data.undistortedPoints()) {
+            final var expected = distortion.distort(point);
+            final var actual = estimated.distort(point);
+            assertEquals(expected.getInhomX(), actual.getInhomX(), 1e-6);
+            assertEquals(expected.getInhomY(), actual.getInhomY(), 1e-6);
+        }
+    }
+
+    @Test
+    void estimate_whenAllPointsAreAtDistortionCenter_throwsRadialDistortionEstimatorException() throws Exception {
+        final var center = new InhomogeneousPoint2D(0.3, -0.2);
+        final var distortedPoints = new ArrayList<Point2D>();
+        final var undistortedPoints = new ArrayList<Point2D>();
+        for (var i = 0; i < NOISY_POINTS; i++) {
+            distortedPoints.add(new InhomogeneousPoint2D(0.3, -0.2));
+            undistortedPoints.add(new InhomogeneousPoint2D(0.3, -0.2));
+        }
+
+        final var estimator = new LMSERadialDistortionEstimator(distortedPoints, undistortedPoints, center);
+        estimator.setLMSESolutionAllowed(true);
+
+        assertThrows(RadialDistortionEstimatorException.class, estimator::estimate);
+        assertFalse(estimator.isLocked());
     }
 
     private void reset() {

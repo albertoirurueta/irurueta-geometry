@@ -22,6 +22,11 @@ NOTE: This documentation was generated with the assistance of AI. Please report 
   produce `NaN` parameters, and `WeightedRadialDistortionEstimator` now gives more importance to the points with the
   largest weights, instead of the smallest
   (https://github.com/albertoirurueta/irurueta-geometry/issues/112[#112]).
+* 🐛 `LMSERadialDistortionEstimator` and `WeightedRadialDistortionEstimator` no longer divide each row of the system by
+  its squared norm, which gave almost all the weight to the points closest to the distortion center. They now solve a
+  true least squares problem (columns are scaled instead of rows), so with noisy points the results change and are much
+  more accurate, while with exact points they do not change
+  (https://github.com/albertoirurueta/irurueta-geometry/issues/118[#118]).
 * ✨ The robust radial distortion estimators move here from irurueta-ar, to `com.irurueta.geometry.distortion.estimators`:
   `RadialDistortionRobustEstimator` (with `create(...)`), `RANSAC`, `LMedS`, `MSAC`, `PROSAC` and
   `PROMedSRadialDistortionRobustEstimator`, and `RadialDistortionRobustEstimatorListener`. There is also a new

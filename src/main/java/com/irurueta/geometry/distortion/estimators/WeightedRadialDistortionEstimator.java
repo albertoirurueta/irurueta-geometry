@@ -17,7 +17,6 @@ package com.irurueta.geometry.distortion.estimators;
 
 import com.irurueta.algebra.AlgebraException;
 import com.irurueta.algebra.Matrix;
-import com.irurueta.algebra.Utils;
 import com.irurueta.geometry.Point2D;
 import com.irurueta.geometry.distortion.RadialDistortion;
 import com.irurueta.geometry.distortion.RadialDistortionException;
@@ -33,6 +32,16 @@ import java.util.List;
  * algorithm and correspondences.
  * Weights can be used so that correspondences assumed to have a better quality
  * are considered to be more relevant.
+ * <p>
+ * The estimated coefficients minimize the sum of squared distances between the measured distorted points and the
+ * distorted points predicted from the undistorted ones, where the residual of each correspondence is multiplied by
+ * its weight (so each squared distance is multiplied by the squared weight). Hence, the larger the weight the more
+ * relevant a correspondence is, and if the noise of a measured point has standard deviation {@code sigma}, the
+ * optimal weight is {@code 1 / sigma}. Only the relative values of the weights matter: multiplying all of them by
+ * a constant does not change the result. Only the {@code maxPoints} correspondences selected by the weights
+ * ({@link #getMaxPoints()}) are used.
+ * Instances of this class are not thread-safe: they are meant to be configured and executed from a single
+ * thread for performance reasons.
  */
 public class WeightedRadialDistortionEstimator extends RadialDistortionEstimator {
     /**
@@ -382,7 +391,7 @@ public class WeightedRadialDistortionEstimator extends RadialDistortionEstimator
                 index++;
             }
 
-            final var params = Utils.solve(aMatrix, b);
+            final var params = solve(aMatrix, b);
 
             final var distortion = new RadialDistortion(params, distortionCenter, horizontalFocalLength,
                     verticalFocalLength, skew);
