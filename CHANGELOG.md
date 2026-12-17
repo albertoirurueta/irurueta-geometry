@@ -13,7 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   `BrownConradyDistortion`, `RationalDistortion`, `KannalaBrandtDistortion`, `FieldOfViewDistortion`,
   `ThinPrismFisheyeDistortion`, `DivisionDistortion`), `Distortion.create(kind, parameters)`, `InverseDistortion`
   and `DistortedPinholeCamera`. `RadialDistortion` and the LMSE and weighted `RadialDistortionEstimator`s (with their
-  listener, type and exception) were moved from irurueta-ar (#112).
+  listener, type and exception, in `com.irurueta.geometry.distortion.estimators`) were moved from irurueta-ar (#112).
 - Fixed in `RadialDistortion` with respect to irurueta-ar: `setK1` did nothing when parameters already existed, the
   constructor from points did not set the intrinsics (`distort` threw `NullPointerException`), and
   `setFromPointsAndCenter` ignored the focal lengths and skew of the instance (#112).

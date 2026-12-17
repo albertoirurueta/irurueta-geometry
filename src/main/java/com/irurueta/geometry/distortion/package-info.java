@@ -51,5 +51,6 @@
  *     <li>{@link com.irurueta.geometry.distortion.DistortedPinholeCamera}: a pinhole camera followed by a
  *     distortion, working in pixels.</li>
  * </ul>
+ * Estimators of these models are in the {@code com.irurueta.geometry.distortion.estimators} package.
  */
 package com.irurueta.geometry.distortion;

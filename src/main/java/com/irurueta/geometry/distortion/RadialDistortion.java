@@ -22,7 +22,7 @@ import com.irurueta.geometry.GeometryException;
 import com.irurueta.geometry.InhomogeneousPoint2D;
 import com.irurueta.geometry.PinholeCameraIntrinsicParameters;
 import com.irurueta.geometry.Point2D;
-import com.irurueta.geometry.estimators.LMSERadialDistortionEstimator;
+import com.irurueta.geometry.distortion.estimators.LMSERadialDistortionEstimator;
 
 import java.io.Serializable;
 import java.util.ArrayList;

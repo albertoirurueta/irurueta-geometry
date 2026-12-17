@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2015 Alberto Irurueta Carro (alberto@irurueta.com)
+ * Copyright (C) 2013 Alberto Irurueta Carro (alberto@irurueta.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,21 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.irurueta.geometry.estimators;
 
 /**
- * Defines types of radial distortion estimators depending on their
- * implementation.
+ * This package contains estimators of lens distortion models from pairs of distorted and undistorted points.
  */
-public enum RadialDistortionEstimatorType {
-    /**
-     * Radial distortion estimator using LMSE (the Least Mean Square Error)
-     * solutions.
-     */
-    LMSE_RADIAL_DISTORTION_ESTIMATOR,
-
-    /**
-     * Radial distortion estimator using weighted samples.
-     */
-    WEIGHTED_RADIAL_DISTORTION_ESTIMATOR
-}
+package com.irurueta.geometry.distortion.estimators;

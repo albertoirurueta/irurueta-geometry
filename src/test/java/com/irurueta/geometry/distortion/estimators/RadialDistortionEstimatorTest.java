@@ -13,9 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.irurueta.geometry.estimators;
+package com.irurueta.geometry.distortion.estimators;
 
 import com.irurueta.geometry.Point2D;
+import com.irurueta.geometry.estimators.LockedException;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;

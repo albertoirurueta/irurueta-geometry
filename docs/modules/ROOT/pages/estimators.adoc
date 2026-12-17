@@ -500,7 +500,7 @@ specific minimal-sample algorithm, distance/residual formula, and any book equat
 [#radial-distortion-estimators]
 == Radial distortion estimators
 
-`com.irurueta.geometry.estimators` also contains the estimators of the Brown radial distortion
+`com.irurueta.geometry.distortion.estimators` contains the estimators of the Brown radial distortion
 (xref:lens-distortion.adoc[]), which are *not* robust and do not follow the five-wrapper pattern above:
 `RadialDistortionEstimator` (base class; `RadialDistortionEstimator.create(type)` with a
 `RadialDistortionEstimatorType`), `LMSERadialDistortionEstimator` and `WeightedRadialDistortionEstimator`, plus
