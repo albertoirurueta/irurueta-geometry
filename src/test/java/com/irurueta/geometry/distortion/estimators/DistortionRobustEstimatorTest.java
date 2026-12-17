@@ -31,6 +31,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -328,6 +329,39 @@ class DistortionRobustEstimatorTest implements DistortionRobustEstimatorListener
 
         assertEquals(DistortionKind.FIELD_OF_VIEW_DISTORTION, result.getKind());
         assertFalse(estimator.isLocked());
+    }
+
+    @Test
+    void attemptRefine_whenRefinementDoesNotImproveAndCovarianceKept_keepsCovariance() throws Exception {
+        // a model that is already the least squares fit of the inliers cannot be improved by the refinement, and the
+        // covariance must still be kept, as the radial distortion estimators do
+        final var data = DistortionRobustTestSupport.generate(KIND, DistortionRobustTestSupport.NUM_POINTS, 0.0, SEED);
+        final var estimator = new RANSACDistortionRobustEstimator(KIND, data.distortedPoints(),
+                data.undistortedPoints());
+        estimator.setComputeAndKeepInliersEnabled(true);
+        estimator.setComputeAndKeepResidualsEnabled(true);
+        estimator.setResultRefined(false);
+        estimator.setCovarianceKept(true);
+        estimator.estimate();
+        assertNull(estimator.getCovariance());
+
+        final var inliers = estimator.getInliersData().getInliers();
+        final var distorted = new ArrayList<Point2D>();
+        final var undistorted = new ArrayList<Point2D>();
+        for (var i = inliers.nextSetBit(0); i >= 0; i = inliers.nextSetBit(i + 1)) {
+            distorted.add(data.distortedPoints().get(i));
+            undistorted.add(data.undistortedPoints().get(i));
+        }
+        final var leastSquares = new LMSEDistortionEstimator(KIND, distorted, undistorted).estimate();
+        estimator.setResultRefined(true);
+
+        final var result = estimator.attemptRefine(leastSquares);
+
+        assertSame(leastSquares, result);
+        final var covariance = estimator.getCovariance();
+        assertNotNull(covariance);
+        assertEquals(KIND.getNumParameters(), covariance.getRows());
+        assertEquals(KIND.getNumParameters(), covariance.getColumns());
     }
 
     private static DistortionKind[] kinds() {

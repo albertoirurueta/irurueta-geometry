@@ -59,7 +59,8 @@ class FieldOfViewDistortionFitter extends DistortionFitter {
     static final double RADIUS_TOLERANCE = 1e-12;
 
     /**
-     * Values of {@code q} below this use the series of the distorted radius.
+     * Values of {@code q max(1, r^2)} below this use the series of the distorted radius. The series is an expansion in
+     * {@code r^2 q}, so its truncation error grows with the radius {@code r} of the point.
      */
     static final double SERIES_THRESHOLD = 1e-3;
 
@@ -182,7 +183,7 @@ class FieldOfViewDistortionFitter extends DistortionFitter {
      * @return distorted radius.
      */
     static double distortedRadius(final double r, final double q) {
-        if (q < SERIES_THRESHOLD) {
+        if (useSeries(r, q)) {
             final var r2 = r * r;
             final var c1 = 1.0 / 12.0 - r2 / 3.0;
             final var c2 = 1.0 / 120.0 - r2 / 12.0 + r2 * r2 / 5.0;
@@ -202,7 +203,7 @@ class FieldOfViewDistortionFitter extends DistortionFitter {
      * @return derivative of the distorted radius.
      */
     static double distortedRadiusDerivative(final double r, final double q) {
-        if (q < SERIES_THRESHOLD) {
+        if (useSeries(r, q)) {
             final var r2 = r * r;
             final var c1 = 1.0 / 12.0 - r2 / 3.0;
             final var c2 = 1.0 / 120.0 - r2 / 12.0 + r2 * r2 / 5.0;
@@ -218,6 +219,19 @@ class FieldOfViewDistortionFitter extends DistortionFitter {
         final var rho = Math.atan(2.0 * r * t) / omega;
         // d rho / d q = (r (1 + t^2) / (1 + 4 r^2 t^2) - rho) / (2 q)
         return (r * (1.0 + t * t) / (1.0 + 4.0 * r * r * t * t) - rho) / (2.0 * q);
+    }
+
+    /**
+     * Indicates whether the series of the distorted radius is used for a point.
+     * The series is accurate when {@code r^2 q} is small, while the closed form loses precision in the derivative
+     * when {@code q} is small.
+     *
+     * @param r radius of the undistorted point.
+     * @param q square of {@code omega}.
+     * @return true if the series is used, false if the closed form is used.
+     */
+    private static boolean useSeries(final double r, final double q) {
+        return q * Math.max(1.0, r * r) < SERIES_THRESHOLD;
     }
 
     /**

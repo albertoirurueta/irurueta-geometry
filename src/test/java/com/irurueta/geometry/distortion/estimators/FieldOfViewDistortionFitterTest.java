@@ -205,6 +205,55 @@ class FieldOfViewDistortionFitterTest extends AbstractDistortionFitterTest {
     }
 
     /**
+     * Series and closed form of the distorted radius agree around the threshold of wide-angle points, whose series
+     * error grows with the radius.
+     */
+    @Test
+    void distortedRadius_whenWideAnglePointAroundSeriesThreshold_isContinuous() {
+        for (final var r : new double[]{2.0, 10.0, 20.0, 50.0}) {
+            final var threshold = FieldOfViewDistortionFitter.SERIES_THRESHOLD / (r * r);
+            final var below = Math.nextDown(threshold);
+            final var value = FieldOfViewDistortionFitter.distortedRadius(r, threshold);
+            final var derivative = FieldOfViewDistortionFitter.distortedRadiusDerivative(r, threshold);
+            assertEquals(value, FieldOfViewDistortionFitter.distortedRadius(r, below), 1e-13 * value, "r " + r);
+            assertEquals(derivative, FieldOfViewDistortionFitter.distortedRadiusDerivative(r, below),
+                    1e-10 * Math.abs(derivative), "r " + r);
+
+            // just below the threshold of q alone, the closed form is used and matches the exact radius
+            final var q = Math.nextDown(FieldOfViewDistortionFitter.SERIES_THRESHOLD);
+            final var omega = Math.sqrt(q);
+            final var expected = Math.atan(2.0 * r * Math.tan(omega / 2.0)) / omega;
+            assertEquals(expected, FieldOfViewDistortionFitter.distortedRadius(r, q), 1e-13 * expected, "r " + r);
+        }
+    }
+
+    /**
+     * Fitting exact points with radii up to 20 recovers omega, for an omega close to the series threshold.
+     */
+    @Test
+    void fit_whenExactWideAnglePoints_recoversOmega() throws DistortionEstimatorException {
+        final var omega = Math.sqrt(FieldOfViewDistortionFitter.SERIES_THRESHOLD) * 0.9;
+        final var n = 40;
+        final var ux = new double[n];
+        final var uy = new double[n];
+        final var dx = new double[n];
+        final var dy = new double[n];
+        for (var i = 0; i < n; i++) {
+            final var r = 0.6 + 19.4 * i / (n - 1);
+            final var angle = 2.0 * Math.PI * i / n;
+            final var rd = Math.atan(2.0 * r * Math.tan(omega / 2.0)) / omega;
+            ux[i] = r * Math.cos(angle);
+            uy[i] = r * Math.sin(angle);
+            dx[i] = rd * Math.cos(angle);
+            dy[i] = rd * Math.sin(angle);
+        }
+
+        final var result = new FieldOfViewDistortionFitter().fit(ux, uy, dx, dy, null, n);
+
+        assertEquals(omega, result[0], 1e-9);
+    }
+
+    /**
      * Series and closed form of the distorted radius agree around the threshold.
      */
     @Test

@@ -801,14 +801,16 @@ public abstract class DistortionRobustEstimator {
                     distortedPoints, getRefinementStandardDeviation());
             for (var pass = 0; pass < MAX_REFINEMENT_PASSES; pass++) {
                 final var result = (NormalizedDistortion) Distortion.create(kind, new double[kind.getNumParameters()]);
-                if (!refiner.refine(result)) {
+                final var improved = refiner.refine(result);
+                if (keepCovariance && (improved || pass == 0)) {
+                    // keep covariance, also when the first refinement does not improve the result (e.g. exact
+                    // inliers), as the radial distortion estimators do
+                    covariance = refiner.getCovariance();
+                }
+                if (!improved) {
                     break;
                 }
                 current = result;
-                if (keepCovariance) {
-                    // keep covariance
-                    covariance = refiner.getCovariance();
-                }
 
                 // select the inliers of the refined distortion for the next pass
                 final var total = distortedPoints.size();
