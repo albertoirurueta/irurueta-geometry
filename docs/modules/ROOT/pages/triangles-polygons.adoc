@@ -125,12 +125,11 @@ Consequences, all visible in the code:
 [#triangle-closest]
 === Closest point
 
-`getClosestPoint` and `getShortestDistance` treat the triangle as three finite segments (one `Line2D`/`Line3D` per
-edge). For each edge line the orthogonal projection of the query point is computed; a projection is _valid_ if it lies
-between the edge endpoints. The result is the nearest valid projection, or the nearest vertex when no projection is
-valid, with special cases when the query point lies on the line of an edge. The case analysis is equivalent to the
-minimum over the three closed segments of the boundary (checked against a brute-force segment distance on 20 000
-random triangles and points, maximum difference about stem:[10^{-11}]).
+`getClosestPoint` and `getShortestDistance` treat the triangle as three finite segments, one per edge. The closest point
+of an edge is the orthogonal projection of the query point onto its line, or the nearest endpoint when the projection
+falls outside the edge. The result is the closest of the three. Triangles with coincident vertices are supported: they are
+a segment or a single point. When the distance is not larger than the threshold of `getClosestPoint`, the query point itself
+is returned.
 
 The distance is measured *to the boundary*, "no matter if the point lies inside the triangle or not": for a point strictly
 inside the triangle the result is the nearest boundary point, not the point itself.
@@ -278,8 +277,8 @@ Other operations:
   for polygons **without holes or crossing borders**. Its cost is stem:[O(n)] once triangulated (a triangulation of a
   simple polygon has stem:[n-2] triangles).
 * **`getShortestDistance(point)` / `getClosestPoint(point)`** -- distance to and nearest point of the polygon boundary:
-  the nearest orthogonal projection onto a boundary segment, or the nearest vertex if no projection falls inside its
-  segment (as for the triangle, the result is on the boundary even for interior points).
+  the minimum over the boundary segments, computed as for the triangle (so the result is on the boundary even for interior
+  points).
 * **`isConvex()`** -- strict convexity test, see <<polygon-convex>>.
 
 [#polygon-convex]

@@ -99,6 +99,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- `getShortestDistance`/`shortestDistance` of `Triangle2D` and `Triangle3D` measured the distance to the infinite lines of
+  the sides instead of the sides, and `getShortestDistance`, `getClosestPoint` and `closestPoint` of `Polygon2D` and
+  `Polygon3D` ignored the vertices when the point was projected within any side. Results were wrong for many points, and
+  now are the ones of the closest point of the sides. `getClosestPoint` of both triangles is also fixed for points on the
+  extension of a side. Coincident vertices are supported, so `Polygon3D` no longer throws `CoincidentPointsException` in
+  these methods.
 - `WeightedPointCorrespondencePinholeCameraEstimator` and `WeightedLinePlaneCorrespondencePinholeCameraEstimator` ignored
   the values of the weights (they were cancelled when normalizing each equation and only selected the correspondences to
   use), and their result depended on the order of the correspondences. Weights now multiply the normalized equations, so

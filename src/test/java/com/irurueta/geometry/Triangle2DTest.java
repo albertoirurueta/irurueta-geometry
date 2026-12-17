@@ -24,15 +24,22 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class Triangle2DTest {
 
+    private static final long DISTANCE_SEED = 20261217L;
+    private static final double DISTANCE_ERROR = 1e-7;
+
     private static final double MIN_RANDOM_VALUE = -100.0;
     private static final double MAX_RANDOM_VALUE = 100.0;
 
     private static final double ABSOLUTE_ERROR = 1e-8;
+
+    private static final double MIN_RANDOM_TRIANGLE_AREA = 1000.0;
 
     private static final int TIMES = 100;
 
@@ -267,7 +274,6 @@ class Triangle2DTest {
         // co-linear
         assertTrue(triangle1.areVerticesColinear(expectedArea));
 
-
         // Test with random values
         point1 = new InhomogeneousPoint2D(
                 randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
@@ -460,15 +466,22 @@ class Triangle2DTest {
 
             // Testing for a random triangle we can see that vertices and center
             // lie inside the triangle
-            final var point4 = new InhomogeneousPoint2D(
-                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
-                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
-            final var point5 = new InhomogeneousPoint2D(
-                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
-                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
-            final var point6 = new InhomogeneousPoint2D(
-                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
-                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
+            InhomogeneousPoint2D point4;
+            InhomogeneousPoint2D point5;
+            InhomogeneousPoint2D point6;
+            do {
+                // we iterate until we ensure that triangle is not too small or flat, because the center of a very flat
+                // triangle is considered locus of its sides, and rounding errors of its distances are larger
+                point4 = new InhomogeneousPoint2D(
+                        randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                        randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
+                point5 = new InhomogeneousPoint2D(
+                        randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                        randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
+                point6 = new InhomogeneousPoint2D(
+                        randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                        randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
+            } while (Triangle2D.area(point4, point5, point6) < MIN_RANDOM_TRIANGLE_AREA);
 
             triangle.setVertices(point4, point5, point6);
             center = triangle.getCenter();
@@ -497,7 +510,6 @@ class Triangle2DTest {
             centerDist = Math.min(dist1, Math.min(dist2, dist3));
             assertEquals(centerDist, triangle.getShortestDistance(center), ABSOLUTE_ERROR);
 
-
             assertTrue(Triangle2D.isInside(triangle, point4));
             assertTrue(Triangle2D.isInside(triangle, point5));
             assertTrue(Triangle2D.isInside(triangle, point6));
@@ -517,7 +529,6 @@ class Triangle2DTest {
             assertEquals(0.0, Triangle2D.shortestDistance(point4, point5, point6, point5), ABSOLUTE_ERROR);
             assertEquals(0.0, Triangle2D.shortestDistance(point4, point5, point6, point6), ABSOLUTE_ERROR);
             assertEquals(centerDist, Triangle2D.shortestDistance(point4, point5, point6, center), ABSOLUTE_ERROR);
-
 
             // the same is true for a small threshold
             assertTrue(triangle.isInside(point4, ABSOLUTE_ERROR));
@@ -603,7 +614,8 @@ class Triangle2DTest {
         // Test known and simple values
         final var point1 = new InhomogeneousPoint2D(0.0, 0.0);
         final var point2 = new InhomogeneousPoint2D(base, 0.0);
-        final var point3 = new InhomogeneousPoint2D(base / 2.0, height);
+        // (triangle is not isosceles, so that its center has a single closest point)
+        final var point3 = new InhomogeneousPoint2D(base / 3.0, height);
 
         final var triangle = new Triangle2D(point1, point2, point3);
 
@@ -630,7 +642,7 @@ class Triangle2DTest {
         assertTrue(closestPoint.equals(point2, ABSOLUTE_ERROR));
 
         // try for point3
-        testPoint.setInhomogeneousCoordinates(base / 2.0, 2.0 * height);
+        testPoint.setInhomogeneousCoordinates(base / 3.0, 2.0 * height);
         assertTrue(triangle.getClosestPoint(testPoint).equals(point3, ABSOLUTE_ERROR));
         assertTrue(triangle.getClosestPoint(testPoint, ABSOLUTE_ERROR).equals(point3, ABSOLUTE_ERROR));
 
@@ -1164,6 +1176,58 @@ class Triangle2DTest {
         }
     }
 
+    @Test
+    void getShortestDistance_whenRandomPoints_returnsDistanceToClosestSide() throws Exception {
+        final var random = new Random(DISTANCE_SEED);
+        for (var t = 0; t < 1000; t++) {
+            final var vertices = new ArrayList<Point2D>();
+            for (var i = 0; i < 3; i++) {
+                vertices.add(new InhomogeneousPoint2D(-10.0 + 20.0 * random.nextDouble(),
+                        -10.0 + 20.0 * random.nextDouble()));
+            }
+            final var triangle = new Triangle2D(vertices.get(0), vertices.get(1), vertices.get(2));
+            final var point = new InhomogeneousPoint2D(-10.0 + 20.0 * random.nextDouble(),
+                    -10.0 + 20.0 * random.nextDouble());
+
+            final var expected = boundaryDistance(point, vertices);
+            assertEquals(expected, triangle.getShortestDistance(point), DISTANCE_ERROR);
+
+            final var closest = triangle.getClosestPoint(point);
+            assertEquals(expected, closest.distanceTo(point), DISTANCE_ERROR);
+            assertEquals(0.0, boundaryDistance(closest, vertices), DISTANCE_ERROR);
+        }
+    }
+
+    @Test
+    void getShortestDistance_whenPointIsOnExtensionOfSide_returnsDistanceToClosestSide() {
+        final var vertices = List.<Point2D>of(new InhomogeneousPoint2D(0.0, 0.0), new InhomogeneousPoint2D(1.0, 0.0),
+                new InhomogeneousPoint2D(-5.0, 1.0));
+        final var point = new InhomogeneousPoint2D(-1.0, 0.0);
+        final var expected = 1.0 / Math.sqrt(26.0);
+
+        // each side is tested at each position
+        for (var i = 0; i < 3; i++) {
+            final var triangle = new Triangle2D(vertices.get(i), vertices.get((i + 1) % 3), vertices.get((i + 2) % 3));
+            assertEquals(expected, triangle.getShortestDistance(point), DISTANCE_ERROR);
+            assertEquals(expected, triangle.getClosestPoint(point).distanceTo(point), DISTANCE_ERROR);
+        }
+    }
+
+    @Test
+    void getShortestDistance_whenVerticesAreCoincident_returnsDistanceToSegmentOrPoint() {
+        final var point1 = new InhomogeneousPoint2D(0.0, 0.0);
+        final var point2 = new InhomogeneousPoint2D(2.0, 0.0);
+        final var point = new InhomogeneousPoint2D(1.0, 3.0);
+
+        final var segment = new Triangle2D(point1, point1, point2);
+        assertEquals(3.0, segment.getShortestDistance(point), DISTANCE_ERROR);
+        assertEquals(3.0, segment.getClosestPoint(point).distanceTo(point), DISTANCE_ERROR);
+
+        final var single = new Triangle2D(point1, point1, point1);
+        assertEquals(Math.sqrt(10.0), single.getShortestDistance(point), DISTANCE_ERROR);
+        assertEquals(Math.sqrt(10.0), single.getClosestPoint(point).distanceTo(point), DISTANCE_ERROR);
+    }
+
     private static Triangle2D randomTriangle(final UniformRandomizer randomizer) {
         while (true) {
             final var triangle = new Triangle2D(
@@ -1185,5 +1249,35 @@ class Triangle2DTest {
         final var dy = b.getInhomY() - a.getInhomY();
         return Math.abs(dx * (p.getInhomY() - a.getInhomY()) - dy * (p.getInhomX() - a.getInhomX()))
                 / Math.hypot(dx, dy);
+    }
+
+    private static double boundaryDistance(final Point2D point, final List<Point2D> vertices) {
+        var result = Double.MAX_VALUE;
+        for (var i = 0; i < vertices.size(); i++) {
+            result = Math.min(result, segmentDistance(point, vertices.get(i), vertices.get((i + 1) % vertices.size())));
+        }
+        return result;
+    }
+
+    // ternary search of the closest point of a segment, so that it is independent of the tested code
+    private static double segmentDistance(final Point2D point, final Point2D start, final Point2D end) {
+        var low = 0.0;
+        var high = 1.0;
+        for (var i = 0; i < 200; i++) {
+            final var t1 = low + (high - low) / 3.0;
+            final var t2 = high - (high - low) / 3.0;
+            if (distanceAt(point, start, end, t1) < distanceAt(point, start, end, t2)) {
+                high = t2;
+            } else {
+                low = t1;
+            }
+        }
+        return distanceAt(point, start, end, 0.5 * (low + high));
+    }
+
+    private static double distanceAt(final Point2D point, final Point2D start, final Point2D end, final double t) {
+        final var dx = start.getInhomX() + t * (end.getInhomX() - start.getInhomX()) - point.getInhomX();
+        final var dy = start.getInhomY() + t * (end.getInhomY() - start.getInhomY()) - point.getInhomY();
+        return Math.sqrt(dx * dx + dy * dy);
     }
 }

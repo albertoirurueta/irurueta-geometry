@@ -449,105 +449,10 @@ public class Polygon3D implements Serializable {
      *
      * @param point Point to be checked.
      * @return Shortest distance from provided point to this polygon.
-     * @throws CoincidentPointsException Raised if points in a polygon are too
-     *                                   close. This usually indicates numerical instability or polygon degeneracy.
+     * @throws CoincidentPointsException never thrown, kept for compatibility.
      */
     public double getShortestDistance(final Point3D point) throws CoincidentPointsException {
-        // iterate over all vertices and compute their distance
-        var iterator = vertices.iterator();
-        var prevPoint = iterator.next();
-        // to increase accuracy
-        prevPoint.normalize();
-        Point3D curPoint;
-        var bestDist = Double.MAX_VALUE;
-        double dist;
-        var found = false;
-        Line3D line = null;
-        final var pointInLine = Point3D.create();
-
-        while (iterator.hasNext()) {
-            curPoint = iterator.next();
-            // to increase accuracy
-            curPoint.normalize();
-
-            // check if point lies in the segment of the boundary of this polygon
-            if (point.isBetween(curPoint, prevPoint)) {
-                return 0.0;
-            }
-
-            if (line == null) {
-                line = new Line3D(curPoint, prevPoint);
-            } else {
-                line.setPlanesFromPoints(curPoint, prevPoint);
-            }
-            // to increase accuracy
-            line.normalize();
-
-            // find the closest point to line
-            line.closestPoint(point, pointInLine);
-            // to increase accuracy
-            pointInLine.normalize();
-
-            if (pointInLine.isBetween(curPoint, prevPoint)) {
-                // closest point lies within segment of polygon boundary, so we
-                // keep distance
-                dist = point.distanceTo(pointInLine);
-                if (dist < bestDist) {
-                    // a better point has been found
-                    bestDist = dist;
-                    found = true;
-                }
-            }
-
-            prevPoint = curPoint;
-        }
-
-        // try last vertex with first
-        // check if point lies in the segment of the boundary of this polygon
-        final var first = vertices.get(0);
-        if (point.isBetween(prevPoint, first)) {
-            return 0.0;
-        }
-
-        if (line == null) {
-            line = new Line3D(prevPoint, first);
-        } else {
-            line.setPlanesFromPoints(prevPoint, first);
-        }
-        // to increase accuracy
-        line.normalize();
-
-        // find the closest point to line
-        line.closestPoint(point, pointInLine);
-        // to increase accuracy
-        pointInLine.normalize();
-
-        if (pointInLine.isBetween(prevPoint, first)) {
-            // closest point lies within segment of polygon boundary, so we
-            // keep distance
-            dist = point.distanceTo(pointInLine);
-            if (dist < bestDist) {
-                // a better point has been found
-                bestDist = dist;
-                found = true;
-            }
-        }
-
-        if (!found) {
-            // no closest point was found on a segment belonging to polygon
-            // boundary, so we search for the closest vertex
-            iterator = vertices.iterator();
-            while (iterator.hasNext()) {
-                // a better vertex has been found
-                curPoint = iterator.next();
-                dist = point.distanceTo(curPoint);
-                if (dist < bestDist) {
-                    bestDist = dist;
-                }
-            }
-        }
-
-        return bestDist;
+        return computeClosestPoint(point, new double[Point3D.POINT3D_INHOMOGENEOUS_COORDINATES_LENGTH]);
     }
 
     /**
@@ -556,8 +461,7 @@ public class Polygon3D implements Serializable {
      *
      * @param point Point to be checked.
      * @return Closest point being locus of this polygon.
-     * @throws CoincidentPointsException Raised if points in a polygon are too
-     *                                   close. This usually indicates numerical instability or polygon degeneracy.
+     * @throws CoincidentPointsException never thrown, kept for compatibility.
      */
     public Point3D getClosestPoint(final Point3D point) throws CoincidentPointsException {
         final var result = Point3D.create();
@@ -571,110 +475,12 @@ public class Polygon3D implements Serializable {
      *
      * @param point  Point to be checked.
      * @param result Instance where the closest point will be stored.
-     * @throws CoincidentPointsException Raised if points in a polygon are too
-     *                                   close. This usually indicates numerical instability or polygon degeneracy.
+     * @throws CoincidentPointsException never thrown, kept for compatibility.
      */
     public void closestPoint(final Point3D point, final Point3D result) throws CoincidentPointsException {
-        // iterate over all vertices and compute their distance
-        var iterator = vertices.iterator();
-        var prevPoint = iterator.next();
-        // to increase accuracy
-        prevPoint.normalize();
-
-        Point3D curPoint;
-        var bestDist = Double.MAX_VALUE;
-        double dist;
-        var found = false;
-        Line3D line = null;
-        final var pointInLine = Point3D.create();
-
-        while (iterator.hasNext()) {
-            curPoint = iterator.next();
-            // to increase accuracy
-            curPoint.normalize();
-
-            // check if point lies in the segment of the boundary of this polygon
-            if (point.isBetween(curPoint, prevPoint)) {
-                result.setCoordinates(point);
-                return;
-            }
-
-            if (line == null) {
-                line = new Line3D(curPoint, prevPoint);
-            } else {
-                line.setPlanesFromPoints(curPoint, prevPoint);
-            }
-            // to increase accuracy
-            line.normalize();
-
-            // find the closest point to line
-            line.closestPoint(point, pointInLine);
-            // to increase accuracy
-            pointInLine.normalize();
-
-            if (pointInLine.isBetween(curPoint, prevPoint)) {
-                // closest point lies within segment of polygon boundary, so we
-                // keep distance and point
-                dist = point.distanceTo(pointInLine);
-                if (dist < bestDist) {
-                    // a better point has been found
-                    bestDist = dist;
-                    result.setCoordinates(pointInLine);
-                    found = true;
-                }
-            }
-
-            prevPoint = curPoint;
-        }
-
-        // try last vertex with first
-        // check if point lies in the segment of the boundary of this polygon
-        final var first = vertices.get(0);
-        if (point.isBetween(prevPoint, first)) {
-            result.setCoordinates(point);
-            return;
-        }
-
-        if (line == null) {
-            line = new Line3D(prevPoint, first);
-        } else {
-            line.setPlanesFromPoints(prevPoint, first);
-        }
-        // to increase accuracy
-        line.normalize();
-
-        // find the closest point to line
-        line.closestPoint(point, pointInLine);
-        // to increase accuracy
-        pointInLine.normalize();
-
-        if (pointInLine.isBetween(prevPoint, first)) {
-            // closest point lies within segment of polygon boundary, so we
-            // keep distance
-            dist = point.distanceTo(pointInLine);
-            if (dist < bestDist) {
-                // a better point has been found
-                bestDist = dist;
-                result.setCoordinates(pointInLine);
-                found = true;
-            }
-        }
-
-
-        if (!found) {
-            // no closest point was found on a segment belonging to polygon
-            // boundary, so we search for the closest vertex
-            iterator = vertices.iterator();
-            while (iterator.hasNext()) {
-                curPoint = iterator.next();
-                dist = point.distanceTo(curPoint);
-                if (dist < bestDist) {
-                    // a better vertex has been found
-                    bestDist = dist;
-                    result.setCoordinates(curPoint);
-                }
-            }
-        }
+        final var closest = new double[Point3D.POINT3D_INHOMOGENEOUS_COORDINATES_LENGTH];
+        computeClosestPoint(point, closest);
+        result.setInhomogeneousCoordinates(closest[0], closest[1], closest[2]);
     }
 
     /**
@@ -1182,5 +988,20 @@ public class Polygon3D implements Serializable {
         // rounding can push the dot product of (anti)parallel normals slightly out of [-1, 1], which made
         // acos return NaN
         return Math.acos(Math.max(-1.0, Math.min(1.0, dotProduct)));
+    }
+
+    /**
+     * Computes the closest point of the borders of this polygon to provided point.
+     *
+     * @param point  point to be checked.
+     * @param result array where inhomogeneous coordinates of the closest point are stored.
+     * @return distance from provided point to the closest point.
+     */
+    private double computeClosestPoint(final Point3D point, final double[] result) {
+        final var coordinates = new double[vertices.size()][];
+        for (var i = 0; i < coordinates.length; i++) {
+            coordinates[i] = BoundaryDistance.coordinates(vertices.get(i));
+        }
+        return BoundaryDistance.closestPoint(BoundaryDistance.coordinates(point), coordinates, result);
     }
 }
