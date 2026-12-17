@@ -24,11 +24,15 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class Triangle3DTest {
+
+    private static final long DISTANCE_SEED = 20261217L;
+    private static final double DISTANCE_ERROR = 1e-7;
 
     private static final double MIN_RANDOM_VALUE = -100.0;
     private static final double MAX_RANDOM_VALUE = 100.0;
@@ -373,13 +377,7 @@ class Triangle3DTest {
         assertEquals(0.0, triangle.getShortestDistance(point1), 0.0);
         assertEquals(0.0, triangle.getShortestDistance(point2), 0.0);
         assertEquals(0.0, triangle.getShortestDistance(point3), 0.0);
-        var line1 = new Line3D(point1, point2);
-        var line2 = new Line3D(point1, point3);
-        var line3 = new Line3D(point2, point3);
-        var dist1 = line1.getDistance(center);
-        var dist2 = line2.getDistance(center);
-        var dist3 = line3.getDistance(center);
-        var centerDist = Math.min(dist1, Math.min(dist2, dist3));
+        var centerDist = boundaryDistance(center, List.of(point1, point2, point3));
         assertEquals(triangle.getShortestDistance(center), centerDist, ABSOLUTE_ERROR);
 
         // test is locus (vertices will be locus, but not center)
@@ -501,13 +499,7 @@ class Triangle3DTest {
         assertEquals(0.0, triangle.getShortestDistance(point4), ABSOLUTE_ERROR);
         assertEquals(0.0, triangle.getShortestDistance(point5), ABSOLUTE_ERROR);
         assertEquals(0.0, triangle.getShortestDistance(point6), ABSOLUTE_ERROR);
-        line1 = new Line3D(point4, point5);
-        line2 = new Line3D(point4, point6);
-        line3 = new Line3D(point5, point6);
-        dist1 = line1.getDistance(center);
-        dist2 = line2.getDistance(center);
-        dist3 = line3.getDistance(center);
-        centerDist = Math.min(dist1, Math.min(dist2, dist3));
+        centerDist = boundaryDistance(center, List.of(point4, point5, point6));
         assertEquals(centerDist, triangle.getShortestDistance(center), ABSOLUTE_ERROR);
 
         assertTrue(Triangle3D.isInside(triangle, point4));
@@ -624,7 +616,8 @@ class Triangle3DTest {
         // Test known and simple values
         final var point1 = new InhomogeneousPoint3D(0.0, 0.0, zValue);
         final var point2 = new InhomogeneousPoint3D(base, 0.0, zValue);
-        final var point3 = new InhomogeneousPoint3D(base / 2.0, height, zValue);
+        // (triangle is not isosceles, so that its center has a single closest point)
+        final var point3 = new InhomogeneousPoint3D(base / 3.0, height, zValue);
 
         final var triangle = new Triangle3D(point1, point2, point3);
 
@@ -651,7 +644,7 @@ class Triangle3DTest {
         assertTrue(closestPoint.equals(point2, ABSOLUTE_ERROR));
 
         // try for point3
-        testPoint.setInhomogeneousCoordinates(base / 2.0, 2.0 * height, zValue);
+        testPoint.setInhomogeneousCoordinates(base / 3.0, 2.0 * height, zValue);
         assertTrue(triangle.getClosestPoint(testPoint).equals(point3, ABSOLUTE_ERROR));
         assertTrue(triangle.getClosestPoint(testPoint, ABSOLUTE_ERROR).equals(point3, ABSOLUTE_ERROR));
 
@@ -1105,7 +1098,93 @@ class Triangle3DTest {
         assertEquals(planar.getSmallestAngle(), tilted.getSmallestAngle(), ABSOLUTE_ERROR);
     }
 
+    @Test
+    void getShortestDistance_whenRandomPoints_returnsDistanceToClosestSide() throws Exception {
+        final var random = new Random(DISTANCE_SEED);
+        for (var t = 0; t < 1000; t++) {
+            final var vertices = new ArrayList<Point3D>();
+            for (var i = 0; i < 3; i++) {
+                vertices.add(new InhomogeneousPoint3D(-10.0 + 20.0 * random.nextDouble(),
+                        -10.0 + 20.0 * random.nextDouble(),
+                        -10.0 + 20.0 * random.nextDouble()));
+            }
+            final var triangle = new Triangle3D(vertices.get(0), vertices.get(1), vertices.get(2));
+            final var point = new InhomogeneousPoint3D(-10.0 + 20.0 * random.nextDouble(),
+                    -10.0 + 20.0 * random.nextDouble(),
+                    -10.0 + 20.0 * random.nextDouble());
+
+            final var expected = boundaryDistance(point, vertices);
+            assertEquals(expected, triangle.getShortestDistance(point), DISTANCE_ERROR);
+
+            final var closest = triangle.getClosestPoint(point);
+            assertEquals(expected, closest.distanceTo(point), DISTANCE_ERROR);
+            assertEquals(0.0, boundaryDistance(closest, vertices), DISTANCE_ERROR);
+        }
+    }
+
+    @Test
+    void getShortestDistance_whenPointIsOnExtensionOfSide_returnsDistanceToClosestSide() {
+        final var vertices = List.<Point3D>of(new InhomogeneousPoint3D(0.0, 0.0, 0.0),
+                new InhomogeneousPoint3D(1.0, 0.0, 0.0),
+                new InhomogeneousPoint3D(-5.0, 1.0, 0.0));
+        final var point = new InhomogeneousPoint3D(-1.0, 0.0, 0.0);
+        final var expected = 1.0 / Math.sqrt(26.0);
+
+        // each side is tested at each position
+        for (var i = 0; i < 3; i++) {
+            final var triangle = new Triangle3D(vertices.get(i), vertices.get((i + 1) % 3), vertices.get((i + 2) % 3));
+            assertEquals(expected, triangle.getShortestDistance(point), DISTANCE_ERROR);
+            assertEquals(expected, triangle.getClosestPoint(point).distanceTo(point), DISTANCE_ERROR);
+        }
+    }
+
+    @Test
+    void getShortestDistance_whenVerticesAreCoincident_returnsDistanceToSegmentOrPoint() {
+        final var point1 = new InhomogeneousPoint3D(0.0, 0.0, 0.0);
+        final var point2 = new InhomogeneousPoint3D(2.0, 0.0, 0.0);
+        final var point = new InhomogeneousPoint3D(1.0, 3.0, 0.0);
+
+        final var segment = new Triangle3D(point1, point1, point2);
+        assertEquals(3.0, segment.getShortestDistance(point), DISTANCE_ERROR);
+        assertEquals(3.0, segment.getClosestPoint(point).distanceTo(point), DISTANCE_ERROR);
+
+        final var single = new Triangle3D(point1, point1, point1);
+        assertEquals(Math.sqrt(10.0), single.getShortestDistance(point), DISTANCE_ERROR);
+        assertEquals(Math.sqrt(10.0), single.getClosestPoint(point).distanceTo(point), DISTANCE_ERROR);
+    }
+
     private static InhomogeneousPoint3D point(final double x, final double y) {
         return new InhomogeneousPoint3D(x, y, 0.0);
+    }
+
+    private static double boundaryDistance(final Point3D point, final List<Point3D> vertices) {
+        var result = Double.MAX_VALUE;
+        for (var i = 0; i < vertices.size(); i++) {
+            result = Math.min(result, segmentDistance(point, vertices.get(i), vertices.get((i + 1) % vertices.size())));
+        }
+        return result;
+    }
+
+    // ternary search of the closest point of a segment, so that it is independent of the tested code
+    private static double segmentDistance(final Point3D point, final Point3D start, final Point3D end) {
+        var low = 0.0;
+        var high = 1.0;
+        for (var i = 0; i < 200; i++) {
+            final var t1 = low + (high - low) / 3.0;
+            final var t2 = high - (high - low) / 3.0;
+            if (distanceAt(point, start, end, t1) < distanceAt(point, start, end, t2)) {
+                high = t2;
+            } else {
+                low = t1;
+            }
+        }
+        return distanceAt(point, start, end, 0.5 * (low + high));
+    }
+
+    private static double distanceAt(final Point3D point, final Point3D start, final Point3D end, final double t) {
+        final var dx = start.getInhomX() + t * (end.getInhomX() - start.getInhomX()) - point.getInhomX();
+        final var dy = start.getInhomY() + t * (end.getInhomY() - start.getInhomY()) - point.getInhomY();
+        final var dz = start.getInhomZ() + t * (end.getInhomZ() - start.getInhomZ()) - point.getInhomZ();
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
     }
 }

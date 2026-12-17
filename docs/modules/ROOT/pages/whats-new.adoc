@@ -26,6 +26,11 @@ NOTE: This documentation was generated with the assistance of AI. Please report 
   use the values of the weights. Before, the weights only selected the correspondences to use, and the result depended
   on their order. Results change, and with equal weights they match the LMSE DLT. See
   xref:pinhole-camera-estimators.adoc#weighted[Weighted DLT].
+* 🐛 `getShortestDistance` (and the static `shortestDistance`) of `Triangle2D` and `Triangle3D`, and `getShortestDistance`,
+  `getClosestPoint` and `closestPoint` of `Polygon2D` and `Polygon3D`, returned wrong results for many points. They now
+  measure the distance to the sides as segments, as documented. `getClosestPoint` of both triangles is also fixed for
+  points on the extension of a side, and coincident vertices are supported. See
+  xref:triangles-polygons.adoc#triangle-closest[Closest point].
 * ✨ The robust radial distortion estimators move here from irurueta-ar, to `com.irurueta.geometry.distortion.estimators`:
   `RadialDistortionRobustEstimator` (with `create(...)`), `RANSAC`, `LMedS`, `MSAC`, `PROSAC` and
   `PROMedSRadialDistortionRobustEstimator`, and `RadialDistortionRobustEstimatorListener`. There is also a new
