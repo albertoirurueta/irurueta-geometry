@@ -135,7 +135,7 @@ public class ThinPrismFisheyeDistortion extends NormalizedDistortion {
      * @return {@code k1}.
      */
     public double getK1() {
-        return getParameters()[K1_INDEX];
+        return getInternalParameters()[K1_INDEX];
     }
 
     /**
@@ -154,7 +154,7 @@ public class ThinPrismFisheyeDistortion extends NormalizedDistortion {
      * @return {@code k2}.
      */
     public double getK2() {
-        return getParameters()[K2_INDEX];
+        return getInternalParameters()[K2_INDEX];
     }
 
     /**
@@ -173,7 +173,7 @@ public class ThinPrismFisheyeDistortion extends NormalizedDistortion {
      * @return {@code k3}.
      */
     public double getK3() {
-        return getParameters()[K3_INDEX];
+        return getInternalParameters()[K3_INDEX];
     }
 
     /**
@@ -192,7 +192,7 @@ public class ThinPrismFisheyeDistortion extends NormalizedDistortion {
      * @return {@code k4}.
      */
     public double getK4() {
-        return getParameters()[K4_INDEX];
+        return getInternalParameters()[K4_INDEX];
     }
 
     /**
@@ -211,7 +211,7 @@ public class ThinPrismFisheyeDistortion extends NormalizedDistortion {
      * @return {@code p1}.
      */
     public double getP1() {
-        return getParameters()[P1_INDEX];
+        return getInternalParameters()[P1_INDEX];
     }
 
     /**
@@ -230,7 +230,7 @@ public class ThinPrismFisheyeDistortion extends NormalizedDistortion {
      * @return {@code p2}.
      */
     public double getP2() {
-        return getParameters()[P2_INDEX];
+        return getInternalParameters()[P2_INDEX];
     }
 
     /**
@@ -249,7 +249,7 @@ public class ThinPrismFisheyeDistortion extends NormalizedDistortion {
      * @return {@code sx1}.
      */
     public double getSx1() {
-        return getParameters()[SX1_INDEX];
+        return getInternalParameters()[SX1_INDEX];
     }
 
     /**
@@ -268,7 +268,7 @@ public class ThinPrismFisheyeDistortion extends NormalizedDistortion {
      * @return {@code sy1}.
      */
     public double getSy1() {
-        return getParameters()[SY1_INDEX];
+        return getInternalParameters()[SY1_INDEX];
     }
 
     /**
@@ -317,7 +317,7 @@ public class ThinPrismFisheyeDistortion extends NormalizedDistortion {
             return;
         }
         final var scale = Math.atan(r) / r;
-        evaluate(getParameters(), x * scale, y * scale, result);
+        evaluate(getInternalParameters(), x * scale, y * scale, result);
     }
 
     /**
@@ -334,7 +334,7 @@ public class ThinPrismFisheyeDistortion extends NormalizedDistortion {
     @Override
     protected void undistort(final double x, final double y, final int maxIters, final double tolerance,
                              final double[] result) throws DistortionException {
-        final var params = getParameters();
+        final var params = getInternalParameters();
         final var plane = new double[2];
         DistortionNewtonSolver.solve((u, v, values) -> evaluateWithJacobian(params, u, v, values), x, y, maxIters,
                 tolerance, plane);

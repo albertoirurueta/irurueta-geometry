@@ -688,6 +688,29 @@ class LMSERadialDistortionEstimatorTest implements RadialDistortionEstimatorList
         assertEquals(center, distortion2.getCenter());
     }
 
+    @Test
+    void estimate_whenPointsAreAlignedWithCenter_returnsExpectedDistortion() throws NotSupportedException,
+            LockedException, NotReadyException, DistortionException, RadialDistortionEstimatorException {
+        // the grid contains points on the axes and on the distortion center itself
+        final var expected = new RadialDistortion(-0.2, 0.05);
+        final var distortedPoints = new ArrayList<Point2D>();
+        final var undistortedPoints = new ArrayList<Point2D>();
+        for (var i = -2; i <= 2; i++) {
+            for (var j = -2; j <= 2; j++) {
+                final var point = new InhomogeneousPoint2D(0.2 * i, 0.2 * j);
+                undistortedPoints.add(point);
+                distortedPoints.add(expected.distort(point));
+            }
+        }
+
+        final var estimator = new LMSERadialDistortionEstimator(distortedPoints, undistortedPoints);
+        estimator.setLMSESolutionAllowed(true);
+        final var distortion = estimator.estimate();
+
+        assertEquals(-0.2, distortion.getK1(), ABSOLUTE_ERROR);
+        assertEquals(0.05, distortion.getK2(), ABSOLUTE_ERROR);
+    }
+
     private void reset() {
         estimateStart = estimateEnd = estimationProgressChange = 0;
     }

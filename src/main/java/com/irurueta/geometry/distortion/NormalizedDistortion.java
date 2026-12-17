@@ -212,4 +212,14 @@ public abstract class NormalizedDistortion extends Distortion {
      */
     protected abstract void undistort(double x, double y, int maxIters, double tolerance, double[] result)
             throws DistortionException;
+
+    /**
+     * Gets the internal array of parameters, without copying it, to avoid an allocation for every mapped point.
+     * It must not be modified.
+     *
+     * @return internal array of parameters.
+     */
+    double[] getInternalParameters() {
+        return parameters;
+    }
 }

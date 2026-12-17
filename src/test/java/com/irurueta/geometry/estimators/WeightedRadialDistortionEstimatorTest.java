@@ -728,6 +728,32 @@ class WeightedRadialDistortionEstimatorTest implements RadialDistortionEstimator
         assertEquals(distortion2.getCenter(), center);
     }
 
+    @Test
+    void estimate_whenWeightsDiffer_trustsPointsWithLargestWeights() throws NotSupportedException, LockedException,
+            NotReadyException, DistortionException, RadialDistortionEstimatorException {
+        final var trusted = new RadialDistortion(-0.2, 0.0);
+        final var distrusted = new RadialDistortion(0.3, 0.0);
+        final var distortedPoints = new ArrayList<Point2D>();
+        final var undistortedPoints = new ArrayList<Point2D>();
+        final var weights = new double[2 * NUM_POINTS];
+        for (var i = 0; i < NUM_POINTS; i++) {
+            final var point = new InhomogeneousPoint2D(0.1 + 0.04 * i, 0.5 - 0.04 * i);
+            undistortedPoints.add(point);
+            distortedPoints.add(trusted.distort(point));
+            weights[2 * i] = 1.0;
+
+            undistortedPoints.add(point);
+            distortedPoints.add(distrusted.distort(point));
+            weights[2 * i + 1] = 0.01;
+        }
+
+        final var estimator = new WeightedRadialDistortionEstimator(distortedPoints, undistortedPoints, weights);
+        estimator.setNumKParams(1);
+        final var distortion = estimator.estimate();
+
+        assertEquals(-0.2, distortion.getK1(), 1e-3);
+    }
+
     private void reset() {
         estimateStart = estimateEnd = estimationProgressChange = 0;
     }

@@ -112,7 +112,7 @@ public class BrownConradyDistortion extends NormalizedDistortion {
      * @return first radial coefficient.
      */
     public double getK1() {
-        return getParameters()[K1_INDEX];
+        return getInternalParameters()[K1_INDEX];
     }
 
     /**
@@ -131,7 +131,7 @@ public class BrownConradyDistortion extends NormalizedDistortion {
      * @return second radial coefficient.
      */
     public double getK2() {
-        return getParameters()[K2_INDEX];
+        return getInternalParameters()[K2_INDEX];
     }
 
     /**
@@ -150,7 +150,7 @@ public class BrownConradyDistortion extends NormalizedDistortion {
      * @return first tangential coefficient.
      */
     public double getP1() {
-        return getParameters()[P1_INDEX];
+        return getInternalParameters()[P1_INDEX];
     }
 
     /**
@@ -169,7 +169,7 @@ public class BrownConradyDistortion extends NormalizedDistortion {
      * @return second tangential coefficient.
      */
     public double getP2() {
-        return getParameters()[P2_INDEX];
+        return getInternalParameters()[P2_INDEX];
     }
 
     /**
@@ -188,7 +188,7 @@ public class BrownConradyDistortion extends NormalizedDistortion {
      * @return third radial coefficient.
      */
     public double getK3() {
-        return getParameters()[K3_INDEX];
+        return getInternalParameters()[K3_INDEX];
     }
 
     /**
@@ -230,7 +230,7 @@ public class BrownConradyDistortion extends NormalizedDistortion {
      */
     @Override
     protected void distort(final double x, final double y, final double[] result) {
-        evaluate(getParameters(), x, y, result);
+        evaluate(getInternalParameters(), x, y, result);
     }
 
     /**
@@ -246,7 +246,7 @@ public class BrownConradyDistortion extends NormalizedDistortion {
     @Override
     protected void undistort(final double x, final double y, final int maxIters, final double tolerance,
                              final double[] result) throws DistortionException {
-        final var params = getParameters();
+        final var params = getInternalParameters();
         DistortionNewtonSolver.solve((px, py, out) -> evaluate(params, px, py, out), x, y, maxIters, tolerance,
                 result);
     }

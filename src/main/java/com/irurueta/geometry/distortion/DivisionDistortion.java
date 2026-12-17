@@ -85,7 +85,7 @@ public class DivisionDistortion extends NormalizedDistortion {
      * @return division coefficient.
      */
     public double getLambda() {
-        return getParameters()[0];
+        return getInternalParameters()[0];
     }
 
     /**
@@ -128,7 +128,7 @@ public class DivisionDistortion extends NormalizedDistortion {
      */
     @Override
     protected void distort(final double x, final double y, final double[] result) throws DistortionException {
-        final var lambda = getParameters()[0];
+        final var lambda = getInternalParameters()[0];
         final var radicand = 1.0 - 4.0 * lambda * (x * x + y * y);
         if (Double.isNaN(radicand) || radicand < 0.0) {
             throw new DistortionException();
@@ -151,7 +151,7 @@ public class DivisionDistortion extends NormalizedDistortion {
     @Override
     protected void undistort(final double x, final double y, final int maxIters, final double tolerance,
                              final double[] result) throws DistortionException {
-        final var lambda = getParameters()[0];
+        final var lambda = getInternalParameters()[0];
         final var denominator = 1.0 + lambda * (x * x + y * y);
         if (Double.isNaN(denominator) || denominator <= 0.0) {
             throw new DistortionException();

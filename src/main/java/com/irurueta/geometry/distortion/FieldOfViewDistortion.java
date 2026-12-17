@@ -92,7 +92,7 @@ public class FieldOfViewDistortion extends NormalizedDistortion {
      * @return omega, in radians.
      */
     public double getOmega() {
-        return getParameters()[0];
+        return getInternalParameters()[0];
     }
 
     /**

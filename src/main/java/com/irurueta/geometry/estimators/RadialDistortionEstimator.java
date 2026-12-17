@@ -617,7 +617,7 @@ public abstract class RadialDistortionEstimator {
 
     /**
      * Fills the two rows of the linear system that correspond to a pair of matched points.
-     * The rows are scaled by the provided weight and normalized to increase accuracy. This code is shared by
+     * The rows are normalized to increase accuracy and then scaled by the provided weight. This code is shared by
      * the LMSE and weighted estimators.
      *
      * @param aMatrix     matrix of the linear system, where rows {@code 2 * counter} and {@code 2 * counter + 1}
@@ -629,8 +629,8 @@ public abstract class RadialDistortionEstimator {
      * @param undistorted undistorted point. It is normalized by this method.
      * @param weight      weight of the pair of points (1.0 when points are not weighted).
      */
-    protected void fillRows(final Matrix aMatrix, final double[] b, final int counter, final Point2D distorted,
-                            final Point2D undistorted, final double weight) {
+    void fillRows(final Matrix aMatrix, final double[] b, final int counter, final Point2D distorted,
+                  final Point2D undistorted, final double weight) {
         undistorted.normalize();
 
         final var uDenormHomX = undistorted.getHomX();
@@ -679,38 +679,41 @@ public abstract class RadialDistortionEstimator {
             // that reason we need more than one point
 
             // x coordinates
-            value = (uDenormInhomX - centerX) * a * weight;
+            value = (uDenormInhomX - centerX) * a;
             aMatrix.setElementAt(counter * 2, i, value);
 
             rowNormX += Math.pow(value, 2.0);
 
             // y coordinates
-            value = (uDenormInhomY - centerY) * a * weight;
+            value = (uDenormInhomY - centerY) * a;
             aMatrix.setElementAt(counter * 2 + 1, i, value);
 
             rowNormY += Math.pow(value, 2.0);
         }
 
         // x coordinates
-        value = (dInhomX - uDenormInhomX) * weight;
+        value = dInhomX - uDenormInhomX;
         b[counter * 2] = value;
 
         rowNormX += Math.pow(value, 2.0);
 
         // y coordinates
-        value = (dInhomY - uDenormInhomY) * weight;
+        value = dInhomY - uDenormInhomY;
         b[counter * 2 + 1] = value;
 
         rowNormY += Math.pow(value, 2.0);
 
-        // normalize rows to increase accuracy
+        // normalize rows to increase accuracy, and then apply the weight, so that it is not cancelled by the
+        // normalization. Rows of points aligned with the distortion center are zero and cannot be normalized
+        final var scaleX = rowNormX > 0.0 ? weight / rowNormX : 0.0;
+        final var scaleY = rowNormY > 0.0 ? weight / rowNormY : 0.0;
         for (var i = 0; i < numKParams; i++) {
-            aMatrix.setElementAt(counter * 2, i, aMatrix.getElementAt(counter * 2, i) / rowNormX);
-            aMatrix.setElementAt(counter * 2 + 1, i, aMatrix.getElementAt(counter * 2 + 1, i) / rowNormY);
+            aMatrix.setElementAt(counter * 2, i, aMatrix.getElementAt(counter * 2, i) * scaleX);
+            aMatrix.setElementAt(counter * 2 + 1, i, aMatrix.getElementAt(counter * 2 + 1, i) * scaleY);
         }
 
-        b[counter * 2] /= rowNormX;
-        b[counter * 2 + 1] /= rowNormY;
+        b[counter * 2] *= scaleX;
+        b[counter * 2 + 1] *= scaleY;
     }
 
     /**
