@@ -20,6 +20,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Fixed in the radial distortion estimators with respect to irurueta-ar: the estimated parameters were `NaN` when a point
   was aligned with the distortion center, and `WeightedRadialDistortionEstimator` gave more importance to the points with
   the smallest weights (#112).
+- Added the robust radial distortion estimators `RadialDistortionRobustEstimator`, `RANSACRadialDistortionRobustEstimator`,
+  `LMedSRadialDistortionRobustEstimator`, `MSACRadialDistortionRobustEstimator`,
+  `PROSACRadialDistortionRobustEstimator`, `PROMedSRadialDistortionRobustEstimator` and
+  `RadialDistortionRobustEstimatorListener` (moved from irurueta-ar to `com.irurueta.geometry.distortion.estimators`),
+  and `RadialDistortionRefiner` in `com.irurueta.geometry.refiners` (#115).
+- Changed in the robust radial distortion estimators with respect to irurueta-ar: the minimal sample size is
+  `numKParams` (`setNumKParams`), invalid intrinsic parameters make `estimate()` throw `RobustEstimatorException`, and
+  the result is refined over the inliers by default (`setResultRefined(false)` disables it) (#115).
 - Added `triangulate(polygon, indices)` to `Triangulator2D`/`Triangulator3D` (abstract, implemented by every
   triangulator): it keeps the boundary of concave polygons and fills the vertex indices of each triangle (#109).
 - Added public strict convexity tests `isConvex()`, `isConvex(threshold)` and static `isConvex(vertices, threshold)` to

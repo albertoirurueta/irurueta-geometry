@@ -22,6 +22,14 @@ NOTE: This documentation was generated with the assistance of AI. Please report 
   produce `NaN` parameters, and `WeightedRadialDistortionEstimator` now gives more importance to the points with the
   largest weights, instead of the smallest
   (https://github.com/albertoirurueta/irurueta-geometry/issues/112[#112]).
+* ✨ The robust radial distortion estimators move here from irurueta-ar, to `com.irurueta.geometry.distortion.estimators`:
+  `RadialDistortionRobustEstimator` (with `create(...)`), `RANSAC`, `LMedS`, `MSAC`, `PROSAC` and
+  `PROMedSRadialDistortionRobustEstimator`, and `RadialDistortionRobustEstimatorListener`. There is also a new
+  `RadialDistortionRefiner` in `com.irurueta.geometry.refiners`. Compared with irurueta-ar, each minimal sample has
+  `numKParams` points (`setNumKParams`) instead of a fixed size, invalid intrinsic parameters make `estimate()` throw
+  `RobustEstimatorException`, and the result is refined over the inliers by default (`setResultRefined(false)` disables
+  it). See xref:estimators.adoc#radial-distortion-estimators[Estimators]
+  (https://github.com/albertoirurueta/irurueta-geometry/issues/115[#115]).
 * ✨ `Triangulator2D`/`Triangulator3D` have a new abstract `triangulate(polygon, indices)` overload, implemented by every
   triangulator, that keeps the boundary of concave polygons and returns the vertex indices of each triangle. See the
   xref:triangles-polygons.adoc#polygon-indices[Triangles and polygons] page

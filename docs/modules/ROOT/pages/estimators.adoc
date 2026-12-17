@@ -501,14 +501,41 @@ specific minimal-sample algorithm, distance/residual formula, and any book equat
 == Radial distortion estimators
 
 `com.irurueta.geometry.distortion.estimators` contains the estimators of the Brown radial distortion
-(xref:lens-distortion.adoc[]), which are *not* robust and do not follow the five-wrapper pattern above:
+(xref:lens-distortion.adoc[]). The non-robust ones do not follow the five-wrapper pattern above:
 `RadialDistortionEstimator` (base class; `RadialDistortionEstimator.create(type)` with a
 `RadialDistortionEstimatorType`), `LMSERadialDistortionEstimator` and `WeightedRadialDistortionEstimator`, plus
 `RadialDistortionEstimatorListener` and `RadialDistortionEstimatorException`. They take lists of distorted and
 undistorted points of the same size, an optional distortion center and intrinsic parameters, and
 `setNumKParams` coefficients (default 2), and `estimate()` returns a `RadialDistortion`. The weighted version
-also takes a weight per correspondence and uses the `maxPoints` most significant ones. Robust versions are not
-included in this library.
+also takes a weight per correspondence and uses the `maxPoints` most significant ones.
+
+The same package also has the robust versions, which discard outliers: `RadialDistortionRobustEstimator` (abstract
+base) with `RANSACRadialDistortionRobustEstimator`, `LMedSRadialDistortionRobustEstimator`,
+`MSACRadialDistortionRobustEstimator`, `PROSACRadialDistortionRobustEstimator` and
+`PROMedSRadialDistortionRobustEstimator`, and `RadialDistortionRobustEstimatorListener` for the progress callbacks.
+They are used like the other robust estimators of this page:
+
+* `RadialDistortionRobustEstimator.create(...)` builds one for a `RobustEstimatorMethod`; the default method is
+  `DEFAULT_ROBUST_METHOD` (`PROMEDS`). Overloads take the point lists, the quality scores and the distortion
+  center; the listener is set with `setListener`. The PROSAC and PROMedS versions need quality scores, one per point (`setQualityScores`), to be ready.
+* Points: `setPoints(distortedPoints, undistortedPoints)` (same size, at least 2 points), `setDistortionCenter`
+  (`null` is the origin), `setIntrinsic` or `setHorizontalFocalLength`, `setVerticalFocalLength` and `setSkew`
+  (defaults 1, 1 and 0).
+* Thresholds: RANSAC, MSAC and PROSAC use `setThreshold` (default 1.0, must be greater than 0); LMedS and PROMedS use
+  `setStopThreshold` (default 1e-3). `setConfidence` (default 0.99), `setMaxIterations` (default 5000) and
+  `setProgressDelta` (default 0.05) are common. RANSAC and PROSAC can also keep inliers and residuals
+  (`setComputeAndKeepInliersEnabled`, `setComputeAndKeepResidualsEnabled`, disabled by default).
+* Subset size: each minimal sample has `numKParams` points, because each coefficient needs one correspondence
+  (`setNumKParams`, default 2, minimum 1), and the estimator is ready only with at least that many points.
+  The intrinsic parameters must be valid (for example, no null focal length), otherwise `estimate()` throws
+  `RobustEstimatorException`.
+* Refinement: `setResultRefined` is `true` by default. The coefficients of the best model are then refitted with the
+  linear least squares of `RadialDistortionRefiner` (package `refiners`) over all the inliers, using the threshold
+  (or the estimated threshold for LMedS and PROMedS) as standard deviation. `setResultRefined(false)` returns the
+  coefficients of the best minimal sample. `setCovarianceKept(true)` keeps the covariance, read with `getCovariance()`.
+  If the refinement fails or does not improve the result, the unrefined result is returned.
+* `getInliersData()` returns the inliers found by the last estimation. As in the other estimators, settings cannot be
+  changed during an estimation (`LockedException`) and instances are not thread-safe.
 
 [source,java]
 ----
@@ -516,6 +543,14 @@ final var estimator = new LMSERadialDistortionEstimator(distortedPoints, undisto
 estimator.setNumKParams(2);
 final var distortion = estimator.estimate();   // RadialDistortion
 final var k1 = distortion.getK1();
+
+// robust version, with outliers among the correspondences
+final var robust = new RANSACRadialDistortionRobustEstimator(distortedPoints, undistortedPoints);
+robust.setNumKParams(2);
+robust.setThreshold(1.0);
+robust.setResultRefined(true);                 // default: linear refinement over the inliers
+final var robustDistortion = robust.estimate(); // RadialDistortion
+final var inliers = robust.getInliersData();
 ----
 
 == References
@@ -542,7 +577,9 @@ Full citations are in the xref:reference.adoc#bibliography[bibliography]. Source
 * `com.irurueta.geometry.estimators`: the `RANSAC*`, `LMedS*`, `MSAC*`, `PROSAC*` and `PROMedS*` estimators of each
   entity (for instance `RANSACLine2DRobustEstimator`, `LMedSLine2DRobustEstimator`,
   `PROSACLine2DRobustEstimator`, `RANSACEuclideanTransformation2DRobustEstimator`).
-* `com.irurueta.geometry.refiners`: `EuclideanTransformation2DRefiner` and the other refiners.
+* `com.irurueta.geometry.distortion.estimators`: `RadialDistortionRobustEstimator` and its RANSAC, LMedS, MSAC, PROSAC
+  and PROMedS versions.
+* `com.irurueta.geometry.refiners`: `EuclideanTransformation2DRefiner`, `RadialDistortionRefiner` and the other refiners.
 
 == Related pages
 
