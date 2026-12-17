@@ -31,6 +31,9 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class Polygon3DTest {
 
+    private static final long DISTANCE_SEED = 20261217L;
+    private static final double DISTANCE_ERROR = 1e-7;
+
     private static final int MIN_SIDES = 6;
     private static final int MAX_SIDES = 12;
 
@@ -868,6 +871,43 @@ class Polygon3DTest {
         assertFalse(Polygon3D.isConvex(atInfinity, Polygon3D.DEFAULT_THRESHOLD));
     }
 
+    @Test
+    void getShortestDistance_whenRandomPoints_returnsDistanceToClosestSide() throws Exception {
+        final var random = new Random(DISTANCE_SEED);
+        for (var t = 0; t < 1000; t++) {
+            final var vertices = new ArrayList<Point3D>();
+            for (var i = 0; i < 5; i++) {
+                final var radius = 2.0 + 6.0 * random.nextDouble();
+                final var x = radius * Math.cos(0.4 * Math.PI * i);
+                final var y = radius * Math.sin(0.4 * Math.PI * i);
+                vertices.add(new InhomogeneousPoint3D(x, 2.0 * x + y, y));
+            }
+            final var polygon = new Polygon3D(vertices);
+            final var point = new InhomogeneousPoint3D(-10.0 + 20.0 * random.nextDouble(),
+                    -10.0 + 20.0 * random.nextDouble(),
+                    -10.0 + 20.0 * random.nextDouble());
+
+            final var expected = boundaryDistance(point, vertices);
+            assertEquals(expected, polygon.getShortestDistance(point), DISTANCE_ERROR);
+
+            final var closest = polygon.getClosestPoint(point);
+            assertEquals(expected, closest.distanceTo(point), DISTANCE_ERROR);
+            assertEquals(0.0, boundaryDistance(closest, vertices), DISTANCE_ERROR);
+        }
+    }
+
+    @Test
+    void getShortestDistance_whenVertexIsCloserThanOtherSides_returnsDistanceToVertex() throws Exception {
+        // the projection of the point falls within the short upper side, but the right lower vertex is closer
+        final var vertices = List.<Point3D>of(new InhomogeneousPoint3D(0.0, 0.0, 0.0), new InhomogeneousPoint3D(10.0, 0.0, 0.0),
+                new InhomogeneousPoint3D(12.0, 9.0, 0.0), new InhomogeneousPoint3D(0.0, 9.0, 0.0));
+        final var polygon = new Polygon3D(vertices);
+        final var point = new InhomogeneousPoint3D(11.0, -1.0, 0.0);
+
+        assertEquals(Math.sqrt(2.0), polygon.getShortestDistance(point), DISTANCE_ERROR);
+        assertEquals(new InhomogeneousPoint3D(10.0, 0.0, 0.0), polygon.getClosestPoint(point));
+    }
+
     private static List<Point3D> buildPolygonVertices(
             final int sides, final double radius, final double theta) {
         final var vertices = new ArrayList<Point3D>(sides);
@@ -912,5 +952,36 @@ class Polygon3DTest {
                     random.nextDouble() * 20.0 - 10.0));
         }
         return vertices;
+    }
+
+    private static double boundaryDistance(final Point3D point, final List<Point3D> vertices) {
+        var result = Double.MAX_VALUE;
+        for (var i = 0; i < vertices.size(); i++) {
+            result = Math.min(result, segmentDistance(point, vertices.get(i), vertices.get((i + 1) % vertices.size())));
+        }
+        return result;
+    }
+
+    // ternary search of the closest point of a segment, so that it is independent of the tested code
+    private static double segmentDistance(final Point3D point, final Point3D start, final Point3D end) {
+        var low = 0.0;
+        var high = 1.0;
+        for (var i = 0; i < 200; i++) {
+            final var t1 = low + (high - low) / 3.0;
+            final var t2 = high - (high - low) / 3.0;
+            if (distanceAt(point, start, end, t1) < distanceAt(point, start, end, t2)) {
+                high = t2;
+            } else {
+                low = t1;
+            }
+        }
+        return distanceAt(point, start, end, 0.5 * (low + high));
+    }
+
+    private static double distanceAt(final Point3D point, final Point3D start, final Point3D end, final double t) {
+        final var dx = start.getInhomX() + t * (end.getInhomX() - start.getInhomX()) - point.getInhomX();
+        final var dy = start.getInhomY() + t * (end.getInhomY() - start.getInhomY()) - point.getInhomY();
+        final var dz = start.getInhomZ() + t * (end.getInhomZ() - start.getInhomZ()) - point.getInhomZ();
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
     }
 }
