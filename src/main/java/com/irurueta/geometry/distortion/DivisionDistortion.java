@@ -1,0 +1,162 @@
+/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.distortion;
+
+/**
+ * Division distortion model (Fitzgibbon, "Simultaneous linear estimation of multiple view geometry and lens
+ * distortion", CVPR 2001) in normalised image coordinates.
+ * <p>
+ * With {@code r^2 = x^2 + y^2}, the undistorted point is obtained from the distorted one as:
+ * <pre>
+ *     x_u = x_d / (1 + lambda r_d^2)
+ *     y_u = y_d / (1 + lambda r_d^2)
+ * </pre>
+ * and the inverse (distortion) is the root of the resulting quadratic that is continuous at the origin:
+ * <pre>
+ *     x_d = 2 x_u / (1 + sqrt(1 - 4 lambda r_u^2))
+ *     y_d = 2 y_u / (1 + sqrt(1 - 4 lambda r_u^2))
+ * </pre>
+ * Both directions have a closed form, so no iteration is needed and the {@code maxIters} and {@code tolerance}
+ * arguments of un-distortion have no effect.
+ * <p>
+ * Parameters (see {@link DistortionKind#DIVISION_DISTORTION}): {@code lambda}. A zero value means no distortion;
+ * negative values produce barrel distortion and positive values pincushion distortion.
+ * <p>
+ * Validity range: un-distortion requires {@code 1 + lambda r_d^2 > 0} and distortion requires
+ * {@code 1 - 4 lambda r_u^2 >= 0}. Otherwise a {@link DistortionException} is raised. The latter only restricts
+ * points when {@code lambda > 0}.
+ * <p>
+ * This model is not available in OpenCV or COLMAP. It is used by tools that estimate lens distortion linearly
+ * together with multi-view geometry, and as a simple approximation of radial distortion.
+ * <p>
+ * Instances of this class are not thread-safe: they are meant to be configured and used from a single thread for
+ * performance reasons.
+ */
+public class DivisionDistortion extends NormalizedDistortion {
+
+    /**
+     * Serialization version.
+     */
+    private static final long serialVersionUID = 1L;
+
+    /**
+     * Constructor. All parameters are zero, which means no distortion.
+     */
+    public DivisionDistortion() {
+        super(DistortionKind.DIVISION_DISTORTION, new double[1]);
+    }
+
+    /**
+     * Constructor.
+     *
+     * @param lambda division coefficient.
+     * @throws IllegalArgumentException if lambda is not finite.
+     */
+    public DivisionDistortion(final double lambda) {
+        super(DistortionKind.DIVISION_DISTORTION, new double[]{lambda});
+    }
+
+    /**
+     * Constructor.
+     *
+     * @param parameters parameters, containing only {@code lambda}.
+     * @throws IllegalArgumentException if parameters is null, its length is not 1 or any value is not finite.
+     */
+    public DivisionDistortion(final double[] parameters) {
+        super(DistortionKind.DIVISION_DISTORTION, parameters);
+    }
+
+    /**
+     * Gets the division coefficient.
+     *
+     * @return division coefficient.
+     */
+    public double getLambda() {
+        return getInternalParameters()[0];
+    }
+
+    /**
+     * Sets the division coefficient.
+     *
+     * @param lambda division coefficient.
+     * @throws IllegalArgumentException if lambda is not finite.
+     */
+    public void setLambda(final double lambda) {
+        setParameters(new double[]{lambda});
+    }
+
+    /**
+     * Indicates that distorting a point has a closed form.
+     *
+     * @return always true.
+     */
+    @Override
+    public boolean isDistortClosedForm() {
+        return true;
+    }
+
+    /**
+     * Indicates that un-distorting a point has a closed form.
+     *
+     * @return always true.
+     */
+    @Override
+    public boolean isUndistortClosedForm() {
+        return true;
+    }
+
+    /**
+     * Distorts a point in normalised coordinates.
+     *
+     * @param x      x coordinate of the undistorted point.
+     * @param y      y coordinate of the undistorted point.
+     * @param result array of at least 2 elements where the distorted coordinates are stored.
+     * @throws DistortionException if {@code 1 - 4 lambda r^2} is negative.
+     */
+    @Override
+    protected void distort(final double x, final double y, final double[] result) throws DistortionException {
+        final var lambda = getInternalParameters()[0];
+        final var radicand = 1.0 - 4.0 * lambda * (x * x + y * y);
+        if (Double.isNaN(radicand) || radicand < 0.0) {
+            throw new DistortionException();
+        }
+        final var scale = 2.0 / (1.0 + Math.sqrt(radicand));
+        result[0] = x * scale;
+        result[1] = y * scale;
+    }
+
+    /**
+     * Un-distorts a point in normalised coordinates. The closed form does not use maxIters nor tolerance.
+     *
+     * @param x         x coordinate of the distorted point.
+     * @param y         y coordinate of the distorted point.
+     * @param maxIters  ignored.
+     * @param tolerance ignored.
+     * @param result    array of at least 2 elements where the undistorted coordinates are stored.
+     * @throws DistortionException if {@code 1 + lambda r^2} is not positive.
+     */
+    @Override
+    protected void undistort(final double x, final double y, final int maxIters, final double tolerance,
+                             final double[] result) throws DistortionException {
+        final var lambda = getInternalParameters()[0];
+        final var denominator = 1.0 + lambda * (x * x + y * y);
+        if (Double.isNaN(denominator) || denominator <= 0.0) {
+            throw new DistortionException();
+        }
+        result[0] = x / denominator;
+        result[1] = y / denominator;
+    }
+}

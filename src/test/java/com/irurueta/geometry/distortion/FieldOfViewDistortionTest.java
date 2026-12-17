@@ -1,0 +1,282 @@
+/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.distortion;
+
+import com.irurueta.geometry.InhomogeneousPoint2D;
+import com.irurueta.geometry.NotSupportedException;
+import com.irurueta.geometry.SerializationHelper;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class FieldOfViewDistortionTest {
+
+    private static final double OMEGA = 0.9;
+
+    private static final double ABSOLUTE_ERROR = 1e-9;
+
+    /**
+     * Reference values generated with pycolmap 3.13.0 (FOV camera model, focal length 1, principal point 0,
+     * omega = 0.9). Each row is: undistorted x, y and distorted x, y.
+     */
+    private static final double[][] REFERENCE = {
+            {0.1, -0.2, 0.10572094106282615, -0.2114418821256523},
+            {0.3, 0.25, 0.307942679846033, 0.2566188998716942},
+            {-0.45, 0.35, -0.44153932075169844, 0.3434194716957654},
+            {0.5, -0.5, 0.4708724169229424, -0.4708724169229424},
+            {-0.6, -0.4, -0.5625481516837417, -0.3750321011224945},
+            {1.2, 0.9, 0.8593580569228232, 0.6445185426921174}
+    };
+
+    @Test
+    void constructor_whenNoArguments_hasZeroParameters() {
+        final var distortion = new FieldOfViewDistortion();
+
+        assertEquals(0.0, distortion.getOmega(), 0.0);
+        assertArrayEquals(new double[]{0.0}, distortion.getParameters(), 0.0);
+    }
+
+    @Test
+    void constructor_whenOmega_setsOmega() {
+        final var distortion = new FieldOfViewDistortion(OMEGA);
+
+        assertEquals(OMEGA, distortion.getOmega(), 0.0);
+    }
+
+    @Test
+    void constructor_whenArray_setsOmegaAndCopiesArray() {
+        final var parameters = new double[]{OMEGA};
+        final var distortion = new FieldOfViewDistortion(parameters);
+        parameters[0] = 1.0;
+
+        assertEquals(OMEGA, distortion.getOmega(), 0.0);
+    }
+
+    @Test
+    void constructor_whenInvalidOmega_throwsIllegalArgumentException() {
+        assertThrows(IllegalArgumentException.class, () -> new FieldOfViewDistortion(-1e-3));
+        assertThrows(IllegalArgumentException.class, () -> new FieldOfViewDistortion(Math.PI));
+        assertThrows(IllegalArgumentException.class, () -> new FieldOfViewDistortion(4.0));
+        assertThrows(IllegalArgumentException.class, () -> new FieldOfViewDistortion(Double.NaN));
+        assertThrows(IllegalArgumentException.class, () -> new FieldOfViewDistortion(Double.POSITIVE_INFINITY));
+    }
+
+    @Test
+    void constructor_whenWrongArray_throwsIllegalArgumentException() {
+        assertThrows(IllegalArgumentException.class, () -> new FieldOfViewDistortion((double[]) null));
+        assertThrows(IllegalArgumentException.class, () -> new FieldOfViewDistortion(new double[0]));
+        assertThrows(IllegalArgumentException.class, () -> new FieldOfViewDistortion(new double[2]));
+    }
+
+    @Test
+    void setOmega_whenValid_replacesOmega() {
+        final var distortion = new FieldOfViewDistortion();
+
+        distortion.setOmega(OMEGA);
+
+        assertEquals(OMEGA, distortion.getOmega(), 0.0);
+    }
+
+    @Test
+    void setOmega_whenInvalid_throwsIllegalArgumentExceptionAndKeepsValue() {
+        final var distortion = new FieldOfViewDistortion(OMEGA);
+
+        assertThrows(IllegalArgumentException.class, () -> distortion.setOmega(-1.0));
+        assertThrows(IllegalArgumentException.class, () -> distortion.setOmega(Math.PI));
+
+        assertEquals(OMEGA, distortion.getOmega(), 0.0);
+    }
+
+    @Test
+    void setParameters_whenValid_replacesOmega() {
+        final var distortion = new FieldOfViewDistortion();
+
+        distortion.setParameters(new double[]{OMEGA});
+
+        assertArrayEquals(new double[]{OMEGA}, distortion.getParameters(), 0.0);
+    }
+
+    @Test
+    void setParameters_whenWrongLength_throwsIllegalArgumentException() {
+        final var distortion = new FieldOfViewDistortion();
+
+        assertThrows(IllegalArgumentException.class, () -> distortion.setParameters(null));
+        assertThrows(IllegalArgumentException.class, () -> distortion.setParameters(new double[2]));
+        assertThrows(IllegalArgumentException.class, () -> distortion.setParameters(new double[]{Double.NaN}));
+    }
+
+    @Test
+    void getKind_whenCalled_returnsFieldOfView() {
+        assertEquals(DistortionKind.FIELD_OF_VIEW_DISTORTION, new FieldOfViewDistortion().getKind());
+    }
+
+    @Test
+    void isClosedForm_whenCalled_returnsTrueForBothDirections() {
+        final var distortion = new FieldOfViewDistortion(OMEGA);
+
+        assertTrue(distortion.isDistortClosedForm());
+        assertTrue(distortion.isUndistortClosedForm());
+        assertTrue(distortion.canDistort());
+        assertTrue(distortion.canUndistort());
+    }
+
+    @Test
+    void distort_whenReferenceValues_matchesColmap() throws NotSupportedException, DistortionException {
+        final var distortion = new FieldOfViewDistortion(OMEGA);
+
+        for (final var row : REFERENCE) {
+            final var result = distortion.distort(new InhomogeneousPoint2D(row[0], row[1]));
+
+            assertEquals(row[2], result.getInhomX(), ABSOLUTE_ERROR);
+            assertEquals(row[3], result.getInhomY(), ABSOLUTE_ERROR);
+        }
+    }
+
+    @Test
+    void undistort_whenReferenceValues_recoversUndistortedPoint() throws NotSupportedException, DistortionException {
+        final var distortion = new FieldOfViewDistortion(OMEGA);
+
+        for (final var row : REFERENCE) {
+            final var result = distortion.undistort(new InhomogeneousPoint2D(row[2], row[3]));
+
+            assertEquals(row[0], result.getInhomX(), ABSOLUTE_ERROR);
+            assertEquals(row[1], result.getInhomY(), ABSOLUTE_ERROR);
+        }
+    }
+
+    @Test
+    void undistort_whenRoundTripOnGrid_recoversPoints() throws NotSupportedException, DistortionException {
+        final var distortion = new FieldOfViewDistortion(OMEGA);
+
+        for (var i = -10; i <= 10; i++) {
+            for (var j = -10; j <= 10; j++) {
+                final var x = i * 0.1;
+                final var y = j * 0.1;
+                final var distorted = distortion.distort(new InhomogeneousPoint2D(x, y));
+                final var undistorted = distortion.undistort(distorted);
+
+                assertEquals(x, undistorted.getInhomX(), 1e-12);
+                assertEquals(y, undistorted.getInhomY(), 1e-12);
+            }
+        }
+    }
+
+    @Test
+    void distortAndUndistort_whenOmegaIsZero_areIdentity() throws NotSupportedException, DistortionException {
+        final var distortion = new FieldOfViewDistortion();
+        final var point = new InhomogeneousPoint2D(0.3, -0.4);
+
+        final var distorted = distortion.distort(point);
+        final var undistorted = distortion.undistort(point);
+
+        assertEquals(0.3, distorted.getInhomX(), 0.0);
+        assertEquals(-0.4, distorted.getInhomY(), 0.0);
+        assertEquals(0.3, undistorted.getInhomX(), 0.0);
+        assertEquals(-0.4, undistorted.getInhomY(), 0.0);
+    }
+
+    @Test
+    void distortAndUndistort_whenOmegaIsVerySmall_areAlmostIdentity() throws NotSupportedException,
+            DistortionException {
+        final var distortion = new FieldOfViewDistortion(1e-9);
+        final var point = new InhomogeneousPoint2D(0.3, -0.4);
+
+        final var distorted = distortion.distort(point);
+        final var undistorted = distortion.undistort(point);
+
+        assertEquals(0.3, distorted.getInhomX(), 1e-15);
+        assertEquals(-0.4, distorted.getInhomY(), 1e-15);
+        assertEquals(0.3, undistorted.getInhomX(), 1e-15);
+        assertEquals(-0.4, undistorted.getInhomY(), 1e-15);
+    }
+
+    @Test
+    void distortAndUndistort_whenRadiusIsVerySmall_scaleByLimitRatio() throws NotSupportedException,
+            DistortionException {
+        final var distortion = new FieldOfViewDistortion(OMEGA);
+        final var limit = 2.0 * Math.tan(OMEGA / 2.0) / OMEGA;
+        final var point = new InhomogeneousPoint2D(1e-9, 0.0);
+
+        final var distorted = distortion.distort(point);
+        final var undistorted = distortion.undistort(distorted);
+
+        assertEquals(1e-9 * limit, distorted.getInhomX(), 1e-9 * 1e-12);
+        assertEquals(0.0, distorted.getInhomY(), 0.0);
+        assertEquals(1e-9, undistorted.getInhomX(), 1e-9 * 1e-12);
+        assertEquals(0.0, undistorted.getInhomY(), 0.0);
+    }
+
+    @Test
+    void distortAndUndistort_whenOrigin_returnOrigin() throws NotSupportedException, DistortionException {
+        final var distortion = new FieldOfViewDistortion(OMEGA);
+        final var origin = new InhomogeneousPoint2D(0.0, 0.0);
+
+        final var distorted = distortion.distort(origin);
+        final var undistorted = distortion.undistort(origin);
+
+        assertEquals(0.0, distorted.getInhomX(), 0.0);
+        assertEquals(0.0, distorted.getInhomY(), 0.0);
+        assertEquals(0.0, undistorted.getInhomX(), 0.0);
+        assertEquals(0.0, undistorted.getInhomY(), 0.0);
+    }
+
+    @Test
+    void undistort_whenBeyondFieldOfView_throwsDistortionException() {
+        final var distortion = new FieldOfViewDistortion(1.0);
+
+        // r_d omega = pi / 2 exactly
+        assertThrows(DistortionException.class,
+                () -> distortion.undistort(new InhomogeneousPoint2D(Math.PI / 2.0, 0.0)));
+        assertThrows(DistortionException.class, () -> distortion.undistort(new InhomogeneousPoint2D(2.0, 2.0)));
+    }
+
+    @Test
+    void distortAndUndistort_whenNotFinitePoint_throwsDistortionException() {
+        final var distortion = new FieldOfViewDistortion(OMEGA);
+        final var point = new InhomogeneousPoint2D(Double.NaN, 0.0);
+
+        assertThrows(DistortionException.class, () -> distortion.distort(point));
+        assertThrows(DistortionException.class, () -> distortion.undistort(point));
+    }
+
+    @Test
+    void undistort_whenIterationsAndTolerance_ignoresThem() throws NotSupportedException, DistortionException {
+        final var distortion = new FieldOfViewDistortion(OMEGA);
+        final var distorted = new InhomogeneousPoint2D(REFERENCE[0][2], REFERENCE[0][3]);
+        final var undistorted = new InhomogeneousPoint2D();
+
+        distortion.undistort(distorted, undistorted, 1, 1e-3);
+
+        assertEquals(REFERENCE[0][0], undistorted.getInhomX(), ABSOLUTE_ERROR);
+        assertEquals(REFERENCE[0][1], undistorted.getInhomY(), ABSOLUTE_ERROR);
+    }
+
+    @Test
+    void serialize_whenDeserialized_keepsParameters() throws IOException, ClassNotFoundException {
+        final var distortion1 = new FieldOfViewDistortion(OMEGA);
+
+        final var bytes = SerializationHelper.serialize(distortion1);
+        final var distortion2 = SerializationHelper.<FieldOfViewDistortion>deserialize(bytes);
+
+        assertEquals(DistortionKind.FIELD_OF_VIEW_DISTORTION, distortion2.getKind());
+        assertArrayEquals(distortion1.getParameters(), distortion2.getParameters(), 0.0);
+    }
+}

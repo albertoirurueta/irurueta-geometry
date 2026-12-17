@@ -10,6 +10,7 @@
 ** xref:triangles-polygons.adoc[]
 ** xref:voronoi-diagrams.adoc[]
 ** xref:pinhole-camera.adoc[]
+** xref:lens-distortion.adoc[]
 ** xref:boxes-kdtrees.adoc[]
 * Estimators
 ** xref:estimators.adoc[]
