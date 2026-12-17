@@ -97,6 +97,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- `WeightedPointCorrespondencePinholeCameraEstimator` and `WeightedLinePlaneCorrespondencePinholeCameraEstimator` ignored
+  the values of the weights (they were cancelled when normalizing each equation and only selected the correspondences to
+  use), and their result depended on the order of the correspondences. Weights now multiply the normalized equations, so
+  results change, and with equal weights they match the LMSE DLT.
 - Ear clipping (`VanGoghTriangulator2D`/`3D`, and every method delegating to it) now uses tolerances relative to the size
   of the polygon (`1e-12 * L^2` for areas and `1e-12 * L` for distances, `L` being the longest side of its bounding box;
   the area tolerance is never below the rounding error of the coordinates, for polygons far from the origin),

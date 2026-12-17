@@ -21,6 +21,10 @@ import com.irurueta.statistics.UniformRandomizer;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -56,6 +60,10 @@ class WeightedPointCorrespondencePinholeCameraEstimatorTest implements PinholeCa
     private static final double MAX_WEIGHT_VALUE = 1.0;
 
     private static final double ERROR_STD = 1e-5;
+
+    private static final int NUM_NOISY = 60;
+    private static final int NUM_SEEDS = 11;
+    private static final double NOISE_STD = 0.1;
 
     private int startCount = 0;
     private int endCount = 0;
@@ -2199,6 +2207,106 @@ class WeightedPointCorrespondencePinholeCameraEstimatorTest implements PinholeCa
         assertTrue(passedAtLeastOnce);
     }
 
+    @Test
+    void estimate_whenNoisyPointsAndEqualWeights_matchesLmseDlt() throws Exception {
+        final var camera = createCamera();
+        for (var seed = 1; seed <= NUM_SEEDS; seed++) {
+            final var points3D = new ArrayList<Point3D>();
+            final var points2D = new ArrayList<Point2D>();
+            generate(camera, new Random(seed), NUM_NOISY, NOISE_STD, points3D, points2D);
+
+            final var weighted = estimate(points3D, points2D, equalWeights(NUM_NOISY));
+
+            final var dlt = new DLTPointCorrespondencePinholeCameraEstimator(points3D, points2D);
+            dlt.setLMSESolutionAllowed(true);
+            assertTrue(rmsProjectionDifference(weighted, dlt.estimate()) < 1e-3 * NOISE_STD);
+        }
+    }
+
+    @Test
+    void estimate_whenHalfOfCorrespondencesHaveMoreNoise_inverseSigmaWeightsBeatEqualWeights() throws Exception {
+        final var camera = createCamera();
+        final var equalErrors = new double[NUM_SEEDS];
+        final var sigmaErrors = new double[NUM_SEEDS];
+        for (var seed = 1; seed <= NUM_SEEDS; seed++) {
+            final var random = new Random(seed);
+            final var points3D = new ArrayList<Point3D>();
+            final var points2D = new ArrayList<Point2D>();
+            generate(camera, random, NUM_NOISY / 2, NOISE_STD, points3D, points2D);
+            generate(camera, random, NUM_NOISY / 2, 20.0 * NOISE_STD, points3D, points2D);
+            final var weights = equalWeights(NUM_NOISY);
+            Arrays.fill(weights, NUM_NOISY / 2, NUM_NOISY, 0.05);
+
+            equalErrors[seed - 1] = rmsProjectionDifference(estimate(points3D, points2D, equalWeights(NUM_NOISY)), camera);
+            sigmaErrors[seed - 1] = rmsProjectionDifference(estimate(points3D, points2D, weights), camera);
+        }
+
+        assertTrue(median(sigmaErrors) < 0.5 * median(equalErrors));
+    }
+
+    @Test
+    void estimate_whenWeightIsTwo_equalsRepeatingTheCorrespondenceFourTimes() throws Exception {
+        final var points3D = new ArrayList<Point3D>();
+        final var points2D = new ArrayList<Point2D>();
+        generate(createCamera(), new Random(1), NUM_NOISY, NOISE_STD, points3D, points2D);
+        final var weights = equalWeights(NUM_NOISY);
+        weights[0] = 2.0;
+        final var weighted = estimate(points3D, points2D, weights);
+
+        for (var i = 0; i < 3; i++) {
+            points3D.add(points3D.get(0));
+            points2D.add(points2D.get(0));
+        }
+        final var repeated = estimate(points3D, points2D, equalWeights(points3D.size()));
+
+        assertTrue(rmsProjectionDifference(weighted, repeated) < 1e-3 * NOISE_STD);
+    }
+
+    @Test
+    void estimate_whenWeightsAreMultipliedByConstant_resultDoesNotChange() throws Exception {
+        final var points3D = new ArrayList<Point3D>();
+        final var points2D = new ArrayList<Point2D>();
+        final var random = new Random(1);
+        generate(createCamera(), random, NUM_NOISY, NOISE_STD, points3D, points2D);
+        final var weights = random.doubles(NUM_NOISY, 0.5, 2.0).toArray();
+        final var expected = estimate(points3D, points2D, weights);
+
+        for (final var factor : new double[]{1e-12, 1e12}) {
+            final var scaled = Arrays.stream(weights).map(w -> w * factor).toArray();
+            assertTrue(rmsProjectionDifference(expected, estimate(points3D, points2D, scaled)) < 1e-3 * NOISE_STD);
+        }
+    }
+
+    @Test
+    void estimate_whenCorrespondencesAreReordered_resultDoesNotChange() throws Exception {
+        final var points3D = new ArrayList<Point3D>();
+        final var points2D = new ArrayList<Point2D>();
+        final var random = new Random(1);
+        generate(createCamera(), random, NUM_NOISY, NOISE_STD, points3D, points2D);
+        final var weights = random.doubles(NUM_NOISY, 0.5, 2.0).toArray();
+        final var expected = estimate(points3D, points2D, weights);
+
+        Collections.reverse(points3D);
+        Collections.reverse(points2D);
+        final var reversed = new double[NUM_NOISY];
+        for (var i = 0; i < NUM_NOISY; i++) {
+            reversed[i] = weights[NUM_NOISY - 1 - i];
+        }
+
+        assertTrue(rmsProjectionDifference(expected, estimate(points3D, points2D, reversed)) < 1e-3 * NOISE_STD);
+    }
+
+    @Test
+    void estimate_whenAllWeightsAreZero_throwsPinholeCameraEstimatorException() throws Exception {
+        final var points3D = new ArrayList<Point3D>();
+        final var points2D = new ArrayList<Point2D>();
+        generate(createCamera(), new Random(1), NUM_NOISY, NOISE_STD, points3D, points2D);
+        final var estimator = new WeightedPointCorrespondencePinholeCameraEstimator(points3D, points2D, new double[NUM_NOISY]);
+
+        assertThrows(PinholeCameraEstimatorException.class, estimator::estimate);
+        assertFalse(estimator.isLocked());
+    }
+
     private void reset() {
         startCount = endCount = progressCount = 0;
     }
@@ -2229,5 +2337,61 @@ class WeightedPointCorrespondencePinholeCameraEstimatorTest implements PinholeCa
         assertThrows(LockedException.class, () -> estimator.setMinSuggestionWeight(0.0));
         assertThrows(LockedException.class, () -> estimator.setMaxSuggestionWeight(0.0));
         assertThrows(LockedException.class, () -> estimator.setSuggestionWeightStep(0.0));
+    }
+
+    private static PinholeCamera estimate(
+            final List<Point3D> points3D, final List<Point2D> points2D, final double[] weights) throws Exception {
+        final var estimator = new WeightedPointCorrespondencePinholeCameraEstimator(points3D, points2D, weights);
+        estimator.setMaxPoints(weights.length);
+        return estimator.estimate();
+    }
+
+    private static void generate(
+            final PinholeCamera camera, final Random random, final int n, final double noiseStd,
+            final List<Point3D> points3D, final List<Point2D> points2D) {
+        for (var i = 0; i < n; i++) {
+            final var point3D = new InhomogeneousPoint3D(2.0 * random.nextDouble() - 1.0,
+                    2.0 * random.nextDouble() - 1.0, 2.0 * random.nextDouble() - 1.0);
+            final var point2D = camera.project(point3D);
+            points3D.add(point3D);
+            points2D.add(new InhomogeneousPoint2D(point2D.getInhomX() + noiseStd * random.nextGaussian(),
+                    point2D.getInhomY() + noiseStd * random.nextGaussian()));
+        }
+    }
+
+    private static PinholeCamera createCamera() throws Exception {
+        final var intrinsic = new PinholeCameraIntrinsicParameters(120.0, 115.0, 95.0, 92.0, 0.0);
+        final var rotation = new MatrixRotation3D(0.2, -0.15, 0.1);
+        final var camera = new PinholeCamera(intrinsic, rotation, new InhomogeneousPoint3D(0.5, -0.3, -4.0));
+        camera.normalize();
+        return camera;
+    }
+
+    private static double[] equalWeights(final int n) {
+        final var weights = new double[n];
+        Arrays.fill(weights, 1.0);
+        return weights;
+    }
+
+    private static double rmsProjectionDifference(final PinholeCamera camera1, final PinholeCamera camera2) {
+        var sum = 0.0;
+        var n = 0;
+        for (var x = -1.0; x <= 1.0; x += 0.5) {
+            for (var y = -1.0; y <= 1.0; y += 0.5) {
+                for (var z = -1.0; z <= 1.0; z += 0.5) {
+                    final var point = new InhomogeneousPoint3D(x, y, z);
+                    final var distance = camera1.project(point).distanceTo(camera2.project(point));
+                    sum += distance * distance;
+                    n++;
+                }
+            }
+        }
+        return Math.sqrt(sum / n);
+    }
+
+    private static double median(final double[] values) {
+        final var sorted = values.clone();
+        Arrays.sort(sorted);
+        return sorted[sorted.length / 2];
     }
 }
