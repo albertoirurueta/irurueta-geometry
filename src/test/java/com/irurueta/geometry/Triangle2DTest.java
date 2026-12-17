@@ -34,6 +34,8 @@ class Triangle2DTest {
 
     private static final double ABSOLUTE_ERROR = 1e-8;
 
+    private static final double MIN_RANDOM_TRIANGLE_AREA = 1000.0;
+
     private static final int TIMES = 100;
 
     @Test
@@ -460,15 +462,22 @@ class Triangle2DTest {
 
             // Testing for a random triangle we can see that vertices and center
             // lie inside the triangle
-            final var point4 = new InhomogeneousPoint2D(
-                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
-                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
-            final var point5 = new InhomogeneousPoint2D(
-                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
-                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
-            final var point6 = new InhomogeneousPoint2D(
-                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
-                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
+            InhomogeneousPoint2D point4;
+            InhomogeneousPoint2D point5;
+            InhomogeneousPoint2D point6;
+            do {
+                // we iterate until we ensure that triangle is not too small or flat, because the center of a very flat
+                // triangle is considered locus of its sides, and rounding errors of its distances are larger
+                point4 = new InhomogeneousPoint2D(
+                        randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                        randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
+                point5 = new InhomogeneousPoint2D(
+                        randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                        randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
+                point6 = new InhomogeneousPoint2D(
+                        randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                        randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
+            } while (Triangle2D.area(point4, point5, point6) < MIN_RANDOM_TRIANGLE_AREA);
 
             triangle.setVertices(point4, point5, point6);
             center = triangle.getCenter();
