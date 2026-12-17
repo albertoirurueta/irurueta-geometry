@@ -1028,9 +1028,9 @@ class PROMedSRadialDistortionRobustEstimatorTest implements RadialDistortionRobu
             reset();
 
             // check correctness of estimation
-            assertEquals(distortion2.getK1(), k1, ABSOLUTE_ERROR);
-            assertEquals(distortion2.getK2(), k2, ABSOLUTE_ERROR);
-            assertEquals(distortion2.getCenter(), center);
+            assertEquals(k1, distortion2.getK1(), ABSOLUTE_ERROR);
+            assertEquals(k2, distortion2.getK2(), ABSOLUTE_ERROR);
+            assertEquals(center, distortion2.getCenter());
 
             var failed = false;
             for (var i = 0; i < nPoints; i++) {

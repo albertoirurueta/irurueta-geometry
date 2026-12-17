@@ -662,8 +662,8 @@ class LMedSRadialDistortionRobustEstimatorTest implements RadialDistortionRobust
                 Point2D distortedPointWithError;
                 if (randomizer.nextInt(0, 100) < PERCENTAGE_OUTLIER) {
                     // point is outlier
-                    final double errorX = errorRandomizer.nextDouble();
-                    final double errorY = errorRandomizer.nextDouble();
+                    final var errorX = errorRandomizer.nextDouble();
+                    final var errorY = errorRandomizer.nextDouble();
                     distortedPointWithError = new InhomogeneousPoint2D(
                             distortedPoint.getInhomX() + errorX,
                             distortedPoint.getInhomY() + errorY);
@@ -698,9 +698,9 @@ class LMedSRadialDistortionRobustEstimatorTest implements RadialDistortionRobust
             reset();
 
             // check correctness of estimation
-            assertEquals(distortion2.getK1(), k1, ABSOLUTE_ERROR);
-            assertEquals(distortion2.getK2(), k2, ABSOLUTE_ERROR);
-            assertEquals(distortion2.getCenter(), center);
+            assertEquals(k1, distortion2.getK1(), ABSOLUTE_ERROR);
+            assertEquals(k2, distortion2.getK2(), ABSOLUTE_ERROR);
+            assertEquals(center, distortion2.getCenter());
 
             for (var i = 0; i < nPoints; i++) {
                 assertEquals(0.0, distortedPoints.get(i).distanceTo(

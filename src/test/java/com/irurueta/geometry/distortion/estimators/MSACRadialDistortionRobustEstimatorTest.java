@@ -692,7 +692,7 @@ class MSACRadialDistortionRobustEstimatorTest implements RadialDistortionRobustE
             // check correctness of estimation
             assertEquals(k1, distortion2.getK1(), ABSOLUTE_ERROR);
             assertEquals(k2, distortion2.getK2(), ABSOLUTE_ERROR);
-            assertEquals(distortion2.getCenter(), center);
+            assertEquals(center, distortion2.getCenter());
 
             for (var i = 0; i < nPoints; i++) {
                 assertEquals(distortedPoints.get(i), distortion2.distort(undistortedPoints.get(i)));
