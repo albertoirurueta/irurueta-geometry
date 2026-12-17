@@ -44,9 +44,9 @@ arbitrary position and orientation in the world. That generalization is what the
 
 TIP: Real cameras also exhibit radial distortion (barrel or pincushion, following Brown's model -- see
 xref:reference.adoc#bib-phd-report[PHD] xref:attachment$irurueta-phd-thesis.pdf#page=64[&#167;2.2.4]).
-`PinholeCamera` intentionally does not model it: it is a purely
-linear projective camera, so any distortion correction has to happen upstream, on the 2D image coordinates,
-before they are handed to this class.
+`PinholeCamera` intentionally does not model it: it is a purely linear projective camera. The lens distortion models
+of the `com.irurueta.geometry.distortion` package, and `DistortedPinholeCamera`, which combines them with a
+`PinholeCamera`, are described in xref:lens-distortion.adoc[].
 
 == Representation: a single 3x4 matrix
 

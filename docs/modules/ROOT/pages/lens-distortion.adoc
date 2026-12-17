@@ -1,0 +1,377 @@
+= Lens Distortion
+:description: Lens distortion models of irurueta-geometry (Brown radial, Brown-Conrady, rational, Kannala-Brandt, field of view, thin prism fisheye and division), their formulas, parameter order and validity, how COLMAP, OpenCV, Bundler, Meshroom and NVM cameras map onto them, the inverse convention, and DistortedPinholeCamera.
+:keywords: lens distortion, radial distortion, Brown-Conrady, tangential distortion, rational model, Kannala-Brandt, fisheye, field of view, division model, COLMAP, OpenCV, Bundler, Meshroom, NVM, DistortedPinholeCamera, InverseDistortion
+:stem: latexmath
+
+NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
+
+A real lens bends light so that straight lines in the world do not stay straight in the image. The linear
+xref:pinhole-camera.adoc[`PinholeCamera`] does not model it; the package `com.irurueta.geometry.distortion` does, as
+a *map between points of the image plane*, applied before (or undone after) the linear projection. Every model
+extends `Distortion`, is `Serializable`, is identified by a `DistortionKind` and exposes its coefficients as a
+`double[]` in a documented order, so that coefficients read from COLMAP, OpenCV and similar tools can be passed as
+they are.
+
+Instances are not thread-safe: configure and use each one from a single thread.
+
+[#conventions]
+== Conventions
+
+* *Direction.* `distort` maps an undistorted (ideal pinhole) point to the point actually observed; `undistort`
+  is the inverse map. This is the direction of OpenCV `projectPoints` and of COLMAP.
+* *Normalised coordinates.* Except for `RadialDistortion` (see below), every model works on points expressed
+  in normalised image coordinates: the principal point is the origin and the focal length is one. Pixels are
+  handled by <<distorted-camera,`DistortedPinholeCamera`>>.
+* *Notation.* stem:[r^2 = x^2 + y^2] for an undistorted point stem:[(x, y)] and stem:[\theta = \operatorname{atan}(r)]
+  for the angle between its viewing ray and the optical axis. The origin always maps to the origin.
+* *Zero parameters.* All zeros means no distortion, except for `KannalaBrandtDistortion` and
+  `ThinPrismFisheyeDistortion`, whose zero value is the equidistant fisheye projection stem:[\theta_d = \theta].
+* *Failures.* A new model throws `DistortionException` when a point cannot be mapped (beyond the fold of the
+  model, outside its field of view, or without convergence) instead of returning a wrong point. `RadialDistortion`
+  keeps returning its last estimate.
+
+[#models]
+== Models
+
+[cols="2,2,3,2,1",options="header"]
+|===
+|Class (`DistortionKind`)
+|Parameters, in this order
+|Used by
+|`distort` / `undistort`
+|Validity
+
+|`RadialDistortion` (`BROWN_RADIAL_DISTORTION`)
+|`k1, k2, ...` (any number)
+|COLMAP `SIMPLE_RADIAL`, `RADIAL`; Bundler; Meshroom `radial1`, `radial3`
+|closed form / iterative
+|monotonic radius
+
+|`BrownConradyDistortion` (`BROWN_CONRADY_DISTORTION`)
+|`k1, k2, p1, p2, k3`
+|OpenCV 4, 5 coefficients; COLMAP `OPENCV`; Meshroom `brown` (reordered)
+|closed form / iterative
+|positive Jacobian
+
+|`RationalDistortion` (`RATIONAL_DISTORTION`)
+|`k1, k2, p1, p2, k3, k4, k5, k6`
+|OpenCV 8 coefficients; COLMAP `FULL_OPENCV`
+|closed form / iterative
+|positive denominator and Jacobian
+
+|`KannalaBrandtDistortion` (`KANNALA_BRANDT_DISTORTION`)
+|`k1, k2, k3, k4`
+|OpenCV `cv::fisheye`; COLMAP `OPENCV_FISHEYE`, `RADIAL_FISHEYE`, `SIMPLE_RADIAL_FISHEYE`; Meshroom `fisheye4`
+|closed form / iterative (1D root)
+|stem:[\theta < \pi/2], increasing stem:[\theta_d]
+
+|`FieldOfViewDistortion` (`FIELD_OF_VIEW_DISTORTION`)
+|`omega`
+|COLMAP `FOV`
+|closed form / closed form
+|stem:[0 \le \omega < \pi]
+
+|`ThinPrismFisheyeDistortion` (`THIN_PRISM_FISHEYE_DISTORTION`)
+|`k1, k2, p1, p2, k3, k4, sx1, sy1`
+|COLMAP `THIN_PRISM_FISHEYE`
+|closed form / iterative
+|stem:[t < \pi/2], positive Jacobian
+
+|`DivisionDistortion` (`DIVISION_DISTORTION`)
+|`lambda`
+|Fitzgibbon's linear estimation (not in OpenCV or COLMAP)
+|closed form / closed form
+|see below
+|===
+
+Iterative un-distortion of the `NormalizedDistortion` models (all but `RadialDistortion`) uses damped Newton steps
+with the analytic Jacobian, starting at the distorted point, with defaults `DEFAULT_MAX_ITERS = 50` and
+`DEFAULT_TOLERANCE = 1e-12` (residual in normalised coordinates). They are passed to
+`undistort(distorted, undistorted, maxIters, tolerance)`. `KannalaBrandtDistortion` solves one root of the angle
+instead and ignores `maxIters`. `Distortion.create(kind, parameters)` builds any model from its kind and a copy of
+the array.
+
+[#formulas]
+== Formulas
+
+=== Brown radial (`RadialDistortion`)
+
+stem:[x_d = x_u + (x_u - c)\,(k_1 r^2 + k_2 r^4 + \dots)], where stem:[c] is the distortion center and stem:[r]
+the distance of the undistorted point to the center after normalising with the intrinsic parameters. With the
+default intrinsics (focal lengths one, no skew, center at the origin) it works in normalised coordinates and
+equals the radial part of Brown-Conrady. This class keeps the behaviour it had in irurueta-ar and, unlike the
+others, can carry its own center, focal lengths and skew; do not combine those with `DistortedPinholeCamera`, because
+the intrinsics would be applied twice. The coefficients are usually small, with stem:[k_1] dominant.
+
+Its default `undistort` (20 iterations, tolerance `1e-5`) is kept for compatibility and does not reach `1e-9`; use
+the overload with explicit iterations and tolerance (for instance 200 and `1e-14`) for more accuracy.
+
+=== Brown-Conrady (`BrownConradyDistortion`)
+
+With stem:[f = 1 + k_1 r^2 + k_2 r^4 + k_3 r^6]:
+
+[stem]
+++++
+\begin{aligned}
+x_d &= x f + 2 p_1 x y + p_2 (r^2 + 2 x^2) \\
+y_d &= y f + p_1 (r^2 + 2 y^2) + 2 p_2 x y
+\end{aligned}
+++++
+
+The map is invertible while its Jacobian determinant is positive, which holds over the usual field of view
+(roughly stem:[r \le 1] for moderate coefficients).
+
+=== Rational (`RationalDistortion`)
+
+Same as Brown-Conrady with
+
+[stem]
+++++
+f = \frac{1 + k_1 r^2 + k_2 r^4 + k_3 r^6}{1 + k_4 r^2 + k_5 r^4 + k_6 r^6}
+++++
+
+A denominator that is not positive makes `distort` throw `DistortionException`. With stem:[k_4 = k_5 = k_6 = 0] it
+is Brown-Conrady.
+
+=== Kannala-Brandt (`KannalaBrandtDistortion`)
+
+[stem]
+++++
+\theta_d = \theta\,(1 + k_1 \theta^2 + k_2 \theta^4 + k_3 \theta^6 + k_4 \theta^8), \qquad
+x_d = x\,\frac{\theta_d}{r}, \quad y_d = y\,\frac{\theta_d}{r}
+++++
+
+The identity at stem:[r = 0]. Un-distortion finds stem:[\theta \in [0, \pi/2]] with a safe Newton root estimator and
+then stem:[x = \tan(\theta)\, x_d / \theta_d]. A stem:[\theta_d] not reached below stem:[\pi/2] cannot come from a point of
+a plane in normalised coordinates and raises `DistortionException`. If the coefficients make stem:[\theta_d]
+decrease before stem:[\pi/2], which is common for narrower lenses, only the range up to its first maximum is
+inverted and larger values of stem:[\theta_d] raise the same exception. Points at or beyond 90 degrees are not supported.
+
+=== Field of view (`FieldOfViewDistortion`)
+
+[stem]
+++++
+r_d = \frac{\operatorname{atan}\!\big(2 r \tan(\omega/2)\big)}{\omega}, \qquad
+r = \frac{\tan(r_d\,\omega)}{2 \tan(\omega/2)}
+++++
+
+Coordinates are scaled by stem:[r_d / r]. Series expansions avoid dividing by zero for stem:[\omega] or stem:[r]
+near zero. `omega` outside stem:[[0, \pi)] throws `IllegalArgumentException`; stem:[r_d \omega \ge \pi/2] throws
+`DistortionException` when un-distorting.
+
+=== Thin prism fisheye (`ThinPrismFisheyeDistortion`)
+
+A point is first mapped to the fisheye plane stem:[(u, v) = (\theta x / r,\ \theta y / r)], and with
+stem:[t^2 = u^2 + v^2] and stem:[f = 1 + k_1 t^2 + k_2 t^4 + k_3 t^6 + k_4 t^8]:
+
+[stem]
+++++
+\begin{aligned}
+x_d &= u f + 2 p_1 u v + p_2 (t^2 + 2 u^2) + s_{x1} t^2 \\
+y_d &= v f + p_1 (t^2 + 2 v^2) + 2 p_2 u v + s_{y1} t^2
+\end{aligned}
+++++
+
+With stem:[p_1 = p_2 = s_{x1} = s_{y1} = 0] it equals Kannala-Brandt. Un-distortion runs the Newton solver in the
+stem:[(u, v)] plane and then stem:[x = \tan(t)\,u / t]; stem:[t \ge \pi/2] raises `DistortionException`.
+
+=== Division (`DivisionDistortion`)
+
+[stem]
+++++
+x_u = \frac{x_d}{1 + \lambda r_d^2}, \qquad x_d = \frac{2 x_u}{1 + \sqrt{1 - 4 \lambda r_u^2}}
+++++
+
+and the same factor for stem:[y]. Negative stem:[\lambda] gives barrel distortion and positive pincushion.
+Un-distortion needs stem:[1 + \lambda r_d^2 > 0] and distortion needs stem:[1 - 4 \lambda r_u^2 \ge 0]
+(only restrictive for positive stem:[\lambda]); otherwise `DistortionException`.
+
+[#tools]
+== Mapping from other tools
+
+The "zeros" column lists the parameters that must be filled with zero when the tool has fewer coefficients than
+the class. Every tool distorts normalised coordinates in the direction of `distort`, except NVM (see
+<<inverse,Inverse convention>>).
+
+[cols="2,3,2,2",options="header"]
+|===
+|Tool and camera model
+|Tool parameters
+|Kind
+|Array to pass
+
+|COLMAP `SIMPLE_RADIAL`
+|`f, cx, cy, k`
+|`BROWN_RADIAL_DISTORTION`
+|`+{k}+`
+
+|COLMAP `RADIAL`
+|`f, cx, cy, k1, k2`
+|`BROWN_RADIAL_DISTORTION`
+|`+{k1, k2}+`
+
+|COLMAP `OPENCV`
+|`fx, fy, cx, cy, k1, k2, p1, p2`
+|`BROWN_CONRADY_DISTORTION`
+|`+{k1, k2, p1, p2, 0}+` (k3 = 0)
+
+|COLMAP `FULL_OPENCV`
+|`fx, fy, cx, cy, k1, k2, p1, p2, k3, k4, k5, k6`
+|`RATIONAL_DISTORTION`
+|`+{k1, k2, p1, p2, k3, k4, k5, k6}+`
+
+|COLMAP `OPENCV_FISHEYE`
+|`fx, fy, cx, cy, k1, k2, k3, k4`
+|`KANNALA_BRANDT_DISTORTION`
+|`+{k1, k2, k3, k4}+`
+
+|COLMAP `RADIAL_FISHEYE`, `SIMPLE_RADIAL_FISHEYE`
+|`f, cx, cy, k1, k2` / `f, cx, cy, k`
+|`KANNALA_BRANDT_DISTORTION`
+|`+{k1, k2, 0, 0}+` / `+{k, 0, 0, 0}+`
+
+|COLMAP `FOV`
+|`fx, fy, cx, cy, omega`
+|`FIELD_OF_VIEW_DISTORTION`
+|`+{omega}+`
+
+|COLMAP `THIN_PRISM_FISHEYE`
+|`fx, fy, cx, cy, k1, k2, p1, p2, k3, k4, sx1, sy1`
+|`THIN_PRISM_FISHEYE_DISTORTION`
+|`+{k1, k2, p1, p2, k3, k4, sx1, sy1}+`
+
+|COLMAP `SIMPLE_PINHOLE`, `PINHOLE`
+|no distortion
+|none
+|none
+
+|OpenCV `distCoeffs` with 4, 5 or 8 values
+|`k1, k2, p1, p2[, k3[, k4, k5, k6]]`
+|`BROWN_CONRADY_DISTORTION` (4, 5) or `RATIONAL_DISTORTION` (8)
+|`+{k1, k2, p1, p2, 0}+` (4); as is (5 and 8)
+
+|OpenCV `cv::fisheye`
+|`k1, k2, k3, k4`
+|`KANNALA_BRANDT_DISTORTION`
+|`+{k1, k2, k3, k4}+`
+
+|Bundler
+|`f, k1, k2`
+|`BROWN_RADIAL_DISTORTION`
+|`+{k1, k2}+`
+
+|Meshroom `radial1`, `radial3`
+|`k1` / `k1, k2, k3`
+|`BROWN_RADIAL_DISTORTION`
+|`+{k1}+` / `+{k1, k2, k3}+`
+
+|Meshroom `brown`
+|`k1, k2, k3, t1, t2`
+|`BROWN_CONRADY_DISTORTION`
+|`+{k1, k2, t1, t2, k3}+` (reordered)
+
+|Meshroom `fisheye4`
+|`k1, k2, k3, k4`
+|`KANNALA_BRANDT_DISTORTION`
+|`+{k1, k2, k3, k4}+`
+
+|NVM (VisualSfM)
+|`f, k` (applied to the distorted point)
+|`BROWN_CONRADY_DISTORTION` inside `InverseDistortion`
+|`+{k, 0, 0, 0, 0}+`
+|===
+
+The COLMAP and OpenCV rows were checked against their numerical outputs (see the tests of each model); the Bundler,
+Meshroom and NVM rows follow the formats of those tools and are not checked against their software here.
+
+Not supported: the OpenCV 12 and 14 coefficient variants (thin prism terms and tilt), and the other COLMAP and
+Meshroom models not listed above. Intrinsics (`f`, `fx`, `fy`, `cx`, `cy`) belong to the `PinholeCamera`, not to the
+distortion. Axis conventions of the tool (for instance Bundler's camera looking down the negative z axis) have to be
+handled when the camera is read; the radial coefficients are the same either way.
+
+[#inverse]
+== Inverse convention
+
+VisualSfM NVM stores a coefficient applied to the *distorted* point to get the undistorted one:
+stem:[x_u = x_d (1 + k\, r_d^2)]. `InverseDistortion` wraps any `Distortion` and swaps `distort` and `undistort` (and
+`canDistort`/`canUndistort` and the closed form flags), so the NVM model is
+
+[source,java]
+----
+final var nvm = new InverseDistortion(new BrownConradyDistortion(k, 0.0, 0.0, 0.0, 0.0));
+// nvm.undistort(): closed form x_u = x_d (1 + k r_d^2); nvm.distort(): iterative
+----
+
+Parameters are delegated to the wrapped model and `getKind()` returns the kind of the *wrapped* model, so the
+direction is not part of the kind and must be stored separately by whoever persists the camera.
+
+[#distorted-camera]
+== Cameras with distortion: `DistortedPinholeCamera`
+
+`DistortedPinholeCamera` holds a `PinholeCamera` and a `Distortion` (both non-null, with getters and setters).
+It projects points linearly to ideal pixels, converts them to normalised coordinates with the intrinsic parameters
+of the camera (read on every call, decomposing the camera if they are not available), applies the distortion and
+converts back: stem:[y = (v - c_y)/f_y], stem:[x = (u - c_x - s\,y)/f_x], and back with stem:[u = f_x x + s\,y + c_x],
+stem:[v = f_y y + c_y]. The distortion must be a normalised model (or a `RadialDistortion` with its default
+intrinsics). Points behind the camera, or at 90 degrees or more from the axis, are not supported by the fisheye
+models. It does not extend `Camera` on purpose: after a distortion a line is not a line and a conic is not a conic,
+so most of that contract cannot hold. It offers `project`, `backProject` (a point of the ray, after un-distorting),
+and `distort`/`undistort` between ideal and distorted pixels.
+
+[#examples]
+== Examples
+
+Distorting and un-distorting normalised points with OpenCV coefficients (the values are those the OpenCV 4.14.0
+`projectPoints` gives for these coefficients, within 1e-9):
+
+[source,java]
+----
+final var distortion = new BrownConradyDistortion(-0.28, 0.09, 0.0012, -0.0008, -0.012);
+final var ideal = new InhomogeneousPoint2D(0.1, -0.2);
+final var observed = distortion.distort(ideal);          // (0.09851835, -0.1970567)
+final var recovered = distortion.undistort(observed);    // (0.1, -0.2), iterative
+
+// more control over the iterative solver
+final var result = new InhomogeneousPoint2D();
+distortion.undistort(observed, result, 100, 1e-14);
+----
+
+Creating a model from a kind and the array read from a file:
+
+[source,java]
+----
+final var colmapRadial = Distortion.create(DistortionKind.BROWN_RADIAL_DISTORTION, new double[]{-0.25, 0.08});
+final var fullOpenCv = Distortion.create(DistortionKind.RATIONAL_DISTORTION,
+        new double[]{0.15, -0.05, 0.0011, -0.0009, 0.01, 0.35, 0.06, 0.004});
+----
+
+Projecting with a camera and a distortion, and going back to the ray of a distorted pixel:
+
+[source,java]
+----
+final var intrinsics = new PinholeCameraIntrinsicParameters(800.0, 800.0, 320.0, 240.0, 0.0);
+final var camera = new PinholeCamera(intrinsics, new MatrixRotation3D(), new InhomogeneousPoint3D());
+final var distortedCamera = new DistortedPinholeCamera(camera, new BrownConradyDistortion(-0.28, 0.09, 0.0, 0.0, 0.0));
+
+final var pixel = distortedCamera.project(new InhomogeneousPoint3D(0.2, -0.1, 2.0));
+final var ray = distortedCamera.backProject(pixel);              // a point of the ray
+final var ideal = distortedCamera.undistort(pixel);              // pixel of the linear camera
+----
+
+Estimating the coefficients of a radial distortion from point correspondences is described in
+xref:estimators.adoc#radial-distortion-estimators[Estimators].
+
+[#references]
+== References
+
+* xref:reference.adoc#bib-brown-1971[Brown, 1971] for the radial and tangential model.
+* xref:reference.adoc#bib-opencv-calib3d[OpenCV camera calibration documentation] for `distCoeffs` and `cv::fisheye`.
+* xref:reference.adoc#bib-colmap-cameras[COLMAP camera models].
+* xref:reference.adoc#bib-kannala-brandt[Kannala & Brandt], xref:reference.adoc#bib-devernay-faugeras[Devernay &
+  Faugeras] and xref:reference.adoc#bib-fitzgibbon-division[Fitzgibbon] for the fisheye, field of view and division
+  models.
+
+== Related pages
+
+* xref:pinhole-camera.adoc[] -- the linear camera that these models complement.
+* xref:estimators.adoc#radial-distortion-estimators[Estimators] -- radial distortion estimators.

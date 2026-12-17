@@ -52,7 +52,7 @@ These reports are generated during the build.
 Bibliographic references discovered in the library's own javadoc, or supplied as standard external context
 where the javadoc cites none, while writing the geometric-entity pages (xref:transformations.adoc[],
 xref:rotations.adoc[], xref:points-lines-planes.adoc[], xref:conics-quadrics.adoc[],
-xref:triangles-polygons.adoc[], xref:voronoi-diagrams.adoc[], xref:pinhole-camera.adoc[] and xref:boxes-kdtrees.adoc[]) and the estimator
+xref:triangles-polygons.adoc[], xref:voronoi-diagrams.adoc[], xref:pinhole-camera.adoc[], xref:lens-distortion.adoc[] and xref:boxes-kdtrees.adoc[]) and the estimator
 pages (xref:estimators.adoc[], xref:point-line-plane-estimators.adoc[], xref:conic-quadric-estimators.adoc[],
 xref:transformation-estimators.adoc[] and xref:pinhole-camera-estimators.adoc[]). The three books
 below (Hartley & Zisserman, the author's own PhD thesis, and Numerical Recipes) were supplied directly by the
@@ -438,7 +438,39 @@ is detailed in <<bib-nr-voronoi>>.
   Bibliographic details verified against the Crossref record. Nearest-neighbor search in k-d trees with
   logarithmic expected time.
 
+[[bib-brown-1971]]
+* Duane C. Brown, "Close-range camera calibration", _Photogrammetric Engineering_, 37(8), 1971, pp. 855-866.
+  The radial and decentering (tangential) lens distortion model behind `RadialDistortion` and
+  `BrownConradyDistortion`. Used by: xref:lens-distortion.adoc[]. Not consulted directly; the formulas documented
+  there were read from the library's Javadoc.
+
+[[bib-kannala-brandt]]
+* Juho Kannala and Sami S. Brandt, "A generic camera model and calibration method for conventional, wide-angle, and
+  fish-eye lenses", _IEEE Transactions on Pattern Analysis and Machine Intelligence_, 28(8), 2006, pp. 1335-1340.
+  https://doi.org/10.1109/TPAMI.2006.153[DOI 10.1109/TPAMI.2006.153]. The fisheye model of
+  `KannalaBrandtDistortion`. Used by: xref:lens-distortion.adoc[].
+
+[[bib-devernay-faugeras]]
+* Frederic Devernay and Olivier Faugeras, "Straight lines have to be straight: automatic calibration and removal of
+  distortion from scenes of structured environments", _Machine Vision and Applications_, 13(1), 2001, pp. 14-24.
+  https://doi.org/10.1007/PL00013269[DOI 10.1007/PL00013269]. The field of view model of `FieldOfViewDistortion`.
+  Used by: xref:lens-distortion.adoc[].
+
+[[bib-fitzgibbon-division]]
+* Andrew W. Fitzgibbon, "Simultaneous linear estimation of multiple view geometry and lens distortion", _Proc. IEEE
+  Conference on Computer Vision and Pattern Recognition (CVPR)_, 2001. The division model of `DivisionDistortion`.
+  Used by: xref:lens-distortion.adoc[].
+
 === Web resources and code
+
+[[bib-opencv-calib3d]]
+* OpenCV, _Camera Calibration and 3D Reconstruction_ (`calib3d`), including the fisheye model,
+  https://docs.opencv.org/4.x/d9/d0c/group__calib3d.html[docs.opencv.org]. Distortion coefficient order and models.
+  Used by: xref:lens-distortion.adoc[].
+
+[[bib-colmap-cameras]]
+* COLMAP, _Camera Models_, https://colmap.github.io/cameras.html[colmap.github.io/cameras.html]. Camera model names
+  and parameter order. Used by: xref:lens-distortion.adoc[].
 
 [[bib-baker-euclideanspace]]
 * Martin Baker, axis-angle rotation reference code,

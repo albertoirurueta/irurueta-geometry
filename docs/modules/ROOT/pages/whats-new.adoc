@@ -6,6 +6,17 @@ NOTE: This documentation was generated with the assistance of AI. Please report 
 
 == Unreleased
 
+* ✨ New package `com.irurueta.geometry.distortion` with lens distortion models (`RadialDistortion`,
+  `BrownConradyDistortion`, `RationalDistortion`, `KannalaBrandtDistortion`, `FieldOfViewDistortion`,
+  `ThinPrismFisheyeDistortion`, `DivisionDistortion`), a factory `Distortion.create(kind, parameters)`, `InverseDistortion`
+  for the NVM convention and `DistortedPinholeCamera`. `RadialDistortion` and the LMSE and weighted
+  `RadialDistortionEstimator`s (with their listener, type and exception) move here from irurueta-ar. See
+  xref:lens-distortion.adoc[Lens distortion]
+  (https://github.com/albertoirurueta/irurueta-geometry/issues/112[#112]).
+* 🐛 `RadialDistortion`, compared with irurueta-ar: `setK1` now sets the first coefficient when parameters already
+  exist, the constructor from points sets the intrinsics (`distort` used to throw `NullPointerException`), and
+  `setFromPointsAndCenter` now uses the focal lengths and skew of the instance
+  (https://github.com/albertoirurueta/irurueta-geometry/issues/112[#112]).
 * ✨ `Triangulator2D`/`Triangulator3D` have a new abstract `triangulate(polygon, indices)` overload, implemented by every
   triangulator, that keeps the boundary of concave polygons and returns the vertex indices of each triangle. See the
   xref:triangles-polygons.adoc#polygon-indices[Triangles and polygons] page

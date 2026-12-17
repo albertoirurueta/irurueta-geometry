@@ -497,6 +497,27 @@ specific minimal-sample algorithm, distance/residual formula, and any book equat
 |xref:pinhole-camera-estimators.adoc[] (5&#215;4, weighted has none)
 |===
 
+[#radial-distortion-estimators]
+== Radial distortion estimators
+
+`com.irurueta.geometry.estimators` also contains the estimators of the Brown radial distortion
+(xref:lens-distortion.adoc[]), which are *not* robust and do not follow the five-wrapper pattern above:
+`RadialDistortionEstimator` (base class; `RadialDistortionEstimator.create(type)` with a
+`RadialDistortionEstimatorType`), `LMSERadialDistortionEstimator` and `WeightedRadialDistortionEstimator`, plus
+`RadialDistortionEstimatorListener` and `RadialDistortionEstimatorException`. They take lists of distorted and
+undistorted points of the same size, an optional distortion center and intrinsic parameters, and
+`setNumKParams` coefficients (default 2), and `estimate()` returns a `RadialDistortion`. The weighted version
+also takes a weight per correspondence and uses the `maxPoints` most significant ones. Robust versions are not
+included in this library.
+
+[source,java]
+----
+final var estimator = new LMSERadialDistortionEstimator(distortedPoints, undistortedPoints);
+estimator.setNumKParams(2);
+final var distortion = estimator.estimate();   // RadialDistortion
+final var k1 = distortion.getK1();
+----
+
 == References
 
 Full citations are in the xref:reference.adoc#bibliography[bibliography]. Sources actually read for this page:
@@ -528,6 +549,7 @@ Full citations are in the xref:reference.adoc#bibliography[bibliography]. Source
 * xref:point-line-plane-estimators.adoc[], xref:conic-quadric-estimators.adoc[],
   xref:transformation-estimators.adoc[], xref:pinhole-camera-estimators.adoc[] -- the four hierarchy pages this
   page introduces.
+* xref:lens-distortion.adoc[] -- lens distortion models and the radial distortion estimators.
 * xref:transformations.adoc[], xref:conics-quadrics.adoc[], xref:points-lines-planes.adoc[],
   xref:pinhole-camera.adoc[] -- the geometric entities being estimated.
 * xref:notation.adoc[] -- symbols used in the equations.

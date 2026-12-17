@@ -1,0 +1,249 @@
+/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.distortion;
+
+import com.irurueta.geometry.InhomogeneousPoint2D;
+import com.irurueta.geometry.SerializationHelper;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class DivisionDistortionTest {
+
+    private static final double LAMBDA = -0.2;
+
+    private static final double ABSOLUTE_ERROR = 1e-9;
+
+    // Values computed with mpmath (40 digits) from the published formula, as neither OpenCV nor COLMAP has this
+    // model. Each row is: undistorted x, y, distorted x, y.
+    private static final double[][] REFERENCE = {
+            {0.1, -0.2, 0.09901951359278482, -0.19803902718556965},
+            {0.3, 0.25, 0.2913689220453877, 0.2428074350378231},
+            {-0.45, 0.35, -0.42402882472678527, 0.3298001970097219},
+            {0.5, -0.5, 0.458039891549808, -0.458039891549808},
+            {-0.6, -0.4, -0.5479557186100423, -0.3653038124066949}
+    };
+
+    @Test
+    void constructor_whenNoArguments_hasZeroParameters() {
+        final var distortion = new DivisionDistortion();
+
+        assertArrayEquals(new double[]{0.0}, distortion.getParameters(), 0.0);
+        assertEquals(0.0, distortion.getLambda(), 0.0);
+        assertEquals(DistortionKind.DIVISION_DISTORTION, distortion.getKind());
+    }
+
+    @Test
+    void constructor_whenLambda_storesLambda() {
+        final var distortion = new DivisionDistortion(LAMBDA);
+
+        assertEquals(LAMBDA, distortion.getLambda(), 0.0);
+        assertThrows(IllegalArgumentException.class, () -> new DivisionDistortion(Double.NaN));
+        assertThrows(IllegalArgumentException.class, () -> new DivisionDistortion(Double.POSITIVE_INFINITY));
+    }
+
+    @Test
+    void constructor_whenArray_storesLambda() {
+        final var distortion = new DivisionDistortion(new double[]{LAMBDA});
+
+        assertEquals(LAMBDA, distortion.getLambda(), 0.0);
+    }
+
+    @Test
+    void constructor_whenWrongLengthOrNull_throwsIllegalArgumentException() {
+        assertThrows(IllegalArgumentException.class, () -> new DivisionDistortion((double[]) null));
+        assertThrows(IllegalArgumentException.class, () -> new DivisionDistortion(new double[0]));
+        assertThrows(IllegalArgumentException.class, () -> new DivisionDistortion(new double[2]));
+    }
+
+    @Test
+    void setLambda_whenFinite_updatesParameters() {
+        final var distortion = new DivisionDistortion();
+
+        distortion.setLambda(0.3);
+
+        assertEquals(0.3, distortion.getLambda(), 0.0);
+        assertArrayEquals(new double[]{0.3}, distortion.getParameters(), 0.0);
+    }
+
+    @Test
+    void setLambda_whenNotFinite_throwsIllegalArgumentException() {
+        final var distortion = new DivisionDistortion(LAMBDA);
+
+        assertThrows(IllegalArgumentException.class, () -> distortion.setLambda(Double.NaN));
+        assertEquals(LAMBDA, distortion.getLambda(), 0.0);
+    }
+
+    @Test
+    void setParameters_whenWrongLength_throwsIllegalArgumentException() {
+        final var distortion = new DivisionDistortion();
+
+        assertThrows(IllegalArgumentException.class, () -> distortion.setParameters(new double[2]));
+    }
+
+    @Test
+    void flags_whenQueried_areClosedFormBothWays() {
+        final var distortion = new DivisionDistortion(LAMBDA);
+
+        assertTrue(distortion.canDistort());
+        assertTrue(distortion.canUndistort());
+        assertTrue(distortion.isDistortClosedForm());
+        assertTrue(distortion.isUndistortClosedForm());
+    }
+
+    @Test
+    void distort_whenReferencePoints_matchesReferenceValues() throws Exception {
+        final var distortion = new DivisionDistortion(LAMBDA);
+
+        for (final var row : REFERENCE) {
+            final var result = distortion.distort(new InhomogeneousPoint2D(row[0], row[1]));
+
+            assertEquals(row[2], result.getInhomX(), ABSOLUTE_ERROR);
+            assertEquals(row[3], result.getInhomY(), ABSOLUTE_ERROR);
+        }
+    }
+
+    @Test
+    void undistort_whenReferencePoints_matchesReferenceValues() throws Exception {
+        final var distortion = new DivisionDistortion(LAMBDA);
+
+        for (final var row : REFERENCE) {
+            final var result = distortion.undistort(new InhomogeneousPoint2D(row[2], row[3]));
+
+            assertEquals(row[0], result.getInhomX(), ABSOLUTE_ERROR);
+            assertEquals(row[1], result.getInhomY(), ABSOLUTE_ERROR);
+        }
+    }
+
+    @Test
+    void undistort_whenCustomIterationsAndTolerance_ignoresThem() throws Exception {
+        final var distortion = new DivisionDistortion(LAMBDA);
+        final var distorted = new InhomogeneousPoint2D(REFERENCE[0][2], REFERENCE[0][3]);
+        final var result = new InhomogeneousPoint2D();
+
+        distortion.undistort(distorted, result, 1, 1e-3);
+
+        assertEquals(REFERENCE[0][0], result.getInhomX(), ABSOLUTE_ERROR);
+        assertEquals(REFERENCE[0][1], result.getInhomY(), ABSOLUTE_ERROR);
+    }
+
+    @Test
+    void undistort_whenInvalidIterationsOrTolerance_throwsIllegalArgumentException() {
+        final var distortion = new DivisionDistortion(LAMBDA);
+        final var point = new InhomogeneousPoint2D(0.1, 0.1);
+
+        assertThrows(IllegalArgumentException.class, () -> distortion.undistort(point, point, 0, 1e-9));
+        assertThrows(IllegalArgumentException.class, () -> distortion.undistort(point, point, 10, 0.0));
+    }
+
+    @Test
+    void distortUndistort_whenGrid_roundTripRecoversPoint() throws Exception {
+        for (final var lambda : new double[]{-0.2, 0.0, 0.1}) {
+            final var distortion = new DivisionDistortion(lambda);
+            for (var i = -7; i <= 7; i++) {
+                for (var j = -7; j <= 7; j++) {
+                    final var point = new InhomogeneousPoint2D(i * 0.1, j * 0.1);
+
+                    final var distorted = distortion.distort(point);
+                    final var undistorted = distortion.undistort(distorted);
+
+                    assertEquals(point.getInhomX(), undistorted.getInhomX(), ABSOLUTE_ERROR);
+                    assertEquals(point.getInhomY(), undistorted.getInhomY(), ABSOLUTE_ERROR);
+                }
+            }
+        }
+    }
+
+    @Test
+    void distortUndistort_whenZeroLambda_isIdentity() throws Exception {
+        final var distortion = new DivisionDistortion();
+        final var point = new InhomogeneousPoint2D(0.4, -0.3);
+
+        final var distorted = distortion.distort(point);
+        final var undistorted = distortion.undistort(point);
+
+        assertEquals(0.4, distorted.getInhomX(), 0.0);
+        assertEquals(-0.3, distorted.getInhomY(), 0.0);
+        assertEquals(0.4, undistorted.getInhomX(), 0.0);
+        assertEquals(-0.3, undistorted.getInhomY(), 0.0);
+    }
+
+    @Test
+    void distortUndistort_whenOrigin_mapsToOrigin() throws Exception {
+        final var distortion = new DivisionDistortion(LAMBDA);
+        final var origin = new InhomogeneousPoint2D(0.0, 0.0);
+
+        final var distorted = distortion.distort(origin);
+        final var undistorted = distortion.undistort(origin);
+
+        assertEquals(0.0, distorted.getInhomX(), 0.0);
+        assertEquals(0.0, distorted.getInhomY(), 0.0);
+        assertEquals(0.0, undistorted.getInhomX(), 0.0);
+        assertEquals(0.0, undistorted.getInhomY(), 0.0);
+    }
+
+    @Test
+    void distort_whenSameInstanceAsInputAndOutput_overwritesPoint() throws Exception {
+        final var distortion = new DivisionDistortion(LAMBDA);
+        final var point = new InhomogeneousPoint2D(REFERENCE[1][0], REFERENCE[1][1]);
+
+        distortion.distort(point, point);
+
+        assertEquals(REFERENCE[1][2], point.getInhomX(), ABSOLUTE_ERROR);
+        assertEquals(REFERENCE[1][3], point.getInhomY(), ABSOLUTE_ERROR);
+    }
+
+    @Test
+    void distort_whenNegativeRootArgument_throwsDistortionException() {
+        final var distortion = new DivisionDistortion(1.0);
+        final var point = new InhomogeneousPoint2D(0.6, 0.0);
+
+        assertThrows(DistortionException.class, () -> distortion.distort(point));
+    }
+
+    @Test
+    void distort_whenRootArgumentIsZero_returnsFinitePoint() throws Exception {
+        final var distortion = new DivisionDistortion(1.0);
+
+        final var result = distortion.distort(new InhomogeneousPoint2D(0.5, 0.0));
+
+        assertEquals(1.0, result.getInhomX(), ABSOLUTE_ERROR);
+    }
+
+    @Test
+    void undistort_whenDenominatorNotPositive_throwsDistortionException() {
+        final var distortion = new DivisionDistortion(-1.0);
+
+        assertThrows(DistortionException.class, () -> distortion.undistort(new InhomogeneousPoint2D(1.0, 0.0)));
+        assertThrows(DistortionException.class, () -> distortion.undistort(new InhomogeneousPoint2D(2.0, 0.0)));
+    }
+
+    @Test
+    void serialize_whenRoundTrip_preservesState() throws IOException, ClassNotFoundException {
+        final var distortion1 = new DivisionDistortion(LAMBDA);
+
+        final var bytes = SerializationHelper.serialize(distortion1);
+        final var distortion2 = SerializationHelper.<DivisionDistortion>deserialize(bytes);
+
+        assertArrayEquals(distortion1.getParameters(), distortion2.getParameters(), 0.0);
+        assertEquals(distortion1.getKind(), distortion2.getKind());
+    }
+}
