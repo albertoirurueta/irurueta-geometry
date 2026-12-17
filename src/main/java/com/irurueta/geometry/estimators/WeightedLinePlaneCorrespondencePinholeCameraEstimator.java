@@ -17,7 +17,6 @@ package com.irurueta.geometry.estimators;
 
 import com.irurueta.algebra.Matrix;
 import com.irurueta.algebra.SingularValueDecomposer;
-import com.irurueta.algebra.Utils;
 import com.irurueta.geometry.Line2D;
 import com.irurueta.geometry.NotAvailableException;
 import com.irurueta.geometry.PinholeCamera;
@@ -30,10 +29,14 @@ import java.util.List;
  * This class implements pinhole camera estimator using a weighted algorithm and
  * point correspondences.
  * <p>
- * This is the DLT of the line and plane correspondences where each equation is multiplied by the weight of
- * its correspondence (and then divided by its own norm), which differs from the weighted normal equations of
+ * This is the DLT of the line and plane correspondences where each equation is normalized to have unit norm (as in
+ * {@link DLTLinePlaneCorrespondencePinholeCameraEstimator}) and then multiplied by the weight of its correspondence.
+ * Hence, each squared algebraic error is multiplied by the squared weight: the larger the weight, the more
+ * significant the correspondence is, and equations having noise with standard deviation {@code sigma} are best
+ * weighted by {@code 1 / sigma}. Only the relative values of the weights matter, and with equal weights the solution
+ * is the LMSE one of the DLT for the selected correspondences. This is the solution of the weighted normal equations of
  * Hartley and Zisserman, Multiple View Geometry in Computer Vision, 2nd ed., Cambridge University Press,
- * 2003, appendix A5.2. The documentation page explains the differences. The mathematical details are
+ * 2003, appendix A5.2, for the homogeneous system of the DLT. The mathematical details are
  * explained in the documentation page
  * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/pinhole-camera-estimators.html">Pinhole
  * Camera Estimators</a>.
@@ -344,6 +347,7 @@ public class WeightedLinePlaneCorrespondencePinholeCameraEstimator extends
 
             final var selection = WeightSelection.selectWeights(weights, sortWeights, maxCorrespondences);
             final var selected = selection.getSelected();
+            final var maxWeight = maxAbsoluteWeight(weights, selected);
 
             final var a = new Matrix(12, 12);
             final var row = new Matrix(3, 12);
@@ -355,20 +359,21 @@ public class WeightedLinePlaneCorrespondencePinholeCameraEstimator extends
 
             var index = 0;
             var nMatches = 0;
-            var previousNorm = 1.0;
             double rowNorm;
+            double rowScale;
             while (iterator2D.hasNext() && iterator3D.hasNext()) {
                 final var line2D = iterator2D.next();
                 final var plane = iterator3D.next();
 
                 if (selected[index]) {
-                    final var weight = weights[index];
-
-                    if (Math.abs(weight) < EPS) {
-                        // skip, because weight is too small
+                    if (Math.abs(weights[index]) <= EPS * maxWeight) {
+                        // skip, because weight is too small compared to the largest one
                         index++;
                         continue;
                     }
+
+                    // only relative values of weights matter
+                    final var weight = weights[index] / maxWeight;
 
                     // normalize lines and planes to increase accuracy
                     line2D.normalize();
@@ -384,99 +389,99 @@ public class WeightedLinePlaneCorrespondencePinholeCameraEstimator extends
                     final var pD = plane.getD();
 
                     // first row
-                    row.setElementAt(0, 0, -pD * la * weight);
-                    row.setElementAt(0, 1, -pD * lb * weight);
-                    row.setElementAt(0, 2, -pD * lc * weight);
+                    row.setElementAt(0, 0, -pD * la);
+                    row.setElementAt(0, 1, -pD * lb);
+                    row.setElementAt(0, 2, -pD * lc);
 
                     // columns 3, 4, 5, 6, 7, 8 are left with zero values
 
-                    row.setElementAt(0, 9, pA * la * weight);
-                    row.setElementAt(0, 10, pA * lb * weight);
-                    row.setElementAt(0, 11, pA * lc * weight);
+                    row.setElementAt(0, 9, pA * la);
+                    row.setElementAt(0, 10, pA * lb);
+                    row.setElementAt(0, 11, pA * lc);
 
-                    // normalize row
+                    // normalize row and then apply the weight, so that it is not cancelled
                     rowNorm = Math.sqrt(Math.pow(row.getElementAt(0, 0), 2.0)
                             + Math.pow(row.getElementAt(0, 1), 2.0)
                             + Math.pow(row.getElementAt(0, 2), 2.0)
                             + Math.pow(row.getElementAt(0, 9), 2.0)
                             + Math.pow(row.getElementAt(0, 10), 2.0)
                             + Math.pow(row.getElementAt(0, 11), 2.0));
+                    rowScale = weight / rowNorm;
 
-                    row.setElementAt(0, 0, row.getElementAt(0, 0) / rowNorm);
-                    row.setElementAt(0, 1, row.getElementAt(0, 1) / rowNorm);
-                    row.setElementAt(0, 2, row.getElementAt(0, 2) / rowNorm);
-                    row.setElementAt(0, 9, row.getElementAt(0, 9) / rowNorm);
-                    row.setElementAt(0, 10, row.getElementAt(0, 10) / rowNorm);
-                    row.setElementAt(0, 11, row.getElementAt(0, 11) / rowNorm);
+                    row.setElementAt(0, 0, row.getElementAt(0, 0) * rowScale);
+                    row.setElementAt(0, 1, row.getElementAt(0, 1) * rowScale);
+                    row.setElementAt(0, 2, row.getElementAt(0, 2) * rowScale);
+                    row.setElementAt(0, 9, row.getElementAt(0, 9) * rowScale);
+                    row.setElementAt(0, 10, row.getElementAt(0, 10) * rowScale);
+                    row.setElementAt(0, 11, row.getElementAt(0, 11) * rowScale);
 
                     // second row
 
                     // columns 0, 1, 2 are left with zero values
 
-                    row.setElementAt(1, 3, -pD * la * weight);
-                    row.setElementAt(1, 4, -pD * lb * weight);
-                    row.setElementAt(1, 5, -pD * lc * weight);
+                    row.setElementAt(1, 3, -pD * la);
+                    row.setElementAt(1, 4, -pD * lb);
+                    row.setElementAt(1, 5, -pD * lc);
 
                     // columns 6, 7, 8 are left with zero values
 
-                    row.setElementAt(1, 9, pB * la * weight);
-                    row.setElementAt(1, 10, pB * lb * weight);
-                    row.setElementAt(1, 11, pB * lc * weight);
+                    row.setElementAt(1, 9, pB * la);
+                    row.setElementAt(1, 10, pB * lb);
+                    row.setElementAt(1, 11, pB * lc);
 
-                    // normalize row
+                    // normalize row and then apply the weight, so that it is not cancelled
                     rowNorm = Math.sqrt(Math.pow(row.getElementAt(1, 3), 2.0)
                             + Math.pow(row.getElementAt(1, 4), 2.0)
                             + Math.pow(row.getElementAt(1, 5), 2.0)
                             + Math.pow(row.getElementAt(1, 9), 2.0)
                             + Math.pow(row.getElementAt(1, 10), 2.0)
                             + Math.pow(row.getElementAt(1, 11), 2.0));
+                    rowScale = weight / rowNorm;
 
-                    row.setElementAt(1, 3, row.getElementAt(1, 3) / rowNorm);
-                    row.setElementAt(1, 4, row.getElementAt(1, 4) / rowNorm);
-                    row.setElementAt(1, 5, row.getElementAt(1, 5) / rowNorm);
-                    row.setElementAt(1, 9, row.getElementAt(1, 9) / rowNorm);
-                    row.setElementAt(1, 10, row.getElementAt(1, 10) / rowNorm);
-                    row.setElementAt(1, 11, row.getElementAt(1, 11) / rowNorm);
+                    row.setElementAt(1, 3, row.getElementAt(1, 3) * rowScale);
+                    row.setElementAt(1, 4, row.getElementAt(1, 4) * rowScale);
+                    row.setElementAt(1, 5, row.getElementAt(1, 5) * rowScale);
+                    row.setElementAt(1, 9, row.getElementAt(1, 9) * rowScale);
+                    row.setElementAt(1, 10, row.getElementAt(1, 10) * rowScale);
+                    row.setElementAt(1, 11, row.getElementAt(1, 11) * rowScale);
 
                     // third row
 
                     // columns 0, 1, 2, 3, 4, 5 are left with zero values
 
-                    row.setElementAt(2, 6, -pD * la * weight);
-                    row.setElementAt(2, 7, -pD * lb * weight);
-                    row.setElementAt(2, 8, -pD * lc * weight);
+                    row.setElementAt(2, 6, -pD * la);
+                    row.setElementAt(2, 7, -pD * lb);
+                    row.setElementAt(2, 8, -pD * lc);
 
-                    row.setElementAt(2, 9, pC * la * weight);
-                    row.setElementAt(2, 10, pC * lb * weight);
-                    row.setElementAt(2, 11, pC * lc * weight);
+                    row.setElementAt(2, 9, pC * la);
+                    row.setElementAt(2, 10, pC * lb);
+                    row.setElementAt(2, 11, pC * lc);
 
-                    // normalize row
+                    // normalize row and then apply the weight, so that it is not cancelled
                     rowNorm = Math.sqrt(Math.pow(row.getElementAt(2, 6), 2.0)
                             + Math.pow(row.getElementAt(2, 7), 2.0)
                             + Math.pow(row.getElementAt(2, 8), 2.0)
                             + Math.pow(row.getElementAt(2, 9), 2.0)
                             + Math.pow(row.getElementAt(2, 10), 2.0)
                             + Math.pow(row.getElementAt(2, 11), 2.0));
+                    rowScale = weight / rowNorm;
 
-                    row.setElementAt(2, 6, row.getElementAt(2, 6) / rowNorm);
-                    row.setElementAt(2, 7, row.getElementAt(2, 7) / rowNorm);
-                    row.setElementAt(2, 8, row.getElementAt(2, 8) / rowNorm);
-                    row.setElementAt(2, 9, row.getElementAt(2, 9) / rowNorm);
-                    row.setElementAt(2, 10, row.getElementAt(2, 10) / rowNorm);
-                    row.setElementAt(2, 11, row.getElementAt(2, 11) / rowNorm);
+                    row.setElementAt(2, 6, row.getElementAt(2, 6) * rowScale);
+                    row.setElementAt(2, 7, row.getElementAt(2, 7) * rowScale);
+                    row.setElementAt(2, 8, row.getElementAt(2, 8) * rowScale);
+                    row.setElementAt(2, 9, row.getElementAt(2, 9) * rowScale);
+                    row.setElementAt(2, 10, row.getElementAt(2, 10) * rowScale);
+                    row.setElementAt(2, 11, row.getElementAt(2, 11) * rowScale);
 
                     // transRow = row'
                     row.transpose(transRow);
                     // tmp = row' * row
                     transRow.multiply(row, tmp);
 
-                    tmp.multiplyByScalar(1.0 / previousNorm);
-
-                    // a += 1.0 / previousNorm * tmp
+                    // a += tmp
+                    // (a is not normalized at each step, otherwise the importance of each correspondence would
+                    // depend on its position in the list)
                     a.add(tmp);
-                    // normalize
-                    previousNorm = Utils.normF(a);
-                    a.multiplyByScalar(1.0 / previousNorm);
 
                     nMatches++;
                 }
