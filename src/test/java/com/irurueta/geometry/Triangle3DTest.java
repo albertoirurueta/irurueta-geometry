@@ -349,8 +349,9 @@ class Triangle3DTest {
     void isInside_whenPointsAroundTriangle_shortestDistanceAndLocusAreConsistent() throws CoincidentPointsException {
         // Test for known values
         final var randomizer = new UniformRandomizer();
-        final var base = Math.abs(randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
-        final var height = Math.abs(randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
+        // very flat triangles are avoided because their center is considered locus of their sides
+        final var base = randomizer.nextDouble(MAX_RANDOM_VALUE / 2.0, MAX_RANDOM_VALUE);
+        final var height = randomizer.nextDouble(MAX_RANDOM_VALUE / 2.0, MAX_RANDOM_VALUE);
         final var zValue = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var dist = randomizer.nextDouble(Triangle2D.DEFAULT_THRESHOLD, MAX_RANDOM_VALUE);
 
