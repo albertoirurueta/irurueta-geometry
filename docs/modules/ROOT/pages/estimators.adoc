@@ -515,7 +515,9 @@ In the weighted version the weights multiply the residuals, so each squared resi
 `1 / sigma` is the optimal weight of a point whose noise has standard deviation `sigma`, and only the relative values
 of the weights matter. By default only the 50 points with the largest weights are used (`DEFAULT_MAX_POINTS`, changed
 with `setMaxPoints`), so the result is the least squares fit over those points. `LMSERadialDistortionEstimator` uses by
-default only the first `numKParams` points: call `setLMSESolutionAllowed(true)` to fit all of them.
+default only the first `numKParams` points: call `setLMSESolutionAllowed(true)` to fit all of them. Both throw
+`RadialDistortionEstimatorException` when the points have fewer different distances to the distortion center than
+coefficients (for example, two coefficients and all the points on one circle), because the solution is not unique.
 
 The same package also has the robust versions, which discard outliers: `RadialDistortionRobustEstimator` (abstract
 base) with `RANSACRadialDistortionRobustEstimator`, `LMedSRadialDistortionRobustEstimator`,

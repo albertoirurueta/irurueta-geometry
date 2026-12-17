@@ -16,6 +16,7 @@
 package com.irurueta.geometry.distortion.estimators;
 
 import com.irurueta.algebra.AlgebraException;
+import com.irurueta.algebra.EconomyQRDecomposer;
 import com.irurueta.algebra.Matrix;
 import com.irurueta.algebra.Utils;
 import com.irurueta.geometry.InhomogeneousPoint2D;
@@ -60,6 +61,12 @@ public abstract class RadialDistortionEstimator {
      */
     public static final RadialDistortionEstimatorType DEFAULT_ESTIMATOR_TYPE =
             RadialDistortionEstimatorType.LMSE_RADIAL_DISTORTION_ESTIMATOR;
+
+    /**
+     * Tolerance to determine whether the linear system is rank deficient. It is relative, because the columns of the
+     * system are scaled to have unit norm.
+     */
+    private static final double RANK_TOLERANCE = 1e-12;
 
     /**
      * True when estimator is estimating radial distortion.
@@ -700,7 +707,9 @@ public abstract class RadialDistortionEstimator {
      * @param aMatrix matrix of the linear system. It is modified by this method.
      * @param b       right hand side of the linear system.
      * @return solution of the system (radial distortion coefficients).
-     * @throws AlgebraException                   if the system cannot be solved.
+     * @throws AlgebraException                   if the system cannot be solved, or if it is rank deficient (e.g.
+     *                                            there are fewer different distances from the points to the
+     *                                            distortion center than coefficients).
      * @throws RadialDistortionEstimatorException if a column has a zero or non-finite norm (e.g. all the points
      *                                            are at the distortion center or all the weights are zero) or a
      *                                            coefficient is not finite.
@@ -730,7 +739,10 @@ public abstract class RadialDistortionEstimator {
             }
         }
 
-        final var params = Utils.solve(aMatrix, b);
+        // Utils.solve is not used because it has no tolerance to detect rank deficient systems
+        final var decomposer = new EconomyQRDecomposer(aMatrix);
+        decomposer.decompose();
+        final var params = decomposer.solve(Matrix.newFromArray(b, true), RANK_TOLERANCE).toArray(true);
         for (var j = 0; j < columns; j++) {
             params[j] /= norms[j];
             if (!Double.isFinite(params[j])) {

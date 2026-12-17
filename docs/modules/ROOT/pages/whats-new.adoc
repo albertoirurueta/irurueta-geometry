@@ -25,7 +25,8 @@ NOTE: This documentation was generated with the assistance of AI. Please report 
 * 🐛 `LMSERadialDistortionEstimator` and `WeightedRadialDistortionEstimator` no longer divide each row of the system by
   its squared norm, which gave almost all the weight to the points closest to the distortion center. They now solve a
   true least squares problem (columns are scaled instead of rows), so with noisy points the results change and are much
-  more accurate, while with exact points they do not change
+  more accurate, while with exact points they do not change. They also throw an exception, instead of returning huge
+  coefficients, when the points have fewer different distances to the distortion center than coefficients
   (https://github.com/albertoirurueta/irurueta-geometry/issues/118[#118]).
 * 🐛 `WeightedPointCorrespondencePinholeCameraEstimator` and `WeightedLinePlaneCorrespondencePinholeCameraEstimator` now
   use the values of the weights. Before, the weights only selected the correspondences to use, and the result depended

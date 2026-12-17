@@ -892,6 +892,32 @@ class WeightedRadialDistortionEstimatorTest implements RadialDistortionEstimator
         assertFalse(estimator.isLocked());
     }
 
+    @Test
+    void estimate_whenAllPointsAreAtSameDistanceFromCenter_throwsRadialDistortionEstimatorException()
+            throws Exception {
+        final var center = new InhomogeneousPoint2D(640.0, 480.0);
+        final var original = new RadialDistortion(new double[]{-0.2, 0.05}, center, 800.0, 800.0, 0.0);
+        final var random = new Random(SEEDS[0]);
+        final var distortedPoints = new ArrayList<Point2D>();
+        final var undistortedPoints = new ArrayList<Point2D>();
+        for (var i = 0; i < NUM_POINTS; i++) {
+            final var angle = 0.3 * i;
+            final var point = new InhomogeneousPoint2D(640.0 + 400.0 * Math.cos(angle),
+                    480.0 + 400.0 * Math.sin(angle));
+            final var distorted = original.distort(point);
+            undistortedPoints.add(point);
+            distortedPoints.add(new InhomogeneousPoint2D(distorted.getInhomX() + random.nextGaussian(),
+                    distorted.getInhomY() + random.nextGaussian()));
+        }
+
+        final var estimator = new WeightedRadialDistortionEstimator(distortedPoints, undistortedPoints,
+                equalWeights(NUM_POINTS));
+        estimator.setIntrinsic(center, 800.0, 800.0, 0.0);
+
+        assertThrows(RadialDistortionEstimatorException.class, estimator::estimate);
+        assertFalse(estimator.isLocked());
+    }
+
     private static double[] equalWeights(final int n) {
         final var weights = new double[n];
         Arrays.fill(weights, 1.0);
