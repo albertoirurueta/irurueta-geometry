@@ -17,7 +17,6 @@ package com.irurueta.geometry.distortion.estimators;
 
 import com.irurueta.algebra.AlgebraException;
 import com.irurueta.algebra.Matrix;
-import com.irurueta.algebra.Utils;
 import com.irurueta.geometry.Point2D;
 import com.irurueta.geometry.distortion.RadialDistortion;
 import com.irurueta.geometry.distortion.RadialDistortionException;
@@ -35,6 +34,13 @@ import java.util.List;
  * Even though x and y equations are linear dependent, both equations are taken
  * into account in case that sampled data contains errors, so that an LMSE error
  * can be obtained.
+ * <p>
+ * When more correspondences than the minimum are used, the estimated coefficients minimize the sum of squared
+ * distances between the measured distorted points and the distorted points predicted from the undistorted ones
+ * (a true least squares problem). Columns of the linear system are scaled for conditioning, which does not change
+ * the solution.
+ * Instances of this class are not thread-safe: they are meant to be configured and executed from a single
+ * thread for performance reasons.
  */
 public class LMSERadialDistortionEstimator extends RadialDistortionEstimator {
     /**
@@ -252,7 +258,7 @@ public class LMSERadialDistortionEstimator extends RadialDistortionEstimator {
                 }
             }
 
-            final var params = Utils.solve(aMatrix, b);
+            final var params = solve(aMatrix, b);
 
             final var distortion = new RadialDistortion(params, distortionCenter, horizontalFocalLength,
                     verticalFocalLength, skew);

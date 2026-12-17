@@ -54,9 +54,8 @@ import java.util.List;
  * by its maximum value {@code R2} over the inliers during the fit, and the coefficients and their covariance are
  * scaled back afterwards.
  * <p>
- * {@code LMSERadialDistortionEstimator} is not used for refinement because its rows are divided by their squared
- * norm (see {@code RadialDistortionEstimator#fillRows}), which gives more weight to points near the center and does
- * not minimize the sum of squared distances between measured and predicted points.
+ * {@code LMSERadialDistortionEstimator} minimizes the same cost function, but this refiner has its own fit because
+ * it uses only the inliers and also provides the covariance of the estimated coefficients.
  * <p>
  * Typically, a refiner is used by a robust estimator, however it can also be useful in some other situations.
  * Instances of this class are not thread-safe: they are meant to be configured and executed from a single thread

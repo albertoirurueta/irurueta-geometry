@@ -16,6 +16,7 @@
 package com.irurueta.geometry.distortion.estimators;
 
 import com.irurueta.algebra.AlgebraException;
+import com.irurueta.algebra.EconomyQRDecomposer;
 import com.irurueta.algebra.Matrix;
 import com.irurueta.algebra.Utils;
 import com.irurueta.geometry.InhomogeneousPoint2D;
@@ -60,6 +61,12 @@ public abstract class RadialDistortionEstimator {
      */
     public static final RadialDistortionEstimatorType DEFAULT_ESTIMATOR_TYPE =
             RadialDistortionEstimatorType.LMSE_RADIAL_DISTORTION_ESTIMATOR;
+
+    /**
+     * Tolerance to determine whether the linear system is rank deficient. It is relative, because the columns of the
+     * system are scaled to have unit norm.
+     */
+    private static final double RANK_TOLERANCE = 1e-12;
 
     /**
      * True when estimator is estimating radial distortion.
@@ -619,8 +626,14 @@ public abstract class RadialDistortionEstimator {
 
     /**
      * Fills the two rows of the linear system that correspond to a pair of matched points.
-     * The rows are normalized to increase accuracy and then scaled by the provided weight. This code is shared by
-     * the LMSE and weighted estimators.
+     * Each row and its right hand side are only multiplied by the provided weight, so that the residual of the row
+     * (the difference between the measured and the predicted distorted coordinate) is multiplied by the weight and
+     * the sum of squared residuals of the whole system is the sum of squared distances between measured and
+     * predicted distorted points, each one multiplied by the squared weight of its pair of points. Rows are not
+     * normalized because that would change the weight of each point and so the solution. Conditioning is improved
+     * by scaling columns in {@link #solve(Matrix, double[])}, which does not change the solution. Points aligned
+     * with the distortion center produce rows of zeros in the coefficients, which is correct as those points carry
+     * no information about the distortion. This code is shared by the LMSE and weighted estimators.
      *
      * @param aMatrix     matrix of the linear system, where rows {@code 2 * counter} and {@code 2 * counter + 1}
      *                    are set.
@@ -671,51 +684,72 @@ public abstract class RadialDistortionEstimator {
         }
 
         var a = 1.0;
-        var rowNormX = 0.0;
-        var rowNormY = 0.0;
-        double value;
         for (var i = 0; i < numKParams; i++) {
             a *= r2;
 
             // x and y coordinates generate linear dependent equations, for
             // that reason we need more than one point
-
-            // x coordinates
-            value = (uDenormInhomX - centerX) * a;
-            aMatrix.setElementAt(counter * 2, i, value);
-
-            rowNormX += Math.pow(value, 2.0);
-
-            // y coordinates
-            value = (uDenormInhomY - centerY) * a;
-            aMatrix.setElementAt(counter * 2 + 1, i, value);
-
-            rowNormY += Math.pow(value, 2.0);
+            aMatrix.setElementAt(counter * 2, i, weight * (uDenormInhomX - centerX) * a);
+            aMatrix.setElementAt(counter * 2 + 1, i, weight * (uDenormInhomY - centerY) * a);
         }
 
-        // x coordinates
-        value = dInhomX - uDenormInhomX;
-        b[counter * 2] = value;
+        b[counter * 2] = weight * (dInhomX - uDenormInhomX);
+        b[counter * 2 + 1] = weight * (dInhomY - uDenormInhomY);
+    }
 
-        rowNormX += Math.pow(value, 2.0);
-
-        // y coordinates
-        value = dInhomY - uDenormInhomY;
-        b[counter * 2 + 1] = value;
-
-        rowNormY += Math.pow(value, 2.0);
-
-        // normalize rows to increase accuracy, and then apply the weight, so that it is not cancelled by the
-        // normalization. Rows of points aligned with the distortion center are zero and cannot be normalized
-        final var scaleX = rowNormX > 0.0 ? weight / rowNormX : 0.0;
-        final var scaleY = rowNormY > 0.0 ? weight / rowNormY : 0.0;
-        for (var i = 0; i < numKParams; i++) {
-            aMatrix.setElementAt(counter * 2, i, aMatrix.getElementAt(counter * 2, i) * scaleX);
-            aMatrix.setElementAt(counter * 2 + 1, i, aMatrix.getElementAt(counter * 2 + 1, i) * scaleY);
+    /**
+     * Solves the linear system built with {@link #fillRows(Matrix, double[], int, Point2D, Point2D, double)} in the
+     * least squares sense. Columns are divided by their Euclidean norm to improve conditioning (powers of
+     * {@code r^2} can differ by many orders of magnitude, for instance with points expressed in pixels) and
+     * coefficients are scaled back afterwards. Scaling columns does not change the solution, whereas scaling rows
+     * would change the weight of each point and so the solution.
+     *
+     * @param aMatrix matrix of the linear system. It is modified by this method.
+     * @param b       right hand side of the linear system.
+     * @return solution of the system (radial distortion coefficients).
+     * @throws AlgebraException                   if the system cannot be solved, or if it is rank deficient (e.g.
+     *                                            there are fewer different distances from the points to the
+     *                                            distortion center than coefficients).
+     * @throws RadialDistortionEstimatorException if a column has a zero or non-finite norm (e.g. all the points
+     *                                            are at the distortion center or all the weights are zero) or a
+     *                                            coefficient is not finite.
+     */
+    double[] solve(final Matrix aMatrix, final double[] b) throws AlgebraException,
+            RadialDistortionEstimatorException {
+        final var rows = aMatrix.getRows();
+        final var columns = aMatrix.getColumns();
+        final var norms = new double[columns];
+        for (var j = 0; j < columns; j++) {
+            var sum = 0.0;
+            for (var i = 0; i < rows; i++) {
+                final var value = aMatrix.getElementAt(i, j);
+                sum += value * value;
+            }
+            final var norm = Math.sqrt(sum);
+            if (!Double.isFinite(norm) || norm <= 0.0) {
+                throw new RadialDistortionEstimatorException("Degenerate system: column " + j
+                        + " has a zero or non-finite norm");
+            }
+            norms[j] = norm;
         }
 
-        b[counter * 2] *= scaleX;
-        b[counter * 2 + 1] *= scaleY;
+        for (var j = 0; j < columns; j++) {
+            for (var i = 0; i < rows; i++) {
+                aMatrix.setElementAt(i, j, aMatrix.getElementAt(i, j) / norms[j]);
+            }
+        }
+
+        // Utils.solve is not used because it has no tolerance to detect rank deficient systems
+        final var decomposer = new EconomyQRDecomposer(aMatrix);
+        decomposer.decompose();
+        final var params = decomposer.solve(Matrix.newFromArray(b, true), RANK_TOLERANCE).toArray(true);
+        for (var j = 0; j < columns; j++) {
+            params[j] /= norms[j];
+            if (!Double.isFinite(params[j])) {
+                throw new RadialDistortionEstimatorException("Non finite coefficient " + j);
+            }
+        }
+        return params;
     }
 
     /**

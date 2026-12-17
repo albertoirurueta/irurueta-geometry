@@ -25,10 +25,15 @@ import com.irurueta.geometry.Point2D;
 import com.irurueta.geometry.estimators.LockedException;
 import com.irurueta.geometry.estimators.NotReadyException;
 import com.irurueta.statistics.UniformRandomizer;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Random;
 
+import static com.irurueta.geometry.distortion.estimators.RadialDistortionNoiseTestSupport.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class WeightedRadialDistortionEstimatorTest implements RadialDistortionEstimatorListener {
@@ -754,6 +759,181 @@ class WeightedRadialDistortionEstimatorTest implements RadialDistortionEstimator
         final var distortion = estimator.estimate();
 
         assertEquals(-0.2, distortion.getK1(), 1e-3);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"1, false", "2, false", "3, false", "1, true", "2, true", "3, true"})
+    void estimate_whenNoisyPointsAndEqualWeights_errorIsMuchSmallerThanNoise(final int numKParams,
+                                                                            final boolean pixels) throws Exception {
+        final var scenario = scenario(numKParams, pixels);
+        final var errors = new double[SEEDS.length];
+        for (var i = 0; i < SEEDS.length; i++) {
+            final var data = generate(scenario, new Random(SEEDS[i]), NOISY_POINTS, scenario.noiseStd());
+            errors[i] = rmsDifference(estimate(scenario, data, equalWeights(NOISY_POINTS), NOISY_POINTS),
+                    scenario.distortion(), scenario) / scenario.noiseStd();
+        }
+
+        final var ratio = median(errors);
+        assertTrue(ratio < 0.2, "ratio " + ratio);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"1, false", "2, false", "3, false", "1, true", "2, true", "3, true"})
+    void estimate_whenNoisyPointsAndEqualWeights_matchesUnweightedLeastSquaresFit(final int numKParams,
+                                                                                 final boolean pixels)
+            throws Exception {
+        final var scenario = scenario(numKParams, pixels);
+        for (final var seed : SEEDS) {
+            final var data = generate(scenario, new Random(seed), NOISY_POINTS, scenario.noiseStd());
+            final var estimated = estimate(scenario, data, equalWeights(NOISY_POINTS), NOISY_POINTS);
+            final var fitted = refine(scenario, data.undistortedPoints(), data.measuredPoints());
+
+            assertTrue(rmsDifference(estimated, fitted, scenario) < 0.01 * scenario.noiseStd());
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"1, false", "2, false", "3, false", "1, true", "2, true", "3, true"})
+    void estimate_whenNoisyPointsAndDefaultMaxPoints_errorIsSmallerThanNoise(final int numKParams,
+                                                                            final boolean pixels) throws Exception {
+        final var scenario = scenario(numKParams, pixels);
+        final var errors = new double[SEEDS.length];
+        for (var i = 0; i < SEEDS.length; i++) {
+            final var data = generate(scenario, new Random(SEEDS[i]), NOISY_POINTS, scenario.noiseStd());
+            errors[i] = rmsDifference(estimate(scenario, data, equalWeights(NOISY_POINTS), -1),
+                    scenario.distortion(), scenario) / scenario.noiseStd();
+        }
+
+        final var ratio = median(errors);
+        assertTrue(ratio < 1.0, "ratio " + ratio);
+    }
+
+    @Test
+    void estimate_whenWeightIsTwo_equalsRepeatingTheCorrespondenceFourTimes() throws Exception {
+        final var scenario = scenario(2, false);
+        final var data = generate(scenario, new Random(SEEDS[0]), 100, scenario.noiseStd());
+
+        final var weights = equalWeights(100);
+        weights[0] = 2.0;
+        final var weighted = estimate(scenario, data, weights, 500);
+
+        final var distorted = new ArrayList<>(data.measuredPoints());
+        final var undistorted = new ArrayList<>(data.undistortedPoints());
+        for (var i = 0; i < 3; i++) {
+            distorted.add(data.measuredPoints().get(0));
+            undistorted.add(data.undistortedPoints().get(0));
+        }
+        final var repeated = new WeightedRadialDistortionEstimator(distorted, undistorted,
+                equalWeights(distorted.size()));
+        configure(repeated, scenario);
+        repeated.setMaxPoints(500);
+
+        assertTrue(rmsDifference(weighted, repeated.estimate(), scenario) < 1e-6 * scenario.noiseStd());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"1e-6", "1e6"})
+    void estimate_whenAllWeightsAreMultipliedByConstant_resultDoesNotChange(final double factor) throws Exception {
+        final var scenario = scenario(3, true);
+        final var data = generate(scenario, new Random(SEEDS[0]), 100, scenario.noiseStd());
+        final var weights = new double[100];
+        final var random = new Random(5L);
+        for (var i = 0; i < weights.length; i++) {
+            weights[i] = 0.5 + random.nextDouble();
+        }
+        final var scaled = Arrays.stream(weights).map(w -> w * factor).toArray();
+
+        final var expected = estimate(scenario, data, weights, 500);
+        final var actual = estimate(scenario, data, scaled, 500);
+
+        assertTrue(rmsDifference(expected, actual, scenario) < 1e-6 * scenario.noiseStd());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"1", "2", "3"})
+    void estimate_whenHalfOfPointsHaveTenTimesMoreNoise_inverseSigmaWeightsBeatEqualWeights(final int numKParams)
+            throws Exception {
+        final var scenario = scenario(numKParams, false);
+        final var equalErrors = new double[SEEDS.length];
+        final var sigmaErrors = new double[SEEDS.length];
+        for (var i = 0; i < SEEDS.length; i++) {
+            final var random = new Random(SEEDS[i]);
+            final var low = generate(scenario, random, NOISY_POINTS / 2, scenario.noiseStd());
+            final var high = generate(scenario, random, NOISY_POINTS / 2, 10.0 * scenario.noiseStd());
+            final var distorted = new ArrayList<>(low.measuredPoints());
+            distorted.addAll(high.measuredPoints());
+            final var undistorted = new ArrayList<>(low.undistortedPoints());
+            undistorted.addAll(high.undistortedPoints());
+            final var data = new RadialDistortionTestData(scenario.distortion(), undistorted, null, distorted, null);
+
+            final var sigmaWeights = new double[NOISY_POINTS];
+            for (var j = 0; j < NOISY_POINTS; j++) {
+                sigmaWeights[j] = j < NOISY_POINTS / 2 ? 1.0 / scenario.noiseStd() : 0.1 / scenario.noiseStd();
+            }
+
+            equalErrors[i] = rmsDifference(estimate(scenario, data, equalWeights(NOISY_POINTS), NOISY_POINTS),
+                    scenario.distortion(), scenario) / scenario.noiseStd();
+            sigmaErrors[i] = rmsDifference(estimate(scenario, data, sigmaWeights, NOISY_POINTS),
+                    scenario.distortion(), scenario) / scenario.noiseStd();
+        }
+
+        assertTrue(median(sigmaErrors) < median(equalErrors));
+    }
+
+    @Test
+    void estimate_whenAllWeightsAreZero_throwsRadialDistortionEstimatorException() throws Exception {
+        final var scenario = scenario(2, false);
+        final var data = generate(scenario, new Random(SEEDS[0]), 100, scenario.noiseStd());
+        final var estimator = new WeightedRadialDistortionEstimator(data.measuredPoints(),
+                data.undistortedPoints(), new double[100]);
+        configure(estimator, scenario);
+
+        assertThrows(RadialDistortionEstimatorException.class, estimator::estimate);
+        assertFalse(estimator.isLocked());
+    }
+
+    @Test
+    void estimate_whenAllPointsAreAtSameDistanceFromCenter_throwsRadialDistortionEstimatorException()
+            throws Exception {
+        final var center = new InhomogeneousPoint2D(640.0, 480.0);
+        final var original = new RadialDistortion(new double[]{-0.2, 0.05}, center, 800.0, 800.0, 0.0);
+        final var random = new Random(SEEDS[0]);
+        final var distortedPoints = new ArrayList<Point2D>();
+        final var undistortedPoints = new ArrayList<Point2D>();
+        for (var i = 0; i < NUM_POINTS; i++) {
+            final var angle = 0.3 * i;
+            final var point = new InhomogeneousPoint2D(640.0 + 400.0 * Math.cos(angle),
+                    480.0 + 400.0 * Math.sin(angle));
+            final var distorted = original.distort(point);
+            undistortedPoints.add(point);
+            distortedPoints.add(new InhomogeneousPoint2D(distorted.getInhomX() + random.nextGaussian(),
+                    distorted.getInhomY() + random.nextGaussian()));
+        }
+
+        final var estimator = new WeightedRadialDistortionEstimator(distortedPoints, undistortedPoints,
+                equalWeights(NUM_POINTS));
+        estimator.setIntrinsic(center, 800.0, 800.0, 0.0);
+
+        assertThrows(RadialDistortionEstimatorException.class, estimator::estimate);
+        assertFalse(estimator.isLocked());
+    }
+
+    private static double[] equalWeights(final int n) {
+        final var weights = new double[n];
+        Arrays.fill(weights, 1.0);
+        return weights;
+    }
+
+    private static RadialDistortion estimate(
+            final Scenario scenario, final RadialDistortionTestData data, final double[] weights,
+            final int maxPoints) throws Exception {
+        final var estimator = new WeightedRadialDistortionEstimator(data.measuredPoints(),
+                data.undistortedPoints(), weights);
+        configure(estimator, scenario);
+        if (maxPoints > 0) {
+            estimator.setMaxPoints(maxPoints);
+        }
+        return estimator.estimate();
     }
 
     private void reset() {

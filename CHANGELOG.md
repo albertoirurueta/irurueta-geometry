@@ -20,6 +20,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Fixed in the radial distortion estimators with respect to irurueta-ar: the estimated parameters were `NaN` when a point
   was aligned with the distortion center, and `WeightedRadialDistortionEstimator` gave more importance to the points with
   the smallest weights (#112).
+- Fixed in the radial distortion estimators: `LMSERadialDistortionEstimator` and `WeightedRadialDistortionEstimator` no
+  longer divide each row of the system by its squared norm, which gave almost all the weight to the points closest to the
+  distortion center. They now solve a true least squares problem (columns are scaled instead of rows), so their results
+  change, and are much more accurate, with noisy points, and do not change with exact ones (#118).
+- Fixed in the radial distortion estimators: an exception is thrown, instead of returning huge coefficients, when there are
+  fewer different distances from the points to the distortion center than coefficients (#118).
 - Added the robust radial distortion estimators `RadialDistortionRobustEstimator`, `RANSACRadialDistortionRobustEstimator`,
   `LMedSRadialDistortionRobustEstimator`, `MSACRadialDistortionRobustEstimator`,
   `PROSACRadialDistortionRobustEstimator`, `PROMedSRadialDistortionRobustEstimator` and
