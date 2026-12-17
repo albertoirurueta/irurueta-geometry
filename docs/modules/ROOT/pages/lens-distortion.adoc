@@ -133,6 +133,11 @@ f = \frac{1 + k_1 r^2 + k_2 r^4 + k_3 r^6}{1 + k_4 r^2 + k_5 r^4 + k_6 r^6}
 A denominator that is not positive makes `distort` throw `DistortionException`. With stem:[k_4 = k_5 = k_6 = 0] it
 is Brown-Conrady.
 
+[#rational-non-unique]
+The parameters of `RationalDistortion` are not unique: different sets of stem:[k_1 \ldots k_6] can give practically the
+same mapping on the range of radii of the data (numerator and denominator can compensate each other). When estimating it,
+compare the distorted points, not the parameters; the covariance of the estimated parameters can be very large.
+
 === Kannala-Brandt (`KannalaBrandtDistortion`)
 
 [stem]
@@ -376,3 +381,5 @@ xref:estimators.adoc#radial-distortion-estimators[Estimators].
 
 * xref:pinhole-camera.adoc[] -- the linear camera that these models complement.
 * xref:estimators.adoc#radial-distortion-estimators[Estimators] -- radial distortion estimators, including the robust ones.
+* xref:estimators.adoc#distortion-estimators[Estimators of the other models] -- least squares, weighted and robust
+  estimators of the Brown-Conrady, rational, Kannala-Brandt, field of view, thin prism fisheye and division models.

@@ -9,6 +9,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Added estimators of the six remaining lens distortion models (Brown-Conrady, rational, Kannala-Brandt, field of view,
+  thin prism fisheye and division), selected by a `DistortionKind`, in `com.irurueta.geometry.distortion.estimators`:
+  `DistortionEstimator`, `LMSEDistortionEstimator`, `WeightedDistortionEstimator`, `DistortionRobustEstimator` with its
+  RANSAC, LMedS, MSAC, PROSAC and PROMedS versions, and `DistortionRefiner` in `com.irurueta.geometry.refiners`. Their
+  thresholds are in normalised coordinates (#116).
 - Added the package `com.irurueta.geometry.distortion` with lens distortion models (`RadialDistortion`,
   `BrownConradyDistortion`, `RationalDistortion`, `KannalaBrandtDistortion`, `FieldOfViewDistortion`,
   `ThinPrismFisheyeDistortion`, `DivisionDistortion`), `Distortion.create(kind, parameters)`, `InverseDistortion`
