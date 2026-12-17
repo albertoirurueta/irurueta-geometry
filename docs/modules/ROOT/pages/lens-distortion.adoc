@@ -358,7 +358,8 @@ final var ray = distortedCamera.backProject(pixel);              // a point of t
 final var ideal = distortedCamera.undistort(pixel);              // pixel of the linear camera
 ----
 
-Estimating the coefficients of a radial distortion from point correspondences is described in
+Estimating the coefficients of a radial distortion from point correspondences, with the LMSE and weighted estimators or
+with the robust RANSAC, LMedS, MSAC, PROSAC and PROMedS estimators (which discard outliers), is described in
 xref:estimators.adoc#radial-distortion-estimators[Estimators].
 
 [#references]
@@ -374,4 +375,4 @@ xref:estimators.adoc#radial-distortion-estimators[Estimators].
 == Related pages
 
 * xref:pinhole-camera.adoc[] -- the linear camera that these models complement.
-* xref:estimators.adoc#radial-distortion-estimators[Estimators] -- radial distortion estimators.
+* xref:estimators.adoc#radial-distortion-estimators[Estimators] -- radial distortion estimators, including the robust ones.
