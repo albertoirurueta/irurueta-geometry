@@ -514,7 +514,8 @@ Both minimise the sum of squared distances between the measured distorted points
 In the weighted version the weights multiply the residuals, so each squared residual is multiplied by the squared weight:
 `1 / sigma` is the optimal weight of a point whose noise has standard deviation `sigma`, and only the relative values
 of the weights matter. By default only the 50 points with the largest weights are used (`DEFAULT_MAX_POINTS`, changed
-with `setMaxPoints`), so the result is the least squares fit over those points.
+with `setMaxPoints`), so the result is the least squares fit over those points. `LMSERadialDistortionEstimator` uses by
+default only the first `numKParams` points: call `setLMSESolutionAllowed(true)` to fit all of them.
 
 The same package also has the robust versions, which discard outliers: `RadialDistortionRobustEstimator` (abstract
 base) with `RANSACRadialDistortionRobustEstimator`, `LMedSRadialDistortionRobustEstimator`,
@@ -548,6 +549,7 @@ They are used like the other robust estimators of this page:
 ----
 final var estimator = new LMSERadialDistortionEstimator(distortedPoints, undistortedPoints);
 estimator.setNumKParams(2);
+estimator.setLMSESolutionAllowed(true);         // use all the points, not only the first 2
 final var distortion = estimator.estimate();   // RadialDistortion
 final var k1 = distortion.getK1();
 
