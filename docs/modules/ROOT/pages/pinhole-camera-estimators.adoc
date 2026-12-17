@@ -238,7 +238,7 @@ stem:[10^{-9}] and five or more to about stem:[10^{-13}]; three pairs throw `Wro
 
 `WeightedPointCorrespondencePinholeCameraEstimator` and `WeightedLinePlaneCorrespondencePinholeCameraEstimator` take
 an array of weights, one per correspondence ("the larger the value of a weight, the most significant the correspondence"
-says the Javadoc). The mathematical model such an estimator should follow is the weighted least-squares problem of
+says the Javadoc). The mathematical model is the weighted least-squares problem of
 Hartley and Zisserman (appendix A5.2, weighted normal equations A5.3, p.592),
 
 [stem]
@@ -248,30 +248,26 @@ Hartley and Zisserman (appendix A5.2, weighted normal equations A5.3, p.592),
 
 with stem:[\mathbf{C}] diagonal (one weight per equation); for the homogeneous DLT system this means minimizing
 stem:[\mathbf{p}^{\mathsf T}\mathbf{A}^{\mathsf T}\mathbf{C}\mathbf{A}\,\mathbf{p}] over unit vectors, whose solution is
-the eigenvector of the smallest eigenvalue of stem:[\mathbf{A}^{\mathsf T}\mathbf{C}\mathbf{A}]. The code follows this
-shape (it accumulates a stem:[12\times12] matrix stem:[\sum\mathbf{A}_i^{\mathsf T}\mathbf{A}_i] and takes the smallest
-singular vector with `SingularValueDecomposer`), but *the weights have, in practice, no effect on the rows*:
+the eigenvector of the smallest eigenvalue of stem:[\mathbf{A}^{\mathsf T}\mathbf{C}\mathbf{A}]. The code accumulates this
+stem:[12\times12] matrix and takes its smallest singular vector with `SingularValueDecomposer`. Each weight
+stem:[w_i] multiplies the rows of its correspondence, so the diagonal of stem:[\mathbf{C}] contains stem:[w_i^2]:
 
 . *Selection.* `com.irurueta.numerical.robust.WeightSelection.selectWeights(weights, sortWeights, maxPoints)` marks the
   correspondences to use: with `isSortWeightsEnabled()` (default `DEFAULT_SORT_WEIGHTS = true`) the `maxPoints` largest
   weights (default `DEFAULT_MAX_POINTS = 50`, `DEFAULT_MAX_CORRESPONDENCES = 50` for lines/planes); otherwise the first
-  `maxPoints`. Correspondences with `|weight| < EPS = 1e-8` are skipped. Fewer than the minimum sample (6, or 4) selected
-  correspondences throws `PinholeCameraEstimatorException`.
-. *Rows.* Each row is first multiplied by its weight and then divided by its own norm, exactly as in the non-weighted
-  estimator. Since the norm scales linearly with the weight, the weight cancels (only its sign survives) and every
-  selected correspondence contributes a unit-norm row.
-. *Accumulation.* The normal matrix is accumulated with a running rescaling, stem:[\mathbf{S}\leftarrow\mathbf{S}+\mathbf{B}_k/\nu_{k-1}]
-  followed by stem:[\mathbf{S}\leftarrow\mathbf{S}/\|\mathbf{S}\|_F], where stem:[\mathbf{B}_k] is the contribution of the
-  stem:[k]-th selected correspondence and stem:[\nu_{k-1}] the norm before the previous normalization. Contributions are
-  therefore not equally weighted but depend on the *order* of the correspondences.
+  `maxPoints`. Correspondences whose `|weight|` is not larger than `EPS = 1e-8` times the largest one are skipped.
+  Fewer than the minimum sample (6, or 4) selected correspondences throws `PinholeCameraEstimatorException`.
+. *Rows.* Each row is divided by its own norm, exactly as in the non-weighted estimator, and then multiplied by the
+  weight of its correspondence, divided by the largest weight. Therefore only the relative values of the weights matter.
+. *Accumulation.* The normal matrix is the plain sum
+  stem:[\mathbf{S}=\sum_i w_i^2\,\mathbf{A}_i^{\mathsf T}\mathbf{A}_i], where stem:[\mathbf{A}_i] are the unit-norm rows of
+  the stem:[i]-th selected correspondence, so the result does not depend on the order of the correspondences.
 
-Experiments with the compiled library (scratch classes, 30 and 20 noisy points): weights drawn uniformly in
-stem:[[1,100\]], weights stem:[10^6] for six points and stem:[10^{-3}] for the rest, and all-ones weights produce the
-same camera to about stem:[10^{-10}]; permuting the order of the same correspondences with equal weights moves the
-normalized stem:[P_{11}] from 84.08 to 85.04 (true value 84.06, LMSE DLT 84.05). In other words, the weights act only as a
-*selection criterion* (keep the best `maxPoints`), and the result depends on the order of the input lists. This disagrees
-with the weighted normal equations above and is a known limitation of the current version (see the end of the page);
-the page describes the behavior of the code.
+With equal weights the result is the one of the LMSE DLT over the selected correspondences, and a correspondence with
+weight 2 counts as much as the same correspondence repeated four times with weight 1. When the noise of each
+correspondence has standard deviation stem:[\sigma_i], weights stem:[1/\sigma_i] are a good choice. Up to version 1.6.2 the
+weights were cancelled by the row normalization, so they only selected correspondences, and the result depended on the
+order of the input lists.
 
 *Complexity.* stem:[O(n)] to accumulate stem:[12\times12] matrices plus a constant-size SVD. Squaring the system
 (forming stem:[\mathbf{A}^{\mathsf T}\mathbf{A}]) squares the condition number, unlike the SVD of stem:[\mathbf{A}] used by
@@ -676,9 +672,6 @@ Full citations are in the xref:reference.adoc#bibliography[bibliography]. In det
 These known limitations of the current version were found by running small programs against the library, and differ
 from what the literature, or the Javadoc, suggests:
 
-. `WeightedPointCorrespondencePinholeCameraEstimator` and `WeightedLinePlaneCorrespondencePinholeCameraEstimator`: the
-  weights are cancelled by the row normalization and the result depends on the order of the correspondences (see
-  <<weighted>>).
 . `NonDecomposed*PinholeCameraRefiner`: the fitted data vector (squared residuals) does not match the model (non-squared
   distance); the refiner increased the error in all trials (see <<refiners>>).
 . The decomposed refiners do nothing unless a suggestion is enabled, so the default robust estimators with
@@ -686,9 +679,7 @@ from what the literature, or the Javadoc, suggests:
 . Dataset normalization of the point DLT uses the bounding box centre and diagonal rather than the centroid and RMS
   distance of the literature.
 . Dependencies: no missing feature was found; `Utils.solve`, `Utils.inverse`, `SingularValueDecomposer`,
-  `LevenbergMarquardtMultiDimensionFitter` and `PowellMultiOptimizer` cover what is used. A weighted least-squares
-  routine in `irurueta-algebra` (solving stem:[\min\|\mathbf{A}\mathbf{p}\|_{\mathbf{C}}] directly) would simplify
-  fixing the weighted estimators.
+  `LevenbergMarquardtMultiDimensionFitter` and `PowellMultiOptimizer` cover what is used.
 
 [#key-classes]
 == Key classes

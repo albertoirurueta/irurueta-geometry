@@ -975,6 +975,23 @@ public abstract class PinholeCameraEstimator {
     }
 
     /**
+     * Gets the largest absolute value among the weights of the selected correspondences.
+     *
+     * @param weights  weights of the correspondences.
+     * @param selected indicates which correspondences are selected.
+     * @return largest absolute value, or zero if there are no selected correspondences.
+     */
+    static double maxAbsoluteWeight(final double[] weights, final boolean[] selected) {
+        var result = 0.0;
+        for (var i = 0; i < weights.length; i++) {
+            if (selected[i]) {
+                result = Math.max(result, Math.abs(weights[i]));
+            }
+        }
+        return result;
+    }
+
+    /**
      * Indicates whether suggestions for any intrinsic parameter are required
      * or not.
      *

@@ -22,6 +22,10 @@ NOTE: This documentation was generated with the assistance of AI. Please report 
   produce `NaN` parameters, and `WeightedRadialDistortionEstimator` now gives more importance to the points with the
   largest weights, instead of the smallest
   (https://github.com/albertoirurueta/irurueta-geometry/issues/112[#112]).
+* 🐛 `WeightedPointCorrespondencePinholeCameraEstimator` and `WeightedLinePlaneCorrespondencePinholeCameraEstimator` now
+  use the values of the weights. Before, the weights only selected the correspondences to use, and the result depended
+  on their order. Results change, and with equal weights they match the LMSE DLT. See
+  xref:pinhole-camera-estimators.adoc#weighted[Weighted DLT].
 * ✨ The robust radial distortion estimators move here from irurueta-ar, to `com.irurueta.geometry.distortion.estimators`:
   `RadialDistortionRobustEstimator` (with `create(...)`), `RANSAC`, `LMedS`, `MSAC`, `PROSAC` and
   `PROMedSRadialDistortionRobustEstimator`, and `RadialDistortionRobustEstimatorListener`. There is also a new
