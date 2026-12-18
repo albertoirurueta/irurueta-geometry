@@ -1,0 +1,389 @@
+= Triangulation: constrained Delaunay
+:description: Ear clipping followed by Lawson flips of interior diagonals: ConstrainedDelaunayTriangulator2D and 3D, locked boundary edges, the flip criterion and what is not guaranteed.
+:keywords: constrained Delaunay, Lawson flip, ear clipping, in-circle, smallest angle, locked edges, ConstrainedDelaunayTriangulator2D, ConstrainedDelaunayTriangulator3D
+:stem: latexmath
+
+NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
+
+`ConstrainedDelaunayTriangulator2D` and `ConstrainedDelaunayTriangulator3D` improve an ear clipping triangulation with
+edge flips that keep the polygon boundary. They are the method behind
+`TriangulatorMethod.CONSTRAINED_DELAUNAY_TRIANGULATOR` and the one that `AutomaticTriangulator2D`/`3D` and
+`DelaunayTriangulator2D.triangulate(Polygon2D)` use for polygons that are not convex (see
+xref:triangulation-automatic.adoc[] and xref:triangulation-delaunay.adoc[]). This page explains what they compute, why
+each flip is justified, what the code does when it stops, and, above all, what they do *not* guarantee.
+
+[#constrained]
+== Constrained Delaunay
+
+=== Problem statement and intuition
+
+The input is an *ordered polygon boundary* stem:[\mathbf{p}_0,\dots,\mathbf{p}_{n-1}] of a simple polygon, convex or
+concave. The output is a triangulation of its interior that uses only these vertices and keeps every boundary edge
+stem:[\mathbf{p}_i\mathbf{p}_{i+1}]. Any such triangulation has exactly stem:[n-2] triangles, whatever the choice of
+diagonals (xref:reference.adoc#bib-de-berg[de Berg et al.], Theorem 3.1; read for this page). What changes between
+triangulations is the *shape* of the triangles, and plain ear clipping (xref:triangulation-ear-clipping.adoc[]) pays
+no attention to it: it cuts the first ear that it finds, which often leaves thin slivers.
+
+The figure shows a concave polygon with seven vertices. Ear clipping leaves the triangle
+stem:[(\mathbf{p}_0,\mathbf{p}_4,\mathbf{p}_5)] with a corner of 5.2 degrees. Flipping the diagonal
+stem:[\mathbf{p}_0\mathbf{p}_4] into stem:[\mathbf{p}_3\mathbf{p}_5] raises the smallest angle of the whole
+triangulation to 18.4 degrees, without touching any of the blue (locked) polygon edges.
+
+image::constrained-delaunay-flips.svg["A concave polygon with seven vertices triangulated by ear clipping, with a smallest angle of 5.2 degrees and the diagonal v0 v4 drawn dashed because the circumcircle of v0 v3 v4 contains v5, and after the Lawson flip, with the new diagonal v3 v5 and a smallest angle of 18.4 degrees. The polygon edges are locked and drawn thick"]
+
+Use it when the triangles of a concave polygon should be well shaped (finite element meshes, interpolation, rendering
+without slivers) and the polygon boundary must be kept exactly. Do not use it:
+
+* to triangulate a point set or to obtain the convex hull: use `DelaunayTriangulator2D`
+  (xref:triangulation-delaunay.adoc[]) and treat the points as unordered;
+* if you need a guaranteed Delaunay or constrained Delaunay triangulation, because the class makes no such promise
+  (<<constrained-guarantees>>);
+* if you need a bound on the angles: no Steiner points are added, so a polygon with a sharp corner keeps that corner.
+
+=== Derivation: why an edge is flipped
+
+Let stem:[\mathbf{p}_i\mathbf{p}_j] be an interior diagonal shared by the counterclockwise triangles
+stem:[(\mathbf{p}_i,\mathbf{p}_j,\mathbf{p}_a)] and stem:[(\mathbf{p}_j,\mathbf{p}_i,\mathbf{p}_b)]. Flipping it
+replaces the two triangles by stem:[(\mathbf{p}_i,\mathbf{p}_b,\mathbf{p}_a)] and
+stem:[(\mathbf{p}_b,\mathbf{p}_j,\mathbf{p}_a)], that is, the diagonal stem:[\mathbf{p}_i\mathbf{p}_j] by
+stem:[\mathbf{p}_a\mathbf{p}_b]. The edge is called *illegal* when the flip increases the smallest of the six angles
+of the two triangles (de Berg et al., Observation 9.3 and the text that follows it, p. 195; read for this page). The
+angles need not be computed: the edge is illegal if and only if stem:[\mathbf{p}_b] lies in the interior of the circle
+through stem:[\mathbf{p}_i,\mathbf{p}_j,\mathbf{p}_a] (Lemma 9.4, whose correctness follows from Thales's theorem).
+Equivalently, by the inscribed angle theorem, the angles opposite to the diagonal add up to more than stem:[\pi]:
+
+[stem]
+++++
+\angle \mathbf{p}_i\mathbf{p}_a\mathbf{p}_j+\angle \mathbf{p}_i\mathbf{p}_b\mathbf{p}_j>\pi .
+++++
+
+The circle test is the in-circle determinant of `DelaunayEngine.inCircle` (derived in
+xref:triangulation-delaunay.adoc#incircle[the Delaunay page]). With the coordinates translated to stem:[\mathbf{p}_b]
+(stem:[\mathbf{a}=\mathbf{p}_i-\mathbf{p}_b], stem:[\mathbf{b}=\mathbf{p}_j-\mathbf{p}_b],
+stem:[\mathbf{c}=\mathbf{p}_a-\mathbf{p}_b], to reduce cancellation) the code evaluates
+
+[stem]
+++++
+\operatorname{inCircle}(\mathbf{p}_i,\mathbf{p}_j,\mathbf{p}_a;\mathbf{p}_b)=
+\begin{vmatrix}
+a_x & a_y & a_x^2+a_y^2\\
+b_x & b_y & b_x^2+b_y^2\\
+c_x & c_y & c_x^2+c_y^2
+\end{vmatrix}
+++++
+
+expanded along the first row, as in the source. It is positive when stem:[\mathbf{p}_b] is strictly inside the
+circumcircle of the counterclockwise triangle, negative when it is outside and zero on the circle.
+
+*Worked check with the figure.* The diagonal stem:[\mathbf{p}_0\mathbf{p}_4] is shared by the triangles
+stem:[(\mathbf{p}_4,\mathbf{p}_0,\mathbf{p}_3)] and stem:[(\mathbf{p}_0,\mathbf{p}_4,\mathbf{p}_5)], with
+stem:[\mathbf{p}_a=\mathbf{p}_3] and stem:[\mathbf{p}_b=\mathbf{p}_5]. The library's predicate gives
+stem:[\operatorname{inCircle}(\mathbf{p}_4,\mathbf{p}_0,\mathbf{p}_3;\mathbf{p}_5)=342] (and the same value with the
+roles of the two triangles exchanged), whereas the angles opposite to the diagonal are 52.1 degrees at
+stem:[\mathbf{p}_3] and 168.7 degrees at stem:[\mathbf{p}_5]: they add up to 220.8 degrees, more than 180. After the
+flip the same predicate for the new diagonal gives stem:[-342] and the opposite angles are 112.6 degrees at
+stem:[\mathbf{p}_4] and 26.6 degrees at stem:[\mathbf{p}_0] (sum 139.2 degrees), so stem:[\mathbf{p}_3\mathbf{p}_5] is
+legal. These numbers were computed with the compiled library (the package-private predicate was called by reflection
+from a throwaway program) and with the angles of the triangles.
+
+The code flips only when two conditions hold:
+
+. stem:[\text{inCircle}(\mathbf{p}_i,\mathbf{p}_j,\mathbf{p}_a;\mathbf{p}_b)>\varepsilon d^4] (the edge is illegal
+  beyond rounding), being stem:[\varepsilon=10^{-12}] (`DelaunayTriangulator2D.RELATIVE_TOLERANCE`) and stem:[d] the
+  largest distance from stem:[\mathbf{p}_b] to the other three points of the quadrilateral. The determinant has terms
+  of degree 4 in the lengths, which is why the tolerance scales with stem:[d^4]. The tolerance is local to the four
+  points of each flip, not relative to the polygon (which would stop flipping real violations in dense inputs), and it
+  makes co-circular ties (regular polygons, for example) stay unflipped instead of being decided by rounding; and
+. both new triangles stem:[(\mathbf{p}_i,\mathbf{p}_b,\mathbf{p}_a)] and
+  stem:[(\mathbf{p}_b,\mathbf{p}_j,\mathbf{p}_a)] have an area above the tolerance, which is the condition that the
+  quadrilateral stem:[\mathbf{p}_i\mathbf{p}_b\mathbf{p}_j\mathbf{p}_a] is strictly convex (an illegal edge always
+  bounds a convex quadrilateral, de Berg et al., Lemma 9.4 and remark, p. 195, but a rounding-level degenerate case is
+  guarded). In the code the value compared is the cross product, that is, *twice* the signed area, against
+  stem:[\varepsilon L^2], being stem:[L] the longest side of the bounding box of the whole polygon
+  (`DelaunayTriangulator2D.minArea`). For the polygon of the figure, stem:[L=12] and the tolerance is
+  stem:[1.44\cdot 10^{-10}].
+
+NOTE: `ConstrainedDelaunayTriangulator2D.flip` is shared with `DelaunayTriangulator2D`, so this tie tolerance applies
+to the flips of the pure Delaunay method too. The in-circle predicate of the Delaunay insertion itself is unchanged.
+
+Because each flip strictly increases the angle vector of the triangulation (the sorted list of all angles, compared
+lexicographically; Observation 9.3) and there is a finite number of triangulations, the process terminates. It also
+follows that the smallest angle of the result is never smaller than that of ear clipping: a flip that increases the
+angle vector cannot lower its first element. The unit test `triangulate_whenCompared_isNotWorseThanEarClipping` checks
+this for an L shape, a U shape and a star.
+
+=== The algorithm as implemented
+
+`ConstrainedDelaunayTriangulator2D`/`3D` triangulate an *ordered polygon boundary* and must keep every polygon edge.
+They (1) make the vertex order counterclockwise (the sign of the shoelace sum is checked, and the list is reversed
+when negative, mapping indices back), (2) triangulate with ear clipping, which preserves the boundary, and (3) run
+Lawson flips over the *interior diagonals only*; the polygon edges are *locked* and never flipped. The `n` edges
+stem:[\mathbf{p}_i\mathbf{p}_{i+1}] (indices modulo `n`) are stored in a set of locked undirected edges, and a map
+from each directed edge to the triangle that owns it gives the neighbour across any edge in constant time.
+
+[mermaid]
+....
+flowchart TD
+    A["ordered vertices"] --> B{"under 3 vertices, point at infinity or non finite?"}
+    B -->|yes| X["TriangulatorException"]
+    B -->|no| C{"shoelace sum of the vertices negative?"}
+    C -->|yes| D["ear clip the reversed list and map the indices back"]
+    C -->|no| E["ear clip the list: VanGoghTriangulator2D"]
+    D --> F["orient every triangle counterclockwise, lock the n boundary edges, build the directed edge map"]
+    E --> F
+    F --> G["sweep = 0, maxSweeps = 10 times the number of triangles"]
+    G --> H{"sweep below maxSweeps?"}
+    H -->|no| Z["stop: triangles as they are, no exception"]
+    H -->|yes| I["flipped = false"]
+    I --> J["for each triangle t, for each of its 3 edges, in order"]
+    J --> K{"edge locked, or no neighbour across it?"}
+    K -->|yes| L["next edge"]
+    K -->|no| M{"inCircle above tolerance and both new triangles above minArea?"}
+    M -->|no| L
+    M -->|yes| N["flip the edge, update the edge map, flipped = true, skip the other edges of t"]
+    N --> L
+    L --> O{"more triangles?"}
+    O -->|yes| J
+    O -->|no| P{"flipped?"}
+    P -->|yes| Q["sweep = sweep + 1"]
+    Q --> H
+    P -->|no| R["stop: no interior diagonal is illegal"]
+    R --> S["build the triangles with the original vertex objects, and the indices if requested"]
+    Z --> S
+....
+
+Some details of the loop that the diagram summarises:
+
+* Within a sweep the triangles are visited in list order and the first flippable edge found in a triangle is flipped
+  at once. The new triangle takes the place of the old one in the list, so its other edges are examined in the next
+  sweep. The final triangulation can therefore depend on the order of the ear clipping output when there are ties.
+* A directed edge without a neighbour can only be a boundary edge, which is locked anyway, so the check is a
+  safeguard.
+* Sweeps over the triangles are repeated until no flip occurs, capped at 10 stem:[\times] the number of triangles
+  (`SWEEPS_PER_TRIANGLE`); the flips strictly improve the angle vector, so the cap is only a safeguard. If it were
+  reached the loop would end silently, returning a valid triangulation that is not fully flipped: there is no
+  exception. It was never reached in the experiments of <<constrained-complexity>>.
+* The reported triangles are counterclockwise and use the original vertex objects. With the `indices` overloads, one
+  `int[3]` per triangle is stored in the same order as the triangles, referring to the list given by the caller (also
+  for a clockwise polygon).
+
+The class Javadoc cites Mei, Tipper and Xu (xref:reference.adoc#bib-mei-ear-clipping[Mei, Tipper and Xu]) for
+ear-clipping based high quality triangulation; that paper was not consulted for this page.
+
+[#constrained-guarantees]
+=== What is and is not guaranteed
+
+The result preserves the boundary, uses only polygon vertices (no Steiner points) and is _locally_ Delaunay on every
+flippable interior diagonal, because the pass only ends when none of them is illegal. In an unconstrained
+triangulation local legality implies the Delaunay property (de Berg et al., Theorem 9.8, p. 198; read for this page),
+but here the locked boundary edges are not tested, and no check is made that circumcircles are empty of all _visible_
+vertices. This is therefore *not a full constrained Delaunay triangulation*: a boundary edge may be illegal in the
+Delaunay sense and stay in place, and the result is Delaunay only where the boundary allows it. The classes do not
+claim more: their Javadoc says "near-Delaunay".
+
+Concretely:
+
+[cols="2,3"]
+|===
+|Guaranteed (by the argument above, the source and the tests) |Not guaranteed
+
+|Every boundary edge is in the result (they are locked).
+|That the Delaunay triangulation of the vertices contains the boundary edges: it may not, and then the boundary wins.
+
+|Only polygon vertices are used, and the number of triangles is stem:[n-2] (one fewer if ear clipping discards a
+ colinear final triangle, see its Javadoc).
+|Any bound on the angles: with no Steiner points, a thin corner of the polygon stays thin.
+
+|The smallest angle is not smaller than that of ear clipping, and each flip makes the angle vector larger.
+|That it is the largest possible smallest angle, or that every circumcircle is empty of the visible vertices.
+
+|Co-circular ties (within stem:[\varepsilon d^4]) are not flipped, so the regular polygons of the unit tests keep
+ their ear clipping triangulation at scales stem:[10^{-6}], 1 and stem:[10^{6}].
+|That near-ties are resolved in one particular way: the result depends on the order of the ear clipping triangles.
+
+|The loop stops after at most 10 stem:[\times] triangles sweeps.
+|That the loop converged if it was stopped by the cap, which is not reported.
+|===
+
+WARNING: The Javadoc states that the result is "Delaunay only where the polygon boundary allows it" and that it is not
+a full constrained Delaunay triangulation. This page documents that statement as written. The literature on constrained
+Delaunay triangulations (xref:reference.adoc#bib-chew-cdt[Chew] and xref:reference.adoc#bib-wikipedia-cdt[Wikipedia],
+which were not consulted for this page) characterises them by the local legality of every edge that is not
+constrained. Whether that characterisation makes the disclaimer unnecessary for this algorithm has not been proved or
+tested here, so it is not claimed. The tolerance, the area guard and the sweep cap are the differences from an exact
+algorithm that are visible in the code.
+
+=== Degenerate inputs and validity range
+
+[cols="2,3"]
+|===
+|Input |Behaviour
+
+|Fewer than 3 vertices, or an empty list
+|`TriangulatorException` (`DelaunayTriangulator2D.readCoordinates`).
+
+|A point at infinity, or a coordinate that is `NaN` or infinite
+|`TriangulatorException` ("point at infinity" or "non finite point").
+
+|All the vertices colinear or coincident
+|`TriangulatorException("degenerate polygon")` raised by the ear clipping stage.
+
+|Clockwise vertex order
+|Accepted: the list is reversed for ear clipping and the indices are mapped back, so the result is the same set of
+ triangles, counterclockwise, with indices into the list given by the caller.
+
+|Co-circular vertices (regular polygons)
+|No flip (ties): the result is the ear clipping triangulation.
+
+|Self-intersecting polygons and polygons with holes
+|Not supported by ear clipping (see xref:triangulation-ear-clipping.adoc[]), so the behaviour is not specified.
+
+|3D vertices that are not coplanar
+|Projected along the Newell normal; strongly non-planar polygons may produce overlapping or inverted projections (class
+ Javadoc).
+|===
+
+[#constrained-3d]
+=== The 3D variant
+
+`ConstrainedDelaunayTriangulator3D` always projects with the Newell normal
+(xref:triangles-polygons.adoc#planar-projection[planar projection]), and
+`DelaunayTriangulator3D.triangulate(Polygon3D)` does the same when delegating, whereas its point-set overloads use
+`fitPlane`. True 3D tetrahedralization is not supported, since it yields volume cells rather than triangles. Points at
+infinity or with non-finite coordinates are rejected by both Delaunay based methods.
+
+The vertices are projected orthogonally onto the plane orthogonal to the Newell normal, the 2D triangulator runs in
+that plane, and the triangles are mapped back to the original 3D vertices, so every output triangle uses original
+vertices. For a planar polygon the projection is an isometry, hence the angles used by the in-circle test are the true
+angles in 3D; the example below triangulates the polygon of the figure on the plane stem:[y=0] and obtains the same
+triangles. The Newell normal depends on the order of the vertices, so they must be given in boundary order.
+
+[#constrained-complexity]
+=== Numerical considerations and complexity
+
+* Tolerances: stem:[\varepsilon=10^{-12}] relative to stem:[d^4] for the in-circle test and relative to stem:[L^2]
+  for the area guard, as derived above. They are scale invariant, which the regular polygon tests verify from
+  stem:[10^{-6}] to stem:[10^{6}].
+* The predicate is the plain floating point determinant (no adaptive precision arithmetic, see
+  xref:reference.adoc#bib-shewchuk[Shewchuk's robust predicates] for the alternative), so cases closer to a tie than
+  the tolerance are treated as ties.
+* A sweep visits stem:[T=n-2] triangles and at most 3 edges of each, with constant time hash map lookups and a constant
+  time predicate. With at most stem:[10T] sweeps the flip stage costs stem:[O(n^2)] in the worst case allowed by the
+  cap. Ear clipping restarts its scan from the first vertex after each cut and tests each candidate against the
+  remaining vertices (`VanGoghTriangulator2D`), so its worst case is stem:[O(n^3)] and it dominates for large
+  polygons; see xref:triangulation-ear-clipping.adoc[]. Memory is stem:[O(n)].
+* In practice the number of sweeps is small. A throwaway program (not part of the library tests) repeated the loop of
+  the source through reflection on 300 random star-shaped polygons for each of stem:[n=8,20,50,100,200] (seeded,
+  radius between 1 and 5): at most 4, 6, 7, 8 and 9 sweeps respectively (the cap is stem:[10(n-2)]), about 0.7
+  stem:[n] flips on average, the cap was never reached, the smallest angle was never lower than that of ear clipping
+  (1500 polygons), and it was higher in 1490 of them. In 500 further random polygons with 8 to 67 vertices, none of
+  the 33864 checks of an interior edge (each edge seen from both of its triangles) gave an in-circle value above
+  stem:[10^{-9}d^4], i.e. no illegal interior edge was left.
+
+=== Example
+
+The first polygon is the one of the figure, the second a U shape. The 2D triangulation is compared with ear clipping
+through the smallest angle (`Triangle2D.getSmallestAngle()`, see xref:triangles-polygons.adoc#triangle-quality[]). A
+clockwise copy and the same polygon on the plane stem:[y=0] in 3D follow.
+
+[source,java]
+----
+import com.irurueta.geometry.ConstrainedDelaunayTriangulator2D;
+import com.irurueta.geometry.ConstrainedDelaunayTriangulator3D;
+import com.irurueta.geometry.InhomogeneousPoint2D;
+import com.irurueta.geometry.InhomogeneousPoint3D;
+import com.irurueta.geometry.Point2D;
+import com.irurueta.geometry.Point3D;
+import com.irurueta.geometry.Triangle2D;
+import com.irurueta.geometry.Triangle3D;
+import com.irurueta.geometry.VanGoghTriangulator2D;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+// concave "W" shaped polygon, counterclockwise (the one of the figure)
+final var polygon = List.<Point2D>of(
+        new InhomogeneousPoint2D(0.0, 0.0), new InhomogeneousPoint2D(12.0, 0.0),
+        new InhomogeneousPoint2D(12.0, 5.0), new InhomogeneousPoint2D(9.0, 3.0),
+        new InhomogeneousPoint2D(6.0, 5.0), new InhomogeneousPoint2D(3.0, 3.0),
+        new InhomogeneousPoint2D(0.0, 5.0));
+
+final var earIndices = new ArrayList<int[]>();
+final var ear = new VanGoghTriangulator2D().triangulate(polygon, earIndices);
+final var indices = new ArrayList<int[]>();
+final var triangles = new ConstrainedDelaunayTriangulator2D().triangulate(polygon, indices);
+
+final var earMin = Math.toDegrees(ear.stream().mapToDouble(Triangle2D::getSmallestAngle).min().orElseThrow());
+final var min = Math.toDegrees(triangles.stream().mapToDouble(Triangle2D::getSmallestAngle).min().orElseThrow());
+// ear.size() == triangles.size() == 5 (n - 2), earMin = 5.19 degrees, min = 18.43 degrees
+// earIndices: [1,2,3] [0,1,3] [0,3,4] [0,4,5] [0,5,6]
+// indices:    [1,2,3] [0,1,3] [4,5,3] [5,0,3] [0,5,6]  (the diagonal v0 v4 became v3 v5)
+
+// a U shaped polygon: 14.04 degrees with ear clipping, 20.56 degrees with the flips
+final var u = List.<Point2D>of(
+        new InhomogeneousPoint2D(0.0, 0.0), new InhomogeneousPoint2D(10.0, 0.0),
+        new InhomogeneousPoint2D(10.0, 8.0), new InhomogeneousPoint2D(8.0, 8.0),
+        new InhomogeneousPoint2D(8.0, 3.0), new InhomogeneousPoint2D(2.0, 3.0),
+        new InhomogeneousPoint2D(2.0, 8.0), new InhomogeneousPoint2D(0.0, 8.0));
+final var uEarMin = Math.toDegrees(new VanGoghTriangulator2D().triangulate(u).stream()
+        .mapToDouble(Triangle2D::getSmallestAngle).min().orElseThrow());
+final var uMin = Math.toDegrees(new ConstrainedDelaunayTriangulator2D().triangulate(u).stream()
+        .mapToDouble(Triangle2D::getSmallestAngle).min().orElseThrow());
+
+// the same polygon in clockwise order: same triangles (5, smallest angle 18.43 degrees), indices into the reversed list
+final var clockwise = new ArrayList<>(polygon);
+Collections.reverse(clockwise);
+final var clockwiseIndices = new ArrayList<int[]>();
+final var clockwiseTriangles = new ConstrainedDelaunayTriangulator2D().triangulate(clockwise, clockwiseIndices);
+// clockwiseIndices: [5,4,3] [6,5,3] [2,1,3] [1,6,3] [6,1,0]
+
+// the polygon on the plane y = 0 in 3D: same indices as in 2D, smallest angle 18.43 degrees
+final var vertices3D = new ArrayList<Point3D>();
+for (final var p : polygon) {
+    vertices3D.add(new InhomogeneousPoint3D(p.getInhomX(), 0.0, p.getInhomY()));
+}
+final var indices3D = new ArrayList<int[]>();
+final List<Triangle3D> triangles3D = new ConstrainedDelaunayTriangulator3D().triangulate(vertices3D, indices3D);
+final var min3D = Math.toDegrees(triangles3D.stream().mapToDouble(Triangle3D::getSmallestAngle).min().orElseThrow());
+----
+
+Results printed by the compiled snippet (and written in its comments): ear clipping gives 5 triangles with a smallest
+angle of 5.19 degrees, and the constrained method 5 triangles and 18.43 degrees, with one diagonal replaced
+(stem:[\mathbf{p}_0\mathbf{p}_4] by stem:[\mathbf{p}_3\mathbf{p}_5]). For the U shape the smallest angle goes from
+14.04 to 20.56 degrees. The clockwise copy and the 3D polygon give the same smallest angle, 18.43 degrees, with 5
+triangles.
+
+== References
+
+* xref:reference.adoc#bib-de-berg[de Berg et al., _Computational Geometry_, 3rd ed.]: Theorem 3.1 (a triangulation of
+  a simple polygon with stem:[n] vertices has stem:[n-2] triangles), and, in chapter 9, Observation 9.3, Lemma 9.4
+  (illegal edges and the circle criterion), the termination argument of the legal triangulation algorithm (p. 195) and
+  Theorem 9.8 (p. 198). Read for this page.
+* xref:reference.adoc#bib-mei-ear-clipping[Mei, Tipper and Xu], "Ear-clipping based algorithms of generating
+  high-quality polygon triangulation": cited in the Javadoc of `ConstrainedDelaunayTriangulator2D`. Only cited, not
+  consulted.
+* xref:reference.adoc#bib-lawson[Lawson, 1977] (edge flips) and xref:reference.adoc#bib-chew-cdt[Chew, 1989]
+  (constrained Delaunay triangulations): bibliographic details only, not consulted.
+* xref:reference.adoc#bib-shewchuk-delnotes[Shewchuk, _Lecture Notes on Delaunay Mesh Generation_] and
+  xref:reference.adoc#bib-wikipedia-cdt[Wikipedia, "Constrained Delaunay triangulation"]: further reading on
+  constrained Delaunay triangulations. Only cited, not consulted. See also the
+  xref:reference.adoc#bibliography[full bibliography].
+
+== Key classes
+
+* `ConstrainedDelaunayTriangulator2D`, `ConstrainedDelaunayTriangulator3D`
+* `VanGoghTriangulator2D` (the ear clipping stage), `DelaunayTriangulator2D` (tolerances, helpers and the shared flip
+  loop), `DelaunayEngine` (in-circle predicate, package-private)
+* `Triangulator2D`, `Triangulator3D`, `TriangulatorMethod`, `TriangulatorException`
+* `PlanarProjection`, `ProjectedTriangulation` (package-private helpers of the 3D variant)
+
+== Related pages
+
+* xref:triangulation.adoc[] -- overview of the triangulation methods and how to choose one.
+* xref:triangulation-ear-clipping.adoc[] -- the first stage: ear clipping.
+* xref:triangulation-delaunay.adoc[] -- the Delaunay property, the in-circle determinant and the pure Delaunay
+  method.
+* xref:triangulation-automatic.adoc[] -- the automatic method, which falls back on this one for other polygons.
+* xref:triangles-polygons.adoc#triangle-quality[] -- smallest angle and aspect ratio of a triangle.
+* xref:notation.adoc[] -- symbols and the section template used here.

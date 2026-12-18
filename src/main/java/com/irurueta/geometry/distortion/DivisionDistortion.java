@@ -39,11 +39,15 @@ package com.irurueta.geometry.distortion;
  * {@code 1 - 4 lambda r_u^2 >= 0}. Otherwise a {@link DistortionException} is raised. The latter only restricts
  * points when {@code lambda > 0}.
  * <p>
- * This model is not available in OpenCV or COLMAP. It is used by tools that estimate lens distortion linearly
- * together with multi-view geometry, and as a simple approximation of radial distortion.
+ * This model is not available in OpenCV. COLMAP provides it since version 4.0.0 ({@code SIMPLE_DIVISION} and
+ * {@code DIVISION}). It is also used by tools that estimate lens distortion linearly together with multi-view geometry,
+ * and as a simple approximation of radial distortion.
  * <p>
  * Instances of this class are not thread-safe: they are meant to be configured and used from a single thread for
  * performance reasons.
+ * <p>
+ * See the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/distortion-division.html">Lens distortion: division model</a>.
  */
 public class DivisionDistortion extends NormalizedDistortion {
 

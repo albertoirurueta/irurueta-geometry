@@ -17,6 +17,9 @@ package com.irurueta.geometry.distortion.estimators;
 
 /**
  * Defines types of lens distortion estimators depending on their implementation.
+ * <p>
+ * See the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/distortion-estimators.html">Distortion estimators: overview</a>.
  */
 public enum DistortionEstimatorType {
     /**

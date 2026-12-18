@@ -22,6 +22,9 @@ import com.irurueta.algebra.Matrix;
 /**
  * Solves the linear systems of the distortion estimators in the least squares sense. It is shared by
  * {@link RadialDistortionEstimator} and by the linear fitters of the other distortion models.
+ * <p>
+ * See the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/distortion-estimators.html">Distortion estimators: overview</a>.
  */
 final class DistortionLinearSolver {
 

@@ -1,0 +1,486 @@
+= Triangulation: alpha shapes
+:description: Alpha shapes in 2D and 3D: circumradius filter on the Delaunay triangulation, regularised shape, choice of alpha and automatic alpha (3 times the mean nearest-neighbour distance) with its limits on non-uniform samples.
+:keywords: alpha shape, AlphaShapeTriangulator2D, AlphaShapeTriangulator3D, AutomaticAlpha, circumradius, Delaunay, surface reconstruction, automatic alpha, nearest neighbour
+:stem: latexmath
+
+NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
+
+`AlphaShapeTriangulator2D` and `AlphaShapeTriangulator3D` keep the Delaunay triangles (2D) or tetrahedra (3D) whose
+circumradius is not larger than a given alpha. This page explains the criterion, how alpha is chosen (by hand or with
+the automatic value) and where the automatic choice fails. The Delaunay triangulation they start from is explained in
+xref:triangulation-delaunay.adoc[], the convex hull obtained for a very large alpha in
+xref:triangulation-convex-hull.adoc[], and the choice among all the triangulators in
+xref:triangulation.adoc#choosing[choosing a method].
+
+[#alpha-shapes]
+== Alpha shapes
+
+The convex hull ignores every concavity. An *alpha shape* (Edelsbrunner, Kirkpatrick and Seidel for the plane,
+xref:reference.adoc#bib-edelsbrunner-alpha-2d[original paper]; Edelsbrunner and Mücke for 3D,
+xref:reference.adoc#bib-edelsbrunner-alpha-3d[original paper]) is a family of shapes indexed by a radius
+stem:[\alpha\ge 0] that goes from the bare point set (stem:[\alpha\to 0]) to the convex hull
+(stem:[\alpha\to\infty]). Intuitively, a ball of radius stem:[\alpha] is carved away from the space wherever it can
+move without touching a point; what remains is the shape. Those papers were not consulted for this page, so the
+definition above is stated without proof, and the library implements the following criterion on the Delaunay
+simplices, which follows from it.
+
+*When to use it.* Use an alpha shape to recover the outline (2D) or the outer surface (3D) of an unordered point cloud
+that is not convex, when its sampling density is known or reasonably uniform. Do not use it when the density varies a
+lot (see <<automatic-alpha-limits>>), when the points are a dense sample of a smooth surface that has no meaningful
+length scale (xref:triangulation-cocone.adoc[] does not need one), or when the cloud is convex
+(xref:triangulation-convex-hull.adoc[] is faster and exact).
+
+=== Problem statement
+
+Given a set of points stem:[P] (in stem:[\mathbb{R}^2] or stem:[\mathbb{R}^3]) and a length stem:[\alpha>0], compute the
+triangles of the (regularised) alpha shape in 2D, or the triangles of its boundary surface in 3D.
+
+=== Derivation: alpha-ball and circumradius filter
+
+[#circumradius-filter]
+*Alpha-ball / circumradius filter.* The circumscribed ball of every Delaunay simplex is empty of other points
+(xref:triangulation-delaunay.adoc#delaunay-property[Delaunay property]). Such a simplex therefore lies in the alpha
+shape when that empty ball, whose radius is the *circumradius* stem:[R] of the simplex, is not larger than
+stem:[\alpha]:
+
+[stem]
+++++
+\text{keep the simplex}\iff R\le\alpha
+++++
+
+The 2D circumradius of a triangle with sides stem:[a,b,c] and area stem:[A] is stem:[R=\dfrac{abc}{4A}] (the
+degenerate case stem:[A=0] gives stem:[R=\infty]). It follows from the law of sines, stem:[a/\sin\hat A=2R], and from
+stem:[A=\tfrac12 bc\sin\hat A]: eliminating stem:[\sin\hat A] gives stem:[R=abc/(4A)]. In 3D, with
+stem:[\mathbf{a}=\mathbf{p}_1-\mathbf{p}_4], stem:[\mathbf{b}=\mathbf{p}_2-\mathbf{p}_4] and
+stem:[\mathbf{c}=\mathbf{p}_3-\mathbf{p}_4], the circumcenter relative to stem:[\mathbf{p}_4] is
+
+[stem]
+++++
+\mathbf{u}=\frac{\lVert\mathbf{a}\rVert^2(\mathbf{b}\times\mathbf{c})+\lVert\mathbf{b}\rVert^2(\mathbf{c}\times\mathbf{a})+\lVert\mathbf{c}\rVert^2(\mathbf{a}\times\mathbf{b})}{2\,\mathbf{a}\cdot(\mathbf{b}\times\mathbf{c})},\qquad R=\lVert\mathbf{u}\rVert
+++++
+
+(a flat tetrahedron has stem:[\mathbf{a}\cdot(\mathbf{b}\times\mathbf{c})=0] and stem:[R=\infty]). To see where it comes
+from, a point stem:[\mathbf{u}] equidistant from stem:[\mathbf{0}] (that is, stem:[\mathbf{p}_4]) and from
+stem:[\mathbf{a}], stem:[\mathbf{b}], stem:[\mathbf{c}] satisfies
+stem:[\lVert\mathbf{u}-\mathbf{a}\rVert^2=\lVert\mathbf{u}\rVert^2], that is
+stem:[2\,\mathbf{u}\cdot\mathbf{a}=\lVert\mathbf{a}\rVert^2], and the same for stem:[\mathbf{b}] and stem:[\mathbf{c}].
+Using stem:[\mathbf{a}\cdot(\mathbf{c}\times\mathbf{a})=\mathbf{a}\cdot(\mathbf{a}\times\mathbf{b})=0], the formula
+above fulfils the three equations. Both classes compute these closed forms directly (private `circumradius` methods; the
+2D one uses `Point2D.distanceTo` and `Triangle2D.signedArea`). Checked with the library: for the triangle
+stem:[(0,0),(2,0),(0,2)] stem:[R=\sqrt2\approx1.41421], and `AlphaShapeTriangulator2D` rejects it with alpha 1.414 and
+keeps it with alpha 1.4143; for the corner tetrahedron stem:[(0,0,0),(1,0,0),(0,1,0),(0,0,1)]
+stem:[R=\sqrt3/2\approx0.86603], rejected by `AlphaShapeTriangulator3D` with alpha 0.866 and kept with 0.8661. The
+comparison is stem:[R\le\alpha], so a simplex with exactly that radius is kept (a rounding error in the computed
+stem:[R] can nevertheless decide the equality case).
+
+[#regularised]
+*Regularised variant.* The full alpha shape also contains lower-dimensional pieces: isolated points, dangling edges and
+triangles that bound no kept tetrahedron. The library implements the *regularised* shape, which keeps only the solid
+part: the kept triangles in 2D, and in 3D the faces of exactly one kept tetrahedron (faces on the convex hull or whose
+neighbour is not kept; `ConvexHullTriangulator3D.boundaryFaces`). Points that belong to no kept simplex are absent from
+the result, as are the flat parts of the unregularised shape. In 3D the result is the *boundary surface*, so points
+inside the solid are not a vertex of any returned triangle either; in 2D the result is the set of kept triangles and
+interior points do appear. 3D triangles are counter-clockwise when seen from outside (outward normals), 2D triangles
+are counter-clockwise, and both reuse the original point instances. Because 3D faces are only matched across shared
+faces, two kept tetrahedra that touch along an edge or at a vertex give a boundary that is not a manifold there (a
+consequence of the code, not checked by a test).
+
+image::alpha-shape-2d.svg["The same cloud of 110 points filtered with alpha 0.12, 0.25 and infinity: the small alpha leaves fragments, the intermediate alpha follows the C shape, and infinity fills the whole convex hull"]
+
+image::alpha-shape-circumradius.svg["Left: a C shaped cloud of 48 points with its 82 Delaunay triangles; the 67 triangles whose circumradius is not larger than alpha are shaded green and the 15 others red, with the circumcircle of one kept and one discarded triangle compared with a dashed circle of radius alpha. Right: bar chart of the 82 sorted circumradii against the horizontal line alpha"]
+
+The figure above was computed with the library: 48 points of a jittered grid on a C shape, alpha set explicitly to
+3 times the mean nearest-neighbour distance (0.438, computed by brute force, the value the automatic alpha would use),
+the circumradii of the Delaunay triangles from `Triangle2D.getCircumscribedCircle()` and the kept
+triangles from `AlphaShapeTriangulator2D` (67 of 82, the same count as the circumradius test).
+
+=== Algorithm as implemented
+
+[mermaid]
+....
+flowchart TD
+    A["triangulate(points)"] --> B{"2D or 3D?"}
+    B -->|2D| C["Delaunay triangles: DelaunayTriangulator2D.triangulateForVoronoi"]
+    B -->|3D| D["Delaunay tetrahedra: tetrahedralizeVolume"]
+    C -->|"fewer than 3 points, colinear, non finite"| X["TriangulatorException"]
+    D -->|"fewer than 4 points or coplanar"| E["DelaunayTriangulator3D result, alpha ignored"]
+    C --> F{"alpha set?"}
+    D --> F
+    F -->|yes| G["maxRadius = alpha"]
+    F -->|"no (NaN)"| H["maxRadius = AutomaticAlpha for the points"]
+    H -->|"fewer than 3 distinct points, non finite"| X
+    G --> I["keep simplices with R not larger than maxRadius"]
+    H --> I
+    I --> J{"anything kept?"}
+    J -->|no| X
+    J -->|"yes, 2D"| K["kept triangles"]
+    J -->|"yes, 3D"| L["boundary faces of the kept tetrahedra"]
+....
+
+. Compute the Delaunay triangulation (2D, `DelaunayTriangulator2D.triangulateForVoronoi`: exact duplicates are merged,
+  degenerate triangles are discarded) or the Delaunay tetrahedralization (3D, `DelaunayTetrahedralizer3D`, through
+  `ConvexHullTriangulator3D.tetrahedralizeVolume`).
+. Take stem:[\alpha] from `setAlpha`, or compute the automatic value of the points when none was set
+  (<<automatic-alpha>>). In 2D the triangulation is computed before alpha, so colinear or too few points fail first.
+. Compute the circumradius of each simplex and keep it when stem:[R\le\alpha].
+. If none is kept, throw `TriangulatorException` (message "no triangle/tetrahedron has a circumradius not larger than
+  alpha" followed by the alpha used). Otherwise return the kept triangles (2D, with their indices when requested) or the
+  boundary faces of the kept tetrahedra (3D, outward oriented).
+
+[#choosing-alpha]
+=== Choosing alpha
+
+*Choosing alpha.* Alpha is a length: points closer than roughly stem:[\alpha] are connected, and gaps wider than
+about stem:[2\alpha] open holes (alpha is compared with a radius). A value much smaller than the point spacing keeps
+nothing; the triangulator then throws a
+`TriangulatorException` whose message names the alpha used ("no triangle/tetrahedron has a circumradius not larger
+than alpha"). A value larger than every circumradius reproduces the convex hull (2D: the Delaunay triangulation).
+`setAlpha(Double.POSITIVE_INFINITY)` is accepted for that purpose; alpha must otherwise be strictly positive (zero,
+negative and `NaN` throw `IllegalArgumentException`), and `setAutomaticAlpha()` selects the automatic value again
+(`getAlpha()` then returns `NaN` and `isAutomaticAlpha()` returns `true`, which is the initial state).
+
+A useful rule of thumb follows from the criterion: a triangle is removed only when the empty disc through its three
+vertices has radius larger than stem:[\alpha]. For points on a regular grid of step stem:[h] the Delaunay cells have
+circumradius stem:[h/\sqrt2\approx0.71h] in 2D and stem:[h\sqrt3/2\approx0.87h] in 3D (checked with a 3 x 3 x 3 unit
+grid: alpha 0.87 returns the 48 triangles of its convex hull and 0.86 throws `TriangulatorException`), so stem:[\alpha]
+between about stem:[h] and the radius of the smallest hole or gap that must be preserved keeps the sample and opens the
+gaps. A concavity is recovered only if it admits an empty disc (ball) of radius larger than stem:[\alpha].
+
+[#automatic-alpha]
+=== Automatic alpha
+
+*Automatic alpha.* `AutomaticAlpha` (package-private, so it cannot be called from user code) computes, from the points
+to triangulate on each call,
+
+[stem]
+++++
+\alpha=3\cdot\frac1N\sum_{i=1}^{N}\min_{j\ne i}\lVert\mathbf{p}_i-\mathbf{p}_j\rVert
+++++
+
+that is, `FACTOR = 3` times the mean nearest-neighbour distance of the distinct points, found with `KDTree2D`/`KDTree3D`
+(xref:boxes-kdtrees.adoc[]; `nNearest(i, nn, dn, 1)` excludes the point itself). The factor is a heuristic: it is large
+enough not to discard the circumradius of simplices of regularly sampled surfaces and volumes, and small enough to
+remove the long simplices spanning concavities and gaps. For strongly non-uniform samples choose alpha explicitly. The
+result only depends on the geometry of the points, hence it is deterministic.
+
+Details read in the source:
+
+* Points are compared by their exact inhomogeneous coordinates (`-0.0` and `0.0` are the same) and only the first of
+  several equal points is kept, so exact duplicates do not change alpha: stem:[N] in the equation is the number of
+  distinct points. Points that are merely very close are distinct.
+* At least `KDTree.MIN_PTS = 3` distinct points are needed, and every coordinate must be finite; otherwise
+  `TriangulatorException` ("at least 3 distinct points are required", "points must have finite coordinates"). A `null`
+  list is rejected too. If stem:[\alpha] came out non finite or not positive the same exception is thrown ("unable to
+  compute a valid alpha from the points"); this is a safeguard that no test exercises.
+* `AutomaticAlpha` scales with the cloud: multiplying all coordinates by stem:[s] multiplies alpha by stem:[s]. For a
+  regular grid of step stem:[h] it returns stem:[3h] (`AutomaticAlphaTest`). Since every circumradius of such a grid is
+  below stem:[h] the automatic value keeps everything there and only filters irregular clouds.
+
+[#automatic-alpha-limits]
+==== Limits with non-uniform samples
+
+The mean nearest-neighbour distance is a single global number, so the automatic alpha is right only when the sampling
+density is roughly the same everywhere and the gaps to preserve are wider than about stem:[6] sample spacings
+(an empty disc of radius alpha, 3 spacings, must fit in them).
+
+* *Different densities.* Where the sample is sparser than average, the circumradius of the triangles can exceed alpha,
+  so the sparse region is dropped even though it is real. The example below has a dense 10 x 10 grid (step 0.1) and a
+  sparse 4 x 4 grid (step 1.5): alpha is 0.879 (mostly the dense step), the sparse cells have circumradius
+  stem:[1.5/\sqrt2\approx1.06], so all 16 sparse points disappear.
+* *Anisotropic sampling.* If the points lie on scan lines that are dense along the line and far apart across lines, the
+  nearest neighbour is always on the same line. Checked in the library: 8 lines 1.0 apart with a point every 0.05
+  along each line give alpha 0.15 and a `TriangulatorException`, because no triangle spanning two lines has a small
+  circumradius. An explicit alpha of 1.0 returns 1386 triangles.
+* *Near duplicates.* Only exact duplicates are merged. A 10 x 10 grid in which every point has a copy 1e-6 away has
+  alpha about 3e-6 and no triangle is kept (`TriangulatorException`), whereas the grid without copies is kept entirely
+  (162 triangles). Remove near duplicates before triangulating, or set alpha.
+* *Gaps narrower than about 6 spacings (2 alpha).* Two grids of step 1 separated by a gap of 5.5 are joined with the
+  automatic alpha, and they stay apart from a gap of 6. A notch whose empty discs have a radius smaller than alpha is
+  partly filled instead
+  of carved (see the 3D example: 186 boundary triangles with the automatic alpha against 204 with an explicit alpha of
+  1.0).
+
+In all these cases estimate the scale from the data you know (the spacing of the dense part, the resolution of the
+scanner) and call `setAlpha`.
+
+=== Degenerate inputs and validity range
+
+[cols="2,3",options="header"]
+|===
+|Input |Behaviour
+
+|2D: fewer than 3 points, colinear or coincident points, non finite coordinates
+|`TriangulatorException` from the Delaunay triangulation (messages "colinear or coincident points" or "point at
+infinity"; a list with fewer than 3 points raises it too, with no message)
+
+|3D: fewer than 4 points, or all points coplanar (including 3 points)
+|No volume: the result of `DelaunayTriangulator3D` is returned and alpha is ignored (checked: 5 coplanar points with
+alpha 0.001 return 4 triangles). Fewer than 3 points raise `TriangulatorException`
+
+|alpha not strictly positive or `NaN`
+|`IllegalArgumentException` from `setAlpha` (the previous value is kept)
+
+|alpha smaller than the smallest circumradius
+|`TriangulatorException`, message with the alpha used
+
+|alpha infinite
+|2D: the whole Delaunay triangulation; 3D: the convex hull surface (tests `triangulate_whenAlphaIsInfinity_...`)
+
+|`triangulate(Polygon2D)` / `triangulate(Polygon3D)`
+|Delegated to `ConstrainedDelaunayTriangulator2D`/`3D`: an ordered boundary has no alpha, see
+xref:triangulation-constrained-delaunay.adoc[]
+|===
+
+=== Numerical considerations and complexity
+
+* The circumradius uses plain floating point formulas without tolerance. The 3D formula divides by
+  stem:[2\,\mathbf{a}\cdot(\mathbf{b}\times\mathbf{c})], so nearly flat tetrahedra get very large radii and are removed
+  (the library returns `Double.POSITIVE_INFINITY` only for an exactly zero denominator, and the 2D one for zero area).
+  The Delaunay stages discard exactly degenerate simplices before they reach the filter.
+* Rounding can decide a simplex whose radius equals alpha to within the floating point precision. Do not rely on `==`.
+* Cost: the Delaunay stage dominates. For the plane Numerical Recipes states stem:[O(N\log N)] (see
+  xref:voronoi-diagrams.adoc#complexity[the complexity section]; the bound is not proved for the repair pass of this
+  library). The filter is one pass over stem:[T=2N-n-2] triangles in 2D (stem:[n] points on the hull) or over the
+  tetrahedra in 3D, and the automatic alpha adds a k-d tree built over the points and stem:[N] nearest-neighbour
+  queries of stem:[O(\log N)] on average (xref:boxes-kdtrees.adoc[]).
+* The size of a 3D Delaunay tetrahedralization can be quadratic in the worst case and close to linear for typical clouds
+  (general background, as stated in xref:voronoi-diagrams.adoc#complexity[the complexity section]).
+
+=== Where it lives in code
+
+`AlphaShapeTriangulator2D`, `AlphaShapeTriangulator3D` (`setAlpha`, `getAlpha`, `setAutomaticAlpha`,
+`isAutomaticAlpha`, `triangulate(points)`, `triangulate(points, indices)`), `AutomaticAlpha` (package-private),
+`DelaunayTriangulator2D.triangulateForVoronoi`, `DelaunayTetrahedralizer3D` and `ConvexHullTriangulator3D`
+(`tetrahedralizeVolume`, `boundaryFaces`, `buildTriangles`). Instances are not thread-safe. `Triangulator2D.create` and
+`Triangulator3D.create` with `TriangulatorMethod.ALPHA_SHAPE_TRIANGULATOR` return them with the automatic alpha (the
+factories are described in xref:triangulation.adoc#pipeline[the pipeline]).
+
+=== Examples
+
+[#alpha-shapes-example]
+*Six points.* A small point set whose Delaunay triangulation has 6 triangles:
+
+[source,java]
+----
+final var points = new ArrayList<Point2D>(List.of(
+        new InhomogeneousPoint2D(0.0, 0.0), new InhomogeneousPoint2D(5.0, 0.5),
+        new InhomogeneousPoint2D(4.0, 4.0), new InhomogeneousPoint2D(1.0, 3.5),
+        new InhomogeneousPoint2D(2.0, 1.5), new InhomogeneousPoint2D(3.0, 2.5)));
+
+// 2D alpha shape of the 6-point set
+final var alphaTriangulator = new AlphaShapeTriangulator2D();
+alphaTriangulator.setAlpha(2.0);
+// the 6 Delaunay triangles have circumradii 1.18, 1.53, 1.58, 1.85, 1.86 and 3.06: 5 are kept
+final var five = alphaTriangulator.triangulate(points);
+alphaTriangulator.setAlpha(Double.POSITIVE_INFINITY);
+final var six = alphaTriangulator.triangulate(points); // the whole Delaunay triangulation
+
+// automatic alpha (3 x mean nearest-neighbour distance) when not configured
+final var automatic = Triangulator2D.create(TriangulatorMethod.ALPHA_SHAPE_TRIANGULATOR).triangulate(points);
+----
+
+Compiled and run: `five.size()` is 5, `six.size()` is 6, and `automatic.size()` is 6 (the automatic alpha of these
+points is 6.098, larger than every circumradius, so a set this small is not filtered). `setAlpha(0.5)` makes
+`triangulate` throw `TriangulatorException` ("no triangle has a circumradius not larger than alpha 0.5") and
+`setAlpha(0.0)` throws `IllegalArgumentException` ("alpha must be strictly positive").
+
+*Effect of alpha and of the automatic alpha in 2D, and a non-uniform sample.* The first cloud is a C shape (a jittered
+grid, ring of radii 0.8 to 1.4, open towards the positive x axis). `automaticAlpha` below reproduces by brute force the
+value that `AutomaticAlpha` computes (the class itself is package-private). The three static helper methods go in the
+class whose `main` method holds the rest of the code.
+
+[source,java]
+----
+import com.irurueta.geometry.*;
+import java.util.*;
+
+/** 3 x the mean nearest-neighbour distance, the value AutomaticAlpha computes (brute force here). */
+static <P extends Point<P>> double automaticAlpha(final List<P> points) {
+    var sum = 0.0;
+    for (final var p : points) {
+        var nearest = Double.POSITIVE_INFINITY;
+        for (final var q : points) {
+            if (p != q) {
+                nearest = Math.min(nearest, p.distanceTo(q));
+            }
+        }
+        sum += nearest;
+    }
+    return 3.0 * sum / points.size();
+}
+
+static double area(final List<Triangle2D> triangles) {
+    var sum = 0.0;
+    for (final var triangle : triangles) {
+        sum += triangle.getArea();
+    }
+    return sum;
+}
+
+static int usedVertices(final List<int[]> indices) {
+    final var used = new HashSet<Integer>();
+    for (final var triangle : indices) {
+        for (final var index : triangle) {
+            used.add(index);
+        }
+    }
+    return used.size();
+}
+
+// C shaped cloud: jittered grid of step 0.1, ring with radii 0.8 to 1.4, open towards +x
+final var random = new Random(1);
+final var cloud = new ArrayList<Point2D>();
+for (var i = 0; i < 30; i++) {
+    for (var j = 0; j < 30; j++) {
+        final var x = -1.5 + 0.1 * i + 0.06 * (random.nextDouble() - 0.5);
+        final var y = -1.5 + 0.1 * j + 0.06 * (random.nextDouble() - 0.5);
+        final var radius = Math.hypot(x, y);
+        if (radius >= 0.8 && radius <= 1.4 && Math.abs(Math.atan2(y, x)) > Math.PI / 4.0) {
+            cloud.add(new InhomogeneousPoint2D(x, y));
+        }
+    }
+}
+System.out.printf("N = %d, automatic alpha = %.3f%n", cloud.size(), automaticAlpha(cloud));
+
+final var triangulator = new AlphaShapeTriangulator2D();
+for (final var alpha : new double[]{0.05, 0.1, 0.5, 1.0, Double.POSITIVE_INFINITY}) {
+    triangulator.setAlpha(alpha);
+    final var triangles = triangulator.triangulate(cloud);
+    System.out.printf("alpha = %s: %d triangles, area %.2f%n", alpha, triangles.size(), area(triangles));
+}
+triangulator.setAutomaticAlpha();
+final var automatic = triangulator.triangulate(cloud);
+System.out.printf("automatic: %d triangles, area %.2f%n", automatic.size(), area(automatic));
+triangulator.setAlpha(0.01);
+try {
+    triangulator.triangulate(cloud);
+} catch (final TriangulatorException e) {
+    System.out.println(e.getMessage());
+}
+
+// non-uniform sample: a dense 10 x 10 grid (step 0.1) and a sparse 4 x 4 grid (step 1.5)
+final var mixed = new ArrayList<Point2D>();
+for (var i = 0; i < 10; i++) {
+    for (var j = 0; j < 10; j++) {
+        mixed.add(new InhomogeneousPoint2D(0.1 * i, 0.1 * j));
+    }
+}
+for (var i = 0; i < 4; i++) {
+    for (var j = 0; j < 4; j++) {
+        mixed.add(new InhomogeneousPoint2D(4.0 + 1.5 * i, 1.5 * j));
+    }
+}
+System.out.printf("mixed: N = %d, automatic alpha = %.3f%n", mixed.size(), automaticAlpha(mixed));
+final var indices = new ArrayList<int[]>();
+final var byDefault = new AlphaShapeTriangulator2D().triangulate(mixed, indices);
+System.out.printf("automatic: %d triangles, %d of %d points used%n", byDefault.size(),
+        usedVertices(indices), mixed.size());
+final var explicit = new AlphaShapeTriangulator2D();
+explicit.setAlpha(1.1);
+final var withSparse = explicit.triangulate(mixed, indices);
+System.out.printf("alpha = 1.1: %d triangles, %d of %d points used%n", withSparse.size(),
+        usedVertices(indices), mixed.size());
+----
+
+Printed (compiled and run against the library; decimals shown with a dot, the JVM default locale may print a comma):
+
+----
+N = 311, automatic alpha = 0.231
+alpha = 0.05: 13 triangles, area 0.03
+alpha = 0.1: 518 triangles, area 2.56
+alpha = 0.5: 563 triangles, area 2.81
+alpha = 1.0: 584 triangles, area 4.84
+alpha = Infinity: 598 triangles, area 5.24
+automatic: 543 triangles, area 2.69
+no triangle has a circumradius not larger than alpha 0.01
+mixed: N = 116, automatic alpha = 0.879
+automatic: 162 triangles, 100 of 116 points used
+alpha = 1.1: 180 triangles, 116 of 116 points used
+----
+
+Reading the results: alpha 0.05 is smaller than almost every circumradius (13 tiny triangles), 0.1 already removes some
+triangles inside the C (area 2.56 against about 2.7), and from about 0.2 the outline of the C is complete and the area
+changes little (2.7 to 2.8); alpha 1.0 starts to bridge the mouth of the C (area 4.84) and infinity gives the convex
+hull (598 triangles, area 5.24). The automatic alpha 0.231 (3 times 0.077, the mean nearest-neighbour distance) lies
+between: it keeps 543 triangles and the concavity is recovered. In the non-uniform cloud the 10 x 10 dense grid alone
+has 2 x 9 x 9 = 162 triangles; the automatic alpha 0.879 keeps exactly those, and the 3 x 3 sparse cells (circumradius
+1.06, 18 triangles) appear only with alpha 1.1. The count 180 = 162 + 18 for alpha 1.1 shows that the sparse cells are
+kept and that no triangle bridging the two grids is (their circumradius is larger than 1.1).
+
+*A volume with a notch (3D).* A slab of 7 x 7 x 3 points (step 1, jitter of at most 0.05) from which the block
+stem:[i\ge3,\ 2\le j\le4] was removed, open towards the positive x axis:
+
+[source,java]
+----
+final var slab = new ArrayList<Point3D>();
+final var random3 = new Random(2);
+for (var i = 0; i < 7; i++) {
+    for (var j = 0; j < 7; j++) {
+        for (var k = 0; k < 3; k++) {
+            if (i >= 3 && j >= 2 && j <= 4) {
+                continue;
+            }
+            slab.add(new InhomogeneousPoint3D(i + 0.1 * (random3.nextDouble() - 0.5),
+                    j + 0.1 * (random3.nextDouble() - 0.5), k + 0.1 * (random3.nextDouble() - 0.5)));
+        }
+    }
+}
+System.out.printf("slab: N = %d, automatic alpha = %.3f%n", slab.size(), automaticAlpha(slab));
+final var triangulator3D = new AlphaShapeTriangulator3D();
+for (final var alpha : new double[]{0.5, 1.0, 2.0, Double.POSITIVE_INFINITY}) {
+    triangulator3D.setAlpha(alpha);
+    try {
+        System.out.printf("alpha = %s: %d boundary triangles%n", alpha, triangulator3D.triangulate(slab).size());
+    } catch (final TriangulatorException e) {
+        System.out.println("alpha = " + alpha + ": " + e.getMessage());
+    }
+}
+triangulator3D.setAutomaticAlpha();
+System.out.printf("automatic: %d boundary triangles%n", triangulator3D.triangulate(slab).size());
+----
+
+Printed (`automaticAlpha` generic over `Point<P>` also accepts the 3D points):
+
+----
+slab: N = 111, automatic alpha = 2.857
+alpha = 0.5: no tetrahedron has a circumradius not larger than alpha 0.5
+alpha = 1.0: 204 boundary triangles
+alpha = 2.0: 196 boundary triangles
+alpha = Infinity: 54 boundary triangles
+automatic: 186 boundary triangles
+----
+
+Alpha 0.5 is below the circumradius of every tetrahedron (the unit cells have about 0.87), alpha 1.0 recovers the notch
+(204 triangles), and the convex hull has 54. The automatic alpha is 2.857, about three times the mean nearest-neighbour
+distance of 0.95, which is larger than the circumradius of some tetrahedra that bridge the notch: they are kept and the
+surface has 186 triangles. This is the limit mentioned in <<automatic-alpha-limits>>: for a narrow notch an explicit
+alpha near the sample spacing gives a better result than the automatic one.
+
+== References
+
+* xref:reference.adoc#bib-edelsbrunner-alpha-2d[Edelsbrunner, Kirkpatrick and Seidel (1983)] and
+  xref:reference.adoc#bib-edelsbrunner-alpha-3d[Edelsbrunner and Mücke (1994)]: the definition of alpha shapes. Only
+  cited, not consulted: the bibliographic details were verified against Crossref and the criterion above is taken from
+  the library source and its Javadoc.
+* xref:reference.adoc#bib-de-berg[de Berg et al., _Computational Geometry_, 3rd ed.] and
+  xref:reference.adoc#bib-numerical-recipes[Numerical Recipes, 3rd ed.] (section 21.6): the Delaunay triangulation and
+  its cost, see xref:triangulation-delaunay.adoc[]. Not consulted for alpha shapes.
+* The 2D and 3D circumradius formulas are derived above from the law of sines and from the equidistance conditions; no
+  source was needed.
+
+== Key classes
+
+* `AlphaShapeTriangulator2D`, `AlphaShapeTriangulator3D`
+* `AutomaticAlpha` (package-private)
+* `Triangulator2D`, `Triangulator3D`, `TriangulatorMethod`, `TriangulatorException`
+* `DelaunayTriangulator2D`, `DelaunayTetrahedralizer3D`, `ConvexHullTriangulator3D`, `KDTree2D`, `KDTree3D`
+
+== Related pages
+
+* xref:triangulation.adoc[] -- overview and choice of triangulator.
+* xref:triangulation-delaunay.adoc[] -- the Delaunay triangulation that is filtered.
+* xref:triangulation-convex-hull.adoc[] -- the result for an infinite alpha.
+* xref:triangulation-cocone.adoc[] -- surface reconstruction that needs no length scale.
+* xref:voronoi-diagrams.adoc[] -- the 3D Delaunay tetrahedralization and its complexity.
+* xref:boxes-kdtrees.adoc[] -- the k-d trees used by the automatic alpha.
+* xref:triangles-polygons.adoc#alpha-shapes[] -- the entry of the old page, kept for existing links.

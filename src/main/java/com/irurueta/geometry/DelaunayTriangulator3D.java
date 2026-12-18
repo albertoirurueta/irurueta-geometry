@@ -36,8 +36,7 @@ import java.util.List;
  * The 2D triangulation is the incremental Delaunay algorithm of Press et al., Numerical Recipes, 3rd ed.,
  * Cambridge University Press, 2007 (see DelaunayTriangulator2D). The mathematical details are explained in
  * the documentation page
- * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/triangles-polygons.html">Triangles
- * and Polygons</a> (see also the bibliography entry
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/triangulation-delaunay.html">Triangulation: Delaunay</a> (see also the bibliography entry
  * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-nr-delaunay">bib-nr-delaunay</a>).
  */
 public class DelaunayTriangulator3D extends Triangulator3D {

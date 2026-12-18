@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 490" font-family="'Segoe UI', Helvetica, Arial, sans-serif">
+  <rect x="0" y="0" width="900" height="490" fill="#ffffff"/>
+  <text x="450" y="26" text-anchor="middle" font-size="17" fill="#111827" font-weight="600">Empty circumcircles of a Delaunay triangulation, and what a single edge flip breaks</text>
+  <rect x="20" y="50" width="420" height="400" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+  <rect x="460" y="50" width="420" height="400" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+  <clipPath id="clipL"><rect x="21" y="51" width="418" height="398"/></clipPath>
+  <g clip-path="url(#clipL)">
+  <circle cx="171" cy="169" r="87.9" fill="none" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="4 3"/>
+  <circle cx="331.1" cy="179.9" r="72.6" fill="none" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="4 3"/>
+  <circle cx="320.7" cy="284.2" r="72" fill="none" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="4 3"/>
+  <circle cx="243.4" cy="267" r="51.4" fill="none" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="4 3"/>
+  <circle cx="211.3" cy="166.7" r="89" fill="none" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="4 3"/>
+  <circle cx="231" cy="154.2" r="86.2" fill="none" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="4 3"/>
+  <circle cx="323.4" cy="288.3" r="72.8" fill="none" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="4 3"/>
+  <circle cx="57.9" cy="269.8" r="89.4" fill="none" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="4 3"/>
+  <circle cx="132.9" cy="228.9" r="65.7" fill="none" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="4 3"/>
+  <circle cx="199" cy="311.4" r="57.7" fill="none" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="4 3"/>
+  <circle cx="279.6" cy="390.6" r="77.4" fill="none" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="4 3"/>
+  <circle cx="154.1" cy="349.1" r="56.4" fill="none" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="4 3"/>
+  <circle cx="197.7" cy="317.8" r="58.8" fill="none" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="4 3"/>
+  <circle cx="331.1" cy="179.9" r="72.6" fill="#e0f2fe" fill-opacity="0.35" stroke="#2563eb" stroke-width="2"/>
+  </g>
+  <polygon points="84.5,184.5 193.6,254 183.7,82" fill="none" stroke="#334155" stroke-width="1.5" stroke-linejoin="round"/>
+  <polygon points="276.3,227.5 375.5,237.4 306,111.8" fill="none" stroke="#334155" stroke-width="1.5" stroke-linejoin="round"/>
+  <polygon points="276.3,227.5 256.5,316.8 375.5,237.4" fill="none" stroke="#334155" stroke-width="1.5" stroke-linejoin="round"/>
+  <polygon points="276.3,227.5 193.6,254 256.5,316.8" fill="none" stroke="#334155" stroke-width="1.5" stroke-linejoin="round"/>
+  <polygon points="276.3,227.5 183.7,82 193.6,254" fill="none" stroke="#334155" stroke-width="1.5" stroke-linejoin="round"/>
+  <polygon points="276.3,227.5 306,111.8 183.7,82" fill="none" stroke="#334155" stroke-width="1.5" stroke-linejoin="round"/>
+  <polygon points="349,356.5 375.5,237.4 256.5,316.8" fill="none" stroke="#334155" stroke-width="1.5" stroke-linejoin="round"/>
+  <polygon points="144,293.6 84.5,184.5 97.7,349.8" fill="none" stroke="#334155" stroke-width="1.5" stroke-linejoin="round"/>
+  <polygon points="144,293.6 193.6,254 84.5,184.5" fill="none" stroke="#334155" stroke-width="1.5" stroke-linejoin="round"/>
+  <polygon points="144,293.6 256.5,316.8 193.6,254" fill="none" stroke="#334155" stroke-width="1.5" stroke-linejoin="round"/>
+  <polygon points="203.5,376.3 349,356.5 256.5,316.8" fill="none" stroke="#334155" stroke-width="1.5" stroke-linejoin="round"/>
+  <polygon points="203.5,376.3 144,293.6 97.7,349.8" fill="none" stroke="#334155" stroke-width="1.5" stroke-linejoin="round"/>
+  <polygon points="203.5,376.3 256.5,316.8 144,293.6" fill="none" stroke="#334155" stroke-width="1.5" stroke-linejoin="round"/>
+  <polygon points="276.3,227.5 375.5,237.4 306,111.8" fill="#2563eb" fill-opacity="0.2" stroke="#2563eb" stroke-width="2.5" stroke-linejoin="round"/>
+  <circle cx="331.1" cy="179.9" r="3.5" fill="#2563eb"/>
+  <circle cx="97.7" cy="349.8" r="4" fill="#111827"/>
+  <text x="104.7" y="343.8" font-size="12.5" fill="#111827">p0</text>
+  <circle cx="203.5" cy="376.3" r="4" fill="#111827"/>
+  <text x="210.5" y="370.3" font-size="12.5" fill="#111827">p1</text>
+  <circle cx="349" cy="356.5" r="4" fill="#111827"/>
+  <text x="356" y="350.5" font-size="12.5" fill="#111827">p2</text>
+  <circle cx="375.5" cy="237.4" r="4" fill="#111827"/>
+  <text x="382.5" y="231.4" font-size="12.5" fill="#111827">p3</text>
+  <circle cx="306" cy="111.8" r="4" fill="#111827"/>
+  <text x="313" y="105.8" font-size="12.5" fill="#111827">p4</text>
+  <circle cx="183.7" cy="82" r="4" fill="#111827"/>
+  <text x="190.7" y="76" font-size="12.5" fill="#111827">p5</text>
+  <circle cx="84.5" cy="184.5" r="4" fill="#111827"/>
+  <text x="91.5" y="178.5" font-size="12.5" fill="#111827">p6</text>
+  <circle cx="193.6" cy="254" r="4" fill="#111827"/>
+  <text x="200.6" y="248" font-size="12.5" fill="#111827">p7</text>
+  <circle cx="276.3" cy="227.5" r="4" fill="#111827"/>
+  <text x="283.3" y="221.5" font-size="12.5" fill="#111827">p8</text>
+  <circle cx="144" cy="293.6" r="4" fill="#111827"/>
+  <text x="151" y="287.6" font-size="12.5" fill="#111827">p9</text>
+  <circle cx="256.5" cy="316.8" r="4" fill="#111827"/>
+  <text x="263.5" y="310.8" font-size="12.5" fill="#111827">p10</text>
+  <text x="230" y="402" text-anchor="middle" font-size="14" fill="#111827" font-weight="600">Delaunay: every circle is empty</text>
+  <text x="230" y="428" text-anchor="middle" font-size="13" fill="#111827">smallest angle of any triangle: 24.0°</text>
+  <text x="230" y="446" text-anchor="middle" font-size="12.5" fill="#2563eb">shaded circle: circumcircle of one triangle, centre marked</text>
+  <clipPath id="clipR"><rect x="461" y="51" width="418" height="398"/></clipPath>
+  <g clip-path="url(#clipR)">
+  <circle cx="625.6" cy="183" r="101" fill="#fecaca" fill-opacity="0.12" stroke="#dc2626" stroke-width="2"/>
+  <circle cx="638.3" cy="126.2" r="127.9" fill="#fecaca" fill-opacity="0.12" stroke="#dc2626" stroke-width="2"/>
+  </g>
+  <polygon points="716.3,227.5 815.5,237.4 746,111.8" fill="none" stroke="#334155" stroke-width="1.5" stroke-linejoin="round"/>
+  <polygon points="716.3,227.5 696.5,316.8 815.5,237.4" fill="none" stroke="#334155" stroke-width="1.5" stroke-linejoin="round"/>
+  <polygon points="716.3,227.5 633.6,254 696.5,316.8" fill="none" stroke="#334155" stroke-width="1.5" stroke-linejoin="round"/>
+  <polygon points="716.3,227.5 746,111.8 623.7,82" fill="none" stroke="#334155" stroke-width="1.5" stroke-linejoin="round"/>
+  <polygon points="789,356.5 815.5,237.4 696.5,316.8" fill="none" stroke="#334155" stroke-width="1.5" stroke-linejoin="round"/>
+  <polygon points="584,293.6 524.5,184.5 537.7,349.8" fill="none" stroke="#334155" stroke-width="1.5" stroke-linejoin="round"/>
+  <polygon points="584,293.6 633.6,254 524.5,184.5" fill="none" stroke="#334155" stroke-width="1.5" stroke-linejoin="round"/>
+  <polygon points="584,293.6 696.5,316.8 633.6,254" fill="none" stroke="#334155" stroke-width="1.5" stroke-linejoin="round"/>
+  <polygon points="643.5,376.3 789,356.5 696.5,316.8" fill="none" stroke="#334155" stroke-width="1.5" stroke-linejoin="round"/>
+  <polygon points="643.5,376.3 584,293.6 537.7,349.8" fill="none" stroke="#334155" stroke-width="1.5" stroke-linejoin="round"/>
+  <polygon points="643.5,376.3 696.5,316.8 584,293.6" fill="none" stroke="#334155" stroke-width="1.5" stroke-linejoin="round"/>
+  <polygon points="524.5,184.5 716.3,227.5 623.7,82" fill="none" stroke="#334155" stroke-width="1.5" stroke-linejoin="round"/>
+  <polygon points="524.5,184.5 716.3,227.5 633.6,254" fill="none" stroke="#334155" stroke-width="1.5" stroke-linejoin="round"/>
+  <polygon points="524.5,184.5 716.3,227.5 623.7,82" fill="#dc2626" fill-opacity="0.1" stroke="#dc2626" stroke-width="2.5" stroke-linejoin="round"/>
+  <polygon points="524.5,184.5 716.3,227.5 633.6,254" fill="#dc2626" fill-opacity="0.1" stroke="#dc2626" stroke-width="2.5" stroke-linejoin="round"/>
+  <circle cx="537.7" cy="349.8" r="4" fill="#111827"/>
+  <text x="544.7" y="343.8" font-size="12.5" fill="#111827">p0</text>
+  <circle cx="643.5" cy="376.3" r="4" fill="#111827"/>
+  <text x="650.5" y="370.3" font-size="12.5" fill="#111827">p1</text>
+  <circle cx="789" cy="356.5" r="4" fill="#111827"/>
+  <text x="796" y="350.5" font-size="12.5" fill="#111827">p2</text>
+  <circle cx="815.5" cy="237.4" r="4" fill="#111827"/>
+  <text x="822.5" y="231.4" font-size="12.5" fill="#111827">p3</text>
+  <circle cx="746" cy="111.8" r="4" fill="#111827"/>
+  <text x="753" y="105.8" font-size="12.5" fill="#111827">p4</text>
+  <circle cx="623.7" cy="82" r="4" fill="#111827"/>
+  <text x="630.7" y="76" font-size="12.5" fill="#111827">p5</text>
+  <circle cx="524.5" cy="184.5" r="4" fill="#111827"/>
+  <text x="531.5" y="178.5" font-size="12.5" fill="#111827">p6</text>
+  <circle cx="633.6" cy="254" r="4" fill="#111827"/>
+  <text x="640.6" y="248" font-size="12.5" fill="#111827">p7</text>
+  <circle cx="716.3" cy="227.5" r="4" fill="#111827"/>
+  <text x="723.3" y="221.5" font-size="12.5" fill="#111827">p8</text>
+  <circle cx="584" cy="293.6" r="4" fill="#111827"/>
+  <text x="591" y="287.6" font-size="12.5" fill="#111827">p9</text>
+  <circle cx="696.5" cy="316.8" r="4" fill="#111827"/>
+  <text x="703.5" y="310.8" font-size="12.5" fill="#111827">p10</text>
+  <text x="670" y="422" text-anchor="middle" font-size="14" fill="#111827" font-weight="600">After flipping one edge: circles are not empty</text>
+  <text x="670" y="428" text-anchor="middle" font-size="1" fill="#111827"></text>
+  <text x="670" y="442" text-anchor="middle" font-size="13" fill="#111827">smallest angle of the two triangles: 29.2° to 19.8°</text>
+  <text x="670" y="460" text-anchor="middle" font-size="12.5" fill="#dc2626">each red circle contains another point: edge p6-p8 is illegal</text>
+</svg>

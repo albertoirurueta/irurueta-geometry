@@ -1,0 +1,322 @@
+= Lens distortion: division model
+:description: Division lens distortion (DivisionDistortion): derivation of distort from the quadratic equation, choice of the root and limits for both signs of lambda.
+:keywords: DivisionDistortion, division model, Fitzgibbon, lambda, barrel, pincushion
+:stem: latexmath
+
+NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
+
+`DivisionDistortion` is the one parameter model of Fitzgibbon, defined by its inverse: the *undistorted* point is the
+distorted one divided by a polynomial of its radius. Both directions have a closed form, so no iteration, tolerance or
+iteration limit is involved. It works in normalised image coordinates (see
+xref:lens-distortion.adoc#conventions[Conventions]). Instances are not thread-safe: configure and use each one from a
+single thread.
+
+In this page stem:[r_u = \sqrt{x_u^2 + y_u^2}] is the radius of an undistorted point and stem:[r_d] the radius of the
+distorted one, as in xref:notation.adoc[]; stem:[\lambda] is the only parameter.
+
+[#intuition]
+== Problem statement and intuition
+
+Fitzgibbon (xref:reference.adoc#bib-fitzgibbon-division[Fitzgibbon, 2001]; cited, not consulted: the formulas of this
+page were derived below and checked against the Javadoc, source and tests of the class) proposed to model the
+distortion in the direction that is convenient for estimation. Lifting the distorted point
+stem:[(x_d, y_d)] to the homogeneous vector stem:[(x_d,\ y_d,\ 1 + \lambda r_d^2)^{\mathsf T}] gives the ideal point,
+which
+is linear in stem:[\lambda], so that the distortion can be estimated together with a multi view relation without
+an iterative search. The same division also gives a one coefficient approximation of the radial polynomial of Brown
+(see <<brown,below>>).
+
+Use it as a cheap one parameter model for moderate distortion, in particular when the un-distortion is what the
+application needs (it is a division). With negative stem:[\lambda] it covers every angle below 90
+degrees (stem:[\lambda = -1/4] is the stereographic projection stem:[r_d = 2\tan(\theta/2)]), but one parameter may not
+fit
+a given wide angle lens. With positive stem:[\lambda] its range is limited (see <<limits,Limits>>). Do not use it when
+tangential terms matter.
+
+[#formula]
+== Formula
+
+The model is defined by the un-distortion:
+
+[stem]
+++++
+x_u = \frac{x_d}{1 + \lambda r_d^2}, \qquad y_u = \frac{y_d}{1 + \lambda r_d^2}
+++++
+
+and `undistort` evaluates exactly this: the denominator is computed once and every coordinate is divided by it. It
+needs the denominator to be positive; otherwise it throws `DistortionException` (a zero or negative denominator would
+flip the point through the origin or send it to infinity).
+
+The units of stem:[\lambda] are the inverse of a squared length. In normalised coordinates, where a length is the
+pixel distance divided by the focal length stem:[f], a coefficient stem:[\lambda_\text{px}] expressed in pixels
+becomes stem:[\lambda = \lambda_\text{px} f^2], because
+stem:[1 + \lambda_\text{px} r_\text{px}^2 = 1 + \lambda_\text{px} f^2 r^2]. The library only uses normalised
+coordinates, so a coefficient taken from a paper or
+tool that works in pixels must be converted before it is passed.
+
+[#derivation]
+== Derivation of `distort`
+
+Distorting is solving the formula above for the distorted point. Since the denominator is a scalar, stem:[(x_u, y_u)]
+is a positive multiple of stem:[(x_d, y_d)]: both lie on the same ray from the origin, and it is enough to find the
+radius. Taking the norm of the formula gives stem:[r_u = r_d / (1 + \lambda r_d^2)], that is a quadratic equation in
+stem:[r_d]:
+
+[stem]
+++++
+\lambda r_u\, r_d^2 - r_d + r_u = 0
+++++
+
+Its two roots, for stem:[r_u > 0] and stem:[\lambda \ne 0], are
+
+[stem]
+++++
+r_d = \frac{1 \pm \sqrt{1 - 4\lambda r_u^2}}{2\lambda r_u}
+++++
+
+The model has to map the origin to itself and to be continuous there, so the root that tends to zero with stem:[r_u]
+is the one with the minus sign. Multiplying numerator and denominator by the conjugate
+stem:[1 + \sqrt{1 - 4\lambda r_u^2}] removes the division by stem:[\lambda r_u]:
+
+[stem]
+++++
+r_d = \frac{1 - \sqrt{1 - 4\lambda r_u^2}}{2\lambda r_u}
+    = \frac{2 r_u}{1 + \sqrt{1 - 4\lambda r_u^2}}
+++++
+
+and, as the coordinates are scaled by stem:[r_d / r_u],
+
+[stem]
+++++
+x_d = \frac{2 x_u}{1 + \sqrt{1 - 4\lambda r_u^2}}, \qquad y_d = \frac{2 y_u}{1 + \sqrt{1 - 4\lambda r_u^2}}
+++++
+
+This is what `distort` computes. The last form is the one used because it is well defined for stem:[\lambda = 0]
+(where it gives the identity) and for stem:[r_u = 0], and it does not subtract two nearly equal numbers when
+stem:[\lambda r_u^2] is small, which the first form would.
+
+[#root]
+=== Choice of the root
+
+The other root, with the plus sign, is rejected for a reason that depends on the sign of stem:[\lambda]:
+
+* stem:[\lambda < 0]: the numerator is positive and the denominator negative, so that root is negative, a point on the
+  opposite side of the origin.
+* stem:[\lambda > 0]: both roots are positive and their product is stem:[1/\lambda], so one is not above
+  stem:[1/\sqrt\lambda] and the other not below it. The plus root is the larger one: it tends to infinity when
+  stem:[r_u \to 0], which would send points next to the center far away. It belongs to the decreasing branch of the
+  function stem:[r_u(r_d)] (see below), the one that no lens follows.
+
+The chosen root also has the power series
+stem:[2 r_u / (1 + \sqrt{1 - 4 x}) = r_u\,(1 + x + 2x^2 + 5x^3 + 14 x^4 + \cdots)] with stem:[x = \lambda r_u^2] (the
+Catalan numbers), which starts as the identity plus a small correction
+for small radii, as a lens does.
+
+[#limits]
+== Limits and validity range
+
+Write the function that `undistort` evaluates as stem:[r_u(r_d) = r_d / (1 + \lambda r_d^2)], with derivative
+stem:[(1 - \lambda r_d^2)/(1 + \lambda r_d^2)^2]. The domain of both directions depends on the sign of
+stem:[\lambda]:
+
+[cols="1,3,3",options="header"]
+|===
+|
+|stem:[\lambda < 0] (barrel)
+|stem:[\lambda > 0] (pincushion)
+
+|`distort` (needs stem:[1 - 4\lambda r_u^2 \ge 0])
+|always defined: the radicand is at least one. As stem:[r_u \to \infty], stem:[r_d \to 1/\sqrt{-\lambda}] from below.
+|only for stem:[r_u \le 1/(2\sqrt\lambda)]; beyond it the radicand is negative and `distort` throws
+`DistortionException`. At the limit stem:[r_d = 1/\sqrt\lambda]. The radicand exactly zero is accepted.
+
+|`undistort` (needs stem:[1 + \lambda r_d^2 > 0])
+|only for stem:[r_d < 1/\sqrt{-\lambda}]; at that radius the denominator is zero and the point is at infinity.
+Radii at or beyond it throw `DistortionException`.
+|always defined.
+
+|range of the map stem:[r_u(r_d)]
+|increasing, from 0 to infinity on stem:[[0, 1/\sqrt{-\lambda})]: a bijection, the "horizon" of the lens is
+stem:[r_d = 1/\sqrt{-\lambda}].
+|increasing on stem:[[0, 1/\sqrt\lambda\]] up to its maximum stem:[1/(2\sqrt\lambda)] (the fold: the derivative is zero
+there), then decreasing. Only the increasing part is the inverse of `distort`.
+|===
+
+With stem:[\lambda = 0] both directions are the identity. Values computed with `distort` (distorted radius for
+three undistorted radii):
+
+[cols="1,1,1,1",options="header"]
+|===
+|stem:[\lambda]
+|stem:[r_u = 0.2]
+|stem:[r_u = 0.4]
+|stem:[r_u = 0.5]
+
+|-1 |0.1926 |0.3508 |0.4142
+|-0.25 |0.1980 |0.3852 |0.4721
+|0.25 |0.2020 |0.4174 |0.5359
+|1 |0.2087 |0.5000 |1.0000
+|===
+
+The sign of stem:[\lambda] gives the usual names: a negative value shrinks the radius (barrel) and a positive one
+increases it (pincushion).
+
+*A pitfall for stem:[\lambda > 0].* `undistort` does not check that the distorted radius is on the increasing branch:
+for stem:[r_d > 1/\sqrt\lambda] it succeeds and returns a point on the decreasing branch, and `distort` of that point
+returns the other root, not the input. With stem:[\lambda = 1], `undistort` of stem:[(2, 0)] gives stem:[(0.4, 0)] and
+`distort` of stem:[(0.4, 0)] gives stem:[(0.5, 0)], not stem:[(2, 0)]. So the round trip
+stem:[\text{distort}\circ\text{undistort}] only reproduces the point for stem:[r_d \le 1/\sqrt\lambda] (the source
+documents `undistort` as failing only on a non positive denominator). The round trip in the other order,
+stem:[\text{undistort}\circ\text{distort}], is always exact where `distort` is defined.
+
+Flow of `distort`:
+
+[mermaid]
+....
+flowchart TD
+    A[distort x, y] --> B[radicand = 1 - 4 lambda r squared]
+    B --> C{radicand is NaN or negative?}
+    C -- yes --> X[DistortionException]
+    C -- no --> D[scale = 2 over 1 plus square root of radicand]
+    D --> E[xd, yd = scale times x, y]
+....
+
+Flow of `undistort`:
+
+[mermaid]
+....
+flowchart TD
+    F[undistort xd, yd] --> G[denominator = 1 + lambda rd squared]
+    G --> H{denominator is NaN or not positive?}
+    H -- yes --> X[DistortionException]
+    H -- no --> I[x, y = xd, yd over denominator]
+....
+
+[#figures]
+== Figures
+
+.Grid and its image for lambda = -0.5 and lambda = 0.5.
+image::distortion-division.svg["Grey grid and its blue image: barrel for lambda -0.5, cut off for 0.5"]
+
+[#fig-curves]
+.Distorted radius against undistorted radius for four values of lambda.
+image::distortion-division-curves.svg["Distorted against undistorted radius for four lambda, with limits"]
+
+Both figures were computed with the library. The grid has lines every 0.25 for stem:[|x|, |y| \le 1]. In the first
+one, the amber circle for stem:[\lambda = 0.5] is the image
+of the red one, the last undistorted radius that `distort` accepts (the corners of the grid are beyond it, so the
+lines stop there). In the second one the dashed branches are the rejected root; they use the property that `undistort`
+accepts every distorted
+radius: for stem:[r_d > 1/\sqrt\lambda] it traces the decreasing branch, which is exactly the rejected root.
+
+[#brown]
+== Relation with the radial model of Brown
+
+For small radii the series of the chosen root gives
+
+[stem]
+++++
+x_d = x_u\,\big(1 + \lambda r_u^2 + 2\lambda^2 r_u^4 + 5\lambda^3 r_u^6 + \cdots\big),
+++++
+
+that is the form of the xref:distortion-radial.adoc[Brown radial model] with stem:[k_1 \approx \lambda],
+stem:[k_2 \approx 2\lambda^2] and stem:[k_3 \approx 5\lambda^3]. Conversely, to first order the un-distortion is
+stem:[x_u \approx x_d (1 - \lambda r_d^2)]. The agreement is only local. For stem:[\lambda = -0.2] and a point on the x
+axis, `distort` and `BrownConradyDistortion(-0.2, 0.08, 0, 0, -0.04)` (stem:[k_1 = \lambda], stem:[k_2 = 2\lambda^2],
+stem:[k_3 = 5\lambda^3]) give
+
+[cols="1,1,1",options="header"]
+|===
+|stem:[r_u]
+|`DivisionDistortion`
+|Brown-Conrady with the three terms
+
+|0.1 |0.09980080 |0.09980080
+|0.3 |0.29478607 |0.29478565
+|0.5 |0.47722558 |0.47718750
+|===
+
+so the three terms are accurate to within stem:[4 \cdot 10^{-5}] up to stem:[r_u = 0.5] for this coefficient. The
+division
+model reaches its limits (<<limits,above>>) where the polynomial keeps growing.
+
+[#tools]
+== Equivalence with other tools
+
+The model is not available in OpenCV. COLMAP has it since version 4.0.0, as `SIMPLE_DIVISION` (`f, cx, cy, k`) and
+`DIVISION` (`fx, fy, cx, cy, k`): its source uses the same equation, so `k` is stem:[\lambda] (see
+xref:lens-distortion.adoc#tools[Mapping from other tools]; not checked here against its numerical output). To use a
+coefficient from COLMAP, from Fitzgibbon's method, or from any software that estimates a division model, pass it to
+`new DivisionDistortion(lambda)` (or to `Distortion.create` with
+`DistortionKind.DIVISION_DISTORTION` and an array with one element) after converting it to normalised coordinates as
+explained in <<formula,Formula>>. To feed a tool that only knows Brown or OpenCV `distCoeffs`, use the approximate
+correspondence of the previous section, or fit a `BrownConradyDistortion` to points produced with `distort`
+(see xref:distortion-estimators-linear.adoc[]).
+
+[#estimation]
+== Estimation
+
+The coefficient is estimated linearly. From stem:[x_u (1 + \lambda r_d^2) = x_d] each coordinate of a correspondence
+gives the equation stem:[\lambda\,x_u r_d^2 = x_d - x_u], linear in stem:[\lambda]. The fitter of the library minimises
+this algebraic residual (not the distance between distorted points) and needs one point at least, as stated in its
+Javadoc. See xref:distortion-estimators-linear.adoc[].
+
+[#example]
+== Example
+
+[source,java]
+----
+import com.irurueta.geometry.InhomogeneousPoint2D;
+import com.irurueta.geometry.distortion.DistortionException;
+import com.irurueta.geometry.distortion.DivisionDistortion;
+
+// ...inside a method that declares NotSupportedException and DistortionException
+
+// barrel distortion
+final var barrel = new DivisionDistortion(-0.2);
+final var observed = barrel.distort(new InhomogeneousPoint2D(0.1, -0.2));  // (0.09901951, -0.19803903)
+final var recovered = barrel.undistort(observed);                           // (0.1, -0.2)
+
+// pincushion distortion has a limit: 1 / (2 sqrt(lambda)) = 0.5 for lambda = 1
+final var pincushion = new DivisionDistortion(1.0);
+final var edge = pincushion.distort(new InhomogeneousPoint2D(0.5, 0.0));    // (1.0, 0.0)
+try {
+    pincushion.distort(new InhomogeneousPoint2D(0.6, 0.0));
+} catch (final DistortionException e) {
+    // 1 - 4 * 1 * 0.36 is negative
+}
+
+// the pitfall: a distorted radius above 1 / sqrt(lambda) is accepted by undistort
+final var other = pincushion.undistort(new InhomogeneousPoint2D(2.0, 0.0)); // (0.4, 0.0)
+final var again = pincushion.distort(other);                                // (0.5, 0.0), not (2.0, 0.0)
+----
+
+The snippet was compiled and run against the library; it prints `0.09901951359278482, -0.19803902718556965` for
+`observed`, `0.1, -0.2` for `recovered`, `1.0` for the x coordinate of `edge`, `0.4` for `other` and `0.5` for `again`.
+The unit tests check `distort` and `undistort` against values computed with 40 digit arithmetic from the formula, as
+there is no other software to compare with.
+
+== References
+
+* xref:reference.adoc#bib-fitzgibbon-division[Fitzgibbon, 2001]: the division model and its linear estimation. Cited,
+  not consulted.
+* xref:reference.adoc#bib-opencv-calib3d[OpenCV camera calibration documentation] and
+  xref:reference.adoc#bib-colmap-cameras[COLMAP camera models]: OpenCV does not have this model (cited, not
+  consulted); COLMAP has it since 4.0.0 (its source file `sensor/models/division.h` and its changelog were consulted).
+* xref:reference.adoc#bib-wikipedia-distortion[Distortion (optics)]: barrel and pincushion. Cited, not consulted.
+
+== Key classes
+
+* `com.irurueta.geometry.distortion.DivisionDistortion` (`DistortionKind.DIVISION_DISTORTION`): `getLambda`,
+  `setLambda`, `distort`, `undistort`.
+* `com.irurueta.geometry.distortion.NormalizedDistortion` and `Distortion`: the base classes (`create`, point and list
+  overloads).
+* `com.irurueta.geometry.distortion.DistortionException`: raised for points that cannot be mapped.
+
+== Related pages
+
+* xref:lens-distortion.adoc[] -- conventions, the table of models and the mapping from other tools.
+* xref:distortion-radial.adoc[] -- the radial polynomial that this model approximates.
+* xref:distortion-field-of-view.adoc[] -- the other one parameter model, also in closed form.
+* xref:distortion-estimators-linear.adoc[] -- linear estimation of `lambda`.
+* xref:distorted-pinhole-camera.adoc[] -- a pinhole camera followed by a distortion.

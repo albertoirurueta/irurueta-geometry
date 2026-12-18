@@ -29,6 +29,9 @@ package com.irurueta.geometry.distortion;
  * reachable.
  * <p>
  * Instances cannot be created. This class is not thread-safe nor needs to be: it only holds local state.
+ * <p>
+ * See the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/lens-distortion.html">Lens Distortion</a>.
  */
 final class DistortionNewtonSolver {
 

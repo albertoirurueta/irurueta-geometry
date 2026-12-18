@@ -19,6 +19,9 @@ import com.irurueta.geometry.distortion.DistortionKind;
 
 /**
  * Creates the fitter that corresponds to a kind of distortion.
+ * <p>
+ * See the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/distortion-estimators.html">Distortion estimators: overview</a>.
  */
 final class DistortionFitterFactory {
 

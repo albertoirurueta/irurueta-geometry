@@ -1,0 +1,399 @@
+= Lens distortion: Brown-Conrady model
+:description: Brown-Conrady lens distortion (BrownConradyDistortion): radial and tangential terms, lens decentering, Jacobian and damped Newton un-distortion, and its equivalence with OpenCV and COLMAP.
+:keywords: BrownConradyDistortion, tangential distortion, decentering, Brown-Conrady, OpenCV, COLMAP OPENCV, Jacobian, fold
+:stem: latexmath
+
+NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
+
+`BrownConradyDistortion` adds tangential (decentering) terms to the radial model. It is the model of OpenCV
+(`projectPoints`, `undistortPoints` with 4 or 5 coefficients) and of COLMAP `OPENCV`, it has three radial coefficients
+and
+two tangential ones, and it works in normalised image coordinates (principal point at the origin, focal length one), so
+it
+is combined with a pinhole camera by xref:distorted-pinhole-camera.adoc[]. This page derives the formula, explains the
+decentering terms and the Jacobian, and describes the damped Newton method that un-distorts a point and when it fails.
+The overview of all the models is xref:lens-distortion.adoc[].
+
+[#problem]
+== Problem statement and intuition
+
+The radial model of xref:distortion-radial.adoc[] assumes that all the elements of the lens share one optical axis. In a
+real lens the elements are never perfectly aligned: they are tilted or shifted with respect to each other, which is
+called
+*decentering*. Conrady (1919) and Brown (1966) showed that decentering adds a displacement that is not radially
+symmetric.
+The model that combines the radial terms with the decentering ones is called Brown-Conrady (see
+xref:reference.adoc#bib-wikipedia-distortion[Wikipedia, "Distortion (optics)"], consulted, for the formula and the
+history;
+xref:reference.adoc#bib-brown-1971[Brown, 1971] is cited but not consulted).
+
+Use it for the same cases as the radial model when the decentering matters, and in particular whenever the coefficients
+come from OpenCV or COLMAP `OPENCV`. The tangential terms are usually small (stem:[p_1] and stem:[p_2] are of order 1e-3
+in the OpenCV example below). Do not use it for fisheye lenses (see xref:distortion-kannala-brandt.adoc[]) and note that
+xref:distortion-rational.adoc[] contains it as the special case of a denominator equal to one.
+
+[#formula]
+== Formula and where it comes from
+
+With stem:[r^2 = x^2 + y^2] and stem:[f = 1 + k_1 r^2 + k_2 r^4 + k_3 r^6], an undistorted point stem:[(x, y)] in
+normalised
+coordinates is mapped to the distorted point
+
+[stem]
+++++
+\begin{aligned}
+x_d &= x f + 2 p_1 x y + p_2 (r^2 + 2 x^2) \\
+y_d &= y f + p_1 (r^2 + 2 y^2) + 2 p_2 x y
+\end{aligned}
+++++
+
+Parameters are ordered as in OpenCV and COLMAP: stem:[k_1, k_2, p_1, p_2, k_3]
+(`DistortionKind.BROWN_CONRADY_DISTORTION`,
+5 parameters). All zeros means no distortion and the origin always maps to the origin. The distortion is closed form
+(`isDistortClosedForm()` is `true`); un-distortion is iterative (`isUndistortClosedForm()` is `false`).
+
+*The radial part* is stem:[(x f, y f)], the model of xref:distortion-radial.adoc[] with three coefficients.
+
+*The tangential part* is the additive displacement
+stem:[\mathbf{d}_t = (2 p_1 x y + p_2 (r^2 + 2 x^2),\; p_1 (r^2 + 2 y^2) + 2 p_2 x y)]. With the vector
+stem:[\mathbf{q} = (p_2, p_1)] and stem:[\mathbf{x} = (x, y)] it can be written
+
+[stem]
+++++
+\mathbf{d}_t = r^2\,\mathbf{q} + 2\,(\mathbf{q} \cdot \mathbf{x})\,\mathbf{x}
+++++
+
+(expand the right hand side: its first component is stem:[p_2 r^2 + 2 p_2 x^2 + 2 p_1 x y]). This is the displacement
+that a decentering of the lens produces: a constant direction stem:[\mathbf{q}], the axis of decentering, times
+stem:[r^2], plus a term along the point. In polar coordinates, with stem:[\mathbf{x} = r (\cos\varphi, \sin\varphi)] and
+stem:[\mathbf{q} = |\mathbf{q}| (\cos\varphi_0, \sin\varphi_0)], the components of stem:[\mathbf{d}_t] along the radius
+and
+along the direction of increasing angle are
+
+[stem]
+++++
+d_{t,\mathrm{rad}} = 3\,r^2 |\mathbf{q}| \cos(\varphi - \varphi_0), \qquad
+d_{t,\mathrm{tan}} = -\,r^2 |\mathbf{q}| \sin(\varphi - \varphi_0)
+++++
+
+so the "tangential" terms are not purely tangential: they also move points along their radius, with a sign that
+depends on the side of the image (the figure below shows it). Both components grow like stem:[r^2], so they are
+negligible near the center and matter at the border. These two identities were derived by hand and checked numerically
+against
+`distort` (differences below 1e-16 for stem:[p_1 = 0.02], stem:[p_2 = -0.015] at stem:[(0.4, -0.3)]).
+
+*Relation with the literature.* Wikipedia writes the model in the direction from the distorted to the undistorted point,
+with coefficients stem:[K_1, K_2, \dots], stem:[P_1, P_2, \dots], and the tangential displacement multiplied by a factor
+stem:[(1 + P_3 r^2 + P_4 r^4 + \dots)]. The library follows OpenCV instead: the map goes from undistorted to distorted
+(the direction of `distort`), it has no tangential factor, three radial coefficients, and the roles of the two
+tangential
+coefficients are swapped: stem:[P_1] multiplies stem:[r^2 + 2x^2] in the first component of that article, which is
+stem:[p_2] here (so stem:[P_1 \leftrightarrow p_2] and stem:[P_2 \leftrightarrow p_1]). If coefficients come from the
+literature, check the direction and the order.
+
+[#parameters]
+== Meaning and effect of the parameters
+
+[cols="1,4",options="header"]
+|===
+|Parameter
+|Meaning and effect
+
+|stem:[k_1]
+|First radial coefficient, dominant. Negative: barrel, positive: pincushion. Displacement stem:[k_1 r^3] along the
+radius.
+
+|stem:[k_2]
+|Second radial coefficient (stem:[r^5]), corrects the shape near the border. Often of the opposite sign to stem:[k_1].
+
+|stem:[k_3]
+|Third radial coefficient (stem:[r^7]). Only meaningful for wide lenses and calibrations with data near the border; it
+is the last one in the array, after the tangential ones, as in OpenCV.
+
+|stem:[p_1]
+|Tangential coefficient. Along the stem:[x] axis (stem:[y = 0]) it moves points vertically by stem:[p_1 x^2] and
+along the stem:[y] axis (stem:[x = 0]) it changes the radius by stem:[3 p_1 y^2].
+
+|stem:[p_2]
+|Tangential coefficient. Along the stem:[y] axis it moves points horizontally by stem:[p_2 y^2] and along the stem:[x]
+axis it changes the radius by stem:[3 p_2 x^2], with the sign of stem:[x]: the left and right sides of the image
+are displaced differently.
+|===
+
+The statements for the axes follow from the formula by setting stem:[y = 0] (then stem:[x_d = x f + 3 p_2 x^2] and
+stem:[y_d = p_1 x^2]) or stem:[x = 0] (stem:[x_d = p_2 y^2], stem:[y_d = y f + 3 p_1 y^2]).
+
+[#jacobian]
+== Jacobian and validity range
+
+Un-distortion needs the derivative of the map. With
+stem:[g = \mathrm{d} f / \mathrm{d} (r^2) = k_1 + 2 k_2 r^2 + 3 k_3 r^4]
+the Jacobian is
+
+[stem]
+++++
+\mathbf{J} = \begin{pmatrix}
+f + 2 x^2 g + 2 p_1 y + 6 p_2 x & 2 x y g + 2 p_1 x + 2 p_2 y \\
+2 x y g + 2 p_1 x + 2 p_2 y & f + 2 y^2 g + 6 p_1 y + 2 p_2 x
+\end{pmatrix}
+++++
+
+(it is symmetric, and this is what `evaluate` of the class stores as `{dxd/dx, dxd/dy, dyd/dx, dyd/dy}`). Without the
+tangential terms stem:[\det \mathbf{J} = f\,(f + 2 r^2 g) = \dfrac{r_d}{r}\,\dfrac{\mathrm{d} r_d}{\mathrm{d} r}], the
+product of the
+magnification and of the derivative of the radial map.
+
+The map is invertible locally while stem:[\det\mathbf{J} > 0]. Where the determinant reaches zero the map *folds*:
+points
+on both sides of a curve map to the same neighbourhood, so the inverse is not unique beyond it and un-distortion
+normally
+fails with `DistortionException`. Near or beyond the fold it can also reject a valid point or return a wrong one (the
+general discussion is in xref:lens-distortion.adoc#fold[the fold]). The Javadoc says
+that it holds over the usual field of view, "roughly stem:[r \le 1] for moderate coefficients". Some values computed
+with
+the library: for the coefficients stem:[k_1 = -0.2, p_1 = 0.04, p_2 = -0.03] of the figure the first zero of
+stem:[\det\mathbf{J}] on the axes is at stem:[r = 1.142] (stem:[+x]), 1.437 (stem:[-x]), 1.499 (stem:[+y]) and 1.102
+(stem:[-y]), so the tangential terms shift the fold differently in each direction; for the OpenCV coefficients of the
+unit
+tests it is at about stem:[r = 1.86] on the three directions that were scanned; for stem:[k_1 = -0.5] alone it is at
+stem:[r = 0.8165], the same stem:[r_{max}] as the radial model.
+
+[#undistortion]
+== Un-distortion: damped Newton method
+
+For every point `undistort` solves stem:[F(\mathbf{x}) = \mathbf{x}_d] with `DistortionNewtonSolver`, a damped Newton
+method
+written in the library because irurueta-numerical has only single variable root finders (its Javadoc suggests that a
+multidimensional Newton-Raphson root finder belongs there). The algorithm as implemented:
+
+[mermaid]
+....
+flowchart TD
+    A["start at the distorted point, evaluate F and the Jacobian"] --> B{"input finite?"}
+    B -- no --> X["DistortionException"]
+    B -- yes --> C{"residual at most tolerance?"}
+    C -- yes --> R["return the point"]
+    C -- no --> D{"iterations left?"}
+    D -- no --> X
+    D -- yes --> E{"det J positive and finite?"}
+    E -- no --> X
+    E -- yes --> F["solve J delta = minus residual (Cramer), step = 1"]
+    F --> G{"residual of x + step delta smaller?"}
+    G -- yes --> H["accept the point"] --> C
+    G -- no --> I["step = step / 2"] --> J{"step at least 1e-6?"}
+    J -- yes --> G
+    J -- no --> X
+....
+
+* The residual is the norm of stem:[F(\mathbf{x}) - \mathbf{x}_d] in normalised coordinates. The tolerance is raised to
+  8 units in the last place of the largest coordinate (of at least one), because a smaller residual may not be
+  reachable.
+* The 2x2 system is solved with Cramer's rule instead of `Utils.solve` of irurueta-algebra, which would allocate
+  matrices for every point.
+* A step that does not reduce the residual is halved down to 1e-6 of the step; a point where the determinant is not
+  positive is rejected before a step is taken.
+* `undistort(distorted, undistorted)` uses `NormalizedDistortion.DEFAULT_MAX_ITERS = 50` and
+  `DEFAULT_TOLERANCE = 1e-12`.
+  The overload with `(maxIters, tolerance)` throws `IllegalArgumentException` if `maxIters` or the tolerance is not
+  positive, or the tolerance is `NaN`.
+* `DistortionException` is raised if the input is not finite, if the determinant is not positive and finite, if the
+  iterations stall and if the iteration limit is reached. The messages are "Non finite input", "Point is beyond the fold
+  of
+  the distortion model", "Newton iterations stalled" and "Newton iterations did not converge".
+
+Convergence is quadratic near the solution because the method is Newton's. For the distorted images of a grid of ideal
+points
+over stem:[|x|, |y| \le 0.75] with the coefficients of the figure, the smallest number of iterations that avoids the
+exception
+with a tolerance of 1e-12 was at most 10, and for the OpenCV coefficients, with ideal points over
+stem:[[-1, 1]^2], it was at most 4
+(measured
+by calling `undistort` with increasing `maxIters`). The error of the recovered point is at the level of the tolerance:
+about 3e-12 at worst on the first grid with the default values.
+
+[#degenerate]
+== Degenerate inputs and failures
+
+[cols="3,3",options="header"]
+|===
+|Situation
+|What the code does
+
+|A parameter is `NaN` or infinite, the array is `null` or its length is not 5
+|`IllegalArgumentException`, from the constructors and from the setters.
+
+|Point beyond the fold (for instance stem:[k_1 = -1] at stem:[(5, 0)], or stem:[k_1 = -0.5] at stem:[(0.6, 0)])
+|`DistortionException`, "Point is beyond the fold of the distortion model". For stem:[k_1 = -0.5] the largest
+distorted radius is 0.5443.
+
+|Non finite point
+|`DistortionException`, "Non finite input" (`distort` simply returns non finite coordinates).
+
+|Iteration limit or stall
+|`DistortionException`.
+
+|Origin
+|Maps to the origin.
+
+|Homogeneous points
+|The conversion uses the inhomogeneous coordinates. Source and result may be the same point.
+|===
+
+[#numerical]
+== Numerical considerations and complexity
+
+`distort` costs a constant number of operations (Horner evaluation of stem:[f] in stem:[r^2]), and `undistort` costs
+that
+times the number of iterations (plus halvings), with one small array allocation per point. The tolerance is an absolute
+one in normalised coordinates, which is appropriate because the points are of order one. Using the model on pixels
+(without normalising) breaks this: use xref:distorted-pinhole-camera.adoc[]. Instances are not thread-safe.
+
+[#figure]
+== Figures
+
+image::distortion-brown-conrady.svg["Distorted grid, radial displacement and Jacobian determinant on the half axes"]
+
+The first figure was computed with stem:[k_1 = -0.2], stem:[p_1 = 0.04], stem:[p_2 = -0.03] (the tangential coefficients
+are much larger than those of a real lens, to make them visible; stem:[y] points up in the figures). Left: the ideal
+grid
+(grey) and its distorted image (blue) over stem:[[-0.75, 0.75]^2]. Centre: stem:[r_d - r] along the four half axes
+(stem:[+x], stem:[-x], stem:[+y], stem:[-y]): with only radial terms the four curves would coincide. Right:
+stem:[\det\mathbf{J}] along the same half axes, with a circle where it first reaches zero.
+
+image::distortion-tangential-field.svg["Displacement field of the radial part, the tangential part and their sum"]
+
+The second figure draws the displacement stem:[F(\mathbf{x}) - \mathbf{x}] of the points of a grid with step 0.25, for
+the
+radial part (stem:[k_1 = -0.2], stem:[k_2 = 0.03]), the tangential part (stem:[p_1 = 0.06], stem:[p_2 = -0.04]) and
+their
+sum, which is the displacement of the full model because the terms are additive. The direction of a
+tangential arrow depends only on the polar angle of the point, and its length grows as stem:[r^2], in the way described
+by the formula of stem:[\mathbf{d}_t].
+
+[#tools]
+== Equivalence with COLMAP, OpenCV and other tools
+
+The map is that of OpenCV and of COLMAP `OPENCV`. The unit tests compare `distort` and `undistort` with the numerical
+output of OpenCV 4.14.0 (`projectPoints`, `undistortPoints`, focal length one, principal point zero) within 1e-9, and
+without tangential terms with COLMAP 3.13.0 `RADIAL` (stem:[k_1 = -0.25], stem:[k_2 = 0.08]). The intrinsics (`f`, `fx`,
+`fy`, `cx`, `cy`) belong to the camera, not to the distortion.
+
+[cols="2,3,2,2",options="header"]
+|===
+|Tool and camera model
+|Tool parameters
+|Kind
+|Array to pass
+
+|COLMAP `OPENCV`
+|`fx, fy, cx, cy, k1, k2, p1, p2`
+|`BROWN_CONRADY_DISTORTION`
+|`+{k1, k2, p1, p2, 0}+` (k3 = 0)
+
+|OpenCV `distCoeffs` with 4 or 5 values
+|`k1, k2, p1, p2[, k3]`
+|`BROWN_CONRADY_DISTORTION`
+|`+{k1, k2, p1, p2, 0}+` (4); as is (5)
+
+|COLMAP `RADIAL`
+|`f, cx, cy, k1, k2`
+|`BROWN_CONRADY_DISTORTION` (or `BROWN_RADIAL_DISTORTION`)
+|`+{k1, k2, 0, 0, 0}+`
+
+|Meshroom `brown`
+|`k1, k2, k3, t1, t2`
+|`BROWN_CONRADY_DISTORTION`
+|`+{k1, k2, t1, t2, k3}+` (reordered)
+
+|NVM (VisualSfM)
+|`f, k` (applied to the distorted point)
+|`BROWN_CONRADY_DISTORTION` inside `InverseDistortion`
+|`+{k, 0, 0, 0, 0}+`
+|===
+
+The Meshroom and NVM rows follow the formats of those tools and are not checked against their software here. Not
+supported: the OpenCV 12 and 14 coefficient variants (thin prism terms and tilt). With 4 OpenCV coefficients pass a zero
+for stem:[k_3]; with the 8 coefficient `distCoeffs` or COLMAP `FULL_OPENCV` use xref:distortion-rational.adoc[], which
+reduces to this model when its denominator coefficients are zero. The `NVM` coefficient is applied to the distorted
+point:
+see xref:lens-distortion.adoc#inverse[the inverse convention].
+
+[#examples]
+== Examples
+
+Distorting and un-distorting a normalised point with OpenCV coefficients. The values are those of OpenCV 4.14.0
+`projectPoints` within 1e-9, and the round trip is exact within 1e-11:
+
+[source,java]
+----
+final var distortion = new BrownConradyDistortion(-0.28, 0.09, 0.0012, -0.0008, -0.012);
+final var ideal = new InhomogeneousPoint2D(0.1, -0.2);
+
+final var observed = distortion.distort(ideal);
+// (0.09851835, -0.1970567)
+
+final var recovered = distortion.undistort(observed);
+// (0.1, -0.2) within 1e-11, damped Newton with 50 iterations and 1e-12 as limits
+----
+
+Four OpenCV coefficients (so stem:[k_3 = 0]), from an array, as read from a file:
+
+[source,java]
+----
+final var opencv4 = Distortion.create(DistortionKind.BROWN_CONRADY_DISTORTION,
+        new double[]{-0.28, 0.09, 0.0012, -0.0008, 0.0});
+final var p = opencv4.distort(new InhomogeneousPoint2D(0.1, -0.2));
+// (0.0985185, -0.197057)
+----
+
+The tangential part alone, with stem:[p_1 = 0.02] and stem:[p_2 = -0.015], moves the point stem:[(0.4, -0.3)] by
+stem:[(-0.01335, 0.01220)], as the vector form stem:[r^2\mathbf{q} + 2(\mathbf{q}\cdot\mathbf{x})\mathbf{x}] says:
+
+[source,java]
+----
+final var tangential = new BrownConradyDistortion(0.0, 0.0, 0.02, -0.015, 0.0);
+final var t = tangential.distort(new InhomogeneousPoint2D(0.4, -0.3));
+// (0.38665, -0.28780)
+----
+
+Beyond the fold the call normally fails instead of returning a wrong point (see
+xref:lens-distortion.adoc#fold[the fold] for the exceptions). With stem:[k_1 = -0.5] the distorted radius cannot
+exceed 0.5443:
+
+[source,java]
+----
+final var strong = new BrownConradyDistortion(-0.5, 0.0, 0.0, 0.0, 0.0);
+try {
+    strong.undistort(new InhomogeneousPoint2D(0.6, 0.0));
+} catch (final DistortionException e) {
+    // "Point is beyond the fold of the distortion model"
+}
+final var ok = strong.undistort(strong.distort(new InhomogeneousPoint2D(0.5, 0.0))); // (0.5, 0.0)
+----
+
+[#references]
+== References
+
+* xref:reference.adoc#bib-wikipedia-distortion[Wikipedia, "Distortion (optics)"]: the Brown-Conrady formula, its cause
+  and the references to Conrady (1919) and Brown (1966). Consulted.
+* xref:reference.adoc#bib-brown-1971[Brown, 1971]: radial and decentering distortion. Cited, not consulted here.
+* xref:reference.adoc#bib-opencv-calib3d[OpenCV camera calibration documentation]: `distCoeffs`. Cited, not consulted
+  here; agreement checked by the unit tests against OpenCV 4.14.0 outputs.
+* xref:reference.adoc#bib-colmap-cameras[COLMAP camera models]: `OPENCV`, `FULL_OPENCV`. Cited, not consulted here;
+  the unit tests of this class only compare it with COLMAP 3.13.0 outputs of the `RADIAL` model.
+
+== Key classes
+
+* `com.irurueta.geometry.distortion.BrownConradyDistortion` -- the model, its Jacobian and un-distortion.
+* `com.irurueta.geometry.distortion.NormalizedDistortion` -- base class of the models in normalised coordinates
+  (defaults 50 iterations, 1e-12).
+* `com.irurueta.geometry.distortion.DistortionException` -- raised when a point cannot be mapped.
+* `com.irurueta.geometry.distortion.estimators.LMSEDistortionEstimator` -- least squares estimation of the coefficients.
+
+== Related pages
+
+* xref:lens-distortion.adoc[] -- overview, conventions, un-distortion methods and mapping from other tools.
+* xref:distortion-radial.adoc[] -- the radial part alone.
+* xref:distortion-rational.adoc[] -- contains this model as a special case.
+* xref:distorted-pinhole-camera.adoc[] -- applies a distortion to a pinhole camera.
+* xref:distortion-estimators-linear.adoc[] -- estimation of the coefficients from point correspondences.

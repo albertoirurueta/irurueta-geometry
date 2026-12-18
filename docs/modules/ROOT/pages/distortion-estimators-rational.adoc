@@ -1,0 +1,390 @@
+= Distortion estimators: rational model
+:description: RationalDistortionFitter: two starting points, Levenberg-Marquardt with analytic derivatives and selection of the smallest cost.
+:keywords: RationalDistortionFitter, Levenberg-Marquardt, rational distortion estimation, non-unique parameters, positive denominator
+:stem: latexmath
+:rational-starts-alt: Two panels. Left: distorted radius against radius, with the six noisy points and the curves of \
+the two starting points and of the two refined solutions, all close to the true curve. Right: \
+the difference with the true curve, where the linear starting point shows a spike near a radius \
+of 0.58 and the curves separate beyond the radius of the data.
+
+NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
+
+`RationalDistortion` has eight parameters and a denominator, so its coefficients cannot be found by a single linear
+least squares problem, as those of the xref:distortion-estimators-linear.adoc[linear models] are. The fitter of this
+model starts Levenberg-Marquardt from *two* different points, a Brown-Conrady fit and a linear solution in two steps,
+and keeps the result with the smallest cost. This page derives both starting points and the analytic derivatives that
+Levenberg-Marquardt needs, explains how the residuals are scaled, and shows why the estimated coefficients must never
+be compared with the true ones, but the distorted points they give must (the parameters are not unique, see
+xref:distortion-rational.adoc#rational-non-unique[Non-unique parameters]).
+
+The notation of xref:notation.adoc[] applies. Points are in normalised coordinates, stem:[(x, y)] is an undistorted
+point, stem:[(x_d, y_d)] its distorted counterpart, stem:[r^2 = x^2 + y^2] and stem:[s = r^2]. The cost, the weights
+and the linear solver shared by all the estimators are in xref:distortion-estimators.adoc[].
+
+[#problem]
+== Problem statement and intuition
+
+Given stem:[m] correspondences stem:[(x_i, y_i) \mapsto (x_{d,i}, y_{d,i})] with weights stem:[w_i], find the
+eight parameters stem:[\theta = (k_1, k_2, p_1, p_2, k_3, k_4, k_5, k_6)] of the model of
+xref:distortion-rational.adoc#formulas[the rational distortion] that minimise the weighted sum of squared distances
+between distorted points, stem:[w_i] multiplying each residual:
+
+[stem]
+++++
+\min_{\theta}\ \sum_{i=1}^{m} w_i^2 \left\| f(\mathbf{x}_i;\theta)-\mathbf{x}_{d,i} \right\|^2 ,
+\qquad
+f(\mathbf{x};\theta)=\begin{pmatrix} x\,\dfrac{N}{D} + 2 p_1 x y + p_2 (r^2 + 2 x^2) \\[2ex]
+y\,\dfrac{N}{D} + p_1 (r^2 + 2 y^2) + 2 p_2 x y \end{pmatrix}
+++++
+
+with stem:[N = 1 + k_1 s + k_2 s^2 + k_3 s^3] and stem:[D = 1 + k_4 s + k_5 s^2 + k_6 s^3]. The model is linear in
+stem:[k_1, k_2, k_3, p_1, p_2] but not in stem:[k_4, k_5, k_6], which appear in the denominator. There are two ways to
+get around that, and each one fails in a different situation:
+
+* *Ignore the denominator.* The Brown-Conrady fit (see xref:distortion-estimators-linear.adoc[]) is linear and its
+  denominator is one, so it is always valid, but it is a different model: when the lens needs the ratio, its cost is
+  high, and it is only a place to start from.
+* *Clear the denominator.* Multiplying the radial equation by stem:[D] makes it linear in all the coefficients, and for
+  exact points it gives the exact solution. With noisy points, however, it minimises an *algebraic* residual
+  (xref:reference.adoc#bib-hartley-zisserman[Hartley & Zisserman] &#167;4.2.1, p. 94: not geometrically meaningful, but
+  linear and a good place to start a non-linear minimisation), it does not constrain stem:[D] to be positive, and in
+  practice it is rarely valid (see <<selection>>).
+
+Therefore the fitter refines *both* with Levenberg-Marquardt on the geometric cost above and keeps the best. Use this
+fitter (through `LMSEDistortionEstimator`, `WeightedDistortionEstimator` or the robust estimators) when the lens really
+needs the ratio, for instance to reproduce the coefficients of OpenCV or COLMAP `FULL_OPENCV`. Do not use it when
+Brown-Conrady is accurate enough: it needs more points, it is slower, and its coefficients cannot be interpreted.
+
+[#minimum-points]
+== Degrees of freedom and minimal sample
+
+There are eight parameters, and each point gives two equations, but they are not equivalent. Split the residual of a
+point into its component *along the radius* and the one *perpendicular to it*. The perpendicular component does not
+contain stem:[N/D], because the factor is a scalar times stem:[(x, y)] (see <<derivation>>), and only constrains
+stem:[p_1] and stem:[p_2]. The radial component contains the six coefficients stem:[k_1 \ldots k_6] and also
+stem:[p_1] and stem:[p_2], so after the tangential part is known each point gives *one* equation for six unknowns.
+Hence at least *6 points at different radii* are needed (`MIN_POINTS = 6`), which is what
+`DistortionEstimator.getMinNumberOfPoints(DistortionKind.RATIONAL_DISTORTION)` returns. The general counting is in
+xref:distortion-estimators.adoc#minimum-points[the overview page]. Points with a zero weight are discarded first, and
+at least 6 must remain.
+
+[#derivation]
+== Derivation
+
+*Step 1 of the linear solution: tangential coefficients.* Multiply the first equation of the model by stem:[y] and the
+second one by stem:[x] and subtract them. The terms with stem:[N/D] cancel (both are stem:[x y N/D]), and the rest is
+
+[stem]
+++++
+x\,y_d - y\,x_d = r^2 \,(p_1 x - p_2 y)
+++++
+
+because stem:[x\,p_1(r^2 + 2y^2) - y\,2 p_1 x y = p_1 x r^2] and
+stem:[x\,2 p_2 x y - y\,p_2(r^2 + 2x^2) = -p_2 y r^2]. The identity is exact for any radial factor (it was checked
+numerically with the library: the largest difference over 1000 random points is `2e-16`). It gives, for each point, one
+row stem:[w\,(r^2 x,\ -r^2 y)] of a stem:[m \times 2] linear system with right hand side stem:[w\,(x\,y_d - y\,x_d)]
+that is solved for stem:[(p_1, p_2)] by the `DistortionLinearSolver` (columns scaled to unit norm, economy QR, rank
+tolerance `1e-12`, see xref:distortion-estimators.adoc#linear-solver[the linear solver]).
+
+*Step 2: radial coefficients.* Let stem:[(T_x, T_y)] be the tangential part computed with those stem:[p_1, p_2], and
+stem:[(\tilde{x}, \tilde{y}) = (x_d - T_x,\ y_d - T_y)]. For exact points stem:[\tilde{x} = x N/D], so
+stem:[\tilde{x}\,D = x\,N] and, expanding both polynomials and moving the unknowns to the left,
+
+[stem]
+++++
+\tilde{x} - x = x\,(k_1 s + k_2 s^2 + k_3 s^3) - \tilde{x}\,(k_4 s + k_5 s^2 + k_6 s^3)
+++++
+
+and the same for stem:[y] with stem:[\tilde{y}]. Each point gives two rows
+stem:[w\,(x s,\ x s^2,\ x s^3,\ -\tilde{x} s,\ -\tilde{x} s^2,\ -\tilde{x} s^3)] and
+stem:[w\,(y s,\ y s^2,\ y s^3,\ -\tilde{y} s,\ -\tilde{y} s^2,\ -\tilde{y} s^3)] with right hand sides
+stem:[w\,(\tilde{x} - x)] and stem:[w\,(\tilde{y} - y)], solved with the same linear solver. The solution is ordered as
+stem:[(k_1, k_2, k_3, k_4, k_5, k_6)] and reordered to stem:[(k_1, k_2, p_1, p_2, k_3, k_4, k_5, k_6)]. It is exact for
+exact points (on the 317 point grid of the example below, without noise, the cost of this start is `7.7e-30`), but with
+noise the unknown stem:[D] multiplies the residual: it minimises stem:[\sum w^2 D^2 (\ldots)^2] and not the geometric
+cost, which weights each point differently and can produce a stem:[D] that is zero or negative inside the data. The
+start is therefore *discarded* (returned as `null`) when the linear solver fails, or when the denominator is `NaN` or
+not positive at the squared radius of any of the points.
+
+*Starting point 1.* The fit of the Brown-Conrady model (`BrownConradyDistortionFitter`, a linear problem, see
+xref:distortion-estimators-linear.adoc[]) with the three denominator coefficients set to zero:
+stem:[(k_1, k_2, p_1, p_2, k_3, 0, 0, 0)]. Its denominator is one, so it is always valid. A failure of that fit (for
+instance a rank deficient system) is not caught: it propagates as a `DistortionEstimatorException`.
+
+*Levenberg-Marquardt and its derivatives.* The solver needs, for each coordinate stem:[c] of each point, the value of
+the model and its derivatives with respect to the eight parameters. With stem:[g = x] for the first coordinate and
+stem:[g = y] for the second one (the coordinate of the undistorted point along the one that is evaluated), the value is
+stem:[g\,N/D + p_1 a_1 + p_2 a_2] where stem:[(a_1, a_2) = (2xy,\ r^2 + 2x^2)] for the first coordinate and
+stem:[(r^2 + 2y^2,\ 2xy)] for the second. Differentiating,
+
+[cols="1,2,2",options="header"]
+|===
+|Parameter |Derivative |Implementation
+
+|stem:[k_1, k_2, k_3]
+|stem:[g\,s^j / D], with stem:[j = 1, 2, 3]
+|`value * r2 / denominator`, `value * r4 / denominator`, `value * r6 / denominator`
+
+|stem:[k_4, k_5, k_6]
+|stem:[-g\,N\,s^j / D^2], with stem:[j = 1, 2, 3]
+|`g * r2`, `g * r4`, `g * r6` with `g = -value * numerator / (denominator * denominator)`
+
+|stem:[p_1, p_2]
+|stem:[a_1,\ a_2]
+|`dp1`, `dp2`
+|===
+
+The derivative of the quotient is stem:[\partial (N/D)/\partial k_j = s^j/D] for the numerator coefficients and
+stem:[-N s^{j}/D^2] for the denominator ones, multiplied by stem:[g]. They were compared with central finite
+differences (step `1e-6`) at 2000 evaluations of the code with random parameters around the coefficients of the
+example below: the largest absolute difference is `2.2e-10`. When the denominator is `NaN` or not positive, the value
+and all the derivatives are `NaN`, so Levenberg-Marquardt rejects the trial step, increases its damping and tries again:
+the iteration cannot reach a parameter set that `distort` would reject at a data point.
+
+*Scaling of the residuals.* The fitter gives to the `LevenbergMarquardtMultiDimensionFitter` of `irurueta-numerical`
+(read in the 1.8.0-SNAPSHOT sources) two samples per point: the input of a sample is stem:[(x, y, c)], where stem:[c]
+is the index of the coordinate, because that is how the multidimensional fitter counts one output per sample. The
+standard deviation of every sample is stem:[\sigma_i = \hat{s} / w_i], where
+
+[stem]
+++++
+\hat{s} = \sqrt{\frac{C_0}{2m}}
+++++
+
+is the root mean square weighted residual of the starting point and stem:[C_0] its cost. The solver minimises
+stem:[\chi^2 = \tfrac{1}{2m - 8}\sum (\text{residual} / \sigma_i)^2], whose weights are
+stem:[1/\sigma_i^2 = w_i^2 / \hat{s}^2]: the same weights as the cost, up to a constant. The constant matters because
+the solver (Numerical Recipes recipe: initial damping `0.001`, divided by 10 after a success and multiplied by 10 after
+a failure) stops after four iterations (not necessarily consecutive) in which
+stem:[|\Delta\chi^2| < \max(10^{-3}, 10^{-3}\chi^2)] and then makes a last pass without damping: the tolerance is
+*absolute*, so it is only meaningful when stem:[\chi^2] is of order one. With the scaling the starting stem:[\chi^2] is
+stem:[2m / (2m - 8)] (3 for 6 points, close to 1 for many), whatever the units and the size of the data. To see the
+effect, the same Levenberg-Marquardt fitter and starting point were run on the 317 points of the grid of truth
+stem:[k_1 = 0.9,\ k_4 = 1.5,\ k_5 = 0.4,\ p_1 = 0.001,\ p_2 = -0.001] with noise `1e-6` (start cost `2.7e-5`): with
+stem:[\sigma = \hat{s}] it reaches a cost of `5.8e-10`, the noise level, and with stem:[\sigma = 1] it stops at
+`3.5e-7`. The default limit of the solver is 5000 iterations; if it is exceeded, or if any exception occurs, the
+refinement returns the starting point. The refined parameters are also kept only if their cost, recomputed directly, is
+*strictly smaller* than the one of the start; a start whose root mean square residual stem:[\hat{s}] is at most `1e-12`
+(exact points) is not refined at all.
+
+[#selection]
+== Choice of the result
+
+Each valid start is refined and its cost is computed again directly (the sum of the squared weighted distances, infinite
+when the denominator is not positive at some point or the sum is not finite). The candidate with the smallest cost
+is returned. The comparison is strict, so the Brown-Conrady candidate, which is evaluated first, wins a tie, and a
+candidate with infinite cost never wins. `DistortionEstimatorException` ("No valid solution was found") is thrown only
+if there is no candidate.
+
+[mermaid]
+....
+flowchart TD
+    A[Points with non zero weight, at least 6] --> B[Start 1: Brown-Conrady fit with k4, k5, k6 equal to 0]
+    A --> C[Start 2 step 1: p1 and p2 from the perpendicular equation]
+    C --> D[Start 2 step 2: k1 to k6 from the radial rows]
+    D --> E{Linear solver failed or a denominator not positive?}
+    E -- yes --> F[Start 2 discarded]
+    E -- no --> G[Start 2]
+    B --> H[Refine each start]
+    G --> H
+    H --> I{Residual of the start negligible?}
+    I -- yes --> J[Keep the start]
+    I -- no --> K[Levenberg-Marquardt with residuals scaled by weight over s]
+    K --> L{Failed or cost not smaller than the start?}
+    L -- yes --> J
+    L -- no --> M[Keep the refined parameters]
+    J --> N[Candidate and its cost]
+    M --> N
+    N --> O[Smallest cost wins, start 1 wins a tie]
+....
+
+How often does the linear start matter? On 3000 random sets of 6 points (radius uniform between 0.15 and 1, random
+angle, coefficients of the example below, with and without tangential terms, noise `1e-3`) the linear start was valid in
+87 sets (2.9%) in both cases, and in 73 of them the solution refined from it had a smaller cost than the one refined
+from the Brown-Conrady start. It is rarely valid, but when it is it is often the better one. On the 317 point grids used
+on this page, it is discarded with noise `1e-6` or more. It was also discarded for exact points in the three other cases
+tried (for instance stem:[k_1 = -0.15,\ k_4 = 0.1]), where the parameters are not unique (<<non-unique>>); the cause was
+not investigated further. Both starts are needed.
+
+[#figure]
+== Figure
+
+image::distortion-estimation-rational-starts.svg["{rational-starts-alt}"]
+
+The figure shows one of those sets of 6 noisy points (coefficients of the example below without tangential terms, noise
+`1e-3`, `java.util.Random` seed 1789, drawing for each point its radius, its angle and the noise in x and in y), with
+both starting points and the two refined solutions. Both starts are valid and they are different: the Brown-Conrady fit
+has a cost of `7.6e-6`, the linear solution has a cost of `2.3e-4` because it has a spike where its denominator almost
+vanishes (stem:[D = 0.006] at stem:[r = 0.6]) between two data points. Levenberg-Marquardt from the first one ends at
+`6.4e-6` and from the second at `5.5e-6`, so the second solution is returned (it is the result of
+`LMSEDistortionEstimator`, with the same parameters, which was checked). The start with the larger cost ended as the
+best one, and the spike is still visible but much narrower. Beyond the largest radius of the data (about 0.97) all the
+curves diverge, and none of them can be trusted there. The curves show the radial part stem:[r\,N/D] only: the
+tangential terms add at most stem:[3 r^2 \lVert p\rVert], about `5e-3` at the largest radius of the data for the first
+start (stem:[p_1 = 1.6 \cdot 10^{-3}]) and less for the others.
+
+[#non-unique]
+== Non-unique parameters
+
+Different coefficients can give the same distorted points, because numerator and denominator can have a common factor
+(derivation, a set found by this fitter and the table of coefficients in
+xref:distortion-rational.adoc#rational-non-unique[Non-unique parameters]). The consequences for the estimator are:
+
+* The cost is flat along that family, so Levenberg-Marquardt stops wherever the convergence tolerance is met, and the
+  result depends on the starting point. This is the reason for refining two starts instead of one.
+* The coefficients of the result can be very different from the true ones with an equal or even smaller distance
+  between distorted points. *Compare the distorted points of both sets, never the coefficients.*
+* The covariance of the parameters can be very large (xref:distortion-estimators-robust.adoc#covariance[covariance]).
+* The result carries no guarantee beyond the radii of the data: the figure above shows it, and `distort` throws a
+  `DistortionException` where the denominator is not positive (see xref:distortion-rational.adoc#validity[Validity
+  range]).
+
+[#degenerate]
+== Degenerate inputs
+
+[cols="2,3",options="header"]
+|===
+|Input |Result
+
+|Fewer than 6 pairs of points given to `LMSEDistortionEstimator` or `WeightedDistortionEstimator`
+|`IllegalArgumentException` (the points are not valid for the kind) and `isReady()` is `false`
+
+|Fewer than 6 points with a non-zero weight (inside the fitter)
+|`DistortionEstimatorException` ("Minimum 6 points with non-zero weight are required")
+
+|Points at the origin only (for instance 6 of them)
+|`DistortionEstimatorException` ("Degenerate system: column 0 has a zero or non-finite norm")
+
+|6 points on a single circle around the origin, with all the same radius
+|`DistortionEstimatorException` caused by a `RankDeficientMatrixException` of the Brown-Conrady fit: one radius gives
+one radial equation for several radial coefficients
+
+|Some points at the origin or on the axes among enough other points
+|Finite parameters (no `NaN`), as the unit tests check
+
+|Linear solution (start 2) fails or has a denominator not positive at a point
+|Start 2 is discarded and only start 1 is refined
+
+|Levenberg-Marquardt fails, does not converge in 5000 iterations or does not reduce the cost
+|The start is kept
+|===
+
+[#numerical]
+== Numerical considerations and complexity
+
+The linear solves use the scaled economy QR of `DistortionLinearSolver`, with the rank tolerance `1e-12`. The
+Brown-Conrady start decomposes a stem:[2m \times 5] matrix, the first step of the linear start an stem:[m \times 2] one
+and the second step a stem:[2m \times 6] one, each in stem:[O(m)] for a fixed number of columns. Each
+Levenberg-Marquardt iteration evaluates the model and its 8 derivatives at the stem:[2m] samples, accumulates an
+stem:[8 \times 8] curvature matrix (stem:[O(m \cdot 8^2)]) and solves it by Gauss-Jordan elimination (stem:[O(8^3)]), so
+it is stem:[O(m)], and at most 5000 iterations are made for each of the two starts. `WeightedDistortionEstimator` uses
+by default the 50 points with the largest weights (see xref:distortion-estimators.adoc#weights[Weights]), which bounds
+the cost for large data sets.
+
+The Levenberg-Marquardt solver of `irurueta-numerical` also computes a covariance matrix of the parameters, which this
+fitter does not read; see xref:distortion-estimators-robust.adoc#covariance[covariance] for the covariance of the robust
+estimators.
+
+[#example]
+== Example
+
+Fit the rational model to noisy points and compare *distorted points*, not parameters. The coefficients are those of
+OpenCV `distCoeffs` and COLMAP `FULL_OPENCV` used on xref:distortion-rational.adoc[the model page].
+
+[source,java]
+----
+import com.irurueta.geometry.InhomogeneousPoint2D;
+import com.irurueta.geometry.Point2D;
+import com.irurueta.geometry.distortion.DistortionKind;
+import com.irurueta.geometry.distortion.RationalDistortion;
+import com.irurueta.geometry.distortion.estimators.LMSEDistortionEstimator;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Random;
+
+// ...inside a method that declares Exception
+final var truth = new RationalDistortion(0.15, -0.05, 0.0011, -0.0009, 0.01, 0.35, 0.06, 0.004);
+final var random = new Random(7);
+
+// grid of step 0.1 inside the disc of radius 1, with noise of 1e-3 in the distorted points
+final var undistorted = new ArrayList<Point2D>();
+final var distorted = new ArrayList<Point2D>();
+for (var i = -10; i <= 10; i++) {
+    for (var j = -10; j <= 10; j++) {
+        if (i * i + j * j > 100) {
+            continue;
+        }
+        final var point = new InhomogeneousPoint2D(0.1 * i, 0.1 * j);
+        final var d = truth.distort(point);
+        undistorted.add(point);
+        distorted.add(new InhomogeneousPoint2D(d.getInhomX() + 1e-3 * random.nextGaussian(),
+                d.getInhomY() + 1e-3 * random.nextGaussian()));
+    }
+}
+
+final var estimator = new LMSEDistortionEstimator(DistortionKind.RATIONAL_DISTORTION, distorted, undistorted);
+final var estimated = (RationalDistortion) estimator.estimate();
+
+// the parameters are not compared: the distorted points of a different grid are
+var maxDifference = 0.0;
+for (var i = -20; i <= 20; i++) {
+    for (var j = -20; j <= 20; j++) {
+        if (i * i + j * j > 400) {
+            continue;
+        }
+        final var point = new InhomogeneousPoint2D(0.05 * i, 0.05 * j);
+        final var expected = truth.distort(point);
+        final var actual = estimated.distort(point);
+        maxDifference = Math.max(maxDifference, Math.hypot(actual.getInhomX() - expected.getInhomX(),
+                actual.getInhomY() - expected.getInhomY()));
+    }
+}
+System.out.println(Arrays.toString(estimated.getParameters()));    // k1, k2, p1, p2, k3, k4, k5, k6
+System.out.println(maxDifference);                                 // 4.2e-4
+----
+
+The snippet was compiled and run against the library. It prints
+
+....
+[-0.19960017223966048, -0.04063616553460618, 0.001110004849048579, -9.396193400847134E-4,
+-0.0011807338805868983, -7.253334142675769E-4, 0.0023072268524756212, -0.034875473060106015]
+4.1736050825789413E-4
+....
+
+that is, `k1 = -0.1996`, `k2 = -0.0406`, `p1 = 0.00111`, `p2 = -0.00094`, `k3 = -0.0012`, `k4 = -0.0007`, `k5 = 0.0023`
+and `k6 = -0.0349`, and the largest distance between the points distorted by the true model and by the estimated one
+over 1257 points of the disc of radius 1 is `4.2e-4`, below the noise (`1e-3` per coordinate), although the coefficients
+have nothing in common with the true ones (`k1 = 0.15`, `k4 = 0.35`). The estimated denominator
+stem:[1 - 0.0007 s + 0.0023 s^2 - 0.035 s^3] is positive up to stem:[r \approx 1.75], well beyond the data, but beyond
+that radius `distort` throws. The values depend on the `java.util.Random` seed and the order of the draws.
+
+== References
+
+Full citations are in the xref:reference.adoc#bibliography[bibliography].
+
+* xref:reference.adoc#bib-hartley-zisserman[Hartley & Zisserman] &#167;4.2.1 "Algebraic distance" and &#167;4.2.2
+  "Geometric distance" (p. 94): algebraic residuals are linear but not geometrically meaningful and are used as the
+  starting point of a non-linear minimisation. Consulted.
+* xref:reference.adoc#bib-marquardt-1963[Marquardt, 1963]: the damped Gauss-Newton step. Cited, not consulted here; the
+  behaviour of the solver was read from the sources of `irurueta-numerical` 1.8.0-SNAPSHOT.
+* xref:reference.adoc#bib-numerical-recipes[Numerical Recipes] &#167;15.5.2 (pp. 801-802): the recipe that the
+  irurueta Levenberg-Marquardt fitter follows (see xref:transformation-estimators.adoc[], where it is described in
+  detail). Not read again for this page.
+* xref:reference.adoc#bib-brown-1971[Brown, 1971]: the tangential terms. Cited, not consulted.
+
+== Key classes
+
+* `RationalDistortionFitter` (package private, `com.irurueta.geometry.distortion.estimators`): the fitter described
+  here. It is used through `LMSEDistortionEstimator`, `WeightedDistortionEstimator`, `DistortionRobustEstimator` and
+  `DistortionRefiner`, created for `DistortionKind.RATIONAL_DISTORTION`.
+* `BrownConradyDistortionFitter` and `DistortionLinearSolver` (package private): first starting point and linear solver.
+* `LevenbergMarquardtMultiDimensionFitter` (`com.irurueta.numerical.fitting`, `irurueta-numerical`).
+* `RationalDistortion` (`com.irurueta.geometry.distortion`): the model that is estimated.
+
+== Related pages
+
+* xref:distortion-estimators.adoc[] -- cost, weights, minimum number of points and linear solver.
+* xref:distortion-estimators-linear.adoc[] -- the linear fits, including Brown-Conrady, the first starting point.
+* xref:distortion-estimators-robust.adoc[] -- robust estimators, refinement and covariance.
+* xref:distortion-rational.adoc[] -- the model, its validity range and the non-unique parameters.
+* xref:distortion-brown-conrady.adoc[] -- the model contained in the rational one.

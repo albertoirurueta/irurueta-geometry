@@ -202,6 +202,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The documentation site is now published under a stable `latest` path
   (`https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/`) instead of the version number, so
   links to its pages survive releases (#46).
+- Documented the triangulators, the lens distortion models, `DistortedPinholeCamera` and the distortion estimators in
+  depth. There are now pages per triangulation method (a comparison page, ear clipping, Delaunay, constrained
+  Delaunay, convex hull, alpha shapes, Cocone and automatic), per distortion model (`RadialDistortion`,
+  Brown-Conrady, rational, Kannala-Brandt, field of view, thin prism fisheye and division), for `DistortedPinholeCamera`
+  and for the distortion estimators (overview, Brown radial, linear fits, rational, field of view and robust
+  estimators and refiners), each with derivations, figures computed with the library, validity ranges, examples with
+  their results and references. The sections that moved from the pages on triangles and polygons, lens distortion and
+  estimators keep their anchors as short links to the new pages. The home page, the notation page and the
+  bibliography list the new pages and symbols (#121).
+- Corrected the Javadoc of `LMSERadialDistortionEstimator`: it said that only the first 6 correspondences were used
+  (in three places) and that at least 2 points are always required. The number of correspondences used and required
+  depends on the number of coefficients to estimate (`numKParams`). Also corrected the Javadoc of `DivisionDistortion`
+  (COLMAP has the division model since version 4.0.0) and of `CoconeTriangulator3D` (the returned surface is always
+  closed). Only comments changed (#121).
 
 ## [1.6.2] - 2026-11-24
 

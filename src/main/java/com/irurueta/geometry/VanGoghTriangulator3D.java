@@ -31,8 +31,7 @@ import java.util.List;
  * Mei, G., Tipper, J. C. and Xu, N., Ear-clipping Based Algorithms of Generating High-quality Polygon
  * Triangulation (arXiv:1212.6038). The 3D version projects the polygon onto a plane before clipping ears (see
  * PlanarProjection). The mathematical details are explained in the documentation page
- * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/triangles-polygons.html">Triangles
- * and Polygons</a> (see also the bibliography entries
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/triangulation-ear-clipping.html">Triangulation: ear clipping</a> (see also the bibliography entries
  * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-de-berg">bib-de-berg</a>
  * and
  * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-mei-ear-clipping">bib-mei-ear-clipping</a>).

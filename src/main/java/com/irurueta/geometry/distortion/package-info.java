@@ -52,5 +52,9 @@
  *     distortion, working in pixels.</li>
  * </ul>
  * Estimators of these models are in the {@code com.irurueta.geometry.distortion.estimators} package.
+ * <p>
+ * See the documentation pages
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/lens-distortion.html">Lens Distortion</a> and
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/distorted-pinhole-camera.html">Camera with lens distortion: DistortedPinholeCamera</a>.
  */
 package com.irurueta.geometry.distortion;

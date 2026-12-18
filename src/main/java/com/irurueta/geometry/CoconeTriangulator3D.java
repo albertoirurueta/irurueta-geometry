@@ -52,8 +52,8 @@ import java.util.TreeSet;
  * The result is a closed surface made of triangles that use the original vertex instances (no Steiner points),
  * oriented counter-clockwise when seen from outside, so that their normal points outwards. Points that are not on
  * the reconstructed surface (such as points inside it) do not appear in the result. The points must sample the
- * surface densely enough for the algorithm to succeed, otherwise a {@link TriangulatorException} is raised or the
- * result might contain holes.
+ * surface densely enough for the algorithm to succeed, otherwise a {@link TriangulatorException} is raised or a closed
+ * surface with the wrong shape is returned.
  * <p>
  * If there are fewer than four distinct vertices, or all of them are coplanar, the triangulation falls back to
  * {@link DelaunayTriangulator3D}. Any other failure computing the Voronoi diagram raises a
@@ -65,7 +65,7 @@ import java.util.TreeSet;
  * for performance reasons.
  * <p>
  * See the documentation page
- * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/triangles-polygons.html#cocone">Triangles and Polygons</a> and the bibliography entries
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/triangulation-cocone.html#cocone">Triangulation: Cocone surface reconstruction</a> and the bibliography entries
  * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-amenta-cocone-2002">bib-amenta-cocone-2002</a>,
  * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-amenta-cocone-1998">bib-amenta-cocone-1998</a>.
  */

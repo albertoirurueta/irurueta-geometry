@@ -43,6 +43,9 @@ import java.util.Set;
  * Vertices are always considered as an ordered polygon boundary (like {@link VanGoghTriangulator2D}).
  * Instances of this class are not thread-safe: they are meant to be configured and executed from a single thread
  * for performance reasons.
+ * <p>
+ * See the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/triangulation-constrained-delaunay.html">Triangulation: constrained Delaunay</a>.
  */
 public class ConstrainedDelaunayTriangulator2D extends Triangulator2D {
 

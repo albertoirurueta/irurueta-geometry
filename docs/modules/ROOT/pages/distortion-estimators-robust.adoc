@@ -1,0 +1,1010 @@
+= Distortion estimators: robust estimators and refiners
+:description: Robust distortion estimators (RANSAC, LMedS, MSAC, PROSAC, PROMedS) and refiners: subset sizes, residual, thresholds and units, quality scores, refinement passes, covariance, how to choose a method and an example of each.
+:keywords: RadialDistortionRobustEstimator, DistortionRobustEstimator, RANSAC, LMedS, MSAC, PROSAC, PROMedS, DistortionRefiner, RadialDistortionRefiner, outliers, threshold, covariance
+:stem: latexmath
+:outliers-alt: "Three panels. Left: the correspondences of a radial distortion in an image of 640 by 480 pixels, each drawn as a line from the undistorted point to the measured point, blue for inliers and red for the 20 percent of outliers. Middle: the displacement along the radius against the radius of the undistorted point, with the inliers on a smooth curve, the outliers scattered around it, and the true model, the least squares fit and the robust fit. Right: the error of both fits with respect to the true model, which is 10 pixels for least squares at the edge of the image and below half a pixel for the robust fit."
+
+NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
+
+The robust distortion estimators find the parameters of a `Distortion` when some of the correspondences between
+undistorted and distorted points are wrong. A *correspondence* is wrong (an *outlier*) when the measured distorted point
+is not the image of its undistorted point under the distortion that fits the rest, for instance because of a false match
+between two images, or a point that was detected in the wrong place. A least squares estimator
+(xref:distortion-estimators.adoc[], xref:distortion-estimators-radial.adoc[]) gives the same weight to every
+correspondence, so a few outliers can move the result far from the truth. The robust estimators draw small random
+samples of correspondences, fit a model to each sample, count how many of all the correspondences agree with it, and
+keep the best model; then they refit it over the agreeing ones (the *inliers*), see <<refinement,refinement>>.
+
+image::distortion-estimation-outliers.svg[{outliers-alt}]
+
+The figure was computed with the library from 300 correspondences of a `RadialDistortion` with 0.3 pixel noise and 20%
+of outliers (the data of the <<examples,radial example>>). Least squares over all the points ends 10 pixels away from
+the true model at the edge of the image, and `RANSACRadialDistortionRobustEstimator` less than half a pixel (the
+sampling cannot be seeded, so the curve drawn is the run with the median error among 31 runs; 90% of the runs of the
+example below end under 0.1 pixels).
+
+Use a robust estimator when the correspondences come from an automatic process that can fail, or from a calibration
+pattern that is partly occluded. Do not use it when every correspondence is reliable: it only adds a random
+sampling, and the least squares estimators are faster and deterministic. The theory of the five methods is on
+xref:estimators.adoc[]; this page explains only what is specific to distortion.
+
+[#api]
+== The estimators
+
+There are two sets of classes, in `com.irurueta.geometry.distortion.estimators`, each with a base class, five
+estimators (one per `RobustEstimatorMethod`) and a listener for the progress callbacks:
+
+[cols="1,3",options="header"]
+|===
+|Item |Radial distortion (Brown)
+
+|Models |`RadialDistortion`
+|Base class |`RadialDistortionRobustEstimator`
+|RANSAC, LMedS, MSAC, PROSAC, PROMedS |`RANSACRadialDistortionRobustEstimator`, `LMedSRadialDistortionRobustEstimator`,
+`MSACRadialDistortionRobustEstimator`, `PROSACRadialDistortionRobustEstimator`,
+`PROMedSRadialDistortionRobustEstimator`
+|Listener |`RadialDistortionRobustEstimatorListener`
+|Result |`RadialDistortion`
+|Refiner (package `refiners`) |`RadialDistortionRefiner`
+|===
+
+[cols="1,3",options="header"]
+|===
+|Item |Other six models
+
+|Models |`BrownConradyDistortion`, `KannalaBrandtDistortion`, `ThinPrismFisheyeDistortion`,
+`DivisionDistortion`, `RationalDistortion`, `FieldOfViewDistortion`
+|Base class |`DistortionRobustEstimator`
+|RANSAC, LMedS, MSAC, PROSAC, PROMedS |`RANSACDistortionRobustEstimator`, `LMedSDistortionRobustEstimator`,
+`MSACDistortionRobustEstimator`, `PROSACDistortionRobustEstimator`, `PROMedSDistortionRobustEstimator`
+|Listener |`DistortionRobustEstimatorListener`
+|Result |`NormalizedDistortion`, to be cast to the class of the kind
+|Refiner (package `refiners`) |`DistortionRefiner`
+|===
+
+
+The first set is selected by the class (`RadialDistortion` has a distortion centre, intrinsic parameters and a
+variable number of coefficients), the second by a `DistortionKind`. `DistortionKind.BROWN_RADIAL_DISTORTION` and a null
+kind throw `IllegalArgumentException` in `DistortionRobustEstimator`, whose message sends the caller to the radial
+estimators. In both, `create(...)` builds one for a `RobustEstimatorMethod` and the default method is
+`DEFAULT_ROBUST_METHOD`, which is `PROMEDS`; because the PROSAC and PROMedS versions need quality scores, call
+`create` with a method or with the scores.
+
+[#radial-distortion-estimators-robust]
+=== Radial distortion
+
+`RadialDistortionRobustEstimator` is the abstract base, with `RANSACRadialDistortionRobustEstimator`,
+`LMedSRadialDistortionRobustEstimator`, `MSACRadialDistortionRobustEstimator`, `PROSACRadialDistortionRobustEstimator`
+and `PROMedSRadialDistortionRobustEstimator`, and `RadialDistortionRobustEstimatorListener` for the progress callbacks.
+They are used like the other robust estimators of xref:estimators.adoc[]:
+
+* `RadialDistortionRobustEstimator.create(...)` builds one for a `RobustEstimatorMethod`; the default method is
+  `DEFAULT_ROBUST_METHOD` (`PROMEDS`). Overloads take the point lists, the quality scores and the distortion
+  centre; the listener is set with `setListener`. The PROSAC and PROMedS versions need quality scores, one per
+  point (`setQualityScores`), to be ready.
+* Points: `setPoints(distortedPoints, undistortedPoints)` (same size, at least 2 points), `setDistortionCenter`
+  (`null` is the origin), `setIntrinsic` or `setHorizontalFocalLength`, `setVerticalFocalLength` and `setSkew`
+  (defaults 1, 1 and 0).
+* Thresholds: RANSAC, MSAC and PROSAC use `setThreshold` (default 1.0, must be greater than 0); LMedS and PROMedS use
+  `setStopThreshold` (default 1e-3, also greater than 0). `setConfidence` (default 0.99), `setMaxIterations`
+  (default 5000) and `setProgressDelta` (default 0.05) are common. RANSAC and PROSAC can also keep inliers and residuals
+  (`setComputeAndKeepInliersEnabled`, `setComputeAndKeepResidualsEnabled`, disabled by default).
+* Subset size: each minimal sample has `numKParams` points, because each coefficient needs one correspondence
+  (`setNumKParams`, default 2, minimum 1), and the estimator is ready only with at least that many points (and
+  never with fewer than 2). The intrinsic parameters must be valid (for example, a focal length of zero), otherwise
+  `estimate()` throws `RobustEstimatorException`.
+* Refinement: `setResultRefined` is `true` by default. The coefficients of the best model are then refitted with the
+  linear least squares of `RadialDistortionRefiner` (package `refiners`) over all the inliers, using the threshold
+  (for LMedS and PROMedS, the larger of the estimated threshold and the stop threshold) as standard deviation.
+  `setResultRefined(false)` returns the coefficients of the best minimal sample. `setCovarianceKept(true)` keeps the
+  covariance, read with `getCovariance()`. If the refinement fails or does not improve the result, the unrefined result
+  is returned.
+* `getInliersData()` returns the inliers found by the last estimation. As in the other estimators, settings cannot be
+  changed during an estimation (`LockedException`) and instances are not thread-safe.
+
+[source,java]
+----
+final var estimator = new LMSERadialDistortionEstimator(distortedPoints, undistortedPoints);
+estimator.setNumKParams(2);
+estimator.setLMSESolutionAllowed(true);         // use all the points, not only the first 2
+final var distortion = estimator.estimate();   // RadialDistortion
+final var k1 = distortion.getK1();
+
+// robust version, with outliers among the correspondences
+final var robust = new RANSACRadialDistortionRobustEstimator(distortedPoints, undistortedPoints);
+robust.setNumKParams(2);
+robust.setThreshold(1.0);
+robust.setResultRefined(true);                 // default: linear refinement over the inliers
+final var robustDistortion = robust.estimate(); // RadialDistortion
+final var inliers = robust.getInliersData();
+----
+
+The fragment follows the Brown radial estimators; its first half is the
+non-robust estimator, covered by xref:distortion-estimators-radial.adoc[].
+
+[#distortion-estimators-robust]
+=== The other six models
+
+`DistortionRobustEstimator` (abstract; `create(kind, ...)` for a `RobustEstimatorMethod`, `PROMEDS` by default) with
+`RANSACDistortionRobustEstimator`, `LMedSDistortionRobustEstimator`, `MSACDistortionRobustEstimator`,
+`PROSACDistortionRobustEstimator` and `PROMedSDistortionRobustEstimator`, and `DistortionRobustEstimatorListener`.
+They work in normalised coordinates, take lists of distorted and undistorted points of the same size, and `estimate()`
+returns a `NormalizedDistortion`, which can be cast to the class of the kind when typed getters are needed.
+They work like the radial ones (same `setConfidence` 0.99, `setMaxIterations` 5000, `setProgressDelta` 0.05,
+`setQualityScores` for PROSAC and PROMedS, `getInliersData()`, `setCovarianceKept`, `LockedException` while estimating,
+not thread-safe), with these differences:
+
+* Subset size: `getPreliminarySubsetSize()` is the minimum of the kind plus 2 (`DEFAULT_EXTRA_SUBSET_POINTS`), changed
+  with `setPreliminarySubsetSize` (a value below the minimum throws `IllegalArgumentException`; `setKind` restores the
+  default). A few more points than the minimum make each preliminary model much less sensitive to noise, with a similar
+  number of iterations (see <<minimal-sample,below>>). `isReady()` requires that many points.
+* Thresholds, in normalised coordinates: `DEFAULT_THRESHOLD = 5e-3` for RANSAC, MSAC and PROSAC (about 4 pixels with a
+  focal length of 800), and `DEFAULT_STOP_THRESHOLD = 1e-3` for LMedS and PROMedS. The 1.0 of the radial estimators is
+  meant for pixels. The residual is the distance between distorted points.
+* Refinement is enabled by default (`setResultRefined`): the model is refitted over the inliers with `DistortionRefiner`
+  (a `LMSEDistortionEstimator` over the inliers) and the inliers are selected again with the refined model, repeating up
+  to 10 times with a threshold of 3, 2 and then 1 times the nominal one; LMedS and PROMedS use 3 times the larger of
+  their estimated threshold and their stop threshold as nominal one. If the refinement fails or does not improve the
+  result, the unrefined model is returned. When the model is refined, `getInliersData()` returns its inliers (with the
+  nominal threshold) and residuals, instead of the ones found by the robust method.
+* Outliers: the estimators are tested with 20% of outliers; LMedS and PROMedS need less than 50%. The random sampling of
+  `irurueta-numerical` cannot be seeded, and in rare runs (about 1% with PROSAC) the model found with noisy data is
+  poor, so the tests tolerate one failure among three runs. None was seen in the 20000 runs of each
+  <<examples,example>> below.
+* The covariance of `RationalDistortion` can be very large, because different parameters give the same mapping.
+
+[mermaid]
+....
+flowchart TD
+    A[Subset of kind minimum + 2 points] --> B[Fit with LMSEDistortionEstimator]
+    B --> C[Distance between distorted points]
+    C --> D{Best model so far?}
+    D -- yes --> K[Keep the model]
+    D -- no --> S{Stop criterion?}
+    K --> S
+    S -- no --> A
+    S -- yes --> E[Inliers of the best model]
+    E --> F[DistortionRefiner over inliers]
+    F --> G[Select inliers again, up to 10 times]
+    G --> H[NormalizedDistortion]
+....
+
+[source,java]
+----
+// least squares, Kannala-Brandt (minimum 4 points)
+final var estimator = DistortionEstimator.create(DistortionKind.KANNALA_BRANDT_DISTORTION);
+estimator.setPoints(distortedPoints, undistortedPoints);
+final var kb = (KannalaBrandtDistortion) estimator.estimate();
+
+// robust, with outliers
+final var robust = new RANSACDistortionRobustEstimator(DistortionKind.BROWN_CONRADY_DISTORTION,
+        distortedPoints, undistortedPoints);
+robust.setThreshold(5e-3);                   // normalised coordinates
+final var bc = (BrownConradyDistortion) robust.estimate();
+final var inliers = robust.getInliersData();
+----
+
+The diagram and the fragment are those of the generic estimators. The
+statement about the outliers of the tests is the one of those estimators; the <<choosing,measurements below>> give the behaviour
+of each method in more situations.
+
+[#minimal-sample]
+== Minimal sample and number of samples
+
+Every iteration fits a model to a *subset* of correspondences and scores it against all of them. The subset size is
+stem:[s]:
+
+[cols="3,1,1",options="header"]
+|===
+|Estimator |Minimum points |Subset stem:[s]
+|Radial, `numKParams` coefficients (default 2) |`numKParams` |`numKParams`
+|`BrownConradyDistortion` |3 |5
+|`KannalaBrandtDistortion` |4 |6
+|`ThinPrismFisheyeDistortion` |6 |8
+|`RationalDistortion` |6 |8
+|`FieldOfViewDistortion` |1 |3
+|`DivisionDistortion` |1 |3
+|===
+
+In the radial estimators each coefficient needs one correspondence, and `isReady()` needs `numKParams` points and never
+fewer than 2.
+
+The minimums are those of `DistortionEstimator.getMinNumberOfPoints(kind)` (see xref:distortion-estimators.adoc[]); the
+subsets of the generic estimators are the minimum plus `DEFAULT_EXTRA_SUBSET_POINTS` (2), read with
+`getPreliminarySubsetSize()`. They are larger than the minimum on purpose: a model fitted to the minimum number of
+points is exactly determined by them, so it follows their noise. With the example data below (200 points, noise 1e-3 in
+normalised coordinates, 20% outliers, `BrownConradyDistortion`, RANSAC without refinement, 300 runs per row) the median
+error of the distorted points grows smaller with the subset, and the number of iterations stays similar when going from
+the minimum to the minimum plus 2:
+
+[cols="1,1,1,1",options="header"]
+|===
+|Subset size |Median error (rms) |95th percentile of the error |Median iterations
+|3 (minimum) |5.1e-3 |3.2e-2 |24
+|5 (default) |2.1e-3 |7.4e-3 |26
+|8 |1.0e-3 |3.9e-3 |49
+|12 |7.2e-4 |1.6e-3 |122
+|===
+
+The error is the root mean square distance, over a grid of the range of the data, between the points distorted by the
+estimate and by the true distortion. A larger subset has more chance to contain an outlier, so it needs more
+iterations. For the number of samples stem:[N] the estimators use the rule of
+xref:estimators.adoc#ransac-derivation[Hartley and Zisserman]: with stem:[w] the proportion of inliers and stem:[p]
+the confidence (`setConfidence`, 0.99),
+
+[stem]
+++++
+N = \left\lceil \frac{\log(1-p)}{\log\left(1-w^s\right)} \right\rceil
+++++
+
+which gives, for stem:[p = 0.99] (Table 4.3 of xref:reference.adoc#bib-hartley-zisserman[Hartley & Zisserman], p. 119,
+consulted for this page; the same numbers come out of the formula):
+
+[cols="1,1,1,1",options="header"]
+|===
+|stem:[s] |20% outliers |40% outliers |50% outliers
+|2 |5 |11 |17
+|3 |7 |19 |35
+|5 |12 |57 |146
+|6 |16 |97 |293
+|8 |26 |272 |1177
+|===
+
+The number is capped by `setMaxIterations` (default 5000). The estimators that adapt stem:[w] (RANSAC, MSAC, LMedS)
+start from stem:[N = \infty] and lower it each time a better model is found; PROSAC and PROMedS compute it once for
+`maxOutliersProportion` 0.8, which the distortion estimators do not expose (see <<thresholds,thresholds>> for what it
+costs). PROSAC also stops earlier with the maximality bound of its termination length (see xref:estimators.adoc[]),
+which is
+why it ends in a few iterations; in PROMedS that bound does not drop in practice. With the example data below and the
+settings of the examples (500 runs) RANSAC and MSAC ended after 15 to 65
+iterations (median 26), LMedS after 1 to 56 (median 7), PROSAC after 3 to 8 and PROMedS after 3 to 31. LMedS with its
+default stop threshold, which it does not reach there, always took 146 iterations, the 146 of the table for
+stem:[s = 5] and 50% of inliers, because half of its points are inliers by construction.
+
+[#residual]
+== Residual
+
+The residual of a correspondence is the distance between the measured distorted point and the distorted point
+predicted by the model from the undistorted point,
+
+[stem]
+++++
+e_i(\theta) = \left\| f(\mathbf{x}_i; \theta) - \mathbf{x}_{d,i} \right\|
+++++
+
+with stem:[\mathbf{x}_i] the undistorted point, stem:[\mathbf{x}_{d,i}] the distorted one and stem:[f] the model of
+xref:lens-distortion.adoc[] with parameters stem:[\theta], so it is the same quantity that the least squares estimators
+minimise (see xref:distortion-estimators.adoc[]). The model is always evaluated in the direction undistorted to
+distorted, which is closed form for every model (the un-distortion is iterative or needs a root finder), so scoring a
+candidate costs one evaluation per correspondence.
+
+* Radial estimators: `RadialDistortion.distort` with the distortion centre and the intrinsic parameters of the
+  estimator, so the residual is in the units of the points (pixels when the points are in pixels and the intrinsics are
+  given in pixels).
+* Generic estimators: `NormalizedDistortion.distort`, so the residual is in normalised coordinates. If the model is
+  not defined at the point (the denominator of `RationalDistortion` is not positive, the radicand of
+  `DivisionDistortion` is negative) or the point is not finite, `distort` throws `DistortionException` and the residual
+  is `Double.MAX_VALUE`: the correspondence is an outlier of that model. A candidate whose residuals are not finite
+  is scored the same way.
+
+[#thresholds]
+== Thresholds and their units
+
+[cols="2,1,1,2",options="header"]
+|===
+|Estimators |Property |Default |Unit
+|`RANSACRadialDistortionRobustEstimator`, `MSACRadialDistortionRobustEstimator`,
+`PROSACRadialDistortionRobustEstimator` |`threshold` |1.0 |that of the points (pixels)
+|`LMedSRadialDistortionRobustEstimator`, `PROMedSRadialDistortionRobustEstimator` |`stopThreshold` |1e-3 |that of the
+points (pixels)
+|`RANSACDistortionRobustEstimator`, `MSACDistortionRobustEstimator`, `PROSACDistortionRobustEstimator` |`threshold`
+|5e-3 |normalised coordinates
+|`LMedSDistortionRobustEstimator`, `PROMedSDistortionRobustEstimator` |`stopThreshold` |1e-3 |normalised
+coordinates
+|===
+
+Both properties must be greater than 0 (`IllegalArgumentException` otherwise). A normalised coordinate is a pixel
+coordinate divided by the focal length (after subtracting the principal point), so a threshold of stem:[t] pixels
+is stem:[t/f] in normalised coordinates: the 5e-3 of the generic estimators is 4 pixels with a focal length of 800. The
+default of the radial estimators is meant for pixels; it is far too loose for normalised points (the radial estimators
+also accept normalised points, with the default intrinsics: then use a threshold of the order of 1e-3).
+
+*What a threshold means in each method* (the loops are those of `irurueta-numerical`, summarised on
+xref:estimators.adoc[]):
+
+* RANSAC counts as inliers the correspondences with residual stem:[e_i \le t]; MSAC and PROSAC with stem:[e_i < t].
+* MSAC does not add up a robust cost: it takes the median of the residuals truncated at stem:[t] (see
+  xref:estimators.adoc#msac[MSAC]). It needs a threshold that is not too tight, see <<choosing,below>>.
+* LMedS ignores the threshold. It scores a model by the median of the residuals, the *estimated threshold* is that
+  median (the factor `inlierFactor` is 1 and is not exposed), and the inliers are the correspondences at or below it,
+  that is, about half of the points by construction. The search ends when the estimated threshold is at most
+  `stopThreshold`, or after the iterations (see above); `stopThreshold` is also the lower bound of the standard
+  deviation used by the refinement.
+* PROMedS does the same, and computes a second set of inliers with `stopThreshold` as a threshold; of the two sets it
+  keeps the one with fewer inliers.
+
+The threshold is the distance at which a correspondence is considered wrong. If the noise of each coordinate of the
+measured point has standard deviation stem:[\sigma] and the residual is the length of a two dimensional error, the
+probability that an inlier has residual at most stem:[t] is stem:[1 - \exp(-t^2 / (2\sigma^2))], so the inliers
+are accepted with probability stem:[\alpha] when
+
+[stem]
+++++
+t = \sigma \sqrt{-2 \ln (1-\alpha)}
+++++
+
+which is stem:[t = 2.45\sigma] for stem:[\alpha = 0.95] (the stem:[t^2 = 5.99\sigma^2] of the Table 4.2 of
+xref:reference.adoc#bib-hartley-zisserman[Hartley & Zisserman] for two degrees of freedom, p. 119) and
+stem:[t = 3.03\sigma] for stem:[\alpha = 0.99]. A threshold below stem:[\sigma] rejects most of the inliers. With 200
+points, normalised noise stem:[\sigma = 4 \cdot 10^{-3}], 20% outliers and the default threshold of 5e-3 (1.25 times
+stem:[\sigma]), the median error of RANSAC is 1.6e-3, against 8.3e-4 with a threshold of 1e-2 (2.5 times stem:[\sigma]);
+MSAC fails in about 40% of the runs with the default (131 of 300 in the table below) and has the same error as RANSAC
+with 1e-2.
+
+*Stop threshold of LMedS and PROMedS.* It is the residual below which a model is good enough to stop the search, and for
+PROMedS it limits the inliers too. The default of 1e-3 is about the median residual of data with stem:[\sigma = 10^{-3}]
+(1.18 stem:[\sigma], the median of a Rayleigh distribution), so with such noise it is not reached and the search runs to
+its limit: with the data of the examples and the default stop threshold LMedS takes 146 iterations and PROMedS 5000, the
+cap of `maxIterations`, because its number of samples does not adapt. With `setStopThreshold(2e-3)` PROMedS ends in 3 to
+29 iterations (200 runs) and the result is the same. Set it near the median residual that you expect, in the units of
+the residual. With the *radial* PROMedS and pixels the default is much too small: no point is at less than 1e-3 pixels
+of a model, so the set of inliers by threshold is empty, it is the set kept, `getInliersData().getNumInliers()` is 0
+(with the example data of the <<examples,radial example>>, in all runs), so the refiner is not ready, the estimator
+catches the exception and the unrefined model is returned silently. Set `setStopThreshold` to about the noise in pixels
+there (0.3 with that data gives about 100 inliers).
+
+[#quality-scores]
+== Quality scores of PROSAC and PROMedS
+
+PROSAC and PROMedS take one *quality score* per correspondence, `double[] qualityScores`, as a constructor argument or
+with `setQualityScores`. The correspondences are sorted by decreasing score (larger is better; only the order matters,
+not the scale of the values), and the samples are drawn first from the best ones, a pool that grows as the
+iterations go on. If the best correspondences are inliers, a sample of them is found at once; if the scores say nothing,
+the progressive sampling brings no advantage. Typical scores are the similarity of the descriptors of the
+two points of a match, or the inverse of the distance between the best and the second best match.
+
+* The array must have one entry per point: with another length `isReady()` is `false` and `estimate()` throws
+  `NotReadyException`; it must also have at least as many entries as the minimum number of points, or
+  `setQualityScores` and the constructors throw `IllegalArgumentException`.
+* The base classes ignore `setQualityScores` and `getQualityScores()` returns `null` in RANSAC, LMedS and MSAC.
+* The scores only drive the sampling: the points are still scored with all the correspondences, so a bad score for an
+  inlier costs speed, not accuracy.
+* With the data of the example (inliers scored in 0.4 to 1.0 and outliers in 0 to 0.7, 20% of outliers) PROSAC
+  needed 3 to 8 iterations in 500 runs, because the best correspondences are inliers; the model of such a sample is a
+  rough one (median error 7.4e-3 without refinement, 2.0e-4 with it), so keep the refinement with PROSAC. With
+  uniformly random scores and 70% of outliers, PROSAC failed in 1 of 300 runs, and PROMedS in all of them, as it did
+  with good scores (see <<choosing,below>>).
+* `maxOutliersProportion` (0.8), `eta0` (0.05) and `beta` (0.01) of the progressive methods are those of
+  `irurueta-numerical`; the distortion estimators do not change them.
+
+[#algorithm]
+== Algorithm as implemented
+
+Each `estimate()`:
+
+. Throws `LockedException` while another `estimate()` of the same instance runs, and `NotReadyException` if
+  `isReady()` is `false` (points of the same size, enough of them, quality scores for PROSAC and PROMedS). It creates
+  the listener that does the sampling (for the radial estimators it checks the number of coefficients and the intrinsic
+  parameters, and a failure is a `RobustEstimatorException`), locks the instance and clears the inliers and the
+  covariance of the previous call.
+. Runs the loop of `irurueta-numerical` for the method. Each iteration receives the indices of a subset of stem:[s]
+  correspondences, fits the model with the non-robust estimator of the family (`LMSERadialDistortionEstimator`, or
+  `LMSEDistortionEstimator`) and returns it as a candidate. A subset whose fit fails (for instance, two radial points at
+  the same radius for two coefficients) gives no candidate and the iteration continues. If no candidate was ever
+  accepted, `RobustEstimatorException`.
+. Keeps the inliers data of the best model, `RANSAC` and `PROSAC` only when `setComputeAndKeepInliersEnabled` or
+  `setComputeAndKeepResidualsEnabled` is on or the result is refined (the estimators switch them on for refinement).
+. Refines the result, see <<refinement,refinement>>, and unlocks the instance (in a `finally` block).
+
+[mermaid]
+....
+flowchart TD
+    A[Draw a subset of s correspondences] --> B[Fit the model to the subset]
+    B --> C{Fit succeeded?}
+    C -- no --> A
+    C -- yes --> D[Residuals of all the correspondences]
+    D --> E{Better than the best model?}
+    E -- yes --> F[Keep model and inliers data]
+    E -- no --> G{Stop criterion of the method?}
+    F --> G
+    G -- no --> A
+    G -- yes --> H{Any model found?}
+    H -- no --> Y[RobustEstimatorException]
+    H -- yes --> I[Refinement]
+....
+
+[#refinement]
+== Refinement
+
+`setResultRefined` is `true` by default. Refinement replaces the model of the best minimal sample, which was fitted
+to a few noisy points, by a fit over all the inliers. It is the part of the estimators that makes their accuracy
+independent of how lucky the sampling was (see the unrefined errors in <<quality-scores,quality scores>> and
+<<minimal-sample,subset size>>). The refiners are in `com.irurueta.geometry.refiners`.
+
+=== Radial distortion: one pass
+
+`RadialDistortionRobustEstimator.attemptRefine` builds a `RadialDistortionRefiner` with the model, the inliers data of
+the robust method, the points and a standard deviation:
+
+* RANSAC, MSAC and PROSAC: the threshold.
+* LMedS and PROMedS: the larger of the estimated threshold (the median residual of the best model) and the stop
+  threshold ("to avoid setting a threshold too strict", says the code).
+
+`RadialDistortionRefiner.refine` solves one linear least squares problem for the coefficients over the inliers (a
+singular value decomposition fit, `SvdMultiDimensionLinearFitter`, with the columns scaled by the largest squared
+radius), keeping the distortion centre and the intrinsic parameters of the initial model. It fails with
+`RefinerException` (the estimator catches it, and every `RuntimeException`, and returns the unrefined model) if there
+are fewer inliers than coefficients, or all the inliers are at the centre. The refined model replaces the original
+only if the sum of squared distances between predicted and measured distorted points over the inliers decreases. The
+inliers are not selected again, and `getInliersData()` is the one of the robust method: for LMedS and PROMedS about
+half of the points, which are those closest to the first model, so a first model that is not good limits the
+accuracy of the refinement (in the example below LMedS ends with a median error of 0.09 pixels, against
+0.02 of RANSAC).
+
+=== Other models: up to 10 passes
+
+`DistortionRobustEstimator.attemptRefine` repeats refit and selection. The nominal threshold stem:[t] is the
+threshold of RANSAC, MSAC and PROSAC, and 3 times the larger of the estimated and stop thresholds for LMedS and
+PROMedS (so that their half of inliers by construction becomes the points within three medians). In pass stem:[k] =
+0, 1, 2, ...:
+
+. `DistortionRefiner.refine` runs a `LMSEDistortionEstimator` of the kind over the current inliers (for pass 0, the
+  ones of the robust method). It does not start from the current parameters (they are used only to compare), which
+  matters for `RationalDistortion`: its estimator is the Levenberg-Marquardt fit that starts at the Brown-Conrady fit
+  and at a linear one, see xref:distortion-estimators-rational.adoc[]. If the total squared residual over those
+  inliers did not decrease, the refinement stops and the last accepted model is kept (the unrefined one in pass 0).
+. The residuals of all the correspondences with the new model are computed (`Double.MAX_VALUE` where the model cannot
+  distort a point), and the inliers for the next pass are those with residual at most stem:[\max(1, 3-k)\,t], that is,
+  3 times, 2 times and then 1 times the nominal threshold. A model estimated from a few points can be far from the
+  truth, so the wide threshold of the first passes recovers inliers that the robust method rejected, and it shrinks
+  once the model is closer.
+. The inliers data returned by `getInliersData()` is replaced by one with the residuals of all the points and the
+  inliers at the nominal threshold (a plain `InliersData`, no longer an instance of the class of the method, such as
+  `LMedSRobustEstimator.LMedSInliersData`).
+. The refinement stops if the new set has fewer inliers than the subset size, or, from pass 2 on, if the set is equal to
+  the one of the previous pass. Otherwise the next pass uses it. At most `MAX_REFINEMENT_PASSES` (10) fits are done.
+
+Any `RefinerException`, `LockedException`, `NotReadyException` or `RuntimeException` ends the refinement with the last
+accepted model; the result is never worse than the unrefined one, but the failure is silent, so check
+`getInliersData()` and the error of the result when it matters.
+
+[mermaid]
+....
+flowchart TD
+    A[Robust model and its inliers] --> B[Pass k: refit over the current inliers with DistortionRefiner]
+    B --> C{Total squared residual decreased?}
+    C -- no --> Z[Keep the last accepted model]
+    C -- yes --> D[Residuals of all the correspondences with the refined model]
+    D --> E[Inliers within max of 1 and 3 minus k times the nominal threshold]
+    E --> F{Fewer inliers than the subset size, or from pass 2 on the same as the previous pass?}
+    F -- yes --> Z
+    F -- no --> G{10 passes done?}
+    G -- yes --> Z
+    G -- no --> B
+....
+
+After refinement, `getInliersData()` has the inliers of the last accepted model; check that its `getNumInliers()` is
+plausible, since a robust estimator always returns a model, also from data without structure (with random distorted
+points the example estimator returned parameters with 2 inliers).
+
+[#covariance]
+== Covariance
+
+With `setCovarianceKept(true)` (default `false`) the estimators keep the covariance of the refined parameters,
+`getCovariance()`. With stem:[\mathbf{J}] the Jacobian of the distorted points of the inliers, in the order
+stem:[x_1, y_1, x_2, y_2, \dots], with respect to the parameters, and stem:[\sigma] the standard deviation of the
+refinement (the one of the previous section, that is the threshold or the larger of the estimated and stop thresholds),
+
+[stem]
+++++
+\mathbf{C} = \sigma^2 \left(\mathbf{J}^{\mathsf T} \mathbf{J}\right)^{-1}
+++++
+
+This is the usual covariance of a least squares estimate with errors of standard deviation stem:[\sigma] in every
+coordinate. In the radial refiner stem:[\mathbf{J}] is exact (the model is linear in the coefficients) and the matrix is
+computed by the linear fitter and scaled back from the scaled columns. In `DistortionRefiner` the Jacobian is
+estimated numerically (`JacobianEstimator` of `irurueta-numerical`) at the refined parameters.
+The matrix has the size of the parameters (the number of coefficients, or 5 for Brown-Conrady) and the same order as
+`getParameters()` or `getKParams()`. Both formulas were checked against an independent computation with the public API
+(Brown-Conrady with 160 inliers, and radial with 248 inliers): the matrices agree to rounding.
+
+stem:[\sigma] is not the real noise but the threshold, so the covariance is conservative: with the real stem:[\sigma_0]
+a better estimate is stem:[(\sigma_0/\sigma)^2 \mathbf{C}]. For `LMedS` and `PROMedS` it is the larger of the median
+residual and the stop threshold.
+
+The covariance is `null` when:
+
+* `setCovarianceKept(true)` was not called (it is reset to `null` at the start of every `estimate()`).
+* `setResultRefined(false)`: there is no refinement.
+* The refinement failed before computing it (for the radial one, fewer inliers than coefficients; for the generic one
+  in pass 0, any `RefinerException`).
+* The generic refiner could not compute it: the matrix stem:[\mathbf{J}^{\mathsf T}\mathbf{J}] is singular, the
+  Jacobian cannot be evaluated, or any entry of the result is not finite. The refinement then goes on, only the
+  covariance is `null`.
+
+When the refinement does not improve the robust model (the sum of squared residuals over the inliers does not
+decrease), the estimator returns the unrefined model, but the radial estimator and pass 0 of the generic one still keep
+the covariance that was computed for the refit. In the other passes of the generic one the covariance is replaced only
+by a pass that improves the model. So `getCovariance()` is the covariance of the last refit that improved the model (or
+of pass 0), and `null` if it could not be computed for that refit. It is not always the one of the returned model.
+
+*Why it can be very large for `RationalDistortion`.* The parameters of that model are not unique (see
+xref:distortion-rational.adoc#rational-non-unique[Rational]): the radial factor is a ratio of polynomials in
+stem:[r^2], and several numerators and denominators give almost the same mapping. Then stem:[\mathbf{J}] has columns
+that are nearly linearly dependent and stem:[\mathbf{J}^{\mathsf T} \mathbf{J}] is almost singular, so the estimate of
+the parameters is very sensitive to the noise, which is what a large covariance says, although the distorted points
+predicted by the model are as accurate as those of the other models. In the example below, with 200 points and noise
+of 1e-3, the standard deviation of the first radial coefficient `k1` is between 5.2e-3 and 5.4e-3 for
+`BrownConradyDistortion`, and between 3 and 61 for `RationalDistortion` (20000 runs); for `k2` it is 1.5e-2 against
+3 to 31. The parameters of the rational estimates change from run to run too (the covariance with them), so compare
+distorted points and not parameters with this model.
+
+[#choosing]
+== Choosing a method
+
+[cols="1,2,2,3",options="header"]
+|===
+|Method |Needs |Samples |Weak point
+|RANSAC |a threshold (about 2.5 times the noise) |uniform, adaptive number of samples |a too tight threshold loses
+inliers; accepts any outlier below the threshold.
+|MSAC |a threshold |uniform, adaptive |median of the truncated residuals: it fails above 50% of outliers and is
+sensitive to a tight threshold (measured below).
+|LMedS |a stop threshold (optional) |uniform, adaptive |fails above 50% of outliers; its inliers are half of the
+points, so the quality of the result depends on the refinement.
+|PROSAC |a threshold and quality scores |progressive, at most the number of samples for 80% of outliers, with early
+termination |worthless if the
+scores do not correlate with correctness; the first model is poor, so keep the refinement.
+|PROMedS |quality scores and a stop threshold |progressive |the weak points of LMedS, and a stop threshold that is
+also an inlier threshold; a default that never stops (radial: also an empty set of inliers).
+|===
+
+The table gives the median error (rms, in normalised coordinates, as in the <<minimal-sample,subset sizes>>) and the
+number of the 300 runs with an error of 1e-2 or more, or no result, for `BrownConradyDistortion` (200 points, outliers
+moved by 0.02 to 0.2, quality scores 0.4 to 1.0 for inliers and 0 to 0.7 for outliers), with the default thresholds.
+Each row has one fixed data set; only the sampling changes between runs.
+
+[cols="3,1,1,1,1,1",options="header"]
+|===
+|Situation |RANSAC |LMedS |MSAC |PROSAC |PROMedS
+|noise 1e-3, 20% outliers |2.1e-4 (0) |2.1e-4 (0) |2.1e-4 (0) |2.1e-4 (0) |2.1e-4 (0)
+|noise 1e-3, 40% outliers |3.8e-4 (0) |3.8e-4 (0) |3.8e-4 (0) |3.8e-4 (0) |3.8e-4 (0)
+|noise 1e-3, 55% outliers |3.3e-4 (0) |4.3e-3 (0) |1.8 (184) |3.3e-4 (0) |4.3e-3 (0)
+|noise 1e-3, 70% outliers |1.3e-3 (0) |1.5e-2 (300) |1.7 (250) |1.3e-3 (0) |1.5e-2 (300)
+|noise 4e-3, 20% outliers |1.6e-3 (0) |8.3e-4 (0) |3.7e-3 (131) |1.6e-3 (0) |8.3e-4 (0)
+|noise 1e-3, 20% outliers, 60 points |2.5e-4 (0) |2.5e-4 (0) |2.5e-4 (0) |2.5e-4 (0) |2.5e-4 (0)
+|===
+
+* Up to 40% of outliers every method gives the same result, and the choice is about speed (PROSAC, a few
+  iterations; PROMedS with its default stop threshold, 5000).
+* Above 50% only RANSAC and PROSAC are reliable here (PROSAC with scores that correlate with the truth). LMedS and
+  PROMedS degrade at 55% and fail at 70%, and MSAC fails before.
+* When the default threshold is tight for the noise (5e-3 is only 1.25 times the noise of 4e-3), RANSAC and PROSAC lose
+  inliers (1.6e-3 against 8.3e-4 with
+  the right threshold) and MSAC fails in 131 of 300 runs; LMedS and PROMedS, which estimate the scale from the data, are
+  better. Set the threshold to 2.5 to 3 times the noise.
+* The random sampling cannot be seeded, so these numbers are measurements, not guarantees; the tests of the library
+  tolerate one failure among three runs.
+
+[#degenerate]
+== Degenerate inputs and failures
+
+[cols="3,3",options="header"]
+|===
+|Input |Behaviour
+|Points of different sizes, or fewer than the minimum of the kind (2 for the radial estimators), in the constructors or
+`setPoints` |`IllegalArgumentException`
+|Fewer points than the subset size (`numKParams`, or minimum + 2), no points, or no quality scores of the right
+length in PROSAC and PROMedS |`isReady()` is `false`; `estimate()` throws `NotReadyException`
+|`BROWN_RADIAL_DISTORTION` or `null` kind in `DistortionRobustEstimator` |`IllegalArgumentException`
+|`setPreliminarySubsetSize` below the minimum, `setNumKParams(0)`, a threshold or stop threshold of 0 or less, a
+confidence outside 0 to 1, a progress delta outside 0 to 1 |`IllegalArgumentException`
+|Changing a setting during `estimate()` (from a listener) |`LockedException`
+|Intrinsic parameters that are not valid (a focal length of 0) in the radial estimators |`RobustEstimatorException`
+|Points that do not allow any model (all the same point, all the points of a radial estimator at one radius with two
+coefficients) |`RobustEstimatorException`: no subset gives a model
+|Outliers above what the method can take, or no structure in the data |a wrong model without exception: check
+`getInliersData().getNumInliers()`
+|A model that cannot distort a point (beyond the fold, `RationalDistortion` with a denominator that is not positive)
+|that correspondence has residual `Double.MAX_VALUE` in the generic estimators
+|Refinement that fails |the unrefined model, without exception; the covariance is `null`
+|===
+
+The behaviours of the table were checked with the public API. The fold and the range of validity of each model are those
+of xref:lens-distortion.adoc[], and the degenerate configurations of the fits are those of
+xref:distortion-estimators.adoc[] and its pages.
+
+[#numerical]
+== Numerical considerations and complexity
+
+Every iteration costs one fit of the subset plus stem:[n] residual evaluations, and for LMedS, MSAC and PROMedS the
+median of the residuals (stem:[O(n)] by selection). A run is stem:[O(N(C_s + n))] with stem:[N] the number of iterations
+(at most `maxIterations`) and stem:[C_s] the cost of one fit; refinement adds up to 10 fits over the inliers and
+residual evaluations for each. The cost of the fits is that of the estimators of the family:
+a small linear problem for the radial and most generic kinds, and Levenberg-Marquardt fits from two starting points for
+`RationalDistortion`, which makes it the slowest. With the examples (200 points, Brown-Conrady) a run took under 1
+millisecond for RANSAC, MSAC, LMedS and PROSAC, and about 19 milliseconds for PROMedS with its default stop threshold
+(5000 iterations) on the machine used, in the order of magnitude; times are not a guarantee.
+
+* The estimators do not modify the points, and keep references to the lists, so do not change the lists during
+  `estimate()`.
+* The sampling uses the random generator of `irurueta-numerical`, which cannot be seeded: two runs on the same data
+  can differ, and the tests of the library tolerate one failure among three runs.
+* Instances are not thread-safe: use one instance per thread. The `locked` flag only protects against changes from a
+  listener during an estimation of the same thread.
+
+[#examples]
+== Examples
+
+All the examples were compiled and run with the public API. The sampling cannot be seeded, so the results are written
+as bounds seen in several series of 20000 runs of each (the extremes of all of them); the data are generated with a
+seeded
+`Random`. The first fragments build the data of the other ones.
+
+[source,java]
+----
+import com.irurueta.geometry.InhomogeneousPoint2D;
+import com.irurueta.geometry.Point2D;
+import com.irurueta.geometry.distortion.BrownConradyDistortion;
+import com.irurueta.geometry.distortion.Distortion;
+import com.irurueta.geometry.distortion.DistortionKind;
+import com.irurueta.geometry.distortion.NormalizedDistortion;
+import com.irurueta.geometry.distortion.RadialDistortion;
+import com.irurueta.geometry.distortion.RationalDistortion;
+import com.irurueta.geometry.distortion.estimators.*;
+import com.irurueta.geometry.refiners.DistortionRefiner;
+import com.irurueta.numerical.robust.RobustEstimatorMethod;
+import java.util.ArrayList;
+import java.util.Locale;
+import java.util.Random;
+----
+
+The data: 200 correspondences of a Brown-Conrady distortion, in normalised coordinates, with noise of 1e-3, one in five
+being an outlier, and a quality score for each.
+
+[source,java]
+----
+final var truth = new BrownConradyDistortion(-0.2, 0.05, 0.001, -0.002, 0.01);
+final var random = new Random(1234);          // generates the data only: the robust sampling cannot be seeded
+final var undistorted = new ArrayList<Point2D>();
+final var distorted = new ArrayList<Point2D>();
+final var scores = new double[200];           // quality of each correspondence: larger is better
+for (var i = 0; i < 200; i++) {
+    final var u = new InhomogeneousPoint2D(-0.8 + 1.6 * random.nextDouble(), -0.8 + 1.6 * random.nextDouble());
+    final var d = truth.distort(u);
+    if (i % 5 == 0) {
+        // outlier: moved by 0.02 to 0.2 in a random direction, with a poor score
+        final var angle = 2.0 * Math.PI * random.nextDouble();
+        final var offset = 0.02 + 0.18 * random.nextDouble();
+        distorted.add(new InhomogeneousPoint2D(
+                d.getInhomX() + offset * Math.cos(angle), d.getInhomY() + offset * Math.sin(angle)));
+        scores[i] = 0.7 * random.nextDouble();
+    } else {
+        distorted.add(new InhomogeneousPoint2D(
+                d.getInhomX() + 1e-3 * random.nextGaussian(), d.getInhomY() + 1e-3 * random.nextGaussian()));
+        scores[i] = 0.4 + 0.6 * random.nextDouble();
+    }
+    undistorted.add(u);
+}
+----
+
+The error that the examples print: the root mean square distance, over a grid, between the points distorted by an
+estimate and by the true distortion.
+
+[source,java]
+----
+static double rms(final NormalizedDistortion estimate, final Distortion truth) throws Exception {
+    var sum = 0.0;
+    var count = 0;
+    for (var x = -0.8; x <= 0.8; x += 0.1) {
+        for (var y = -0.8; y <= 0.8; y += 0.1) {
+            final var u = new InhomogeneousPoint2D(x, y);
+            final var distance = estimate.distort(u).distanceTo(truth.distort(u));
+            sum += distance * distance;
+            count++;
+        }
+    }
+    return Math.sqrt(sum / count);
+}
+----
+
+The least squares estimator, for comparison, which uses all the points, outliers included:
+
+[source,java]
+----
+final var lmse = DistortionEstimator.create(DistortionKind.BROWN_CONRADY_DISTORTION);
+lmse.setPoints(distorted, undistorted);
+System.out.printf(Locale.ROOT, "LMSE: rms %.1e%n", rms(lmse.estimate(), truth));
+----
+
+It prints an error of about 9.4e-3 (the same in every run: it is deterministic).
+
+*RANSAC*, with a threshold of 2.5 times the noise:
+
+[source,java]
+----
+final var ransac = new RANSACDistortionRobustEstimator(
+        DistortionKind.BROWN_CONRADY_DISTORTION, distorted, undistorted);
+ransac.setThreshold(2.5e-3);
+final var ransacResult = ransac.estimate();
+System.out.printf(Locale.ROOT, "RANSAC: %d inliers, rms %.1e%n",
+        ransac.getInliersData().getNumInliers(), rms(ransacResult, truth));
+----
+
+*LMedS*, with a stop threshold of about twice the median residual that the noise gives:
+
+[source,java]
+----
+final var lmeds = new LMedSDistortionRobustEstimator(
+        DistortionKind.BROWN_CONRADY_DISTORTION, distorted, undistorted);
+lmeds.setStopThreshold(2e-3);
+final var lmedsResult = lmeds.estimate();
+System.out.printf(Locale.ROOT, "LMedS: %d inliers, rms %.1e%n",
+        lmeds.getInliersData().getNumInliers(), rms(lmedsResult, truth));
+----
+
+*MSAC*:
+
+[source,java]
+----
+final var msac = new MSACDistortionRobustEstimator(
+        DistortionKind.BROWN_CONRADY_DISTORTION, distorted, undistorted);
+msac.setThreshold(2.5e-3);
+final var msacResult = msac.estimate();
+System.out.printf(Locale.ROOT, "MSAC: %d inliers, rms %.1e%n",
+        msac.getInliersData().getNumInliers(), rms(msacResult, truth));
+----
+
+*PROSAC*, with the quality scores:
+
+[source,java]
+----
+final var prosac = new PROSACDistortionRobustEstimator(
+        DistortionKind.BROWN_CONRADY_DISTORTION, distorted, undistorted, scores);
+prosac.setThreshold(2.5e-3);
+final var prosacResult = prosac.estimate();
+System.out.printf(Locale.ROOT, "PROSAC: %d inliers, rms %.1e%n",
+        prosac.getInliersData().getNumInliers(), rms(prosacResult, truth));
+----
+
+*PROMedS*, with the quality scores and the stop threshold of LMedS:
+
+[source,java]
+----
+final var promeds = new PROMedSDistortionRobustEstimator(
+        DistortionKind.BROWN_CONRADY_DISTORTION, distorted, undistorted, scores);
+promeds.setStopThreshold(2e-3);
+final var promedsResult = promeds.estimate();
+System.out.printf(Locale.ROOT, "PROMedS: %d inliers, rms %.1e%n",
+        promeds.getInliersData().getNumInliers(), rms(promedsResult, truth));
+----
+
+Bounds of the printed values over 20000 runs (the error is the same in every run for LMSE):
+
+[cols="1,1,1",options="header"]
+|===
+|Estimator |Inliers |Error (rms)
+|LMSE (all the points) |- |9.4e-3
+|RANSAC |153 |2.0e-4 to 2.1e-4
+|LMedS |160 |2.0e-4
+|MSAC |153 |2.0e-4 to 2.1e-4
+|PROSAC |153 |2.0e-4 to 2.1e-4
+|PROMedS |160 |2.0e-4
+|===
+
+The 40 outliers are always rejected. The inliers of RANSAC, MSAC and PROSAC are the points at less than the threshold
+of 2.5e-3 from the refined model, 153 of the 160 good ones (with a threshold of 2.5 times the noise, the expected
+proportion of inliers is 95.6%); those of LMedS and PROMedS are the points within the nominal threshold of the
+refinement, 3 times the larger of the estimated and stop thresholds, at least 6e-3, which are all the 160. Without
+refinement (`setResultRefined(false)`, 500 runs of a throwaway program with the same settings) the median error of the
+best minimal sample was 1.8e-3 for RANSAC, 3.1e-3 for LMedS, 1.9e-3 for MSAC and 7.4e-3 for PROSAC and PROMedS, with
+worst runs of 1.8e-2 to 4.3e-2, and the inliers of LMedS and PROMedS were 100, half of the 200 points. The refinement
+makes the five estimators equal.
+
+The refiner can also be applied by hand to the unrefined model of the best minimal sample (RANSAC keeps the inliers
+data only when refinement is on or when asked to):
+
+[source,java]
+----
+final var raw = new RANSACDistortionRobustEstimator(
+        DistortionKind.BROWN_CONRADY_DISTORTION, distorted, undistorted);
+raw.setThreshold(2.5e-3);
+raw.setResultRefined(false);
+raw.setComputeAndKeepInliersEnabled(true);
+raw.setComputeAndKeepResidualsEnabled(true);
+final var rawResult = raw.estimate();
+final var refiner = new DistortionRefiner(
+        rawResult, true, raw.getInliersData(), undistorted, distorted, 2.5e-3);
+final var refinedResult = refiner.refine();
+System.out.printf(Locale.ROOT, "raw: rms %.1e, refined once: rms %.1e, covariance kept: %b%n",
+        rms(rawResult, truth), rms(refinedResult, truth), refiner.getCovariance() != null);
+----
+
+The unrefined model had an error between 1.3e-4 and 3.1e-2 in 20000 runs, and one refinement pass over its inliers
+between 6.3e-5 and 9.3e-3 (the covariance was kept in all of them). A single pass is not always enough: the inliers
+of a poor first model contain wrong correspondences. The estimator selects them again after each pass, and ends with
+2.0e-4 to 2.1e-4 in all the runs (above).
+
+The covariance of the refined parameters, for the Brown-Conrady estimate and for a `RationalDistortion` fitted to the
+same undistorted points (here without outliers):
+
+[source,java]
+----
+final var withCovariance = new RANSACDistortionRobustEstimator(
+        DistortionKind.BROWN_CONRADY_DISTORTION, distorted, undistorted);
+withCovariance.setThreshold(2.5e-3);
+withCovariance.setCovarianceKept(true);
+withCovariance.estimate();
+final var bcCovariance = withCovariance.getCovariance();      // 5 x 5, in the order of getParameters()
+System.out.printf(Locale.ROOT, "Brown-Conrady: std k1 %.1e, k2 %.1e%n",
+        Math.sqrt(bcCovariance.getElementAt(0, 0)), Math.sqrt(bcCovariance.getElementAt(1, 1)));
+
+final var rationalTruth = new RationalDistortion(-0.2, 0.05, 0.001, -0.002, 0.01, 0.05, 0.02, 0.01);
+final var rationalDistorted = new ArrayList<Point2D>();
+for (final var u : undistorted) {
+    final var d = rationalTruth.distort(u);
+    rationalDistorted.add(new InhomogeneousPoint2D(
+            d.getInhomX() + 1e-3 * random.nextGaussian(), d.getInhomY() + 1e-3 * random.nextGaussian()));
+}
+final var rational = new RANSACDistortionRobustEstimator(
+        DistortionKind.RATIONAL_DISTORTION, rationalDistorted, undistorted);
+rational.setThreshold(2.5e-3);
+rational.setCovarianceKept(true);
+rational.estimate();
+final var rationalCovariance = rational.getCovariance();      // 8 x 8
+System.out.printf(Locale.ROOT, "Rational: std k1 %.1e, k2 %.1e%n",
+        Math.sqrt(rationalCovariance.getElementAt(0, 0)), Math.sqrt(rationalCovariance.getElementAt(1, 1)));
+----
+
+Bounds over 20000 runs: `Brown-Conrady: std k1` 5.2e-3 to 5.4e-3 and `k2` 1.5e-2; `Rational: std k1` 3 to 61 and
+`k2` 3 to 31. The parameters themselves are those of `getParameters()`, and the rational ones are not unique, so do not
+compare them with the true ones.
+
+The radial estimators, in pixels. The data are 300 correspondences of a `RadialDistortion` in an image of 640 by 480
+pixels with a focal length of 500 pixels, noise of 0.3 pixels in each coordinate and 20% of outliers moved by 10 to 60
+pixels (the data of the figure at the start of the page):
+
+[source,java]
+----
+final var center = new InhomogeneousPoint2D(320.0, 240.0);
+final var radialTruth = new RadialDistortion(-0.28, 0.09, center, 500.0, 500.0, 0.0);
+final var radialRandom = new Random(2024);
+final var radialUndistorted = new ArrayList<Point2D>();
+final var radialDistorted = new ArrayList<Point2D>();
+final var radialScores = new double[300];
+for (var i = 0; i < 300; i++) {
+    final var u = new InhomogeneousPoint2D(640.0 * radialRandom.nextDouble(), 480.0 * radialRandom.nextDouble());
+    final var d = radialTruth.distort(u);
+    if (radialRandom.nextDouble() < 0.2) {
+        final var angle = 2.0 * Math.PI * radialRandom.nextDouble();
+        final var offset = 10.0 + 50.0 * radialRandom.nextDouble();
+        radialDistorted.add(new InhomogeneousPoint2D(
+                d.getInhomX() + offset * Math.cos(angle), d.getInhomY() + offset * Math.sin(angle)));
+        radialScores[i] = 0.7 * radialRandom.nextDouble();
+    } else {
+        radialDistorted.add(new InhomogeneousPoint2D(
+                d.getInhomX() + 0.3 * radialRandom.nextGaussian(), d.getInhomY() + 0.3 * radialRandom.nextGaussian()));
+        radialScores[i] = 0.4 + 0.6 * radialRandom.nextDouble();
+    }
+    radialUndistorted.add(u);
+}
+----
+
+The error of a radial estimate, in pixels, over a grid of the image:
+
+[source,java]
+----
+static double radialRms(final RadialDistortion estimate, final RadialDistortion truth) throws Exception {
+    var sum = 0.0;
+    var count = 0;
+    for (var x = 20.0; x < 640.0; x += 40.0) {
+        for (var y = 20.0; y < 480.0; y += 40.0) {
+            final var u = new InhomogeneousPoint2D(x, y);
+            final var distance = estimate.distort(u).distanceTo(truth.distort(u));
+            sum += distance * distance;
+            count++;
+        }
+    }
+    return Math.sqrt(sum / count);
+}
+----
+
+All the five methods, with their default thresholds (1.0 pixel for RANSAC, MSAC and PROSAC; 1e-3 pixels for LMedS and
+PROMedS):
+
+[source,java]
+----
+final var lmseRadial = new LMSERadialDistortionEstimator(radialDistorted, radialUndistorted, center);
+lmseRadial.setIntrinsic(center, 500.0, 500.0, 0.0);
+lmseRadial.setLMSESolutionAllowed(true);
+System.out.printf(Locale.ROOT, "LMSE radial: rms %.2f px%n", radialRms(lmseRadial.estimate(), radialTruth));
+for (final var method : RobustEstimatorMethod.values()) {
+    final var radial = RadialDistortionRobustEstimator.create(
+            radialDistorted, radialUndistorted, radialScores, method);
+    radial.setIntrinsic(center, 500.0, 500.0, 0.0);
+    final var radialResult = radial.estimate();
+    System.out.printf(Locale.ROOT, "%s radial: %d inliers, rms %.2f px%n", method,
+            radial.getInliersData().getNumInliers(), radialRms(radialResult, radialTruth));
+}
+----
+
+Bounds over 20000 runs (the error of LMSE, which uses all the points, is the same in every run):
+
+[cols="1,1,1,2",options="header"]
+|===
+|Estimator |Inliers |Error (rms, pixels) |Median error
+|LMSE (all the points) |- |1.89 |-
+|RANSAC |141 to 241 |0 to 1.6 |0.025
+|LMedS |150 |0 to 1.2 |0.09
+|MSAC |151 to 241 |0 to 1.0 |0.025
+|PROSAC |174 to 241 |0.02 to 0.18 |0.14
+|PROMedS |0 |0 to 0.18 |0.05
+|===
+
+The medians are those of a separate run of 20000 estimates with the same data; 99% of the RANSAC, MSAC and PROMedS
+errors are below 0.22 pixels, and 99% of the LMedS ones below 0.28. There are 243 correct correspondences and
+57 outliers (19%) moved by at least 10 pixels. The radial estimators refit once over the inliers of the robust method,
+without
+selecting them again (see <<refinement,refinement>>): the inliers are those of the best minimal sample (141 to 241 of
+243 for RANSAC, MSAC and PROSAC with a threshold of 1 pixel) or, in LMedS, the 150 points at or below the median
+residual (half of the points), so the errors are larger than those of the generic estimators, though 90% of the RANSAC
+and MSAC runs end under 0.1 pixels. PROMedS prints 0 inliers in every run: with a stop threshold of 1e-3 pixels no point
+is an inlier by threshold, that set is the smaller one and the one kept, and the refinement does nothing (see
+<<thresholds,thresholds>>).
+
+PROMedS with a stop threshold of the size of the noise, which gives it a non-empty set of inliers:
+
+[source,java]
+----
+final var radialPromeds = new PROMedSRadialDistortionRobustEstimator(
+        radialDistorted, radialUndistorted, radialScores);
+radialPromeds.setIntrinsic(center, 500.0, 500.0, 0.0);
+radialPromeds.setStopThreshold(0.3);
+final var radialPromedsResult = radialPromeds.estimate();
+System.out.printf(Locale.ROOT, "PROMedS radial stop 0.3: %d inliers, rms %.2f px%n",
+        radialPromeds.getInliersData().getNumInliers(), radialRms(radialPromedsResult, radialTruth));
+----
+
+It prints 82 to 109 inliers and an error of at most 0.25 pixels over 20000 runs (the median is about 0.1 pixels).
+
+== References
+
+Full citations are in the xref:reference.adoc#bibliography[bibliography]. Sources actually read for this page:
+
+* xref:reference.adoc#bib-hartley-zisserman[Hartley & Zisserman] &#167;4.7 (pp. 118-122): the distance threshold of a
+  two dimensional error (Table 4.2, p. 119, consulted again for this page), the number of samples (eq. 4.18 and Table
+  4.3, p. 119, consulted again: the numbers of the table of <<minimal-sample,subset sizes>> are those of the book).
+* The source code of the classes listed below, of the tests of the estimators, and of the robust estimators of
+  `irurueta-numerical` 1.8.0-SNAPSHOT (`RANSACRobustEstimator`, `LMedSRobustEstimator`, `MSACRobustEstimator`,
+  `PROSACRobustEstimator`, `PROMedSRobustEstimator`, `RobustEstimatorUtils`, read from the sources jar of the version of
+  `pom.xml`). They are identical in behaviour to those of 1.7.2, which xref:estimators.adoc[] cites: only the order of
+  two members of `PROMedSRobustEstimator` and of `SubsetSelector`, and a `final` modifier in `LMedSRobustEstimator`,
+  changed.
+
+Only cited, not consulted for this page: xref:reference.adoc#bib-fischler-bolles[Fischler & Bolles] for RANSAC,
+xref:reference.adoc#bib-rousseeuw-lms[Rousseeuw] for LMedS,
+xref:reference.adoc#bib-torr-zisserman-mlesac[Torr & Zisserman] for the name MSAC and
+xref:reference.adoc#bib-chum-matas-prosac[Chum & Matas] for PROSAC. The behaviour of each method is that of the library
+code, summarised on xref:estimators.adoc[], which also tells where it differs from those papers.
+
+== Key classes
+
+* `com.irurueta.geometry.distortion.estimators`: `RadialDistortionRobustEstimator` and its RANSAC, LMedS, MSAC, PROSAC
+  and PROMedS versions (`RANSACRadialDistortionRobustEstimator` and so on), `RadialDistortionRobustEstimatorListener`;
+  `DistortionRobustEstimator` and its RANSAC, LMedS, MSAC, PROSAC and PROMedS versions
+  (`RANSACDistortionRobustEstimator` and so on), `DistortionRobustEstimatorListener`; the estimators that fit each
+  sample, `LMSERadialDistortionEstimator` and `LMSEDistortionEstimator`.
+* `com.irurueta.geometry.refiners`: `RadialDistortionRefiner` and `DistortionRefiner`.
+* `com.irurueta.numerical.robust` (`irurueta-numerical`): `RobustEstimator`, `RobustEstimatorMethod`,
+  `RANSACRobustEstimator`, `LMedSRobustEstimator`, `MSACRobustEstimator`, `PROSACRobustEstimator`,
+  `PROMedSRobustEstimator`, `InliersData`.
+* `com.irurueta.geometry.distortion`: `RadialDistortion`, `NormalizedDistortion`, `DistortionKind`.
+
+== Related pages
+
+* xref:estimators.adoc[] -- the five robust methods, the number of samples and the common architecture.
+* xref:distortion-estimators.adoc[] -- cost function, minimum number of points, weights and the linear solver.
+* xref:distortion-estimators-radial.adoc[] -- the non-robust radial estimators.
+* xref:distortion-estimators-linear.adoc[], xref:distortion-estimators-rational.adoc[],
+  xref:distortion-estimators-field-of-view.adoc[] -- how each kind is fitted to each subset.
+* xref:lens-distortion.adoc[] -- the models, their conventions and the fold.
+* xref:notation.adoc[] -- symbols used in the equations.

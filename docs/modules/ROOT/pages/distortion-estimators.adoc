@@ -1,0 +1,596 @@
+= Distortion estimators: overview
+:description: Overview of the lens distortion estimators: cost function, meaning of the weights, minimum number of correspondences of each model derived from the radial and perpendicular equations, the linear solver with column scaling shared by all of them, how to normalise pixels, and the algorithm used for each kind.
+:keywords: distortion estimator, DistortionEstimator, LMSEDistortionEstimator, WeightedDistortionEstimator, DistortionLinearSolver, minimum number of points, weights, column scaling, QR, normalised coordinates, least squares
+:stem: latexmath
+:residuals-alt: Two panels. Left: twenty-four points of the normalised plane, each with its undistorted position as an empty circle, the position predicted by the fitted model as a green dot, the observed position as a red dot joined to the prediction by a red residual segment, and a dashed circle of radius two sigma around the prediction. Right: for each point a grey bar with its squared residual and a blue bar with the same value multiplied by the squared weight, where the blue bars of the noisy points are as small as those of the accurate points
+:radperp-alt: Two zoomed panels. Left, a Brown-Conrady lens: from the undistorted point u a red arrow along the ray through the centre gives the radial part of the displacement, a green arrow perpendicular to the ray gives the perpendicular part and a dashed arrow joins u to the observed point d. Right, a Kannala-Brandt lens: the displacement lies entirely on the ray, so it has no perpendicular part
+
+NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
+
+The distortion estimators find the parameters of a `Distortion` from correspondences between undistorted and distorted
+points. This page explains what is common to all of them: the cost they minimise and the effect of the weights, how many
+correspondences each model needs and why, how the linear systems are solved, how to obtain the correspondences from
+pixels, and which algorithm each kind uses. The details of each family are in separate pages:
+xref:distortion-estimators-radial.adoc[] (the Brown radial model, with its own estimators),
+xref:distortion-estimators-linear.adoc[] (Brown-Conrady, Kannala-Brandt, thin prism fisheye and division),
+xref:distortion-estimators-rational.adoc[], xref:distortion-estimators-field-of-view.adoc[] and
+xref:distortion-estimators-robust.adoc[] (RANSAC, LMedS, MSAC, PROSAC and PROMedS versions and the refiners). The models
+themselves are described in xref:lens-distortion.adoc[].
+
+[#problem-statement]
+== Problem statement
+
+Given stem:[n] undistorted points stem:[\mathbf{x}_i] and the distorted points stem:[\mathbf{x}_{d,i}] observed for
+them, both in normalised coordinates (see <<normalised-correspondences>>), find the parameters stem:[\theta] of a
+model stem:[f(\mathbf{x};\theta)] that maps an undistorted point to the distorted one (the direction of `distort`).
+Estimating the coefficients linearly from the residual between the observed and the ideal points is the idea of
+xref:reference.adoc#bib-zhang-2000[Zhang].
+
+* `DistortionEstimator` is the abstract base class of the estimators of every kind except `BROWN_RADIAL_DISTORTION`.
+  `DistortionEstimator.create(kind)` returns a `LMSEDistortionEstimator`; `create(kind, type)` with
+  `DistortionEstimatorType.WEIGHTED_DISTORTION_ESTIMATOR` returns a `WeightedDistortionEstimator`. `estimate()` returns
+  a `NormalizedDistortion` that can be cast to the class of the kind. The brown radial model has a distortion centre,
+  intrinsic parameters and a variable number of coefficients, so it has its own estimators
+  (`RadialDistortionEstimator.create(type)`), with the same cost function and the same solver, described in
+  xref:distortion-estimators-radial.adoc[].
+* `LMSEDistortionEstimator` uses all the points with the same weight. `WeightedDistortionEstimator` takes one weight per
+  point and uses at most `maxPoints` of them (<<weights>>).
+* The robust estimators of xref:distortion-estimators-robust.adoc[] call `LMSEDistortionEstimator` on small subsets of
+  points.
+
+[#cost-function]
+== Cost function
+
+All the estimators except the one of the division model (see below) minimise the sum of the squared distances, in the
+distorted plane, between the observed points and
+the ones that the model predicts from the undistorted points, each one multiplied by the squared weight of its pair of
+points:
+
+[stem]
+++++
+\min_{\theta}\ \sum_{i=1}^{n} w_i^2\,\left\| f(\mathbf{x}_i;\theta)-\mathbf{x}_{d,i} \right\|^2
+++++
+
+with stem:[w_i = 1] in `LMSEDistortionEstimator`. The weights multiply the *residuals*
+stem:[\mathbf{r}_i = f(\mathbf{x}_i;\theta)-\mathbf{x}_{d,i}], so a larger weight gives more importance to the point.
+If the noise of the observed point stem:[i] has standard deviation stem:[\sigma_i] (independent and Gaussian), the
+maximum likelihood weight is stem:[w_i = 1/\sigma_i] (weights are not squared by the caller: the estimator squares
+them). Only the relative values matter: multiplying all the weights by the same factor does not change the minimiser.
+This is a weighted least squares problem in the sense of xref:reference.adoc#bib-nocedal-wright[Nocedal and Wright].
+
+image::distortion-estimation-residuals.svg["{residuals-alt}"]
+
+The figure uses a `BrownConradyDistortion` and a `WeightedDistortionEstimator` with exaggerated noise (standard
+deviation 0.008 for the even points and 0.024 for the odd ones, in normalised coordinates, which is a few pixels, so
+that the residuals can be seen). The residual of a noisy point is large, but multiplied by its weight its contribution
+to the cost is of the same size as that of an accurate point.
+
+How the minimisation is done depends on the kind (see <<algorithms>>):
+
+* For `BROWN_CONRADY_DISTORTION`, `KANNALA_BRANDT_DISTORTION` and `THIN_PRISM_FISHEYE_DISTORTION` the displacement
+  stem:[f(\mathbf{x};\theta)-\mathbf{x}] is linear in stem:[\theta] (after mapping the point with stem:[\arctan(r)/r]
+  for the fisheye models), so the cost is exactly stem:[\left\| W(A\theta-\mathbf{b}) \right\|^2], with two rows of
+  stem:[A] per point, and it is solved with one linear least squares problem (<<linear-solver>>).
+* For `DIVISION_DISTORTION` the equations are also linear, but they come from the undistortion formula, so the
+  residual is an algebraic one (the division model of xref:reference.adoc#bib-fitzgibbon-division[Fitzgibbon]) and not
+  the distance between distorted points (see
+  xref:distortion-estimators-linear.adoc[]).
+* For `RATIONAL_DISTORTION` the model is not linear in the denominator coefficients: it is minimised with
+  Levenberg-Marquardt from two starting points (xref:distortion-estimators-rational.adoc[]).
+* For `FIELD_OF_VIEW_DISTORTION` the cost uses the radial component of each observed point, found with a
+  one-dimensional search (xref:distortion-estimators-field-of-view.adoc[]). The perpendicular component of the
+  observed point does not depend on stem:[\omega], so the minimiser is the one of the cost above.
+
+[#minimum-points]
+== Minimum number of points
+
+A correspondence gives two equations (the two coordinates of the observed point), but that does not mean that the
+minimum is half the number of parameters. Split the displacement
+stem:[\boldsymbol\delta = f(\mathbf{x};\theta)-\mathbf{x}] of a point stem:[\mathbf{x} = (x, y)] at distance stem:[r]
+from the origin into its components along the radius and perpendicular to it, with the unit vectors
+stem:[\mathbf{e}_r = (x, y)/r] and stem:[\mathbf{e}_p = (-y, x)/r]:
+
+[stem]
+++++
+\delta_r = \boldsymbol\delta\cdot\mathbf{e}_r, \qquad \delta_p = \boldsymbol\delta\cdot\mathbf{e}_p, \qquad
+\left\|\boldsymbol\delta\right\|^2 = \delta_r^2 + \delta_p^2
+++++
+
+Both components are independent equations in stem:[\theta]. The radial coefficients (stem:[k_1, k_2, \ldots] or
+stem:[\omega] or stem:[\lambda]) multiply stem:[\mathbf{x}] by a function of stem:[r], so they only enter
+stem:[\delta_r]: for a `BrownConradyDistortion` with stem:[f_r = k_1 r^2 + k_2 r^4 + k_3 r^6], a displacement
+stem:[f_r (x, y)] has radial component stem:[r f_r] and no perpendicular component. The tangential terms of the
+same model (the decentering terms of xref:reference.adoc#bib-brown-1971[Brown]), which are
+stem:[(2p_1 x y + p_2 (r^2 + 2x^2),\ p_1 (r^2 + 2y^2) + 2p_2 x y)], give (by multiplying by the unit vectors and
+simplifying)
+
+[stem]
+++++
+\delta_r = r\,(k_1 r^2 + k_2 r^4 + k_3 r^6) + 3r\,(p_1 y + p_2 x), \qquad \delta_p = r\,(p_1 x - p_2 y)
+++++
+
+so a single point gives *one* equation for the radial coefficients, and one equation for the tangential terms. The
+minimum number of points is therefore the larger of the number of points needed to determine the unknowns of
+stem:[\delta_p] and the number needed for the unknowns that remain in stem:[\delta_r]: here, two points fix stem:[p_1]
+and stem:[p_2], and stem:[k_1, k_2, k_3] need three points at different radii, so the minimum is 3.
+
+image::distortion-radial-perpendicular.svg["{radperp-alt}"]
+
+The same reasoning gives the table. For the thin prism fisheye model the point is first mapped to the fisheye plane
+stem:[(u, v) = (x, y)\arctan(r)/r] and stem:[t^2 = u^2 + v^2]; the prism terms stem:[s_{x1}, s_{y1}] add
+stem:[t\,(s_{y1} u - s_{x1} v)] to stem:[\delta_p] and stem:[t\,(s_{x1} u + s_{y1} v)] to stem:[\delta_r], so
+stem:[\delta_p] only gives the combinations stem:[p_2 + s_{x1}] and stem:[p_1 + s_{y1}], and stem:[\delta_r] keeps
+stem:[k_1, \ldots, k_4, p_1, p_2].
+
+[cols="3,1,3,3,1",options="header"]
+|===
+|Model |Params |Perpendicular unknowns |Radial unknowns left |Minimum
+
+|`BrownConradyDistortion` |5 |stem:[p_1, p_2] |stem:[k_1, k_2, k_3] |3
+|`KannalaBrandtDistortion` |4 |none (always zero) |stem:[k_1, k_2, k_3, k_4] |4
+|`ThinPrismFisheyeDistortion` |8 |stem:[p_2 + s_{x1}] and stem:[p_1 + s_{y1}] |stem:[k_1, \ldots, k_4, p_1, p_2] |6
+|`RationalDistortion` |8 |stem:[p_1, p_2] |stem:[k_1, \ldots, k_6] |6
+|`FieldOfViewDistortion` |1 |none |stem:[\omega] |1
+|`DivisionDistortion` |1 |none |stem:[\lambda] |1
+|`RadialDistortion` |stem:[q] |none (rows are parallel) |stem:[k_1, \ldots, k_q] |stem:[q]
+|===
+
+Here stem:[q] is `numKParams`, the number of coefficients of `RadialDistortionEstimator`.
+
+The first six rows are the values of `DistortionEstimator.getMinNumberOfPoints(kind)` (and of `getMinNumberOfPoints()`
+of an instance), and the estimator is ready (`isReady()`) only with at least that many points; the constructors and
+`setPoints` throw `IllegalArgumentException` with fewer. For the radial model,
+`RadialDistortionEstimator.getMinNumberOfMatchedPoints()` is stem:[q]: both rows of a point are proportional to
+its position, so they are one equation. These are the minima for exact data in general position. With noise, use many
+more points, and in the robust estimators the subsets have the minimum plus two points
+(xref:distortion-estimators-robust.adoc[]).
+
+The counts were also checked without using the derivation above. For each model, the Jacobian of the radial and
+perpendicular components of `distort` with respect to the parameters was computed by finite differences at points with
+different radii, and its numerical rank was found (singular values of the matrix with unit norm columns, tolerance
+1e-9). The rank of the whole system reaches the number of parameters with 3 points for Brown-Conrady (5 parameters),
+4 for Kannala-Brandt (4), 6 for the thin prism fisheye (8) and 6 for the rational model (8), and with one point fewer
+it is 4, 3, 7 and 7 respectively. The perpendicular rows have rank 2 for the models with tangential terms and 0 for the
+others. This was checked once with a scratch program, and it is not part of the test suite.
+
+=== Degenerate configurations
+
+* *Fewer different radii than radial unknowns.* Points on one circle give columns that are multiples of each other.
+  The solver finds them dependent and the estimator throws `DistortionEstimatorException` (cause:
+  `RankDeficientMatrixException`); see the example below. With points on a single line
+  through the centre, the perpendicular equations of the Brown-Conrady model (stem:[\delta_p] is proportional to
+  stem:[p_1 x - p_2 y]) only give one combination of stem:[p_1] and stem:[p_2]. The other one comes from the radial
+  equations, so at least 4 different radii are needed instead of 3.
+* *Points at the origin.* They have stem:[r = 0], so every radial equation is zero and the point carries no
+  information. If all the points are there, a column of the system is zero and the estimator throws
+  `DistortionEstimatorException` (message "Degenerate system: column 0 has a zero or non-finite norm").
+* *Radius 0.5 in the field of view model.* The distorted radius does not depend on stem:[\omega] there, so these
+  points (and the ones at the origin) are ignored; with no other point the fitter throws
+  `DistortionEstimatorException`.
+* *Zero weights.* A point with weight 0 gives rows of zeros: it does not contribute, but it still counts as one of the
+  selected points of `maxPoints`. If fewer than the minimum have non-zero weight the system is rank deficient and the
+  estimator throws `DistortionEstimatorException` (all the weights zero gives the zero column message above; the
+  rational fitter reports "Minimum 6 points with non-zero weight are required").
+
+[#weights]
+== Weights
+
+`WeightedDistortionEstimator` takes one weight per pair of points (`setPointsAndWeights`, or the constructors), which
+must have the same size as the lists of points: until it does, `isReady()` is `false` and `estimate()` throws
+`NotReadyException`. The larger the weight, the more relevant the point, and the weights multiply the residuals as in
+the <<cost-function>>.
+
+Only the points selected by the weights are used. `estimate()` calls `WeightSelection.selectWeights(weights,
+sortWeights, maxPoints)` of `irurueta-numerical`:
+
+* With `isSortWeightsEnabled()` (the default, `DEFAULT_SORT_WEIGHTS`) the `maxPoints` points with the largest weights
+  are selected.
+* Without it, the first `maxPoints` points of the lists are selected, whatever their weights.
+* `getMaxPoints()` is `DEFAULT_MAX_POINTS` = 50 by default, and `setMaxPoints` throws `IllegalArgumentException` for a
+  value smaller than the minimum of the kind. `setKind` raises `maxPoints` to the minimum of the new kind when it is
+  smaller. `WeightedRadialDistortionEstimator` has the same default.
+
+The selection is a limit on the cost of the estimation, not an outlier test: a wrong point with a large weight is used,
+and a good one with a small weight is dropped when there are more than `maxPoints` points. With at most 50 points all of
+them are used. The selected points are then solved with their weights, so the result is the weighted least squares fit
+over those points. Inputs are never modified.
+
+The following snippet shows the default limit, the rank deficient system of points on one circle, and a weighted
+estimation where the 10 wrong points have the smallest weights and are left out by the limit of 50:
+
+[source,java]
+----
+// minimum number of points of each kind (BROWN_RADIAL_DISTORTION has its own estimator)
+for (final var kind : DistortionKind.values()) {
+    if (kind != DistortionKind.BROWN_RADIAL_DISTORTION) {
+        System.out.println(kind + ": " + DistortionEstimator.getMinNumberOfPoints(kind));
+    }
+}
+
+// five exact correspondences, all at the same distance from the center: a single radius cannot
+// determine the three radial coefficients of the Brown-Conrady model
+final var lens = new BrownConradyDistortion(-0.25, 0.05, 0.01, -0.008, 0.01);
+final var undistorted = new ArrayList<Point2D>();
+final var distorted = new ArrayList<Point2D>();
+for (var i = 0; i < 5; i++) {
+    final var angle = 2.0 * Math.PI * i / 5.0;
+    final var point = new InhomogeneousPoint2D(0.5 * Math.cos(angle), 0.5 * Math.sin(angle));
+    undistorted.add(point);
+    distorted.add(lens.distort(point));
+}
+
+final var estimator = DistortionEstimator.create(DistortionKind.BROWN_CONRADY_DISTORTION,
+        DistortionEstimatorType.LMSE_DISTORTION_ESTIMATOR);
+estimator.setPoints(distorted, undistorted);
+try {
+    estimator.estimate();
+} catch (final DistortionEstimatorException e) {
+    System.out.println("rank deficient: " + e.getCause().getClass().getSimpleName());
+}
+
+// the default limit of the weighted version, and the points it keeps
+final var weighted = new WeightedDistortionEstimator(DistortionKind.BROWN_CONRADY_DISTORTION);
+System.out.println("max points: " + weighted.getMaxPoints() + ", sorted: " + weighted.isSortWeightsEnabled());
+
+// 60 correspondences: 50 exact ones with weight 1, followed by 10 wrong ones with weight 0.01; only the
+// 50 points with the largest weights are used, so the wrong ones are ignored
+final var points = new ArrayList<Point2D>();
+final var measured = new ArrayList<Point2D>();
+final var weights = new double[60];
+for (var i = 0; i < 60; i++) {
+    final var radius = 0.1 + 0.8 * i / 59.0;
+    final var point = new InhomogeneousPoint2D(radius * Math.cos(i), radius * Math.sin(i));
+    points.add(point);
+    final var observed = lens.distort(point);
+    final var wrong = i >= 50;
+    measured.add(wrong ? new InhomogeneousPoint2D(observed.getInhomX() + 0.1, observed.getInhomY() - 0.1)
+            : observed);
+    weights[i] = wrong ? 0.01 : 1.0;
+}
+weighted.setPointsAndWeights(measured, points, weights);
+final var estimated = (BrownConradyDistortion) weighted.estimate();
+System.out.printf(Locale.ROOT, "k1 = %.6f, k2 = %.6f%n", estimated.getK1(), estimated.getK2());
+
+----
+
+Its output is:
+
+----
+BROWN_CONRADY_DISTORTION: 3
+RATIONAL_DISTORTION: 6
+KANNALA_BRANDT_DISTORTION: 4
+FIELD_OF_VIEW_DISTORTION: 1
+THIN_PRISM_FISHEYE_DISTORTION: 6
+DIVISION_DISTORTION: 1
+rank deficient: RankDeficientMatrixException
+max points: 50, sorted: true
+k1 = -0.250000, k2 = 0.050000
+----
+
+The first six lines follow the order of the `DistortionKind` constants; the last line is the exact result (the true
+values are -0.25 and 0.05) to rounding errors, because the points left out are the wrong ones.
+
+[#linear-solver]
+== Linear solver
+
+The linear estimators of the Brown-Conrady, Kannala-Brandt, thin prism fisheye and division models
+(`LinearDistortionFitter`), the two linear starting points of the rational model and `RadialDistortionEstimator` all
+build a matrix stem:[A] with two rows per point (the equation of the x coordinate and the one of the y coordinate) and
+a right hand side stem:[\mathbf{b}], multiplying every row and its right hand side by the weight of the point, and
+then call the same package-private class, `DistortionLinearSolver`. Points with zero weight are skipped (their rows
+stay zero). The solver finds stem:[\theta] that minimises stem:[\left\| A\theta - \mathbf{b} \right\|^2]:
+
+. *Column norms.* The Euclidean norm stem:[n_j] of every column is computed. If one is zero or not finite (all the
+  points at the centre, all the weights zero, or non-finite data) it throws `DistortionEstimatorException`.
+. *Column scaling.* Every column is divided by its norm: stem:[\tilde A = A D^{-1}] with
+  stem:[D = \operatorname{diag}(n_j)].
+. *Economy QR.* `EconomyQRDecomposer` of `irurueta-algebra` decomposes stem:[\tilde A] and solves the system in the
+  least squares sense with a rounding error of `1e-12` (`RANK_TOLERANCE`). The system is rank deficient when some
+  diagonal element of stem:[R] is smaller than that in absolute value, and the decomposer throws
+  `RankDeficientMatrixException` (an `AlgebraException`), which the estimators report as a
+  `DistortionEstimatorException` (`RadialDistortionEstimatorException` for the radial ones). Because the columns have
+  unit norm, the tolerance is relative: the diagonal element stem:[|R_{jj}|] is the part of column stem:[j] that is
+  not explained by the previous columns, and is never larger than one. The check has no column pivoting, so it depends
+  on the order of the columns. `Utils.solve` is not used because it has no tolerance to detect rank deficient systems.
+. *Scaling back.* The solution of the scaled system is stem:[\mathbf{z}], and the parameters are
+  stem:[\theta_j = z_j / n_j]. A coefficient that is not finite throws `DistortionEstimatorException`.
+
+=== Why columns are scaled and rows are not
+
+Scaling columns does not change the solution: the minimiser of
+stem:[\left\| A D^{-1}\mathbf{z} - \mathbf{b} \right\|^2] is stem:[\mathbf{z} = D\theta^\star], and dividing by
+stem:[D] gives back stem:[\theta^\star]. It only improves the condition of the problem: the powers
+stem:[r^2, r^4, r^6, \ldots] of a radius smaller than one decay quickly, and with points near the centre the columns
+of the higher orders can be orders of magnitude smaller than the others. In a design matrix of the Brown-Conrady model
+(100 points in a disc of radius 0.5), the column norms go from 0.029 to 3.4 and the condition number is 2680; scaled,
+it is 77. Scaling also removes the dependence on the units of the coordinates: if every point is multiplied by
+stem:[\rho], every column is multiplied by a power of stem:[\rho] and the scaled matrix does not change (the same data
+in a disc of radius 1 have a condition number of 145 before scaling and the same 77 after it).
+
+Scaling *rows* is different: dividing row stem:[i] by stem:[s_i] turns the cost into stem:[\sum_i (r_i / s_i)^2],
+which gives each equation a new weight and changes the solution. This was the cause of GitHub issue #118: the old
+radial estimators divided each row by its squared norm, so the points near the distortion centre, whose rows are small
+and carry the least information about the distortion, got almost all the weight. With exact data the result does not
+change, because every weighting gives the same solution, so the tests did not detect it, but with noise it was very
+inaccurate. The issue reports, for 500 points with Gaussian noise and 2 coefficients, a median error of the model of
+267 times the noise standard deviation with the row normalisation and 0.058 with plain least squares. A scratch
+simulation written for this page (500 points in the unit disc, noise 0.002, 60 runs) gives 0.05 with the library, and
+an error larger than 100 times the standard deviation with the old row normalisation (it varies a lot between runs);
+neither is part of the test suite. Now the rows are only multiplied by the weights, and the solver scales columns.
+
+=== Numerical considerations and complexity
+
+* Coordinates must be normalised (<<normalised-correspondences>>): with pixels, stem:[r^6] is of the order of
+  stem:[10^{17}]. Column scaling compensates for the magnitude, but not for the loss of precision of mixing values of
+  so different sizes, and the models are defined in normalised coordinates anyway.
+* The coefficients of the higher orders are strongly correlated when the points cover only a part of the image
+  (stem:[r^2, r^4, r^6] are almost proportional over a short range of radii). With noise, individual coefficients can
+  differ a lot from those of the lens while the distorted points are almost the same; judge a result by the distorted
+  points, not by the coefficients (and see xref:distortion-rational.adoc#rational-non-unique[the non-unique parameters of
+  the rational model]).
+* Cost: stem:[O(n)] to collect the points, stem:[O(n\,p^2)] for the QR decomposition of a stem:[2n \times p] matrix
+  with stem:[p \le 8] parameters, and, for the weighted version, the cost of sorting the weights (stem:[O(n \log n)]).
+  The rational and field of view fitters add their iterations (their pages give them).
+
+[#normalised-correspondences]
+== Normalised correspondences from pixels
+
+Except for the brown radial model, the estimators work in normalised image coordinates: the principal point is the
+origin and the focal length is one (see xref:lens-distortion.adoc#conventions[the conventions]). Pixels are converted
+with the inverse of the matrix of intrinsic parameters, which is the conversion that `DistortedPinholeCamera` uses:
+
+[stem]
+++++
+y = \frac{v - c_y}{f_y}, \qquad x = \frac{u - c_x - s\,y}{f_x}
+++++
+
+where stem:[f_x, f_y] are the focal lengths, stem:[(c_x, c_y)] the principal point and stem:[s] the skew, all in
+pixels. The two lists of the estimator are:
+
+* *Undistorted points:* the pixels of the ideal pinhole camera, that is, where the linear camera would project the known
+  points (the corners of a calibration grid, for instance, projected with `PinholeCamera`), normalised.
+* *Distorted points:* the pixels measured in the image for the same points, normalised with the same intrinsics.
+
+Both lists must have the same size and order. The intrinsic parameters must be known: the estimators do not find them,
+and an error in the focal length or the principal point is absorbed by the distortion coefficients, which then are
+only valid with the same intrinsics. The weights are stem:[1/\sigma_i] with stem:[\sigma_i] the uncertainty of the
+measured pixel; as only their ratios matter, they may be expressed in pixels.
+
+The example simulates a camera of 1280 x 720 pixels with a Brown-Conrady lens and a grid of 45 points measured with
+noise, normalises them, and estimates the lens with `LMSEDistortionEstimator` and with `WeightedDistortionEstimator`.
+It then compares both fits with the true lens through the pixels that each `DistortedPinholeCamera` produces over the
+whole image. The classes are in `com.irurueta.geometry`, `com.irurueta.geometry.distortion` and
+`com.irurueta.geometry.distortion.estimators`:
+
+[source,java]
+----
+/** Converts a pixel to normalised coordinates: principal point at the origin and focal length one. */
+static Point2D normalise(final Point2D pixel, final PinholeCameraIntrinsicParameters intrinsics) {
+    final var y = (pixel.getInhomY() - intrinsics.getVerticalPrincipalPoint())
+            / intrinsics.getVerticalFocalLength();
+    final var x = (pixel.getInhomX() - intrinsics.getHorizontalPrincipalPoint() - intrinsics.getSkewness() * y)
+            / intrinsics.getHorizontalFocalLength();
+    return new InhomogeneousPoint2D(x, y);
+}
+
+/** Root mean square distance, in pixels, between the pixels distorted by two cameras over the whole image. */
+static double rmsDifference(final DistortedPinholeCamera expected, final DistortedPinholeCamera actual)
+        throws Exception {
+    var sum = 0.0;
+    var count = 0;
+    for (var v = 40.0; v <= 680.0; v += 40.0) {
+        for (var u = 40.0; u <= 1240.0; u += 40.0) {
+            final var pixel = new InhomogeneousPoint2D(u, v);
+            final var a = expected.distort(pixel);
+            final var b = actual.distort(pixel);
+            sum += Math.pow(a.getInhomX() - b.getInhomX(), 2) + Math.pow(a.getInhomY() - b.getInhomY(), 2);
+            count++;
+        }
+    }
+    return Math.sqrt(sum / count);
+}
+
+
+// linear camera with known intrinsics, and the lens that distorts its image
+final var intrinsics = new PinholeCameraIntrinsicParameters(800.0, 800.0, 640.0, 360.0, 0.0);
+final var camera = new PinholeCamera(intrinsics, new MatrixRotation3D(), new InhomogeneousPoint3D());
+final var lens = new BrownConradyDistortion(-0.25, 0.08, 0.001, -0.0008, 0.0);
+final var distortedCamera = new DistortedPinholeCamera(camera, lens);
+
+// ideal pixels of a grid of 9 x 5 corners, and the pixels measured by a detector that is more accurate
+// (0.15 px of noise) in the left half of the image than in the right half (0.6 px)
+final var random = new Random(1L);
+final var ideal = new ArrayList<Point2D>();
+final var measured = new ArrayList<Point2D>();
+final var sigmas = new ArrayList<Double>();
+for (var v = 60.0; v <= 660.0; v += 150.0) {
+    for (var u = 100.0; u <= 1180.0; u += 135.0) {
+        final var idealPixel = new InhomogeneousPoint2D(u, v);
+        final var distorted = distortedCamera.distort(idealPixel);
+        final var sigma = u < 640.0 ? 0.15 : 0.6;
+        ideal.add(idealPixel);
+        sigmas.add(sigma);
+        measured.add(new InhomogeneousPoint2D(distorted.getInhomX() + sigma * random.nextGaussian(),
+                distorted.getInhomY() + sigma * random.nextGaussian()));
+    }
+}
+
+// the estimators work in normalised coordinates, so both lists are normalised with the intrinsics
+final var normalisedIdeal = new ArrayList<Point2D>();
+final var normalisedMeasured = new ArrayList<Point2D>();
+for (var i = 0; i < ideal.size(); i++) {
+    normalisedIdeal.add(normalise(ideal.get(i), intrinsics));
+    normalisedMeasured.add(normalise(measured.get(i), intrinsics));
+}
+
+// all the points with the same weight
+final var estimator = new LMSEDistortionEstimator(DistortionKind.BROWN_CONRADY_DISTORTION,
+        normalisedMeasured, normalisedIdeal);
+final var estimated = (BrownConradyDistortion) estimator.estimate();
+
+// the optimal weights are 1 / sigma (in pixels, which only changes them by a common factor)
+final var weights = new double[ideal.size()];
+for (var i = 0; i < weights.length; i++) {
+    weights[i] = 1.0 / sigmas.get(i);
+}
+final var weightedEstimator = new WeightedDistortionEstimator(DistortionKind.BROWN_CONRADY_DISTORTION,
+        normalisedMeasured, normalisedIdeal, weights);
+final var weightedEstimated = (BrownConradyDistortion) weightedEstimator.estimate();
+
+System.out.printf(Locale.ROOT, "k1 = %.4f, k2 = %.4f%n", estimated.getK1(), estimated.getK2());
+System.out.printf(Locale.ROOT, "weighted k1 = %.4f, k2 = %.4f%n", weightedEstimated.getK1(),
+        weightedEstimated.getK2());
+System.out.printf(Locale.ROOT, "rms error in pixels: %.3f, weighted: %.3f%n",
+        rmsDifference(distortedCamera, new DistortedPinholeCamera(camera, estimated)),
+        rmsDifference(distortedCamera, new DistortedPinholeCamera(camera, weightedEstimated)));
+
+----
+
+The program prints (the random generator is seeded, so the numbers are reproducible):
+
+----
+k1 = -0.2443, k2 = 0.0653
+weighted k1 = -0.2490, k2 = 0.0838
+rms error in pixels: 0.214, weighted: 0.182
+----
+
+The true values are stem:[k_1 = -0.25] and stem:[k_2 = 0.08], and both fits reproduce the distortion of the image within
+a quarter of a pixel (root mean square over a grid of 31 x 17 pixels), with 0.15 and 0.6 pixels of noise in the
+measurements. With these weights the weighted estimator is better on average: over 200 other seeds (not shown in the
+snippet) the mean of the root mean square error was 0.17 pixels for the unweighted fit and 0.11 pixels for the weighted
+one, and the weighted fit was better in 170 of the 200 runs.
+
+[#algorithms]
+== Algorithm used for each kind
+
+`DistortionEstimator` does not implement the algorithms itself: `LMSEDistortionEstimator` and
+`WeightedDistortionEstimator` collect the selected points and call a fitter chosen by `DistortionFitterFactory` from
+the kind (the fitters are package-private). `setKind` replaces the fitter and keeps the points. The radial kind is not
+accepted by `DistortionEstimator` (it throws `IllegalArgumentException`, like a null kind).
+
+[mermaid]
+....
+flowchart TD
+    A["DistortionEstimator.create(kind, type)"] --> B{"type"}
+    B -- "LMSE (default)" --> C["LMSEDistortionEstimator: all points, w = 1"]
+    B -- "WEIGHTED" --> D["WeightedDistortionEstimator: at most maxPoints, 50"]
+    C --> E{"kind"}
+    D --> E
+    E -- "BROWN_CONRADY, KANNALA_BRANDT, THIN_PRISM_FISHEYE, DIVISION" --> F["Linear fitter, DistortionLinearSolver"]
+    E -- "RATIONAL" --> G["Two linear starting points, then Levenberg-Marquardt"]
+    E -- "FIELD_OF_VIEW" --> H["Search over q = omega squared, then Brent"]
+    E -- "BROWN_RADIAL" --> X["IllegalArgumentException: use RadialDistortionEstimator"]
+    F --> R["NormalizedDistortion of the kind"]
+    G --> R
+    H --> R
+....
+
+The brown radial model does not go through `DistortionEstimator`: `RadialDistortionEstimator.create(type)` returns an
+`LMSERadialDistortionEstimator` or a `WeightedRadialDistortionEstimator`, which build their rows with `fillRows` and
+call the same `DistortionLinearSolver` to obtain a `RadialDistortion`.
+
+[cols="3,4,2",options="header"]
+|===
+|Kind |Fitter and algorithm |Page
+
+|`BROWN_RADIAL_DISTORTION` |`RadialDistortionEstimator` (not a `DistortionEstimator`), linear least squares
+|xref:distortion-estimators-radial.adoc[radial]
+|`BROWN_CONRADY_DISTORTION`
+|`BrownConradyDistortionFitter`, linear least squares
+|xref:distortion-estimators-linear.adoc[linear]
+|`KANNALA_BRANDT_DISTORTION`
+|`KannalaBrandtDistortionFitter`, linear least squares
+|xref:distortion-estimators-linear.adoc[linear]
+|`THIN_PRISM_FISHEYE_DISTORTION`
+|`ThinPrismFisheyeDistortionFitter`, linear least squares
+|xref:distortion-estimators-linear.adoc[linear]
+|`DIVISION_DISTORTION`
+|`DivisionDistortionFitter`, linear least squares on an algebraic residual
+|xref:distortion-estimators-linear.adoc[linear]
+|`RATIONAL_DISTORTION`
+|`RationalDistortionFitter`, Levenberg-Marquardt from two starting points
+|xref:distortion-estimators-rational.adoc[rational]
+|`FIELD_OF_VIEW_DISTORTION`
+|`FieldOfViewDistortionFitter`, grid and Brent root of the derivative
+|xref:distortion-estimators-field-of-view.adoc[field of view]
+|===
+
+The robust estimators (`RANSACDistortionRobustEstimator` and the other four) use the same fitters on subsets of
+points, and `DistortionRefiner` refits the inliers with `LMSEDistortionEstimator`; they are described in
+xref:distortion-estimators-robust.adoc[].
+
+== References
+
+* xref:reference.adoc#bib-zhang-2000[Zhang] for the linear estimation of the radial distortion coefficients from the
+  residual of the ideal projection (cited, not consulted).
+* xref:reference.adoc#bib-brown-1971[Brown] for the radial and decentering terms whose radial and perpendicular
+  components are derived above (cited, not consulted; the formulas were read from the Javadoc of the model classes and
+  verified numerically with the library).
+* xref:reference.adoc#bib-fitzgibbon-division[Fitzgibbon] for the division model, whose algebraic residual is
+  mentioned (cited, not consulted).
+* xref:reference.adoc#bib-golub-van-loan[Golub and Van Loan] for least squares problems solved with the QR
+  decomposition (cited, not consulted; the bibliography entry says the local copy has no text layer).
+* xref:reference.adoc#bib-nocedal-wright[Nocedal and Wright] for the nonlinear least squares problems whose residuals
+  are weighted (cited, not consulted).
+* https://github.com/albertoirurueta/irurueta-geometry/issues/118[GitHub issue 118], which found that scaling the rows
+  of the radial systems changed the weight of each point.
+* The statements about the library were checked in `DistortionEstimator`, `LMSEDistortionEstimator`,
+  `WeightedDistortionEstimator`, `DistortionFitterFactory`, `LinearDistortionFitter`, the fitters of each kind,
+  `DistortionLinearSolver` and `RadialDistortionEstimator`, in `WeightSelection` and `EconomyQRDecomposer` of the
+  declared versions of `irurueta-numerical` and `irurueta-algebra`, and the numerical results of this page were
+  produced with the library.
+
+== Key classes
+
+The classes of the package `com.irurueta.geometry.distortion.estimators` named on this page, with links to their source
+and Javadoc. `DistortionLinearSolver`, `DistortionFitterFactory` and the fitters are package-private and have no Javadoc
+page.
+
+[cols="1,3",options="header"]
+|===
+|Class |Links
+
+|`DistortionEstimator`
+|https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/distortion/estimators/DistortionEstimator.java[Source] +
+https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/distortion/estimators/DistortionEstimator.html[Javadoc]
+
+|`LMSEDistortionEstimator`
+|https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/distortion/estimators/LMSEDistortionEstimator.java[Source] +
+https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/distortion/estimators/LMSEDistortionEstimator.html[Javadoc]
+
+|`WeightedDistortionEstimator`
+|https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/distortion/estimators/WeightedDistortionEstimator.java[Source] +
+https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/distortion/estimators/WeightedDistortionEstimator.html[Javadoc]
+
+|`DistortionEstimatorType`
+|https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/distortion/estimators/DistortionEstimatorType.java[Source] +
+https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/distortion/estimators/DistortionEstimatorType.html[Javadoc]
+
+|`DistortionEstimatorException`
+|https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/distortion/estimators/DistortionEstimatorException.java[Source] +
+https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/distortion/estimators/DistortionEstimatorException.html[Javadoc]
+
+|`DistortionEstimatorListener`
+|https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/distortion/estimators/DistortionEstimatorListener.java[Source] +
+https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/distortion/estimators/DistortionEstimatorListener.html[Javadoc]
+
+|`RadialDistortionEstimator`
+|https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/distortion/estimators/RadialDistortionEstimator.java[Source] +
+https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/distortion/estimators/RadialDistortionEstimator.html[Javadoc]
+
+|`WeightedRadialDistortionEstimator`
+|https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/distortion/estimators/WeightedRadialDistortionEstimator.java[Source] +
+https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/distortion/estimators/WeightedRadialDistortionEstimator.html[Javadoc]
+|===
+
+== Related pages
+
+* xref:lens-distortion.adoc[] -- the models, the conventions and the normalised coordinates.
+* xref:distortion-estimators-radial.adoc[] -- the Brown radial estimators.
+* xref:distortion-estimators-linear.adoc[] -- Brown-Conrady, Kannala-Brandt, thin prism fisheye and division.
+* xref:distortion-estimators-rational.adoc[] -- the rational model.
+* xref:distortion-estimators-field-of-view.adoc[] -- the field of view model.
+* xref:distortion-estimators-robust.adoc[] -- robust estimators and refiners.
+* xref:distorted-pinhole-camera.adoc[] -- the camera that applies a distortion to pixels.
+* xref:estimators.adoc[] -- the robust estimation framework and the other estimators of the library.
+* xref:reference.adoc#bibliography[Bibliography] -- the sources cited throughout.

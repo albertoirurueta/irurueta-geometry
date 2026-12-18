@@ -37,8 +37,7 @@ import java.util.List;
  * for performance reasons.
  * <p>
  * The mathematical details are explained in the documentation page
- * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/triangles-polygons.html">Triangles
- * and Polygons</a>.
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/triangulation-automatic.html">Triangulation: automatic method</a>.
  */
 public class AutomaticTriangulator2D extends Triangulator2D {
 

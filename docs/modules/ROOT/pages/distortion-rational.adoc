@@ -1,0 +1,412 @@
+= Lens distortion: rational model
+:description: Rational lens distortion (RationalDistortion): ratio of polynomials in the radius, positive denominator and non-unique parameters.
+:keywords: RationalDistortion, rational distortion model, OpenCV rational, COLMAP FULL_OPENCV, wide angle, positive denominator, non-unique parameters
+:stem: latexmath
+
+NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
+
+`RationalDistortion` is the model of the 8 coefficient form of OpenCV `distCoeffs` and of the COLMAP camera model
+`FULL_OPENCV`. It is the xref:distortion-brown-conrady.adoc[Brown-Conrady model] with the radial factor written as a
+*ratio of two polynomials* in the squared radius, instead of a single polynomial. Use it when the coefficients come from
+a calibration that used the rational model (they can only be reproduced exactly by this class), or when a lens has so
+much distortion at the borders of the image that the three radial coefficients of Brown-Conrady cannot follow it. Do not
+use it when Brown-Conrady is accurate enough: the six radial coefficients are not unique (<<rational-non-unique>>), the
+denominator can reach zero inside the image (<<validity>>), and the estimators need more points. For lenses with a field
+of view close to or above 180 degrees the angle based models, such as
+xref:distortion-kannala-brandt.adoc[Kannala-Brandt], are the better choice.
+
+Everything on this page is expressed in normalised image coordinates, as explained in xref:lens-distortion.adoc[]: the
+principal point is the origin and the focal length is one. `distort` maps an undistorted (ideal pinhole) point to the
+observed one and `undistort` is its inverse. Instances are not thread-safe: configure and use each one from a single
+thread.
+
+[#formulas]
+== Formula and origin
+
+For an undistorted point stem:[(x, y)] with stem:[s = r^2 = x^2 + y^2], `RationalDistortion` computes
+
+[stem]
+++++
+f(s) = \frac{1 + k_1 s + k_2 s^2 + k_3 s^3}{1 + k_4 s + k_5 s^2 + k_6 s^3}
+++++
+
+and then, exactly as in Brown-Conrady,
+
+[stem]
+++++
+\begin{aligned}
+x_d &= x f + 2 p_1 x y + p_2 (r^2 + 2 x^2) \\
+y_d &= y f + p_1 (r^2 + 2 y^2) + 2 p_2 x y
+\end{aligned}
+++++
+
+Parameters are stored and returned in the order `k1, k2, p1, p2, k3, k4, k5, k6`, which is the order of the OpenCV
+`distCoeffs` array and of COLMAP `FULL_OPENCV`, so the coefficients of those tools can be passed as they are. With
+stem:[k_4 = k_5 = k_6 = 0] the denominator is one and the model is Brown-Conrady; with all parameters equal to zero
+there is no distortion.
+
+The tangential part is the one of Brown (xref:reference.adoc#bib-brown-1971[Brown, 1971], cited but not consulted here:
+the formulas were read from the Javadoc of the library and compared with OpenCV and COLMAP values). The ratio of
+polynomials is an empirical choice of OpenCV and COLMAP: it is not derived from the optics of a lens, but it makes the
+radial factor stay bounded and flatten where the real lens compresses the image, as <<why-ratio>> shows. Same as
+Brown-Conrady, the formula is a function of the radius of the undistorted point, so the *distortion centre* is the
+origin of the normalised coordinates, and the intrinsic parameters are applied by the camera
+(xref:distorted-pinhole-camera.adoc[]).
+
+Every statement about the library on this page has been checked against `RationalDistortion` and its unit tests. The
+tests compare `distort` and `undistort` with the values that OpenCV 4.14.0 (`projectPoints`, `undistortPoints`) and
+pycolmap 3.13.0 give for the coefficients `{0.15, -0.05, 0.0011, -0.0009, 0.01, 0.35, 0.06, 0.004}`, within `1e-9`.
+
+[#tools]
+=== Equivalence with other tools
+
+[cols="2,3,2,2",options="header"]
+|===
+|Tool and camera model
+|Tool parameters
+|Kind
+|Array to pass
+
+|COLMAP `FULL_OPENCV`
+|`fx, fy, cx, cy, k1, k2, p1, p2, k3, k4, k5, k6`
+|`RATIONAL_DISTORTION`
+|`+{k1, k2, p1, p2, k3, k4, k5, k6}+`
+
+|OpenCV `distCoeffs` with 8 values
+|`k1, k2, p1, p2, k3, k4, k5, k6`
+|`RATIONAL_DISTORTION`
+|as is
+|===
+
+OpenCV with 4 or 5 coefficients is `BrownConradyDistortion` (see xref:distortion-brown-conrady.adoc[]; the rational
+class accepts it too, by passing `k4 = k5 = k6 = 0`). The OpenCV variants with 12 and 14 coefficients (thin prism terms
+and tilt) are not supported. The intrinsic parameters (`fx`, `fy`, `cx`, `cy`) belong to the camera, not to the
+distortion. See xref:lens-distortion.adoc#tools[the complete mapping table] for the other tools.
+
+[#parameters]
+== Meaning of the parameters
+
+[cols="1,3",options="header"]
+|===
+|Parameter |Effect
+
+|`k1`, `k2`, `k3`
+|Coefficients of stem:[r^2], stem:[r^4] and stem:[r^6] in the *numerator*. They bend the radial factor like the
+coefficients of Brown-Conrady: stem:[k_1] dominates near the centre.
+
+|`k4`, `k5`, `k6`
+|Coefficients of stem:[r^2], stem:[r^4] and stem:[r^6] in the *denominator*. They damp the radial factor where the
+numerator alone would make it grow, and they must keep the denominator positive (<<validity>>).
+
+|`p1`, `p2`
+|Tangential (decentering) coefficients, the same as in xref:distortion-brown-conrady.adoc[]. They are not affected by
+the denominator.
+|===
+
+Near the centre the ratio can be expanded in powers of stem:[s]:
+
+[stem]
+++++
+f(s) = 1 + (k_1 - k_4)\, s + \big(k_2 - k_5 - k_4 (k_1 - k_4)\big)\, s^2 + O(s^3)
+++++
+
+so the *first order* distortion is controlled by the difference stem:[k_1 - k_4] only: negative values bend the image
+as barrel distortion and positive values as pincushion, as in the models of xref:lens-distortion.adoc[]. For the
+coefficients of the OpenCV test with stem:[r = 0.1], the exact factor is `0.99799603`, the first order expansion gives
+`0.99800000` and the second order one `0.99799600`; with stem:[r = 0.05] they are `0.99949975`, `0.99950000` and
+`0.99949975` (computed with the library). The six coefficients are therefore a different parametrisation of the same
+smooth function, and, as shown in <<rational-non-unique>>, not one-to-one with it.
+
+[#why-ratio]
+== Why a ratio fits wide angles better
+
+A polynomial in stem:[s] is a good local approximation: its coefficients are the Taylor coefficients of the radial
+factor at the centre. But a wide angle lens compresses the image at the borders, so the distorted radius
+stem:[r_d = r f(r^2)] grows more and more slowly, and a polynomial that follows it near the centre turns away from it as
+soon as its highest power dominates. A ratio of polynomials can flatten: the denominator grows with the radius together
+with the numerator, so the factor stays bounded (the same reason why Padé approximants of a function often
+follow it further than its Taylor polynomial of the same number of coefficients).
+
+The following case is exact and can be reproduced with the library. Take stem:[f(s) = 1/(1 + 0.4 s)], which is
+`RationalDistortion` with stem:[k_4 = 0.4] and every other parameter zero. Its Taylor polynomial of degree three,
+stem:[1 - 0.4 s + 0.16 s^2 - 0.064 s^3], is a `BrownConradyDistortion` with
+stem:[k_1 = -0.4,\ k_2 = 0.16,\ k_3 = -0.064]. The distorted radius of both models along the stem:[x] axis is:
+
+[cols="1,1,1,1",options="header"]
+|===
+|Undistorted radius stem:[r] |Exact stem:[r/(1+0.4 r^2)] and `RationalDistortion` |Brown-Conrady (Taylor) |Difference
+
+|0.5 |0.4545 |0.4545 |0.0000
+|1.0 |0.7143 |0.6960 |0.0183
+|1.5 |0.7895 |0.2715 |0.5180
+|===
+
+image::distortion-rational.svg["Left: a grid of the plane and its image with the rational model of denominator 1 plus 0.4 r squared. Right: distorted against undistorted radius for the rational model, which flattens at 0.79, and for its degree three polynomial expansion, which turns down at r 1.07 and becomes negative beyond r 1.58, with the fold of the rational model at r 1.58 marked"]
+
+The polynomial is accurate up to stem:[r \approx 0.5] and then leaves the curve, while the ratio is exact because the
+function is itself a ratio. Real lenses are not exactly of this form, but the same reasoning applies to the numerator
+and denominator that a calibration finds. The price of a ratio is the possibility that the denominator reaches
+zero (a pole): that is why the model has a validity range, explained next.
+
+[#validity]
+== Validity range and degenerate inputs
+
+*Positive denominator.* The denominator stem:[D(s) = 1 + k_4 s + k_5 s^2 + k_6 s^3] equals one at the centre. The model
+describes the points in the connected region around the centre where stem:[D > 0]: at a root of stem:[D] the factor is
+unbounded (a pole), and beyond it a negative stem:[D] would mirror the points. `distort` therefore throws a
+`DistortionException` ("Denominator of rational distortion is not positive") when the denominator at the point is zero,
+negative or NaN, instead of returning a wrong point. For example `RationalDistortion(0, 0, 0, 0, 0, -1.0, 0, 0)` has
+stem:[D = 1 - r^2], and distorting stem:[(1, 0)] throws. When all of stem:[k_4, k_5, k_6] are non-negative,
+stem:[D \ge 1] and the exception never happens (the OpenCV coefficients above are of this kind). The usable radius is
+stem:[r < \sqrt{s^*}], where stem:[s^*] is the smallest positive root of stem:[D].
+
+*Fold of the map.* Even with a positive denominator the map is invertible only while its Jacobian determinant is
+positive. For a map without tangential terms ( stem:[p_1 = p_2 = 0]) it is stem:[f(s)\,\big(f(s) + 2 s f'(s)\big)], that
+is, positive while stem:[f > 0] and the distorted radius stem:[r_d = r f(r^2)] increases with stem:[r]. At the *fold*,
+where stem:[f + 2 s f' = 0], the distorted radius reaches its maximum and beyond it two different points are mapped to
+the same distorted point, so the inverse is not unique. In the figure above the fold of stem:[1/(1 + 0.4 s)] is at
+stem:[r = 1/\sqrt{0.4} \approx 1.58], where stem:[r_d \approx 0.79]. `undistort` throws a `DistortionException` for
+distorted points beyond the fold (here, `undistort` of stem:[(0.9, 0)] fails with the message "Point is beyond the fold
+of the distortion model"). Note that `distort` does not check the fold: it maps any point whose denominator is positive.
+See xref:lens-distortion.adoc#fold[the overview page] for the fold in general.
+
+[cols="3,3",options="header"]
+|===
+|Input |Result
+
+|`distort` with a denominator that is zero, negative or NaN
+|`DistortionException`
+
+|`distort` with a NaN coordinate, or an infinite one with a denominator that is not positive
+|`DistortionException`, through the denominator
+
+|`distort` with an infinite coordinate and a denominator that evaluates to infinity (for instance with `k4`, `k5` and
+`k6` all positive)
+|No exception: the result is `(NaN, NaN)`. `distort` does not check that the point is finite, unlike
+`KannalaBrandtDistortion`
+
+|`undistort` with a non finite point
+|`DistortionException` ("Non finite input")
+
+|`undistort` of a distorted point at which the denominator is not positive
+|`DistortionException` ("Non finite residual"), because the iteration starts at the distorted point. Later trial points
+with a non positive denominator are rejected by the step halving
+
+|`undistort` beyond the fold, or when the iteration stalls or does not converge in `maxIters`
+|`DistortionException`
+
+|`undistort` with `maxIters < 1` or `tolerance <= 0`
+|`IllegalArgumentException`
+
+|Origin
+|Mapped to the origin in both directions
+|===
+
+[mermaid]
+....
+flowchart TD
+    A[Undistorted point x, y] --> B[s = x squared plus y squared]
+    B --> C[N = 1 + k1 s + k2 s2 + k3 s3]
+    B --> D[D = 1 + k4 s + k5 s2 + k6 s3]
+    D --> E{D is NaN or not greater than 0?}
+    E -- yes --> F[DistortionException]
+    E -- no --> G[f = N / D]
+    C --> G
+    G --> H[Distorted point: x f plus tangential terms]
+....
+
+[#undistortion]
+== Un-distortion
+
+There is no closed form for the inverse: `isDistortClosedForm()` is `true` and `isUndistortClosedForm()` is `false`.
+`undistort` runs the damped Newton solver that every `NormalizedDistortion` model shares (described in
+xref:lens-distortion.adoc#undistortion[the overview page]): it starts at the distorted point and, at each iteration,
+solves the stem:[2 \times 2] system with the Jacobian of the map, halving the step while the residual does not decrease.
+The Jacobian of this model is analytic. With stem:[N' = k_1 + 2 k_2 s + 3 k_3 s^2],
+stem:[D' = k_4 + 2 k_5 s + 3 k_6 s^2] and
+stem:[f_s = (N' D - N D')/D^2] (the derivative of stem:[f] with respect to stem:[s]),
+
+[stem]
+++++
+\mathbf{J} = \begin{bmatrix}
+f + 2 x^2 f_s + 2 p_1 y + 6 p_2 x & 2 x y f_s + 2 p_1 x + 2 p_2 y \\
+2 x y f_s + 2 p_1 x + 2 p_2 y & f + 2 y^2 f_s + 6 p_1 y + 2 p_2 x
+\end{bmatrix}
+++++
+
+which is what `RationalDistortion.evaluate` computes (it was derived again here from the two equations of the formula
+and compared with the code). The defaults are `DEFAULT_MAX_ITERS = 50` and `DEFAULT_TOLERANCE = 1e-12` (residual in
+normalised coordinates, raised to 8 ulps of the target when it is smaller). Each iteration costs a constant number of
+floating point operations (at most about twenty halvings of the step), so `distort` is constant per point and
+`undistort` takes at most `maxIters` such iterations per point.
+
+[#rational-non-unique]
+== Non-unique parameters
+
+The parameters of `RationalDistortion` are not unique: different sets of stem:[k_1 \ldots k_6] can give practically the
+same mapping on the range of radii of the data (numerator and denominator can compensate each other). When estimating
+it, compare the distorted points, not the parameters; the covariance of the estimated parameters can be very large.
+
+*Why.* If the numerator and denominator have a common factor, it cancels in the ratio. Take a model with numerator
+stem:[1 + a s] and denominator stem:[1 + b s] (the parameters stem:[k_1 = a], stem:[k_4 = b]) and multiply both by
+any stem:[Q(s) = 1 + e s + g s^2]:
+
+[stem]
+++++
+\frac{(1 + a s)\,Q(s)}{(1 + b s)\,Q(s)} = \frac{1 + (a + e) s + (g + a e) s^2 + a g\, s^3}
+{1 + (b + e) s + (g + b e) s^2 + b g\, s^3} = \frac{1 + a s}{1 + b s}
+++++
+
+The right hand side has the form of the model with
+stem:[k_1 = a + e,\ k_2 = g + a e,\ k_3 = a g,\ k_4 = b + e,\ k_5 = g + b e,\ k_6 = b g]
+for every stem:[e] and stem:[g]: a two parameter family of sets of six coefficients that give exactly the same
+distorted points, whose cost for a least squares estimator is therefore constant along it. The identity holds as long as
+stem:[Q] has no positive root: with stem:[Q > 0] the new denominator is positive wherever the old one was. If stem:[Q]
+had a positive root stem:[s_Q], the new denominator would change sign at it (and `distort` would throw there), although
+the ratio is the same elsewhere. For instance, `RationalDistortion(-0.65, 0.075, 0, 0, 0, -0.4, -0.05, 0)` is the model
+stem:[(1 - 0.15 s)/(1 + 0.1 s)] times stem:[Q = 1 - 0.5 s]: it gives the same distorted radius at stem:[r = 1] and
+stem:[1.2] (`0.7727` and `0.8224`), but throws at stem:[r = 1.5], where stem:[Q] is already negative.
+
+*A case found by the fitter.* Take stem:[\text{A} = (k_1 = -0.15,\ k_4 = 0.1)] and the 316 undistorted points of a grid
+of step 0.1 inside the disc of radius 1, with their exact distorted points. The least squares estimator
+(`LMSEDistortionEstimator` for `DistortionKind.RATIONAL_DISTORTION`, which is started from the Brown-Conrady fit and
+from a linear solution, see xref:distortion-estimators-rational.adoc[]) does not return stem:[\text{A}]: it returns
+another point of the family above, because all of them have a zero residual:
+
+[cols="1,1,1",options="header"]
+|===
+|Coefficient |Set A (true) |Set B (fitted)
+
+|`k1` |-0.15 |-0.24996
+|`k2` |0 |0.02484
+|`k3` |0 |-0.00148
+|`k4` |0.1 |0.00004
+|`k5` |0 |-0.00015
+|`k6` |0 |0.00098
+|===
+
+The fitted set is stem:[\text{A}] times stem:[Q(s) = 1 - 0.09996 s + 0.00985 s^2], which has no real root
+(stem:[e^2 - 4g < 0]) and therefore keeps the denominator positive. Its denominator is almost one, so B is close to the
+Taylor polynomial of A. The largest difference between the distorted radius of the two sets for stem:[r] between 0 and
+1.2 (beyond the data) is `2.3e-15` (about `4e-16` inside the data). The exact digits of B depend on the starting point
+and on the optimiser, but the curve does not.
+
+image::distortion-rational-non-unique.svg["Distorted against undistorted radius of two different sets of rational coefficients, a set A with two non zero coefficients and a fitted set B with six, whose curves coincide, next to a table with the coefficients of both sets"]
+
+*In practice.* With noisy points the family is not exactly flat, but the cost varies so little along it that the
+estimated coefficients move a lot while the distorted points hardly change. For instance, fitting the same 316 grid
+points, distorted with the OpenCV coefficients of the first example (without tangential terms) and with Gaussian noise
+of `1e-3` (`java.util.Random` with seed 7), gives `k1 = -0.147` (true `0.15`) and `k4 = 0.050` (true `0.35`), and
+the distorted radius along the stem:[x] axis differs from the true one by at most `6.5e-4`, less than the noise. The
+following consequences apply:
+
+* Compare the *distorted points* of two sets of coefficients (as the example below does), never the coefficients.
+* The covariance of the estimated parameters (xref:distortion-estimators-robust.adoc#covariance[covariance]) can be very
+  large, and the standard deviations of single coefficients are not meaningful.
+* A set estimated on a range of radii carries no guarantee beyond it: check that the denominator stays positive and the
+  map is not folded up to the largest radius that will be used.
+* Do not read a physical meaning from a single coefficient.
+
+[#examples]
+== Examples
+
+Distorting and un-distorting a point with the coefficients of OpenCV or COLMAP `FULL_OPENCV` (the values are those of
+OpenCV 4.14.0 `projectPoints` within `1e-9`):
+
+[source,java]
+----
+final var distortion = new RationalDistortion(0.15, -0.05, 0.0011, -0.0009, 0.01, 0.35, 0.06, 0.004);
+final var ideal = new InhomogeneousPoint2D(0.1, -0.2);
+final var observed = distortion.distort(ideal);          // (0.098883395, -0.197801790)
+final var recovered = distortion.undistort(observed);    // (0.1, -0.2), iterative
+
+// more control over the iterative solver
+final var result = new InhomogeneousPoint2D();
+distortion.undistort(observed, result, 100, 1e-14);      // (0.1, -0.2) within 1e-15
+----
+
+Running it prints `observed = (0.09888339503247921, -0.1978017900649584)`, `recovered = (0.09999999999994748,
+-0.1999999999998966)` and, with 100 iterations and `1e-14`, `(0.09999999999999999, -0.19999999999999996)`.
+
+A denominator that is not positive, and the comparison with the Taylor polynomial of the previous section:
+
+[source,java]
+----
+final var pole = new RationalDistortion(0, 0, 0, 0, 0, -1.0, 0, 0);
+try {
+    pole.distort(new InhomogeneousPoint2D(1.0, 0.0));
+} catch (final DistortionException e) {
+    // "Denominator of rational distortion is not positive"
+}
+
+final var ratio = new RationalDistortion(0, 0, 0, 0, 0, 0.4, 0, 0);
+final var polynomial = new BrownConradyDistortion(-0.4, 0.16, 0.0, 0.0, -0.064);
+final var x = new InhomogeneousPoint2D(1.5, 0.0);
+ratio.distort(x).getInhomX();       // 0.7895
+polynomial.distort(x).getInhomX();  // 0.2715
+
+// beyond the fold (the largest distorted radius is 0.79), undistort throws DistortionException
+ratio.undistort(new InhomogeneousPoint2D(0.9, 0.0));
+----
+
+The program prints the message of the first exception, `0.7895` and `0.2715` (rounded), and the last line throws
+`DistortionException` ("Point is beyond the fold of the distortion model").
+
+Two sets of coefficients that give the same distorted points (<<rational-non-unique>>):
+
+[source,java]
+----
+final var truth = new RationalDistortion(-0.15, 0, 0, 0, 0, 0.1, 0, 0);
+final var undistorted = new ArrayList<Point2D>();
+final var distorted = new ArrayList<Point2D>();
+for (var i = -10; i <= 10; i++) {
+    for (var j = -10; j <= 10; j++) {
+        if ((i != 0 || j != 0) && i * i + j * j <= 100) {
+            final var point = new InhomogeneousPoint2D(i / 10.0, j / 10.0);
+            undistorted.add(point);
+            distorted.add(truth.distort(point));
+        }
+    }
+}
+
+final var estimator = new LMSEDistortionEstimator(DistortionKind.RATIONAL_DISTORTION, distorted, undistorted);
+final var fitted = (RationalDistortion) estimator.estimate();
+// fitted.getK1() is about -0.25, not -0.15; fitted.getK4() is about 4e-5, not 0.1
+
+var maxDifference = 0.0;
+for (var k = 0; k <= 100; k++) {
+    final var point = new InhomogeneousPoint2D(1.2 * k / 100.0, 0.0);
+    maxDifference = Math.max(maxDifference,
+            Math.abs(truth.distort(point).getInhomX() - fitted.distort(point).getInhomX()));
+}
+// maxDifference is about 2e-15
+----
+
+It uses 316 points and prints the coefficients of the table above (`k1 = -0.24996`, `k4 = 4.2e-5`) and
+`maxDifference = 2.3e-15`. The imports are those of `com.irurueta.geometry` (`InhomogeneousPoint2D`, `Point2D`),
+`com.irurueta.geometry.distortion` and `com.irurueta.geometry.distortion.estimators.LMSEDistortionEstimator`.
+
+== References
+
+* xref:reference.adoc#bib-brown-1971[Brown, 1971], radial and tangential terms (cited, not consulted).
+* xref:reference.adoc#bib-opencv-calib3d[OpenCV camera calibration documentation], coefficient order of `distCoeffs`
+  (cited, not consulted here: the equivalence was checked with the OpenCV 4.14.0 values in the unit tests).
+* xref:reference.adoc#bib-colmap-cameras[COLMAP camera models], `FULL_OPENCV` (cited, not consulted here: checked with
+  the pycolmap 3.13.0 values in the unit tests).
+
+== Key classes
+
+* `RationalDistortion` (`com.irurueta.geometry.distortion`), a `NormalizedDistortion` with `DistortionKind`
+  `RATIONAL_DISTORTION`.
+* `DistortionNewtonSolver` (package private), the damped Newton solver of `undistort`.
+* `LMSEDistortionEstimator` and `DistortionEstimator` (`com.irurueta.geometry.distortion.estimators`), the estimators
+  of its coefficients.
+* `DistortionException`, thrown when a point cannot be mapped.
+
+== Related pages
+
+* xref:lens-distortion.adoc[] -- conventions, models, mapping from other tools, the fold and the inverse.
+* xref:distortion-brown-conrady.adoc[] -- the model contained in this one.
+* xref:distortion-kannala-brandt.adoc[] -- angle based model for wide angle and fisheye lenses.
+* xref:distortion-estimators-rational.adoc[] -- estimation of the coefficients of this model.
+* xref:distorted-pinhole-camera.adoc[] -- projection with a distortion and intrinsic parameters.

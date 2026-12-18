@@ -25,8 +25,7 @@ import java.util.List;
  * Implementations are ear clipping (VanGoghTriangulator3D), Delaunay (DelaunayTriangulator3D) and boundary
  * preserving near-Delaunay (ConstrainedDelaunayTriangulator3D) triangulation of polygons projected onto a
  * plane. The mathematical details are explained in the documentation page
- * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/triangles-polygons.html">Triangles
- * and Polygons</a>.
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/triangulation.html">Triangulation: choosing a method</a>.
  */
 public abstract class Triangulator3D {
 

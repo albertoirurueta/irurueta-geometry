@@ -1,0 +1,600 @@
+= Triangulation: Cocone surface reconstruction
+:description: Cocone surface reconstruction of a 3D point sample: Voronoi poles and axes, the cocone test of the dual Voronoi edges, candidate triangles, pruning of sharp edges, manifold extraction with repairs, sampling density, failures and a torus example.
+:keywords: Cocone, CoconeTriangulator3D, surface reconstruction, Voronoi pole, cocone angle, sharp edge pruning, manifold extraction, sampling density
+:stem: latexmath
+
+NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
+
+`CoconeTriangulator3D` reconstructs a closed surface from a dense sample of points taken on it. Unlike the convex hull
+it
+follows concavities and holes (a torus is reconstructed as a torus), and unlike the alpha shape it needs no length
+scale. It is selected with `TriangulatorMethod.COCONE_TRIANGULATOR` (see xref:triangulation.adoc#choosing[]) and
+is built on `VoronoiDiagram3D` (see xref:voronoi-diagrams.adoc[]). The notation is that of xref:notation.adoc[].
+
+[#cocone]
+== Cocone surface reconstruction
+
+Alpha shapes need a length scale. The *Cocone* algorithm (Amenta, Choi, Dey and Leekha,
+xref:reference.adoc#bib-amenta-cocone-2002[the paper]; see also Amenta, Bern and Kamvysselis,
+xref:reference.adoc#bib-amenta-cocone-1998[the earlier Voronoi-based algorithm]) reconstructs the surface of a dense
+sample without one, from the Voronoi diagram of the points. The papers were not consulted: the steps below describe
+`CoconeTriangulator3D`, as documented in its Javadoc and implemented in its source, and its guarantees are not claimed
+here.
+
+. *Poles and axes.* The Voronoi cell of a sample of a smooth surface is long and thin, and its long direction
+approximates the surface normal. The *pole* of a point is the Voronoi vertex of its cell farthest from the point, and
+  the
+*axis* is the line from the point to its pole. Cells of points on the convex hull are unbounded and have no pole;
+  their
+  axis is the average of the outward normals of the adjacent hull triangles.
+. *Cocone.* With the *cocone angle* stem:[\theta=\pi/8] (`COCONE_ANGLE`), the cocone of a point stem:[\mathbf{p}] with
+  unit axis stem:[\mathbf{n}] is the complement of the double cone around the axis with half-opening angle
+  stem:[\pi/2-\theta]:
++
+[stem]
+++++
+\mathrm{Cocone}(\mathbf{p})=\left\{\mathbf{x}:\ \lvert\mathbf{n}\cdot(\mathbf{x}-\mathbf{p})\rvert\le\sin\theta\,\lVert\mathbf{x}-\mathbf{p}\rVert\right\}
+++++
++
+It is a thick double wedge around the tangent plane at stem:[\mathbf{p}].
+. *Candidate triangles.* A Delaunay triangle is a candidate if its dual Voronoi edge (a segment, or a ray for triangles
+  on the convex hull) intersects the cocones of *all three* of its vertices. Such an edge is roughly perpendicular to
+  the surface normals of its vertices, i.e. the triangle is roughly tangent to the surface.
+. *Pruning.* An edge is _sharp_ if it has a single candidate triangle, or if two consecutive candidate triangles
+  around it form an angle larger than stem:[3\pi/2] (all its triangles lie within a wedge narrower than stem:[\pi/2]).
+  Triangles with a sharp edge cannot belong to a smooth closed surface, so they are removed, repeatedly until no sharp
+  edge remains.
+. *Manifold extraction.* The remaining candidates may still contain triangles inside the surface. The
+  algorithm walks from the outside of the cloud through the Delaunay tetrahedra without crossing a candidate triangle;
+  the boundary of the tetrahedra that are *not* reached is the outer surface. If that boundary is not a manifold (the
+  triangles around some vertex do not form a single fan), the outside tetrahedra around the offending vertices are
+  absorbed and the extraction is repeated, up to 50 times (`MAX_REPAIRS`).
+
+image::cocone.svg["A torus sampled by 511 points, its Cocone reconstruction with 1022 triangles, and for comparison the 660 triangles of the convex hull of the same points"]
+
+The result is a closed surface, so the number of triangles of a genus-stem:[g] surface with stem:[V] vertices is
+stem:[2V+4(g-1)]; for the torus of the figure stem:[g=1] and the 511 points give 1022 triangles. Points that are not
+on the reconstructed surface (for instance points inside it) do not appear. The points must sample the surface densely
+enough: otherwise a `TriangulatorException` is thrown, or a closed surface with the wrong shape is returned. Cocone is
+meaningful only for
+3D clouds, so in 2D `COCONE_TRIANGULATOR` simply maps to the Delaunay triangulator (see
+xref:triangulation.adoc#pipeline[]).
+
+The rest of the page explains each stage as the code implements it. The count of triangles follows from the Euler
+formula: a closed triangle mesh has stem:[3F=2E], hence stem:[V-E+F=V-F/2=2-2g] and stem:[F=2V+4(g-1)], that is
+stem:[2V-4] for a sphere (stem:[g=0]) and stem:[2V] for a torus.
+
+=== When to use it, and when not
+
+Use Cocone when the points are a dense, fairly clean sample of the boundary of one or several solids and the surface
+can be concave, or have holes through it (handles), so that the convex hull is too coarse. Do not use it:
+
+* for a sparse sample, a sample of an open surface (a terrain, a scan of a single side), or a very noisy one: the call
+  throws, or the (closed) surface is not the expected one. Use `AlphaShapeTriangulator3D` with an
+  explicit alpha (xref:triangulation-alpha-shapes.adoc[]) or work on the points first;
+* when the points are the corners of a convex object: the convex hull is the answer and is much cheaper
+  (xref:triangulation-convex-hull.adoc[]). When the sample is dense enough the Cocone reconstruction of
+  a convex surface is the hull, but for few points (a tetrahedron, a prism, a pyramid, sparse samples) the call usually
+  throws;
+* to triangulate a polygon: `triangulate(Polygon3D)` is delegated to `ConstrainedDelaunayTriangulator3D`
+  (xref:triangulation-constrained-delaunay.adoc[]), because surface reconstruction only applies to point clouds;
+* to recover inner cavities: only the outer surface is reconstructed (see <<cocone-extraction>>).
+
+[#cocone-pipeline]
+=== Pipeline
+
+The class has a fixed sequence of private stages (`Mesh.cocone()`, `Mesh.prune()`, `Mesh.walkOutside()` and the
+package-private static `extractSurface`). The repair loop is the only loop that can fail the call.
+
+[mermaid]
+....
+flowchart TD
+    A["triangulate(vertices, indices)"] --> B["VoronoiDiagram3D(vertices)"]
+    B -->|VoronoiException| X1["TriangulatorException with the cause"]
+    B --> C{"isPlanar()?"}
+    C -->|yes, fewer than 4 distinct or coplanar| D["DelaunayTriangulator3D result"]
+    C -->|no| E["Mesh: tetrahedra, neighbours, circumcentres, axes of the points"]
+    E --> F["cocone(): candidate triangles"]
+    F --> G["prune(): find the sharp edges"]
+    G --> H{"sharp edge found?"}
+    H -->|yes| I["remove the candidate triangles around it"]
+    I --> G
+    H -->|no| J["walkOutside(): tetrahedra reachable from the outside"]
+    J --> K["boundary faces of the tetrahedra not reached"]
+    K --> L{"no faces?"}
+    L -->|yes| X2["TriangulatorException: no surface"]
+    L -->|no| M{"non-manifold vertices?"}
+    M -->|no| R["buildTriangles: outward oriented triangles"]
+    M -->|yes| N{"50 repairs already done?"}
+    N -->|yes| X3["TriangulatorException: not a manifold"]
+    N -->|no| O["absorb the outside tetrahedra that touch those vertices"]
+    O --> K
+....
+
+[#cocone-poles]
+=== Stage 1: Voronoi diagram, poles and axes
+
+The Voronoi diagram partitions the space into the cells stem:[V_i] of the points closer to stem:[\mathbf{p}_i] than to
+any
+other site. Its vertices are the circumcentres of the Delaunay tetrahedra (see xref:voronoi-diagrams.adoc[]). For a
+point stem:[\mathbf{p}_i] with a bounded cell the code takes
+
+[stem]
+++++
+\mathbf{v}_i=\arg\max_{\mathbf{v}\in\mathrm{vertices}(V_i)}\lVert\mathbf{v}-\mathbf{p}_i\rVert,\qquad
+\mathbf{n}_i=\frac{\mathbf{v}_i-\mathbf{p}_i}{\lVert\mathbf{v}_i-\mathbf{p}_i\rVert}
+++++
+
+with stem:[\mathbf{v}_i] the pole (`Mesh.poleDirection`). The pole can be on either side of the surface: the code
+keeps the farthest vertex, whatever its side, and does not look for a second (opposite) pole. The sign of
+stem:[\mathbf{n}_i] does not matter, since the cocone is symmetric. If the cell is unbounded (the point is a vertex of
+the convex hull) the axis is the normalised sum of the unit outward normals of the hull triangles that use the point,
+
+[stem]
+++++
+\mathbf{n}_i=\frac{\sum_{f\ni i}\mathbf{n}_f}{\left\lVert\sum_{f\ni i}\mathbf{n}_f\right\rVert}
+++++
+
+without weighting by area or angle. If that sum is zero, the code falls back to the direction of the pole as for a
+bounded cell (this fallback is not mentioned in the Javadoc). A point that belongs to no tetrahedron (a duplicate of
+another one, which `VoronoiDiagram3D` merges) has no axis, and so no triangle that uses it can be a candidate.
+
+image::cocone-pole-axis.svg["Voronoi cell of a curve point with its pole, axis and cocone double wedge"]
+
+The figure is the two dimensional analogue of the surface case, computed with `VoronoiDiagram2D` on 96 points of a
+closed curve: the curve plays the role of the surface, the cell is a polygon instead of a polyhedron, and the cocone
+is a double wedge of half-angle stem:[\theta=22.5^\circ] around the tangent line instead of a double cone around the
+tangent plane. The cell of a point of the concave part is long and thin, and the line from the point to its pole is
+roughly perpendicular to the curve. That the cell is elongated along the normal is the property of dense samples
+on which the whole algorithm relies. It is stated in the papers, which were not consulted, and it is not checked by
+the code.
+
+[#cocone-candidates]
+=== Stage 2: the cocone and the candidate triangles
+
+Let stem:[\mathbf{n}] be the unit axis of a point stem:[\mathbf{p}]. A point stem:[\mathbf{x}] belongs to the cocone
+when the angle between stem:[\mathbf{u}=\mathbf{x}-\mathbf{p}] and the plane orthogonal to the axis is at most
+stem:[\theta], that is, when stem:[\lvert\cos\angle(\mathbf{u},\mathbf{n})\rvert\le\sin\theta]. Squaring (both sides are
+non-negative) gives the quadratic form that the code evaluates (`SIN2_THETA`):
+
+[stem]
+++++
+q(\mathbf{u})=(\mathbf{n}\cdot\mathbf{u})^2-\sin^2\theta\,\lVert\mathbf{u}\rVert^2\le 0
+++++
+
+The Delaunay triangle stem:[abc] shared by two tetrahedra is dual to the Voronoi segment between their circumcentres
+stem:[\mathbf{c}_1] and stem:[\mathbf{c}_2]; a triangle on the convex hull belongs to a single tetrahedron and is dual
+to
+the ray that starts at its circumcentre and follows the outward unit normal stem:[\mathbf{n}_f] of the triangle. Hence
+the
+Voronoi edge is the set stem:[\mathbf{x}(s)=\mathbf{c}_1+s\,\mathbf{w}], with
+stem:[\mathbf{w}=\mathbf{c}_2-\mathbf{c}_1]
+and stem:[s\in[0,1]] for a segment, or stem:[\mathbf{w}=\mathbf{n}_f] and stem:[s\ge0] for a ray. Writing
+stem:[\mathbf{u}_0=\mathbf{c}_1-\mathbf{p}] and stem:[\mathbf{u}(s)=\mathbf{u}_0+s\mathbf{w}], the quadratic form along
+the
+edge is the parabola stem:[q(s)=as^2+bs+c] with
+
+[stem]
+++++
+\begin{aligned}
+a&=(\mathbf{n}\cdot\mathbf{w})^2-\sin^2\theta\,\lVert\mathbf{w}\rVert^2,\\
+b&=2\left[(\mathbf{n}\cdot\mathbf{u}_0)(\mathbf{n}\cdot\mathbf{w})-\sin^2\theta\,\mathbf{u}_0\cdot\mathbf{w}\right],\\
+c&=(\mathbf{n}\cdot\mathbf{u}_0)^2-\sin^2\theta\,\lVert\mathbf{u}_0\rVert^2
+\end{aligned}
+++++
+
+and the edge meets the cocone if and only if stem:[q(s)\le0] for some admissible stem:[s]. `intersectsCocone` decides it
+without sampling, in this order:
+
+. stem:[c\le0]: the start of the edge is in the cocone (this includes stem:[\mathbf{u}_0=\mathbf{0}]).
+. Segment only: stem:[q(1)=a+b+c\le0]: the end is in the cocone.
+. Ray only: stem:[a<0], or stem:[a=0] and stem:[b<0]: then stem:[q(s)\to-\infty] and the ray enters the cocone.
+. stem:[a>0] (an upward parabola, whose minimum is the only place where an interior point can be better than the
+  ends): with stem:[s^*=-b/(2a)], if stem:[s^*>0] (and stem:[s^*<1] for a segment) the edge meets the cocone when
+  stem:[q(s^*)\le0].
+. Otherwise the edge does not meet the cocone. If stem:[a\le0] on a segment, stem:[q] is concave or linear, so its
+  minimum is at an end and the checks 1 and 2 already covered it.
+
+The triangle is a candidate when the test succeeds for the *three* vertices, each with its own axis; the same
+edge origin and direction are used for the three cocones. A degenerate tetrahedron (its circumcentre cannot be
+computed, `CoplanarPointsException` in `Sphere`), a vertex without axis, or a hull triangle of zero area makes the
+triangle a non-candidate. Each triangle is examined once, from the tetrahedron with the lowest index that owns it, and
+the result is stored on both sides.
+
+image::cocone-dual-edge.svg["Dual Voronoi edge crossing the cocones of both endpoints, and missing them"]
+
+The figure uses 48 points of the same kind of curve. Panel A shows a Delaunay edge along the curve: its dual Voronoi
+edge (red) goes across the curve, through
+the cocones (blue and green) of both endpoints, so it is a candidate. Panel B shows an edge that is a chord between two
+distant points of the curve, not a piece of it: its dual edge
+(short, away from the curve) lies in the double cone around the axes, outside the cocones of both endpoints, and the
+edge is rejected. In both panels the test is the same one as in the code (the formula above, with the
+axes of the two dimensional analogue: pole or hull normals as in <<cocone-poles>>). The reason why this separates the
+triangles of the surface from the others is geometric: the Voronoi edge dual to a triangle that is nearly tangent to the
+surface runs along the normal and passes close to the triangle, where the vector from the vertices is nearly tangent.
+The converse, and the proof that no wrong triangle survives for a dense enough sample, are in the paper (not consulted).
+
+[#cocone-pruning]
+=== Stage 3: pruning of sharp edges
+
+The candidates contain every triangle of the surface, and also some spurious ones (slivers, triangles across a
+narrow neck). A closed smooth surface has exactly two triangles on each edge, one on each side, so the code removes the
+triangles around the edges that cannot belong to one (`Mesh.prune`, `Mesh.isSharp`):
+
+. Each candidate triangle is registered on its three edges (the edge as a pair of sorted vertex indices) together with
+  its third vertex.
+. An edge with fewer than two candidate triangles is sharp. This includes the edges of the boundary of a hole.
+. Otherwise the edge stem:[\mathbf{p}_a\mathbf{p}_b] is the axis of a view along it. With stem:[\mathbf{e}] its unit
+  direction, an orthonormal basis stem:[(\mathbf{u},\mathbf{v})] of the plane orthogonal to it is built
+(stem:[\mathbf{u}=\mathbf{e}\times\mathbf{h}] normalised, stem:[\mathbf{v}=\mathbf{e}\times\mathbf{u}], with the
+  helper
+  stem:[\mathbf{h}=(1,0,0)] if stem:[\lvert e_x\rvert<0.9] and stem:[(0,1,0)] otherwise), and the angle of each triangle
+  around the edge is the angle of its third vertex stem:[\mathbf{p}_c]:
++
+[stem]
+++++
+\varphi=\operatorname{atan2}\bigl(\mathbf{w}\cdot\mathbf{v},\ \mathbf{w}\cdot\mathbf{u}\bigr),\qquad
+\mathbf{w}=\mathbf{p}_c-\mathbf{p}_a
+++++
+
+. The angles are sorted and the largest gap between consecutive ones is computed, including the wrap-around gap
+  stem:[\varphi_1+2\pi-\varphi_k]. The edge is sharp when that gap is larger than stem:[3\pi/2]
+  (`SHARP_ANGLE`), that is, when all its triangles fit in a wedge narrower than stem:[\pi/2].
+. The candidate triangles of every sharp edge are removed (on both sides), and the pass is repeated, because removing
+  a triangle can make a neighbouring edge sharp, until a pass finds no sharp edge.
+
+An edge of zero length, or for which no basis can be built, is never sharp.
+
+image::cocone-sharp-edge.svg["Triangles around an edge seen edge-on: gaps of 180 (kept), 290 and 360 degrees (sharp)"]
+
+The figure applies the formula above (the same expressions as in the code, evaluated on an edge from stem:[(0,0,0)]
+to stem:[(0,0,1)] with the apexes of the triangles at the stated angles) to three configurations. Two triangles on
+opposite sides, like those of a smooth surface, leave a largest gap of stem:[180^\circ]. Two triangles close together
+form a fold: the gap is stem:[290^\circ>270^\circ]. A single triangle leaves a gap of stem:[360^\circ].
+
+[#cocone-extraction]
+=== Stage 4: manifold extraction and repairs
+
+The pruned candidates are not yet a surface: some of them are inside it, and the set can still have holes. The code uses
+the tetrahedra to decide which side of the candidate triangles is the inside:
+
+. *Outside region* (`Mesh.walkOutside`). Every tetrahedron that has a convex hull face that is *not* a candidate is
+  outside, since it can be left through that face. From those, a depth first walk visits the neighbours across faces
+  that are not candidates. The reached tetrahedra form the outside region. A candidate triangle is a wall that the walk
+  cannot cross.
+. *Surface.* The solid is the set of tetrahedra that were not reached. Its boundary, the faces of a solid tetrahedron
+  whose neighbour is outside or that lie on the hull, is the reconstructed surface
+  (`ConvexHullTriangulator3D.boundaryFaces`). Every face is taken from the solid tetrahedron, with the vertex order that
+  sees it counter-clockwise from outside, so the normals point outwards. Candidate triangles inside the solid, and
+  triangles that did not close the surface, are not part of it.
+. *Manifold check* (`nonManifoldVertices`). The link of each vertex must be a single cycle. For each face
+stem:[(v_0,v_1,v_2)] and each of its vertices stem:[v_i] the directed edge stem:[v_{i+1}\to v_{i+2}] is stored in the
+  link of
+stem:[v_i]. A vertex is bad if one directed edge is stored twice, or if following the edges of its link from any start
+  does not
+  visit all of them and return to the start.
+. *Repair.* If there are bad vertices, every outside tetrahedron that has one of them as a vertex is absorbed into the
+  solid (the outside region shrinks), and the extraction is repeated. A result is returned after at most
+  `MAX_REPAIRS = 50` repairs. If the boundary is still not a manifold after the 50th, a `TriangulatorException`
+("the reconstructed surface is not a manifold") is thrown. If the boundary is empty, the exception says that no
+  surface
+  can be reconstructed from the points. The Javadoc describes the repair as a safety net, because after pruning it is
+  rarely needed; the unit test of this path builds a solid by hand from two tetrahedra that share one vertex.
+
+Because the solid is whatever the outside cannot reach, two consequences follow. Several separate objects are all
+reconstructed, since the outside reaches all of them. A cavity inside an object (a hollow, a second sphere inside a
+first one) is filled and its surface is not returned, and interior points do not appear. Both are consequences of
+`walkOutside`; they are not stated in the Javadoc beyond "outer surface".
+
+The numbers of each stage can be seen on the torus of the example below. They were measured with a copy of the private
+stages instrumented through reflection (not part of the API), on the same sample:
+
+[cols="3,^1,^1", options="header"]
+|===
+|Quantity |200 points |500 points
+|Delaunay tetrahedra |1559 |4287
+|Delaunay triangles (all faces) |3225 |8834
+|Candidate triangles after the cocone test |446 |1056
+|After pruning sharp edges |444 |1056
+|Outside tetrahedra |694 |1820
+|Triangles of the surface (`2V` for the torus) |400 |1000
+|Non-manifold vertices of the first extraction (repairs) |0 |0
+|===
+
+Most of the triangles are rejected by the cocone test (between 12 % and 14 % of the faces are candidates), pruning
+removed two
+triangles in the first sample, and the extraction discards the candidates that are inside the solid (44 and 56 of them).
+No repair was needed in any of the samples tried for this page (the torus with 151 to 190, 200, 500 and 1000 points, a
+torus with a
+perturbation of 5 % of its tube radius, an ellipsoid and a smooth blob).
+
+[#cocone-sampling]
+=== Sampling density
+
+Cocone is a theory about *dense* samples. In the papers (not consulted) the condition is that every point of the surface
+has a sample within a distance stem:[\varepsilon\,\mathrm{lfs}(\mathbf{x})], where the local feature size
+stem:[\mathrm{lfs}(\mathbf{x})] is the distance from stem:[\mathbf{x}] to the medial axis of the surface (so it is small
+where the
+surface is strongly curved or thin), and the guarantees hold for stem:[\varepsilon] small enough. `CoconeTriangulator3D`
+does not estimate stem:[\varepsilon] or lfs, has no sampling parameter and cannot warn about a bad sample: the result
+is either a closed manifold, possibly a wrong one if the sample is too sparse, or a `TriangulatorException`.
+
+What the density is relative to can be seen on the torus of the example, with major radius stem:[R=1] and tube radius
+stem:[r=0.4], whose lfs is smallest, stem:[r], along the tube. Its area is stem:[4\pi^2 R r\approx15.8], so
+stem:[n] points are separated on average by stem:[\sqrt{15.8/n}]:
+
+[cols="1,^1,^1,3", options="header"]
+|===
+|Points |Mean spacing |Spacing / stem:[r] |Result
+|100 |0.40 |1.0 |`TriangulatorException`: no surface can be reconstructed
+|150 |0.32 |0.8 |`TriangulatorException`: no surface can be reconstructed
+|200 |0.28 |0.7 |400 triangles, closed, genus 1
+|500 |0.18 |0.4 |1000 triangles, closed, genus 1
+|===
+
+This is a measurement on one deterministic sample, not a rule: a different sample of the same torus has a different
+threshold,
+and the curvature and thickness of the shape matter more than the number of points. In the same experiment all the
+spheres of 8, 12, 20, 30, 50, 100, 200 and 500 points were reconstructed. Those samples are evenly spread: random
+samples of
+10 to 20 points on a sphere often throw. A random cloud of 40 points inside the unit cube is not a sample of a
+surface, and the call throws.
+
+Noise has the same effect as a sparser sample. The unit tests reconstruct a sphere of 500 points whose radius is
+perturbed by up to 1 %, and the torus with perturbations of 5 % of the tube radius was reconstructed in the
+experiment above, but the algorithm gives no guarantee for noisy samples.
+
+[#cocone-degenerate]
+=== Degenerate inputs and failures
+
+The behaviour of each case, checked in the source and with the public API:
+
+[cols="3,4", options="header"]
+|===
+|Input |Result
+|`null` list
+|`IllegalArgumentException` from `VoronoiDiagram3D` ("sites must not be null"), not a `TriangulatorException`.
+|Empty list, a single point, a non-finite point (NaN, a homogeneous point at infinity)
+|`TriangulatorException` that wraps the `VoronoiException` ("Voronoi diagram of the vertices cannot be computed").
+|Two points |`TriangulatorException` (the diagram is planar and the fallback `DelaunayTriangulator3D` rejects it).
+|Three points, or any coplanar set (`isPlanar()`)
+|The result of `DelaunayTriangulator3D`: one triangle for three points, two for the four corners of a square.
+|Four points that are not coplanar (a tetrahedron)
+|`TriangulatorException`: no surface can be reconstructed. A tetrahedron is too coarse a sample.
+|Duplicated points
+|Merged by `VoronoiDiagram3D`: only the first occurrence is used. The indices refer to the first occurrence.
+|Cospherical points (the 8 corners of a cube)
+|12 triangles, the hull. Their Voronoi vertices coincide, but the result is still a closed surface.
+|Points inside the surface |Ignored (they are never on the boundary of the solid).
+|Samples too sparse, or not on a surface
+|`TriangulatorException` ("no surface can be reconstructed from the points"), or a surface with the wrong shape.
+|A boundary that cannot be repaired in 50 steps
+|`TriangulatorException` ("the reconstructed surface is not a manifold").
+|`triangulate(Polygon3D)` |Delegated to `ConstrainedDelaunayTriangulator3D`.
+|===
+
+The triangles that are returned use the instances of the points of the list (no Steiner points), and the `indices`
+list, when given, is cleared and receives one `int[3]` per triangle with positions in the list.
+
+[#cocone-numerics]
+=== Numerical considerations and complexity
+
+Everything is decided with the double precision coordinates of the points; there are no exact predicates, so
+nearly cospherical, nearly coplanar or very unevenly scaled samples can change the Delaunay tetrahedralization, and
+through it the result. The constants are fixed (private, not configurable):
+
+[cols="2,2,3", options="header"]
+|===
+|Constant |Value |Role
+|`COCONE_ANGLE`
+|stem:[\pi/8]
+|Half-width of the cocone around the tangent plane, the value recommended by the authors of the algorithm.
+|`SIN2_THETA` |stem:[\sin^2(\pi/8)\approx0.1464] |Squared sine used in the cocone test.
+|`SHARP_ANGLE` |stem:[3\pi/2] |Largest empty angle around an edge before it is sharp.
+|`MAX_REPAIRS` |50 |Number of repairs of the boundary.
+|===
+
+The cost is dominated by the Delaunay tetrahedralization inside `VoronoiDiagram3D`, an incremental Bowyer-Watson
+algorithm with a gift wrapping completion (see xref:voronoi-diagrams.adoc[]). The other stages take a constant time per
+tetrahedron: stem:[O(T)] for the circumcentres, the neighbours, the axes (a pass over the vertices of each cell), the
+cocone test (stem:[O(1)] per face), the walk and one boundary extraction, with stem:[T] the number of tetrahedra. The
+pruning repeats a pass of stem:[O(T)] cost until no edge is sharp, and each repair repeats an extraction. For the torus
+samples above stem:[T] is about stem:[8n] to stem:[9n]. The best of five runs of `triangulate`, measured in one
+Java process on the development machine (so only the trend is meaningful), grows about linearly with the number of
+points, and the Voronoi diagram takes most of it:
+
+[cols="1,^1,^1,^1", options="header"]
+|===
+|Points |Triangles |`triangulate` |`VoronoiDiagram3D` alone
+|500 |1000 |34 ms |25 ms
+|1000 |2000 |80 ms |51 ms
+|2000 |4000 |145 ms |90 ms
+|4000 |8000 |277 ms |216 ms
+|8000 |16000 |661 ms |621 ms
+|===
+
+A three dimensional Delaunay tetrahedralization can have a quadratic number of tetrahedra in the worst case (a
+classical result, not consulted here), so these figures are not a guarantee. Instances are not thread-safe: they are
+meant to be configured and executed from a single thread for
+performance reasons.
+
+[#cocone-code]
+=== Where it lives in code
+
+* `CoconeTriangulator3D.triangulate(List<Point3D>, List<int[]>)`: the entry point of the pipeline.
+* `CoconeTriangulator3D.intersectsCocone`: the cocone test of a segment or a ray.
+* `Mesh.computeAxes`, `Mesh.poleDirection`, `Mesh.cocone`, `Mesh.prune`, `Mesh.isSharp`, `Mesh.walkOutside`: the stages
+  of the pipeline (private nested class).
+* `CoconeTriangulator3D.extractSurface`, `nonManifoldVertices`: manifold extraction and repairs.
+* `ConvexHullTriangulator3D.boundaryFaces`, `buildTriangles`: boundary of a set of tetrahedra, and the triangles built
+  with the original point instances.
+* `VoronoiDiagram3D`, `VoronoiCell3D`, `DelaunayTetrahedralizer3D`: the Voronoi diagram and the Delaunay tetrahedra.
+
+Every statement above was checked against the source and `CoconeTriangulator3DTest`, which covers spheres and tori
+(closed manifold, genus, outward orientation), interior and duplicated points, jittered samples, the repair of a pinched
+region, coplanar and invalid input, and the polygon delegation.
+
+[#cocone-example]
+=== Example
+
+The program reconstructs a torus (major radius 1, tube radius 0.4) from 500 deterministic points, checks the result,
+shows that 100 points are not enough, and reconstructs a sphere with a point inside. It uses the golden-ratio
+based low-discrepancy sequence for the torus and a Fibonacci spiral for the sphere, so there is no random number
+and the results are reproducible.
+
+[source,java]
+----
+import com.irurueta.geometry.CoconeTriangulator3D;
+import com.irurueta.geometry.InhomogeneousPoint3D;
+import com.irurueta.geometry.Point3D;
+import com.irurueta.geometry.Triangle3D;
+import com.irurueta.geometry.TriangulatorException;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+
+public class CoconeExample {
+
+    // deterministic points of a torus (R = 1, r = 0.4) from the R2 low-discrepancy sequence
+    static List<Point3D> torus(final int n) {
+        final var plastic = 1.32471795724474602596;
+        final var points = new ArrayList<Point3D>();
+        for (var i = 1; i <= n; i++) {
+            final var u = 2.0 * Math.PI * ((0.5 + i / plastic) % 1.0);
+            final var v = 2.0 * Math.PI * ((0.5 + i / (plastic * plastic)) % 1.0);
+            final var rho = 1.0 + 0.4 * Math.cos(v);
+            points.add(new InhomogeneousPoint3D(rho * Math.cos(u), rho * Math.sin(u), 0.4 * Math.sin(v)));
+        }
+        return points;
+    }
+
+    // deterministic points of the unit sphere (Fibonacci spiral)
+    static List<Point3D> sphere(final int n) {
+        final var golden = Math.PI * (3.0 - Math.sqrt(5.0));
+        final var points = new ArrayList<Point3D>();
+        for (var i = 0; i < n; i++) {
+            final var z = 1.0 - 2.0 * (i + 0.5) / n;
+            final var rho = Math.sqrt(1.0 - z * z);
+            points.add(new InhomogeneousPoint3D(rho * Math.cos(golden * i), rho * Math.sin(golden * i), z));
+        }
+        return points;
+    }
+
+    // true if every edge of the triangles is shared by exactly two of them
+    static boolean isClosed(final List<int[]> indices) {
+        final var edgeCount = new HashMap<List<Integer>, Integer>();
+        for (final var t : indices) {
+            for (var k = 0; k < 3; k++) {
+                final var a = t[k];
+                final var b = t[(k + 1) % 3];
+                edgeCount.merge(List.of(Math.min(a, b), Math.max(a, b)), 1, Integer::sum);
+            }
+        }
+        return edgeCount.values().stream().allMatch(c -> c == 2);
+    }
+
+    // volume enclosed by outward oriented triangles (divergence theorem)
+    static double volume(final List<Triangle3D> triangles) {
+        var sum = 0.0;
+        for (final var t : triangles) {
+            final var a = t.getVertex1();
+            final var b = t.getVertex2();
+            final var c = t.getVertex3();
+            sum += a.getInhomX() * (b.getInhomY() * c.getInhomZ() - b.getInhomZ() * c.getInhomY())
+                    - a.getInhomY() * (b.getInhomX() * c.getInhomZ() - b.getInhomZ() * c.getInhomX())
+                    + a.getInhomZ() * (b.getInhomX() * c.getInhomY() - b.getInhomY() * c.getInhomX());
+        }
+        return sum / 6.0;
+    }
+
+    public static void main(final String[] args) throws TriangulatorException {
+        final var triangulator = new CoconeTriangulator3D();
+
+        // 1. dense sample of a torus
+        final var indices = new ArrayList<int[]>();
+        final var triangles = triangulator.triangulate(torus(500), indices);
+        final var used = new HashSet<Integer>();
+        indices.forEach(t -> {
+            for (final var i : t) {
+                used.add(i);
+            }
+        });
+        final var edges = triangles.size() * 3 / 2;
+        System.out.println("triangles = " + triangles.size());
+        System.out.println("vertices used = " + used.size());
+        System.out.println("closed = " + isClosed(indices));
+        System.out.println("Euler characteristic = " + (used.size() - edges + triangles.size()));
+        System.out.printf(Locale.ROOT, "enclosed volume = %.3f (torus: %.3f)%n", volume(triangles),
+                2.0 * Math.PI * Math.PI * 0.4 * 0.4);
+
+        // 2. too few points to sample the torus
+        try {
+            triangulator.triangulate(torus(100));
+        } catch (final TriangulatorException e) {
+            System.out.println("100 points: " + e.getMessage());
+        }
+
+        // 3. a sphere plus a point inside: the inner point is not part of the surface
+        final var sphereWithCentre = sphere(200);
+        sphereWithCentre.add(new InhomogeneousPoint3D(0.0, 0.0, 0.0));
+        final var sphereIndices = new ArrayList<int[]>();
+        final var sphereTriangles = triangulator.triangulate(sphereWithCentre, sphereIndices);
+        final var inner = sphereIndices.stream().anyMatch(t -> t[0] == 200 || t[1] == 200 || t[2] == 200);
+        System.out.println("sphere triangles = " + sphereTriangles.size() + ", uses the centre = " + inner
+                + ", closed = " + isClosed(sphereIndices));
+        System.out.printf(Locale.ROOT, "sphere volume = %.3f (unit ball: %.3f)%n", volume(sphereTriangles),
+                4.0 / 3.0 * Math.PI);
+    }
+}
+----
+
+Output, compiled and run against the library:
+
+----
+triangles = 1000
+vertices used = 500
+closed = true
+Euler characteristic = 0
+enclosed volume = 3.042 (torus: 3.158)
+100 points: no surface can be reconstructed from the points
+sphere triangles = 396, uses the centre = false, closed = true
+sphere volume = 4.065 (unit ball: 4.189)
+----
+
+The torus has stem:[2V=1000] triangles and Euler characteristic stem:[V-E+F=0] (genus 1); the sphere has
+stem:[2V-4=396] (genus 0) and does not use the centre. The enclosed volumes, computed with the divergence theorem
+stem:[\mathrm{vol}=\tfrac16\sum_f\mathbf{a}_f\cdot(\mathbf{b}_f\times\mathbf{c}_f)], are positive (the triangles are
+oriented outwards) and a little smaller than the exact ones, as expected from a polyhedron inscribed in the surface.
+
+== References
+
+* xref:reference.adoc#bib-amenta-cocone-2002[Amenta, Choi, Dey and Leekha] (the Cocone algorithm cited in the
+  `CoconeTriangulator3D` Javadoc) and xref:reference.adoc#bib-amenta-cocone-1998[Amenta, Bern and Kamvysselis]. Cited
+  only (bibliographic details verified, the papers were not consulted): the statements about poles, the density of the
+  sample and the guarantees are theirs, and are not claimed by this page.
+* xref:reference.adoc#bib-dey-cocone-software[Dey, _Cocone software_]. Cited only, not consulted.
+* The definitions and steps of every stage are taken from the source and the Javadoc of `CoconeTriangulator3D`, and
+  were checked against it and its unit tests. The numbers in the tables were measured for this page with the
+  library, as stated next to each of them.
+* See the xref:reference.adoc#bibliography[full bibliography].
+
+== Key classes
+
+* `CoconeTriangulator3D`, `Triangulator3D`, `TriangulatorMethod`, `TriangulatorException`
+* `VoronoiDiagram3D`, `VoronoiCell3D`, `DelaunayTetrahedralizer3D`
+* `ConvexHullTriangulator3D`, `DelaunayTriangulator3D`, `ConstrainedDelaunayTriangulator3D`
+* `Sphere` (circumcentre of a tetrahedron), `Triangle3D`
+
+== Related pages
+
+* xref:triangulation.adoc[] -- the triangulation methods and how to choose one.
+* xref:triangulation-convex-hull.adoc[] -- the convex hull, which is what Cocone returns for a dense sample of
+  a convex surface.
+* xref:triangulation-alpha-shapes.adoc[] -- the other surface method, controlled by a length scale.
+* xref:triangulation-delaunay.adoc[] -- Delaunay triangulation, and the planar fallback.
+* xref:voronoi-diagrams.adoc[] -- the Voronoi diagram and the Delaunay tetrahedralization it is built on.
+* xref:triangles-polygons.adoc#cocone[] -- the previous section on this method.
+* xref:notation.adoc[] -- symbols and the section template.

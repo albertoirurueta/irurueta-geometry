@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 430" font-family="'Segoe UI', Helvetica, Arial, sans-serif">
+  <rect x="0" y="0" width="900" height="430" fill="#ffffff"/>
+  <text x="450" y="26" text-anchor="middle" font-size="17" fill="#111827" font-weight="600">Candidate triangles around an edge, seen along the edge</text>
+  <rect x="20" y="50" width="280" height="330" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+  <polygon points="160,190 184.6,281.8 190.9,279.8 197.1,277.4 203.1,274.6 208.9,271.4 214.5,267.8 219.8,263.8 224.8,259.5 229.5,254.8 233.8,249.8 237.8,244.5 241.4,238.9 244.6,233.1 247.4,227.1 249.8,220.9 251.8,214.6 253.3,208.1 254.3,201.6 254.9,195 255,188.3 254.6,181.7 253.8,175.1 252.6,168.6 250.8,162.2 248.7,156 246.1,149.9 243.1,143.9 239.7,138.3 235.9,132.8 231.7,127.7 227.2,122.8 222.3,118.3 217.2,114.1 211.7,110.3 206.1,106.9 200.1,103.9 194,101.3 187.8,99.2 181.4,97.4 174.9,96.2 168.3,95.4 161.7,95 155,95.1 148.4,95.7 141.9,96.7 135.4,98.2" fill="#bbf7d0" fill-opacity="0.8" stroke="#16a34a" stroke-width="1.5" stroke-linejoin="round"/>
+  <text x="210.5" y="181.5" text-anchor="middle" font-size="14" fill="#111827" font-weight="600">180°</text>
+  <polygon points="160,190 135.4,98.2 129.1,100.2 122.9,102.6 116.9,105.4 111.1,108.6 105.5,112.2 100.2,116.2 95.2,120.5 90.5,125.2 86.2,130.2 82.2,135.5 78.6,141.1 75.4,146.9 72.6,152.9 70.2,159.1 68.2,165.4 66.7,171.9 65.7,178.4 65.1,185 65,191.7 65.4,198.3 66.2,204.9 67.4,211.4 69.2,217.8 71.3,224 73.9,230.1 76.9,236.1 80.3,241.7 84.1,247.2 88.3,252.3 92.8,257.2 97.7,261.7 102.8,265.9 108.3,269.7 113.9,273.1 119.9,276.1 126,278.7 132.2,280.8 138.6,282.6 145.1,283.8 151.7,284.6 158.3,285 165,284.9 171.6,284.3 178.1,283.3 184.6,281.8" fill="#e2e8f0" fill-opacity="0.8" stroke="#94a3b8" stroke-width="1.5" stroke-linejoin="round"/>
+  <text x="109.5" y="208.5" text-anchor="middle" font-size="14" fill="#111827">180°</text>
+  <line x1="160" y1="190" x2="184.6" y2="281.8" stroke="#2563eb" stroke-width="3.5"/>
+  <circle cx="184.6" cy="281.8" r="5" fill="#2563eb" stroke="#ffffff" stroke-width="1.5"/>
+  <line x1="160" y1="190" x2="135.4" y2="98.2" stroke="#2563eb" stroke-width="3.5"/>
+  <circle cx="135.4" cy="98.2" r="5" fill="#2563eb" stroke="#ffffff" stroke-width="1.5"/>
+  <circle cx="160" cy="190" r="6" fill="#111827" stroke="#ffffff" stroke-width="1.5"/>
+  <text x="160" y="76" text-anchor="middle" font-size="13" fill="#111827" font-weight="600">Smooth surface: two triangles</text>
+  <text x="160" y="330" text-anchor="middle" font-size="13" fill="#16a34a" font-weight="600">largest gap: 180°</text>
+  <text x="160" y="352" text-anchor="middle" font-size="13" fill="#111827">below 270 degrees: edge kept</text>
+  <rect x="315" y="50" width="280" height="330" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+  <polygon points="455,190 502.5,272.3 508,268.9 513.2,265.1 518.2,261 522.8,256.5 527.2,251.8 531.2,246.7 534.9,241.4 538.2,235.9 541.1,230.1 543.6,224.2 545.7,218.1 547.4,211.9 548.7,205.6 549.6,199.2 550,192.8 549.9,186.3 549.5,179.9 548.6,173.5" fill="#e2e8f0" fill-opacity="0.8" stroke="#94a3b8" stroke-width="1.5" stroke-linejoin="round"/>
+  <text x="502.4" y="217.1" text-anchor="middle" font-size="14" fill="#111827">70°</text>
+  <polygon points="455,190 548.6,173.5 547.2,167.1 545.4,160.7 543.1,154.5 540.5,148.5 537.4,142.7 533.9,137.1 530.1,131.8 525.8,126.7 521.3,121.9 516.4,117.5 511.2,113.4 505.8,109.7 500.1,106.4 494.2,103.5 488.1,101 481.9,98.9 475.5,97.2 469,96 462.5,95.3 455.9,95 449.3,95.2 442.8,95.8 436.3,96.9 429.9,98.4 423.6,100.3 417.4,102.7 411.5,105.6 405.7,108.8 400.2,112.4 395,116.4 390,120.7 385.4,125.4 381.1,130.3 377.1,135.6 373.5,141.1 370.3,146.9 367.6,152.9 365.2,159 363.3,165.3 361.8,171.7 360.7,178.2 360.1,184.8 360,191.4 360.3,197.9 361.1,204.5 362.3,210.9 364,217.3 366.1,223.6 368.7,229.6 371.6,235.5 375,241.2 378.7,246.6 382.8,251.8 387.3,256.6 392,261.1 397.1,265.3 402.5,269.2 408.1,272.6 413.9,275.7 420,278.3 426.2,280.5 432.5,282.3 439,283.6 445.5,284.5 452,285 458.6,284.9 465.2,284.5 471.7,283.5 478.2,282.1 484.5,280.3 490.7,278 496.7,275.4 502.5,272.3" fill="#fecaca" fill-opacity="0.8" stroke="#dc2626" stroke-width="1.5" stroke-linejoin="round"/>
+  <text x="407.6" y="172.9" text-anchor="middle" font-size="14" fill="#111827" font-weight="600">290°</text>
+  <line x1="455" y1="190" x2="502.5" y2="272.3" stroke="#2563eb" stroke-width="3.5"/>
+  <circle cx="502.5" cy="272.3" r="5" fill="#2563eb" stroke="#ffffff" stroke-width="1.5"/>
+  <line x1="455" y1="190" x2="548.6" y2="173.5" stroke="#2563eb" stroke-width="3.5"/>
+  <circle cx="548.6" cy="173.5" r="5" fill="#2563eb" stroke="#ffffff" stroke-width="1.5"/>
+  <circle cx="455" cy="190" r="6" fill="#111827" stroke="#ffffff" stroke-width="1.5"/>
+  <text x="455" y="76" text-anchor="middle" font-size="13" fill="#111827" font-weight="600">Fold: two triangles close together</text>
+  <text x="455" y="330" text-anchor="middle" font-size="13" fill="#dc2626" font-weight="600">largest gap: 290°</text>
+  <text x="455" y="352" text-anchor="middle" font-size="13" fill="#111827">above 270 degrees: edge is sharp</text>
+  <rect x="610" y="50" width="280" height="330" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+  <polygon points="750,190 811.1,262.8 816,258.3 820.6,253.6 824.9,248.5 828.8,243.1 832.3,237.5 835.4,231.6 838.1,225.6 840.4,219.4 842.2,213 843.6,206.5 844.5,199.9 844.9,193.3 844.9,186.7 844.5,180.1 843.6,173.5 842.2,167 840.4,160.6 838.1,154.4 835.4,148.4 832.3,142.5 828.8,136.9 824.9,131.5 820.6,126.4 816,121.7 811.1,117.2 805.8,113.1 800.3,109.4 794.6,106.1 788.6,103.2 782.5,100.7 776.2,98.7 769.8,97.1 763.2,95.9 756.6,95.2 750,95 743.4,95.2 736.8,95.9 730.2,97.1 723.8,98.7 717.5,100.7 711.4,103.2 705.4,106.1 699.7,109.4 694.2,113.1 688.9,117.2 684,121.7 679.4,126.4 675.1,131.5 671.2,136.9 667.7,142.5 664.6,148.4 661.9,154.4 659.6,160.6 657.8,167 656.4,173.5 655.5,180.1 655.1,186.7 655.1,193.3 655.5,199.9 656.4,206.5 657.8,213 659.6,219.4 661.9,225.6 664.6,231.6 667.7,237.5 671.2,243.1 675.1,248.5 679.4,253.6 684,258.3 688.9,262.8 694.2,266.9 699.7,270.6 705.4,273.9 711.4,276.8 717.5,279.3 723.8,281.3 730.2,282.9 736.8,284.1 743.4,284.8 750,285 756.6,284.8 763.2,284.1 769.8,282.9 776.2,281.3 782.5,279.3 788.6,276.8 794.6,273.9 800.3,270.6 805.8,266.9 811.1,262.8" fill="#fecaca" fill-opacity="0.8" stroke="#dc2626" stroke-width="1.5" stroke-linejoin="round"/>
+  <text x="716.4" y="155" text-anchor="middle" font-size="14" fill="#111827" font-weight="600">360°</text>
+  <line x1="750" y1="190" x2="811.1" y2="262.8" stroke="#2563eb" stroke-width="3.5"/>
+  <circle cx="811.1" cy="262.8" r="5" fill="#2563eb" stroke="#ffffff" stroke-width="1.5"/>
+  <circle cx="750" cy="190" r="6" fill="#111827" stroke="#ffffff" stroke-width="1.5"/>
+  <text x="750" y="76" text-anchor="middle" font-size="13" fill="#111827" font-weight="600">Boundary: a single triangle</text>
+  <text x="750" y="330" text-anchor="middle" font-size="13" fill="#dc2626" font-weight="600">largest gap: 360°</text>
+  <text x="750" y="352" text-anchor="middle" font-size="13" fill="#111827">above 270 degrees: edge is sharp</text>
+  <text x="450" y="405" text-anchor="middle" font-size="13" fill="#111827">Blue: candidate triangles seen edge-on; the black dot is the edge. Shaded: the angles between consecutive triangles.</text>
+</svg>

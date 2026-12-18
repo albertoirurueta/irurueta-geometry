@@ -193,6 +193,64 @@ The symbol stem:[\mathbf{C}] is overloaded in the source literature: it is the c
 center on the camera pages. Each page uses a single meaning and says which one in its first paragraph. The absolute conic and
 the dual absolute quadric are stem:[\boldsymbol{\Omega}_\infty] and stem:[\mathbf{Q}^{*}_\infty].
 
+[#distortion-symbols]
+== Lens distortion, estimation and triangulation symbols
+
+The pages on xref:lens-distortion.adoc[lens distortion], xref:distortion-estimators.adoc[its estimators] and
+xref:triangulation.adoc[triangulation] share the symbols below. Symbols that a page needs only once (for example
+stem:[\tau] and stem:[\varepsilon] on some pages) are defined where they appear, and where a letter has a different
+local meaning the page says so.
+
+[cols="2,3",options="header"]
+|===
+|Symbol |Meaning
+
+|stem:[(x_u, y_u)], stem:[(x_d, y_d)]
+|Undistorted and distorted point, in normalised image coordinates (focal length one, principal point at the origin),
+unless the page says that it uses pixels. When the subscript is dropped, stem:[(x, y)] is the undistorted point.
+
+|stem:[r_u], stem:[r_d]
+|Radius of the undistorted and of the distorted point, stem:[r_u = \sqrt{x_u^2 + y_u^2}] (stem:[r] without subscript is
+the undistorted radius, and stem:[r^2 = x^2 + y^2]).
+
+|stem:[\theta], stem:[\theta_d]
+|Angle between the viewing ray and the optical axis, stem:[\theta = \operatorname{atan}(r)], and the distorted radius
+that a fisheye model assigns to it.
+
+|stem:[k_1, k_2, \dots, k_6]
+|Radial coefficients of the models (stem:[k_1 \dots k_3] in the numerator and stem:[k_4 \dots k_6] in the denominator of
+`RationalDistortion`).
+
+|stem:[p_1, p_2]
+|Tangential (decentering) coefficients of `BrownConradyDistortion` and `ThinPrismFisheyeDistortion`.
+
+|stem:[s_{x1}, s_{y1}]
+|Thin prism coefficients of `ThinPrismFisheyeDistortion`.
+
+|stem:[\omega]
+|Field of view parameter of `FieldOfViewDistortion`.
+
+|stem:[\lambda]
+|Coefficient of `DivisionDistortion`, stem:[x_u = x_d / (1 + \lambda r_d^2)].
+
+|stem:[\mathbf{f}(\mathbf{x}; \boldsymbol{\theta})]
+|Mapping of a distortion model with parameter vector stem:[\boldsymbol{\theta}] when a page needs the vector as a whole
+(so stem:[\theta] without bold is the angle above). Some estimator pages write the vector without bold when no angle
+appears.
+
+|stem:[w_i], stem:[\sigma_i]
+|Weight of correspondence stem:[i], which multiplies its residual (so the squared residual is multiplied by stem:[w_i^2]),
+and standard deviation of its noise.
+
+|stem:[n], stem:[N]
+|Number of correspondences (or points) and number of triangles or tetrahedra, as each page states.
+
+|stem:[\alpha]
+|Radius of the ball carved away in an alpha shape (triangulation pages), and the probability that an inlier
+has a residual below the threshold (estimator pages; the confidence of the robust estimators is stem:[p]). The field of
+view page uses it locally for the angle of a ray.
+|===
+
 [#section-template]
 == Template of an algorithm section
 
@@ -212,7 +270,7 @@ decomposition is rank deficient.
 . *Where it lives in code* -- the classes and methods that implement it. Statements about library behavior in this and
 the other subsections have been checked against the source and tests of the named classes.
 . *Example* -- a short Java snippet that uses the public API (or another irurueta dependency) and compiles against it.
-. *References* -- the sources, as `xref:reference.adoc#bib-...[]` links to the xref:reference.adoc#bibliography[Bibliography].
+. *References* -- the sources, as `+xref:reference.adoc#bib-...[]+` links to the xref:reference.adoc#bibliography[Bibliography].
 
 Each page also ends with the sections `== References`, `== Key classes` and `== Related pages`.
 

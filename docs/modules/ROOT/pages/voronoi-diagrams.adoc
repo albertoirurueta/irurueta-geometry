@@ -14,7 +14,7 @@ the construction to any number of dimensions, see <<any-dimensions>>.
 
 The 2D diagram ports the `Voronoi` structure of Numerical Recipes, 3rd ed., section 21.7.2 (see
 xref:reference.adoc#bib-nr-voronoi[Numerical Recipes]) on top of the existing Delaunay triangulation of
-xref:triangles-polygons.adoc#delaunay[Triangles and Polygons]. Numerical Recipes has no 3D code, so the 3D diagram and
+xref:triangulation-delaunay.adoc[Delaunay triangulation]. Numerical Recipes has no 3D code, so the 3D diagram and
 its Bowyer-Watson tetrahedralization are new designs that generalize the 2D ones; the differences are listed in
 <<nr-differences>> and <<voronoi-3d>>.
 
@@ -252,7 +252,7 @@ those papers were not consulted and the description below is the one of this cod
   the cavity boundary, and the new tetrahedra are linked to each other and to the outside.
 
 The 2D engine instead restores the Delaunay property by flipping edges after inserting a point into a triangle
-(xref:triangles-polygons.adoc#insertion[randomized incremental insertion]); the 3D engine uses the cavity
+(xref:triangulation-delaunay.adoc#insertion[randomized incremental insertion]); the 3D engine uses the cavity
 formulation above. Points that cannot be inserted robustly (duplicates, or points whose
 cavity is not star-shaped because they are cospherical or coplanar with existing tetrahedra) are displaced ("fuzzed") by a
 relative amount `FUZZ` (1e-6) up to `FUZZ_ATTEMPTS` (5) times, as the 2D engine does, before failing with
@@ -275,8 +275,8 @@ zero when the four points are coplanar, and changes sign when two points are swa
 *positively oriented* by this convention (for instance stem:[\mathbf{a}=(1,0,0)], stem:[\mathbf{b}=(0,1,0)],
 stem:[\mathbf{c}=(0,0,1)], stem:[\mathbf{d}=\mathbf{0}] give stem:[+1]).
 
-The in-sphere predicate is derived like the in-circle determinant of xref:triangles-polygons.adoc#incircle[Triangles and
-Polygons], one dimension up. A point stem:[\mathbf{p}] lies on the sphere through stem:[\mathbf{a},\mathbf{b},\mathbf{c},\mathbf{d}]
+The in-sphere predicate is derived like the in-circle determinant of xref:triangulation-delaunay.adoc#incircle[Delaunay
+triangulation], one dimension up. A point stem:[\mathbf{p}] lies on the sphere through stem:[\mathbf{a},\mathbf{b},\mathbf{c},\mathbf{d}]
 exactly when the points stem:[(x,y,z,x^2+y^2+z^2)] lifted to the paraboloid are coplanar in stem:[\mathbb{R}^4], that is,
 when the stem:[5\times5] determinant of the rows stem:[(x,y,z,x^2+y^2+z^2,1)] of the five points vanishes. Subtracting the
 row of the query point stem:[\mathbf{e}] from the other four (a translation that reduces cancellation) and expanding along the
@@ -794,8 +794,8 @@ tests rather than cited. See the xref:reference.adoc#bibliography[full bibliogra
 == Related pages
 
 * xref:notation.adoc[] -- symbols and the section template used here.
-* xref:triangles-polygons.adoc[] -- the Delaunay triangulation, the in-circle predicate and circumcircles this page builds
-  on.
+* xref:triangulation-delaunay.adoc[] -- the Delaunay triangulation and the in-circle predicate this page builds on.
+* xref:triangles-polygons.adoc[] -- triangles, circumcircles and polygons.
 * xref:boxes-kdtrees.adoc[] -- `Box2D`/`Box3D` (clipping) and `KDTree2D`/`KDTree3D` (nearest site); `Box<P>`, `BoxND` and
   `KDTreeND` for any dimension.
 * xref:points-lines-planes.adoc[] -- `Point2D`/`Point3D` and `Plane` (the bisector of a face); `PointND` for any dimension.

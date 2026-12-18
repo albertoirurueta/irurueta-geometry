@@ -1,0 +1,290 @@
+= Lens distortion: field of view model
+:description: Field of view lens distortion (FieldOfViewDistortion): meaning of omega, both closed forms, series near zero, the invariant radius 0.5, validity range and equivalence with COLMAP FOV.
+:keywords: FieldOfViewDistortion, field of view model, Devernay Faugeras, omega, COLMAP FOV, fisheye
+:stem: latexmath
+
+NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
+
+`FieldOfViewDistortion` is a one parameter model whose parameter is the field of view of an ideal fisheye lens. Both
+directions, `distort` and `undistort`, have a closed form, so the class needs no iteration, no tolerance and no
+iteration limit. It works in normalised image coordinates (principal point at the origin, focal length one), as every
+`NormalizedDistortion` (see xref:lens-distortion.adoc#conventions[Conventions]). Instances are not thread-safe:
+configure and use each one from a single thread.
+
+The notation of xref:notation.adoc[] applies. In this page stem:[r = \sqrt{x^2 + y^2}] is the radius of the undistorted
+point stem:[(x, y)], stem:[r_d] the radius of the distorted point, and stem:[\omega] the only parameter.
+
+[#intuition]
+== Problem statement and intuition
+
+A pinhole camera maps a ray that makes an angle stem:[\alpha] with the optical axis to a radius proportional to
+stem:[\tan\alpha], which grows without bound as the ray approaches 90 degrees: wide angles cannot be imaged on a
+finite sensor. A fisheye lens instead keeps the image radius roughly proportional to the angle itself. The model of
+Devernay and Faugeras (xref:reference.adoc#bib-devernay-faugeras[Devernay & Faugeras], cited and not consulted: the
+formulas of this page were checked against the Javadoc, the source and the tests of the class) describes such a lens
+with a single number, its field of view stem:[\omega]:
+
+* the *distorted* radius is proportional to the angle of the ray, stem:[r_d = \alpha / \omega], so rays at
+  stem:[\pm\omega/2] from the axis land at stem:[r_d = 1/2];
+* the *undistorted* radius is that of a pinhole camera whose focal length is chosen so that the same rays also land at
+  stem:[r = 1/2], that is stem:[r = f\tan\alpha] with stem:[f = 1 / (2\tan(\omega/2))].
+
+Eliminating stem:[\alpha] gives the model. Use it when a lens is wide, a single parameter is enough, and a closed form
+inverse is needed. It cannot represent the tangential
+displacement of a decenterd lens nor lenses whose radial profile is not close to equidistant; use
+xref:distortion-kannala-brandt.adoc[Kannala-Brandt] or the other models in those cases.
+
+[#formula]
+== Formula and derivation
+
+From stem:[r = f\tan\alpha] and stem:[r_d = \alpha/\omega]:
+
+[stem]
+++++
+r_d = \frac{\operatorname{atan}\!\big(2 r \tan(\omega/2)\big)}{\omega}, \qquad
+r = \frac{\tan(r_d\,\omega)}{2 \tan(\omega/2)}
+++++
+
+The second expression is the first one solved for stem:[r] (apply stem:[\tan] to both sides of the first one), which is
+why both directions are closed forms. The map acts along the ray from the origin: with stem:[s = 2\tan(\omega/2)],
+the coordinates are multiplied by the scale stem:[r_d / r] when distorting and by stem:[r / r_d] when un-distorting:
+
+[stem]
+++++
+\frac{r_d}{r} = \frac{s}{\omega}\cdot\frac{\operatorname{atan}(r s)}{r s}, \qquad
+\frac{r}{r_d} = \frac{\omega}{s}\cdot\frac{\tan(r_d\,\omega)}{r_d\,\omega}
+++++
+
+so that stem:[(x_d, y_d) = (x, y)\, r_d/r]. The factors stem:[\operatorname{atan}(u)/u] and stem:[\tan(v)/v] are the
+only functions evaluated, and both tend to one at zero (see <<series,Series near zero>>). The identity is recovered
+for stem:[\omega = 0]: the library defines stem:[s/\omega = 1] there, which is the limit of
+stem:[2\tan(\omega/2)/\omega].
+
+[#omega]
+== The parameter omega
+
+`omega` is the field of view of the ideal lens, in radians, and it must lie in stem:[[0, \pi)];
+`FieldOfViewDistortion(double)`, `setOmega` and `setParameters` throw `IllegalArgumentException` otherwise (also
+when the array is `null` or does not have exactly one element). `omega = 0` is no distortion. The no-argument
+constructor sets it to zero.
+
+The model has no other degree of freedom, so *the scale at the center is tied to stem:[\omega]*. Near the origin the
+radius is multiplied by stem:[2\tan(\omega/2)/\omega], which is larger than one:
+
+[cols="1,1,1,1,1,1,1",options="header"]
+|===
+|stem:[\omega] (rad)
+|center scale stem:[2\tan(\omega/2)/\omega]
+|stem:[r_d] at stem:[r = 0.2]
+|stem:[r_d] at stem:[r = 0.5]
+|stem:[r_d] at stem:[r = 1]
+|stem:[r_d] at stem:[r = 2]
+|limit stem:[\pi/(2\omega)]
+
+|0.5 |1.0214 |0.2036 |0.5000 |0.9443 |1.5919 |3.1416
+|0.9 |1.0735 |0.2121 |0.5000 |0.8535 |1.2147 |1.7453
+|1.5 |1.2421 |0.2378 |0.5000 |0.7188 |0.8724 |1.0472
+|2.5 |2.4077 |0.3510 |0.5000 |0.5625 |0.5952 |0.6283
+|===
+
+(Values computed with `FieldOfViewDistortion.distort`.) Inside the radius 0.5 the lens magnifies, outside it
+compresses, and the larger stem:[\omega] the stronger both effects. In terms of the usual names the compression gives
+barrel distortion, which is what the figures show.
+
+[#invariant-radius]
+== The invariant radius 0.5
+
+For every stem:[\omega] the circle stem:[r = 1/2] is mapped onto itself. Indeed, with stem:[r = 1/2] the argument of the
+arc tangent is stem:[2\cdot\tfrac12\tan(\omega/2) = \tan(\omega/2)], so
+
+[stem]
+++++
+r_d = \frac{\operatorname{atan}\big(\tan(\omega/2)\big)}{\omega} = \frac{\omega/2}{\omega} = \frac12 .
+++++
+
+This is a property of the formula, not of the implementation: it is the normalisation that makes stem:[\omega] the
+field of view of a lens whose image has radius one half. It was checked numerically with the library: for
+stem:[\omega \in \{0.1, 0.5, 0.9, 1.5, 2.5, 3.1\}], `distort` of the point stem:[(0.5, 0)] gives stem:[0.5] to 15
+decimal places, and the table above shows the same. It also explains why the curves of
+<<fig-curves,the radius figure>> all cross at stem:[(0.5, 0.5)]: below that radius they lie above the diagonal, above
+it they lie under it. The point stem:[(0.3, 0.4)] (radius 0.5) is returned unchanged by `distort`
+(see the <<example,example>>).
+
+[#undistortion]
+== Un-distortion and validity range
+
+The distorted radius is strictly increasing: the derivative is
+
+[stem]
+++++
+\frac{d r_d}{d r} = \frac{s}{\omega\,(1 + r^2 s^2)} > 0 ,
+++++
+
+so the map has no fold and is a bijection between stem:[r \in [0, \infty)] and stem:[r_d \in [0, \pi/(2\omega))].
+Consequences:
+
+* `distort` never fails for a finite point. If the radius is not finite (a `NaN` or infinite coordinate, or an
+  overflow) it throws `DistortionException`. Points at any distance are squeezed below stem:[\pi/(2\omega)]:
+  with stem:[\omega = 0.9], stem:[r = 1000] gives stem:[r_d = 1.74418], stem:[r = 10^6] gives stem:[1.74533], and the
+  limit is stem:[1.74533].
+* `undistort` needs stem:[r_d\,\omega < \pi/2], because the tangent diverges at stem:[\pi/2]; a distorted radius that
+  reaches that value cannot come from any point of the plane and `undistort` throws `DistortionException`
+  (also for non finite points). The check is stem:[v = r_d\,\omega \ge \pi/2], so the exact limit raises as well.
+* Just below the limit the solution is extremely sensitive: with stem:[\omega = 0.9], stem:[r_d = 1.74] gives
+  stem:[r \approx 215.8]. A distorted point that close to the limit is practically unusable; in practice the data lie
+  well inside stem:[r_d \le 1].
+
+The iteration arguments of `undistort(distorted, undistorted, maxIters, tolerance)` are accepted (and validated: both
+must be positive) but not used.
+
+[#series]
+== Numerical considerations: series near zero
+
+The scale factors contain stem:[\operatorname{atan}(u)/u] and stem:[\tan(v)/v], which are stem:[0/0] at the origin.
+The code replaces them by their Taylor polynomials when the argument is below stem:[10^{-4}] in absolute value:
+
+[stem]
+++++
+\frac{\operatorname{atan}(u)}{u} \approx 1 - \frac{u^2}{3} + \frac{u^4}{5} - \frac{u^6}{7}, \qquad
+\frac{\tan(v)}{v} \approx 1 + \frac{v^2}{3} + \frac{2 v^4}{15} + \frac{17 v^6}{315}
+++++
+
+with stem:[u = r s] when distorting and stem:[v = r_d\,\omega] when un-distorting. The first neglected terms are
+stem:[u^8/9] and stem:[62 v^8/2835], which are below stem:[10^{-32}] at the threshold, far below the precision of a
+`double`, so the series are exact for practical purposes and the switch is invisible: the values on both sides of
+stem:[r = 10^{-4}] agree with the direct evaluation to one or two units of the last place (checked for
+stem:[\omega = 0.9] with radii from stem:[10^{-5}] to stem:[10^{-3}]). The origin maps to the origin for every
+stem:[\omega], and a tiny stem:[\omega] (for instance
+stem:[10^{-9}]) needs no special treatment other than the exact zero: stem:[2\tan(\omega/2)/\omega] is evaluated
+directly and is one to machine precision.
+
+Flow of `distort` as implemented:
+
+[mermaid]
+....
+flowchart TD
+    A[distort x, y] --> B[r = hypot of x and y]
+    B --> C{r finite?}
+    C -- no --> X[DistortionException]
+    C -- yes --> D[s = 2 tan of omega over 2]
+    D --> E{r s below 1e-4?}
+    E -- yes --> F[atanc from the series]
+    E -- no --> G[atanc = atan of r s over r s]
+    F --> H[scale = s over omega times atanc]
+    G --> H
+    H --> I[xd, yd = scale times x, y]
+....
+
+Flow of `undistort`:
+
+[mermaid]
+....
+flowchart TD
+    J[undistort xd, yd] --> K[v = rd times omega]
+    K --> L{v finite and below pi over 2?}
+    L -- no --> X[DistortionException]
+    L -- yes --> M{v below 1e-4?}
+    M -- yes --> N[tanc from the series]
+    M -- no --> O[tanc = tan of v over v]
+    N --> P[scale = tanc over s over omega]
+    O --> P
+    P --> Q[x, y = scale times xd, yd]
+....
+
+The cost is a constant number of floating point operations per point, with one `tan` and one `atan` (or their
+series): there is nothing to iterate.
+
+[#figures]
+== Figures
+
+.Grid and its image for two fields of view, with the invariant circle of radius 0.5 (dashed).
+image::distortion-field-of-view.svg["Grey grid and its blue barrel image for omega 0.9 and 1.8, circle r = 0.5 fixed"]
+
+[#fig-curves]
+.Distorted radius against undistorted radius for four fields of view, computed with `distort`.
+image::distortion-field-of-view-curves.svg["Distorted against undistorted radius for four omega, all crossing at 0.5"]
+
+Both figures were computed with the library (`FieldOfViewDistortion.distort` on the grid lines and along the x axis).
+The grid has lines every 0.25 for stem:[|x|, |y| \le 1.5].
+
+[#tools]
+== Equivalence with COLMAP and other tools
+
+[cols="2,3,2,2",options="header"]
+|===
+|Tool and camera model
+|Tool parameters
+|Kind
+|Array to pass
+
+|COLMAP `FOV`
+|`fx, fy, cx, cy, omega`
+|`FIELD_OF_VIEW_DISTORTION`
+|`+{omega}+`
+|===
+
+The model is the one of COLMAP's `FOV` camera, with the same single parameter. The unit tests of the class compare
+`distort` and `undistort` with values generated with pycolmap 3.13.0 (focal length one, principal point zero,
+stem:[\omega = 0.9]) within stem:[10^{-9}], for instance stem:[(0.1, -0.2) \mapsto (0.10572094, -0.21144188)].
+OpenCV has no field of view model. The intrinsic parameters (`fx`, `fy`, `cx`, `cy`) belong to the `PinholeCamera`, not
+to the distortion; see xref:lens-distortion.adoc#tools[Mapping from other tools] for the other models and
+xref:distorted-pinhole-camera.adoc[] to combine both. The COLMAP documentation
+(xref:reference.adoc#bib-colmap-cameras[COLMAP camera models]) is only cited; the correspondence rests on the unit
+tests above.
+
+[#example]
+== Example
+
+[source,java]
+----
+import com.irurueta.geometry.InhomogeneousPoint2D;
+import com.irurueta.geometry.distortion.DistortionException;
+import com.irurueta.geometry.distortion.FieldOfViewDistortion;
+
+// ...inside a method that declares NotSupportedException and DistortionException
+final var fov = new FieldOfViewDistortion(0.9);
+
+final var ideal = new InhomogeneousPoint2D(0.1, -0.2);
+final var observed = fov.distort(ideal);           // (0.10572094, -0.21144188)
+final var recovered = fov.undistort(observed);     // (0.1, -0.2), to rounding error
+
+// radius 0.5 is invariant
+final var onCircle = fov.distort(new InhomogeneousPoint2D(0.3, 0.4));    // (0.3, 0.4)
+
+// the distorted radius cannot reach pi / (2 omega) = 1.7453
+final var far = fov.distort(new InhomogeneousPoint2D(1000.0, 0.0));      // (1.74418, 0.0)
+try {
+    fov.undistort(new InhomogeneousPoint2D(1.75, 0.0));
+} catch (final DistortionException e) {
+    // 1.75 * 0.9 = 1.575 is above pi / 2
+}
+----
+
+The snippet was compiled and run against the library; the printed values are `0.10572094106282615,
+-0.2114418821256523` for `observed`, `0.09999999999999999, -0.19999999999999998` for `recovered`, `0.3, 0.4` for
+`onCircle` and `1.7441791649821141` for the x coordinate of `far`. The fit of `omega` to point correspondences, which
+needs a one dimensional minimisation, is described in xref:distortion-estimators-field-of-view.adoc[].
+
+== References
+
+* xref:reference.adoc#bib-devernay-faugeras[Devernay & Faugeras, 2001]: the model and its two closed forms. Cited, not
+  consulted.
+* xref:reference.adoc#bib-colmap-cameras[COLMAP camera models]: the `FOV` model. Cited, not consulted; the match is
+  verified by the unit tests with values from pycolmap 3.13.0.
+* xref:reference.adoc#bib-wikipedia-distortion[Distortion (optics)]: barrel and pincushion names. Cited, not consulted.
+
+== Key classes
+
+* `com.irurueta.geometry.distortion.FieldOfViewDistortion` (`DistortionKind.FIELD_OF_VIEW_DISTORTION`):
+  `getOmega`, `setOmega`, `distort`, `undistort`.
+* `com.irurueta.geometry.distortion.NormalizedDistortion` and `Distortion`: the base classes (`create`, point and list
+  overloads, `DEFAULT_MAX_ITERS`, `DEFAULT_TOLERANCE`).
+* `com.irurueta.geometry.distortion.DistortionException`: raised for points that cannot be mapped.
+
+== Related pages
+
+* xref:lens-distortion.adoc[] -- conventions, the table of models and the mapping from other tools.
+* xref:distortion-kannala-brandt.adoc[] -- the other fisheye model, a polynomial in the angle of the ray.
+* xref:distortion-division.adoc[] -- the other one parameter model, also in closed form.
+* xref:distortion-estimators-field-of-view.adoc[] -- estimation of `omega`.
+* xref:distorted-pinhole-camera.adoc[] -- a pinhole camera followed by a distortion.

@@ -1,0 +1,459 @@
+= Lens distortion: Brown radial model
+:description: Brown radial lens distortion (RadialDistortion): even powers of the radius, distortion center and intrinsics, monotonic range and fixed point un-distortion.
+:keywords: RadialDistortion, radial distortion, barrel, pincushion, fixed point iteration, COLMAP RADIAL, SIMPLE_RADIAL, Bundler
+:stem: latexmath
+
+NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
+
+`RadialDistortion` scales the image point by a polynomial of even powers of its distance to the distortion center.
+It is the oldest model of the library (it keeps the behaviour it had in irurueta-ar), it has any number of coefficients
+and, unlike the other models, it can carry its own center, focal lengths and skew. This page explains the formula, the
+meaning of each coefficient, how the optional intrinsic parameters change the maths, where the model stops being valid
+and why its default un-distortion is not very accurate. The overview of all the models, and how to choose one, is in
+xref:lens-distortion.adoc[].
+
+[#problem]
+== Problem statement and intuition
+
+A lens maps a point of the ideal pinhole image to a point that is displaced along the line through the optical center of
+the image: the point stays on its ray from the center, but its distance changes. With stem:[(x, y)] the undistorted
+point and stem:[r] its distance to the center, the observed distance is stem:[r_d = r\,M(r)], where the magnification
+stem:[M(r)] is not constant. If stem:[M] decreases with stem:[r] the image looks like a barrel (*barrel* distortion,
+typical
+of wide angle lenses); if it increases the image looks like a cushion (*pincushion*, typical of telephoto lenses).
+Brown's
+model writes stem:[M] as a polynomial in stem:[r^2], so it is smooth at the center and has the same symmetry as the
+lens.
+
+Use `RadialDistortion` when the lens is well described by a rotationally symmetric distortion of moderate size, when the
+coefficients come from COLMAP `SIMPLE_RADIAL` or `RADIAL`, from Bundler or from Meshroom `radial1` and `radial3`, or
+when
+you need more than three radial coefficients. Do not use it for fisheye lenses (use
+xref:distortion-kannala-brandt.adoc[]), when the lens is
+decentred (use xref:distortion-brown-conrady.adoc[], which adds the tangential terms) or when you need an exact inverse
+without choosing the number of iterations (every other model checks convergence and raises `DistortionException`).
+
+[#formula]
+== Formula and where it comes from
+
+With stem:[\mathbf{x}_u] the undistorted point, stem:[\mathbf{c}] the distortion center, stem:[r] the distance of the
+undistorted point to the center after normalising with the intrinsic parameters (see <<intrinsics,below>>), and
+stem:[S(r^2) = k_1 r^2 + k_2 r^4 + \dots + k_n r^{2n}], the distorted point is
+
+[stem]
+++++
+\mathbf{x}_d = \mathbf{x}_u + (\mathbf{x}_u - \mathbf{c})\,S(r^2), \qquad
+S(r^2) = \sum_{i=1}^{n} k_i\, r^{2i}
+++++
+
+The point moves along the line through stem:[\mathbf{c}] by the factor stem:[1 + S]. In terms of radii, and with
+stem:[\mathbf{c}] at the origin,
+
+[stem]
+++++
+r_d = r\,\big(1 + k_1 r^2 + k_2 r^4 + \dots\big) = r + k_1 r^3 + k_2 r^5 + \dots
+++++
+
+so stem:[r_d] is an odd polynomial in stem:[r]: only even powers of stem:[r] appear in the factor because
+stem:[r^2 = x^2 + y^2] is a polynomial of the coordinates, which keeps the map smooth at the center. This is the
+radial part of the model of Brown (xref:reference.adoc#bib-brown-1971[Brown, 1971]; cited but not consulted here, the
+formula was read
+from the Javadoc of the class) and it equals the radial part of
+xref:distortion-brown-conrady.adoc[] when stem:[n = 3]: `new RadialDistortion(new double[]{k1, k2, k3})` and
+`new BrownConradyDistortion(k1, k2, 0, 0, k3)` give the same map (the second one stores
+the coefficients in the order stem:[k_1, k_2, p_1, p_2, k_3]).
+
+The class stores the coefficients as `double[] kParams` of any length (`DistortionKind.BROWN_RADIAL_DISTORTION`,
+variable number of parameters). `getParameters` returns a copy (an empty array if there are none), `setParameters`
+copies
+its argument and rejects `null`. A new `RadialDistortion()` has no coefficients and is the identity. The two
+constructors
+with `k1, k2` and `getK1`/`getK2`/`setK1`/`setK2` are conveniences over the same array (`getK1` and `getK2` return zero
+when a coefficient is not available).
+
+[#parameters]
+== Meaning and effect of the parameters
+
+The displacement along the radius is stem:[r_d - r = k_1 r^3 + k_2 r^5 + \dots], so the coefficients control how fast
+the displacement grows towards the border of the image.
+
+[cols="1,4",options="header"]
+|===
+|Parameter
+|Meaning and effect
+
+|stem:[k_1]
+|Dominant coefficient. Negative gives barrel distortion, positive gives pincushion. The displacement grows as stem:[r^3]
+and is almost zero near the center. With stem:[k_1 = -0.25] a point at radius 1 is pulled to radius 0.75 (before the
+effect of stem:[k_2]).
+
+|stem:[k_2]
+|Corrects the shape of the curve near the border (stem:[r^5]). It usually has the opposite sign to stem:[k_1]: with
+stem:[k_1 = -0.25], stem:[k_2 = 0.08] a point at radius 1 goes to stem:[1 - 0.25 + 0.08 = 0.83]. Much smaller than
+stem:[k_1] for real lenses.
+
+|stem:[k_3, \dots]
+|Further terms. They are normally neglected because they are not meaningful and produce numerical instability, but
+the class accepts them (the Javadoc says so) and they make the monotonic range and the fixed point iteration
+below harder to control.
+
+|center stem:[\mathbf{c}]
+|Point that does not move, both the distortion center and the principal point (see below). `null` means the origin.
+
+|focal lengths and skew
+|Only used to normalise the point before computing stem:[r] (see below). The default values are focal lengths one and
+no skew.
+|===
+
+[#intrinsics]
+== Center and intrinsic parameters
+
+`RadialDistortion` stores a distortion center and the focal lengths and skew of the camera, and it builds the matrix
+stem:[\mathbf{K}] of intrinsic parameters
+
+[stem]
+++++
+\mathbf{K} = \begin{pmatrix} f_x & s & c_x \\ 0 & f_y & c_y \\ 0 & 0 & 1 \end{pmatrix}
+++++
+
+with `setIntrinsic(center, horizontalFocalLength, verticalFocalLength, skew)` (the matrix is inverted when they are set,
+so a singular matrix, for instance a focal length of zero, throws `RadialDistortionException`). The code of `distort`
+first normalises the point, stem:[\mathbf{n} = \mathbf{K}^{-1} (x_u, y_u, 1)^T] with inhomogeneous result
+stem:[(n_x, n_y)],
+and computes stem:[r^2 = n_x^2 + n_y^2] from it, but the displacement is applied to the original coordinates:
+stem:[\mathbf{x}_d = \mathbf{x}_u + (\mathbf{x}_u - \mathbf{c})\,S(r^2)]. Because
+stem:[\mathbf{x}_u - \mathbf{c} = \mathbf{A}\,\mathbf{n}] with
+stem:[\mathbf{A} = \begin{pmatrix} f_x & s \\ 0 & f_y \end{pmatrix}], this is exactly
+
+[stem]
+++++
+\mathbf{x}_d = \mathbf{c} + \mathbf{A}\,\big(1 + S(\|\mathbf{n}\|^2)\big)\,\mathbf{n}
+= \mathbf{K}\,\begin{pmatrix} (1 + S)\,\mathbf{n} \\ 1 \end{pmatrix}
+++++
+
+that is, the radial model in normalised coordinates, converted to pixels with stem:[\mathbf{K}]. (Derived from the code
+and checked numerically with the example below.) The three ways of building the class therefore mean different
+things:
+
+[cols="3,2,2,3",options="header"]
+|===
+|Constructor
+|Center
+|Focal lengths, skew
+|Coordinates the points are expected in
+
+|`RadialDistortion()`, `(k1, k2)`, `(kParams)`
+|origin
+|`DEFAULT_FOCAL_LENGTH` = 1, `DEFAULT_SKEW` = 0
+|*normalised* coordinates (principal point at the origin, focal length one): stem:[\mathbf{K} = \mathbf{I}] and
+stem:[r^2 = x^2 + y^2]. This is what xref:lens-distortion.adoc#conventions[the other models] use, and the only form to
+combine with xref:distorted-pinhole-camera.adoc[`DistortedPinholeCamera`].
+
+|`(k1, k2, center)`, `(kParams, center)`
+|the given point
+|1, 0
+|coordinates in any unit in which the focal length is one, translated so that the center is not the origin:
+stem:[r] is the distance to the center.
+
+|`(k1, k2, center, fx, fy, skew)`, `(kParams, center, fx, fy, skew)`
+|the given point (the principal point)
+|the given values
+|*pixels*: the class does the normalisation by itself, so it needs no camera.
+|===
+
+Two consequences:
+
+* `DistortedPinholeCamera` converts pixels to normalised coordinates and back around the distortion. A
+  `RadialDistortion`
+  with its own intrinsics inside it would apply the intrinsic parameters twice. Use the default intrinsics there.
+* With the intrinsics of a pinhole camera, stem:[\mathbf{c}] is the principal point: the class has no separate
+  distortion
+  center and principal point. `getIntrinsic()` returns the stored values as `PinholeCameraIntrinsicParameters` (center
+  `(0, 0)` when none was set) and `setIntrinsic` accepts them from a camera.
+
+The Javadoc recommends working with points normalised between -1 and 1 so that the iteration of
+<<undistortion,un-distortion>> converges.
+
+[#validity]
+== Validity range: monotonic radius
+
+The model is only meaningful while stem:[r_d] grows with stem:[r]. Otherwise two undistorted points on the same ray map
+to
+the same distorted point and the inverse does not exist. The derivative is
+
+[stem]
+++++
+\frac{\mathrm{d} r_d}{\mathrm{d} r} = 1 + 3 k_1 r^2 + 5 k_2 r^4 + \dots + (2n + 1)\,k_n r^{2n}
+++++
+
+and the usable range is stem:[0 \le r < r_{max}], where stem:[r_{max}] is the first positive root. For barrel distortion
+with only stem:[k_1 < 0] it is stem:[r_{max} = 1/\sqrt{-3 k_1}], where stem:[r_d] reaches its maximum
+stem:[\tfrac{2}{3} r_{max}]. For stem:[k_1 = -0.5] that is stem:[r_{max} = 0.8165] and stem:[r_d^{max} = 0.5443] (red
+curve of the figure
+<<figure,below>>). The class does not check any of this: `distort` always returns a point, and beyond stem:[r_{max}] it
+returns a point that the model cannot invert (the checks that the newer models do through the Jacobian are described in
+xref:lens-distortion.adoc#fold[the fold]). For the coefficients of COLMAP
+`RADIAL` used in the figure, stem:[k_1 = -0.25] and stem:[k_2 = 0.08], the derivative stem:[1 - 0.75 r^2 + 0.4 r^4] has
+no
+real root, so the map is monotonic for every radius, although the fixed point iteration has its own limit (below).
+
+[#undistortion]
+== Un-distortion: fixed point iteration
+
+`distort` is a closed form expression (`isDistortClosedForm()` is `true`), but there is no closed form for the inverse
+for a general polynomial (`isUndistortClosedForm()` is `false`). With stem:[\mathbf{n}_d] the normalised distorted point
+and
+stem:[s = S(r^2)] the sum at the unknown undistorted radius, distorting gives
+stem:[\mathbf{n}_d = (1 + s)\,\mathbf{n}_u],
+so stem:[\mathbf{n}_u = \mathbf{n}_d / (1 + s)] and stem:[r] is a function of stem:[s] itself:
+
+[stem]
+++++
+s_{j+1} = S\!\left(\frac{\|\mathbf{n}_d\|^2}{(1 + s_j)^2}\right) = g(s_j), \qquad
+\mathbf{x}_u = \frac{\mathbf{x}_d + \mathbf{c}\, s}{1 + s}
+++++
+
+The second equation is the first one of the model solved for stem:[\mathbf{x}_u] in the original coordinates:
+stem:[\mathbf{x}_d = \mathbf{x}_u + (\mathbf{x}_u - \mathbf{c})\,s] gives
+stem:[(1 + s)\,\mathbf{x}_u = \mathbf{x}_d + \mathbf{c}\,s].
+
+*Algorithm as implemented* (`undistort(distorted, undistorted, maxIters, tolerance)`):
+
+[mermaid]
+....
+flowchart TD
+    A["n = K inverse times the distorted point"] --> B["estimate u = n, previous sum = 0"]
+    B --> C["s = k1 r2 + k2 r4 + ... with r2 = |u| squared"]
+    C --> D["u = n / (1 + s)"]
+    D --> E{"abs(previous sum - s) at most tolerance?"}
+    E -- yes --> G["x_u = (x_d + c s) / (1 + s)"]
+    E -- no --> F{"iterations left?"}
+    F -- yes --> H["previous sum = s"] --> C
+    F -- no --> G
+....
+
+Details checked in the code:
+
+* The iteration starts at the distorted point, which is the estimate of the undistorted one.
+* The stop test compares the change of the *sum* stem:[s] with `tolerance`, not the change of the point. The first
+  iteration is compared with a previous sum of zero, so if stem:[|s|] at the distorted radius is already below the
+  tolerance the loop stops after one iteration.
+* The final point is computed with the last sum that was *evaluated*, which is the one used to build the last estimate
+  of stem:[\mathbf{n}_u]; it is not recomputed afterwards.
+* `maxIters <= 0` or `tolerance <= 0` throws `IllegalArgumentException`. Running out of iterations is not an error: the
+  last estimate is returned. No `DistortionException` is ever raised by this class.
+* `undistort(distorted, undistorted)` uses `DEFAULT_MAX_ITERS = 20` and `DEFAULT_TOLERANCE = 1e-5`. They are kept for
+  compatibility with irurueta-ar.
+
+*Convergence.* This is a fixed point iteration with stem:[g'(s) = -2 r^2 S'(r^2) / (1 + s)] at the solution, where
+stem:[S'] is the derivative of stem:[S] with respect to stem:[r^2] and stem:[r] is the undistorted radius. The iteration
+converges linearly, with factor stem:[\rho = |g'|], when stem:[\rho < 1]. When stem:[S' \le 0] (barrel with the
+usual signs), stem:[\rho < 1] is equivalent to stem:[\mathrm{d}r_d/\mathrm{d}r = 1 + S + 2 r^2 S' > 0], that is, to the
+monotonic range, and it is slowest near stem:[r_{max}] (where stem:[\rho = 1]). When stem:[S' > 0] there is an
+additional
+limit that has nothing to do with monotonicity. For stem:[k_1 = -0.25], stem:[k_2 = 0.08] it holds for
+stem:[r \lessapprox 1.62], although the model is monotonic for every stem:[r] (computed from the formula of
+stem:[\rho]).
+
+*Accuracy of the defaults.* The error is about stem:[\rho / (1 - \rho)] times the change of stem:[s] that is accepted.
+The
+figure shows the measured error of the library for three points of the model above: with the defaults it stops with
+errors between 4e-8 and 6e-7, none of them reaching 1e-9 (as the Javadoc warns), and the stop tolerance of
+1e-5 is on stem:[s], not on the point. A point at stem:[r = 0.71] needs 7 iterations to stop and 20 to reach 1e-16.
+For more accuracy use the overload with explicit values, for instance 200 iterations and 1e-14 (it is what the unit
+test against the COLMAP 3.13.0 reference values does).
+
+[#degenerate]
+== Degenerate inputs and failures
+
+[cols="3,3",options="header"]
+|===
+|Situation
+|What the code does
+
+|`kParams` null or empty (`new RadialDistortion()`)
+|`sum` is zero: identity. `getKParams()` is `null` in the default instance; `getParameters()` returns an empty array.
+
+|`setParameters(null)` or `new RadialDistortion((double[]) null)`
+|`IllegalArgumentException`.
+
+|Zero focal length (or any singular stem:[\mathbf{K}])
+|`RadialDistortionException`, thrown by the constructor or by the setter. By reading the code, the stored values are
+already changed while the inverse matrix keeps its previous value.
+
+|`maxIters <= 0`, `tolerance <= 0`
+|`IllegalArgumentException`. A `NaN` tolerance is not rejected (the comparison is false), so the loop would run all
+the iterations; the other models reject it.
+
+|Radius beyond the monotonic range, or beyond the limit of the iteration
+|No exception. `distort` returns the point of the formula; `undistort` returns the last estimate, which may be wrong
+(see the example).
+
+|stem:[1 + s = 0] during the iteration
+|Division by zero: the result has infinite or `NaN` coordinates, without any exception.
+
+|Point at the center
+|Maps to itself.
+|===
+
+`distort` and `undistort` call `normalize()` on their input point. For an `InhomogeneousPoint2D` this has no effect and
+for a
+`HomogeneousPoint2D` it rescales its homogeneous coordinates without changing the point.
+
+[#numerical]
+== Numerical considerations and complexity
+
+`distort` costs stem:[O(n)] for stem:[n] coefficients (the powers of stem:[r^2] are accumulated). `undistort` costs
+stem:[O(m\,n)] for stem:[m \le] `maxIters` iterations, with no allocation except the points. The linear convergence
+and the dependence on the radius are the reason for the low default accuracy; a damped Newton method with the
+Jacobian, as in xref:distortion-brown-conrady.adoc#undistortion[Brown-Conrady], converges quadratically and raises an
+exception
+when it cannot, but `RadialDistortion` keeps its behaviour for compatibility. Instances are not thread-safe.
+
+[#figure]
+== Figure
+
+image::distortion-radial.svg["Grid with barrel distortion that turns outwards at the corners, radius curves and error of the fixed point iteration"]
+
+The figure was computed with the library. Left: the grid lines stem:[x, y \in \{-1, -0.75, \dots, 1\}] of the ideal
+image
+(grey) and their images under `distort` (blue). The corners are beyond stem:[r = 1.25], where the radial factor has its
+minimum, so there the grid turns outwards again (mustache shape). Centre: stem:[r_d] against stem:[r] for
+stem:[k_1 = -0.25, k_2 = 0.08]
+(blue), stem:[k_1 = 0.15] (green) and stem:[k_1 = -0.5] (red, with its maximum at stem:[r = 0.82]). Right: the distance
+between the recovered and the true point for `undistort` with `maxIters` from 1 to 20 and a tolerance too small to stop
+early, at undistorted radii 0.22, 0.71 and 1.27; the circles are the error of the default call.
+
+[#tools]
+== Equivalence with COLMAP, OpenCV and other tools
+
+COLMAP, Bundler and Meshroom apply their coefficients to normalised coordinates in the direction of `distort`. With the
+default intrinsics the class reproduces them; the unit tests compare it with the COLMAP 3.13.0 `RADIAL` model for
+stem:[k_1 = -0.25], stem:[k_2 = 0.08] (the point stem:[(0.5, -0.5)] goes to stem:[(0.4475, -0.4475)], see the example).
+OpenCV has no radial-only model: the radial terms of its `distCoeffs` are those of
+xref:distortion-brown-conrady.adoc[], and `{k1, k2, 0, 0}` is the same map.
+
+[cols="2,3,2,2",options="header"]
+|===
+|Tool and camera model
+|Tool parameters
+|Kind
+|Array to pass
+
+|COLMAP `SIMPLE_RADIAL`
+|`f, cx, cy, k`
+|`BROWN_RADIAL_DISTORTION`
+|`+{k}+`
+
+|COLMAP `RADIAL`
+|`f, cx, cy, k1, k2`
+|`BROWN_RADIAL_DISTORTION`
+|`+{k1, k2}+`
+
+|Bundler
+|`f, k1, k2`
+|`BROWN_RADIAL_DISTORTION`
+|`+{k1, k2}+`
+
+|Meshroom `radial1`, `radial3`
+|`k1` / `k1, k2, k3`
+|`BROWN_RADIAL_DISTORTION`
+|`+{k1}+` / `+{k1, k2, k3}+`
+|===
+
+The intrinsics (`f`, `cx`, `cy`) belong to the camera, so the `RadialDistortion` of these rows has the default
+intrinsics, and `DistortedPinholeCamera` does the conversion between pixels and normalised coordinates. Alternatively,
+by the equation of <<intrinsics,the intrinsics section>>, the pixel formulas of COLMAP `SIMPLE_RADIAL` and `RADIAL`
+(with a single focal length stem:[f]) are
+`new RadialDistortion(kParams, new InhomogeneousPoint2D(cx, cy), f, f, 0.0)` applied to pixels (derived from the code;
+the
+unit tests only cover the normalised form). The Bundler and Meshroom rows follow the formats of those tools and are not
+checked against their software here. Bundler's camera looks down the negative stem:[z] axis, which has to be handled
+when
+the camera is read; the radial coefficients are the same either way. The `NVM` format (VisualSfM), which applies its
+coefficient to the *distorted* point, is described in xref:lens-distortion.adoc#inverse[the inverse convention].
+
+[#examples]
+== Examples
+
+Normalised coordinates, with the COLMAP `RADIAL` reference coefficients. The results are printed by the harness used to
+write this page:
+
+[source,java]
+----
+final var distortion = new RadialDistortion(-0.25, 0.08);
+final var ideal = new InhomogeneousPoint2D(0.5, -0.5);
+
+final var observed = Point2D.create();
+distortion.distort(ideal, observed);
+// (0.4475, -0.4475)
+
+final var recovered = Point2D.create();
+distortion.undistort(observed, recovered);
+// default 20 iterations and 1e-5: (0.49999955, -0.49999955), error 6.4e-7
+
+final var accurate = Point2D.create();
+distortion.undistort(observed, accurate, 200, 1e-14);
+// (0.5, -0.5) within 1e-14
+----
+
+Pixels, with the intrinsics inside the distortion (no camera involved). The pixel
+stem:[(500, 100)] goes to stem:[(496.371, 102.823)] and comes back to stem:[(500, 100)] within 1e-12:
+
+[source,java]
+----
+final var center = new InhomogeneousPoint2D(320.0, 240.0);
+final var distortion = new RadialDistortion(-0.25, 0.08, center, 800.0, 780.0, 0.0);
+
+final var observed = Point2D.create();
+distortion.distort(new InhomogeneousPoint2D(500.0, 100.0), observed);
+// (496.3710, 102.8226)
+
+final var recovered = Point2D.create();
+distortion.undistort(observed, recovered, 200, 1e-14);
+// (500.0, 100.0)
+----
+
+Beyond the valid range nothing is thrown. With stem:[k_1 = -0.5] (maximum of stem:[r_d] at 0.5443) the call below
+returns
+a point that is not the inverse:
+
+[source,java]
+----
+final var distortion = new RadialDistortion(-0.5, 0.0);
+final var undistorted = Point2D.create();
+distortion.undistort(new InhomogeneousPoint2D(0.5, 0.0), undistorted, 200, 1e-14);
+// x = 0.618: one of the two solutions (the other one is 1.0, on the decreasing branch)
+distortion.undistort(new InhomogeneousPoint2D(0.6, 0.0), undistorted, 200, 1e-14);
+// x = 0.612: 0.6 is above the maximum 0.5443, there is no solution and no exception
+----
+
+The same happens for the monotonic model of the figure when the iteration does not converge: the point
+stem:[(1.5, 1.0)] (undistorted radius 1.80) is distorted to stem:[(1.5487, 1.0325)], and `undistort` with 200
+iterations returns stem:[(1.878, 1.252)] instead of stem:[(1.5, 1.0)].
+
+[#references]
+== References
+
+* xref:reference.adoc#bib-brown-1971[Brown, 1971]: the radial and decentering model. Cited, not consulted here.
+* xref:reference.adoc#bib-colmap-cameras[COLMAP camera models] for `SIMPLE_RADIAL` and `RADIAL`. Cited, not consulted
+  here;
+  the agreement is checked by the unit tests against COLMAP 3.13.0 outputs.
+* xref:reference.adoc#bib-opencv-calib3d[OpenCV camera calibration documentation] for the radial terms of `distCoeffs`.
+  Cited, not consulted here.
+* xref:reference.adoc#bib-wikipedia-distortion[Wikipedia, "Distortion (optics)"]: barrel, pincushion and the
+  Brown-Conrady formula. Consulted.
+
+== Key classes
+
+* `com.irurueta.geometry.distortion.RadialDistortion` -- the model (formula, intrinsics, fixed point iteration).
+* `com.irurueta.geometry.distortion.RadialDistortionException` -- raised when the intrinsic matrix is singular.
+* `com.irurueta.geometry.distortion.Distortion` and `DistortionKind` -- base class and `BROWN_RADIAL_DISTORTION`.
+* `com.irurueta.geometry.distortion.estimators.LMSERadialDistortionEstimator` -- estimation of the coefficients.
+
+== Related pages
+
+* xref:lens-distortion.adoc[] -- overview, conventions, un-distortion methods and mapping from other tools.
+* xref:distortion-brown-conrady.adoc[] -- adds the tangential terms; damped Newton un-distortion.
+* xref:distorted-pinhole-camera.adoc[] -- applies a distortion to a pinhole camera.
+* xref:distortion-estimators-radial.adoc[] -- estimation of the coefficients from point correspondences.

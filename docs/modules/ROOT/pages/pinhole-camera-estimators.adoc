@@ -13,6 +13,10 @@ does, step by step. The camera model itself (the 3&#215;4 matrix, decomposition 
 stem:[\mathbf{R}], stem:[\mathbf{C}], cheirality, back-projection) is covered by xref:pinhole-camera.adoc[]; symbols
 are those of xref:notation.adoc[].
 
+The estimators assume ideal pinhole images. When the lens distorts the image, un-distort the points first (see
+xref:distorted-pinhole-camera.adoc#examples[the examples of `DistortedPinholeCamera`], which combine an un-distortion and
+the estimators of this page) and estimate the distortion with the estimators of xref:distortion-estimators.adoc[].
+
 [cols="1,2,1,1",options="header"]
 |===
 |Algorithm |What it needs |Minimal sample (`MIN_NUMBER_OF_...`) |Robust wrapper?
@@ -729,4 +733,6 @@ https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/iruruet
   generalizes (see also xref:transformation-estimators.adoc#gold-standard[the Gold Standard section]).
 * xref:point-line-plane-estimators.adoc[], xref:conic-quadric-estimators.adoc[] -- the simpler estimator
   hierarchies whose point/line/plane and conic/quadric entities a camera projects to and from.
+* xref:distorted-pinhole-camera.adoc[] -- `DistortedPinholeCamera`, a camera with lens distortion, and how to estimate
+  its camera from un-distorted points with the estimators of this page.
 * xref:notation.adoc[] -- symbols and the section template used on this page.

@@ -1,0 +1,868 @@
+= Distortion estimators: linear fits
+:description: Linear distortion fitters: design matrices of Brown-Conrady, Kannala-Brandt, thin prism fisheye and \
+division distortion, rank and minimum points, and why the division fit minimises an algebraic residual.
+:keywords: LinearDistortionFitter, Brown-Conrady estimation, Kannala-Brandt estimation, thin prism fisheye estimation, \
+division estimation, design matrix, algebraic residual, least squares
+:stem: latexmath
+:algebraic-alt: Algebraic and geometric residuals of the division fit: weight of radial errors and bias of lambda
+
+NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
+
+Four of the lens distortion models of the library are estimated by *one linear least squares problem*, with no initial
+guess and no iterations: `BrownConradyDistortion`, `KannalaBrandtDistortion`, `ThinPrismFisheyeDistortion` and
+`DivisionDistortion`. This page derives the design matrix of each one from the model, explains how many points each
+needs and why, shows what happens with degenerate data and, for the division model, why the solution is not the one
+that minimises the distance between distorted points and what that costs when the data is noisy. Every matrix was
+checked numerically against the code (see <<check,Checking the matrices>>).
+
+The fitters are the package-private classes `LinearDistortionFitter` (the common part) and its four subclasses
+`BrownConradyDistortionFitter`, `KannalaBrandtDistortionFitter`, `ThinPrismFisheyeDistortionFitter` and
+`DivisionDistortionFitter`, all in `com.irurueta.geometry.distortion.estimators`. They are not called directly: the
+public classes `LMSEDistortionEstimator` and `WeightedDistortionEstimator` (and the robust estimators, on subsets of
+points) create the fitter of their `DistortionKind` and call it. Instances of these classes are not thread-safe: they
+are meant to be configured and executed from a single thread for performance reasons. The other models have their own
+fitters: see xref:distortion-estimators-rational.adoc[] and xref:distortion-estimators-field-of-view.adoc[], and
+xref:distortion-estimators-radial.adoc[] for the radial model, which has its own estimators.
+
+In this page stem:[(x, y)] is an undistorted point in normalised coordinates, stem:[(x_d, y_d)] the distorted one,
+stem:[r^2 = x^2 + y^2], and stem:[\boldsymbol{\theta}] the vector of parameters of the model (a symbol local to this
+page). The conventions are those of xref:lens-distortion.adoc#conventions[Conventions] and xref:notation.adoc[].
+
+[#problem]
+== Problem statement and intuition
+
+Given pairs stem:[(x_i, y_i)] (undistorted) and stem:[(x_{d,i}, y_{d,i})] (distorted), find the parameters
+stem:[\boldsymbol{\theta}] that make the model map the first to the second. For Brown-Conrady, Kannala-Brandt and thin
+prism fisheye, the model has the form
+
+[stem]
+++++
+\begin{bmatrix} x_d \\ y_d \end{bmatrix} = \begin{bmatrix} s_x \\ s_y \end{bmatrix}
++ \mathbf{A}(x, y)\,\boldsymbol{\theta}
+++++
+
+where stem:[(s_x, s_y)] is a known point (the undistorted point itself, or its image in the fisheye plane) and the
+stem:[2 \times p] matrix stem:[\mathbf{A}] only depends on the undistorted point: the parameters multiply known powers
+of the radius. So the residual stem:[\mathbf{A}\boldsymbol{\theta} - \mathbf{b}] with
+stem:[\mathbf{b} = (x_d - s_x, y_d - s_y)^{\mathsf T}] is exactly the distance between the distorted point and the
+distorted point predicted by the model, and minimising its square is a *linear* least squares problem. The division
+model is defined in the other direction (it gives the undistorted point from the distorted one), and its equation
+needs a trick that changes what is minimised (see <<division,Division>>).
+
+[cols="4,1,1,1",options="header"]
+|===
+|Kind |Unknowns |Minimum points |Residual
+
+|`BROWN_CONRADY_DISTORTION` |5 |3 |Geometric
+|`KANNALA_BRANDT_DISTORTION` |4 |4 |Geometric
+|`THIN_PRISM_FISHEYE_DISTORTION` |8 |6 |Geometric
+|`DIVISION_DISTORTION` |1 |1 |Algebraic
+|===
+
+The unknowns are, in the order of the parameter array:
+
+* Brown-Conrady: stem:[k_1, k_2, p_1, p_2, k_3].
+* Kannala-Brandt: stem:[k_1, k_2, k_3, k_4].
+* Thin prism fisheye: stem:[k_1, k_2, p_1, p_2, k_3, k_4, s_{x1}, s_{y1}].
+* Division: stem:[\lambda].
+
+"Geometric" means that the residual is the distance between the observed distorted point and the one that the model
+predicts; "algebraic" is the residual of an equation that is not that distance (see <<algebraic-residual,Why the
+residual is algebraic>>).
+
+The minimum is the value of `DistortionEstimator.getMinNumberOfPoints(kind)`. It is not half the number of unknowns
+(each point gives two equations) because the radial coefficients only appear in the component of the equations along
+the radius, so each point gives a single equation for them: <<brown-conrady,below>> derives it for each model.
+
+*When to use them.* When the correspondences have little noise and no outliers, and a closed form answer is wanted:
+there is no starting point, no iteration limit and no local minimum. They are also the inner step of the robust
+estimators, which fit them on random subsets (xref:distortion-estimators-robust.adoc[]), and the starting point of the
+rational model (xref:distortion-estimators-rational.adoc[], which starts from the Brown-Conrady fit). *When not to use
+them.* With outliers (use the robust estimators), or with points that are all at one radius or too few radii
+(<<degenerate,Degenerate inputs>>). With the division model and noisy data, refine the result with the geometric cost
+(<<algebraic-residual,Algebraic residual>>), because the linear solution is biased.
+
+[#linear-system]
+== The linear system
+
+Each point contributes two rows. With the rows stem:[\mathbf{A}_i] and the right hand side stem:[\mathbf{b}_i] of
+point stem:[i], and its weight stem:[w_i] (1 when the estimator has no weights), the fitter solves
+
+[stem]
+++++
+\min_{\boldsymbol{\theta}} \sum_{i=1}^{n} w_i^2 \left\| \mathbf{A}_i \boldsymbol{\theta} - \mathbf{b}_i \right\|^2
+\quad\Longleftrightarrow\quad
+\begin{bmatrix} w_1 \mathbf{A}_1 \\ \vdots \\ w_n \mathbf{A}_n \end{bmatrix} \boldsymbol{\theta}
+\approx \begin{bmatrix} w_1 \mathbf{b}_1 \\ \vdots \\ w_n \mathbf{b}_n \end{bmatrix}
+++++
+
+so both the two rows and the two targets of a point are multiplied by its weight (this is the cost function of
+xref:distortion-estimators.adoc#weights[Weights]: only the relative values of the weights matter, and
+stem:[1/\sigma_i] is the optimal weight for noise of standard deviation stem:[\sigma_i]). The matrix has stem:[2n]
+rows and stem:[p] columns. A point with weight 0 is skipped (its rows stay zero), although it counts for the minimum
+number of points. The system is then solved by `DistortionLinearSolver.solve`, shared with the radial estimators
+(xref:distortion-estimators.adoc#linear-solver[Linear solver]): every column is divided by its Euclidean norm, the
+system is solved by an economy QR decomposition (`EconomyQRDecomposer` of `irurueta-algebra`) and every coefficient is
+divided by the norm of its column. Scaling columns does not change the solution, while scaling rows would, because it
+would change the weight of each point.
+
+[mermaid]
+....
+flowchart TD
+    A[n points, weights or none] --> B{n is less than the minimum?}
+    B -- yes --> X[Exception: too few points or degenerate system]
+    B -- no --> C[Matrix of 2n rows and p columns and vector of 2n targets, all zero]
+    C --> D[Next point i]
+    D --> E{Weight is 0?}
+    E -- yes --> H{More points?}
+    E -- no --> F[fillRows: two rows and two targets of the point]
+    F --> G[Store the rows and the targets multiplied by the weight]
+    G --> H
+    H -- yes --> D
+    H -- no --> I[Euclidean norm of each column]
+    I --> J{A norm is zero or not finite?}
+    J -- yes --> X
+    J -- no --> K[Divide each column by its norm]
+    K --> L[Economy QR and least squares solution, rank tolerance 1e-12]
+    L --> M{Rank deficient?}
+    M -- yes --> Y[Exception: rank deficient matrix]
+    M -- no --> N[Divide each coefficient by the norm of its column]
+    N --> O{A coefficient is not finite?}
+    O -- yes --> X
+    O -- no --> P[Parameters of the model]
+....
+
+Every exit with an exception raises `DistortionEstimatorException` (the rank deficient one wraps the
+`RankDeficientMatrixException` of the decomposer). Only `fillRows` changes from one model to another, and the next
+sections derive it. The estimator then builds the model with `Distortion.create(kind, parameters)`; it does not check
+that the result is valid (for instance that the Kannala-Brandt polynomial is increasing in its range, or that the
+division denominator is positive), so a poor fit may throw a `DistortionException` when the model is used, or
+silently un-distort to a different point: `KannalaBrandtDistortion(-0.9, 0, 0, 0)` un-distorts the image of the radius
+0.8
+to 0.599.
+
+[#brown-conrady]
+== Brown-Conrady
+
+The model of xref:distortion-brown-conrady.adoc[] is
+
+[stem]
+++++
+\begin{aligned}
+x_d &= x\,(1 + k_1 r^2 + k_2 r^4 + k_3 r^6) + 2 p_1 x y + p_2 (r^2 + 2 x^2) \\
+y_d &= y\,(1 + k_1 r^2 + k_2 r^4 + k_3 r^6) + p_1 (r^2 + 2 y^2) + 2 p_2 x y
+\end{aligned}
+++++
+
+which is stem:[(x_d, y_d) = (x, y) + \mathbf{A}\boldsymbol{\theta}] with
+stem:[\boldsymbol{\theta} = (k_1, k_2, p_1, p_2, k_3)^{\mathsf T}] and, moving the base point to the right hand side,
+the rows of `BrownConradyDistortionFitter`:
+
+[stem]
+++++
+\underbrace{\begin{bmatrix}
+x r^2 & x r^4 & 2 x y & r^2 + 2 x^2 & x r^6 \\
+y r^2 & y r^4 & r^2 + 2 y^2 & 2 x y & y r^6
+\end{bmatrix}}_{\mathbf{A}_i}
+\begin{bmatrix} k_1 \\ k_2 \\ p_1 \\ p_2 \\ k_3 \end{bmatrix}
+= \begin{bmatrix} x_d - x \\ y_d - y \end{bmatrix}
+++++
+
+*Why 3 points are enough.* Project each equation on the unit vector along the radius, stem:[\mathbf{e}_r = (x, y)/r],
+and on the perpendicular one, stem:[\mathbf{e}_t = (-y, x)/r]. The columns become
+
+[cols="1,2,2",options="header"]
+|===
+|Column |Component along stem:[\mathbf{e}_r] |Component along stem:[\mathbf{e}_t]
+
+|stem:[k_1], stem:[k_2], stem:[k_3] |stem:[r^3], stem:[r^5], stem:[r^7] |0
+|stem:[p_1] |stem:[3 r y] |stem:[r x]
+|stem:[p_2] |stem:[3 r x] |stem:[-r y]
+|===
+
+(for instance the stem:[p_1] column is stem:[(2xy,\ r^2 + 2y^2)], whose product with stem:[\mathbf{e}_r] is
+stem:[(2x^2 y + y r^2 + 2 y^3)/r = 3 r y]). So a point gives the two equations
+
+[stem]
+++++
+\begin{aligned}
+r\left(k_1 r^2 + k_2 r^4 + k_3 r^6 + 3 p_2 x + 3 p_1 y\right) &= (x_d - x, y_d - y)\cdot\mathbf{e}_r, \\
+r\left(p_1 x - p_2 y\right) &= (x_d - x, y_d - y)\cdot\mathbf{e}_t .
+\end{aligned}
+++++
+
+The perpendicular equations only involve stem:[p_1, p_2], and for stem:[n] points not on one line through the origin
+they supply the two independent rows that stem:[p_1, p_2] need, while every point gives one radial equation on the
+five unknowns. The rank of the matrix is therefore stem:[\min(5, n + 2)] for generic points (checked with the singular
+values of the scaled matrix: rank 4 for 2 points, 5 for 3), and 3 is the minimum, as the Javadoc of the class says.
+The three radial coefficients also need three different radii: see <<degenerate,Degenerate inputs>>.
+
+[#kannala-brandt]
+== Kannala-Brandt
+
+The model of xref:distortion-kannala-brandt.adoc[] is a polynomial in the angle stem:[\theta = \arctan r] of the ray:
+stem:[\theta_d = \theta (1 + k_1 \theta^2 + k_2 \theta^4 + k_3 \theta^6 + k_4 \theta^8)] and
+stem:[(x_d, y_d) = (x, y)\,\theta_d / r]. The undistorted point is known, so its angle is too, and the fitter first
+maps the point to the *fisheye plane*:
+
+[stem]
+++++
+(u, v) = (x, y)\,\frac{\arctan r}{r}, \qquad t^2 = u^2 + v^2 = \arctan^2 r = \theta^2
+++++
+
+(the identity at stem:[r = 0], where the fitter uses a factor 1). Then
+stem:[(x_d, y_d) = (u, v)(1 + k_1 t^2 + k_2 t^4 + k_3 t^6 + k_4 t^8)], which is linear in the coefficients, and the
+rows of `KannalaBrandtDistortionFitter` are
+
+[stem]
+++++
+\begin{bmatrix}
+u t^2 & u t^4 & u t^6 & u t^8 \\
+v t^2 & v t^4 & v t^6 & v t^8
+\end{bmatrix}
+\begin{bmatrix} k_1 \\ k_2 \\ k_3 \\ k_4 \end{bmatrix}
+= \begin{bmatrix} x_d - u \\ y_d - v \end{bmatrix}
+++++
+
+The arctangent is what makes the model linear: it is applied to the known undistorted point, not to the unknown
+coefficients. The residual is the distance between distorted points, as for Brown-Conrady.
+
+Every column is parallel to stem:[(u, v)], that is to the radius, so the component along stem:[\mathbf{e}_t] of the
+equations does not depend on the parameters: that perpendicular component of the target is a constant that does not
+change the solution. Each point therefore gives a *single* equation, stem:[t^3 k_1 + t^5 k_2 + t^7 k_3 + t^9 k_4 =]
+(radial component of the target), and the four coefficients need four different radii. The rank is stem:[\min(4, n)]
+for points at different radii (3 for 3 points, 4 for 4) and 1 if all of them are at the same radius, because then the
+four columns are proportional.
+
+[#thin-prism-fisheye]
+== Thin prism fisheye
+
+The model of xref:distortion-thin-prism-fisheye.adoc[] applies the same mapping to the fisheye plane and adds the
+tangential terms and the thin prism terms of xref:reference.adoc#bib-weng-1992[Weng et al.]:
+
+[stem]
+++++
+\begin{aligned}
+x_d &= u\,s + 2 p_1 u v + p_2 (t^2 + 2 u^2) + s_{x1} t^2, \\
+y_d &= v\,s + p_1 (t^2 + 2 v^2) + 2 p_2 u v + s_{y1} t^2,
+\end{aligned}
+++++
+
+with stem:[s = 1 + k_1 t^2 + k_2 t^4 + k_3 t^6 + k_4 t^8].
+
+With stem:[\boldsymbol{\theta} = (k_1, k_2, p_1, p_2, k_3, k_4, s_{x1}, s_{y1})^{\mathsf T}],
+`ThinPrismFisheyeDistortionFitter` builds
+
+[stem]
+++++
+\begin{bmatrix}
+u t^2 & u t^4 & 2uv & t^2 + 2u^2 & u t^6 & u t^8 & t^2 & 0 \\
+v t^2 & v t^4 & t^2 + 2v^2 & 2uv & v t^6 & v t^8 & 0 & t^2
+\end{bmatrix}\boldsymbol{\theta}
+= \begin{bmatrix} x_d - u \\ y_d - v \end{bmatrix}
+++++
+
+(the last two columns are the ones that are not in Brown-Conrady). With stem:[p_1 = p_2 = s_{x1} = s_{y1} = 0] it is
+the Kannala-Brandt fit: the first, second, fifth and sixth columns are the four of the previous section. Projecting
+the columns on stem:[\mathbf{e}_r = (u, v)/t] and stem:[\mathbf{e}_t = (-v, u)/t]:
+
+[cols="1,2,2",options="header"]
+|===
+|Column |Component along stem:[\mathbf{e}_r] |Component along stem:[\mathbf{e}_t]
+
+|stem:[k_1], stem:[k_2], stem:[k_3], stem:[k_4] |stem:[t^3], stem:[t^5], stem:[t^7], stem:[t^9] |0
+|stem:[p_1] |stem:[3 t v] |stem:[t u]
+|stem:[p_2] |stem:[3 t u] |stem:[-t v]
+|stem:[s_{x1}] |stem:[t u] |stem:[-t v]
+|stem:[s_{y1}] |stem:[t v] |stem:[t u]
+|===
+
+so, with the four combinations stem:[a = 3 p_2 + s_{x1}], stem:[b = 3 p_1 + s_{y1}], stem:[c = p_1 + s_{y1}] and
+stem:[d = p_2 + s_{x1}], the two equations of a point are
+
+[stem]
+++++
+\begin{aligned}
+t\left(k_1 t^2 + k_2 t^4 + k_3 t^6 + k_4 t^8 + a\,u + b\,v\right) &= \text{radial component of the target}, \\
+t\left(c\,u - d\,v\right) &= \text{perpendicular component of the target}.
+\end{aligned}
+++++
+
+The perpendicular equations *only give* stem:[c = p_1 + s_{y1}] and stem:[d = p_2 + s_{x1}]: the tangential and the
+thin prism terms cannot be told apart by them, because stem:[p_2] and stem:[s_{x1}] differ by stem:[2u(u, v)], a
+vector along the radius (and likewise stem:[p_1] and stem:[s_{y1}] by stem:[2v(u, v)]). Only the radial equation
+separates them, through the way stem:[a] and stem:[b] depend on the angle of the point (stem:[u] and stem:[v]). The
+map stem:[(p_1, p_2, s_{x1}, s_{y1}) \mapsto (a, b, c, d)] is invertible (stem:[p_2 = (a - d)/2],
+stem:[s_{x1} = (3d - a)/2], and the same for the other two), so no information is lost, but the structure is now
+clear: *six unknowns* (stem:[k_1, k_2, k_3, k_4, a, b]) appear in the radial equations, one per point, and the other
+two in the perpendicular ones. With fewer than 6 points the radial equations cannot determine their six unknowns,
+however many perpendicular ones there are: the rank is stem:[\min(8, n + 2)] (5, 6, 7 and 8 for 3, 4, 5 and 6 points
+at different radii, from the singular values) and 6 is the minimum, as in the Javadoc of the class.
+
+[#division]
+== Division
+
+The model of xref:distortion-division.adoc[] is defined by its inverse, the undistortion
+
+[stem]
+++++
+x_u = \frac{x_d}{1 + \lambda r_d^2}, \qquad y_u = \frac{y_d}{1 + \lambda r_d^2},
+++++
+
+where stem:[(x_u, y_u)] is the undistorted point (what the other models call stem:[(x, y)], and what
+`DistortionEstimator` receives as the undistorted list) and stem:[r_d^2 = x_d^2 + y_d^2] is the *observed* radius.
+Multiplying by the denominator, stem:[x_d = x_u (1 + \lambda r_d^2)], that is
+
+[stem]
+++++
+\lambda\, x_u\, r_d^2 = x_d - x_u, \qquad \lambda\, y_u\, r_d^2 = y_d - y_u,
+++++
+
+which is linear in stem:[\lambda]: the two rows of `DivisionDistortionFitter` are the column
+stem:[(x_u r_d^2,\ y_u r_d^2)^{\mathsf T}] and the targets stem:[x_d - x_u] and stem:[y_d - y_u]. With stem:[p = 1]
+the solution has a closed form,
+
+[stem]
+++++
+\hat\lambda = \frac{\sum_i w_i^2\, r_{d,i}^2\; \mathbf{x}_{u,i}\cdot(\mathbf{x}_{d,i} - \mathbf{x}_{u,i})}
+{\sum_i w_i^2\, r_{u,i}^2\, r_{d,i}^4},
+++++
+
+(the normal equation of the scalar problem; it was compared with the library with weights, and agrees to 15 digits).
+One point at a radius other than zero is enough: both of its equations give the same stem:[\lambda] when the data is
+exact. For points at the origin the column is zero, so a set made only of them fails (<<degenerate,Degenerate
+inputs>>).
+
+[#algebraic-residual]
+=== Why the residual is algebraic
+
+For a candidate stem:[\lambda] the residual of a point is
+stem:[\mathbf{e} = \mathbf{x}_d - \mathbf{x}_u (1 + \lambda r_d^2)]. It is *not* the distance between the observed
+distorted point and the one that the model predicts from the undistorted point (that would need the closed form root
+of `DivisionDistortion.distort`, which is not linear in stem:[\lambda]). Writing
+stem:[\hat{\mathbf{x}}_u = \mathbf{x}_d/(1 + \lambda r_d^2)] for what the model gives when it undistorts the observed
+point (it is what `undistort` returns),
+
+[stem]
+++++
+\mathbf{e} = (1 + \lambda r_d^2)\,\big(\hat{\mathbf{x}}_u - \mathbf{x}_u\big),
+++++
+
+so the cost is
+
+[stem]
+++++
+\min_\lambda \sum_i w_i^2 \left(1 + \lambda r_{d,i}^2\right)^2
+\left\| \hat{\mathbf{x}}_{u,i} - \mathbf{x}_{u,i} \right\|^2 ,
+++++
+
+and the fitter minimises a distance in the *undistorted* plane, multiplied by the denominator. This is what the Javadoc
+of the class says (it "minimises this algebraic residual and not the distance between distorted points"); in the terms
+of xref:reference.adoc#bib-hartley-zisserman[Hartley and Zisserman] (section 4.2.1, pages 93 and 94, consulted) it is
+an algebraic distance: linear, unique and cheap, but not geometrically meaningful, and usually only the starting point
+of a geometric minimisation. The idea of using the division form to get a linear problem is that of
+xref:reference.adoc#bib-fitzgibbon-division[Fitzgibbon] (cited, not consulted).
+
+The geometric cost that the other three fitters minimise would be
+stem:[\sum_i w_i^2 \| \mathbf{x}_{d,i} - D_\lambda(\mathbf{x}_{u,i}) \|^2], with stem:[D_\lambda] the `distort` of
+`DivisionDistortion`. The two costs differ in three ways when there is noise.
+
+. *Different weight for each error.* Move an observed point by a small distance stem:[h] along the radius. The
+  distance between distorted points changes by stem:[h], while the algebraic residual, at the exact model, is
+  stem:[1 - 2\lambda r_u r_d = (1 - \lambda r_d^2)/(1 + \lambda r_d^2)] times stem:[h] (using
+  stem:[r_u = r_d/(1 + \lambda r_d^2)]); along the perpendicular direction both change by stem:[h]. So the algebraic
+  cost counts radial errors more than tangential ones when stem:[\lambda < 0] (barrel), and more so as the radius
+  grows: at stem:[r_d = 1] and stem:[\lambda = -0.6] the radial weight is 4, that is 16 in the squared cost. The left
+  panel of the figure shows the ratio, computed with the library by moving points by stem:[10^{-6}] and compared with
+  the closed form (the largest difference is stem:[1.5 \cdot 10^{-6}]).
+. *Noise in the matrix.* The observed radius stem:[r_d^2] is in the column of the matrix, as well as in the target
+  (stem:[x_d - x_u]). The classical least squares estimate is only unbiased when the matrix is exact, so noise in the
+  observed points makes stem:[\hat\lambda] biased, at second order in the noise (see below).
+. *No guarantee of validity.* The fit does not check that stem:[1 + \hat\lambda r_d^2 > 0] at the observed points; if
+  it is not, `undistort` of the model throws `DistortionException` for them (this needs a very negative
+  stem:[\hat\lambda], for instance with outliers).
+
+image::distortion-estimation-algebraic-residual.svg["{algebraic-alt}"]
+
+*Size of the bias.* Let the undistorted points be exact and the distorted ones be observed with independent Gaussian
+noise of standard deviation stem:[\sigma] per coordinate, stem:[\mathbf{x}_d = \mathbf{x}_d^\circ + \mathbf{n}] (the
+noise free point is stem:[\mathbf{x}_d^\circ = \mathbf{x}_u (1 + \lambda r_d^{\circ 2})]). Then the column is
+stem:[\mathbf{a} = \mathbf{x}_u r_d^2 = \mathbf{a}^\circ + \boldsymbol{\delta}] with
+stem:[\boldsymbol{\delta} = \mathbf{x}_u (2\mathbf{x}_d^\circ\cdot\mathbf{n} + \|\mathbf{n}\|^2)], and the target is
+stem:[\mathbf{b} = \lambda\mathbf{a} + \mathbf{e}] with stem:[\mathbf{e} = \mathbf{n} - \lambda\boldsymbol{\delta}].
+For unit weights stem:[\hat\lambda - \lambda = \sum \mathbf{a}\cdot\mathbf{e} / \sum \mathbf{a}\cdot\mathbf{a}], and
+keeping the terms of order stem:[\sigma^2] in the expectation of each stem:[\mathbf{a}\cdot\mathbf{e}]:
+
+[stem]
+++++
+E[\mathbf{a}\cdot\mathbf{e}] \approx 2\sigma^2\,\mathbf{x}_u\cdot\mathbf{x}_d^\circ
+- 2\lambda\sigma^2 r_u^2 r_d^{\circ 2}
+- 4\lambda\sigma^2 r_u^2 r_d^{\circ 2} = \sigma^2 r_u^2\left(2 - 4\lambda r_d^{\circ 2}\right),
+++++
+
+where stem:[\mathbf{x}_u\cdot\mathbf{x}_d^\circ = r_u^2 (1 + \lambda r_d^{\circ 2})] was used. Hence
+
+[stem]
+++++
+E[\hat\lambda] - \lambda \approx \sigma^2\,\frac{\sum_i r_{u,i}^2\left(2 - 4\lambda r_{d,i}^{\circ 2}\right)}
+{\sum_i r_{u,i}^2\, r_{d,i}^{\circ 4}} ,
+++++
+
+which is positive for stem:[\lambda < 1/(2 r_d^2)] at every point, so barrel distortion is estimated *smaller* than it
+is, and it grows with the square of the noise. The next experiment compares this formula with the library.
+
+[#degenerate]
+== Degenerate inputs and validity
+
+[cols="3,3,4",options="header"]
+|===
+|Input |Result |Reason
+
+|Fewer points than the minimum (<<problem,table>>)
+|`setPoints` and the constructors throw `IllegalArgumentException`; the fitter itself throws
+`DistortionEstimatorException` ("At least n points are required").
+|Not enough equations for the unknowns (<<brown-conrady,Brown-Conrady>>, <<thin-prism-fisheye,thin prism>>).
+
+|All the points at the same radius (Brown-Conrady, Kannala-Brandt, thin prism)
+|`DistortionEstimatorException` caused by `RankDeficientMatrixException`.
+|The radial columns are proportional. The singular values of the scaled matrix are 3 (not 5), 1 (not 4) and 5 (not 8)
+non zero ones for 8, 8 and 12 points on a circle, and the library throws for these three.
+
+|All the points at the origin, or all the weights 0, or a non finite undistorted coordinate
+|`DistortionEstimatorException` ("Degenerate system: column 0 has a zero or non-finite norm").
+|A column of zeros (or with infinity or NaN) cannot be scaled to unit norm. Points at the origin were tested with
+the division and Kannala-Brandt fitters, and zero weights with the division one. A non finite *distorted* coordinate
+gives
+"Non finite coefficient 0" instead, except in the division model, whose column uses it.
+
+|Some points at the origin among others
+|They are accepted: their rows are zero (the origin maps to the origin).
+|They contribute nothing to the radial columns.
+
+|Points on a line through the origin
+|Accepted by Brown-Conrady (8 points at different radii on a ray recovered the five parameters), because each
+point still gives a radial and a perpendicular equation. At least 4 different radii are needed: 3 points throw.
+|The two combinations of stem:[p_1, p_2] are still independent.
+
+|A weight of 0 in some points
+|The point is skipped, but it counts for the minimum number of points.
+|The rows are zero; with too few non zero points the rank check fails as above.
+
+|A non finite coefficient
+|`DistortionEstimatorException`.
+|Checked after scaling back.
+|===
+
+The rank is decided by the economy QR of the matrix with unit columns: the system is rank deficient when a diagonal
+entry of stem:[\mathbf{R}] is smaller than 1e-12 in absolute value (so the tolerance is relative to the size of each
+column). A matrix that is only *nearly* deficient (points at almost the same radius, or noise) passes the test and
+gives a very large and meaningless coefficient: only exact degeneracy is detected.
+
+[#numerical]
+== Numerical considerations and complexity
+
+* *Conditioning.* The columns of the radial terms are odd powers of the radius (up to stem:[x r^6] for Brown-Conrady
+  and stem:[u t^8] for the fisheye models). With normalised coordinates their norms can still differ by two orders
+  of magnitude when the points are near the centre (see
+  xref:distortion-estimators.adoc#linear-solver[Linear solver]), and in pixels by many more, as the Javadoc of the
+  solver
+  explains; scaling the columns corrects both. For the grids of the examples below the condition number of the
+  matrix with scaled columns is 61 (Brown-Conrady, 49 points), 494 (Kannala-Brandt, 81 points) and 494 (thin prism, 81
+  points).
+* *Noise amplification.* The standard deviation of a parameter is
+  stem:[\sigma\sqrt{\left((\mathbf{A}^{\mathsf T}\mathbf{A})^{-1}\right)_{jj}}] for unit weights and independent noise
+  stem:[\sigma] in the coordinates of the distorted points. For the same grids the factor
+  stem:[\sqrt{\left((\mathbf{A}^{\mathsf T}\mathbf{A})^{-1}\right)_{jj}}] is 2.8, 6.3, 0.10, 0.10 and 3.3 for
+  stem:[k_1, k_2, p_1, p_2, k_3] of Brown-Conrady (the half side of the grid is 0.8), 9.4, 49, 80 and 42 for the four
+  coefficients of Kannala-Brandt (half side 1) and, in the thin prism model, the same radial values, 0.20 for
+  stem:[p_1] and stem:[p_2], 0.45 for stem:[s_{x1}] and stem:[s_{y1}], and 0.28 for each of the sums
+  stem:[p_1 + s_{y1}] and stem:[p_2 + s_{x1}]. The high order radial coefficients amplify the noise by one or two
+  orders of magnitude, so two sets of coefficients that are very different can give the same distorted points within
+  the noise (see the examples), and compare models by distorted points, not by parameters.
+* *Weights.* `WeightedDistortionEstimator` fits at most `getMaxPoints()` points (50 by default), the ones with the
+  largest weights, so its cost does not grow with the number of correspondences.
+* *Complexity.* Building the matrix is stem:[O(n p)] and the economy QR of the stem:[2n \times p] matrix is
+  stem:[O(n p^2)], with stem:[p \le 8], so the cost is linear in the number of points; the memory is stem:[2np]
+  doubles. The robust estimators call it for each subset of the minimum plus 2 points.
+
+[#check]
+== Checking the matrices
+
+Every matrix above was written again by hand, outside the library, with `Matrix` and `Utils.pseudoInverse` of
+`irurueta-algebra`, and the solution of the pseudo-inverse was compared with the one of the estimator for noisy
+correspondences (noise of 1e-3, 30 points for Brown-Conrady, Kannala-Brandt and division and 40 for the thin prism),
+without weights and with weights. The largest relative difference between the 5, 4, 8 and 1 parameters was:
+
+[cols="2,1,1",options="header"]
+|===
+|Model |Without weights |With weights
+
+|Brown-Conrady |1.3e-14 |2.3e-14
+|Kannala-Brandt |2.2e-10 |2.1e-10
+|Thin prism fisheye |1.7e-9 |2.3e-10
+|Division |1.9e-16 |3.7e-16
+|===
+
+so each entry of each matrix, the targets, the order of the columns and the multiplication of rows and targets by the
+weight agree with the code. The difference is larger for the two fisheye models, whose matrices are worse conditioned,
+but it is far below the error that the noise causes. The Brown-Conrady example below includes this check.
+
+[#examples]
+== Examples
+
+The snippets of this page were compiled and run against the library, and print the results quoted after them. The
+noise of the observed points comes from `java.util.Random` with a seed, so the results do not change from one run to
+the other. They share these imports and helper methods: a grid of undistorted points, the points observed after
+distortion with noise, the root mean square distance between the points distorted by two models, and a short format of
+the parameters.
+
+[source,java]
+----
+import com.irurueta.algebra.Matrix;
+import com.irurueta.algebra.Utils;
+import com.irurueta.geometry.InhomogeneousPoint2D;
+import com.irurueta.geometry.Point2D;
+import com.irurueta.geometry.distortion.BrownConradyDistortion;
+import com.irurueta.geometry.distortion.Distortion;
+import com.irurueta.geometry.distortion.DistortionKind;
+import com.irurueta.geometry.distortion.DivisionDistortion;
+import com.irurueta.geometry.distortion.KannalaBrandtDistortion;
+import com.irurueta.geometry.distortion.ThinPrismFisheyeDistortion;
+import com.irurueta.geometry.distortion.estimators.LMSEDistortionEstimator;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.Random;
+import java.util.stream.Collectors;
+----
+
+[source,java]
+----
+// (steps + 1)^2 undistorted points on a regular grid of [-half, half]^2, in normalised coordinates
+static List<Point2D> grid(final double half, final int steps) {
+    final var points = new ArrayList<Point2D>();
+    for (var i = 0; i <= steps; i++) {
+        for (var j = 0; j <= steps; j++) {
+            points.add(new InhomogeneousPoint2D(-half + 2.0 * half * i / steps, -half + 2.0 * half * j / steps));
+        }
+    }
+    return points;
+}
+
+// distorted points: the model is applied and Gaussian noise of standard deviation sigma is added
+static List<Point2D> observe(final Distortion model, final List<Point2D> undistorted, final double sigma,
+                             final Random random) throws Exception {
+    final var distorted = new ArrayList<Point2D>();
+    for (final var point : model.distort(undistorted)) {
+        distorted.add(new InhomogeneousPoint2D(point.getInhomX() + sigma * random.nextGaussian(),
+                point.getInhomY() + sigma * random.nextGaussian()));
+    }
+    return distorted;
+}
+
+// root mean square distance between the points distorted by two models
+static double rms(final Distortion a, final Distortion b, final List<Point2D> undistorted) throws Exception {
+    var sum = 0.0;
+    for (final var point : undistorted) {
+        final var distance = a.distort(point).distanceTo(b.distort(point));
+        sum += distance * distance;
+    }
+    return Math.sqrt(sum / undistorted.size());
+}
+
+// parameters with 5 decimals
+static String format(final double[] values) {
+    return Arrays.stream(values).mapToObj(value -> String.format(Locale.ROOT, "%.5f", value))
+            .collect(Collectors.joining(", ", "[", "]"));
+}
+----
+
+[#example-brown-conrady]
+=== Brown-Conrady
+
+49 correspondences on a grid of side 1.6, and noise of 1e-4 (a tenth of a pixel for a focal length of 1000). The
+estimator is built from the distorted and undistorted lists, in this order. The last lines repeat the fit with the
+design matrix of <<brown-conrady,Brown-Conrady>> written by hand.
+
+[source,java]
+----
+final var truth = new BrownConradyDistortion(-0.25, 0.08, 0.001, -0.0005, 0.0);
+final var undistorted = grid(0.8, 6);                                  // 49 points
+final var distorted = observe(truth, undistorted, 1e-4, new Random(1));
+
+final var estimator = new LMSEDistortionEstimator(DistortionKind.BROWN_CONRADY_DISTORTION, distorted,
+        undistorted);
+final var estimated = (BrownConradyDistortion) estimator.estimate();
+System.out.println(format(estimated.getParameters()));
+System.out.printf(Locale.ROOT, "%.1e%n", rms(truth, estimated, grid(0.8, 20)));
+
+// the same solution with a design matrix built by hand, with columns k1, k2, p1, p2, k3
+final var n = undistorted.size();
+final var a = new Matrix(2 * n, 5);
+final var b = new double[2 * n];
+for (var i = 0; i < n; i++) {
+    final var x = undistorted.get(i).getInhomX();
+    final var y = undistorted.get(i).getInhomY();
+    final var r2 = x * x + y * y;
+    final var row = new double[]{x * r2, x * r2 * r2, 2.0 * x * y, r2 + 2.0 * x * x, x * r2 * r2 * r2,
+            y * r2, y * r2 * r2, r2 + 2.0 * y * y, 2.0 * x * y, y * r2 * r2 * r2};
+    for (var j = 0; j < 5; j++) {
+        a.setElementAt(2 * i, j, row[j]);
+        a.setElementAt(2 * i + 1, j, row[5 + j]);
+    }
+    b[2 * i] = distorted.get(i).getInhomX() - x;
+    b[2 * i + 1] = distorted.get(i).getInhomY() - y;
+}
+final var hand = Utils.pseudoInverse(a).multiplyAndReturnNew(Matrix.newFromArray(b, true)).toArray();
+var maxDifference = 0.0;
+for (var j = 0; j < 5; j++) {
+    maxDifference = Math.max(maxDifference, Math.abs(hand[j] - estimated.getParameters()[j]));
+}
+System.out.printf(Locale.ROOT, "%.1e%n", maxDifference);
+----
+
+It prints `[-0.24960, 0.07928, 0.00100, -0.00050, 0.00032]` (the true parameters are
+`-0.25, 0.08, 0.001, -0.0005, 0`), `2.9e-05` as the distance between the distorted points of the estimated and of the
+true model on a finer grid (smaller than the noise), and `2.7e-15` as the largest difference with the solution of the
+hand made matrix.
+
+[#example-kannala-brandt]
+=== Kannala-Brandt
+
+81 correspondences on a grid of side 2 (a ray at most 54.7 degrees from the axis, stem:[\arctan\sqrt{2}]).
+
+[source,java]
+----
+final var truth = new KannalaBrandtDistortion(-0.02, 0.01, -0.003, 0.0005);
+final var undistorted = grid(1.0, 8);
+final var distorted = observe(truth, undistorted, 1e-4, new Random(2));
+
+final var estimator = new LMSEDistortionEstimator(DistortionKind.KANNALA_BRANDT_DISTORTION, distorted,
+        undistorted);
+final var estimated = (KannalaBrandtDistortion) estimator.estimate();
+
+System.out.println(format(estimated.getParameters()));
+System.out.printf(Locale.ROOT, "%.1e%n", rms(truth, estimated, grid(1.0, 20)));
+----
+
+It prints `[-0.02137, 0.01719, -0.01420, 0.00588]` for the true `-0.02, 0.01, -0.003, 0.0005`, and `2.5e-05`. The
+coefficients of the highest orders are far from the true ones (the amplification factors of <<numerical,Numerical
+considerations>>), but the mapping is as good as the noise allows.
+
+[#example-thin-prism-fisheye]
+=== Thin prism fisheye
+
+[source,java]
+----
+final var truth = new ThinPrismFisheyeDistortion(-0.02, 0.01, 0.002, -0.001, -0.003, 0.0005, 0.003, -0.001);
+final var undistorted = grid(1.0, 8);
+final var distorted = observe(truth, undistorted, 1e-4, new Random(3));
+
+final var estimator = new LMSEDistortionEstimator(DistortionKind.THIN_PRISM_FISHEYE_DISTORTION, distorted,
+        undistorted);
+final var estimated = (ThinPrismFisheyeDistortion) estimator.estimate();
+
+System.out.println(format(estimated.getParameters()));
+System.out.printf(Locale.ROOT, "p1 + sy1: %.5f (true %.5f)%n", estimated.getP1() + estimated.getSy1(),
+        truth.getP1() + truth.getSy1());
+System.out.printf(Locale.ROOT, "p2 + sx1: %.5f (true %.5f)%n", estimated.getP2() + estimated.getSx1(),
+        truth.getP2() + truth.getSx1());
+System.out.printf(Locale.ROOT, "%.1e%n", rms(truth, estimated, grid(1.0, 20)));
+----
+
+It prints `[-0.01952, 0.00895, 0.00201, -0.00099, -0.00317, 0.00133, 0.00296, -0.00104]` for the true
+`-0.02, 0.01, 0.002, -0.001, -0.003, 0.0005, 0.003, -0.001`, then `p1 + sy1: 0.00097 (true 0.00100)`,
+`p2 + sx1: 0.00197 (true 0.00200)` and `2.8e-05`. The two sums are the combinations of the perpendicular equations
+(<<thin-prism-fisheye,Thin prism fisheye>>).
+
+[#example-division]
+=== Division
+
+[source,java]
+----
+final var truth = new DivisionDistortion(-0.4);
+final var undistorted = grid(0.8, 6);
+final var distorted = observe(truth, undistorted, 1e-3, new Random(4));
+
+final var estimator = new LMSEDistortionEstimator(DistortionKind.DIVISION_DISTORTION, distorted, undistorted);
+final var estimated = (DivisionDistortion) estimator.estimate();
+
+System.out.printf(Locale.ROOT, "%.4f%n", estimated.getLambda());
+System.out.printf(Locale.ROOT, "%.1e%n", rms(truth, estimated, grid(0.8, 20)));
+----
+
+It prints `-0.3999` for the true `-0.4` and `3.0e-05`: with this noise (1e-3) the algebraic solution is as good as the
+exact one. The next experiment shows when that stops being true.
+
+[#experiment]
+=== Algebraic and geometric fit with noise
+
+It repeats the fit with 400 sets of 60 points uniformly distributed in a disk of radius 0.9 and noise of three
+different standard deviations, with the algebraic solution of the library and with the minimiser of the geometric
+cost, found with `BrentSingleOptimizer` of `irurueta-numerical` around the algebraic solution (the library has no
+geometric refinement for this model; the snippet is the one that was used to compute the table and the figure). It
+also computes the first order bias of <<algebraic-residual,the formula above>>.
+
+[source,java]
+----
+import com.irurueta.geometry.GeometryException;
+import com.irurueta.numerical.EvaluationException;
+import com.irurueta.numerical.optimization.BrentSingleOptimizer;
+
+// ...and the imports above
+
+// sum of the squared distances between the observed points and the points distorted with lambda
+static double geometricCost(final double lambda, final List<Point2D> undistorted,
+                            final List<Point2D> distorted) throws GeometryException {
+    final var model = new DivisionDistortion(lambda);
+    var sum = 0.0;
+    for (var i = 0; i < undistorted.size(); i++) {
+        final var distance = model.distort(undistorted.get(i)).distanceTo(distorted.get(i));
+        sum += distance * distance;
+    }
+    return sum;
+}
+
+// lambda that minimises the distance between distorted points, found with Brent around a starting value
+static double geometricFit(final List<Point2D> undistorted, final List<Point2D> distorted, final double start)
+        throws Exception {
+    final var optimizer = new BrentSingleOptimizer(lambda -> {
+        try {
+            return geometricCost(lambda, undistorted, distorted);
+        } catch (final GeometryException e) {
+            throw new EvaluationException(e);
+        }
+    }, start - 0.2, start, start + 0.2, 1e-9);
+    optimizer.minimize();
+    return optimizer.getResult();
+}
+
+static void experiment(final double lambda, final double sigma) throws Exception {
+    final var truth = new DivisionDistortion(lambda);
+    final var random = new Random(11);
+    final var trials = 400;
+    final var algebraic = new double[trials];
+    final var geometric = new double[trials];
+    var predicted = 0.0;
+    for (var t = 0; t < trials; t++) {
+        // 60 points uniformly distributed in a disk of radius 0.9, observed with noise
+        final var undistorted = new ArrayList<Point2D>();
+        final var distorted = new ArrayList<Point2D>();
+        var numerator = 0.0;
+        var denominator = 0.0;
+        for (var i = 0; i < 60; i++) {
+            final var angle = 2.0 * Math.PI * random.nextDouble();
+            final var radius = 0.9 * Math.sqrt(random.nextDouble());
+            final var point = new InhomogeneousPoint2D(radius * Math.cos(angle), radius * Math.sin(angle));
+            final var exact = truth.distort(point);
+            undistorted.add(point);
+            distorted.add(new InhomogeneousPoint2D(exact.getInhomX() + sigma * random.nextGaussian(),
+                    exact.getInhomY() + sigma * random.nextGaussian()));
+
+            final var ru2 = radius * radius;
+            final var rd2 = exact.getInhomX() * exact.getInhomX() + exact.getInhomY() * exact.getInhomY();
+            numerator += ru2 * (2.0 - 4.0 * lambda * rd2);
+            denominator += ru2 * rd2 * rd2;
+        }
+        predicted += sigma * sigma * numerator / denominator / trials;
+
+        algebraic[t] = new LMSEDistortionEstimator(DistortionKind.DIVISION_DISTORTION, distorted, undistorted)
+                .estimate().getParameters()[0];
+        geometric[t] = geometricFit(undistorted, distorted, algebraic[t]);
+    }
+    System.out.printf(Locale.ROOT, "lambda %.2f sigma %.3f: algebraic %.4f (sd %.4f), geometric %.4f "
+            + "(sd %.4f), predicted bias %.4f%n", lambda, sigma, mean(algebraic), sd(algebraic),
+            mean(geometric), sd(geometric), predicted);
+}
+
+static double mean(final double[] values) {
+    var sum = 0.0;
+    for (final var value : values) {
+        sum += value;
+    }
+    return sum / values.length;
+}
+
+static double sd(final double[] values) {
+    final var mean = mean(values);
+    var sum = 0.0;
+    for (final var value : values) {
+        sum += (value - mean) * (value - mean);
+    }
+    return Math.sqrt(sum / (values.length - 1));
+}
+
+// inside a method that declares Exception
+
+for (final var lambda : new double[]{-0.6, 0.15}) {
+    for (final var sigma : new double[]{0.002, 0.01, 0.03}) {
+        experiment(lambda, sigma);
+    }
+}
+----
+
+[cols="1,1,2,2,1",options="header"]
+|===
+|stem:[\lambda] |stem:[\sigma] |Mean of the algebraic fit (standard deviation)
+|Mean of the geometric fit (standard deviation)
+|Predicted bias
+
+|-0.60 |0.002 |-0.5999 (0.0019) |-0.6000 (0.0019) |0.0001
+|-0.60 |0.010 |-0.5975 (0.0096) |-0.5999 (0.0094) |0.0024
+|-0.60 |0.030 |-0.5792 (0.0284) |-0.6000 (0.0282) |0.0215
+|0.15 |0.002 |0.1500 (0.0005) |0.1500 (0.0005) |0.0000
+|0.15 |0.010 |0.1503 (0.0023) |0.1501 (0.0023) |0.0003
+|0.15 |0.030 |0.1527 (0.0067) |0.1501 (0.0068) |0.0028
+|===
+
+The geometric fit is unbiased (it is the maximum likelihood estimate for Gaussian noise in the distorted points) and
+has the same dispersion as the algebraic one. The algebraic estimate is biased by the amount that the formula predicts
+(0.0208 measured and 0.0215 predicted for stem:[\sigma = 0.03] and stem:[\lambda = -0.6], 0.0025 and 0.0024 for
+stem:[\sigma = 0.01]), which grows with stem:[\sigma^2] and is of the order of the standard deviation only for noise
+of 0.03 (30 pixels for a focal length of 1000). With the noise of a feature detector (less than a pixel) the bias is
+negligible; with a very noisy set of points, or a very strong distortion, use the algebraic solution as the starting
+point of a geometric one. The figure above was drawn with 2000 trials of the same experiment (mean of the algebraic
+estimates -0.580, of the geometric ones -0.600).
+
+== References
+
+* xref:reference.adoc#bib-hartley-zisserman[Hartley and Zisserman], section 4.2.1 (algebraic distance, pages 93 and
+  94) and 4.2.2 (geometric distance): consulted for the definitions of algebraic and geometric distance.
+* xref:reference.adoc#bib-fitzgibbon-division[Fitzgibbon, 2001]: the division model and its linear estimation. Cited,
+  not consulted.
+* xref:reference.adoc#bib-kannala-brandt[Kannala and Brandt, 2006]: the model of the fisheye fitters. Cited, not
+  consulted: the formulas were derived above and checked against the Javadoc, the source and the tests of the classes.
+* xref:reference.adoc#bib-brown-1971[Brown, 1971] and xref:reference.adoc#bib-weng-1992[Weng et al., 1992]: tangential
+  and thin prism terms. Cited, not consulted.
+* xref:reference.adoc#bib-golub-van-loan[Golub and Van Loan]: least squares by QR decomposition and the bias of least
+  squares when the matrix has errors. Cited, not consulted.
+* xref:reference.adoc#bib-colmap-cameras[COLMAP camera models] and
+  xref:reference.adoc#bib-opencv-fisheye[OpenCV fisheye]: parameter conventions of the thin prism and Kannala-Brandt
+  models. Cited, not consulted.
+
+== Key classes
+
+* `com.irurueta.geometry.distortion.estimators.LMSEDistortionEstimator` and `WeightedDistortionEstimator` (public,
+  created with `DistortionEstimator.create(kind)` or `create(kind, type)`): the entry points that run these fitters.
+  `DistortionEstimator.getMinNumberOfPoints(kind)` returns the minimum of each kind.
+* `com.irurueta.geometry.distortion.estimators.DistortionEstimatorException`: raised for rank deficient or degenerate
+  systems.
+* Package-private, in the same package: `LinearDistortionFitter` (the common solver, `fit` and the abstract
+  `fillRows`), `BrownConradyDistortionFitter`, `KannalaBrandtDistortionFitter`, `ThinPrismFisheyeDistortionFitter`,
+  `DivisionDistortionFitter`, `DistortionFitterFactory` and `DistortionLinearSolver`.
+* `com.irurueta.geometry.distortion`: `BrownConradyDistortion`, `KannalaBrandtDistortion`,
+  `ThinPrismFisheyeDistortion`, `DivisionDistortion`, `DistortionKind`.
+
+== Related pages
+
+* xref:distortion-estimators.adoc[] -- overview: cost function, weights, minimum points and the linear solver.
+* xref:distortion-estimators-radial.adoc[] -- the radial model, whose estimators share the linear solver.
+* xref:distortion-estimators-rational.adoc[] -- the rational model, started at the Brown-Conrady fit.
+* xref:distortion-estimators-field-of-view.adoc[] -- the one parameter field of view model.
+* xref:distortion-estimators-robust.adoc[] -- these fits inside RANSAC, LMedS, MSAC, PROSAC and PROMedS.
+* xref:distortion-brown-conrady.adoc[], xref:distortion-kannala-brandt.adoc[],
+  xref:distortion-thin-prism-fisheye.adoc[] and xref:distortion-division.adoc[] -- the models.
+* xref:lens-distortion.adoc[] -- conventions and the table of models.
+* xref:notation.adoc[] -- symbols.

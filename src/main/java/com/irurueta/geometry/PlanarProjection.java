@@ -36,8 +36,7 @@ import java.util.List;
  * Instances of this class are not thread-safe.
  * <p>
  * The mathematical details are explained in the documentation page
- * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/triangles-polygons.html">Triangles
- * and Polygons</a> (Newell normal and planar projection).
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/triangles-polygons.html#planar-projection">Triangles and Polygons</a> (Newell normal and planar projection).
  */
 class PlanarProjection {
 

@@ -30,6 +30,9 @@ import java.util.Arrays;
  * <p>
  * Instances of this class are not thread-safe: they are meant to be configured and used from a single thread for
  * performance reasons.
+ * <p>
+ * See the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/lens-distortion.html">Lens Distortion</a>.
  */
 public abstract class NormalizedDistortion extends Distortion {
 

@@ -1,0 +1,376 @@
+= Lens distortion: Kannala-Brandt fisheye model
+:description: Kannala-Brandt fisheye distortion (KannalaBrandtDistortion): angle of the ray, equidistant projection, range of the inverse and the limit of 90 degrees.
+:keywords: KannalaBrandtDistortion, fisheye, equidistant projection, theta, OpenCV fisheye, COLMAP OPENCV_FISHEYE, range of the inverse
+:stem: latexmath
+
+NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
+
+`KannalaBrandtDistortion` models fisheye lenses as a polynomial in the *angle* between the ray that reaches the point
+and the optical axis, instead of a polynomial in the radius of the point. It is the model of `cv::fisheye` in OpenCV and
+of the COLMAP camera model `OPENCV_FISHEYE`. Use it for wide angle and fisheye lenses whose field of view is large but
+below 180 degrees, or whenever the coefficients come from one of those tools. For lenses of a moderate field of view the
+radial models of xref:distortion-radial.adoc[] and xref:distortion-brown-conrady.adoc[] are enough, and a lens that sees
+90 degrees or more from the axis cannot be handled by any model that works on a plane of normalised coordinates
+(<<limit>>).
+
+Everything is expressed in normalised image coordinates, as explained in xref:lens-distortion.adoc[]: the principal
+point is the origin and the focal length is one, so a point of the plane stem:[z = 1] is stem:[(x, y)] and its distance
+to the centre is stem:[r = \sqrt{x^2 + y^2}]. `distort` maps an undistorted (ideal pinhole) point to the observed one
+and `undistort` is its inverse. Instances are not thread-safe: configure and use each one from a single thread.
+
+[#why-angle]
+== Why the angle of the ray
+
+The ray through the point stem:[(x, y)] of the plane stem:[z = 1] makes an angle stem:[\theta = \operatorname{atan}(r)]
+with the optical axis. A perspective camera places the point at stem:[r = \tan\theta], which grows without bound when
+stem:[\theta] approaches 90 degrees: a ray at 90 degrees or more is not seen by a plane that is perpendicular to the
+axis. A fisheye lens does not project onto a plane. It maps the angle to the distance to the centre of the image with a
+function that stays bounded, and the simplest one is the *equidistant projection*, stem:[r_d = \theta], where equal
+angles give equal distances. Writing the lens as a function of stem:[\theta] instead of stem:[r] is what keeps the
+number of coefficients small for such lenses: a polynomial in stem:[r] cannot follow stem:[\tan\theta] near 90 degrees.
+
+[cols="1,1,1",options="header"]
+|===
+|Angle stem:[\theta] |Perspective radius stem:[\tan\theta] |Equidistant radius stem:[\theta]
+
+|10 degrees |0.1763 |0.1745
+|30 degrees |0.5774 |0.5236
+|45 degrees |1.0000 |0.7854
+|60 degrees |1.7321 |1.0472
+|80 degrees |5.6713 |1.3963
+|85 degrees |11.4301 |1.4835
+|89 degrees |57.2900 |1.5533
+|===
+
+(the right column is `KannalaBrandtDistortion` with all coefficients zero applied to the point stem:[(\tan\theta, 0)],
+computed with the library).
+
+image::distortion-fisheye-angle.svg["Left: side view of rays at 15, 30, 45, 60 and 80 degrees from the optical axis crossing the image plane z equal to 1 at tan theta (red) and the corresponding equidistant radius theta (blue). Right: radius in the image plane against the angle in degrees for the perspective projection, which tends to infinity at 90 degrees, the equidistant projection and a Kannala-Brandt model with coefficients minus 0.035, 0.012, minus 0.006 and 0.001"]
+
+[#formulas]
+== Formula and origin
+
+With stem:[\theta = \operatorname{atan}(r)] the angle of the ray, an undistorted point stem:[(x, y)] is mapped to
+the distorted point stem:[(x_d, y_d)] by
+
+[stem]
+++++
+\begin{aligned}
+\theta_d &= \theta\,(1 + k_1 \theta^2 + k_2 \theta^4 + k_3 \theta^6 + k_4 \theta^8) \\
+x_d &= x\,\frac{\theta_d}{r}, \qquad y_d = y\,\frac{\theta_d}{r}
+\end{aligned}
+++++
+
+The identity at stem:[r = 0]. The distorted point has the *same direction* from the centre as the undistorted one and
+the distance stem:[\theta_d] (so stem:[\theta_d] is the distorted radius, in normalised units). Parameters are stored
+and returned in the order `k1, k2, k3, k4`. The derivative of the polynomial, used by the inverse, is
+
+[stem]
+++++
+\theta_d'(\theta) = 1 + 3 k_1 \theta^2 + 5 k_2 \theta^4 + 7 k_3 \theta^6 + 9 k_4 \theta^8
+++++
+
+*Zero parameters are not the identity.* With stem:[k_1 = k_2 = k_3 = k_4 = 0] the model is the equidistant projection
+stem:[\theta_d = \theta], so `new KannalaBrandtDistortion()` already distorts: at stem:[(0.3, -0.4)] it scales the point
+by stem:[\operatorname{atan}(r)/r]. That is the convention of OpenCV and COLMAP: the identity of the plane cannot be
+written with a finite polynomial in stem:[\theta].
+
+*Origin.* The model is the one of Kannala and Brandt (xref:reference.adoc#bib-kannala-brandt[Kannala and Brandt, 2006],
+cited but not consulted here: the formulas were read from the Javadoc of `KannalaBrandtDistortion` and compared with the
+values of OpenCV and COLMAP). The usual fisheye projections are odd functions of the angle, so a polynomial with odd
+powers stem:[\theta,\theta^3,\theta^5,\theta^7,\theta^9], as proposed by Kannala and Brandt, can approximate any of
+them. With the truncated series of the classical projections (computed here and checked with the library), the same four
+coefficients describe:
+
+[cols="2,2,3,2",options="header"]
+|===
+|Projection |Radius |Coefficients `k1, k2, k3, k4` |Distorted radius at 30, 60, 80 degrees (exact and `distort`)
+
+|Stereographic
+|stem:[2\tan(\theta/2)]
+|1/12, 1/120, 17/20160, 31/362880
+|0.535898 / 0.535898; 1.154701 / 1.154684; 1.678199 / 1.677775
+
+|Equisolid angle
+|stem:[2\sin(\theta/2)]
+|-1/24, 1/1920, -1/322560, 1/92897280
+|0.517638 / 0.517638; 1.000000 / 1.000000; 1.285575 / 1.285575
+
+|Orthographic
+|stem:[\sin\theta]
+|-1/6, 1/120, -1/5040, 1/362880
+|0.500000 / 0.500000; 0.866025 / 0.866025; 0.984808 / 0.984809
+|===
+
+[#tools]
+=== Equivalence with other tools
+
+[cols="2,3,2,2",options="header"]
+|===
+|Tool and camera model
+|Tool parameters
+|Kind
+|Array to pass
+
+|OpenCV `cv::fisheye`
+|`k1, k2, k3, k4`
+|`KANNALA_BRANDT_DISTORTION`
+|`+{k1, k2, k3, k4}+`
+
+|COLMAP `OPENCV_FISHEYE`
+|`fx, fy, cx, cy, k1, k2, k3, k4`
+|`KANNALA_BRANDT_DISTORTION`
+|`+{k1, k2, k3, k4}+`
+
+|COLMAP `RADIAL_FISHEYE`, `SIMPLE_RADIAL_FISHEYE`
+|`f, cx, cy, k1, k2` / `f, cx, cy, k`
+|`KANNALA_BRANDT_DISTORTION`
+|`+{k1, k2, 0, 0}+` / `+{k, 0, 0, 0}+`
+
+|Meshroom `fisheye4`
+|`k1, k2, k3, k4`
+|`KANNALA_BRANDT_DISTORTION`
+|`+{k1, k2, k3, k4}+`
+|===
+
+The unit tests compare `distort` and `undistort` with the values that OpenCV 4.14.0 (`cv::fisheye`) and COLMAP 3.13.0
+(`OPENCV_FISHEYE`) give for stem:[k = (-0.035, 0.012, -0.006, 0.001)], focal length one and principal point zero, within
+`1e-9`; for instance stem:[(0.1, -0.2)] is mapped to stem:[(0.09821767, -0.19643535)] and stem:[(1.2, 0.9)] to
+stem:[(0.76489105, 0.57366829)]. The rows for `RADIAL_FISHEYE`, `SIMPLE_RADIAL_FISHEYE` and Meshroom follow the formats
+of those tools and are not checked against their software here. The intrinsic parameters (`fx`, `fy`, `cx`, `cy`) belong
+to the camera, not to the distortion; see xref:lens-distortion.adoc#tools[the complete mapping table] for the other
+tools and xref:distortion-thin-prism-fisheye.adoc[] for the model that contains this one.
+
+[#parameters]
+== Meaning of the parameters
+
+[cols="1,3",options="header"]
+|===
+|Parameter |Effect
+
+|`k1`
+|Coefficient of stem:[\theta^3]. It dominates at moderate angles. Negative values make the distorted radius grow more
+slowly than the angle (as the equisolid and orthographic projections do, which compress the border of the image), and
+positive values make it grow faster (as the stereographic projection does).
+
+|`k2`, `k3`, `k4`
+|Coefficients of stem:[\theta^5], stem:[\theta^7] and stem:[\theta^9]. They only matter at large angles and, in a
+calibration, usually correct the fit of the border of the image. They are the reason why the polynomial can stop
+increasing before 90 degrees (<<inverse>>).
+|===
+
+The figure below shows the distorted grid of the equidistant model (all coefficients zero) and the distorted radius for
+three sets of coefficients: zero, the OpenCV and COLMAP values of the tests, and a set (`0.1, -0.8, 1.2, -0.7`) for
+which stem:[\theta_d] reaches a maximum at 54.5 degrees.
+
+image::distortion-kannala-brandt.svg["Left: a grid of the plane with absolute coordinates up to 2 in grey and its image with all Kannala-Brandt coefficients zero in blue, compressed toward the border. Right: distorted radius against undistorted radius for three Kannala-Brandt coefficient sets, the equidistant one, one close to it and one whose distorted radius reaches a maximum of 0.81 at an angle of 54.5 degrees and then decreases"]
+
+[#inverse]
+== Un-distortion and range of the inverse
+
+`distort` is closed form: one `atan` and one polynomial (Horner's scheme) per point. `undistort` is iterative
+(`isDistortClosedForm()` is `true` and `isUndistortClosedForm()` is `false`) and, unlike the other models of
+xref:lens-distortion.adoc[], it does not run the Newton solver in the plane, because the direction of the point does not
+change: it is a one dimensional root of the radius.
+
+*Derivation.* Let stem:[d = \sqrt{x_d^2 + y_d^2}] be the distance of the distorted point to the origin. Then
+stem:[d = \theta_d], so the angle is the root of
+
+[stem]
+++++
+h(\theta) = \theta\,(1 + k_1 \theta^2 + k_2 \theta^4 + k_3 \theta^6 + k_4 \theta^8) - d = 0
+++++
+
+and the undistorted point is stem:[(x, y) = \tan(\theta)\,(x_d, y_d)/d]. At stem:[d = 0] the point is the origin.
+
+*Which root.* The polynomial stem:[\theta_d(\theta)] is not monotonic for every set of coefficients: the coefficients of
+narrow lenses often make it decrease before 90 degrees, and then a distorted radius has several preimages. The map from
+the plane to the distorted plane is a radial map with stem:[r_d = \theta_d(\operatorname{atan} r)], whose derivative is
+stem:[\theta_d'(\theta)/(1 + r^2)]. So its Jacobian determinant is stem:[r_d\, r_d'/r], positive exactly while
+stem:[\theta_d > 0] and stem:[\theta_d' > 0]: the *fold* of this model (see xref:lens-distortion.adoc#fold[the overview
+page]) is the first angle stem:[\theta_{\max}] where stem:[\theta_d'] reaches zero. The class inverts only the
+increasing range stem:[[0, \theta_{\max}]]:
+
+. Every time the parameters are set (constructor, `setParameters`, or any setter), it looks for
+  stem:[\theta_{\max}]. It evaluates stem:[\theta_d'] at the 256 angles stem:[\pi i/512] for
+  stem:[i = 1, \ldots, 256] (the last one is stem:[\pi/2]) and takes the first one where stem:[\theta_d' \le 0]; the
+  zero of stem:[\theta_d'] between that angle and the previous sample is found with a `BrentSingleRootEstimator` of
+  `irurueta-numerical` and tolerance `1e-12` (if it fails, the previous sample is used). If stem:[\theta_d'] is
+  positive at all the samples, stem:[\theta_{\max} = \pi/2].
+. `undistort` solves stem:[h(\theta) = 0] in stem:[[0, \theta_{\max}]] with a `SafeNewtonRaphsonSingleRootEstimator`
+  (Newton steps with the analytic derivative, bisection when a step leaves the bracket; the estimator has its own
+  limit of 100 iterations, so `maxIters` is ignored) and the tolerance passed to `undistort` (`1e-12` by default,
+  applied to the change of stem:[\theta] between iterations).
+. The bracket must contain a root: stem:[h(0) = -d < 0], so it needs stem:[\theta_d(\theta_{\max}) \ge d]. If
+  stem:[d] is larger than the maximum of stem:[\theta_d], the estimator reports that the root is not bracketed and
+  `undistort` throws a `DistortionException` (with the numerical exception as its cause).
+. A root equal to or above stem:[\pi/2] (which can only happen when stem:[\theta_{\max} = \pi/2]) also throws a
+  `DistortionException`, because stem:[\tan(\pi/2)] is not finite.
+
+Inside the bracket stem:[\theta_d' > 0], so the root is unique and the hybrid Newton and bisection method always
+converges.
+
+[mermaid]
+....
+flowchart TD
+    A[Distorted point xd, yd] --> B[d = distance to the origin]
+    B --> C{d is not finite?}
+    C -- yes --> X[DistortionException]
+    C -- no --> D{d = 0?}
+    D -- yes --> O[Return the origin]
+    D -- no --> E[Find theta in 0 to theta max with safe Newton Raphson]
+    E --> F{Root bracketed?}
+    F -- no --> X
+    F -- yes --> G{theta at least pi/2?}
+    G -- yes --> X
+    G -- no --> H[Return tan theta times xd, yd divided by d]
+....
+
+[mermaid]
+....
+flowchart TD
+    A[Parameters set] --> B[theta max = pi/2]
+    B --> C[For i = 1 to 256: angle = pi/2 times i / 256]
+    C --> D{Derivative at angle is zero or negative?}
+    D -- no --> E{More samples?}
+    E -- yes --> C
+    E -- no --> Z[Keep theta max = pi/2]
+    D -- yes --> F[Brent root of the derivative between previous sample and angle]
+    F --> G{Root found?}
+    G -- yes --> H[theta max = root]
+    G -- no --> I[theta max = previous sample]
+....
+
+*Numbers from the library.* For stem:[k = (0.1, -0.8, 1.2, -0.7)] the polynomial stem:[\theta_d] increases up to
+stem:[\theta_{\max} = 54.48] degrees (`0.95085` rad), where it reaches `0.813546`, and then decreases (it is `-4.28` at
+80 degrees). `undistort` of distorted radii up to `0.813545` works (the point at 40 degrees is recovered as 40 degrees
+up to rounding), and a radius above the maximum, such as `0.9`, throws. Near the maximum the problem is ill conditioned,
+because stem:[\theta_d'] is about zero there: stem:[d = 0.813545] (`1.3e-6` below the maximum) is recovered as
+stem:[54.45] degrees, a difference of `0.03` degrees with the angle of the maximum. A point at 60 degrees, beyond the
+maximum, is distorted to stem:[r_d = 0.7517], which is also the image of a point at 46.24 degrees, and `undistort`
+returns that smaller angle (the smallest angle that produces the distorted radius, as the Javadoc says): `distort` does
+not check the range and, beyond the fold, the map is not invertible. With the equidistant model,
+stem:[\theta_{\max} = \pi/2], `undistort` of the radius `1.5` gives stem:[r = 14.10] (85.94 degrees), of `1.5707` gives
+stem:[r = 10381] and of stem:[\pi/2] (or any larger value) throws.
+
+*Limitation of the sampling* (read from the code, not tested): a dip of stem:[\theta_d'] below zero that is narrower
+than the sampling step stem:[\pi/512 = 0.35] degrees and does not fall on a sample is not seen, so stem:[\theta_{\max}]
+would be overestimated and the bracket could contain more than one root. Coefficients of real lenses do not produce such
+narrow dips.
+
+[#limit]
+== Limit of 90 degrees and degenerate inputs
+
+A point of the plane stem:[z = 1] always has stem:[\theta = \operatorname{atan}(r) < \pi/2], so this class describes
+rays in front of the camera, at less than 90 degrees from the axis. A fisheye lens with a field of view larger than 180
+degrees sees rays at 90 degrees or more, which have no coordinates in a plane and cannot be represented here: no
+distortion model of `com.irurueta.geometry.distortion` supports them. In the same way, a distorted radius stem:[d] that
+is not reached by any stem:[\theta] below 90 degrees (for the equidistant model, stem:[d \ge \pi/2 = 1.5708]) cannot
+come from a point of the plane and raises `DistortionException`. The projection of a point of 3D space that is behind
+the camera is not rejected by this class or by `DistortedPinholeCamera.project`; see
+xref:distorted-pinhole-camera.adoc[].
+
+[cols="3,3",options="header"]
+|===
+|Input |Result
+
+|Origin, in both directions
+|Origin
+
+|`distort` or `undistort` with a non finite point
+|`DistortionException`
+
+|`distort` of any finite point, including beyond stem:[\theta_{\max}]
+|Distorted point (no range check): the map is not invertible beyond the fold
+
+|`undistort` with stem:[d] above the maximum of stem:[\theta_d] on stem:[[0, \theta_{\max}]]
+|`DistortionException` (root not bracketed)
+
+|`undistort` with a root of stem:[\pi/2] or more
+|`DistortionException`
+
+|`undistort` with `maxIters < 1` or `tolerance <= 0`
+|`IllegalArgumentException`; the value of `maxIters` is otherwise ignored
+|===
+
+*Complexity and numerics.* `distort` is stem:[O(1)] per point (about ten multiplications and one `atan`). `undistort`
+evaluates the polynomial and its derivative at each iteration of the root finder, at most 100 times. Setting the
+parameters costs the 256 evaluations of the derivative and, when a maximum is found, a root finding; the four setters
+`setK1` to `setK4` repeat it at each call, so set all coefficients together with the constructor or `setParameters`
+when many models are created. The polynomial is evaluated with Horner's scheme in stem:[\theta^2].
+
+[#examples]
+== Examples
+
+Distorting and un-distorting a point with the OpenCV and COLMAP coefficients of the tests:
+
+[source,java]
+----
+final var distortion = new KannalaBrandtDistortion(-0.035, 0.012, -0.006, 0.001);
+final var ideal = new InhomogeneousPoint2D(1.2, 0.9);   // r = 1.5, 56.3 degrees from the axis
+final var observed = distortion.distort(ideal);         // (0.76489105, 0.57366829), as OpenCV and COLMAP
+final var recovered = distortion.undistort(observed);   // (1.2, 0.9) within 1e-12, iterative
+----
+
+It prints `observed = (0.7648910522970499, 0.5736682892227875)` and `recovered = (1.1999999999999995,
+0.8999999999999996)`.
+
+The equidistant projection, a point at 80 degrees, and the limit of 90 degrees:
+
+[source,java]
+----
+final var equidistant = new KannalaBrandtDistortion();   // all coefficients zero
+final var far = new InhomogeneousPoint2D(Math.tan(Math.toRadians(80.0)), 0.0);   // x = 5.6713
+final var farObserved = equidistant.distort(far);        // x = 1.3963, the angle in radians
+final var farRecovered = equidistant.undistort(farObserved);   // x = 5.6713
+
+equidistant.undistort(new InhomogeneousPoint2D(Math.PI / 2.0, 0.0));   // throws DistortionException
+----
+
+It prints `5.671281819617707` for both `far` and `farRecovered`, and `1.3962634015954636` (80 degrees in radians) for
+`farObserved`; the last line throws `DistortionException`.
+
+A set of coefficients whose distorted angle decreases before 90 degrees:
+
+[source,java]
+----
+final var narrow = new KannalaBrandtDistortion(0.1, -0.8, 1.2, -0.7);   // maximum of theta_d at 54.5 degrees
+final var at40 = new InhomogeneousPoint2D(Math.tan(Math.toRadians(40.0)), 0.0);
+final var at60 = new InhomogeneousPoint2D(Math.tan(Math.toRadians(60.0)), 0.0);
+
+narrow.distort(at40);                          // x = 0.6689, recovered by undistort as 40 degrees
+narrow.distort(at60);                          // x = 0.7517, beyond the maximum: undistort gives 46.24 degrees
+narrow.undistort(new InhomogeneousPoint2D(0.9, 0.0));   // throws DistortionException
+----
+
+Running it prints `0.6689038931836984` and `0.751667363851408` for the two distorted radii, `39.99999999999999` and
+`46.242660174184344` degrees for the recovered angles, and the last line throws `DistortionException`. The imports are
+those of `com.irurueta.geometry` (`InhomogeneousPoint2D`) and `com.irurueta.geometry.distortion`. To use this model with
+pixels, give it to a `DistortedPinholeCamera` (see xref:distorted-pinhole-camera.adoc[]); its coefficients can be
+estimated with the least squares and robust estimators of xref:distortion-estimators-linear.adoc[].
+
+== References
+
+* xref:reference.adoc#bib-kannala-brandt[Kannala and Brandt, 2006], the generic camera model (cited, not consulted).
+* xref:reference.adoc#bib-opencv-fisheye[OpenCV fisheye camera model], the equidistant model with a polynomial in the
+  angle (cited, not consulted here: checked with the OpenCV 4.14.0 values in the unit tests).
+* xref:reference.adoc#bib-colmap-cameras[COLMAP camera models], `OPENCV_FISHEYE` (cited, not consulted here: checked
+  with the COLMAP 3.13.0 values in the unit tests).
+
+== Key classes
+
+* `KannalaBrandtDistortion` (`com.irurueta.geometry.distortion`), a `NormalizedDistortion` with `DistortionKind`
+  `KANNALA_BRANDT_DISTORTION`.
+* `DistortionException`, thrown when a point cannot be mapped.
+* `BrentSingleRootEstimator` and `SafeNewtonRaphsonSingleRootEstimator` of `irurueta-numerical`, used to find
+  stem:[\theta_{\max}] and the root of the inverse.
+* `KannalaBrandtDistortionFitter` through `LMSEDistortionEstimator` and the robust estimators
+  (`com.irurueta.geometry.distortion.estimators`), which estimate its coefficients.
+
+== Related pages
+
+* xref:lens-distortion.adoc[] -- conventions, models, mapping from other tools, the fold and the inverse.
+* xref:distortion-thin-prism-fisheye.adoc[] -- the model that contains this one, with tangential and thin prism terms.
+* xref:distortion-field-of-view.adoc[] -- another angle based model, with one parameter.
+* xref:distortion-estimators-linear.adoc[] -- estimation of the coefficients of this model.
+* xref:distorted-pinhole-camera.adoc[] -- projection with a distortion and intrinsic parameters.

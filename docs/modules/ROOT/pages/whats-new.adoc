@@ -6,12 +6,25 @@ NOTE: This documentation was generated with the assistance of AI. Please report 
 
 == Unreleased
 
+* 📚 Documentation: new pages on the xref:triangulation.adoc[triangulation methods] (a comparison, and one page for
+  xref:triangulation-ear-clipping.adoc[ear clipping], xref:triangulation-delaunay.adoc[Delaunay],
+  xref:triangulation-constrained-delaunay.adoc[constrained Delaunay], xref:triangulation-convex-hull.adoc[convex hull],
+  xref:triangulation-alpha-shapes.adoc[alpha shapes], xref:triangulation-cocone.adoc[Cocone] and
+  xref:triangulation-automatic.adoc[automatic]), on each xref:lens-distortion.adoc[lens distortion model], on
+  xref:distorted-pinhole-camera.adoc[`DistortedPinholeCamera`] and on the xref:distortion-estimators.adoc[distortion
+  estimators], with derivations, figures, validity ranges, examples and references. The old pages keep short sections
+  with links to them, the home page and the notation page list them, and the Javadoc of the triangulators, distortion
+  models and distortion estimators links to them
+  (https://github.com/albertoirurueta/irurueta-geometry/issues/121[#121]).
+* 📚 Documentation: the Javadoc of `LMSERadialDistortionEstimator` no longer says that only the first 6 correspondences
+  are used or that at least 2 points are always needed: the numbers depend on the number of coefficients to estimate
+  (https://github.com/albertoirurueta/irurueta-geometry/issues/121[#121]).
 * ✨ Estimators of the six remaining lens distortion models (`BrownConradyDistortion`, `RationalDistortion`,
   `KannalaBrandtDistortion`, `FieldOfViewDistortion`, `ThinPrismFisheyeDistortion` and `DivisionDistortion`), selected by a
   `DistortionKind`: `DistortionEstimator`, `LMSEDistortionEstimator`, `WeightedDistortionEstimator`,
   `DistortionRobustEstimator` with its RANSAC, LMedS, MSAC, PROSAC and PROMedS versions, and `DistortionRefiner`.
-  Thresholds are in normalised coordinates. See xref:estimators.adoc#distortion-estimators[Estimators of the other
-  models] (https://github.com/albertoirurueta/irurueta-geometry/issues/116[#116]).
+  Thresholds are in normalised coordinates. See xref:distortion-estimators.adoc[Distortion estimators]
+  (https://github.com/albertoirurueta/irurueta-geometry/issues/116[#116]).
 * ✨ New package `com.irurueta.geometry.distortion` with lens distortion models (`RadialDistortion`,
   `BrownConradyDistortion`, `RationalDistortion`, `KannalaBrandtDistortion`, `FieldOfViewDistortion`,
   `ThinPrismFisheyeDistortion`, `DivisionDistortion`), a factory `Distortion.create(kind, parameters)`, `InverseDistortion`
@@ -49,17 +62,18 @@ NOTE: This documentation was generated with the assistance of AI. Please report 
   `RadialDistortionRefiner` in `com.irurueta.geometry.refiners`. Compared with irurueta-ar, each minimal sample has
   `numKParams` points (`setNumKParams`) instead of a fixed size, invalid intrinsic parameters make `estimate()` throw
   `RobustEstimatorException`, and the result is refined over the inliers by default (`setResultRefined(false)` disables
-  it). See xref:estimators.adoc#radial-distortion-estimators[Estimators]
+  it). See xref:distortion-estimators-radial.adoc[Radial distortion estimators] and
+  xref:distortion-estimators-robust.adoc[robust estimators]
   (https://github.com/albertoirurueta/irurueta-geometry/issues/115[#115]).
 * ✨ `Triangulator2D`/`Triangulator3D` have a new abstract `triangulate(polygon, indices)` overload, implemented by every
   triangulator, that keeps the boundary of concave polygons and returns the vertex indices of each triangle. See the
-  xref:triangles-polygons.adoc#polygon-indices[Triangles and polygons] page
+  xref:triangulation.adoc#polygon-indices[Triangulation] page
   (https://github.com/albertoirurueta/irurueta-geometry/issues/109[#109]).
 * ✨ `Polygon2D` and `Polygon3D` have public strict convexity tests, `isConvex()`, `isConvex(threshold)` and the static
   `isConvex(vertices, threshold)`. See xref:triangles-polygons.adoc#polygon-convex[Convexity test]
   (https://github.com/albertoirurueta/irurueta-geometry/issues/109[#109]).
 * ✨ New `TriangulatorMethod.AUTOMATIC_TRIANGULATOR` (`AutomaticTriangulator2D`/`3D`), which picks the triangulation
-  algorithm for each polygon. See xref:triangles-polygons.adoc#automatic[Automatic method]
+  algorithm for each polygon. See xref:triangulation-automatic.adoc[Automatic method]
   (https://github.com/albertoirurueta/irurueta-geometry/issues/109[#109]).
 * ✨ `Triangle2D` and `Triangle3D` can measure their quality: `getSmallestAngle()` and `getAspectRatio()`, plus static
   overloads. See xref:triangles-polygons.adoc#triangle-quality[Triangle quality]
@@ -69,7 +83,8 @@ NOTE: This documentation was generated with the assistance of AI. Please report 
   angles that let reflex corners be clipped. The flip of `ConstrainedDelaunayTriangulator2D` (shared with
   `DelaunayTriangulator2D`) leaves co-circular ties unflipped; the Delaunay and automatic methods may still choose another
   equally valid split of co-circular vertices at a different scale. See the
-  xref:triangles-polygons.adoc[Triangles and polygons] page
+  xref:triangulation-ear-clipping.adoc[Ear clipping] and xref:triangulation-constrained-delaunay.adoc[Constrained
+  Delaunay] pages
   (https://github.com/albertoirurueta/irurueta-geometry/issues/111[#111]).
 * ⚠️ Behaviour change: a polygon with all its vertices colinear or coincident (for example 3 colinear vertices) now throws
   `TriangulatorException` instead of yielding an empty triangle list, also from the lazily triangulating `Polygon2D` and

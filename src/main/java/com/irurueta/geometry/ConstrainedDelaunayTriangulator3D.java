@@ -31,8 +31,7 @@ import java.util.List;
  * <p>
  * This is not a full constrained Delaunay triangulation: it is ear clipping followed by Lawson edge flips of
  * interior diagonals only, and no Steiner points are added. See the documentation page
- * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/triangles-polygons.html">Triangles
- * and Polygons</a> (see also the bibliography entry
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/triangulation-constrained-delaunay.html">Triangulation: constrained Delaunay</a> (see also the bibliography entry
  * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-mei-ear-clipping">bib-mei-ear-clipping</a>).
  */
 public class ConstrainedDelaunayTriangulator3D extends Triangulator3D {

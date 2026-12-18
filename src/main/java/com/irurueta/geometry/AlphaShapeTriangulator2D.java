@@ -35,7 +35,7 @@ import java.util.List;
  * for performance reasons.
  * <p>
  * See the documentation page
- * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/triangles-polygons.html#alpha-shapes">Triangles and Polygons</a> and the bibliography entries
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/triangulation-alpha-shapes.html#alpha-shapes">Triangulation: alpha shapes</a> and the bibliography entries
  * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-edelsbrunner-alpha-2d">bib-edelsbrunner-alpha-2d</a>.
  */
 public class AlphaShapeTriangulator2D extends Triangulator2D {
