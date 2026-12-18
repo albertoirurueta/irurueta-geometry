@@ -67,7 +67,7 @@ that is correct for it and keeps ear clipping as a safety net:
 
 * use it when the polygons are not known in advance (meshes read from files, user drawn outlines) and quality matters,
   because the common cases (triangles and quads, which are most of the polygons of a mesh) never reach an iterative
-  algorithm. Very thin convex polygons of 5 or more vertices are an exception (see <<automatic-degenerate,Degenerate
+  algorithm. Very thin convex polygons of 5 or more vertices are covered too (see <<automatic-degenerate,Degenerate
   inputs>>);
 * do not use it for a point cloud that is not an ordered boundary (the vertices are always read as a polygon), nor for
   truly 3D surfaces (xref:triangulation-convex-hull.adoc[], xref:triangulation-alpha-shapes.adoc[],
@@ -211,9 +211,10 @@ affected
  by rounding, such as stem:[(0.1,0.3),(0.2,0.6),(0.3,0.9)], are returned as a triangle of negligible area.
 
 |Very thin convex polygon of 5 or more vertices
-|The Delaunay step can return fewer triangles, or none, without an exception, so ear clipping does not run. For example,
- stem:[(0,0),(1,0),(2,0.01),(3,0.03),(4,0.06)] gives 0 triangles (see
- xref:triangulation-delaunay.adoc#thin-clouds[very thin clouds]). Use ear clipping or the constrained method for them.
+|The Delaunay step checks that its triangles cover the polygon and rebuilds them with a sweep and edge flips if not. For
+ example, stem:[(0,0),(1,0),(2,0.01),(3,0.03),(4,0.06)] gives 3 triangles with a total area of 0.05 (see
+ xref:triangulation-delaunay.adoc#thin-clouds[very thin clouds]). If the polygon is so thin that its triangles are
+ degenerate, the Delaunay step throws `TriangulatorException` and ear clipping runs.
 
 |Quad with all vertices colinear
 |No valid diagonal; the general rules run and fail (2D: `isConvex` is `false`, the constrained step

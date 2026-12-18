@@ -313,6 +313,19 @@ class AlphaShapeTriangulator2DTest {
     }
 
 
+    @Test
+    void triangulate_whenAlphaIsInfinityAndThinPentagon_returnsThreeTrianglesCoveringPolygon()
+            throws TriangulatorException {
+        final var points = vertices(0, 0, 1, 0, 2, 0.01, 3, 0.03, 4, 0.06);
+        final var triangulator = new AlphaShapeTriangulator2D();
+        triangulator.setAlpha(Double.POSITIVE_INFINITY);
+
+        final var triangles = triangulator.triangulate(points);
+
+        assertEquals(3, triangles.size());
+        assertEquals(0.05, area(triangles), ABSOLUTE_ERROR);
+    }
+
     private static double area(final List<Triangle2D> triangles) {
         var sum = 0.0;
         for (final var triangle : triangles) {

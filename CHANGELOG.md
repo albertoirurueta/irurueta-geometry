@@ -107,6 +107,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Fixed `DelaunayTriangulator2D` returning fewer triangles than needed, or an empty list without an exception, for very
+  thin clouds and convex polygons (e.g. the pentagon `(0,0),(1,0),(2,0.01),(3,0.03),(4,0.06)` gave no triangles). The
+  triangles now always cover the convex hull of the distinct points: the result of the engine is accepted only if it
+  covers the hull (area within 1e-9), uses every distinct point and has a simple boundary, otherwise the hull is triangulated with a sweep and
+  edge flips, and `TriangulatorException` is thrown if it still cannot be covered. This also fixes
+  `AutomaticTriangulator2D` for convex polygons of 5 or more vertices, the 3D versions that project on a plane, thin
+  `VoronoiDiagram2D`s, which threw `VoronoiException`, and dense circles that lost triangles (#126).
 - Fixed `VanGoghTriangulator2D` (the default `Polygon2D` method) with clockwise polygons: they are now always
   triangulated, instead of throwing `TriangulatorException` or silently returning wrong triangles. The triangles are
   counterclockwise and the indices refer to the order of the vertices given by the caller. It also never returns

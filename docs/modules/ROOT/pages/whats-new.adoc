@@ -6,6 +6,13 @@ NOTE: This documentation was generated with the assistance of AI. Please report 
 
 == Unreleased
 
+* 🐛 `DelaunayTriangulator2D` no longer returns fewer triangles than needed, or an empty list, for very thin clouds and
+  convex polygons: its triangles always cover the convex hull of the distinct points, or `TriangulatorException` is thrown
+  instead of an incomplete result. When the engine loses area the hull is triangulated with a sweep and edge flips.
+  `AutomaticTriangulator2D` (convex polygons of 5 or more vertices) and the 3D versions that project on a plane are fixed
+  too, as are thin `VoronoiDiagram2D`s, which threw `VoronoiException`, and dense circles that lost triangles. See
+  xref:triangulation-delaunay.adoc#thin-clouds[very thin clouds]
+  (https://github.com/albertoirurueta/irurueta-geometry/issues/126[#126]).
 * 🐛 `VanGoghTriangulator2D` (the default method of `Polygon2D`) now triangulates clockwise polygons instead of throwing
   `TriangulatorException` or silently returning wrong triangles: the triangles are counterclockwise and the indices
   refer to the order of the vertices given by the caller. It never returns triangles of zero area, a polygon with

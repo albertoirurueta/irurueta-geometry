@@ -849,6 +849,30 @@ class VoronoiDiagram2DTest {
     }
 
     /**
+     * Checks that diagrams of thin clouds are built.
+     *
+     * @throws VoronoiException if the diagram cannot be built (never happens).
+     */
+    @Test
+    void constructor_whenRandomThinClouds_buildsDiagramWithoutException() throws VoronoiException {
+        final var random = new Random(126L);
+
+        for (var iter = 0; iter < 200; iter++) {
+            final var n = 4 + random.nextInt(57);
+            final var sites = new ArrayList<Point2D>();
+            for (var k = 0; k < n; k++) {
+                sites.add(new InhomogeneousPoint2D(random.nextDouble(), 0.001 * random.nextDouble()));
+            }
+
+            final var diagram = new VoronoiDiagram2D(sites);
+
+            assertFalse(diagram.getVertices().isEmpty());
+            assertEquals(n, diagram.getCells().size());
+        }
+    }
+
+
+    /**
      * Generates random sites.
      *
      * @param n    number of sites.

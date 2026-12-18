@@ -35,7 +35,9 @@ import java.util.SplittableRandom;
  * colinear triangles and is cheaper in the inner loop.
  * <p>
  * As in the original, the super-triangle is finite, so thin triangles along the convex hull (whose circumcircle
- * encloses a super-triangle vertex) may be missing from the result. {@link DelaunayTriangulator2D} restores them.
+ * encloses a super-triangle vertex) may be missing from the result; for thin inputs the super-triangle is thin too,
+ * because it scales with the width and height of the bounding box separately. {@link DelaunayTriangulator2D}
+ * restores them, or rebuilds the triangulation with a sweep when the result does not cover the convex hull.
  * <p>
  * Instances are not thread-safe: they are meant to be used from a single thread for performance reasons.
  */

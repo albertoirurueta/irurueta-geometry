@@ -223,6 +223,22 @@ class AutomaticTriangulator3DTest {
         assertSameIndices(listIndices, polygonIndices);
     }
 
+    @Test
+    void triangulate_whenThinPentagon_returnsThreeTrianglesCoveringPolygon()
+            throws TriangulatorException, NotEnoughVerticesException {
+        final var vertices = points(0, 0, 1, 0, 2, 0.01, 3, 0.03, 4, 0.06);
+        final var triangulator = new AutomaticTriangulator3D();
+
+        final var indices = new ArrayList<int[]>();
+        final var triangles = triangulator.triangulate(vertices, indices);
+
+        assertEquals(3, triangles.size());
+        assertEquals(3, indices.size());
+        assertEquals(0.05, totalArea(triangles), ABSOLUTE_ERROR);
+        assertEquals(0.05, polygonArea(vertices), ABSOLUTE_ERROR);
+        assertEquals(3, triangulator.triangulate(new Polygon3D(vertices)).size());
+    }
+
     private static Point3D point(final double x, final double y) {
         return new InhomogeneousPoint3D(x, y * Math.cos(TILT), y * Math.sin(TILT));
     }

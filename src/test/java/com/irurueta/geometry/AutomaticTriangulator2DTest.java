@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -280,6 +281,53 @@ class AutomaticTriangulator2DTest {
             assertSame(vertices.get(tri[2]), triangles.get(i).getVertex3());
         }
         assertEquals(triangles.size(), new AutomaticTriangulator2D().triangulate(vertices, null).size());
+    }
+
+    @Test
+    void triangulate_whenThinPentagonInBothOrientations_returnsThreeTrianglesCoveringPolygon()
+            throws TriangulatorException, NotEnoughVerticesException {
+        final var ccw = points(0, 0, 1, 0, 2, 0.01, 3, 0.03, 4, 0.06);
+        final var cw = new ArrayList<>(ccw);
+        Collections.reverse(cw);
+        final var triangulator = new AutomaticTriangulator2D();
+
+        for (final var vertices : List.of(ccw, cw)) {
+            final var indices = new ArrayList<int[]>();
+            final var triangles = triangulator.triangulate(vertices, indices);
+
+            assertEquals(3, triangles.size());
+            assertEquals(3, indices.size());
+            assertEquals(0.05, totalArea(triangles), ABSOLUTE_ERROR);
+            assertEquals(0.05, polygonArea(vertices), ABSOLUTE_ERROR);
+            assertEquals(3, triangulator.triangulate(vertices).size());
+            assertEquals(3, triangulator.triangulate(new Polygon2D(vertices)).size());
+        }
+    }
+
+    @Test
+    void triangulate_whenRandomThinConvexPolygons_returnsAllTrianglesCoveringPolygon() throws TriangulatorException {
+        final var random = new Random(126L);
+        final var triangulator = new AutomaticTriangulator2D();
+
+        for (final var scale : new double[]{0.01, 0.001}) {
+            for (var iter = 0; iter < 200; iter++) {
+                final var n = 5 + random.nextInt(36);
+                final var vertices = new ArrayList<Point2D>();
+                for (var k = 0; k < n; k++) {
+                    // one angle per sector, so that the polygon is strictly convex and sorted
+                    final var angle = 2.0 * Math.PI * (k + 0.1 + 0.8 * random.nextDouble()) / n;
+                    vertices.add(new InhomogeneousPoint2D(Math.cos(angle), scale * Math.sin(angle)));
+                }
+
+                final var indices = new ArrayList<int[]>();
+                final var triangles = triangulator.triangulate(vertices, indices);
+
+                assertEquals(n - 2, triangles.size());
+                assertEquals(n - 2, indices.size());
+                final var expected = polygonArea(vertices);
+                assertEquals(expected, totalArea(triangles), 1e-6 * expected);
+            }
+        }
     }
 
     private static List<Point2D> points(final double... coordinates) {

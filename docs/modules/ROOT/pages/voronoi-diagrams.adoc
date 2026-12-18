@@ -309,7 +309,9 @@ super-tetrahedron. `DelaunayTetrahedralizer3D` restores them: every face of the 
 face of the convex hull is completed with the Delaunay tetrahedron on its outer side (gift wrapping: the outer point
 whose circumsphere with that face is empty), until the boundary is exactly the convex hull. Hence the union of the
 tetrahedra always equals the convex hull. For cospherical points, which admit several Delaunay tetrahedralizations, one of
-them is returned; degenerate (zero-volume) tetrahedra that fuzzing can create are discarded.
+them is returned; degenerate (zero-volume) tetrahedra that fuzzing can create are discarded. The 2D case
+(`DelaunayTriangulator2D`) is different: it checks the area and the points used by its triangles and rebuilds the
+triangulation with a sweep if the hull is not covered (xref:triangulation-delaunay.adoc#thin-clouds[very thin clouds]).
 
 [#euler]
 === Euler relation
@@ -420,7 +422,9 @@ eight corners of a cube have six tetrahedra with the same circumcentre: one Voro
 
 |Degenerate triangles/tetrahedra
 |Dropped by tolerances relative to the size of the data (`1e-12` for the tetrahedra determinants); the finite
-super-triangle/super-tetrahedron is repaired afterwards (<<hull-repair>>).
+super-triangle/super-tetrahedron is repaired afterwards (<<hull-repair>>). In 2D the triangulation is also checked to cover
+the convex hull and rebuilt with a sweep and edge flips if not (xref:triangulation-delaunay.adoc#thin-clouds[very thin
+clouds]), so thin clouds no longer raise `VoronoiException`.
 
 |Clipping
 |Tolerances relative to the size of the box (`1e-12` in 3D) decide when clipped vertices coincide and when a clipped
