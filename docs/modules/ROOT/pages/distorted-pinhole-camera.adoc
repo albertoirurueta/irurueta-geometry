@@ -1,0 +1,494 @@
+= Camera with lens distortion: DistortedPinholeCamera
+:description: DistortedPinholeCamera: a PinholeCamera followed by a lens Distortion, with the four steps of projection, back-projection, behaviour, exceptions and examples.
+:keywords: DistortedPinholeCamera, lens distortion, camera projection, back-projection, normalised coordinates, intrinsic parameters, COLMAP, OpenCV
+:stem: latexmath
+:geometry-alt: "A side view of a camera: the camera center on the optical axis, the image plane at z = 1, and the ray from the center to a 3D point. The ray crosses the image plane at the ideal point, and the distorted point lies on the same radial line, closer to the axis (barrel distortion). A second panel shows the image with the principal point, the ideal pixel and the distorted pixel on the same radial line"
+:pipeline-alt: "Two rows of boxes. The top row, project, goes from the 3D point to the ideal pixel, to the normalised point, to the distorted normalised point and to the distorted pixel, with the equation of each step. The bottom row, backProject, goes the other way, from the distorted pixel to a point of the ray, with the values of the example in every box"
+:grid-alt: "Three panels with the same 3D grid. With PinholeCamera all the lines are straight. With barrel distortion the lines of the grid bulge away from the center. With pincushion distortion they bend toward the center"
+
+NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
+
+`DistortedPinholeCamera` combines a `PinholeCamera` with a `Distortion` of the image plane: a 3D point is projected
+linearly to an ideal pixel, and the lens distortion moves that pixel to the one that a real camera would measure. This
+page explains the four steps of `project` and the inverse path of `backProject`, why the distortion sits between the
+pose and the intrinsic parameters, why the class does not extend `Camera`, what happens with degenerate inputs, and
+how to build the camera from the calibration of OpenCV or COLMAP and from the existing camera estimators. The models
+themselves are explained in xref:lens-distortion.adoc[] and in the pages that it links.
+
+[#distorted-camera]
+== Cameras with distortion: `DistortedPinholeCamera`
+
+`DistortedPinholeCamera` holds a `PinholeCamera` and a `Distortion` (both non-null, with getters and setters).
+It projects points linearly to ideal pixels, converts them to normalised coordinates with the intrinsic parameters
+of the camera (read on every call, decomposing the camera if they are not available), applies the distortion and
+converts back: stem:[y = (v - c_y)/f_y], stem:[x = (u - c_x - s\,y)/f_x], and back with stem:[u = f_x x + s\,y + c_x],
+stem:[v = f_y y + c_y]. The distortion must be a normalised model (or a `RadialDistortion` with its default
+intrinsics). Points behind the camera, or at 90 degrees or more from the axis, are not supported by the fisheye
+models. It does not extend `Camera` on purpose: after a distortion a line is not a line and a conic is not a conic,
+so most of that contract cannot hold. It offers `project`, `backProject` (a point of the ray, after un-distorting),
+and `distort`/`undistort` between ideal and distorted pixels.
+
+Projecting with a camera and a distortion, and going back to the ray of a distorted pixel:
+
+[source,java]
+----
+final var intrinsics = new PinholeCameraIntrinsicParameters(800.0, 800.0, 320.0, 240.0, 0.0);
+final var camera = new PinholeCamera(intrinsics, new MatrixRotation3D(), new InhomogeneousPoint3D());
+final var distortedCamera = new DistortedPinholeCamera(camera, new BrownConradyDistortion(-0.28, 0.09, 0.0, 0.0, 0.0));
+
+final var pixel = distortedCamera.project(new InhomogeneousPoint3D(0.2, -0.1, 2.0));
+final var ray = distortedCamera.backProject(pixel);              // a point of the ray
+final var ideal = distortedCamera.undistort(pixel);              // pixel of the linear camera
+----
+
+[#problem]
+== Problem statement and intuition
+
+A `PinholeCamera` is a linear map: it sends straight lines of the scene to straight lines of the image. A real lens
+bends the rays before they reach the sensor, so the position of a point in the image is not the ideal one. Given a 3D
+point stem:[\mathbf{X}], a camera with pose stem:[(\mathbf{R},\mathbf{C})] and intrinsic matrix stem:[\mathbf{K}], and
+a distortion stem:[f] with parameters stem:[\theta], `project` returns the distorted pixel stem:[(u_d, v_d)], and
+`backProject` returns the points of space that the camera sees at a distorted pixel.
+
+Use `DistortedPinholeCamera` when the calibration of a real camera includes distortion coefficients (OpenCV, COLMAP,
+Bundler, Meshroom), to predict where a known 3D point is measured, or to turn a measured pixel into a viewing ray. Use
+the plain `PinholeCamera` when the images are already un-distorted or the lens is almost ideal: it keeps the whole
+`Camera` contract (lines, conics, quadrics, cheirality) and is faster. The comparison of the two classes is in
+xref:pinhole-camera.adoc#lens-distortion[the section on lens distortion of the pinhole camera page].
+
+The figure follows one 3D point through the model, with a wide angle camera (focal length 400) so that the distortion
+is easy to see. The ray from the camera center to the point crosses the normalised image plane (the plane stem:[z = 1]
+of the camera frame) at the ideal point stem:[(x, y)]. The lens moves it to the distorted point stem:[(x_d, y_d)] of
+the same plane. With the radial terms of this example the two points lie on the same line through the principal point
+and the distorted one is closer to it (barrel distortion), as the right panel shows in pixels.
+
+image::distorted-camera-geometry.svg[{geometry-alt}]
+
+[#why-between]
+=== Why the distortion acts between the pose and the intrinsic parameters
+
+Distortion is produced by the lens, and a lens bends a ray according to its angle with the optical axis, not according
+to the pixel where it ends. In the camera frame a point stem:[(X_c, Y_c, Z_c)] has the normalised coordinates
+stem:[x = X_c/Z_c] and stem:[y = Y_c/Z_c] and the angle stem:[\theta = \operatorname{atan}(r)] with
+stem:[r^2 = x^2 + y^2] (the notation of xref:lens-distortion.adoc#conventions[Conventions]). Therefore:
+
+* the pose stem:[(\mathbf{R},\mathbf{C})] acts first, to express the point in the camera frame;
+* the distortion acts on stem:[(x, y)], the coordinates of the ray, before any pixel is involved;
+* the intrinsic parameters stem:[\mathbf{K}] act last, to convert normalised coordinates to pixels.
+
+Because of that, the coefficients of the model do not depend on the resolution of the image: if the image is scaled
+by a factor stem:[a], then stem:[f_x, f_y, c_x, c_y, s] are scaled by stem:[a], the normalised points do not change
+and the distorted pixels are scaled by stem:[a] too. With the camera of the first example below halved to focal length
+400 and principal point (160, 120), the same point and the same coefficients give (199.861, 100.070), exactly half of
+(399.721, 200.139). Hartley and Zisserman (xref:reference.adoc#bib-hartley-zisserman[section 7.4, p. 191], consulted)
+write the radial correction in pixels around a distortion center, with coefficients that therefore depend on the
+units of the image (their example normalises the pixels by the average half size of the image); this library uses
+normalised coordinates, as OpenCV and COLMAP do.
+
+[#projection]
+== Projection
+
+`project(point)` follows four steps, drawn in the top row of the figure.
+
+*Step 1. Linear projection to the ideal pixel.* The `PinholeCamera` computes
+stem:[(u, v)] from the homogeneous product
+
+[stem]
+++++
+\begin{pmatrix}wu\\wv\\w\end{pmatrix}=\mathbf{K}\,[\,\mathbf{R}\mid-\mathbf{R}\mathbf{C}\,]
+\begin{pmatrix}X\\Y\\Z\\1\end{pmatrix},
+\qquad
+\mathbf{K}=\begin{pmatrix}f_x&s&c_x\\0&f_y&c_y\\0&0&1\end{pmatrix}.
+++++
+
+*Step 2. Normalised coordinates.* The intrinsic parameters are removed. Since
+stem:[(u, v, 1)^{\mathsf T} = \mathbf{K}\,(x, y, 1)^{\mathsf T}], the last row of stem:[\mathbf{K}] gives
+stem:[v = f_y y + c_y] first and the first row gives stem:[u = f_x x + s y + c_x], so the skew needs stem:[y] first:
+
+[stem]
+++++
+y=\frac{v-c_y}{f_y},\qquad x=\frac{u-c_x-s\,y}{f_x}.
+++++
+
+*Step 3. Distortion.* The chosen model maps the ideal normalised point to the distorted one. For the radial model of
+xref:distortion-radial.adoc[], for instance,
+
+[stem]
+++++
+(x_d,y_d)=f(x,y;\theta),\qquad f(x,y)=(x,y)\,(1+k_1r^2+k_2r^4),\quad r^2=x^2+y^2.
+++++
+
+*Step 4. Back to pixels,* with the same intrinsic parameters:
+
+[stem]
+++++
+u_d=f_x\,x_d+s\,y_d+c_x,\qquad v_d=f_y\,y_d+c_y.
+++++
+
+The code of steps 2 to 4 is the private method `convert`, shared by `distort` and `undistort`: it reads the intrinsic
+parameters of the camera on every call, so any change made to the camera is taken into account, and it decomposes the
+camera when they are not available. The flowchart shows its branches.
+
+[mermaid]
+....
+flowchart TD
+    A["input pixel (u, v)"] --> B{"intrinsic parameters available?"}
+    B -- no --> C["camera.decompose(true, false)"]
+    C -- "degenerate camera" --> X1["CameraException"]
+    C --> D["read fx, fy, cx, cy and s"]
+    B -- yes --> D
+    D --> E["normalise: y = (v - cy) / fy, x = (u - cx - s y) / fx"]
+    E --> F{"distort or undistort?"}
+    F -- distort --> G["distortion.distort(x, y)"]
+    F -- undistort --> H["distortion.undistort(x, y)"]
+    G --> I["output pixel: u = fx x + s y + cx, v = fy y + cy"]
+    H --> I
+    G -- "cannot be mapped" --> X2["DistortionException"]
+    H -- "cannot be mapped" --> X2
+....
+
+*Example of the numbers.* With stem:[f_x = f_y = 800], stem:[(c_x, c_y) = (320, 240)], no skew,
+stem:[\mathbf{R}=\mathbf{I}], stem:[\mathbf{C}=\mathbf{0}] and a Brown-Conrady model with stem:[k_1 = -0.28],
+stem:[k_2 = 0.09], the point stem:[(0.2, -0.1, 2)] goes through
+
+* step 1: stem:[(u, v) = (400, 200)];
+* step 2: stem:[(x, y) = (0.1, -0.05)] and stem:[r^2 = 0.0125];
+* step 3: the factor is stem:[1 - 0.28 \cdot 0.0125 + 0.09 \cdot 0.0125^2 = 0.9965140625], so
+  stem:[(x_d, y_d) = (0.09965141, -0.04982570)];
+* step 4: stem:[(u_d, v_d) = (399.721125, 200.139437)].
+
+These values, computed by hand and with the library, are the boxes of the figure.
+
+image::distorted-camera-pipeline.svg[{pipeline-alt}]
+
+[#back-projection]
+== Back-projection
+
+`backProject(pixel)` runs the same path in the opposite direction, from a distorted pixel (bottom row of the figure):
+
+. remove the intrinsic parameters from the distorted pixel, as in step 2, to get stem:[(x_d, y_d)];
+. un-distort with `Distortion.undistort`, to get the ideal normalised point stem:[(x, y)];
+. apply the intrinsic parameters to get the ideal pixel stem:[(u, v)] (this is `undistort(pixel)` of the camera);
+. call `PinholeCamera.backProject` with the ideal pixel.
+
+The ray of an ideal pixel is the set of points
+
+[stem]
+++++
+\mathbf{X}(\lambda)=\mathbf{C}+\lambda\,\mathbf{R}^{\mathsf T}\mathbf{K}^{-1}\begin{pmatrix}u\\v\\1\end{pmatrix}
+=\mathbf{C}+\lambda\,\mathbf{R}^{\mathsf T}\begin{pmatrix}x\\y\\1\end{pmatrix},\qquad\lambda\in\mathbb{R},
+++++
+
+because stem:[\mathbf{K}^{-1}(u, v, 1)^{\mathsf T} = (x, y, 1)^{\mathsf T}] by steps 2 and 4. The points with
+stem:[\lambda > 0] are in front of the camera. The solution is not unique: `PinholeCamera.backProject` returns the
+single point stem:[\mathbf{P}^{+}(u, v, 1)^{\mathsf T}] (with stem:[\mathbf{P}^{+}] the pseudo-inverse of the camera
+matrix), which is any point of that ray, and so does `DistortedPinholeCamera.backProject`. When the camera center is
+the origin that point is a point at infinity (homogeneous coordinate stem:[W = 0], the direction stem:[(x, y, 1)]);
+for any other camera center it is a finite point of the ray (see the second example below).
+
+Both directions are inverse of each other inside the validity range of the model: `project(backProject(pixel))`
+returns the same pixel, up to the tolerance of the iterative un-distortion (below 1e-9 pixels in the examples), and
+`undistort(distort(pixel))` returns the ideal pixel. The un-distortion of the models is explained in
+xref:lens-distortion.adoc#undistortion[Un-distortion].
+
+[#why-not-camera]
+== Why it does not extend `Camera`
+
+`Camera` is the contract of a projective camera: besides points it projects and back-projects lines, planes, conics
+and quadrics, and these operations rely on the camera being a linear map of the projective space. A distortion is a
+non-linear map of the image plane, so a straight line of the scene is no longer a straight line in the image, and the
+image of a quadric is not a conic. Those methods cannot be defined, and `DistortedPinholeCamera` only offers the
+operations that still hold: `project` and `backProject` of points, and the conversions `distort` and `undistort`
+between ideal and distorted pixels. The wrapped linear camera is always available with `getCamera()`, and the
+distortion with `getDistortion()`.
+
+The figure shows the same 3D grid (a wall of straight lines and four straight lines along the optical axis) through
+three cameras with the same linear part: with `PinholeCamera` every line is straight; with a barrel model
+(stem:[k_1 = -0.28], stem:[k_2 = 0.09]) the lines bulge away from the center; with a pincushion model
+(stem:[k_1 = 0.28]) they bend toward it. Every point of the figure was projected with the library.
+
+image::distorted-camera-grid.svg[{grid-alt}]
+
+[#behaviour]
+== Behaviour, degenerate inputs and exceptions
+
+*The distortion must be in normalised coordinates.* Use a model of the `NormalizedDistortion` family
+(`BrownConradyDistortion`, `RationalDistortion`, `KannalaBrandtDistortion`, `FieldOfViewDistortion`,
+`ThinPrismFisheyeDistortion`, `DivisionDistortion`), or a `RadialDistortion` with its default intrinsic parameters
+(focal lengths 1, no skew, center at the origin). A `RadialDistortion` that has its own focal length, skew or center
+would apply the intrinsic parameters twice: for the camera of the first example, a `RadialDistortion` with
+stem:[k_1 = -0.28], stem:[k_2 = 0.09], center (320, 240) and focal length 800 sends the point to about (16871, 12560),
+far outside the image, while `new RadialDistortion(-0.28, 0.09)` gives the same pixel as `BrownConradyDistortion` with
+the same coefficients, (399.721, 200.139). An `InverseDistortion` is also a `Distortion` and can be used, and then
+`project` applies the un-distortion of the wrapped model, as xref:lens-distortion.adoc#inverse[Inverse convention]
+explains.
+
+*Intrinsic parameters are read on every call.* If the intrinsic parameters of the `PinholeCamera` change after the
+`DistortedPinholeCamera` was created (for instance with `setIntrinsicParameters`), the next call uses the new ones. If
+they are not available (for instance, a camera built from a raw 3x4 matrix), `convert` decomposes the camera with
+`decompose(true, false)`. This *modifies the cached values of the wrapped camera*: the intrinsic parameters and the
+rotation become available, and a cached camera center is discarded (it is computed again when requested). A camera
+whose matrix cannot be decomposed raises `CameraException`.
+
+*`project` does not check the side of the camera.* The linear projection is a homogeneous product, so a point behind
+the camera gives the pixel of the opposite point through the camera center: stem:[(-0.2, 0.1, -2)] gives the same
+pixel as stem:[(0.2, -0.1, 2)], (399.721, 200.139), and stem:[(0.2, -0.1, -2)] gives (240.279, 279.861), the mirror
+image through the principal point. No exception is raised. To know whether a point is in front of the camera use the
+cheirality methods of the linear camera (`getCheirality` and `isPointInFrontOfCamera` of `PinholeCamera`, see
+xref:pinhole-camera.adoc[]): for the second point above `camera.isPointInFrontOfCamera` returns `false`. For the
+points in the plane through the camera center that is perpendicular to the optical axis (stem:[Z_c = 0]) the ideal
+pixel is not finite. The result depends on the model: `RationalDistortion`, `FieldOfViewDistortion`,
+`KannalaBrandtDistortion` and `DivisionDistortion` raise `DistortionException`, while `BrownConradyDistortion`,
+`ThinPrismFisheyeDistortion` and `RadialDistortion` return a pixel with `NaN` coordinates (checked with the library
+for the point stem:[(1, 0, 0)]).
+
+*Fisheye models do not support rays at 90 degrees or more.* The fisheye models are defined for angles
+stem:[\theta < \pi/2], and the camera cannot represent a ray at or beyond 90 degrees as a normalised point. For
+`KannalaBrandtDistortion` with stem:[k_1 = -0.02], stem:[k_2 = 0.003] the point stem:[(1, 0, 0.01)] at almost 90
+degrees projects to the pixel (1530, 240), and a distorted pixel whose angle is out of the range, such as (5000, 240),
+raises `DistortionException` when it is un-distorted (see xref:lens-distortion.adoc#fold[The fold]).
+
+*Exceptions.*
+
+[cols="2,4",options="header"]
+|===
+|Exception
+|When
+
+|`IllegalArgumentException`
+|`null` camera or distortion in the constructor, `setCamera` or `setDistortion`; two lists of different sizes in
+`project(points, result)`.
+
+|`NullPointerException`
+|A `null` point or list is passed to `project`, `backProject`, `distort` or `undistort`.
+
+|`CameraException`
+|The camera cannot be decomposed to get its intrinsic parameters, or it is degenerate and cannot be back-projected.
+
+|`DistortionException`
+|The distortion cannot map the point: beyond the fold of the model, outside its field of view, without convergence, or
+a non-finite input of some models.
+
+|`NotSupportedException`
+|Declared for a `Distortion` that cannot distort or un-distort points. No model of the library raises it.
+|===
+
+*Thread safety and serialisation.* Instances of the class are not thread-safe: they are meant to be configured and
+used from a single thread, for performance reasons. The class is `Serializable`.
+
+[#numerics]
+== Numerical considerations and complexity
+
+Every call costs a constant number of operations: one 3x4 by 4x1 product and a normalisation in the linear camera, the
+conversion to and from normalised coordinates and the distortion. Distorting is closed form for all the models.
+Un-distorting (`backProject`, `undistort`) is closed form for the field of view and division models and iterative for
+the others: the camera calls `Distortion.undistort(point, result)`, which uses the defaults of the model (for the
+`NormalizedDistortion` family 50 iterations and a residual of 1e-12 in normalised coordinates, which is about
+`1e-12 * f` pixels; 20 iterations and 1e-5 for `RadialDistortion`). The camera has no parameters to change them. If
+more control is needed, call `getDistortion().undistort(normalisedPoint, result, maxIters, tolerance)` on normalised
+points yourself. Lists are projected point by point, and each call creates a few small temporary points.
+
+[#examples]
+== Examples
+
+The snippets use these imports, and they are run in sequence inside a method that declares `throws Exception`, because
+the distortion and camera methods throw checked exceptions. They share the variables of the first one.
+
+[source,java]
+----
+import com.irurueta.geometry.InhomogeneousPoint2D;
+import com.irurueta.geometry.InhomogeneousPoint3D;
+import com.irurueta.geometry.MatrixRotation3D;
+import com.irurueta.geometry.PinholeCamera;
+import com.irurueta.geometry.PinholeCameraIntrinsicParameters;
+import com.irurueta.geometry.Point2D;
+import com.irurueta.geometry.Point3D;
+import com.irurueta.geometry.Quaternion;
+import com.irurueta.geometry.distortion.BrownConradyDistortion;
+import com.irurueta.geometry.distortion.DistortedPinholeCamera;
+import com.irurueta.geometry.distortion.KannalaBrandtDistortion;
+import com.irurueta.geometry.estimators.DLTPointCorrespondencePinholeCameraEstimator;
+
+import java.util.ArrayList;
+----
+
+*1. Project a 3D point with both classes.* A camera with focal length 800, principal point (320, 240), no skew, no
+rotation and its center at the origin, and Brown-Conrady coefficients stem:[k_1 = -0.28], stem:[k_2 = 0.09]:
+
+[source,java]
+----
+final var intrinsics = new PinholeCameraIntrinsicParameters(800.0, 800.0, 320.0, 240.0, 0.0);
+final var camera = new PinholeCamera(intrinsics, new MatrixRotation3D(), new InhomogeneousPoint3D());
+final var distortion = new BrownConradyDistortion(-0.28, 0.09, 0.0, 0.0, 0.0);
+final var distortedCamera = new DistortedPinholeCamera(camera, distortion);
+
+final var point = new InhomogeneousPoint3D(0.2, -0.1, 2.0);
+final var linear = camera.project(point);              // (400, 200)
+final var distorted = distortedCamera.project(point);  // (399.721, 200.139)
+----
+
+The linear camera gives exactly (400, 200) and the distorted camera (399.721125, 200.139437): the point moves 0.31
+pixels toward the principal point, a small shift because the point is near the center (stem:[r = 0.11]). The shift
+grows with stem:[r^3]: the value is stem:[f_x\,x\,(k_1 r^2 + k_2 r^4)], that is, 0.279 pixels in stem:[u] and 0.139
+pixels in stem:[v].
+
+*2. Round trip.* Back-project a distorted pixel and project the result again. A camera at the origin gives a point at
+infinity (a direction), so this example moves the camera center to (1, 2, -3), which gives a finite point of the ray:
+
+[source,java]
+----
+final var movedCamera = new PinholeCamera(intrinsics, new MatrixRotation3D(), new InhomogeneousPoint3D(1.0, 2.0, -3.0));
+final var movedDistorted = new DistortedPinholeCamera(movedCamera, distortion);
+
+final var pixel = movedDistorted.project(new InhomogeneousPoint3D(1.2, 1.9, -1.0));  // (399.721, 200.139)
+final var ray = movedDistorted.backProject(pixel);  // (1.5, 1.75, 2.0), a point of the ray
+final var again = movedDistorted.project(ray);      // (399.721, 200.139) again
+----
+
+The point (1.2, 1.9, -1) is the point of the first example seen from the new center, so the pixel is the same.
+`backProject` returns the point (1.5, 1.75, 2.0) of the ray (the center plus stem:[5\,(0.1, -0.05, 1)]), and
+projecting it again gives the same pixel with an error of 6e-13 pixels (the iterative un-distortion stops at a
+residual of 1e-12 in normalised coordinates).
+
+*3. Convert pixels with `distort` and `undistort`, and change the model.*
+
+[source,java]
+----
+final var idealPixel = new InhomogeneousPoint2D(500.0, 300.0);
+final var observed = distortedCamera.distort(idealPixel);      // (497.216, 299.072)
+final var recovered = distortedCamera.undistort(observed);     // (500.000, 300.000)
+
+distortedCamera.setDistortion(new KannalaBrandtDistortion(-0.02, 0.003, 0.0, 0.0));
+final var fisheye = distortedCamera.distort(idealPixel);       // (496.544, 298.848)
+----
+
+`setDistortion` keeps the linear camera and replaces the model, so the same ideal pixel is distorted by the
+equidistant fisheye model with its polynomial of the angle (see xref:distortion-kannala-brandt.adoc[]). The
+coefficients of different models are not interchangeable.
+
+*4. Build the camera from a COLMAP or OpenCV calibration.* The parameters of a COLMAP `OPENCV` camera are
+`fx, fy, cx, cy, k1, k2, p1, p2` and the pose of an image in `images.txt` is the quaternion `QW QX QY QZ` and the
+translation `TX TY TZ` of the world to camera transform, that is,
+stem:[\mathbf{X}_c = \mathbf{R}\mathbf{X} + \mathbf{t}].
+The camera center of `PinholeCamera` is therefore stem:[\mathbf{C} = -\mathbf{R}^{\mathsf T}\mathbf{t}]:
+
+[source,java]
+----
+final var params = new double[]{1050.3, 1048.7, 642.1, 478.4, -0.2105, 0.0831, 0.0009, -0.0006};
+final var qvec = new double[]{0.995004165, 0.0, 0.099833417, 0.0};   // QW QX QY QZ
+final var tvec = new double[]{0.3, -0.1, 2.5};                       // TX TY TZ
+
+final var colmapIntrinsics = new PinholeCameraIntrinsicParameters(params[0], params[1], params[2], params[3], 0.0);
+final var rotation = new Quaternion(qvec[0], qvec[1], qvec[2], qvec[3]);
+rotation.normalize();
+final var center = rotation.inverseRotationAndReturnNew()
+        .rotate(new InhomogeneousPoint3D(-tvec[0], -tvec[1], -tvec[2]));
+final var colmapCamera = new DistortedPinholeCamera(new PinholeCamera(colmapIntrinsics, rotation, center),
+        new BrownConradyDistortion(params[4], params[5], params[6], params[7], 0.0));
+
+final var colmapPixel = colmapCamera.project(new InhomogeneousPoint3D(0.4, 0.2, 3.0));  // (891.342, 497.779)
+----
+
+The result (891.342477, 497.778779) agrees to 1e-6 with a direct computation of
+stem:[\mathbf{R}\mathbf{X}+\mathbf{t}], the division by depth, the formula of xref:distortion-brown-conrady.adoc[] and
+the intrinsic parameters, written independently of the library (OpenCV was not available to compare). For OpenCV,
+`cameraMatrix` gives `fx = cameraMatrix[0][0]`, `fy = cameraMatrix[1][1]`, `cx = cameraMatrix[0][2]`,
+`cy = cameraMatrix[1][2]` and the skew `cameraMatrix[0][1]`; `distCoeffs` is `k1, k2, p1, p2, k3`, in the same order
+as the parameters of `BrownConradyDistortion`; and `rvec` is the axis-angle form of the same world to camera rotation
+(`Rotation3D.create(axis, angle)`) with `tvec` as above. The `cv::fisheye` model corresponds to
+`KannalaBrandtDistortion`; see xref:lens-distortion.adoc#tools[Mapping from other tools] for all the models.
+
+*5. Un-distort the image points, estimate a `PinholeCamera` and combine it with the known distortion.* The camera
+estimators of the library (xref:pinhole-camera-estimators.adoc[]) estimate the linear `PinholeCamera`, so they must be
+given ideal pixels. With a known distortion, un-distort the measured pixels with `undistort`, estimate the camera and
+combine the result with the same distortion. The pixels here are synthetic and exact: 50 points in two planes, seen by
+a rotated camera with Brown-Conrady stem:[k_1 = -0.28], stem:[k_2 = 0.09], stem:[p_1 = 0.001], stem:[p_2 = -0.0008]:
+
+[source,java]
+----
+final var trueCamera = new PinholeCamera(intrinsics, new MatrixRotation3D(0.05, -0.1, 0.02),
+        new InhomogeneousPoint3D(0.5, -0.2, -4.0));
+final var known = new BrownConradyDistortion(-0.28, 0.09, 0.001, -0.0008, 0.0);
+final var trueDistorted = new DistortedPinholeCamera(trueCamera, known);
+
+final var points3D = new ArrayList<Point3D>();
+final var measured = new ArrayList<Point2D>();
+for (var i = -2; i <= 2; i++) {
+    for (var j = -2; j <= 2; j++) {
+        for (var k = 0; k < 2; k++) {
+            final var p = new InhomogeneousPoint3D(0.4 * i, 0.3 * j, 0.5 * k);
+            points3D.add(p);
+            measured.add(trueDistorted.project(p));  // the pixels that a real camera would measure
+        }
+    }
+}
+
+// 1. un-distort the pixels with the known distortion (and the intrinsic parameters of the calibration)
+final var idealPixels = new ArrayList<Point2D>();
+for (final var m : measured) {
+    idealPixels.add(trueDistorted.undistort(m));
+}
+
+// 2. estimate the linear camera (all the points are used with the LMSE solution)
+final var estimator = new DLTPointCorrespondencePinholeCameraEstimator(points3D, idealPixels);
+estimator.setLMSESolutionAllowed(true);
+final var estimated = estimator.estimate();
+
+// 3. combine it with the known distortion
+final var combined = new DistortedPinholeCamera(estimated, known);
+var maxError = 0.0;
+for (var n = 0; n < points3D.size(); n++) {
+    final var projected = combined.project(points3D.get(n));
+    maxError = Math.max(maxError, Math.hypot(projected.getInhomX() - measured.get(n).getInhomX(),
+            projected.getInhomY() - measured.get(n).getInhomY()));
+}
+----
+
+`maxError` is 3.3e-10 pixels. Estimating the linear camera directly from the distorted pixels (the same estimator with
+`measured` instead of `idealPixels`) leaves a maximum error of 1.89 pixels when the points are projected with that
+linear camera, because the linear model absorbs part of the distortion in its parameters. Two remarks: the
+coefficients of a normalised model are defined for the intrinsic parameters of the calibration, so un-distorting needs
+them (here `trueDistorted` has them), and the DLT estimator, which does not know the distortion, re-estimates its own
+intrinsic parameters, which with noisy points differ slightly from the calibrated ones; the combination is then
+approximate. The library has no estimator of the camera and the distortion together.
+
+[#references]
+== References
+
+* xref:reference.adoc#bib-hartley-zisserman[Hartley and Zisserman], section 7.4 (p. 191, consulted) for the
+  correction of radial distortion in pixels around a distortion center, which gives, with the calibration matrix,
+  the mapping from an image point to a ray; chapter 6 for the finite projective camera (cited, not consulted for this
+  page).
+* xref:reference.adoc#bib-zhang-2000[Zhang, 2000] for the calibration that produces the intrinsic parameters and the
+  coefficients (cited, not consulted).
+* xref:reference.adoc#bib-szeliski[Szeliski] for the camera models and lens distortion (cited, not consulted).
+* xref:reference.adoc#bib-brown-1971[Brown, 1971] for the radial and tangential model (cited, not consulted).
+* xref:reference.adoc#bib-opencv-calib3d[OpenCV camera calibration documentation] and
+  xref:reference.adoc#bib-colmap-cameras[COLMAP camera models] for the parameters and the conventions of the
+  calibrations of the fourth example (cited, not consulted while writing this page).
+* The statements about the library were checked in the source and the tests of `DistortedPinholeCamera`,
+  `PinholeCamera` (`project`, `backProject`, `decompose`) and the distortion models, and the numbers of the figures and
+  the examples were produced with the library.
+
+== Key classes
+
+* `com.irurueta.geometry.distortion.DistortedPinholeCamera` -- the camera with lens distortion.
+* `com.irurueta.geometry.PinholeCamera` -- the linear camera that it wraps.
+* `com.irurueta.geometry.PinholeCameraIntrinsicParameters` -- focal lengths, skew and principal point.
+* `com.irurueta.geometry.distortion.Distortion` -- base class of the lens models; `NormalizedDistortion` is the base of
+  the models in normalised coordinates.
+* `com.irurueta.geometry.distortion.DistortionException`, `com.irurueta.geometry.CameraException` and
+  `com.irurueta.geometry.NotSupportedException` -- the checked exceptions.
+* `com.irurueta.geometry.estimators.DLTPointCorrespondencePinholeCameraEstimator` -- one of the estimators of the linear
+  camera.
+
+== Related pages
+
+* xref:pinhole-camera.adoc#lens-distortion[Pinhole camera, lens distortion] -- the linear camera and where distortion
+  acts in it.
+* xref:lens-distortion.adoc[] -- overview, conventions, un-distortion and the mapping from other tools.
+* xref:distortion-radial.adoc[], xref:distortion-brown-conrady.adoc[], xref:distortion-rational.adoc[],
+  xref:distortion-kannala-brandt.adoc[], xref:distortion-field-of-view.adoc[],
+  xref:distortion-thin-prism-fisheye.adoc[] and xref:distortion-division.adoc[] -- the models.
+* xref:pinhole-camera-estimators.adoc[] -- estimators of the linear camera.
+* xref:distortion-estimators.adoc[] -- estimation of the coefficients from point correspondences.

@@ -16,5 +16,8 @@
 
 /**
  * This package contains estimators of lens distortion models from pairs of distorted and undistorted points.
+ * <p>
+ * See the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/distortion-estimators.html">Distortion estimators: overview</a>.
  */
 package com.irurueta.geometry.distortion.estimators;

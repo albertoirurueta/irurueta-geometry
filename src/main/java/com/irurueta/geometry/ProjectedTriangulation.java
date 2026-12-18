@@ -25,8 +25,7 @@ import java.util.List;
  * Instances of this class are not thread-safe.
  * <p>
  * The mathematical details are explained in the documentation page
- * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/triangles-polygons.html">Triangles
- * and Polygons</a> (Newell normal and planar projection).
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/triangulation-delaunay.html#projection-3d">Triangulation: Delaunay</a> (Newell normal and planar projection).
  */
 final class ProjectedTriangulation {
 

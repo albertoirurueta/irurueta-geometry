@@ -29,8 +29,10 @@ import java.util.List;
  * This class defines an LMSE (the Least Mean Square Error) estimator of radial
  * distortion.
  * Equations to determine a RadialDistortion instance for a single point are
- * linear dependent, for that reason, at least 2 points are required for the
- * estimation.
+ * linear dependent, for that reason, at least as many points as radial
+ * distortion parameters to estimate are required (see
+ * {@link #getMinNumberOfMatchedPoints()}, which is 2 with the default number of
+ * parameters).
  * Even though x and y equations are linear dependent, both equations are taken
  * into account in case that sampled data contains errors, so that an LMSE error
  * can be obtained.
@@ -41,6 +43,9 @@ import java.util.List;
  * the solution.
  * Instances of this class are not thread-safe: they are meant to be configured and executed from a single
  * thread for performance reasons.
+ * <p>
+ * See the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/distortion-estimators-radial.html">Distortion estimators: Brown radial</a>.
  */
 public class LMSERadialDistortionEstimator extends RadialDistortionEstimator {
     /**
@@ -52,8 +57,9 @@ public class LMSERadialDistortionEstimator extends RadialDistortionEstimator {
     /**
      * Indicates if an LMSE (the Least Mean Square Error) solution is allowed if
      * more correspondences than the minimum are provided. If false, the
-     * exceeding correspondences will be ignored and only the 6 first
-     * correspondences will be used.
+     * exceeding correspondences will be ignored and only the first
+     * {@link #getMinNumberOfMatchedPoints()} correspondences (as many as
+     * radial distortion parameters to estimate) will be used.
      */
     private boolean allowLMSESolution;
 
@@ -173,8 +179,9 @@ public class LMSERadialDistortionEstimator extends RadialDistortionEstimator {
     /**
      * Indicates if an LMSE (the Least Mean Square Error) solution is allowed if
      * more correspondences than the minimum are provided. If false, the
-     * exceeding correspondences will be ignored and only the 6 first
-     * correspondences will be used.
+     * exceeding correspondences will be ignored and only the first
+     * {@link #getMinNumberOfMatchedPoints()} correspondences (as many as
+     * radial distortion parameters to estimate) will be used.
      *
      * @return true if LMSE solution is allowed, false otherwise.
      */
@@ -185,8 +192,9 @@ public class LMSERadialDistortionEstimator extends RadialDistortionEstimator {
     /**
      * Specifies if an LMSE (the Least Mean Square Error) solution is allowed if
      * more correspondences than the minimum are provided. If false, the
-     * exceeding correspondences will be ignored and only the 6 first
-     * correspondences will be used.
+     * exceeding correspondences will be ignored and only the first
+     * {@link #getMinNumberOfMatchedPoints()} correspondences (as many as
+     * radial distortion parameters to estimate) will be used.
      *
      * @param allowed true if LMSE solution is allowed, false otherwise.
      * @throws LockedException if estimator is locked.

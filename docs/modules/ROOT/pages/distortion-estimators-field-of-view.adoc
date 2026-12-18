@@ -1,0 +1,352 @@
+= Distortion estimators: field of view
+:description: FieldOfViewDistortionFitter: minimisation over q = omega squared with a grid, Brent root finding and a series near zero.
+:keywords: FieldOfViewDistortionFitter, field of view estimation, Brent, omega, grid search, series
+:stem: latexmath
+:fov-cost-alt: Two panels. Left: the cost against omega on a logarithmic scale, with the 129 grid nodes as \
+dots, a deep minimum near 1.2 and a red band for the bracket. Right: half the derivative of the \
+cost with respect to q against omega around the minimum, with the nodes 47 to 51, the bracket \
+between nodes 48 and 50 and the root found by Brent where the curve crosses zero.
+
+NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
+
+`FieldOfViewDistortionFitter` estimates the only parameter of `FieldOfViewDistortion`, the field of view stem:[\omega]
+of an ideal fisheye lens. The distorted radius is a closed form of stem:[\omega] but not a linear one, so the fitter
+does not solve a linear system. It evaluates the cost on a grid of 129 values of stem:[\omega], finds the root of the
+derivative of the cost with a Brent root finder between the neighbours of the smallest one, and works with
+stem:[q = \omega^2], because the derivative with respect to stem:[\omega] is zero at stem:[\omega = 0] for every data
+set. This page derives the cost and its derivative, the series used near zero, the behaviour at both ends of the range,
+and why points at radius 0 and 0.5 carry no information.
+
+The notation of xref:notation.adoc[] applies. In this page stem:[r = \sqrt{x^2 + y^2}] is the radius of an undistorted
+point stem:[\mathbf{u} = (x, y)], stem:[\mathbf{d} = (x_d, y_d)] the observed distorted point, and
+stem:[\rho(r, \omega) = \operatorname{atan}\!\big(2 r \tan(\omega/2)\big)/\omega] the distorted radius of the model
+(see xref:distortion-field-of-view.adoc#formula[the model page]). Points are in normalised coordinates. The weights
+stem:[w_i] multiply the residuals, as in the other estimators (xref:distortion-estimators.adoc#weights[Weights]).
+
+[#problem]
+== Problem statement and intuition
+
+Given correspondences stem:[\mathbf{u}_i \mapsto \mathbf{d}_i] with weights stem:[w_i], find the stem:[\omega] in
+stem:[[0, \pi)] that minimises
+
+[stem]
+++++
+\sum_i w_i^2 \left\| \frac{\rho(r_i,\omega)}{r_i}\,\mathbf{u}_i - \mathbf{d}_i \right\|^2 .
+++++
+
+The model scales every point along its ray, so its only unknown is stem:[\omega] and a single point with a suitable
+radius is enough (`MIN_POINTS = 1`, see xref:distortion-estimators.adoc#minimum-points[Minimum number of points]). A
+point is *suitable* when its radius is neither 0 nor 0.5, as <<no-information>> shows. Use this estimator when the lens
+is well described by one angle (an equidistant fisheye normalised so that rays at stem:[\pm\omega/2] land at
+stem:[r_d = 1/2]); do not expect it to represent tangential displacement or a radial profile that is not close to
+equidistant (xref:distortion-kannala-brandt.adoc[Kannala-Brandt] is more flexible).
+
+[#derivation]
+== Derivation
+
+*The cost depends on the radii only.* Write stem:[o = \mathbf{u}\cdot\mathbf{d}/r] for the component of the observed
+point along the ray of the undistorted one. Because the predicted point is stem:[(\rho/r)\,\mathbf{u}], whose norm is
+stem:[\rho] and whose dot product with stem:[\mathbf{d}] is stem:[\rho\,o],
+
+[stem]
+++++
+\left\| \frac{\rho}{r}\,\mathbf{u} - \mathbf{d} \right\|^2 = \rho^2 - 2\rho\,o + \|\mathbf{d}\|^2 ,
+++++
+
+and stem:[\|\mathbf{d}\|^2] does not depend on stem:[\omega]. The component of stem:[\mathbf{d}] perpendicular to the
+ray therefore plays no role: the model cannot represent it. The code minimises, up to the constant
+stem:[\sum w^2 \|\mathbf{d}\|^2],
+
+[stem]
+++++
+C(q) = \sum_i w_i^2\,\rho_i\,(\rho_i - 2 o_i), \qquad \rho_i = \rho(r_i, \sqrt{q}) ,
+++++
+
+which is `FieldOfViewDistortionFitter.cost`. This was checked numerically: on the eight points of the example below
+(the point at radius 0.5 excluded) the sum of squared distances computed with `FieldOfViewDistortion.distort` and
+stem:[C + \sum w^2\|\mathbf{d}\|^2] differ by at most `6e-16` for stem:[\omega = 0.001, 0.05, 0.5, 1, 1.2, 2, 3, 3.1].
+Only the arrays `radii`, `observed` (stem:[o_i]) and the squared weights are kept, so the estimator does not create
+points while fitting.
+
+*Why stem:[q = \omega^2].* The distorted radius is an even function of stem:[\omega] (the arc tangent of
+stem:[2r\tan(\omega/2)] is odd in stem:[\omega] and is divided by stem:[\omega]), hence a function of
+stem:[q = \omega^2] that is analytic at stem:[q = 0] (see the series below). Then
+stem:[dC/d\omega = 2\omega\,dC/dq] is zero at stem:[\omega = 0] for *every* data set: with respect to stem:[\omega] the
+cost is always stationary at the left end of the range, so its derivative there says nothing about whether the cost
+decreases when moving away from zero distortion, and a bracket that starts at 0 has a root at its end. With respect to
+stem:[q] the derivative at the origin is, in general, not zero, and its sign tells it: from the series below,
+
+[stem]
+++++
+\tfrac12 C'(0) = \sum_i w_i^2\,(r_i - o_i)\, r_i \left(\tfrac{1}{12} - \tfrac{r_i^2}{3}\right) ,
+++++
+
+which is what `costDerivative(0, ...)` returns (for a point of radius 0.3, `distortedRadiusDerivative` at stem:[q = 0]
+returns `0.016`, which is stem:[r\,c_1] of the series below).
+
+*Derivative.* Let stem:[t = \tan(\omega/2)]. Differentiating stem:[\rho = \operatorname{atan}(2rt)/\omega] with respect
+to stem:[\omega], stem:[d\rho/d\omega = \big(r(1 + t^2)/(1 + 4r^2t^2) - \rho\big)/\omega], and since
+stem:[dq = 2\omega\,d\omega],
+
+[stem]
+++++
+\frac{\partial\rho}{\partial q} = \frac{1}{2q}\left(\frac{r\,(1 + t^2)}{1 + 4 r^2 t^2} - \rho\right),
+\qquad
+\tfrac12 C'(q) = \sum_i w_i^2\,(\rho_i - o_i)\,\frac{\partial\rho_i}{\partial q} ,
+++++
+
+which are `distortedRadiusDerivative` and `costDerivative`. They were compared with central finite differences of
+`cost` on the data of the example (relative step `1e-6` in stem:[q]): the agreement is better than `1e-6` in relative
+terms at stem:[\omega = 0.01, 0.03, 0.5, 1.2, 2, 3]; the agreement is about `1e-9` for stem:[\omega \ge 0.5], and the
+larger differences at the smallest values come from the finite difference itself.
+
+[#series]
+== Series near zero
+
+For small stem:[q] the closed form of stem:[\partial\rho/\partial q] subtracts two nearly equal numbers and divides
+by stem:[2q]: its relative error grows like stem:[\varepsilon/q] (with stem:[r = 0.3], at stem:[q = 10^{-8}] it is
+`9e-9`, while the series gives the exact value). The fitter therefore uses the Taylor series of the distorted radius in
+stem:[q] whenever
+
+[stem]
+++++
+q\,\max(1, r^2) < 10^{-3} ,
+++++
+
+(`SERIES_THRESHOLD`; the series is an expansion in stem:[r^2 q], so the factor stem:[\max(1, r^2)] keeps the argument
+small for points far from the centre). Expanding stem:[\tan(\omega/2)] and the arc tangent gives
+
+[stem]
+++++
+\rho = r\left(1 + q\,c_1 + q^2 c_2 + q^3 c_3 + q^4 c_4 + \cdots\right)
+++++
+
+with
+
+[cols="1,5",options="header"]
+|===
+|Coefficient |Value (stem:[u = r^2])
+
+|stem:[c_1] |stem:[\tfrac{1}{12} - \tfrac{u}{3}]
+|stem:[c_2] |stem:[\tfrac{1}{120} - \tfrac{u}{12} + \tfrac{u^2}{5}]
+|stem:[c_3] |stem:[\tfrac{17}{20160} - \tfrac{11 u}{720} + \tfrac{u^2}{12} - \tfrac{u^3}{7}]
+|stem:[c_4] |stem:[\tfrac{31}{362880} - \tfrac{11 u}{4536} + \tfrac{u^2}{45} - \tfrac{u^3}{12} + \tfrac{u^4}{9}]
+|stem:[c_5]
+|stem:[\tfrac{691}{79833600} - \tfrac{641 u}{1814400} + \tfrac{289 u^2}{60480}]
+stem:[- \tfrac{7 u^3}{240} + \tfrac{u^4}{12} - \tfrac{u^5}{11}]
+|===
+
+The code uses stem:[c_1] to stem:[c_4] for stem:[\rho] and stem:[c_1] to stem:[c_5] (with
+stem:[\partial\rho/\partial q = r(c_1 + 2 c_2 q + 3 c_3 q^2 + 4 c_4 q^3 + 5 c_5 q^4)]) for the derivative. The
+coefficients were derived again with exact rational arithmetic (a throwaway script, series of stem:[\tan(\omega/2)]
+composed with that of the arc tangent) and all of them match the code. At the threshold the series and the closed form
+agree to `1.1e-16` in stem:[\rho] and to at most `4.2e-12` in the derivative (at stem:[r = 3], where it is `-8.7`), for
+stem:[r = 0.1, 0.5, 1, 3]; the difference is the rounding error of the closed form. The Javadoc of the class only lists
+stem:[c_1] and stem:[c_2].
+
+[#algorithm]
+== Algorithm as implemented
+
+. Discard the points whose weight is 0, whose radius is below `1e-12` or whose radius is within `1e-12` of 0.5. For the
+  others keep stem:[r_i], stem:[o_i] and stem:[w_i^2]. If none is left, throw `DistortionEstimatorException`.
+.  Evaluate stem:[C] at the 129 nodes stem:[\omega_k = (\pi - 10^{-6})\,k/128], stem:[k = 0 \ldots 128] (a step of
+  `0.0245` rad, about 1.4 degrees), that is at stem:[q_k = \omega_k^2]. Let stem:[k^*] be the node with the smallest
+  cost (the first one in case of a tie).
+.  *Ends of the range.* If stem:[k^* = 0] and stem:[C'(0) \ge 0], the cost increases from the start: the result is
+  stem:[\omega = 0]. If stem:[k^* = 128] and stem:[C'(q_{128}) \le 0], the cost still decreases at the end: the result
+  is stem:[\omega = \pi - 10^{-6}], the largest value that the model accepts is strictly below stem:[\pi].
+. Otherwise bracket the minimum between the neighbours of the node, stem:[[q_{k^*-1}, q_{k^*+1}\]] (clamped at the first
+  and last node), and find the root of stem:[C'(q)] with `BrentSingleRootEstimator` of `irurueta-numerical` (read in the
+  1.8.0-SNAPSHOT sources: Brent's method after the recipe of Numerical Recipes, at most 100 iterations, stopping when
+  the half interval is below stem:[2\cdot 10^{-10}\,|q| + \tau/2] with the requested stem:[\tau = 10^{-14}], so the
+  accuracy in stem:[q] is relative, about `1e-10`, and not `1e-14`). If the derivative does not change sign in the
+  bracket (Brent throws), the result is the node stem:[k^*].
+. The result is stem:[\omega = \sqrt{q}]; if it is not finite, `DistortionEstimatorException`
+  ("Estimated omega is not finite").
+
+[mermaid]
+....
+flowchart TD
+    A[Points] --> B[Drop zero weight, radius 0 and radius 0.5]
+    B --> C{Any point left?}
+    C -- no --> X[DistortionEstimatorException]
+    C -- yes --> D[r, o and squared weight of each point]
+    D --> E[Cost at the 129 nodes of omega]
+    E --> F[Node k with the smallest cost]
+    F --> G{k is 0 and derivative not negative?}
+    G -- yes --> H[omega is 0]
+    G -- no --> I{k is 128 and derivative not positive?}
+    I -- yes --> J[omega is pi minus 1e-6]
+    I -- no --> K[Brent root of the derivative in q between nodes k minus 1 and k plus 1]
+    K -- no sign change --> L[omega of node k]
+    K -- root --> M[omega is the square root of q]
+....
+
+The grid is in stem:[\omega] and the bracket and the root are in stem:[q]: a bracket of two nodes is
+stem:[[\omega_{k^*-1}^2, \omega_{k^*+1}^2\]] in stem:[q]. The cost is minimised *globally* on the grid and *locally*
+inside the bracket, so a minimum narrower than the grid step could be missed; for the smooth cost of this model this
+has no consequences in the examples tried, but there is no test for it.
+
+[#figure]
+== Figure
+
+image::distortion-estimation-fov-cost.svg["{fov-cost-alt}"]
+
+The figure uses the noisy points of the <<example,example>> below (stem:[\omega = 1.2], noise of `5e-3`, seven usable
+points). The cost, on a logarithmic scale, falls from `0.29` at stem:[\omega = 0] to a minimum of `3.9e-4` near
+stem:[1.2] and rises to `0.46` at the end of the range. The smallest node is stem:[k^* = 49]
+(stem:[\omega_{49} = 1.20264], cost `3.9352e-4`), the bracket is
+stem:[[\omega_{48}, \omega_{50}\] = [1.17810, 1.22718\]] with half derivatives `-2.57e-3` and `2.34e-3` at its ends, and
+Brent finds the root at stem:[\omega = 1.202879] (cost `3.9351e-4`). A scan of `2` million values of stem:[\omega] finds
+the same minimum, `1.202879`, to the resolution of the scan. The true value, stem:[1.2], has a cost of `3.955e-4` on
+these noisy points.
+
+[#no-information]
+== Points that carry no information
+
+The cost depends on stem:[\omega] through stem:[\rho(r_i, \omega)] only, so a point helps to estimate stem:[\omega] only
+as much as stem:[\rho] changes with it:
+
+* At stem:[r = 0] the distorted radius is 0 for every stem:[\omega] (and the direction of the ray is undefined).
+*  At stem:[r = 1/2], stem:[\rho = \operatorname{atan}(\tan(\omega/2))/\omega = 1/2] for every stem:[\omega], the
+  *invariant radius* of xref:distortion-field-of-view.adoc#invariant-radius[the model page]; in the cost its term is
+  stem:[w^2 (1/4 - o)], a constant, and stem:[\partial\rho/\partial q = 0] exactly.
+
+The fitter discards the points with stem:[r < 10^{-12}] and stem:[|r - 1/2| < 10^{-12}] (`RADIUS_TOLERANCE`,
+`INVARIANT_RADIUS`). The points *near* those radii are not discarded but are weak: with stem:[\omega = 1.2], the
+derivative stem:[\partial\rho/\partial\omega = 2\omega\,\partial\rho/\partial q] is
+
+[cols="1,1,1,1,1,1,1,1",options="header"]
+|===
+|stem:[r] |0.01 |0.1 |0.3 |0.49 |0.5 |0.55 |1.0
+
+|stem:[\partial\rho/\partial\omega] |0.0027 |0.0257 |0.0436 |0.0034 |0 |-0.0184 |-0.2266
+|===
+
+(computed with the library). A point at a small radius or close to 0.5 changes stem:[\rho] very little with
+stem:[\omega], so noise of the same size as its change decides the result, and the points at the largest radii are the
+most informative. Collect correspondences spread over the image, with some far from the centre.
+
+[#degenerate]
+== Degenerate inputs and ends of the range
+
+[cols="2,3",options="header"]
+|===
+|Input |Result
+
+|No points, or no point with a non-zero weight and a radius other than 0 and 0.5
+|`DistortionEstimatorException` ("At least 1 point with non-zero weight, and a radius other than 0 and 0.5 is required")
+
+|Points that need a stem:[\omega] below 0 (an observed radius below stem:[r] for stem:[r < 1/2], or above it for
+stem:[r > 1/2], as happens with undistorted points and noise)
+|stem:[\omega = 0], never a negative value (a unit test with 200 undistorted noisy points checks
+stem:[0 \le \omega < 0.2])
+
+|Points that need a stem:[\omega] of stem:[\pi] or more
+|stem:[\omega = \pi - 10^{-6} = 3.141591653\ldots]
+
+|No sign change of the derivative in the bracket, or Brent fails
+|The node with the smallest cost
+
+|Non finite result
+|`DistortionEstimatorException`
+|===
+
+[#numerical]
+== Numerical considerations and complexity
+
+The cost evaluates stem:[\rho] once per point: one `tan`, one `atan` and one square root, or the polynomial of the
+series. The grid needs stem:[129\,n] evaluations and Brent at most 100 evaluations of the derivative, each stem:[O(n)],
+so the whole fit is stem:[O(n)] for stem:[n] points. The series makes the derivative accurate for small stem:[q], and
+the grid makes the result independent of the starting point (there is none). The tolerance of the root is relative,
+about `1e-10` in stem:[q], so with exact points the estimated stem:[\omega] is correct to about `1e-12`
+(`1.2000000000005673` in the example).
+
+[#example]
+== Example
+
+[source,java]
+----
+import com.irurueta.geometry.InhomogeneousPoint2D;
+import com.irurueta.geometry.Point2D;
+import com.irurueta.geometry.distortion.DistortionKind;
+import com.irurueta.geometry.distortion.FieldOfViewDistortion;
+import com.irurueta.geometry.distortion.estimators.DistortionEstimatorException;
+import com.irurueta.geometry.distortion.estimators.LMSEDistortionEstimator;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+
+// ...inside a method that declares Exception
+final var truth = new FieldOfViewDistortion(1.2);
+final var random = new Random(7);
+final var radii = new double[]{0.15, 0.3, 0.45, 0.5, 0.7, 0.9, 1.1, 1.3};
+
+final var undistorted = new ArrayList<Point2D>();
+final var exact = new ArrayList<Point2D>();
+final var noisy = new ArrayList<Point2D>();
+for (var i = 0; i < radii.length; i++) {
+    final var angle = 0.7 * i + 0.3;
+    final var point = new InhomogeneousPoint2D(radii[i] * Math.cos(angle), radii[i] * Math.sin(angle));
+    final var d = truth.distort(point);
+    undistorted.add(point);
+    exact.add(d);
+    noisy.add(new InhomogeneousPoint2D(d.getInhomX() + 5e-3 * random.nextGaussian(),
+            d.getInhomY() + 5e-3 * random.nextGaussian()));
+}
+
+// the point of radius 0.5 is ignored, and the other seven are used
+final var omegaExact = ((FieldOfViewDistortion) new LMSEDistortionEstimator(
+        DistortionKind.FIELD_OF_VIEW_DISTORTION, exact, undistorted).estimate()).getOmega();  // 1.2
+final var omegaNoisy = ((FieldOfViewDistortion) new LMSEDistortionEstimator(
+        DistortionKind.FIELD_OF_VIEW_DISTORTION, noisy, undistorted).estimate()).getOmega();  // 1.2029
+
+// both ends of the range, with a single point of radius 0.2
+final List<Point2D> single = List.of(new InhomogeneousPoint2D(0.2, 0.0));
+final var tooSmall = ((FieldOfViewDistortion) new LMSEDistortionEstimator(DistortionKind.FIELD_OF_VIEW_DISTORTION,
+        List.<Point2D>of(new InhomogeneousPoint2D(0.1, 0.0)), single).estimate()).getOmega();  // 0.0
+final var tooLarge = ((FieldOfViewDistortion) new LMSEDistortionEstimator(DistortionKind.FIELD_OF_VIEW_DISTORTION,
+        List.<Point2D>of(new InhomogeneousPoint2D(0.6, 0.0)), single).estimate()).getOmega();  // pi - 1e-6
+
+// a point of radius 0.5 carries no information
+try {
+    final var onCircle = List.<Point2D>of(new InhomogeneousPoint2D(0.3, 0.4));
+    new LMSEDistortionEstimator(DistortionKind.FIELD_OF_VIEW_DISTORTION, onCircle, onCircle).estimate();
+} catch (final DistortionEstimatorException e) {
+    System.out.println("no information: " + e.getMessage());
+}
+----
+
+The snippet was compiled and run against the library. It prints `1.2000000000005673` for `omegaExact`,
+`1.2028788253901517` for `omegaNoisy`, `0.0` for `tooSmall`, `3.141591653589793` (that is stem:[\pi - 10^{-6}]) for
+`tooLarge`, and the message "At least 1 point with non-zero weight, and a radius other than 0 and 0.5 is required" for
+the point of radius 0.5. The point of radius 0.5 of `radii` is ignored in the first two fits, and the noise is
+`java.util.Random` with seed 7: other seeds give other values of the same order. `tooSmall` and `tooLarge` are the two
+ends of the range: a point at stem:[r = 0.2] observed at 0.1 (the lens would have to shrink it, which the model cannot
+do) and observed at 0.6 (more than the model can give, `0.5` at most).
+
+== References
+
+Full citations are in the xref:reference.adoc#bibliography[bibliography].
+
+* xref:reference.adoc#bib-devernay-faugeras[Devernay & Faugeras, 2001]: the model. Cited, not consulted: the
+  formulas were checked against the source, the Javadoc and the tests of the class.
+*  xref:reference.adoc#bib-numerical-recipes[Numerical Recipes] &#167;9.3 "Van Wijngaarden-Dekker-Brent Method" (pp.
+  454-455): Brent's method as bracketed root finding, which `BrentSingleRootEstimator` implements. Consulted for the
+  description of the method; the code was read in the `irurueta-numerical` sources.
+* xref:reference.adoc#bib-wikipedia-brent[Brent's method]: cited, not consulted.
+
+== Key classes
+
+* `FieldOfViewDistortionFitter` (package private, `com.irurueta.geometry.distortion.estimators`): the fitter described
+  here, used through `LMSEDistortionEstimator`, `WeightedDistortionEstimator`, `DistortionRobustEstimator` and
+  `DistortionRefiner` for `DistortionKind.FIELD_OF_VIEW_DISTORTION`.
+* `BrentSingleRootEstimator` (`com.irurueta.numerical.roots`, `irurueta-numerical`).
+* `FieldOfViewDistortion` (`com.irurueta.geometry.distortion`): the model that is estimated.
+
+== Related pages
+
+* xref:distortion-estimators.adoc[] -- cost, weights and minimum number of points.
+* xref:distortion-field-of-view.adoc[] -- the model, its invariant radius and its validity range.
+* xref:distortion-estimators-rational.adoc[] -- the other estimator that is not a linear least squares problem.
+* xref:distortion-estimators-robust.adoc[] -- robust estimators and refinement.

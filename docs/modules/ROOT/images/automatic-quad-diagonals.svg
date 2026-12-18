@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 400" font-family="'Segoe UI', Helvetica, Arial, sans-serif">
+  <rect x="0" y="0" width="900" height="400" fill="#ffffff"/>
+  <text x="450" y="26" text-anchor="middle" font-size="17" fill="#111827" font-weight="600">Quad splits of AutomaticTriangulator2D: smallest interior angle of each triangle</text>
+  <rect x="20" y="50" width="280" height="330" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+  <rect x="310" y="50" width="280" height="330" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+  <rect x="600" y="50" width="280" height="330" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+  <polygon points="47.9,241 160,263.4 272.1,241" fill="#fecaca" fill-opacity="0.7" stroke="#dc2626" stroke-width="2" stroke-linejoin="round"/>
+  <polygon points="47.9,241 272.1,241 160,106.6" fill="#fecaca" fill-opacity="0.7" stroke="#dc2626" stroke-width="2" stroke-linejoin="round"/>
+  <polygon points="47.9,241 160,263.4 272.1,241 160,106.6" fill="none" stroke="#2563eb" stroke-width="2.5" stroke-linejoin="round"/>
+  <line x1="47.9" y1="241" x2="272.1" y2="241" stroke="#dc2626" stroke-width="2.5"/>
+  <path d="M77.3 246.9 A30 30 0 0 0 77.9 241" fill="none" stroke="#dc2626" stroke-width="2"/>
+  <text x="97.9" y="275" text-anchor="middle" font-size="13" fill="#dc2626" font-weight="600">11.3°</text>
+  <path d="M77.9 241 A30 30 0 0 0 67.1 218" fill="none" stroke="#dc2626" stroke-width="2"/>
+  <text x="105.9" y="227" text-anchor="middle" font-size="13" fill="#dc2626" font-weight="600">50.2°</text>
+  <circle cx="47.9" cy="241" r="4" fill="#111827"/>
+  <text x="25.9" y="257" font-size="13" fill="#111827">v0</text>
+  <circle cx="160" cy="263.4" r="4" fill="#111827"/>
+  <text x="156" y="283.4" font-size="13" fill="#111827">v1</text>
+  <circle cx="272.1" cy="241" r="4" fill="#111827"/>
+  <text x="280.1" y="257" font-size="13" fill="#111827">v2</text>
+  <circle cx="160" cy="106.6" r="4" fill="#111827"/>
+  <text x="156" y="96.6" font-size="13" fill="#111827">v3</text>
+  <text x="160" y="320" text-anchor="middle" font-size="13" fill="#111827">diagonal v0-v2</text>
+  <text x="160" y="338" text-anchor="middle" font-size="12.5" fill="#111827">11.3° and 50.2°, minimum 11.3°</text>
+  <text x="160" y="358" text-anchor="middle" font-size="12.5" fill="#dc2626">valid, not the best</text>
+  <polygon points="337.9,241 450,263.4 450,106.6" fill="#bbf7d0" fill-opacity="0.7" stroke="#16a34a" stroke-width="2" stroke-linejoin="round"/>
+  <polygon points="450,263.4 562.1,241 450,106.6" fill="#bbf7d0" fill-opacity="0.7" stroke="#16a34a" stroke-width="2" stroke-linejoin="round"/>
+  <polygon points="337.9,241 450,263.4 562.1,241 450,106.6" fill="none" stroke="#2563eb" stroke-width="2.5" stroke-linejoin="round"/>
+  <line x1="450" y1="263.4" x2="450" y2="106.6" stroke="#16a34a" stroke-width="2.5"/>
+  <path d="M430.8 129.6 A30 30 0 0 0 450 136.6" fill="none" stroke="#16a34a" stroke-width="2"/>
+  <text x="420" y="168.6" text-anchor="middle" font-size="13" fill="#16a34a" font-weight="600">39.8°</text>
+  <path d="M450 136.6 A30 30 0 0 0 469.2 129.6" fill="none" stroke="#16a34a" stroke-width="2"/>
+  <text x="480" y="168.6" text-anchor="middle" font-size="13" fill="#16a34a" font-weight="600">39.8°</text>
+  <circle cx="337.9" cy="241" r="4" fill="#111827"/>
+  <text x="315.9" y="257" font-size="13" fill="#111827">v0</text>
+  <circle cx="450" cy="263.4" r="4" fill="#111827"/>
+  <text x="446" y="283.4" font-size="13" fill="#111827">v1</text>
+  <circle cx="562.1" cy="241" r="4" fill="#111827"/>
+  <text x="570.1" y="257" font-size="13" fill="#111827">v2</text>
+  <circle cx="450" cy="106.6" r="4" fill="#111827"/>
+  <text x="446" y="96.6" font-size="13" fill="#111827">v3</text>
+  <text x="450" y="320" text-anchor="middle" font-size="13" fill="#111827">diagonal v1-v3</text>
+  <text x="450" y="338" text-anchor="middle" font-size="12.5" fill="#111827">39.8° and 39.8°, minimum 39.8°</text>
+  <text x="450" y="358" text-anchor="middle" font-size="12.5" fill="#16a34a" font-weight="600">chosen: largest minimum</text>
+  <polygon points="828,273 696,229 652,97" fill="#fecaca" fill-opacity="0.5" stroke="#dc2626" stroke-width="1.5" stroke-linejoin="round"/>
+  <polygon points="652,273 828,273 696,229" fill="#bbf7d0" fill-opacity="0.7" stroke="#16a34a" stroke-width="2" stroke-linejoin="round"/>
+  <polygon points="652,273 696,229 652,97" fill="#bbf7d0" fill-opacity="0.7" stroke="#16a34a" stroke-width="2" stroke-linejoin="round"/>
+  <polygon points="652,273 828,273 696,229 652,97" fill="none" stroke="#2563eb" stroke-width="2.5" stroke-linejoin="round"/>
+  <line x1="652" y1="273" x2="696" y2="229" stroke="#16a34a" stroke-width="2.5"/>
+  <line x1="828" y1="273" x2="652" y2="97" stroke="#dc2626" stroke-width="2.5" stroke-dasharray="6 4"/>
+  <path d="M799.5 263.5 A30 30 0 0 0 798 273" fill="none" stroke="#16a34a" stroke-width="2"/>
+  <text x="776" y="299" text-anchor="middle" font-size="13" fill="#16a34a" font-weight="600">18.4°</text>
+  <path d="M652 127 A30 30 0 0 0 661.5 125.5" fill="none" stroke="#16a34a" stroke-width="2"/>
+  <text x="644" y="167" text-anchor="middle" font-size="13" fill="#16a34a" font-weight="600">18.4°</text>
+  <circle cx="652" cy="273" r="4" fill="#111827"/>
+  <text x="630" y="289" font-size="13" fill="#111827">v0</text>
+  <circle cx="828" cy="273" r="4" fill="#111827"/>
+  <text x="834" y="289" font-size="13" fill="#111827">v1</text>
+  <circle cx="696" cy="229" r="4" fill="#111827"/>
+  <text x="704" y="223" font-size="13" fill="#111827">v2</text>
+  <circle cx="652" cy="97" r="4" fill="#111827"/>
+  <text x="630" y="91" font-size="13" fill="#111827">v3</text>
+  <text x="740" y="320" text-anchor="middle" font-size="13" fill="#111827">concave quad, reflex vertex v2</text>
+  <text x="740" y="338" text-anchor="middle" font-size="12.5" fill="#16a34a" font-weight="600">v0-v2: 18.4° and 18.4°</text>
+  <text x="740" y="358" text-anchor="middle" font-size="12.5" fill="#dc2626">v1-v3: triangle v1 v2 v3 reversed, invalid</text>
+</svg>

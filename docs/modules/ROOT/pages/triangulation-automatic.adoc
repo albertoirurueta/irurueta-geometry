@@ -1,0 +1,322 @@
+= Triangulation: automatic method
+:description: Automatic triangulation of polygons: rules for triangles, quads and larger polygons, the diagonal of a quad chosen by its smallest angle, and the fallback to ear clipping.
+:keywords: AutomaticTriangulator2D, AutomaticTriangulator3D, quad diagonal, smallest angle, ear clipping fallback
+:stem: latexmath
+
+NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
+
+`AutomaticTriangulator2D` and `AutomaticTriangulator3D` choose the best triangulation rule for the number and shape of
+the vertices of a polygon.
+
+[#automatic]
+== Automatic triangulation
+
+`AUTOMATIC_TRIANGULATOR` (appended last to `TriangulatorMethod`, so the ordinals of the other values do not change) is
+implemented by `AutomaticTriangulator2D`/`3D` and is available through `Triangulator2D/3D.create(method)` and
+`Polygon2D/3D.setTriangulatorMethod`. It selects the algorithm for each polygon. All its overloads, including the list
+ones, treat the vertices as an *ordered polygon* (like the constrained method), since selection per polygon only
+makes sense for a boundary:
+
+[cols="2,4",options="header"]
+|===
+|Polygon |Result
+
+|Fewer than 3 vertices
+|`TriangulatorException`
+
+|3 vertices
+|The triangle as is, with indices `{0, 1, 2}`.
+
+|4 vertices
+|Split along the diagonal that maximises the smallest interior angle of the two triangles
+ (xref:triangles-polygons.adoc#triangle-quality[triangle quality]). In a concave quad the only valid diagonal is the
+ one through the reflex vertex. A diagonal is valid when both of its triangles keep the orientation of the quad.
+
+|More than 4 vertices, convex (xref:triangles-polygons.adoc#polygon-convex[convexity test], tolerance `1e-12`)
+|`DelaunayTriangulator2D`/`3D`.
+
+|Otherwise (concave)
+|`ConstrainedDelaunayTriangulator2D`/`3D`.
+
+|Any `TriangulatorException` of the previous rules
+|Retried with `VanGoghTriangulator2D`/`3D`; the exception is rethrown if that fails too.
+|===
+
+*Limit on co-circular ties.* When 4 or more vertices lie on one circle several triangulations are equally valid. Ear
+clipping is scale independent, and the constrained flips leave ties unflipped, so regular polygons give the same
+result at every scale; in rare cases, when a polygon combines ties with colinear or nearly colinear vertices, rounding
+can still select another valid split. The pure Delaunay insertion engine is not changed: `DELAUNAY_TRIANGULATOR`,
+`AUTOMATIC_TRIANGULATOR` and the 2D methods that fall back to them may pick a different, equally valid split of such a
+polygon at another scale.
+
+In 3D the quad diagonals are validated on the `PlanarProjection` of the quad. `DEFAULT_TRIANGULATOR_METHOD` remains
+`VAN_GOGH_TRIANGULATOR`. Instances are not thread-safe.
+
+[#automatic-why]
+== Problem statement and when to use it
+
+Given the ordered vertices stem:[v_0,\dots,v_{n-1}] of a polygon (the boundary is kept: every triangle edge that lies on
+the boundary is an edge of the polygon), the method returns a list of triangles that tile it. The other methods of
+xref:triangulation.adoc#choosing[the family] each have a precondition or a cost: ear clipping
+(xref:triangulation-ear-clipping.adoc[]) is exact for simple polygons but ignores the quality of the triangles, the
+Delaunay methods (xref:triangulation-delaunay.adoc[], xref:triangulation-constrained-delaunay.adoc[]) give good
+triangles
+but the pure one ignores the boundary of a concave polygon. The automatic method applies, per polygon, the cheapest rule
+that is correct for it and keeps ear clipping as a safety net:
+
+* use it when the polygons are not known in advance (meshes read from files, user drawn outlines) and quality matters,
+  because the common cases (triangles and quads, which are most of the polygons of a mesh) never reach an iterative
+  algorithm;
+* do not use it for a point cloud that is not an ordered boundary (the vertices are always read as a polygon), nor for
+  truly 3D surfaces (xref:triangulation-convex-hull.adoc[], xref:triangulation-alpha-shapes.adoc[],
+  xref:triangulation-cocone.adoc[]);
+* it never validates that the polygon is simple. A self intersecting boundary is passed to the fallbacks and the
+  result is then not a meaningful tiling (see <<automatic-degenerate>>).
+
+[#automatic-rules]
+== The rules as implemented
+
+`AutomaticTriangulator2D.triangulate(vertices, indices)` and its 3D counterpart evaluate the rules in this order. The
+polygon and `Polygon3D` overloads only extract the vertex list and call it, so all overloads behave the same.
+
+[mermaid]
+....
+flowchart TD
+    A["ordered vertices, n = vertices.size()"] --> B{"fewer than 3 vertices?"}
+    B -->|yes| X["TriangulatorException"]
+    B -->|no| C{"n = 3?"}
+    C -->|yes| D{"area finite and not zero?"}
+    D -->|no| X2["TriangulatorException: degenerate triangle"]
+    D -->|yes| T["the triangle, indices 0 1 2"]
+    C -->|no| E{"n = 4?"}
+    E -->|yes| F["selectQuadSplit: valid diagonals, largest smallest angle"]
+    F --> G{"a valid diagonal exists?"}
+    G -->|yes| Q["two triangles along that diagonal"]
+    G -->|no| H
+    E -->|no| H{"Polygon.isConvex, tolerance 1e-12?"}
+    H -->|yes| I["DelaunayTriangulator2D (3D: on the planar projection)"]
+    H -->|no| J["ConstrainedDelaunayTriangulator2D/3D"]
+    I -->|TriangulatorException| K
+    J -->|TriangulatorException| K["VanGoghTriangulator2D/3D, ear clipping"]
+    K -->|TriangulatorException| X3["TriangulatorException"]
+....
+
+Details that the table above does not show:
+
+* *Triangle.* The area is the signed area of `Triangle2D`, or the area of `Triangle3D`. A zero, `NaN` or infinite
+  value raises `TriangulatorException("degenerate triangle")`. A clockwise triangle is not reordered: the indices are
+  always `{0, 1, 2}`.
+* *Quad.* `selectQuadSplit` (package private, shared by both classes) is explained in <<automatic-quad>>. If it finds
+  no valid diagonal the polygon continues with the general rules below, as if it had more than 4 vertices.
+* *Five or more vertices.* The polygon is first tested with the strict convexity test with tolerance `1e-12`
+  (`Polygon2D.isConvex`; `Polygon3D.isConvex` in 3D, which projects the vertices onto the plane orthogonal to the
+  Newell normal). A convex polygon is triangulated with `DelaunayTriangulator2D` (in 3D, the same 2D class applied to
+  the planar projection and mapped back to the 3D vertices). Any other polygon, including one with colinear
+  consecutive vertices, goes to `ConstrainedDelaunayTriangulator2D`/`3D`, which clips ears and then flips diagonals
+  towards the Delaunay property without ever removing a boundary edge.
+* *Fallback.* A `TriangulatorException` thrown by the Delaunay or constrained step is caught and the polygon is ear
+  clipped by `VanGoghTriangulator2D`/`3D`. Ear clipping needs a counterclockwise polygon: the 2D class, when ear
+  clipping fails on a polygon whose shoelace area is negative, triangulates the reversed polygon and maps the indices
+  back (`n - 1 - i`); the 3D class calls `VanGoghTriangulator3D` directly. If the fallback fails too, its exception is
+  what the caller receives.
+* *Indices.* When `indices` is not `null` it is cleared first and filled with one `int[3]` per returned triangle, in
+  the same order. The `int[3]` are clones, so the caller can modify them.
+
+[#automatic-quad]
+== Choosing the diagonal of a quad
+
+A quad stem:[v_0v_1v_2v_3] has two possible diagonals, so two possible splits:
+
+[stem]
+++++
+S_{02}=\{(v_0,v_1,v_2),\,(v_0,v_2,v_3)\},\qquad S_{13}=\{(v_0,v_1,v_3),\,(v_1,v_2,v_3)\}
+++++
+
+*Validity.* With stem:[A(a,b,c)] the signed area of a triangle (positive when counterclockwise, `Triangle2D.signedArea`)
+the orientation of the quad is stem:[s=\operatorname{sgn}\bigl(A(v_0,v_1,v_2)+A(v_0,v_2,v_3)\bigr)], the sign of its
+shoelace area. A split is *valid* when both of its triangles have the orientation of the quad, that is
+
+[stem]
+++++
+s\,A(t)>0\quad\text{for both triangles }t\text{ of the split.}
+++++
+
+For a convex quad both splits are valid. For a concave quad with reflex vertex stem:[v_r] the diagonal that does not
+contain stem:[v_r] lies outside the polygon: one of its two triangles is traversed in the opposite sense (negative
+stem:[sA], the red triangle of the third panel of the figure below), so only the diagonal through stem:[v_r] is valid.
+If
+the quad is a bow tie (two edges cross) or its area is zero, then stem:[s=0] or the two triangles of every split have
+opposite orientation, no split is valid and `selectQuadSplit` returns an empty array.
+
+*Quality.* Among the valid splits the code keeps the one with the largest *minimum* of the smallest interior angles
+(`Triangle2D.smallestAngle` for 2D; `Triangle3D.smallestAngle` for 3D, measured on the real 3D triangle):
+
+[stem]
+++++
+S^\ast=\arg\max_{S\text{ valid}}\ \min_{t\in S}\ \theta_{\min}(t)
+++++
+
+where, at each corner of the triangle, stem:[\mathbf{a}] and stem:[\mathbf{b}] are the vectors to the other two vertices
+and the smallest angle is
+
+[stem]
+++++
+\theta_{\min}(t)=\min_{\text{corners}}\operatorname{atan2}\bigl(\lVert\mathbf{a}\times\mathbf{b}\rVert,\
+\mathbf{a}\cdot\mathbf{b}\bigr)
+++++
+
+The candidates are evaluated in the order stem:[S_{02}], stem:[S_{13}] and a candidate replaces the best one only if
+it is *strictly* better, so on a tie the diagonal from stem:[v_0] to stem:[v_2] is kept (a square and a rectangle are
+split along stem:[v_0v_2]). For a convex quad this is the Delaunay choice: the triangulation of four points that
+maximises the smallest angle is the Delaunay one (the angle argument of xref:reference.adoc#bib-de-berg[de Berg et
+al.], ch. 9, which is cited here but was not consulted again for this page). The code does not evaluate the in-circle
+determinant (see xref:triangulation-delaunay.adoc#incircle[the in-circle page]). As a check, in an experiment with
+1691 random convex quads the split of `AutomaticTriangulator2D` was identical to the one of `DelaunayTriangulator2D`
+in all of them (this experiment is not a unit test of the library).
+
+[#automatic-figure]
+=== The diagonals of a convex and a concave quad
+
+image::automatic-quad-diagonals.svg[Both diagonals of a convex quad and the valid diagonal of a concave quad]
+
+The angles of the figure were computed with `Triangle2D.smallestAngle`, and the split chosen in each case was read
+from the output of `AutomaticTriangulator2D`. The convex quad is stem:[(0,0),(5,-1),(10,0),(5,6)]: the diagonal
+stem:[v_0v_2] cuts it into a thin sliver (smallest angle 11.3 degrees) and a good triangle (50.2 degrees), so its
+minimum is 11.3 degrees; the diagonal stem:[v_1v_3] gives two congruent triangles whose smallest angle is 39.8
+degrees, and wins. The concave quad stem:[(0,0),(4,0),(1,1),(0,4)] has its reflex vertex at stem:[v_2], so only
+stem:[v_0v_2] is valid, and the result of the library is the pair of triangles stem:[(v_0,v_1,v_2)] and
+stem:[(v_0,v_2,v_3)] (both with a smallest angle of 18.4 degrees). In the figure, the red triangle of the third panel
+is the reversed triangle of the invalid diagonal stem:[v_1v_3].
+
+In 3D the validity test is done on the `PlanarProjection` of the quad (a quad that is not exactly planar is judged on
+its
+projection), while the angles that rank the valid diagonals are those of the 3D triangles.
+
+[#automatic-degenerate]
+== Degenerate inputs and validity range
+
+[cols="3,4",options="header"]
+|===
+|Input |Behaviour
+
+|Fewer than 3 vertices
+|`TriangulatorException`.
+
+|Triangle with zero area, repeated or colinear vertices, or `NaN`/infinite coordinates
+|`TriangulatorException("degenerate triangle")`.
+
+|Quad with all vertices colinear
+|No valid diagonal; the general rules run and fail (2D: `isConvex` is `false`, the constrained and ear clipping steps
+ throw, so the caller receives `TriangulatorException`). In 3D the planar projection of the quad fails and ear
+ clipping throws too.
+
+|Quad with a colinear vertex but a non-zero area
+|Still a valid quad: the diagonal that does not create a zero area triangle is chosen. For
+ stem:[(0,0),(2,0),(4,0),(2,3)] the result is stem:[(v_0,v_1,v_3)] and stem:[(v_1,v_2,v_3)].
+
+|Bow tie quad (self intersecting)
+|No valid diagonal, the general rules run. The polygon is not simple, so the triangles that the fallback returns do
+ not tile it; the method does not detect this.
+
+|Convex polygon with 5 or more vertices that contains colinear consecutive vertices
+|`isConvex` is `false` (the corner has no turn), so it is handled by the constrained method.
+
+|Self intersecting polygon with 5 or more vertices
+|The constrained method may reject it; the ear clipping fallback accepts some of them (covered by a unit test), with
+ no guarantee that the result tiles the polygon.
+
+|Clockwise polygon
+|Accepted by every rule. If ear clipping is reached in 2D, the polygon is reversed for it and the indices are mapped
+ back.
+|===
+
+[#automatic-numerics]
+== Numerical considerations and complexity
+
+* The convexity tolerance `1e-12` is relative (the sine of the turning angle, scale invariant), the same one that
+  `DelaunayTriangulator2D` uses to choose between pure and constrained Delaunay.
+* The quad test compares exact signed areas with zero (no tolerance): a quad whose triangle has a tiny area of the
+  right sign is still valid, and the angle ranking then avoids it because its smallest angle is near zero.
+* `smallestAngle` is computed with `atan2` of the cross and dot products, so thin triangles do not lose precision as
+  an `acos` of a dot product would.
+* Cost: a triangle or a quad takes constant time. A polygon with stem:[n>4] vertices costs the convexity test,
+  stem:[O(n)], plus the triangulator that it selects: stem:[O(n\log n)] expected for the Delaunay insertion, and the
+  cost of ear clipping and of the flips of the constrained method (see their pages) for concave polygons. The fallback
+  adds the cost of ear clipping once.
+
+[#automatic-example]
+== Example
+
+The code below triangulates a convex and a concave quad with the indices of each triangle. It compiles against the
+public API and prints the lines shown after it.
+
+[source,java]
+----
+import com.irurueta.geometry.AutomaticTriangulator2D;
+import com.irurueta.geometry.InhomogeneousPoint2D;
+import com.irurueta.geometry.Point2D;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+final var triangulator = new AutomaticTriangulator2D();
+
+// convex quad: both diagonals are valid, v1-v3 has the larger smallest angle
+final List<Point2D> convex = List.of(new InhomogeneousPoint2D(0.0, 0.0),
+        new InhomogeneousPoint2D(5.0, -1.0), new InhomogeneousPoint2D(10.0, 0.0),
+        new InhomogeneousPoint2D(5.0, 6.0));
+// concave quad: v2 is the reflex vertex, the only valid diagonal is v0-v2
+final List<Point2D> concave = List.of(new InhomogeneousPoint2D(0.0, 0.0),
+        new InhomogeneousPoint2D(4.0, 0.0), new InhomogeneousPoint2D(1.0, 1.0),
+        new InhomogeneousPoint2D(0.0, 4.0));
+
+for (final var quad : List.of(convex, concave)) {
+    final var indices = new ArrayList<int[]>();
+    final var triangles = triangulator.triangulate(quad, indices);   // throws TriangulatorException
+    for (var i = 0; i < triangles.size(); i++) {
+        System.out.printf("triangle %s, smallest angle %.1f degrees%n", Arrays.toString(indices.get(i)),
+                Math.toDegrees(triangles.get(i).getSmallestAngle()));
+    }
+}
+----
+
+Output, compiled and run against the library (the first two lines are the convex quad, the last two the concave one):
+
+----
+triangle [0, 1, 3], smallest angle 39.8 degrees
+triangle [1, 2, 3], smallest angle 39.8 degrees
+triangle [0, 1, 2], smallest angle 18.4 degrees
+triangle [0, 2, 3], smallest angle 18.4 degrees
+----
+
+The 3D class is used in the same way with `Point3D` vertices and `Triangle3D` results, or through
+`Polygon3D.setTriangulatorMethod(TriangulatorMethod.AUTOMATIC_TRIANGULATOR)`.
+
+== References
+
+* xref:reference.adoc#bib-de-berg[de Berg et al., _Computational Geometry_, 3rd ed.]: polygon triangulation (ch. 3)
+  and the angle optimality of Delaunay triangulations (ch. 9). Only cited here; the pages of ear clipping and Delaunay
+  record what was read.
+* xref:reference.adoc#bib-lawson[Lawson, "Software for C1 surface interpolation"]: edge flips towards the Delaunay
+  triangulation, used by the constrained step. Only cited.
+* xref:reference.adoc#bib-meisters[Meisters, "Polygons have ears"]: the ear clipping fallback. Only cited.
+
+The selection rules themselves are an engineering choice of the library and have no counterpart in the literature; they
+are described from `AutomaticTriangulator2D`, `AutomaticTriangulator3D` and their unit tests.
+
+== Key classes
+
+* `AutomaticTriangulator2D`, `AutomaticTriangulator3D`, `TriangulatorMethod#AUTOMATIC_TRIANGULATOR`
+* `DelaunayTriangulator2D`, `ConstrainedDelaunayTriangulator2D`, `ConstrainedDelaunayTriangulator3D`
+* `VanGoghTriangulator2D`, `VanGoghTriangulator3D`
+* `Triangle2D#smallestAngle`, `Triangle3D#smallestAngle`, `Polygon2D#isConvex`, `Polygon3D#isConvex`
+* `PlanarProjection`, `ProjectedTriangulation` (package-private helpers)
+
+== Related pages
+
+* xref:triangulation.adoc[] -- how to choose a method and the polygon indices contract.
+* xref:triangulation-ear-clipping.adoc[] -- the fallback.
+* xref:triangulation-delaunay.adoc[] and xref:triangulation-constrained-delaunay.adoc[] -- the rules for larger
+  polygons.
+* xref:triangles-polygons.adoc[] -- triangles, polygons and the original description of this method.

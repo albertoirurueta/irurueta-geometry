@@ -1,0 +1,151 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 722" font-family="'Segoe UI', Helvetica, Arial, sans-serif">
+  <rect x="0" y="0" width="900" height="722" fill="#ffffff"/>
+  <text x="450" y="26" text-anchor="middle" font-size="17" fill="#111827" font-weight="600">Ear clipping of a concave octagon: one cut per step until n - 2 = 6 triangles remain</text>
+  <rect x="20" y="46" width="280" height="318" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="32" y="70" font-size="13.5" fill="#111827" font-weight="600">step 1: clip v0, 8 vertices left</text>
+  <polygon points="55,273 265,273 265,123 205,213 175,93 115,183 85,93 55,153" fill="none" stroke="#2563eb" stroke-width="2.5" stroke-linejoin="round"/>
+  <polygon points="55,153 55,273 265,273" fill="#fecaca" fill-opacity="0.8" stroke="#dc2626" stroke-width="2" stroke-linejoin="round"/>
+  <circle cx="55" cy="273" r="4" fill="#111827"/>
+  <text x="38.4" y="287.1" font-size="12.5" fill="#111827" font-weight="600">v0</text>
+  <circle cx="265" cy="273" r="4" fill="#111827"/>
+  <text x="269.6" y="287.1" font-size="12.5" fill="#111827">v1</text>
+  <circle cx="265" cy="123" r="4" fill="#111827"/>
+  <text x="271.2" y="121.1" font-size="12.5" fill="#111827">v2</text>
+  <circle cx="205" cy="213" r="4" fill="#111827"/>
+  <text x="210.6" y="225.8" font-size="12.5" fill="#111827">v3</text>
+  <circle cx="175" cy="93" r="4" fill="#111827"/>
+  <text x="171.3" y="84.2" font-size="12.5" fill="#111827">v4</text>
+  <circle cx="115" cy="183" r="4" fill="#111827"/>
+  <text x="95" y="188" font-size="12.5" fill="#111827">v5</text>
+  <circle cx="85" cy="93" r="4" fill="#111827"/>
+  <text x="70" y="87.2" font-size="12.5" fill="#111827">v6</text>
+  <circle cx="55" cy="153" r="4" fill="#111827"/>
+  <text x="35.5" y="154.2" font-size="12.5" fill="#111827">v7</text>
+  <text x="32" y="324" font-size="12.5" fill="#334155">scan from index 0: first candidate v0 is an ear</text>
+  <rect x="310" y="46" width="280" height="318" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="322" y="70" font-size="13.5" fill="#111827" font-weight="600">step 2: clip v2, 7 vertices left</text>
+  <polygon points="345,153 345,273 555,273" fill="#94a3b8" fill-opacity="0.4" stroke="#94a3b8" stroke-width="1" stroke-linejoin="round"/>
+  <polygon points="555,273 555,123 495,213 465,93 405,183 375,93 345,153" fill="none" stroke="#2563eb" stroke-width="2.5" stroke-linejoin="round"/>
+  <polygon points="555,273 555,123 495,213" fill="#fecaca" fill-opacity="0.8" stroke="#dc2626" stroke-width="2" stroke-linejoin="round"/>
+  <circle cx="345" cy="273" r="4" fill="#94a3b8"/>
+  <text x="328.4" y="287.1" font-size="12.5" fill="#64748b">v0</text>
+  <circle cx="555" cy="273" r="4" fill="#111827"/>
+  <text x="559.6" y="287.1" font-size="12.5" fill="#111827">v1</text>
+  <circle cx="555" cy="123" r="4" fill="#111827"/>
+  <text x="561.2" y="121.1" font-size="12.5" fill="#111827" font-weight="600">v2</text>
+  <circle cx="495" cy="213" r="4" fill="#111827"/>
+  <text x="500.6" y="225.8" font-size="12.5" fill="#111827">v3</text>
+  <circle cx="465" cy="93" r="4" fill="#111827"/>
+  <text x="461.3" y="84.2" font-size="12.5" fill="#111827">v4</text>
+  <circle cx="405" cy="183" r="4" fill="#111827"/>
+  <text x="385" y="188" font-size="12.5" fill="#111827">v5</text>
+  <circle cx="375" cy="93" r="4" fill="#111827"/>
+  <text x="360" y="87.2" font-size="12.5" fill="#111827">v6</text>
+  <circle cx="345" cy="153" r="4" fill="#111827"/>
+  <text x="325.5" y="154.2" font-size="12.5" fill="#111827">v7</text>
+  <text x="322" y="306" font-size="12.5" fill="#334155">scan from index 0, rejected:</text>
+  <text x="322" y="322" font-size="12.5" fill="#dc2626">v1 (v3 inside)</text>
+  <text x="322" y="337" font-size="12.5" fill="#334155">then v2 is an ear</text>
+  <rect x="600" y="46" width="280" height="318" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="612" y="70" font-size="13.5" fill="#111827" font-weight="600">step 3: clip v4, 6 vertices left</text>
+  <polygon points="635,153 635,273 845,273" fill="#94a3b8" fill-opacity="0.4" stroke="#94a3b8" stroke-width="1" stroke-linejoin="round"/>
+  <polygon points="845,273 845,123 785,213" fill="#94a3b8" fill-opacity="0.4" stroke="#94a3b8" stroke-width="1" stroke-linejoin="round"/>
+  <polygon points="845,273 785,213 755,93 695,183 665,93 635,153" fill="none" stroke="#2563eb" stroke-width="2.5" stroke-linejoin="round"/>
+  <polygon points="785,213 755,93 695,183" fill="#fecaca" fill-opacity="0.8" stroke="#dc2626" stroke-width="2" stroke-linejoin="round"/>
+  <circle cx="635" cy="273" r="4" fill="#94a3b8"/>
+  <text x="618.4" y="287.1" font-size="12.5" fill="#64748b">v0</text>
+  <circle cx="845" cy="273" r="4" fill="#111827"/>
+  <text x="849.6" y="287.1" font-size="12.5" fill="#111827">v1</text>
+  <circle cx="845" cy="123" r="4" fill="#94a3b8"/>
+  <text x="851.2" y="121.1" font-size="12.5" fill="#64748b">v2</text>
+  <circle cx="785" cy="213" r="4" fill="#111827"/>
+  <text x="790.6" y="225.8" font-size="12.5" fill="#111827">v3</text>
+  <circle cx="755" cy="93" r="4" fill="#111827"/>
+  <text x="751.3" y="84.2" font-size="12.5" fill="#111827" font-weight="600">v4</text>
+  <circle cx="695" cy="183" r="4" fill="#111827"/>
+  <text x="675" y="188" font-size="12.5" fill="#111827">v5</text>
+  <circle cx="665" cy="93" r="4" fill="#111827"/>
+  <text x="650" y="87.2" font-size="12.5" fill="#111827">v6</text>
+  <circle cx="635" cy="153" r="4" fill="#111827"/>
+  <text x="615.5" y="154.2" font-size="12.5" fill="#111827">v7</text>
+  <text x="612" y="306" font-size="12.5" fill="#334155">scan from index 0, rejected:</text>
+  <text x="612" y="322" font-size="12.5" fill="#dc2626">v1 (v5 inside), v3 (reflex)</text>
+  <text x="612" y="337" font-size="12.5" fill="#334155">then v4 is an ear</text>
+  <rect x="20" y="374" width="280" height="318" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="32" y="398" font-size="13.5" fill="#111827" font-weight="600">step 4: clip v3, 5 vertices left</text>
+  <polygon points="55,481 55,601 265,601" fill="#94a3b8" fill-opacity="0.4" stroke="#94a3b8" stroke-width="1" stroke-linejoin="round"/>
+  <polygon points="265,601 265,451 205,541" fill="#94a3b8" fill-opacity="0.4" stroke="#94a3b8" stroke-width="1" stroke-linejoin="round"/>
+  <polygon points="205,541 175,421 115,511" fill="#94a3b8" fill-opacity="0.4" stroke="#94a3b8" stroke-width="1" stroke-linejoin="round"/>
+  <polygon points="265,601 205,541 115,511 85,421 55,481" fill="none" stroke="#2563eb" stroke-width="2.5" stroke-linejoin="round"/>
+  <polygon points="265,601 205,541 115,511" fill="#fecaca" fill-opacity="0.8" stroke="#dc2626" stroke-width="2" stroke-linejoin="round"/>
+  <circle cx="55" cy="601" r="4" fill="#94a3b8"/>
+  <text x="38.4" y="615.1" font-size="12.5" fill="#64748b">v0</text>
+  <circle cx="265" cy="601" r="4" fill="#111827"/>
+  <text x="269.6" y="615.1" font-size="12.5" fill="#111827">v1</text>
+  <circle cx="265" cy="451" r="4" fill="#94a3b8"/>
+  <text x="271.2" y="449.1" font-size="12.5" fill="#64748b">v2</text>
+  <circle cx="205" cy="541" r="4" fill="#111827"/>
+  <text x="210.6" y="553.8" font-size="12.5" fill="#111827" font-weight="600">v3</text>
+  <circle cx="175" cy="421" r="4" fill="#94a3b8"/>
+  <text x="171.3" y="412.2" font-size="12.5" fill="#64748b">v4</text>
+  <circle cx="115" cy="511" r="4" fill="#111827"/>
+  <text x="95" y="516" font-size="12.5" fill="#111827">v5</text>
+  <circle cx="85" cy="421" r="4" fill="#111827"/>
+  <text x="70" y="415.2" font-size="12.5" fill="#111827">v6</text>
+  <circle cx="55" cy="481" r="4" fill="#111827"/>
+  <text x="35.5" y="482.2" font-size="12.5" fill="#111827">v7</text>
+  <text x="32" y="634" font-size="12.5" fill="#334155">scan from index 0, rejected:</text>
+  <text x="32" y="650" font-size="12.5" fill="#dc2626">v1 (v5 inside)</text>
+  <text x="32" y="665" font-size="12.5" fill="#334155">then v3 is an ear</text>
+  <rect x="310" y="374" width="280" height="318" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="322" y="398" font-size="13.5" fill="#111827" font-weight="600">step 5: clip v1, 4 vertices left</text>
+  <polygon points="345,481 345,601 555,601" fill="#94a3b8" fill-opacity="0.4" stroke="#94a3b8" stroke-width="1" stroke-linejoin="round"/>
+  <polygon points="555,601 555,451 495,541" fill="#94a3b8" fill-opacity="0.4" stroke="#94a3b8" stroke-width="1" stroke-linejoin="round"/>
+  <polygon points="495,541 465,421 405,511" fill="#94a3b8" fill-opacity="0.4" stroke="#94a3b8" stroke-width="1" stroke-linejoin="round"/>
+  <polygon points="555,601 495,541 405,511" fill="#94a3b8" fill-opacity="0.4" stroke="#94a3b8" stroke-width="1" stroke-linejoin="round"/>
+  <polygon points="555,601 405,511 375,421 345,481" fill="none" stroke="#2563eb" stroke-width="2.5" stroke-linejoin="round"/>
+  <polygon points="345,481 555,601 405,511" fill="#fecaca" fill-opacity="0.8" stroke="#dc2626" stroke-width="2" stroke-linejoin="round"/>
+  <circle cx="345" cy="601" r="4" fill="#94a3b8"/>
+  <text x="328.4" y="615.1" font-size="12.5" fill="#64748b">v0</text>
+  <circle cx="555" cy="601" r="4" fill="#111827"/>
+  <text x="559.6" y="615.1" font-size="12.5" fill="#111827" font-weight="600">v1</text>
+  <circle cx="555" cy="451" r="4" fill="#94a3b8"/>
+  <text x="561.2" y="449.1" font-size="12.5" fill="#64748b">v2</text>
+  <circle cx="495" cy="541" r="4" fill="#94a3b8"/>
+  <text x="500.6" y="553.8" font-size="12.5" fill="#64748b">v3</text>
+  <circle cx="465" cy="421" r="4" fill="#94a3b8"/>
+  <text x="461.3" y="412.2" font-size="12.5" fill="#64748b">v4</text>
+  <circle cx="405" cy="511" r="4" fill="#111827"/>
+  <text x="385" y="516" font-size="12.5" fill="#111827">v5</text>
+  <circle cx="375" cy="421" r="4" fill="#111827"/>
+  <text x="360" y="415.2" font-size="12.5" fill="#111827">v6</text>
+  <circle cx="345" cy="481" r="4" fill="#111827"/>
+  <text x="325.5" y="482.2" font-size="12.5" fill="#111827">v7</text>
+  <text x="322" y="652" font-size="12.5" fill="#334155">scan from index 0: first candidate v1 is an ear</text>
+  <rect x="600" y="374" width="280" height="318" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="612" y="398" font-size="13.5" fill="#111827" font-weight="600">step 6: last triangle, 3 vertices left</text>
+  <polygon points="635,481 635,601 845,601" fill="#94a3b8" fill-opacity="0.4" stroke="#94a3b8" stroke-width="1" stroke-linejoin="round"/>
+  <polygon points="845,601 845,451 785,541" fill="#94a3b8" fill-opacity="0.4" stroke="#94a3b8" stroke-width="1" stroke-linejoin="round"/>
+  <polygon points="785,541 755,421 695,511" fill="#94a3b8" fill-opacity="0.4" stroke="#94a3b8" stroke-width="1" stroke-linejoin="round"/>
+  <polygon points="845,601 785,541 695,511" fill="#94a3b8" fill-opacity="0.4" stroke="#94a3b8" stroke-width="1" stroke-linejoin="round"/>
+  <polygon points="635,481 845,601 695,511" fill="#94a3b8" fill-opacity="0.4" stroke="#94a3b8" stroke-width="1" stroke-linejoin="round"/>
+  <polygon points="695,511 665,421 635,481" fill="none" stroke="#2563eb" stroke-width="2.5" stroke-linejoin="round"/>
+  <polygon points="695,511 665,421 635,481" fill="#fecaca" fill-opacity="0.8" stroke="#dc2626" stroke-width="2" stroke-linejoin="round"/>
+  <circle cx="635" cy="601" r="4" fill="#94a3b8"/>
+  <text x="618.4" y="615.1" font-size="12.5" fill="#64748b">v0</text>
+  <circle cx="845" cy="601" r="4" fill="#94a3b8"/>
+  <text x="849.6" y="615.1" font-size="12.5" fill="#64748b">v1</text>
+  <circle cx="845" cy="451" r="4" fill="#94a3b8"/>
+  <text x="851.2" y="449.1" font-size="12.5" fill="#64748b">v2</text>
+  <circle cx="785" cy="541" r="4" fill="#94a3b8"/>
+  <text x="790.6" y="553.8" font-size="12.5" fill="#64748b">v3</text>
+  <circle cx="755" cy="421" r="4" fill="#94a3b8"/>
+  <text x="751.3" y="412.2" font-size="12.5" fill="#64748b">v4</text>
+  <circle cx="695" cy="511" r="4" fill="#111827"/>
+  <text x="675" y="516" font-size="12.5" fill="#111827">v5</text>
+  <circle cx="665" cy="421" r="4" fill="#111827"/>
+  <text x="650" y="415.2" font-size="12.5" fill="#111827">v6</text>
+  <circle cx="635" cy="481" r="4" fill="#111827"/>
+  <text x="615.5" y="482.2" font-size="12.5" fill="#111827">v7</text>
+  <text x="612" y="652" font-size="12.5" fill="#334155">the 3 remaining vertices form the final triangle</text>
+</svg>

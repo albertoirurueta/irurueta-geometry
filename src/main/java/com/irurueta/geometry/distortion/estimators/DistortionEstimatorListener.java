@@ -17,6 +17,9 @@ package com.irurueta.geometry.distortion.estimators;
 
 /**
  * Listener to be notified when the estimation of a lens distortion starts or finishes.
+ * <p>
+ * See the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/distortion-estimators.html">Distortion estimators: overview</a>.
  */
 public interface DistortionEstimatorListener {
 

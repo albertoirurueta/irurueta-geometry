@@ -1,0 +1,387 @@
+= Lens distortion: thin prism fisheye model
+:description: Thin prism fisheye lens distortion (ThinPrismFisheyeDistortion): fisheye plane, tangential and thin prism terms and Newton un-distortion in that plane.
+:keywords: ThinPrismFisheyeDistortion, thin prism, fisheye, COLMAP, tangential, Newton, Kannala-Brandt
+:stem: latexmath
+
+NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
+
+`ThinPrismFisheyeDistortion` extends the Kannala-Brandt model with tangential and thin prism terms. It is the
+`THIN_PRISM_FISHEYE` camera of COLMAP, it has eight parameters, `distort` is a closed form and `undistort` is
+iterative. It works in normalised image coordinates (see xref:lens-distortion.adoc#conventions[Conventions]).
+Instances are not thread-safe: configure and use each one from a single thread.
+
+In this page stem:[(x, y)] is an undistorted point, stem:[r = \sqrt{x^2 + y^2}] its radius,
+stem:[\theta = \operatorname{atan}(r)]
+the angle between its viewing ray and the optical axis, stem:[(u, v)] the point of the fisheye plane and
+stem:[(x_d, y_d)] the distorted point. Symbols follow xref:notation.adoc[].
+
+[#intuition]
+== Problem statement and intuition
+
+A wide angle lens is better described by the angle of the ray than by the radius of its pinhole image (see
+xref:distortion-kannala-brandt.adoc[]), but real lenses also have errors that are not radially symmetric: the optical
+center of the lens is not exactly on the axis of the sensor (decentering, modelled by tangential terms) and elements
+or the sensor are slightly tilted (modelled as a thin prism). This class applies a
+xref:distortion-brown-conrady.adoc[Brown-Conrady] style correction, with four radial coefficients, two tangential and
+two thin prism ones, to the point of the fisheye plane instead of to the point of the image plane.
+
+Use it when a fisheye lens is calibrated with COLMAP's `THIN_PRISM_FISHEYE` model, or when the radial
+Kannala-Brandt model leaves a systematic, non radial residual. With few points or a good lens the extra parameters are
+poorly determined: prefer xref:distortion-kannala-brandt.adoc[Kannala-Brandt] then.
+
+[#fisheye-plane]
+== The fisheye plane
+
+A point stem:[(x, y)] with stem:[r > 0] is first mapped to the fisheye plane:
+
+[stem]
+++++
+(u, v) = \frac{\theta}{r}\,(x, y), \qquad \theta = \operatorname{atan}(r)
+++++
+
+The origin maps to the origin. The map keeps the direction of the point and changes its radius from
+stem:[r = \tan\theta] to stem:[t = \sqrt{u^2 + v^2} = \theta]: the radius of the fisheye plane is the angle of the
+ray in radians, which is the equidistant projection. Every point of the plane has stem:[\theta < \pi/2], so the whole
+image plane fits in the disc stem:[t < \pi/2]. The inverse is stem:[(x, y) = \tan(t)\,(u, v)/t].
+
+The library exposes this map: a `ThinPrismFisheyeDistortion` with all its parameters equal to zero does not leave the
+points unchanged but maps them to the fisheye plane (for instance stem:[(1, 1) \mapsto (0.6755, 0.6755)], that is
+stem:[\operatorname{atan}(\sqrt2)/\sqrt2\,(1, 1)]), as `KannalaBrandtDistortion` does with zero coefficients.
+
+[#formula]
+== Formula
+
+With stem:[t^2 = u^2 + v^2] and
+
+[stem]
+++++
+f = 1 + k_1 t^2 + k_2 t^4 + k_3 t^6 + k_4 t^8,
+++++
+
+the distorted point is
+
+[stem]
+++++
+\begin{aligned}
+x_d &= u f + 2 p_1 u v + p_2 (t^2 + 2 u^2) + s_{x1} t^2 \\
+y_d &= v f + p_1 (t^2 + 2 v^2) + 2 p_2 u v + s_{y1} t^2
+\end{aligned}
+++++
+
+The same equations in vector form are
+
+[stem]
+++++
+\begin{pmatrix} x_d \\ y_d \end{pmatrix} =
+\underbrace{f\begin{pmatrix} u \\ v \end{pmatrix}}_{\text{radial}} +
+\underbrace{\begin{pmatrix} 2 p_1 u v + p_2 (t^2 + 2 u^2) \\
+  p_1 (t^2 + 2 v^2) + 2 p_2 u v \end{pmatrix}}_{\text{tangential}} +
+\underbrace{t^2\begin{pmatrix} s_{x1} \\ s_{y1} \end{pmatrix}}_{\text{thin prism}}
+++++
+
+The radial and tangential terms have the same form as those of Brown-Conrady, with stem:[(u, v)] and stem:[t] in the
+place of stem:[(x, y)] and stem:[r] and with the polynomial of degree eight of Kannala-Brandt; the thin prism terms are
+the third ingredient. Thin prism distortion is described together with the radial and decentering terms by Weng, Cohen
+and
+Herniou (xref:reference.adoc#bib-weng-1992[Weng et al., 1992], cited and not consulted), and the radial and
+tangential forms go back to xref:reference.adoc#bib-brown-1971[Brown (1971)] (also only cited). The formulas of this
+page were taken from the Javadoc and the source of the class and verified against its tests.
+
+[#parameters]
+== Parameters
+
+The array stores `k1, k2, p1, p2, k3, k4, sx1, sy1`, the order of COLMAP. *It is not the order of
+`KannalaBrandtDistortion`*, which is `k1, k2, k3, k4`: convert with `{k1, k2, 0, 0, k3, k4, 0, 0}`. All values must be
+finite (`IllegalArgumentException` otherwise), and the array has exactly eight elements. There is a constructor with
+the eight values, one with the array (copied) and a no-argument constructor that sets all of them to zero (not the
+identity, see above); each parameter has a getter and a setter.
+
+[cols="1,3",options="header"]
+|===
+|Parameters
+|Effect
+
+|`k1`, `k2`, `k3`, `k4`
+|Radial: the radius of the fisheye plane is multiplied by stem:[f(t^2)], so without the other terms the distorted
+radius is stem:[t\,(1 + k_1 t^2 + \dots)]. Exactly the Kannala-Brandt polynomial in the angle stem:[\theta = t].
+
+|`p1`, `p2`
+|Tangential (decentering): displacements that depend on the position, stem:[(2 p_1 u v,\ p_1 (t^2 + 2 v^2))] for
+stem:[p_1] and stem:[(p_2 (t^2 + 2 u^2),\ 2 p_2 u v)] for stem:[p_2]. They vanish at the center and grow with the
+square of the angle.
+
+|`sx1`, `sy1`
+|Thin prism: a displacement stem:[t^2 (s_{x1}, s_{y1})] in a *fixed direction* for the whole image, with a
+magnitude that grows with stem:[t^2], so it is zero at the center and largest at the border.
+|===
+
+[#terms]
+=== Effect of `sx1` and `sy1`
+
+The thin prism terms add the vector stem:[t^2 (s_{x1}, s_{y1})] to the point of the fisheye plane. For instance with
+only stem:[s_{x1} = 0.05] and stem:[s_{y1} = -0.03] the point stem:[(1, 0)], which has stem:[\theta = \pi/4] and
+stem:[t^2 = 0.6169], is mapped to stem:[(\pi/4 + 0.05\cdot 0.6169,\ -0.03 \cdot 0.6169) = (0.8162, -0.0185)]
+(the library gives stem:[(0.81624068, -0.01850551)]). The figure shows the displacement of the fisheye plane for
+three choices:
+
+.Thin prism terms: fisheye plane in grey, displaced grid in blue, displacement in red (four times larger).
+image::distortion-thin-prism-terms.svg["Fisheye plane grid and its shifted image for sx1 and sy1, with red arrows"]
+
+The panels were computed with `ThinPrismFisheyeDistortion` with all the other parameters equal to zero, so the grey
+grid is the fisheye plane (the output of the library for the zero parameters). The shift is zero at the center, the same
+direction everywhere and larger near the border. It does not alter the center of the image, unlike a change of the
+principal point, which would shift every point by the same amount.
+
+[#jacobian]
+== Jacobian
+
+Un-distortion needs the Jacobian of the map from the fisheye plane to the distorted point. With
+stem:[f' = \mathrm{d}f/\mathrm{d}(t^2) = k_1 + 2k_2 t^2 + 3 k_3 t^4 + 4 k_4 t^6]:
+
+[stem]
+++++
+\mathbf{J} = \begin{pmatrix}
+f + 2 u^2 f' + 2 p_1 v + 6 p_2 u + 2 s_{x1} u & 2 u v f' + 2 p_1 u + 2 p_2 v + 2 s_{x1} v \\
+2 u v f' + 2 p_1 u + 2 p_2 v + 2 s_{y1} u & f + 2 v^2 f' + 6 p_1 v + 2 p_2 u + 2 s_{y1} v
+\end{pmatrix}
+++++
+
+These are the expressions of the private method that evaluates the map and its Jacobian, and they follow from
+differentiating the two equations above (using stem:[\partial t^2/\partial u = 2u] and
+stem:[\partial t^2/\partial v = 2v]).
+Without tangential and thin prism terms, stem:[\mathbf{J} = f\,\mathbf{I} + 2 f'\,(u, v)^{\mathsf T}(u, v)], whose
+eigenvalues
+are stem:[f] (perpendicular to the ray) and stem:[f + 2 t^2 f'] (along the ray, the derivative
+stem:[\mathrm{d}t_d/\mathrm{d}t]), so
+stem:[\det\mathbf{J} = f\,(f + 2 t^2 f')]. The map is locally invertible while stem:[\det\mathbf{J} > 0]; where the
+determinant reaches zero the map folds and several points share an image. The general case has no such simple
+factorisation.
+
+[#undistortion]
+== Un-distortion: Newton in the fisheye plane
+
+The radial symmetry is broken by the tangential and thin prism terms, so the one dimensional root of Kannala-Brandt
+is not available and the problem is the two dimensional system stem:[F(u, v) = (x_d, y_d)]. It is solved in the fisheye
+plane, where the map is polynomial, rather than in the image plane, and the tangent is applied at the end:
+
+. Start at stem:[(u, v) = (x_d, y_d)], the distorted point itself. The map is close to the identity for the usual
+  coefficients, so the start is close to the solution (with all parameters zero it is the solution).
+. Evaluate the map and its Jacobian, and the residual stem:[\mathbf{r} = F(u, v) - (x_d, y_d)]. Stop when its
+  norm is not above the tolerance.
+. Fail if stem:[\det\mathbf{J}] is not positive and finite: the point is beyond the fold of the model.
+. Solve stem:[\mathbf{J}\,\boldsymbol{\delta} = -\mathbf{r}] by Cramer's rule (a closed form for the stem:[2\times 2]
+  system, instead of a general solver that allocates matrices for each call, which would be too slow to un-distort
+  every pixel of an image).
+. Damping: try stem:[(u, v) + \boldsymbol\delta]; while the residual does not decrease, halve the step, giving up below
+  stem:[10^{-6}] of the full step.
+. After the iterations compute stem:[t = \sqrt{u^2 + v^2}]; if stem:[t \ge \pi/2] fail, otherwise return
+  stem:[(x, y) = \tan(t)\,(u, v)/t] (the point stem:[t = 0] is returned as it is).
+
+[mermaid]
+....
+flowchart TD
+    A[distorted point xd, yd] --> B{finite?}
+    B -- no --> X1[DistortionException]
+    B -- yes --> C[u, v = xd, yd]
+    C --> D[evaluate the map, its Jacobian and the residual]
+    D --> E{residual within tolerance?}
+    E -- yes --> L[t = norm of u, v]
+    E -- no --> F{iterations used up?}
+    F -- yes --> X2[DistortionException]
+    F -- no --> G{determinant of the Jacobian positive?}
+    G -- no --> X3[DistortionException]
+    G -- yes --> H[Newton step by Cramer rule]
+    H --> I[halve the step until the residual decreases]
+    I --> J{step still above 1e-6?}
+    J -- no --> X4[DistortionException]
+    J -- yes --> D
+    L --> M{t below pi over 2?}
+    M -- no --> X5[DistortionException]
+    M -- yes --> N[x, y = tan t over t times u, v]
+....
+
+The class is `DistortionNewtonSolver`, internal to the package and shared by the other iterative models. The default
+number of iterations and tolerance are those of `NormalizedDistortion`: `DEFAULT_MAX_ITERS = 50` and
+`DEFAULT_TOLERANCE = 1e-12` (norm of the residual in normalised coordinates), which can be changed with
+`undistort(distorted, undistorted, maxIters, tolerance)`; both must be positive. The tolerance actually used is raised
+to eight units in the last place of stem:[\max(1, |x_d|, |y_d|)] when it is smaller, since a smaller residual may not
+be representable. Near the solution the convergence is quadratic, as in any Newton method, so a few iterations are
+enough for the usual coefficients, but the library does not count them nor reports how many were used.
+
+[#validity]
+== Validity range and degenerate inputs
+
+[cols="2,3",options="header"]
+|===
+|Situation
+|Behaviour
+
+|`distort` of any finite point
+|Closed form, defined for every finite point: stem:[\theta < \pi/2] always and the polynomial is evaluated at
+stem:[t = \theta].
+The origin maps to the origin.
+
+|`undistort` of a point that is not finite
+|`DistortionException` (message "Non finite input").
+
+|Point beyond the fold (stem:[\det\mathbf{J} \le 0] at an iterate)
+|`DistortionException` ("Point is beyond the fold of the distortion model"). Example: stem:[k_1 = -2] and everything
+else zero, point stem:[(0.9, 0)].
+
+|Newton does not converge, or the damped step stalls
+|`DistortionException` ("Newton iterations did not converge" or "Newton iterations stalled").
+
+|Solution with stem:[t \ge \pi/2]
+|`DistortionException` ("Point is outside of the field of view"): the point would be at 90 degrees or more from the
+axis and has no image on a plane in normalised coordinates. With the default parameters, stem:[(2, 0)] is such a
+point.
+
+|`maxIters` or `tolerance` not positive
+|`IllegalArgumentException`.
+|===
+
+The valid range is then the images of the points with stem:[\theta < \pi/2] in the region where the map is invertible.
+The solver only checks the determinant at the points it visits and returns the solution that the iteration reaches
+from the distorted point, so the uniqueness of the inverse is not verified beyond the exceptions above.
+
+[#kannala-brandt]
+== Relation with Kannala-Brandt
+
+With stem:[p_1 = p_2 = s_{x1} = s_{y1} = 0] the map reduces to
+stem:[(x_d, y_d) = f(t^2)\,(u, v) = (\theta_d/\theta)(u, v)],
+and since stem:[(u, v) = (\theta/r)(x, y)] it equals `KannalaBrandtDistortion` with the same stem:[k_1 \ldots k_4]
+(xref:reference.adoc#bib-kannala-brandt[Kannala & Brandt, 2006]). So Kannala-Brandt is contained in the thin prism
+model, as the Brown-Conrady model is in the rational one: the thin prism model is Kannala-Brandt plus four terms. The
+tests of the class compare both with the values of OpenCV 4.14.0 and COLMAP 3.13.0 (for instance
+stem:[(1.2, 0.9) \mapsto (0.7648911, 0.5736683)] for stem:[k = (-0.035, 0.012, -0.006, 0.001)] in both classes, which
+the
+snippet below reproduces to the last digit).
+
+The classes differ in how they invert: `KannalaBrandtDistortion` finds the angle as the one dimensional root of the
+increasing range of stem:[\theta_d(\theta)] (a safe Newton-Raphson iteration, with the increasing range located
+with 256 samples and a Brent root estimator) and ignores `maxIters`, while this class runs the two dimensional damped
+Newton of
+the previous section and honours `maxIters` and the tolerance. See xref:distortion-kannala-brandt.adoc[] for the
+one dimensional method and for the equidistant projection.
+
+[#tools]
+== Equivalence with COLMAP and other tools
+
+[cols="2,3,2,2",options="header"]
+|===
+|Tool and camera model
+|Tool parameters
+|Kind
+|Array to pass
+
+|COLMAP `THIN_PRISM_FISHEYE`
+|`fx, fy, cx, cy, k1, k2, p1, p2, k3, k4, sx1, sy1`
+|`THIN_PRISM_FISHEYE_DISTORTION`
+|`+{k1, k2, p1, p2, k3, k4, sx1, sy1}+`
+|===
+
+The distortion parameters of COLMAP are passed in the same order, without conversion. The tests of the class reproduce
+`distort` and `undistort` of COLMAP 3.13.0 within stem:[10^{-9}] with stem:[k_1 = -0.035], stem:[k_2 = 0.012],
+stem:[p_1 = 0.0012], stem:[p_2 = -0.0008], stem:[k_3 = -0.006], stem:[k_4 = 0.001], stem:[s_{x1} = 0.0005] and
+stem:[s_{y1} = -0.0007]; the COLMAP documentation (xref:reference.adoc#bib-colmap-cameras[COLMAP camera models]) is
+only cited.
+OpenCV's `cv::fisheye` has no tangential or thin prism terms (it is
+xref:distortion-kannala-brandt.adoc[Kannala-Brandt]),
+and the thin prism coefficients of the 12 and 14 coefficient `distCoeffs` of the pinhole model of OpenCV (cited, not
+consulted) are applied on the image plane, not on the fisheye plane: they are a different model that the library does
+not support. The intrinsic
+parameters (`fx`, `fy`, `cx`, `cy`) belong to the `PinholeCamera`, not to the distortion; see
+xref:lens-distortion.adoc#tools[Mapping from other tools] and xref:distorted-pinhole-camera.adoc[].
+
+[#figures]
+== Figures
+
+.Grid, fisheye plane and distorted grid of one parameter set (see the text).
+image::distortion-thin-prism-fisheye.svg["Ideal grid, its image in the fisheye plane and its final distorted image"]
+
+The three panels are the ideal grid, the fisheye plane (output of the library with zero parameters) and the final
+distorted image, computed with `ThinPrismFisheyeDistortion(-0.05, 0.01, 0.02, -0.015, 0, 0, 0.04, -0.03)`
+(`k1, k2, p1, p2, k3, k4, sx1, sy1`: stem:[k = (-0.05, 0.01, 0, 0)], stem:[p = (0.02, -0.015)] and
+stem:[s = (0.04, -0.03)]). The grid has lines at 0, 0.5, 1 and 1.5 on each axis. Un-distorting every
+distorted grid point of this model and comparing with the original agrees to better than stem:[10^{-11}] (the largest
+error measured on a grid of 0.1 spacing with stem:[|x|, |y| \le 1.5], computed with the figure program).
+
+[#example]
+== Example
+
+[source,java]
+----
+import com.irurueta.geometry.InhomogeneousPoint2D;
+import com.irurueta.geometry.distortion.DistortionException;
+import com.irurueta.geometry.distortion.KannalaBrandtDistortion;
+import com.irurueta.geometry.distortion.ThinPrismFisheyeDistortion;
+
+// ...inside a method that declares NotSupportedException and DistortionException
+
+// COLMAP THIN_PRISM_FISHEYE parameters, in the order k1, k2, p1, p2, k3, k4, sx1, sy1
+final var thinPrism = new ThinPrismFisheyeDistortion(-0.035, 0.012, 0.0012, -0.0008, -0.006, 0.001, 0.0005, -0.0007);
+
+final var observed = thinPrism.distort(new InhomogeneousPoint2D(0.1, -0.2));   // (0.09814121, -0.19628726)
+final var recovered = thinPrism.undistort(observed);                           // (0.1, -0.2)
+
+// more control over the Newton iterations
+final var far = thinPrism.distort(new InhomogeneousPoint2D(1.2, 0.9));          // (0.76472492, 0.57424396)
+final var result = new InhomogeneousPoint2D();
+thinPrism.undistort(far, result, 100, 1e-14);                                   // (1.2, 0.9)
+
+// without the tangential and thin prism terms it is Kannala-Brandt
+final var kb = new KannalaBrandtDistortion(-0.035, 0.012, -0.006, 0.001);
+final var same = new ThinPrismFisheyeDistortion(-0.035, 0.012, 0.0, 0.0, -0.006, 0.001, 0.0, 0.0);
+final var a = kb.distort(new InhomogeneousPoint2D(1.2, 0.9));       // (0.7648910522970499, 0.5736682892227875)
+final var b = same.distort(new InhomogeneousPoint2D(1.2, 0.9));     // identical to a
+
+// the thin prism terms alone: (pi / 4 + 0.05 t^2, -0.03 t^2) with t = pi / 4
+final var prism = new ThinPrismFisheyeDistortion(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.05, -0.03);
+final var shifted = prism.distort(new InhomogeneousPoint2D(1.0, 0.0));          // (0.81624068, -0.01850551)
+
+// a point at 90 degrees or more cannot be un-distorted
+try {
+    thinPrism.undistort(new InhomogeneousPoint2D(2.0, 0.0));
+} catch (final DistortionException e) {
+    // "Point is outside of the field of view"
+}
+----
+
+The snippet was compiled and run against the library. It printed `0.09814120906378053, -0.1962872575985809` for
+`observed`, `0.1, -0.2` for `recovered`, `0.7647249203346277, 0.5742439557902502` for `far`, `1.2,
+0.8999999999999999` for `result`, `0.7648910522970499, 0.5736682892227875` for both `a` and `b`,
+`0.8162406771508526, -0.018505508252042547` for `shifted`, and the `DistortionException` of the last call with the
+message shown. The estimation of the eight parameters from correspondences is described in
+xref:distortion-estimators-linear.adoc[].
+
+== References
+
+* xref:reference.adoc#bib-kannala-brandt[Kannala & Brandt, 2006]: the radial fisheye model contained in this one.
+  Cited, not consulted.
+* xref:reference.adoc#bib-weng-1992[Weng, Cohen & Herniou, 1992]: radial, decentering and thin prism distortion. Cited,
+  not consulted.
+* xref:reference.adoc#bib-brown-1971[Brown, 1971]: radial and tangential terms. Cited, not consulted.
+* xref:reference.adoc#bib-colmap-cameras[COLMAP camera models]: the `THIN_PRISM_FISHEYE` model and the order of its
+  parameters. Cited, not consulted; the equivalence is verified by the unit tests with values from COLMAP 3.13.0.
+* xref:reference.adoc#bib-opencv-fisheye[OpenCV fisheye model]: the equidistant projection with a polynomial in the
+  angle. Cited, not consulted.
+
+== Key classes
+
+* `com.irurueta.geometry.distortion.ThinPrismFisheyeDistortion` (`DistortionKind.THIN_PRISM_FISHEYE_DISTORTION`):
+  getters and setters of `k1`, `k2`, `p1`, `p2`, `k3`, `k4`, `sx1` and `sy1`, `distort`, `undistort`.
+* `com.irurueta.geometry.distortion.KannalaBrandtDistortion`: the model that it contains.
+* `com.irurueta.geometry.distortion.NormalizedDistortion` and `Distortion`: the base classes (`create`, point and list
+  overloads, `DEFAULT_MAX_ITERS`, `DEFAULT_TOLERANCE`).
+* `com.irurueta.geometry.distortion.DistortionNewtonSolver` (package private): the damped Newton iteration.
+* `com.irurueta.geometry.distortion.DistortionException`: raised for points that cannot be mapped.
+
+== Related pages
+
+* xref:lens-distortion.adoc[] -- conventions, the table of models and the mapping from other tools.
+* xref:lens-distortion.adoc#undistortion[Un-distortion methods] and xref:lens-distortion.adoc#fold[The fold] -- the
+  Newton iteration and its failures in general.
+* xref:distortion-kannala-brandt.adoc[] -- the fisheye model contained in this one.
+* xref:distortion-brown-conrady.adoc[] -- the radial and tangential terms in the image plane.
+* xref:distortion-estimators-linear.adoc[] -- estimation of the parameters.
+* xref:distorted-pinhole-camera.adoc[] -- a pinhole camera followed by a distortion.

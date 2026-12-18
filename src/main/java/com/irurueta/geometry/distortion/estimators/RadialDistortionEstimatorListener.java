@@ -18,6 +18,9 @@ package com.irurueta.geometry.distortion.estimators;
 /**
  * Listener to be notified when estimation starts, finishes or any progress
  * changes.
+ * <p>
+ * See the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/distortion-estimators-radial.html">Distortion estimators: Brown radial</a>.
  */
 public interface RadialDistortionEstimatorListener {
 

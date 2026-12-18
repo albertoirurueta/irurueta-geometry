@@ -1,0 +1,595 @@
+= Triangulation: Delaunay
+:description: Delaunay triangulation in 2D and its projection for 3D point sets: empty circumcircle property, in-circle determinant, paraboloid lifting, randomized insertion, edge flips, best fit plane projection and degenerate inputs.
+:keywords: Delaunay triangulation, in-circle test, paraboloid lifting, edge flip, DelaunayTriangulator2D, DelaunayTriangulator3D, DelaunayEngine, planar projection
+:stem: latexmath
+:empty-circles-alt: Eleven points triangulated with DelaunayTriangulator2D with the circumcircle of every \
+triangle drawn, none containing another point, next to the same points after flipping one edge, where the \
+circumcircles of the two new triangles contain other points
+:lifting-alt: Nine points and their Delaunay triangulation in the plane, next to the same points lifted to the \
+paraboloid z equal x squared plus y squared, where the nine Delaunay triangles are the facets of the lower convex \
+hull and the plane of one facet cuts the paraboloid in an ellipse above the circumcircle of the triangle
+:edge-flip-alt: Legal and illegal edge: p_l inside the circumcircle of p_i p_j p_k makes edge p_i p_j illegal; \
+flipping it to p_k p_l produces a legal edge
+:pipeline-alt: Insertion of a point P into a Delaunay triangulation: connect P to the vertices of the enclosing \
+triangle, find that T is inside the circumcircle of P Q R, flip QR to PT
+:projection-alt: A nearly planar cloud of 16 points in 3D with its best fit plane, its normal and the offsets of \
+the points from the plane, next to the Delaunay triangulation of the points projected on that plane
+
+NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
+
+`DelaunayTriangulator2D` and `DelaunayTriangulator3D` triangulate a point set so that no point lies inside the
+circumcircle of a triangle. This page explains the property, the in-circle determinant that tests it, the randomized
+incremental algorithm of `DelaunayEngine` (a port of Numerical Recipes) and the repairs that `DelaunayTriangulator2D`
+applies on top of it, how `DelaunayTriangulator3D` reduces a nearly planar 3D cloud to the 2D case, and what happens
+with
+degenerate inputs. It is selected with `TriangulatorMethod.DELAUNAY_TRIANGULATOR`, see xref:triangulation.adoc[].
+
+*When to use it.* The input is an unordered set of points and the result must cover their convex hull with triangles
+that use only those points and are as close to equilateral as possible: meshes of scattered samples, the triangulation
+behind Voronoi diagrams (xref:voronoi-diagrams.adoc[]), or the 2D basis of the alpha shapes and Cocone methods. For a
+(nearly) planar 3D cloud, `DelaunayTriangulator3D` triangulates its projection on the best fit plane.
+
+*When not to use it.* The `List` overloads ignore the order of the points, so they never preserve a polygon boundary:
+for
+a concave polygon use xref:triangulation-constrained-delaunay.adoc[] or xref:triangulation-ear-clipping.adoc[]. A 3D
+cloud that spreads in space (the samples of a closed surface, for example) is not a candidate either: the projection
+folds the surface over itself, see <<projection-3d>>, and `DelaunayTriangulator3D` does not return tetrahedra, see
+xref:voronoi-diagrams.adoc#tetrahedralization[the 3D Delaunay tetrahedralization].
+
+[#delaunay-property]
+== The Delaunay property
+
+A triangulation of a point set is a *Delaunay triangulation* if the circumcircle of every triangle contains no other
+point
+of the set in its interior (xref:reference.adoc#bib-de-berg[de Berg et al.], Theorem 9.7, p. 198;
+xref:reference.adoc#bib-numerical-recipes[Numerical Recipes], 3rd ed., section 21.6, p. 1133). Equivalently it is
+*legal*:
+for every edge shared by two triangles stem:[\mathbf{p}_i\mathbf{p}_j\mathbf{p}_k] and
+stem:[\mathbf{p}_i\mathbf{p}_j\mathbf{p}_l], the edge is the diagonal that gives the larger minimum angle of the six
+angles
+of the two triangles than the flipped diagonal stem:[\mathbf{p}_k\mathbf{p}_l] would (de Berg et al., Theorem 9.8,
+p. 198). Geometric consequences stated in those sources, which this page does not prove: the Delaunay triangulation
+maximises the sorted vector of angles lexicographically, so it has the largest minimum angle among all triangulations of
+the point set, and when no three points are colinear and no four are cocircular it is unique. Every triangulation of the
+same stem:[N] points with stem:[n] points on the convex hull has the same number of triangles and edges,
+
+[stem]
+++++
+T=2N-n-2,\qquad L=3N-n-3
+++++
+
+(Numerical Recipes, eq. 21.6.1, p. 1132; the proof counts the angle sum stem:[\pi] per triangle and stem:[2\pi]
+extra for the hull).
+
+image::edge-flip-incircle.svg["{edge-flip-alt}"]
+
+The next figure shows the property on a small set computed with `DelaunayTriangulator2D`: on the left, no circumcircle
+contains a point (the shaded one belongs to the highlighted triangle); on the right the same points after replacing the
+edge stem:[\mathbf{p}_5\mathbf{p}_7] by the other diagonal of its quadrilateral, stem:[\mathbf{p}_6\mathbf{p}_8]: the
+circumcircles of both new triangles now contain other points, and the smallest of the six angles of the two triangles
+falls from 29.2 to 19.8 degrees.
+
+image::delaunay-empty-circumcircles.svg["{empty-circles-alt}"]
+
+[#incircle]
+== The in-circle determinant
+
+The edge-legality test reduces to a single sign: de Berg et al., Lemma 9.4 (p. 195), says that the edge
+stem:[\mathbf{p}_i\mathbf{p}_j] is illegal if, and only if, stem:[\mathbf{p}_l] lies in the interior of the circle
+through
+stem:[\mathbf{p}_i,\mathbf{p}_j,\mathbf{p}_k]. The library evaluates the in-circle predicate with a determinant
+(`DelaunayEngine.inCircle`). Let stem:[\mathbf{a},\mathbf{b},\mathbf{c}] be a *counterclockwise* triangle and
+stem:[\mathbf{d}] the query point, and translate everything so that stem:[\mathbf{d}] is the origin:
+stem:[\mathbf{a}'=\mathbf{a}-\mathbf{d}], etc.
+
+*Derivation.* The circle through stem:[\mathbf{a},\mathbf{b},\mathbf{c}] is the zero set of
+stem:[g(\mathbf{p})=\lVert\mathbf{p}\rVert^2+\alpha_1p_x+\alpha_2p_y+\beta], which is negative inside and positive
+outside
+(it is stem:[\lVert\mathbf{p}-\mathbf{o}\rVert^2-R^2] with stem:[\mathbf{o}] the center). In the translated frame the
+query
+point is the origin, so stem:[g(\mathbf{d})=\beta']. The three conditions
+stem:[g(\mathbf{a}')=g(\mathbf{b}')=g(\mathbf{c}')=0] form the linear system
+
+[stem]
+++++
+\underbrace{\begin{pmatrix}a'_x&a'_y&1\\ b'_x&b'_y&1\\ c'_x&c'_y&1\end{pmatrix}}_{\mathbf{M}}
+\begin{pmatrix}\alpha_1\\ \alpha_2\\ \beta'\end{pmatrix}=
+-\begin{pmatrix}\lVert\mathbf{a}'\rVert^2\\ \lVert\mathbf{b}'\rVert^2\\ \lVert\mathbf{c}'\rVert^2\end{pmatrix}
+++++
+
+and Cramer's rule for the last unknown gives stem:[\beta'=-\det\mathbf{N}/\det\mathbf{M}], where stem:[\mathbf{N}] is
+stem:[\mathbf{M}] with its last column replaced by the squared norms. Since
+stem:[\det\mathbf{M}=2A_s(\mathbf{a},\mathbf{b},\mathbf{c})>0] for a counterclockwise triangle,
+
+[stem]
+++++
+\mathbf{d}\ \text{inside the circle}\iff g(\mathbf{d})<0\iff
+\det\underbrace{\begin{pmatrix}a'_x&a'_y&\lVert\mathbf{a}'\rVert^2\\ b'_x&b'_y&\lVert\mathbf{b}'\rVert^2\\
+c'_x&c'_y&\lVert\mathbf{c}'\rVert^2\end{pmatrix}}_{\mathbf{N}}>0
+++++
+
+`inCircle` returns exactly stem:[\det\mathbf{N}] (positive inside, zero on the circle, negative outside), expanded along
+the
+first row. The derivation also gives its value:
+stem:[\det\mathbf{N}=-\det\mathbf{M}\,\beta'=2A_s\,(R^2-\lVert\mathbf{d}-\mathbf{o}\rVert^2)],
+so the determinant is twice the area of the triangle times the signed *power* of stem:[\mathbf{d}] with respect to the
+circle, with the sign reversed. This was checked against `DelaunayEngine.inCircle` for the triangle
+stem:[\mathbf{a}=(0,0)], stem:[\mathbf{b}=(4,0)], stem:[\mathbf{c}=(0,3)] (center stem:[(2,\tfrac32)],
+stem:[R=\tfrac52],
+stem:[2A_s=12]):
+
+[cols="2,2,2,2",options="header"]
+|===
+|stem:[\mathbf{d}]
+|stem:[R^2-\lVert\mathbf{d}-\mathbf{o}\rVert^2]
+|stem:[2A_s(R^2-\lVert\mathbf{d}-\mathbf{o}\rVert^2)]
+|`inCircle`
+
+|stem:[(1,1)] |5 |60 |60.0
+|stem:[(4,3)] |0 |0 |0.0
+|stem:[(5,5)] |-15 |-180 |-180.0
+|stem:[(-1,-1)] |-9 |-108 |-108.0
+|===
+
+Why this form and not the radius form of Numerical Recipes (`incircle` compares the squared distance to the center
+with stem:[R^2], obtained from `circumcircle`, section 21.6, p. 1137)? As documented in `DelaunayEngine`, the
+determinant
+form is division free: it does not fail for colinear triangles (whose circumcenter does not exist) and it is cheaper in
+the inner loop. Translating to stem:[\mathbf{d}] reduces cancellation for far points. The predicate is evaluated in
+plain
+double precision: there is no exact or adaptive arithmetic, so near-cocircular configurations can be misclassified by
+rounding; the strict `> 0` test then leaves such edges unflipped.
+
+[#lifting]
+=== Lifting to the paraboloid
+
+The determinant has a geometric reading that explains why the Delaunay triangulation exists and is the one that the
+flips converge to. Lift each point to the paraboloid, stem:[\ell(\mathbf{p})=(p_x,p_y,\lVert\mathbf{p}\rVert^2)]. A
+circle
+stem:[g(\mathbf{p})=0] becomes the intersection of the paraboloid with the plane
+stem:[\Pi:\ z=-\alpha_1x-\alpha_2y-\beta], because a lifted point stem:[\ell(\mathbf{p})] lies on stem:[\Pi] if, and
+only
+if, stem:[\lVert\mathbf{p}\rVert^2+\alpha_1p_x+\alpha_2p_y+\beta=g(\mathbf{p})=0]. The same computation gives the
+side: stem:[\ell(\mathbf{p})] is *below* stem:[\Pi] if, and only if, stem:[g(\mathbf{p})<0], that is, if, and only if,
+stem:[\mathbf{p}] is inside the circle (this is the point-inside-circle to point-below-plane correspondence mentioned in
+the notes of section 8.5, pp. 186-187, of de Berg et al.; the derivation above is the one used here). Therefore
+
+* the plane through the lifted vertices of a triangle is stem:[\Pi] of its circumcircle, and the triangle has an empty
+  circumcircle if, and only if, no lifted point lies strictly below that plane, which is the condition for the lifted
+  triangle to be a facet of the *lower convex hull* of the lifted points;
+* the Delaunay triangulation is the vertical projection of the lower convex hull of the lifted points (when no four
+  points are cocircular all the lower facets are triangles; four cocircular points give a lower facet that is a
+  quadrilateral, which either diagonal triangulates);
+* an edge flip replaces the two facets of a lifted quadrilateral by the other two facets, and `inCircle` > 0 says that
+  the new pair lies below the old one.
+
+The figure lifts nine points. The hull of the lifted points was computed with `ConvexHullTriangulator3D`: it has
+stem:[2\cdot 9-4=14] triangles (see xref:triangulation-convex-hull.adoc[]), 9 of them with a downward normal, and those
+9
+are exactly the 9 triangles returned by `DelaunayTriangulator2D`; the other 5 form the upper cap over the convex hull.
+Primed labels are lifted points.
+
+image::delaunay-paraboloid-lifting.svg["{lifting-alt}"]
+
+NOTE: `DelaunayEngine` does not build a hull in 3D: it only evaluates the determinant above, which is the 2D
+specialisation of this correspondence. The lifting explains why the result is correct; it is not how the library
+computes it. The in-sphere predicate of xref:voronoi-diagrams.adoc#predicates[the tetrahedralization] is its 3D
+analogue,
+lifted to a paraboloid in 4D.
+
+[#insertion]
+== Pure Delaunay: randomized incremental insertion
+
+`DelaunayEngine` (package-private) is a Java port of the `Delaunay` structure of Numerical Recipes, 3rd ed., section
+21.6
+(`delaunay.h`, pp. 1131-1138), whose algorithm is the randomized incremental construction: start from a triangle that
+encloses all the points, insert points one at a time in random order and, after each insertion, restore the Delaunay
+property with edge flips. Differences with the original are listed in the class Javadoc: the triangle tree grows
+dynamically, the edge hash is a `HashMap`, the random generator is a fixed-seed `SplittableRandom` (so results are
+deterministic) and the in-circle predicate is the determinant above.
+
+image::delaunay-pipeline.svg["{pipeline-alt}"]
+
+. *Super-triangle.* Let stem:[(x_l,y_l)] and stem:[(x_h,y_h)] be the bounding box corners and stem:[\Delta_x,\Delta_y]
+  its
+  size. Three auxiliary vertices stem:[\bigl(\tfrac{x_l+x_h}{2},\,y_h+K\Delta_y\bigr)],
+  stem:[\bigl(x_l-\tfrac K2\Delta_x,\,y_l-\tfrac K2\Delta_y\bigr)],
+  stem:[\bigl(x_h+\tfrac K2\Delta_x,\,y_l-\tfrac K2\Delta_y\bigr)]
+  with stem:[K=1000] (`BIG_SCALE`) form a triangle that encloses all points. Ideally those vertices would be at
+infinity;
+  at a finite distance the result can be "not quite" Delaunay along the hull (Numerical Recipes, p. 1135).
+. *Insertion order.* Points are inserted following a pseudo-random permutation (Fisher-Yates with a fixed seed).
+  Randomization is what gives the expected stem:[O(N\log N)] running time (Numerical Recipes, p. 1134; the proof is
+cited
+  there). The seed is a constant (`SEED = 14921620`) and the permutation depends only on the number of points, so the
+same
+  list always produces the same triangulation.
+. *Point location.* Every triangle that ever existed keeps pointers to its daughters (at most 3). Starting at the root,
+  the search descends to the daughter that strictly contains the point (`contains` returns 1; a point on an edge returns
+0).
+. *Split.* The containing triangle stem:[\mathbf{p}_a\mathbf{p}_b\mathbf{p}_c] is replaced by the three triangles
+  joining
+  the new point stem:[\mathbf{p}] to its edges.
+. *Legalisation.* Each edge opposite stem:[\mathbf{p}] is pushed on a stack. For a popped edge with neighbor triangle
+  apex
+  stem:[\mathbf{p}_l], if stem:[\text{inCircle}(\ldots;\mathbf{p}_l)>0] the edge is flipped and the two new edges
+opposite
+  stem:[\mathbf{p}] are pushed (a task whose edge was already replaced, or whose triangle no longer has
+  stem:[\mathbf{p}] as apex, is skipped). Only edges opposite the new point can become illegal, so the process stays
+local
+  to stem:[\mathbf{p}] (Numerical Recipes, p. 1134). The triangle tested is the counterclockwise one that has the
+  popped edge with its apex stem:[\mathbf{p}], so the precondition of `inCircle` holds.
+. *Degenerate points.* If the point lies exactly on an edge (no daughter strictly contains it) it is displaced by a
+  random
+  fraction stem:[10^{-6}\,(\Delta_x,\Delta_y)\,(u-\tfrac12)] (`FUZZ`, stem:[u] uniform in
+stem:[[0,1)], as in the original),
+  at most 3 times (`FUZZ_ATTEMPTS`); if it still is not strictly inside a triangle, `TriangulatorException` is thrown
+  ("points degenerate even after fuzzing").
+
+[mermaid]
+....
+flowchart TD
+    A["engine(x, y): super-triangle, random permutation"] --> B["next point p"]
+    B --> C["descend the daughter tree: triangle that strictly contains p"]
+    C --> D{"found?"}
+    D -->|no, fewer than 3 attempts| E["fuzz p by 1e-6 of the box size"]
+    E --> C
+    D -->|no, 3 attempts used| X["TriangulatorException: degenerate even after fuzzing"]
+    D -->|yes| F["split into 3 triangles, push the 3 edges opposite p"]
+    F --> G{"stack empty?"}
+    G -->|yes| H{"more points?"}
+    H -->|yes| B
+    H -->|no| Z["triangles that use no super-triangle vertex"]
+    G -->|no| I["pop edge, apex l of the neighbour triangle"]
+    I --> J{"inCircle(...; l) greater than 0?"}
+    J -->|no| G
+    J -->|yes| K["flip the edge, push the 2 new edges opposite p"]
+    K --> G
+....
+
+*Termination and correctness.* Each flip replaces an illegal edge by a legal one and strictly increases the sorted angle
+vector (de Berg et al., Observation 9.3 and the `LegalTriangulation` argument, p. 195), and there are finitely many
+triangulations, so legalisation terminates; a legal triangulation is Delaunay (Theorem 9.8). The point set stays
+Delaunay
+after every insertion. This holds for the triangulation that contains the super-triangle vertices as ordinary points; it
+is the removal of those vertices, described next, that makes the result differ from the Delaunay triangulation of the
+input along the hull.
+
+[#triangulator-2d]
+=== What `DelaunayTriangulator2D` adds to the engine
+
+`DelaunayTriangulator2D.triangulate(points)` wraps the engine:
+
+. Fewer than 3 points, points at infinity and non-finite coordinates raise `TriangulatorException`; so do colinear or
+  coincident sets (all points within stem:[10^{-12}] relative to the extent of a line, `areColinear`: the largest cross
+  product with the longest segment from the first point is at most stem:[10^{-12}] times its squared length).
+. *Duplicated points* are merged (first occurrence kept) so they are not fuzzed into degenerate triangles. Triangles
+  whose
+  area in original coordinates is below stem:[10^{-12}] times the squared extent (possible after fuzzing) are discarded.
+. *Triangles touching the super-triangle are dropped*, which can leave thin triangles along the hull missing because
+  their
+  circumcircle contains a super-triangle vertex. `fillHullPockets` rebuilds the boundary loop of the result and clips
+  empty ears over its reflex (clockwise) vertices until the convex hull is covered again. If the boundary is not a
+single
+  simple loop nothing is done.
+. A final *Lawson flip pass* over all interior edges (`ConstrainedDelaunayTriangulator2D.flip` with no locked edges)
+  restores the Delaunay property where the previous step changed it. The reported triangles keep the original vertex
+  objects and, optionally, their indices in the input list (counterclockwise, one `int[3]` per triangle, in the same
+order
+  as the triangles).
+
+[mermaid]
+....
+flowchart TD
+    A["triangulate(points, indices)"] --> B{"3 or more finite points?"}
+    B -->|no| X["TriangulatorException"]
+    B -->|yes| C{"colinear or coincident?"}
+    C -->|yes| X
+    C -->|no| D["merge duplicated points, first occurrence kept"]
+    D --> E["DelaunayEngine on the distinct points"]
+    E --> F["keep triangles without super-triangle vertices and with area above the minimum"]
+    F --> G["fillHullPockets: clip empty ears at reflex hull vertices"]
+    G --> H["Lawson flip pass over all interior edges"]
+    H --> I["triangles with the original Point2D objects, indices optional"]
+....
+
+`triangulate(Polygon2D)` first checks whether the polygon is strictly convex (`Polygon2D.isConvex` with a relative
+tolerance of stem:[10^{-12}]): a convex polygon is its own convex hull, so the pure algorithm above is used; any other
+polygon is delegated to the boundary preserving algorithm of xref:triangulation-constrained-delaunay.adoc[]. Beware that
+`Polygon2D.getTriangles()` and `Polygon3D.getTriangles()` call the point-set overload, not this one: see the warning in
+xref:triangulation.adoc#warnings[Triangulation: choosing a method].
+
+[#projection-3d]
+== Three dimensions: projection on the best fit plane
+
+`DelaunayTriangulator3D` is a *surface* triangulator: it does not triangulate in 3D, it reduces the input to the 2D case
+and maps the result back. For the list overloads (`triangulate(vertices)` and `triangulate(vertices, indices)`)
+`ProjectedTriangulation.triangulate` performs three steps:
+
+. *Fit a plane* with `PlanarProjection.fitPlane`. The points are centred on their centroid
+  stem:[\mathbf{c}=\frac1N\sum_i\mathbf{p}_i] and stacked in the stem:[N\times 3] matrix stem:[\mathbf{Q}] of the
+centred
+  coordinates. The plane through stem:[\mathbf{c}] with unit normal stem:[\mathbf{n}] that minimises the sum of the
+squared
+  distances to the points (total least squares) minimises
++
+[stem]
+++++
+\sum_{i=1}^{N}\bigl(\mathbf{n}^{\top}(\mathbf{p}_i-\mathbf{c})\bigr)^2=\lVert\mathbf{Q}\mathbf{n}\rVert^2
+=\mathbf{n}^{\top}\mathbf{Q}^{\top}\mathbf{Q}\,\mathbf{n}\quad\text{subject to}\quad\lVert\mathbf{n}\rVert=1,
+++++
++
+which is smallest, with value stem:[\sigma_3^2], for the eigenvector of stem:[\mathbf{Q}^{\top}\mathbf{Q}] with the
+smallest
+eigenvalue, that is, the right singular vector of stem:[\mathbf{Q}] with the smallest singular value stem:[\sigma_3]
+(`SingularValueDecomposer` of irurueta-algebra; see xref:reference.adoc#bib-golub-van-loan[Golub and Van Loan], cited
+only). Unlike the Newell normal used for ordered polygons
+(xref:triangles-polygons.adoc#planar-projection[Projecting to 2D]),
+this normal does not depend on the order of the points.
+. *Project.* The sign of stem:[\mathbf{n}] is chosen so that it points along the Newell normal of the points taken in
+  list
+  order (when that normal is not zero), then an orthonormal basis stem:[(\mathbf{u},\mathbf{v})] of the plane with
+  stem:[\mathbf{u}\times\mathbf{v}=\mathbf{n}] is built with a cross product against the coordinate axis least aligned
+with
+  stem:[\mathbf{n}]. Each point becomes
+  stem:[\bigl(\mathbf{u}^{\top}\mathbf{p},\ \mathbf{v}^{\top}\mathbf{p}\bigr)]: the component along stem:[\mathbf{n}] is
+  dropped, which is an orthogonal projection.
+. *Triangulate and map back.* `DelaunayTriangulator2D` triangulates the projected points and every triangle is rebuilt
+  from the *original* 3D vertices with the same indices, so the output triangles use the input `Point3D` objects.
+  Their normals point along stem:[\mathbf{n}], so reversing the list reverses their orientation (checked on a tilted
+cloud:
+  all the triangles of a list and none of its reversed copy have a normal along stem:[\mathbf{u}\times\mathbf{v}]).
+
+image::delaunay-planar-projection.svg["{projection-alt}"]
+
+The figure uses 16 points whose offsets from the plane are up to 0.14 for a cloud about 2 wide. The projected points,
+triangulated by `DelaunayTriangulator2D`, give the same 22 index triples as `DelaunayTriangulator3D`, as expected.
+
+*Why an orthogonal projection.* The basis is orthonormal, so the projection is an isometry of the plane: the Delaunay
+property is measured with the true distances of the points inside the plane. Using any other map (for example dropping
+the Z coordinate of points on a tilted plane) changes the circles and therefore the triangulation: for 30 points on the
+plane stem:[z=3x], 26 of the 50 triangles of `DelaunayTriangulator3D` are not triangles of
+`DelaunayTriangulator2D` applied to the stem:[(x,y)] coordinates.
+
+*It is not a tetrahedralization.* The output is a list of `Triangle3D` that forms a (nearly) planar mesh. The empty
+circumcircle property is only enforced for the projected circles: the circumscribed spheres of the points are never
+considered and no tetrahedron is produced. A cloud that spreads in 3D is flattened along the normal: 40 points on a
+unit sphere give 66 triangles, a triangulation of the disc onto which both hemispheres are projected, whose triangles
+join points of opposite sides and which is not the surface of the sphere (the class Javadoc warns that "strongly
+non-planar inputs may yield overlapping or inverted projections"). For the decomposition of the convex hull of a 3D
+cloud into tetrahedra whose circumscribed spheres are empty (the 3D analogue of this page) use
+`DelaunayTetrahedralizer3D`, documented in xref:voronoi-diagrams.adoc#tetrahedralization[the Voronoi diagrams page] and
+not a `TriangulatorMethod`. For surfaces that spread in space see xref:triangulation-convex-hull.adoc[],
+xref:triangulation-alpha-shapes.adoc[] and xref:triangulation-cocone.adoc[].
+
+*Polygons.* `triangulate(Polygon3D)` and `triangulate(Polygon3D, indices)` preserve the polygon boundary. They project
+the vertices on the plane orthogonal to their Newell normal (`new PlanarProjection(vertices)`, defined for planar and
+non-planar polygons), then follow the polygon rules of the 2D case: a convex projection uses the pure algorithm, any
+other the constrained one. The `Polygon3D` class, however, calls the list overload, see the warning mentioned above.
+
+[#degenerate]
+== Degenerate inputs and validity range
+
+The 2D rows and the colinear 3D row were run against the library; the others are read from the source. All failures
+are `TriangulatorException`; the message is given when there is one.
+
+[cols="3,4",options="header"]
+|===
+|Input |Behaviour
+
+|Fewer than 3 points (2D or 3D)
+|Exception without message (`MIN_VERTICES` is 3).
+
+|A point at infinity, or with a non-finite coordinate
+|Exception, `"point at infinity"` or `"non finite point"`.
+
+|Colinear or coincident points in 2D
+|Exception `"colinear or coincident points"` (relative tolerance stem:[10^{-12}], see above).
+
+|Colinear or coincident points in 3D (or a cloud whose middle singular value is at most
+ stem:[10^{-12}] times the largest)
+|Exception `"degenerate point set"` raised by `fitPlane`.
+
+|Duplicated points
+|Merged: the five points stem:[(0,0),(1,0),(0,1),(1,0),(0,0)] give one triangle, with the indices of the first
+ occurrences.
+
+|Four cocircular points (a square), or a regular grid
+|No exception. `inCircle` is zero (up to rounding) and the flip test is `> 0`, so such ties are not flipped: the square
+ gives 2 triangles and the stem:[3\times 3] grid 8 triangles. Which diagonal is kept can depend on the insertion order.
+
+|A point on an edge of the current triangulation
+|Fuzzed by up to stem:[10^{-6}] of the bounding box, at most 3 attempts, then `"points degenerate even after fuzzing"`.
+ Four points stem:[(0,0),(2,0),(0,2),(1,0)] give 2 triangles.
+
+|A 3D cloud far from planar
+|No exception: points of opposite sides of the cloud are projected on the same region (see above). The result is
+ only meaningful when the offsets from the best fit plane are small with respect to the spacing of the points.
+|===
+
+The reported triangles always cover the convex hull of the distinct points: the pocket repair of
+<<triangulator-2d>> exists for that reason.
+
+[#numerics]
+== Numerical considerations and complexity
+
+* *Tolerances.* The only tolerances are relative: stem:[10^{-12}] for colinearity and for the minimum triangle area
+  (times the squared extent of the points), stem:[10^{-6}] for the fuzz, stem:[K=1000] for the super-triangle.
+Coordinates
+  are used as they are: they are not normalised, only the in-circle determinant is translated to the query point.
+* *No exact predicates.* `inCircle` and the orientation tests are plain double arithmetic.
+  xref:reference.adoc#bib-shewchuk[Shewchuk's]
+  adaptive predicates (cited only, not consulted) are the robust alternative; they are not used in this class. Near
+  cocircular quadruples can be misclassified: an edge that exact arithmetic would flip may be kept.
+* *Finite super-triangle.* With stem:[K=1000] a hull triangle can be missing from the engine result when its
+  circumcircle
+  contains a super-triangle vertex; `DelaunayTriangulator2D` repairs it (see above), so the Delaunay property holds for
+the
+  repaired triangles up to the final flip pass, but a very thin hull triangle added by the repair is only as good as the
+  final flips can make it.
+* *Complexity.* Insertion in random order has expected running time stem:[O(N\log N)]
+  (Numerical Recipes, p. 1134, proof cited there); the worst case of a single point location is the depth of the
+daughter
+  tree. The merge of duplicates is linear, the final flip pass visits every interior edge, and the cost of the pocket
+repair
+  is not analysed here. `DelaunayTriangulator3D` adds the stem:[O(N)] centring and the SVD of an stem:[N\times 3]
+matrix.
+* *Thread safety.* Instances are not thread-safe: they are meant to be configured and executed from a single thread.
+
+[#example]
+== Example
+
+The example triangulates 30 pseudo-random points, checks the empty circumcircle property with `Circle` (the test is the
+library's own, independent of the engine's determinant), verifies the triangle count formula and repeats the computation
+on the same points placed on a tilted plane in 3D.
+
+[source,java]
+----
+import com.irurueta.geometry.Circle;
+import com.irurueta.geometry.DelaunayTriangulator2D;
+import com.irurueta.geometry.DelaunayTriangulator3D;
+import com.irurueta.geometry.InhomogeneousPoint2D;
+import com.irurueta.geometry.InhomogeneousPoint3D;
+import com.irurueta.geometry.Point2D;
+import com.irurueta.geometry.Point3D;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Random;
+
+public class DelaunayExample {
+    public static void main(final String[] args) throws Exception {
+        final var random = new Random(42);
+        final var points = new ArrayList<Point2D>();
+        for (var i = 0; i < 30; i++) {
+            points.add(new InhomogeneousPoint2D(10.0 * random.nextDouble(), 10.0 * random.nextDouble()));
+        }
+
+        final var indices = new ArrayList<int[]>();
+        final var triangles = new DelaunayTriangulator2D().triangulate(points, indices);
+
+        // empty circumcircle test: no other point may lie strictly inside the circumcircle of a triangle
+        var violations = 0;
+        var minMargin = Double.MAX_VALUE;
+        for (var t = 0; t < triangles.size(); t++) {
+            final var triangle = triangles.get(t);
+            final var circle = new Circle(triangle.getVertex1(), triangle.getVertex2(), triangle.getVertex3());
+            final var index = indices.get(t);
+            for (var k = 0; k < points.size(); k++) {
+                if (k == index[0] || k == index[1] || k == index[2]) {
+                    continue;
+                }
+                // positive when the point is outside the circle
+                final var margin = circle.getCenter().distanceTo(points.get(k)) - circle.getRadius();
+                minMargin = Math.min(minMargin, margin);
+                if (margin < -1e-9) {
+                    violations++;
+                }
+            }
+        }
+
+        // number of hull points: the boundary edges are the ones used by a single triangle
+        final var edgeUses = new HashMap<Long, Integer>();
+        for (final var index : indices) {
+            for (var k = 0; k < 3; k++) {
+                final var a = Math.min(index[k], index[(k + 1) % 3]);
+                final var b = Math.max(index[k], index[(k + 1) % 3]);
+                edgeUses.merge(a * 1000L + b, 1, Integer::sum);
+            }
+        }
+        final var hullPoints = edgeUses.values().stream().filter(c -> c == 1).count();
+
+        System.out.println("points: " + points.size() + ", triangles: " + triangles.size());
+        System.out.println("hull points: " + hullPoints + ", 2N - n - 2 = " + (2 * points.size() - hullPoints - 2));
+        System.out.println("violations: " + violations);
+        System.out.println("smallest margin: " + Math.round(minMargin * 1e4) / 1e4);
+
+        // the same points on a tilted plane in 3D, using an orthonormal basis (e1, e2) of the plane
+        final var e1 = new double[]{0.6, 0.0, 0.8};
+        final var e2 = new double[]{-0.48, 0.8, 0.36};
+        final var cloud = new ArrayList<Point3D>();
+        for (final var p : points) {
+            final var u = p.getInhomX();
+            final var v = p.getInhomY();
+            cloud.add(new InhomogeneousPoint3D(
+                    u * e1[0] + v * e2[0], u * e1[1] + v * e2[1], u * e1[2] + v * e2[2]));
+        }
+        final var indices3D = new ArrayList<int[]>();
+        final var triangles3D = new DelaunayTriangulator3D().triangulate(cloud, indices3D);
+
+        final var expected = new HashSet<String>();
+        for (final var index : indices) {
+            final var sorted = index.clone();
+            Arrays.sort(sorted);
+            expected.add(Arrays.toString(sorted));
+        }
+        var same = triangles3D.size() == triangles.size();
+        for (final var index : indices3D) {
+            final var sorted = index.clone();
+            Arrays.sort(sorted);
+            same &= expected.contains(Arrays.toString(sorted));
+        }
+        System.out.println("3D triangles: " + triangles3D.size() + ", same triangles as in 2D: " + same);
+    }
+}
+----
+
+Output (compiled and run against the library):
+
+----
+points: 30, triangles: 50
+hull points: 8, 2N - n - 2 = 50
+violations: 0
+smallest margin: 0.0044
+3D triangles: 50, same triangles as in 2D: true
+----
+
+The 50 triangles match stem:[T=2N-n-2=2\cdot 30-8-2]. Every other point is at least 0.0044 outside every circumcircle,
+so
+no violation is found even with a tolerance of stem:[10^{-9}]. The 3D result has the same index triples because the
+plane basis is orthonormal: a rotation of the plane does not change distances.
+
+== References
+
+* xref:reference.adoc#bib-de-berg[de Berg et al., _Computational Geometry_, 3rd ed.]: Delaunay triangulations (ch. 9:
+  Lemma 9.4, Observation 9.3, Theorems 9.7-9.9, pp. 195-199) and the lifting of circles to the unit paraboloid (notes of
+  section 8.5, pp. 186-187; section 11.5, p. 255, for the lower convex hulls). Read for this page.
+* xref:reference.adoc#bib-numerical-recipes[Numerical Recipes, 3rd ed.], section 21.6 (pp. 1131-1138), with the entry
+  xref:reference.adoc#bib-nr-delaunay[nr-delaunay] for the port in `DelaunayEngine`: triangle counts, randomized
+  incremental insertion, super-triangle, fuzzing and the daughter tree. Read for this page.
+* xref:reference.adoc#bib-openflipper-newell[OpenFlipper documentation] (Newell normal), cited in the
+  `DelaunayTriangulator3D`
+  Javadoc and not consulted for this page.
+* Cited only, not consulted: xref:reference.adoc#bib-shewchuk-delnotes[Shewchuk, _Lecture Notes on Delaunay Mesh
+  Generation_] (Delaunay triangulations and the lifting map),
+  xref:reference.adoc#bib-wikipedia-delaunay[Wikipedia, "Delaunay triangulation"],
+  xref:reference.adoc#bib-lawson[Lawson] (edge flips), xref:reference.adoc#bib-shewchuk[Shewchuk] (robust predicates)
+and
+  xref:reference.adoc#bib-golub-van-loan[Golub and Van Loan] (singular value decomposition). The empty circle
+  characterisation, the in-circle determinant, the lifting derivation and the best fit plane are derived above from
+first
+  principles.
+* See the xref:reference.adoc#bibliography[full bibliography].
+
+== Key classes
+
+* `DelaunayTriangulator2D`, `DelaunayTriangulator3D`, `TriangulatorMethod.DELAUNAY_TRIANGULATOR`
+* `DelaunayEngine` (package-private): `inCircle`, super-triangle, insertion and flips
+* `PlanarProjection` (`fitPlane`, package-private) and `ProjectedTriangulation` (package-private): the 3D reduction
+* `ConstrainedDelaunayTriangulator2D` (its `flip` is the final pass), `Triangulator2D`, `Triangulator3D`,
+  `TriangulatorException`
+* `Circle`, `Triangle2D`, `Triangle3D`, `ConvexHullTriangulator3D`
+* `DelaunayTetrahedralizer3D` (volumetric 3D Delaunay, see xref:voronoi-diagrams.adoc[])
+
+== Related pages
+
+* xref:triangulation.adoc[] -- the triangulator methods and how to choose one.
+* xref:triangulation-constrained-delaunay.adoc[] -- boundary preserving variant for concave polygons.
+* xref:triangulation-convex-hull.adoc[], xref:triangulation-alpha-shapes.adoc[], xref:triangulation-cocone.adoc[] --
+  surface triangulations of truly 3D clouds.
+* xref:triangles-polygons.adoc[] -- triangles, circumcircles, polygons and the Newell normal projection.
+* xref:voronoi-diagrams.adoc[] -- the dual Voronoi diagram and the 3D Delaunay tetrahedralization.
+* xref:point-line-plane-estimators.adoc[] -- the SVD best fit plane.
+* xref:notation.adoc[] -- symbols and the section template used here.

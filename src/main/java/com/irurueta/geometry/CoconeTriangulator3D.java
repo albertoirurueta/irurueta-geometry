@@ -65,7 +65,7 @@ import java.util.TreeSet;
  * for performance reasons.
  * <p>
  * See the documentation page
- * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/triangles-polygons.html#cocone">Triangles and Polygons</a> and the bibliography entries
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/triangulation-cocone.html#cocone">Triangulation: Cocone surface reconstruction</a> and the bibliography entries
  * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-amenta-cocone-2002">bib-amenta-cocone-2002</a>,
  * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-amenta-cocone-1998">bib-amenta-cocone-1998</a>.
  */

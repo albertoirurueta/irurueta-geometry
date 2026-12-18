@@ -19,6 +19,9 @@ import com.irurueta.geometry.GeometryException;
 
 /**
  * Raised when an error occurs while using a Distortion.
+ * <p>
+ * See the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/lens-distortion.html">Lens Distortion</a>.
  */
 public class DistortionException extends GeometryException {
     /**

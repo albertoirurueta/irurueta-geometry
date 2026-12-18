@@ -1,0 +1,463 @@
+= Triangulation: ear clipping
+:description: Ear clipping (Van Gogh) triangulation of simple polygons in 2D and 3D: two ears theorem, ear test, relative tolerances, counterclockwise requirement, worked example, degenerate inputs and complexity.
+:keywords: ear clipping, Van Gogh triangulator, two ears theorem, polygon triangulation, VanGoghTriangulator2D, VanGoghTriangulator3D, TriangulatorException
+:stem: latexmath
+:ear-step-alt: The ear test for the concave pentagon v0 v1 v2 v3 v4: candidate v1 rejected because v3 \
+lies inside the triangle; candidate v3 rejected because it is reflex; candidate v2 accepted and clipped
+
+NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
+
+`VanGoghTriangulator2D` and `VanGoghTriangulator3D` triangulate a simple polygon by cutting its ears. This page explains
+the algorithm as it is implemented, its tolerances, its failure modes and its cost, and walks through every cut of a
+concave polygon. The method is the default one of `Polygon2D` and `Polygon3D` (`VAN_GOGH_TRIANGULATOR`).
+
+*When to use it.* The input is the ordered outline of a simple polygon (convex or concave, without holes), the triangles
+must use only the vertices of the outline, and the outline must be preserved exactly: the result has stem:[n-2]
+triangles (fewer only in the degenerate cases below), no Steiner points and no triangle crosses the boundary. It is
+cheap for the small polygons typical of this
+library.
+
+*When not to use it.* Ear clipping does not look at the quality of the triangles, so thin slivers are common (the
+sequence below contains one). Use xref:triangulation-constrained-delaunay.adoc[] to improve the angles without changing
+the boundary, xref:triangulation-delaunay.adoc[] for unordered point sets, and see
+xref:triangulation.adoc#choosing[how to choose a method] for
+the choice between all the methods. Polygons with holes, self-intersecting outlines and polygons with many thousands of
+vertices are outside what this implementation is meant for (see <<ear-complexity>>).
+
+[#ear-clipping]
+== Triangulation: ear clipping ("Van Gogh" algorithm)
+
+`TriangulatorMethod` supports `VAN_GOGH_TRIANGULATOR` (the default), `DELAUNAY_TRIANGULATOR`,
+`CONSTRAINED_DELAUNAY_TRIANGULATOR` (see xref:triangulation-delaunay.adoc[]), the 3D surface methods of
+xref:triangulation-convex-hull.adoc[],
+xref:triangulation-alpha-shapes.adoc[] and xref:triangulation-cocone.adoc[], and `AUTOMATIC_TRIANGULATOR`
+(xref:triangulation-automatic.adoc[]).
+`VanGoghTriangulator2D`/`3D` implement the classic **ear-clipping** algorithm.
+
+*Problem.* Given a simple polygon with stem:[n] vertices, split it into triangles whose vertices are polygon vertices
+and
+whose interiors do not cross the boundary. A triangulation always exists and always consists of exactly stem:[n-2]
+triangles (xref:reference.adoc#bib-de-berg[de Berg et al.], Theorem 3.1, p. 47).
+
+*Ears.* An _ear_ is a vertex stem:[\mathbf{v}_i] such that the segment stem:[\mathbf{v}_{i-1}\mathbf{v}_{i+1}] is a
+diagonal
+of the polygon: the triangle stem:[T_i=(\mathbf{v}_{i-1},\mathbf{v}_i,\mathbf{v}_{i+1})] is _convex_ (same orientation
+as
+the polygon) and contains no other vertex of the polygon. The _two-ears theorem_ (attributed to Meisters in
+xref:reference.adoc#bib-de-berg[de Berg et al.], notes of chapter 3) says every simple polygon with stem:[n\ge4]
+vertices has at least two non-overlapping ears. A short argument from the dual graph in the same book (the
+dual graph of a triangulated simple polygon is a tree, pp. 47-48): a tree with at least two nodes has at least two
+leaves,
+and a leaf triangle has two polygon edges and one diagonal, which is an ear. Cutting an ear leaves a simple polygon with
+stem:[n-1] vertices, so repeating the cut yields a triangulation, and it is exactly stem:[n-2] triangles, the last
+one being the polygon with 3 vertices left.
+
+image::ear-clipping-step.svg["{ear-step-alt}"]
+
+*Tolerances.* Every threshold of the ear test is relative to the size of the polygon, so a polygon and any scaled copy
+of it give the same triangulation whatever the units of the coordinates. Being stem:[L] the longest side of the
+axis-aligned bounding box of the _original_ polygon (computed once, before any ear is cut) and
+stem:[\varepsilon=10^{-12}] (`DelaunayTriangulator2D.RELATIVE_TOLERANCE`):
+
+[stem]
+++++
+\tau_A=\max\left(\varepsilon L^2,\;4uML\right),\qquad \tau_d=\varepsilon L
+++++
+
+stem:[\tau_A] is the area tolerance (inside test, orientation test and degenerate triangles) and stem:[\tau_d] the
+distance
+tolerance (vertex matching). In 3D the bounding box has three axes. The term stem:[4uML], with stem:[u=2^{-52}] and
+stem:[M] the largest absolute coordinate, bounds the area error caused by rounding the coordinates. It only matters when
+the polygon is far from the origin compared to its size (roughly stem:[M>1000\,L], for example map coordinates), where
+colinear vertices cannot be represented as exactly colinear.
+
+*As implemented* (`VanGoghTriangulator2D.internalTriangulate`):
+
+. Work on a copy of the vertex list. While more than 3 vertices remain, scan the list from index 0; for index
+  stem:[i] form the candidate triangle with its two cyclic neighbors.
+. A candidate is an **ear** if, for every polygon vertex that is not one of the triangle vertices, (a) it is not
+  inside the
+  triangle and (b) the triangle is not clockwise. A polygon vertex _is_ a triangle vertex when it is the same instance
+  or
+  when each of its inhomogeneous coordinates differs from those of a triangle vertex by at most stem:[\tau_d] (not by
+  `equals`, whose absolute tolerance would break for tiny polygons). Test (a) is the inclusive area-sum test of
+  xref:triangles-polygons.adoc#triangle-inside[the inside test of a triangle] with tolerance stem:[\tau_A]. Test (b)
+  rejects the candidate when its signed area is below
+  stem:[-\tau_A] (`areVerticesClockwise(-areaTolerance)`), so a colinear corner (area within stem:[\pm\tau_A]) is not
+  reflex and rounding cannot flip its classification.
+. The first ear found is emitted, its middle vertex is removed from the working list and the scan restarts from index 0.
+  If a full scan finds no ear, `TriangulatorException` is thrown.
+. With 3 vertices left, they form the final triangle, which is added unless it is colinear within stem:[\tau_A]
+  (`areVerticesColinear(areaTolerance)`).
+. If no emitted triangle has an area above stem:[\tau_A] (all vertices colinear or coincident, for example 3 colinear
+  vertices, or non-finite coordinates), the polygon is degenerate and `TriangulatorException` is thrown instead of
+  returning an empty list. A colinear final triangle is still dropped when other valid triangles exist.
+. If vertex indices were requested, each output vertex is matched to its index by *identity* (`==`) in the original
+  list.
+
+[#scan-diagram]
+*The scan as a diagram.* The outer loop runs until 3 vertices are left, and every pass of the inner loop restarts at
+index 0 after a cut:
+
+[mermaid]
+....
+flowchart TD
+    A["V = copy of the vertices, r = size of V"] --> B{"r above 3?"}
+    B -->|yes| C["i = 0"]
+    C --> D["T = V[i-1], V[i], V[i+1] (cyclic)"]
+    D --> E{"ear? no other vertex of V inside T, and T not clockwise"}
+    E -->|yes| F["emit T, remove V[i]"]
+    F --> B
+    E -->|no| G{"last candidate?"}
+    G -->|no| H["i = i + 1"]
+    H --> D
+    G -->|yes| X["TriangulatorException: no ear found"]
+    B -->|no| K["final triangle of V, dropped if colinear"]
+    K --> L{"any triangle with area above the tolerance?"}
+    L -->|yes| M["return the triangles and indices"]
+    L -->|no| N["TriangulatorException: degenerate polygon"]
+....
+
+Consequences worth knowing:
+
+* *Orientation matters.* Condition (b) is the convexity test for a *counterclockwise* polygon. Clockwise input has no
+  convex candidates, so every candidate is rejected and `TriangulatorException` is thrown (verified on the pentagon
+  of the figure, reversed). Use `Polygon2D.areVerticesClockwise()` to check, and reverse the list when needed;
+  `ConstrainedDelaunayTriangulator2D` does this automatically.
+* *Complexity.* A successful ear test scans all stem:[r] remaining vertices, so one clip costs stem:[O(r)] when the
+  first candidate succeeds and stem:[O(r^2)] in the worst case, because the scan restarts at index 0 after each cut.
+  The total is
+  between stem:[\Theta(n^2)] and stem:[O(n^3)]; this is the plain algorithm, not the optimised variants that
+  keep lists of convex and reflex vertices. It is intended for the small polygons typical of this library, not for
+  polygons with many thousands of vertices.
+* *Self-intersecting polygons* are outside the contract: there is no guarantee. A bow-tie quadrilateral
+  stem:[(0,0),(2,2),(2,0),(0,2)], for example, is triangulated into 2 triangles without an exception, with no
+  geometric meaning.
+* *Holes are not supported* (the vertex list is a single boundary).
+* *Colinear intermediate vertices* are not removed beforehand; the test only discards a colinear *final* triangle.
+
+*3D (`VanGoghTriangulator3D`).* The 3D version does *not* project: the same loop is run on 3D points, with the same
+stem:[\tau_A] and stem:[\tau_d] computed from the 3D bounding box of the original polygon. Vertex matching compares
+the three
+inhomogeneous coordinates with stem:[\tau_d]. Condition (a)
+uses `Triangle3D.isInside` with tolerance stem:[\tau_A], which is false for any point off the plane of the candidate
+(see
+xref:triangles-polygons.adoc#triangle-inside[the inside test of a triangle]), and
+condition (b) becomes "the angle between the normal of the candidate triangle and the orientation of the remaining
+polygon is not greater than stem:[\pi/2]" (`isPolygonOrientationReversed`, with `DEFAULT_ORIENTATION_THRESHOLD`
+stem:[=\pi/2]); equivalently, the dot product of the two unit normals is non-negative. The polygon orientation is the
+normalised vector area stem:[\mathbf{S}] of xref:triangles-polygons.adoc#polygon-3d[the orientation of a 3D polygon],
+recomputed for the remaining polygon; a normal whose norm is
+below stem:[\tau_A] counts as degenerate (`Polygon3D.getAngleBetweenPolygons(v1, v2, threshold)`), and the cosine is
+clamped to
+stem:[[-1,1]] before `acos`, because rounding used to give `NaN` for antiparallel normals and a reflex corner was then
+accepted as
+an ear. A candidate with a
+degenerate normal (`CoincidentPointsException`) is simply not an ear. For a planar polygon this is the 2D algorithm in
+the
+polygon's plane; for a non-planar one the "inside" test never triggers (off-plane vertices are never inside), so only
+the
+orientation test filters candidates and the result is an approximation. Degenerate polygons throw
+`TriangulatorException` as in 2D.
+
+NOTE: `Polygon2D`/`Polygon3D` methods that triangulate lazily (for example `getTriangles()` and the ones that depend
+on it)
+therefore throw `TriangulatorException` for a polygon with 3 colinear vertices, where they used to return an empty
+list.
+
+*Orientation in 3D is relative.* The orientation test of the 3D version compares the candidate with the remaining
+polygon, not with a fixed side of a plane, so reversing the vertex list of a planar 3D polygon does not make the
+triangulation fail (see the example). The counterclockwise requirement of the previous section is therefore a property
+of
+the 2D version only.
+
+[#ear-derivation]
+== Derivation of the ear test
+
+With the signed area of three points (positive when they are counterclockwise, as `Triangle2D.getSignedArea()`):
+
+[stem]
+++++
+S(\mathbf{a},\mathbf{b},\mathbf{c})=\tfrac12\left[(b_x-a_x)(c_y-a_y)-(b_y-a_y)(c_x-a_x)\right]
+++++
+
+the candidate stem:[T_i=(\mathbf{v}_{i-1},\mathbf{v}_i,\mathbf{v}_{i+1})] of the remaining polygon stem:[V] is accepted
+as an ear when, for every vertex stem:[\mathbf{w}\in V] that is not a vertex of stem:[T_i]:
+
+[stem]
+++++
+S(T_i)\ge-\tau_A\qquad\text{and}\qquad \mathbf{w}\notin T_i
+++++
+
+where "inside" is the inclusive area-sum test with tolerance stem:[\tau_A] (the sub-triangles stem:[\mathbf{w}] forms
+with the sides of stem:[T_i] add up to its area, see xref:triangles-polygons.adoc#triangle-inside[the inside test of a
+triangle]). The first condition
+says that stem:[\mathbf{v}_i] is a convex (or, within the tolerance, a flat) corner of a counterclockwise polygon; the
+second one says that stem:[\mathbf{v}_{i-1}\mathbf{v}_{i+1}] does not leave any other vertex on the wrong side, so that
+it is a diagonal. Both conditions together are the ear definition above, and they are tested against the _remaining_
+polygon, which is why every cut is a valid ear of a smaller simple polygon.
+
+*Number of triangles.* Each cut removes one vertex and emits one triangle, so going from stem:[n] to 3 vertices takes
+stem:[n-3] cuts, and the last 3 vertices add one more triangle: stem:[(n-3)+1=n-2] triangles. A final triangle that is
+colinear within stem:[\tau_A] is dropped, so a polygon with colinear corners can return fewer (see
+<<ear-degenerate>>). Because the triangles tile the polygon, their areas add up to the area of the polygon, which the
+example below checks.
+
+[#ear-example]
+== Worked example
+
+The polygon of the example is the counterclockwise octagon
+
+[stem]
+++++
+\mathbf{v}_0,\ldots,\mathbf{v}_7=(0,0),(7,0),(7,5),(5,2),(4,6),(2,3),(1,6),(0,4),
+++++
+
+with reflex corners at stem:[\mathbf{v}_3] and stem:[\mathbf{v}_5], and area 29.5 (shoelace formula, checked by hand and
+by `Polygon2D.getArea()`). The figure shows every cut. Each panel draws the remaining polygon in blue, the ear that is
+cut in red and the triangles already cut in grey, and lists the candidates of the scan that were rejected before it,
+with
+the reason. The reasons come from replaying the scan with the public API (`Triangle2D.isInside` and
+`Triangle2D.areVerticesClockwise` with the tolerances above); the sequence of cuts was compared with the output of
+`VanGoghTriangulator2D`, and also with running the library on each shrinking polygon, whose first triangle is always the
+next cut.
+
+image::ear-clipping-sequence.svg["Ear clipping of a concave octagon: the six cuts and the rejected candidates"]
+
+Step 2 shows the first rejection: the candidate at stem:[\mathbf{v}_1] is the triangle
+stem:[\mathbf{v}_7\mathbf{v}_1\mathbf{v}_2],
+which contains stem:[\mathbf{v}_3]. Step 3 shows both kinds of rejection: stem:[\mathbf{v}_1] contains
+stem:[\mathbf{v}_5] and stem:[\mathbf{v}_3] is a reflex corner. Because the scan always restarts at index 0, the first
+cut is the vertex at the beginning of the list, which in step 1 is the large triangle
+stem:[\mathbf{v}_7\mathbf{v}_0\mathbf{v}_1];
+its area (14) is half of the polygon, and the triangulation ends with a sliver of area 0.5 (step 5). Ear clipping
+makes no
+attempt to avoid them.
+
+The following program builds the polygon, triangulates it with the indices of the vertices, checks the areas and
+exercises the failure modes of the sections below. It was compiled and run against the library.
+
+[source,java]
+----
+import com.irurueta.geometry.*;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+
+public class EarClippingExample {
+    public static void main(final String[] args) throws Exception {
+        // concave octagon, counterclockwise, reflex corners at v3 and v5
+        final var vertices = new ArrayList<Point2D>(List.of(
+                new InhomogeneousPoint2D(0.0, 0.0), new InhomogeneousPoint2D(7.0, 0.0),
+                new InhomogeneousPoint2D(7.0, 5.0), new InhomogeneousPoint2D(5.0, 2.0),
+                new InhomogeneousPoint2D(4.0, 6.0), new InhomogeneousPoint2D(2.0, 3.0),
+                new InhomogeneousPoint2D(1.0, 6.0), new InhomogeneousPoint2D(0.0, 4.0)));
+        final var polygon = new Polygon2D(vertices);
+        System.out.println("clockwise = " + polygon.areVerticesClockwise());
+        System.out.println("area = " + polygon.getArea());
+
+        final var triangulator = new VanGoghTriangulator2D();
+        final var indices = new ArrayList<int[]>();
+        final var triangles = triangulator.triangulate(polygon, indices);
+        System.out.println("triangles = " + triangles.size());
+        var sum = 0.0;
+        for (var k = 0; k < triangles.size(); k++) {
+            sum += triangles.get(k).getArea();
+            System.out.println("clip " + k + ": " + Arrays.toString(indices.get(k))
+                    + " area = " + triangles.get(k).getArea());
+        }
+        System.out.println("sum of areas = " + sum);
+
+        // clockwise input
+        final var reversed = new ArrayList<>(vertices);
+        Collections.reverse(reversed);
+        try {
+            triangulator.triangulate(reversed);
+        } catch (final TriangulatorException e) {
+            System.out.println("clockwise input -> TriangulatorException");
+        }
+        final var fixed = new Polygon2D(reversed);
+        System.out.println("reversed clockwise = " + fixed.areVerticesClockwise());
+
+        // colinear
+        try {
+            triangulator.triangulate(List.<Point2D>of(new InhomogeneousPoint2D(0.0, 0.0),
+                    new InhomogeneousPoint2D(1.0, 1.0), new InhomogeneousPoint2D(2.0, 2.0)));
+        } catch (final TriangulatorException e) {
+            System.out.println("colinear -> TriangulatorException: " + e.getMessage());
+        }
+
+        // 3D: same polygon on a tilted plane z = 0.5 x + 0.25 y + 1
+        final var vertices3d = new ArrayList<Point3D>();
+        for (final var p : vertices) {
+            final var x = p.getInhomX();
+            final var y = p.getInhomY();
+            vertices3d.add(new InhomogeneousPoint3D(x, y, 0.5 * x + 0.25 * y + 1.0));
+        }
+        final var indices3d = new ArrayList<int[]>();
+        final var triangles3d = new VanGoghTriangulator3D().triangulate(vertices3d, indices3d);
+        System.out.println("3D triangles = " + triangles3d.size());
+        var same = true;
+        for (var k = 0; k < triangles3d.size(); k++) {
+            same &= Arrays.equals(indices.get(k), indices3d.get(k));
+            System.out.println("3D clip " + k + ": " + Arrays.toString(indices3d.get(k)));
+        }
+        System.out.println("same indices as 2D = " + same);
+        var sum3 = 0.0;
+        for (final var t : triangles3d) {
+            sum3 += t.getArea();
+        }
+        System.out.println("3D area = " + sum3 + " expected " + polygon.getArea() * Math.sqrt(1 + 0.25 + 0.0625));
+
+        // reversed in 3D
+        final var rev3 = new ArrayList<>(vertices3d);
+        Collections.reverse(rev3);
+        try {
+            final var r = new VanGoghTriangulator3D().triangulate(rev3);
+            System.out.println("3D reversed -> " + r.size() + " triangles");
+        } catch (final TriangulatorException e) {
+            System.out.println("3D reversed -> TriangulatorException");
+        }
+    }
+}
+----
+
+Printed results (areas rounded as printed by the program):
+
+----
+clockwise = false
+area = 29.5
+triangles = 6
+clip 0: [7, 0, 1] area = 14.0
+clip 1: [1, 2, 3] area = 5.0
+clip 2: [3, 4, 5] area = 5.5
+clip 3: [1, 3, 5] area = 2.0
+clip 4: [7, 1, 5] area = 0.5
+clip 5: [5, 6, 7] area = 2.5
+sum of areas = 29.5
+clockwise input -> TriangulatorException
+reversed clockwise = true
+colinear -> TriangulatorException: degenerate polygon
+3D triangles = 6
+3D clip 0: [7, 0, 1]
+3D clip 1: [1, 2, 3]
+3D clip 2: [3, 4, 5]
+3D clip 3: [1, 3, 5]
+3D clip 4: [7, 1, 5]
+3D clip 5: [5, 6, 7]
+same indices as 2D = true
+3D area = 33.79649575029932 expected 33.79649575029932
+3D reversed -> 6 triangles
+----
+
+The clips match the figure: the triangle of the index list is stem:[(\mathbf{v}_{i-1},\mathbf{v}_i,\mathbf{v}_{i+1})]
+of the remaining polygon, so its middle index is the vertex that is cut. The 3D polygon is the same one lifted onto the
+plane stem:[z=0.5x+0.25y+1]; it is cut in the same order, and its area is the 2D area times
+stem:[\sqrt{1+0.5^2+0.25^2}=1.1456].
+
+[#ear-degenerate]
+== Degenerate inputs and validity range
+
+All the rows were run against the library (2D version unless stated) except the two last ones, which restate the
+section above and were read from the source.
+
+[cols="3,4"]
+|===
+|Input |Behaviour
+
+|Fewer than 3 vertices (`triangulate(List)`, `triangulate(List, List)`) |`TriangulatorException`.
+|3 colinear or coincident vertices, or all vertices colinear |`TriangulatorException("degenerate polygon")`: no emitted
+triangle has an area above stem:[\tau_A].
+|Non-finite coordinates (`NaN`) |`TriangulatorException("degenerate polygon")`, because the areas are not above the
+tolerance.
+|Clockwise outline in 2D |No candidate is convex, so no ear is found after a full scan: `TriangulatorException`.
+Reverse the
+list (`Polygon2D.areVerticesClockwise()` tells which case it is).
+|Clockwise outline in 3D |Accepted, the orientation test is relative to the polygon (see the example).
+|A colinear corner in the middle of a side (square with an extra vertex, stem:[(0,0),(1,0),(2,0),(2,2),(0,2)]) |Not
+removed beforehand: 3 triangles (stem:[n-2]), one of them has the colinear vertex as a corner.
+|A repeated vertex, stem:[(0,0),(1,0),(1,0),(1,1),(0,1)] |3 triangles. A polygon vertex that matches a vertex of the
+candidate within the distance tolerance is skipped by the
+ear test, so the repeated vertex does not block the cut.
+|Self-intersecting outline, stem:[(0,0),(2,2),(2,0),(0,2)] |Outside the contract: 2 triangles and no exception, without
+geometric meaning.
+|Non-planar polygon in 3D |No exception, but the result is only an approximation (the inside test never triggers).
+|Polygons with holes |Not supported: the vertex list is one boundary.
+|===
+
+The validity range of the tolerances is shown by scaling: the octagon of the example multiplied by stem:[10^{-6}] or by
+stem:[10^{6}], or translated by stem:[(10^9,10^9)], gives the same six index triples as the original, in the same order
+(all three runs print `[7, 0, 1][1, 2, 3][3, 4, 5][1, 3, 5][7, 1, 5][5, 6, 7]`). In the translated case the rounding
+term
+stem:[4uML] of the area tolerance is what keeps the classification stable (it is about stem:[6\cdot10^{-6}], against
+stem:[\varepsilon L^2=5\cdot10^{-11}]).
+
+[#ear-complexity]
+== Numerical considerations and complexity
+
+*Tolerances.* All the thresholds are relative to the original polygon, as described above, so the result does not depend
+on the units. The tolerances are computed once, from the original vertex list, and not from the shrinking polygon, so
+that a cut does not change the decisions of later scans. The vertex matching uses the distance tolerance per coordinate
+(and identity), not `equals`, whose tolerance is absolute.
+
+*Cost in 2D.* With stem:[r] vertices left, testing a candidate costs stem:[O(r)] (one inside test and one orientation
+test per
+vertex), a pass scans up to stem:[r] candidates, and the scan restarts at index 0 after each cut. One cut therefore
+costs
+stem:[O(r)] when the first candidate is an ear (for example a convex polygon) and stem:[O(r^2)] in the worst case, and
+the
+total is between stem:[\Theta(n^2)] and stem:[O(n^3)]. Faster variants keep lists of convex and reflex vertices; this
+implementation does not.
+
+*Cost in 3D.* For every polygon vertex tested, `isEar` calls `Polygon3D.getAngleBetweenPolygons`, which computes again
+the
+orientation of the whole remaining polygon (stem:[O(r)]). Testing a candidate costs stem:[O(r^2)], one cut stem:[O(r^2)]
+to stem:[O(r^3)] and the total lies between stem:[\Theta(n^3)] and stem:[O(n^4)]. This follows from the source; the
+section copied above gave only the 2D bounds. As an indication (not a benchmark: one run on a laptop, after
+warming up the JVM), the convex polygons on a circle, where the first candidate is always an ear, took 0.26, 0.82, 2.9
+and
+10.2 ms in 2D for 250, 500, 1000 and 2000 vertices (about 4 times more for twice the vertices, quadratic), and 6.2, 47
+and
+346 ms in 3D for 250, 500 and 1000 vertices (about 7.5 times, cubic). Prefer the 2D version, projecting the polygon
+yourself, when the polygon is planar and large.
+
+== References
+
+* xref:reference.adoc#bib-de-berg[de Berg et al., _Computational Geometry_, 3rd ed.], chapter 3: Theorem 3.1 and the
+  dual
+  graph tree (pp. 47-48) and the attribution of the two-ears theorem (p. 59). Read for this page.
+* xref:reference.adoc#bib-meisters[Meisters, "Polygons have ears"] (1975): the two-ears theorem. Only cited; the paper
+  was
+  not consulted.
+* xref:reference.adoc#bib-eberly-ear-clipping[Eberly, _Triangulation by Ear Clipping_] and
+  xref:reference.adoc#bib-wikipedia-two-ears[Wikipedia, "Two ears theorem"] and
+  xref:reference.adoc#bib-wikipedia-polygon-triangulation[Wikipedia, "Polygon triangulation"]: general descriptions of
+  ear
+  clipping. Only cited; not consulted for this page.
+* xref:reference.adoc#bib-mei-ear-clipping[Mei, Tipper and Xu], cited in the class Javadoc of both triangulators. Not
+  consulted.
+* xref:reference.adoc#bib-orourke[O'Rourke, _Computational Geometry in C_], chapter 1. Only cited; not consulted.
+
+The signed area, the inside test and the tolerances are derived above or in xref:triangles-polygons.adoc[] from first
+principles and checked against the source. The class Javadoc of `VanGoghTriangulator3D` says that the 3D version
+projects the polygon onto a plane (see `PlanarProjection`) before clipping ears, which the code does not do: the page
+documents the code (the same loop on the 3D points).
+
+== Key classes
+
+* `VanGoghTriangulator2D`, `VanGoghTriangulator3D` (`isPolygonOrientationReversed`, `isOrientationReversed`,
+  `DEFAULT_ORIENTATION_THRESHOLD`)
+* `Triangulator2D`, `Triangulator3D`, `TriangulatorMethod`, `TriangulatorException`
+* `Polygon2D`, `Polygon3D`, `Triangle2D`, `Triangle3D`
+* `DelaunayTriangulator2D` (`RELATIVE_TOLERANCE` and the tolerance helpers shared by the ear clippers, package-private)
+
+== Related pages
+
+* xref:triangulation.adoc[] -- overview of the triangulation methods and how to choose one.
+* xref:triangles-polygons.adoc[] -- triangles, polygons, the inside test and the orientation of 3D polygons.
+* xref:triangulation-constrained-delaunay.adoc[] -- ear clipping followed by edge flips for better triangles.
+* xref:triangulation-delaunay.adoc[] -- Delaunay triangulation of point sets.
+* xref:triangulation-automatic.adoc[] -- chooses a method per polygon and falls back to ear clipping.
+* xref:notation.adoc[] -- symbols and the section template.

@@ -32,6 +32,9 @@ import java.util.List;
  * This class defines the interface for an estimator of radial distortion.
  * Instances of this class are not thread-safe: they are meant to be configured and executed from a single
  * thread for performance reasons.
+ * <p>
+ * See the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/distortion-estimators-radial.html">Distortion estimators: Brown radial</a>.
  */
 public abstract class RadialDistortionEstimator {
 

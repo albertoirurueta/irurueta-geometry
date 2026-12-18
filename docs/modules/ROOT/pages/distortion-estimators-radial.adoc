@@ -1,0 +1,595 @@
+= Distortion estimators: Brown radial
+:description: Estimators of the Brown radial distortion (RadialDistortionEstimator, LMSERadialDistortionEstimator and WeightedRadialDistortionEstimator): the two linear rows of each point, why as many different radii as coefficients are needed, setLMSESolutionAllowed, weights, degenerate inputs, and examples with results.
+:keywords: RadialDistortionEstimator, LMSERadialDistortionEstimator, WeightedRadialDistortionEstimator, radial distortion estimation, linear least squares, setLMSESolutionAllowed, weighted least squares, distortion center, RadialDistortionEstimatorException
+:stem: latexmath
+:radii-alt: Three panels. Left: nine points at different distances from the distortion centre. Middle: nine points on one circle. Right: the radial factor against the radius, where the points of the left panel fix one curve and the single radius of the middle panel is crossed by infinitely many curves.
+
+NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
+
+The radial distortion estimators solve a linear system for the coefficients of `RadialDistortion` (see
+xref:distortion-radial.adoc[] for the model): each correspondence between an undistorted point and the distorted point
+measured for it gives two linear equations in the coefficients, and the estimators solve them in the least squares
+sense. This page derives the equations, explains why the points must lie at as many different distances from the
+distortion centre as there are coefficients, and documents the three non-robust classes. The robust versions are in
+xref:distortion-estimators-robust.adoc[], the estimators of the other models in xref:distortion-estimators.adoc[] and
+xref:distortion-estimators-linear.adoc[], and the general conventions (normalised coordinates, correspondences) in
+xref:lens-distortion.adoc[].
+
+[#radial-distortion-estimators]
+== Radial distortion estimators
+
+`com.irurueta.geometry.distortion.estimators` contains the estimators of the Brown radial distortion
+(xref:lens-distortion.adoc[]). The non-robust ones do not follow the five-wrapper pattern of the robust estimators of
+xref:estimators.adoc[]: `RadialDistortionEstimator` (base class; `RadialDistortionEstimator.create(type)` with a
+`RadialDistortionEstimatorType`), `LMSERadialDistortionEstimator` and `WeightedRadialDistortionEstimator`, plus
+`RadialDistortionEstimatorListener` and `RadialDistortionEstimatorException`. They take lists of distorted and
+undistorted points of the same size, an optional distortion center and intrinsic parameters, and
+`setNumKParams` coefficients (default 2), and `estimate()` returns a `RadialDistortion`. The weighted version
+also takes a weight per correspondence and uses the `maxPoints` most significant ones.
+
+Both minimise the sum of squared distances between the measured distorted points and the ones predicted by the model
+(a linear least squares problem; columns are scaled internally for conditioning, which does not change the solution).
+In the weighted version the weights multiply the residuals, so each squared residual is multiplied by the squared
+weight:
+`1 / sigma` is the optimal weight of a point whose noise has standard deviation `sigma`, and only the relative values
+of the weights matter. By default only the 50 points with the largest weights are used (`DEFAULT_MAX_POINTS`, changed
+with `setMaxPoints`), so the result is the least squares fit over those points. `LMSERadialDistortionEstimator` uses by
+default only the first `numKParams` points: call `setLMSESolutionAllowed(true)` to fit all of them. Both throw
+`RadialDistortionEstimatorException` when the points have fewer different distances to the distortion center than
+coefficients (for example, two coefficients and all the points on one circle), because the solution is not unique.
+
+The same package also has the robust versions, which discard outliers (`RadialDistortionRobustEstimator` and its five
+subclasses): they are described in xref:distortion-estimators-robust.adoc[].
+
+The rest of this page explains each statement above: where the equations come from, why the distances to the centre
+matter, and what the code does in every case.
+
+[#radial-problem]
+== Problem statement and intuition
+
+Given pairs stem:[(\mathbf{x}_i, \mathbf{x}_{d,i})] of an undistorted point and the distorted point observed for it, a
+distortion center stem:[\mathbf{c}] and the intrinsic parameters, find the coefficients stem:[k_1, \dots, k_n] of
+
+[stem]
+++++
+\mathbf{x}_d = \mathbf{x} + (\mathbf{x} - \mathbf{c})\,\left(k_1 \rho + k_2 \rho^2 + \dots + k_n \rho^n\right),
+\qquad \rho = r^2
+++++
+
+where stem:[r] is the distance of the undistorted point to the centre after normalising with the intrinsic parameters
+(`RadialDistortion.distort`, see xref:distortion-radial.adoc[]). The unknowns appear linearly, because stem:[\rho] is
+computed from the undistorted point, which is known. That is why a single linear least squares solve is enough, without
+iterations or a starting point.
+
+Use these estimators when the undistorted points are known (a calibration target, a rectified scene, or the points
+produced by another model) and a pure radial model is enough. Use the estimators of
+xref:distortion-estimators.adoc[] for tangential, fisheye, rational, division or field of view models: they work in
+normalised coordinates, with no centre or intrinsic parameters of their own. If the data may contain outliers, use
+xref:distortion-estimators-robust.adoc[].
+
+A point that is at the centre carries no information: its displacement is zero whatever the coefficients are.
+
+[#radial-intrinsic]
+=== Units, centre and intrinsic parameters
+
+The estimator keeps a distortion centre (`null` means the origin), the focal lengths (both 1 by default) and the skew
+(0 by default). They define the matrix stem:[K] with the focal lengths, the skew and the centre as principal point,
+and the
+normalised point is stem:[\mathbf{x}_n = K^{-1}\mathbf{x}], so
+
+[stem]
+++++
+\rho = \left(\frac{x - c_x}{f_x} - \frac{s\,(y - c_y)}{f_x f_y}\right)^2 + \left(\frac{y - c_y}{f_y}\right)^2
+++++
+
+(this is the code of `RadialDistortionEstimator.fillRows`, and the same computation as in `RadialDistortion.distort`).
+The estimated `RadialDistortion` is built with the same centre and intrinsic parameters, so that it distorts exactly
+like
+the model that was fitted. Two consequences:
+
+* The points are in the units in which the model is defined (the same ones as the centre). With pixels and the default
+  focal length 1, stem:[\rho] is a squared distance in pixels, and the coefficients are tiny (stem:[k_1 = -0.25] with a
+  focal length of 800 pixels becomes stem:[-3.9 \cdot 10^{-7}]). Call `setIntrinsic(center, fx, fy, skew)` (or
+  `setIntrinsic(PinholeCameraIntrinsicParameters)`) to normalise the radius, and the coefficients are of the order of
+  one, comparable with those of other software.
+* `setHorizontalFocalLength` and `setVerticalFocalLength` throw `RadialDistortionException` when the matrix of intrinsic
+  parameters is not invertible (a focal length of 0). The setter keeps the invalid value in the field, so call it again
+  with a valid one (or `setIntrinsic`) before estimating.
+
+[#radial-degrees]
+== Degrees of freedom and minimal sample
+
+The model has stem:[n] unknowns (`numKParams`, default 2, at least 1: a smaller value throws
+`IllegalArgumentException`). Each point gives two equations, but they are not independent (see below), so one point
+brings one constraint on the coefficients and the minimum is stem:[n] points, not stem:[n/2]:
+`getMinNumberOfMatchedPoints()` returns `numKParams`. Moreover, those stem:[n] points must be at different radii.
+
+[#radial-rows]
+== Derivation: the two rows of each point
+
+The distorted point is observed, and the model predicts it from the undistorted point. Subtracting the undistorted point
+from both sides of the model gives, per coordinate,
+
+[stem]
+++++
+x_d - x = (x - c_x)\,\sum_{j=1}^{n} k_j \rho^j, \qquad
+y_d - y = (y - c_y)\,\sum_{j=1}^{n} k_j \rho^j .
+++++
+
+This is linear in stem:[\mathbf{k} = (k_1, \dots, k_n)^\top]. For the point stem:[i] with centre stem:[\mathbf{c}] and
+normalised radius stem:[r_i] (so stem:[\rho_i = r_i^2]) the two rows of the system are
+
+[stem]
+++++
+\begin{pmatrix}
+(x_i - c_x)\,r_i^2 & (x_i - c_x)\,r_i^4 & \cdots & (x_i - c_x)\,r_i^{2n} \\
+(y_i - c_y)\,r_i^2 & (y_i - c_y)\,r_i^4 & \cdots & (y_i - c_y)\,r_i^{2n}
+\end{pmatrix}
+\begin{pmatrix} k_1 \\ k_2 \\ \vdots \\ k_n \end{pmatrix}
+=
+\begin{pmatrix} x_{d,i} - x_i \\ y_{d,i} - y_i \end{pmatrix}
+++++
+
+and the full matrix stem:[A] stacks these two rows for every point (`fillRows` writes the rows `2i` and `2i + 1`, the
+right hand side being the vector stem:[\mathbf{b}]). The loop of the code is `a *= r2` for each coefficient, so column
+stem:[j] is stem:[r^{2j}]. The coefficients are the solution of
+
+[stem]
+++++
+\min_{\mathbf{k}} \sum_i w_i^2 \left\| \begin{pmatrix} x_{d,i} \\ y_{d,i} \end{pmatrix} -
+\left[\begin{pmatrix} x_i \\ y_i \end{pmatrix} + (\mathbf{x}_i - \mathbf{c})\,\sum_j k_j r_i^{2j}\right] \right\|^2
+++++
+
+because the residual of the two rows of a point is exactly the difference between the measured distorted point and the
+one predicted by the model. So the estimate is a true least squares fit in the distorted image (in the units of the
+points), with stem:[w_i = 1] in `LMSERadialDistortionEstimator`. In `WeightedRadialDistortionEstimator` the two rows of
+point stem:[i] and its entry of stem:[\mathbf{b}] are multiplied by the weight stem:[w_i], so the squared residual is
+multiplied by stem:[w_i^2].
+
+=== Why both rows of a point are dependent
+
+Write stem:[\mathbf{v}(\rho) = (\rho, \rho^2, \dots, \rho^n)]. The first row of a point is
+stem:[(x_i - c_x)\,\mathbf{v}(\rho_i)]
+and the second one stem:[(y_i - c_y)\,\mathbf{v}(\rho_i)]: both are multiples of the same vector. A point adds a single
+direction to the row space of stem:[A], never two. When the data are exact, the two equations say the same thing
+(the displacement is radial, so both give the same factor stem:[s = k_1\rho + \dots + k_n\rho^n]); with noise they give
+different values and both are kept, so that the least squares solution uses all the information (as the Javadoc of
+`LMSERadialDistortionEstimator` says). A point on one of the axes through the centre has one zero row, and a point at
+the
+centre has two.
+
+=== Why as many different radii as coefficients are needed
+
+The row space of stem:[A] is spanned by stem:[\mathbf{v}(\rho_i)] over the points, so its rank is the number of
+different
+non-zero values of stem:[\rho] among the points, up to stem:[n]. Proof: points with the same stem:[\rho] only repeat one
+vector, so the rank is at most the number stem:[m] of different values. If stem:[m \ge n], take stem:[n] different
+positive
+values stem:[\rho_1, \dots, \rho_n]; the matrix whose rows are stem:[\mathbf{v}(\rho_j)] has determinant
+
+[stem]
+++++
+\prod_{j=1}^{n} \rho_j \; \prod_{j<l} (\rho_l - \rho_j) \neq 0,
+++++
+
+(a Vandermonde determinant after extracting a factor stem:[\rho_j] from each row), so the rank is stem:[n]. Hence the
+system has a unique solution if and only if the points are at at least stem:[n] different distances from the centre
+(excluding the centre itself). The figure below shows it with stem:[n = 2]:
+
+* If all the points are on one circle, there is a single stem:[\rho_0], the measured factor
+  stem:[s_0 = k_1\rho_0 + k_2\rho_0^2]
+  is the only information, and every pair with the same stem:[s_0] fits the data exactly (a whole line of solutions).
+  The data fix only the combination stem:[k_1 + k_2\rho_0].
+* With points at different radii, the factor is sampled at different places and only one curve goes through the samples.
+
+image::distortion-estimation-radii.svg["{radii-alt}"]
+
+The figure was computed with the library: the undistorted points are the blue ones and the distorted points
+(`RadialDistortion` with stem:[k_1 = -0.25] and stem:[k_2 = 0.08]) are the red ones, with the displacement magnified
+four
+times. In the left panel `LMSERadialDistortionEstimator` recovers stem:[k_1 = -0.25] and stem:[k_2 = 0.08]; in the
+middle
+panel the same estimator throws an exception with two coefficients, and with `setNumKParams(1)` it returns
+stem:[k_1 = -0.2338 = -0.25 + 0.08 \cdot 0.45^2], the value of the factor at the only radius (the radius of the circle
+is 0.45).
+
+The near-degenerate case is also bad: radii that are almost equal give a nearly singular system and large errors in the
+coefficients, even though the code solves it (see numerical considerations).
+
+[#radial-algorithm]
+== Algorithm as implemented
+
+[mermaid]
+....
+flowchart TD
+    A[estimate] --> B{locked?}
+    B -- yes --> X1[LockedException]
+    B -- no --> C{isReady?}
+    C -- no --> X2[NotReadyException]
+    C -- yes --> D[lock, onEstimateStart]
+    D --> E{LMSE class and LMSE solution not allowed?}
+    E -- yes --> F[Rows of the first numKParams points only]
+    E -- no --> G[Rows of all the points, or of the selected ones]
+    F --> H[Scale the columns to unit norm]
+    G --> H
+    H --> I{zero column or QR diagonal below 1e-12?}
+    I -- yes --> X3[RadialDistortionEstimatorException]
+    I -- no --> J[Least squares by economy QR]
+    J --> K[Divide the coefficients by the column norms]
+    K --> L[RadialDistortion with the centre and intrinsics]
+    L --> M[onEstimateEnd, unlock]
+....
+
+The steps are the ones of `LMSERadialDistortionEstimator.estimate` and `WeightedRadialDistortionEstimator.estimate`:
+
+. A locked estimator throws `LockedException`; one that is not ready throws `NotReadyException`.
+  `isReady()` of the base class is `arePointsAvailable()` and a valid list of points (same size, at least `numKParams`
+  points, checked again with the current `numKParams`). The weighted version only checks that points and weights are
+  available (see below).
+. The estimator is locked, so that no setting changes during the estimation (they throw `LockedException`), and
+  `onEstimateStart` is notified. The `locked` flag is reset in a `finally` block.
+. The rows of stem:[A] and the vector stem:[\mathbf{b}] are filled with `fillRows` (the weight of the LMSE estimator
+  is 1).
+The undistorted points are normalised with `Point2D.normalize()` first, which rescales the homogeneous coordinates of
+a
+  point but not the point it represents.
+. `DistortionLinearSolver.solve` divides each column by its Euclidean norm and solves the system with
+`EconomyQRDecomposer` (`irurueta-algebra`), with a relative tolerance of `1e-12` on the diagonal of stem:[R]. The
+solution is
+  divided by the column norms. Scaling columns does not change the least squares solution, whereas scaling rows
+  would (it would change the weights), which is why only columns are scaled.
+. A `RadialDistortion` with the solution, the centre and the intrinsic parameters is returned, and `onEstimateEnd` is
+  notified. `onEstimationProgressChange` of the listener is not called by these estimators.
+
+[#radial-lmse]
+== Which correspondences are used: `setLMSESolutionAllowed`
+
+`LMSERadialDistortionEstimator` has `isLMSESolutionAllowed()` and `setLMSESolutionAllowed(boolean)` (a
+`LockedException` if the estimator is locked). The default is `false`
+(`DEFAULT_ALLOW_LMSE_SOLUTION`), so the estimator does not fit all the correspondences by default:
+
+* If it is `false`, only the first `numKParams` correspondences of the lists (the minimum,
+  `getMinNumberOfMatchedPoints()`) are used, in the order of the lists, and the rest are ignored. The system has
+  `2 * numKParams` rows, so with noise it is solved with no redundancy and the result is very sensitive to the noise
+  of those points. With the default of two coefficients the first two points are used. If they are at similar radii the
+  result is meaningless (see the first example).
+* If it is `true`, the system has two rows per correspondence and the result is the least squares fit over all of them.
+
+The Javadoc of the setter, the getter and the field of the class says that "the 6 first correspondences" are used when
+the LMSE solution is not allowed. That is wrong: the code uses `getMinNumberOfMatchedPoints()`, that is `numKParams`
+correspondences (2 by default).
+
+The consequence is that `new LMSERadialDistortionEstimator(...)` followed by `estimate()` does not use all the data:
+call
+`setLMSESolutionAllowed(true)` whenever there are more correspondences than coefficients. The constructors with a
+distortion
+centre keep the default `false` as well (the field is initialised to `false`).
+
+`RadialDistortion.setFromPointsAndCenter` (and the constructor of `RadialDistortion` that takes two pairs of points)
+uses
+this estimator with `setLMSESolutionAllowed(false)` and two correspondences: it needs two points at different radii.
+
+[#radial-weighted]
+== Weighted version
+
+`WeightedRadialDistortionEstimator` takes an array of weights, one per correspondence, in the constructors with
+three or more arguments or in `setPointsAndWeights` (all of them throw `IllegalArgumentException` when a list or the
+array
+is `null`, the sizes differ, or there are fewer points than `numKParams`). Its defaults are:
+
+* `DEFAULT_MAX_POINTS = 50`: `setMaxPoints(maxPoints)` changes the number of points used; a value below
+  `getMinNumberOfMatchedPoints()` throws `IllegalArgumentException`. The estimator uses the `maxPoints` correspondences
+  selected by `WeightSelection.selectWeights` of `irurueta-numerical`.
+* `DEFAULT_SORT_WEIGHTS = true`: `setSortWeightsEnabled(boolean)`. If it is `true` the `maxPoints` correspondences with
+the largest weights are used; if it is `false` the first `maxPoints` in the order of the lists are used (all of them
+if
+there are fewer). Unlike the LMSE estimator there is no flag to restrict the fit to the minimum: with 60 points and
+the
+  default, the 50 with the largest weights are fitted.
+* The weight is the factor of the residual, as explained above: if the standard deviation of the noise of the measured
+  point stem:[i] is stem:[\sigma_i], the maximum likelihood weight is stem:[w_i = 1/\sigma_i]. Only the ratios between
+weights matter, and a weight of 0 removes a point. The weights are not validated: if all the selected weights are 0
+(or
+  all the selected points are at the centre) a column of the system is zero and the estimator throws
+  `RadialDistortionEstimatorException`.
+* `isReady()` is `arePointsAvailable() && areWeightsAvailable()`. Unlike the base class it does not check the minimum
+number of points against `numKParams` again, so after `setNumKParams` raises the number of coefficients above the
+number
+  of points, `estimate()` throws `RadialDistortionEstimatorException` (rank deficient) instead of `NotReadyException`.
+  `setPoints` of the base class replaces the points only: use `setPointsAndWeights` to change both.
+
+[#radial-degenerate]
+== Degenerate inputs and exceptions
+
+[cols="3,2,4",options="header"]
+|===
+|Input |Result |Why
+
+|Fewer correspondences than `numKParams`, lists of different sizes or `null` lists (constructors and `setPoints`)
+|`IllegalArgumentException`
+|Checked by `areValidPoints`.
+
+|`setNumKParams(0)` or a negative value
+|`IllegalArgumentException`
+|`MIN_K_PARAMS = 1`.
+
+|`estimate()` without points (or, for the weighted one, without weights)
+|`NotReadyException`
+|`isReady()` is `false`.
+
+|Any setter or `estimate()` while an estimation is running (from a listener)
+|`LockedException`
+|`isLocked()` is `true`.
+
+|All the used points at the same distance from the centre with two or more coefficients (also in the minimal system)
+|`RadialDistortionEstimatorException`, caused by a `RankDeficientMatrixException`
+|The rank of the system is the number of different radii (see above). The diagonal of stem:[R] of the scaled system is
+ below `1e-12`.
+
+|All the used points at the centre, or all the selected weights 0
+|`RadialDistortionEstimatorException` with the message "Degenerate system: column 0 has a zero or non-finite norm"
+|The first column is zero; checked before the decomposition.
+
+|Points aligned with the centre (on a horizontal or vertical line through it)
+|Valid
+|The rows of the other coordinate still carry the information; there is no division by zero.
+
+|Radii that are different but very close (0.5 and 0.5001 in the tests)
+|Valid; with noisy data the coefficients can be very inaccurate
+|The system is full rank for the tolerance, but badly conditioned.
+
+|A non-invertible intrinsic matrix (a focal length of 0)
+|`RadialDistortionException` from the setter
+|`K^-1` cannot be computed.
+|===
+
+Both estimator exceptions come from `RadialDistortionEstimatorException`, a `GeometryEstimatorException`.
+The `RadialDistortion` that is returned is not checked for monotonicity: with noisy or too few data the coefficients
+can describe a map that folds inside the image (see xref:distortion-radial.adoc[] and
+xref:lens-distortion.adoc[] for the range where it can be inverted).
+
+[#radial-numerical]
+== Numerical considerations and complexity
+
+* The columns of stem:[A] are stem:[r^2, r^4, \dots], which differ by many orders of magnitude (for pixels, stem:[r^2]
+  can be
+  of the order of stem:[10^5]). Scaling each column to unit norm makes the QR decomposition well conditioned, and the
+  coefficients are scaled back; rows are never scaled because that would change the solution. The tolerance
+  `1e-12` is therefore relative.
+* A least squares solution by QR is used, not the normal equations, so the condition number is not squared.
+  With stem:[n] equal to 3 or more the columns are strongly correlated (they are powers of the same variable), so the
+coefficients of the high orders are determined with large uncertainty even when the fitted map is accurate: look at
+the
+  error of the distorted points, not at the individual coefficients (as the examples show).
+* Choose `numKParams` as small as the lens needs: two coefficients are enough for most lenses.
+* Complexity: the matrix has stem:[2p] rows (stem:[p] is the number of correspondences, or of selected ones) and
+  stem:[n]
+  columns, so filling it and the QR decomposition cost stem:[O(p\,n^2)] time and stem:[O(p\,n)] memory. In the weighted
+  version the matrix has two rows per correspondence of the lists, and those that are not selected are zero rows, so
+  the cost is stem:[O(P\,n^2)] with stem:[P] the number of correspondences of the lists (the selection of the weights
+  sorts them).
+* Instances are not thread-safe: they are meant to be configured and executed from a single thread for performance
+  reasons. Inputs are never modified apart from the `normalize()` of the undistorted points mentioned above.
+
+[#radial-examples]
+== Examples
+
+=== LMSE estimator with and without all the points
+
+Forty correspondences at radii between 40 and 430 pixels, measured with a noise of 0.2 pixels, for
+stem:[k_1 = -0.25] and stem:[k_2 = 0.08] with centre stem:[(320, 240)] and focal length 800. The helper `rms` returns
+the
+root mean square distance, in pixels, between the distorted points of the estimated and of the true distortion over a
+grid of the image.
+
+[source,java]
+----
+import com.irurueta.geometry.InhomogeneousPoint2D;
+import com.irurueta.geometry.Point2D;
+import com.irurueta.geometry.distortion.RadialDistortion;
+import com.irurueta.geometry.distortion.estimators.LMSERadialDistortionEstimator;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Locale;
+import java.util.Random;
+
+/** Root mean square distance, in pixels, between the distorted points of two distortions over a grid. */
+static double rms(final RadialDistortion estimated, final RadialDistortion truth) throws Exception {
+    var sum = 0.0;
+    var count = 0;
+    for (var x = 40.0; x <= 600.0; x += 40.0) {
+        for (var y = 40.0; y <= 440.0; y += 40.0) {
+            final var point = new InhomogeneousPoint2D(x, y);
+            final var a = estimated.distort(point);
+            final var b = truth.distort(point);
+            sum += Math.pow(a.getInhomX() - b.getInhomX(), 2) + Math.pow(a.getInhomY() - b.getInhomY(), 2);
+            count++;
+        }
+    }
+    return Math.sqrt(sum / count);
+}
+
+final var center = new InhomogeneousPoint2D(320.0, 240.0);
+final var truth = new RadialDistortion(new double[]{-0.25, 0.08}, center, 800.0, 800.0, 0.0);
+
+final var undistorted = new ArrayList<Point2D>();
+final var distorted = new ArrayList<Point2D>();
+final var random = new Random(1);
+for (var i = 0; i < 40; i++) {
+    final var angle = 0.7 * i;
+    final var radius = 40.0 + 10.0 * i;                       // pixels, from 40 to 430
+    final var point = new InhomogeneousPoint2D(320.0 + radius * Math.cos(angle), 240.0 + radius * Math.sin(angle));
+    final var d = truth.distort(point);
+    undistorted.add(point);
+    distorted.add(new InhomogeneousPoint2D(d.getInhomX() + 0.2 * random.nextGaussian(),
+            d.getInhomY() + 0.2 * random.nextGaussian()));    // noise of 0.2 pixels
+}
+
+final var estimator = new LMSERadialDistortionEstimator(distorted, undistorted);
+estimator.setIntrinsic(center, 800.0, 800.0, 0.0);           // centre and focal lengths define the radius r
+
+final var firstOnly = estimator.estimate();                  // default: only the first 2 correspondences
+estimator.setLMSESolutionAllowed(true);
+final var all = estimator.estimate();                        // the 40 correspondences
+
+System.out.println("first 2 " + Arrays.toString(firstOnly.getKParams()));
+System.out.println("all 40  " + Arrays.toString(all.getKParams()));
+System.out.printf(Locale.ROOT, "error (px) first 2: %.1f, all 40: %.2f%n", rms(firstOnly, truth), rms(all, truth));
+----
+
+Results (the noise is generated with `new Random(1)`, so they are reproducible):
+
+----
+first 2 [10.677261581909349, -3121.5598006127666]
+all 40  [-0.2520046977276241, 0.08712607186015446]
+error (px) first 2: 10126.2, all 40: 0.03
+----
+
+With the default, only the first two correspondences (at 40 and 50 pixels from the centre, which is almost the same
+radius) are used and the result is absurd. With all the correspondences the coefficients are close to the true ones
+(stem:[-0.25] and stem:[0.08]) and the map is accurate to 0.03 pixels.
+
+=== One radius: the system is not determined
+
+All the points are 300 pixels from the centre (normalised radius 0.375), without noise. Two coefficients cannot be
+estimated, one can.
+
+[source,java]
+----
+final var center = new InhomogeneousPoint2D(320.0, 240.0);
+final var truth = new RadialDistortion(new double[]{-0.25, 0.08}, center, 800.0, 800.0, 0.0);
+
+final var undistorted = new ArrayList<Point2D>();
+final var distorted = new ArrayList<Point2D>();
+for (var i = 0; i < 12; i++) {                              // all the points at 300 pixels from the centre
+    final var angle = 0.5 * i;
+    final var point = new InhomogeneousPoint2D(320.0 + 300.0 * Math.cos(angle), 240.0 + 300.0 * Math.sin(angle));
+    undistorted.add(point);
+    distorted.add(truth.distort(point));
+}
+
+final var estimator = new LMSERadialDistortionEstimator(distorted, undistorted);
+estimator.setIntrinsic(center, 800.0, 800.0, 0.0);
+estimator.setLMSESolutionAllowed(true);
+try {
+    estimator.estimate();                                    // two coefficients, one radius
+} catch (final RadialDistortionEstimatorException e) {
+    System.out.println("two coefficients: " + e.getCause().getClass().getSimpleName());
+}
+
+estimator.setNumKParams(1);                                  // one coefficient is determined
+System.out.println("one coefficient: " + estimator.estimate().getK1());
+----
+
+Results (the example also needs
+`import com.irurueta.geometry.distortion.estimators.RadialDistortionEstimatorException`):
+
+----
+two coefficients: RankDeficientMatrixException
+one coefficient: -0.23874999999999985
+----
+
+The value of the only coefficient is the factor stem:[k_1 + k_2 \cdot 0.375^2 = -0.25 + 0.08 \cdot 0.140625 = -0.23875]
+of the true distortion at that radius.
+
+=== Weighted estimator
+
+Sixty correspondences at radii between 40 and 453 pixels. The points with an even index are measured with a standard
+deviation of 0.05 pixels and the odd ones of 3 pixels, so the optimal weights are 20 and 0.333. The weighted estimator
+uses all of them (`setMaxPoints(60)`, because the default is 50) and is compared with the LMSE estimator over the same
+points. The helper `rms` and the imports are those of the first example, with `WeightedRadialDistortionEstimator`.
+
+[source,java]
+----
+final var center = new InhomogeneousPoint2D(320.0, 240.0);
+final var truth = new RadialDistortion(new double[]{-0.25, 0.08}, center, 800.0, 800.0, 0.0);
+
+final var undistorted = new ArrayList<Point2D>();
+final var distorted = new ArrayList<Point2D>();
+final var weights = new double[60];
+final var random = new Random(7);
+for (var i = 0; i < 60; i++) {
+    final var angle = 0.7 * i;
+    final var radius = 40.0 + 7.0 * i;
+    final var point = new InhomogeneousPoint2D(320.0 + radius * Math.cos(angle), 240.0 + radius * Math.sin(angle));
+    final var d = truth.distort(point);
+    final var sigma = i % 2 == 0 ? 0.05 : 3.0;                // odd points are 60 times less precise
+    undistorted.add(point);
+    distorted.add(new InhomogeneousPoint2D(d.getInhomX() + sigma * random.nextGaussian(),
+            d.getInhomY() + sigma * random.nextGaussian()));
+    weights[i] = 1.0 / sigma;                                 // optimal weight
+}
+
+final var lmse = new LMSERadialDistortionEstimator(distorted, undistorted);
+lmse.setIntrinsic(center, 800.0, 800.0, 0.0);
+lmse.setLMSESolutionAllowed(true);
+
+final var weighted = new WeightedRadialDistortionEstimator(distorted, undistorted, weights);
+weighted.setIntrinsic(center, 800.0, 800.0, 0.0);
+weighted.setMaxPoints(60);                                    // the default is 50: use all the points
+
+final var unweightedResult = lmse.estimate();
+final var weightedResult = weighted.estimate();
+System.out.println("unweighted " + Arrays.toString(unweightedResult.getKParams()));
+System.out.println("weighted   " + Arrays.toString(weightedResult.getKParams()));
+System.out.printf(Locale.ROOT, "error (px) unweighted: %.3f, weighted: %.3f%n",
+        rms(unweightedResult, truth), rms(weightedResult, truth));
+----
+
+Results:
+
+----
+unweighted [-0.23974891373436222, 0.0418079502970358]
+weighted   [-0.2505379534389748, 0.08276102840159247]
+error (px) unweighted: 0.126, weighted: 0.005
+----
+
+The weighted fit is practically exact, whereas the noisy points spoil the unweighted one (stem:[k_2 = 0.042] instead of
+0.08). With the default `maxPoints` of 50 the ten points with the smallest weights are dropped, and the result is
+`[-0.25055, 0.08280]` with an error of 0.005 pixels (checked by running the same code with `setMaxPoints(50)`).
+
+[#radial-code]
+== Where it lives in code
+
+* `RadialDistortionEstimator` (abstract): settings (`setPoints`, `setDistortionCenter`, `setIntrinsic`,
+  `setNumKParams`, `setListener`), `isReady`, `getMinNumberOfMatchedPoints`, `fillRows` and `solve`, and the factory
+  `create()` / `create(type)` (`LMSE_RADIAL_DISTORTION_ESTIMATOR` by default).
+* `LMSERadialDistortionEstimator` and `WeightedRadialDistortionEstimator`: `estimate()`.
+* `DistortionLinearSolver` (package private): column scaling and QR solve, shared with the linear fitters of
+  xref:distortion-estimators-linear.adoc[].
+
+The statements of this page were checked in these classes and in `RadialDistortionEstimatorTest`,
+`LMSERadialDistortionEstimatorTest` and `WeightedRadialDistortionEstimatorTest`, and the numbers of the examples were
+obtained by running them against the library. The equations of the derivation were also checked by building stem:[A] and
+stem:[\mathbf{b}] by hand for noise-free points (centre stem:[(320, 240)], focal length 800) and solving them: the
+coefficients agree with those of the estimator to 13 digits.
+
+== References
+
+Full citations are in the xref:reference.adoc#bibliography[bibliography].
+
+* xref:reference.adoc#bib-brown-1971[Brown, 1971] for the radial model (cited, not consulted; the formula was read from
+  the code and Javadoc of `RadialDistortion`).
+* xref:reference.adoc#bib-zhang-2000[Zhang, 2000] for the linear estimation of radial coefficients from the residual of
+  the ideal projection (cited, not consulted; the equations here were derived from the code).
+* xref:reference.adoc#bib-golub-van-loan[Golub & Van Loan] for linear least squares by QR decomposition (cited, not
+  consulted).
+
+== Key classes
+
+* `com.irurueta.geometry.distortion.estimators`: `RadialDistortionEstimator`, `LMSERadialDistortionEstimator`,
+  `WeightedRadialDistortionEstimator`, `RadialDistortionEstimatorType`, `RadialDistortionEstimatorListener`,
+  `RadialDistortionEstimatorException`.
+* `com.irurueta.geometry.distortion`: `RadialDistortion`, `RadialDistortionException`.
+* `com.irurueta.algebra` (`irurueta-algebra`): `Matrix`, `EconomyQRDecomposer`.
+* `com.irurueta.numerical.robust` (`irurueta-numerical`): `WeightSelection`.
+
+== Related pages
+
+* xref:distortion-radial.adoc[] -- the Brown radial model that these estimators fit.
+* xref:distortion-estimators.adoc[] -- overview of all the distortion estimators and how to choose one.
+* xref:distortion-estimators-robust.adoc[] -- robust versions (RANSAC, LMedS, MSAC, PROSAC, PROMedS) and refinement.
+* xref:distortion-estimators-linear.adoc[] -- linear fits of the other models, which share the solver.
+* xref:lens-distortion.adoc[] -- conventions, models and the inverse.
+* xref:estimators.adoc[] -- the general estimators framework.

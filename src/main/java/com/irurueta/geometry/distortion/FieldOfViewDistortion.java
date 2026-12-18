@@ -39,6 +39,9 @@ package com.irurueta.geometry.distortion;
  * <p>
  * Instances of this class are not thread-safe: they are meant to be configured and used from a single thread for
  * performance reasons.
+ * <p>
+ * See the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/distortion-field-of-view.html">Lens distortion: field of view model</a>.
  */
 public class FieldOfViewDistortion extends NormalizedDistortion {
 

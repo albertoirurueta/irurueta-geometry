@@ -29,6 +29,9 @@ import java.util.List;
  * camera model.
  * This class is abstract, specific implementations for each kind of supported
  * distortion exists.
+ * <p>
+ * See the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/lens-distortion.html">Lens Distortion</a>.
  */
 public abstract class Distortion implements Serializable {
 

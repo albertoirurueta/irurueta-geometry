@@ -19,6 +19,9 @@ import com.irurueta.geometry.estimators.GeometryEstimatorException;
 
 /**
  * Thrown when the estimation of a lens distortion model fails.
+ * <p>
+ * See the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/distortion-estimators.html">Distortion estimators: overview</a>.
  */
 public class DistortionEstimatorException extends GeometryEstimatorException {
 

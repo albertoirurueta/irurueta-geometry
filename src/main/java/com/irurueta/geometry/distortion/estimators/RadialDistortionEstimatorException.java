@@ -19,6 +19,9 @@ import com.irurueta.geometry.estimators.GeometryEstimatorException;
 
 /**
  * Thrown when radial distortion estimation fails.
+ * <p>
+ * See the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/distortion-estimators-radial.html">Distortion estimators: Brown radial</a>.
  */
 public class RadialDistortionEstimatorException extends GeometryEstimatorException {
 

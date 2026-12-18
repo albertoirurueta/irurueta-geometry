@@ -60,6 +60,9 @@ import java.util.List;
  * Typically, a refiner is used by a robust estimator, however it can also be useful in some other situations.
  * Instances of this class are not thread-safe: they are meant to be configured and executed from a single thread
  * for performance reasons.
+ * <p>
+ * See the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/distortion-estimators-robust.html">Distortion estimators: robust estimators and refiners</a>.
  */
 public class RadialDistortionRefiner extends PairMatchesAndInliersDataRefiner<RadialDistortion, Point2D, Point2D> {
 

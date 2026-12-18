@@ -39,8 +39,7 @@ import java.util.function.IntPredicate;
  * for performance reasons.
  * <p>
  * See the documentation page
- * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/triangles-polygons.html#convex-hull-3d">Triangles
- * and Polygons</a> and the bibliography entries
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/triangulation-convex-hull.html#convex-hull-3d">Triangulation: convex hull in 3D</a> and the bibliography entries
  * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-bowyer">bib-bowyer</a>,
  * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-watson">bib-watson</a>.
  */

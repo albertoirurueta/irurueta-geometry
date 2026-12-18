@@ -19,6 +19,9 @@ package com.irurueta.geometry.distortion;
  * Kind of distortion.
  * Each kind documents the number and order of the parameters returned by
  * {@link Distortion#getParameters()} and accepted by {@link Distortion#setParameters(double[])}.
+ * <p>
+ * See the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/lens-distortion.html">Lens Distortion</a>.
  */
 public enum DistortionKind {
     /**

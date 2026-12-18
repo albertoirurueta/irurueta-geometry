@@ -17,6 +17,9 @@ package com.irurueta.geometry.distortion;
 
 /**
  * Raised when an error occurs while using a RadialDistortion.
+ * <p>
+ * See the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/distortion-radial.html">Lens distortion: Brown radial model</a>.
  */
 public class RadialDistortionException extends DistortionException {
     /**

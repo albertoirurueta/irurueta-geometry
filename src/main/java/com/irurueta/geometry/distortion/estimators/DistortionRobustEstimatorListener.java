@@ -18,6 +18,9 @@ package com.irurueta.geometry.distortion.estimators;
 /**
  * Listener to be notified of events such as when estimation starts, ends or
  * when progress changes.
+ * <p>
+ * See the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/distortion-estimators-robust.html">Distortion estimators: robust estimators and refiners</a>.
  */
 public interface DistortionRobustEstimatorListener {
     /**

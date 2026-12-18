@@ -19,8 +19,7 @@ package com.irurueta.geometry;
  * This enumeration defines triangulator methods.
  * <p>
  * The mathematical details of each method are explained in the documentation page
- * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/triangles-polygons.html">Triangles
- * and Polygons</a>.
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/triangulation.html">Triangulation: choosing a method</a>.
  */
 public enum TriangulatorMethod {
     /**
