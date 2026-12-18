@@ -318,7 +318,7 @@ public abstract class DistortionEstimator {
 
     /**
      * Fits the current kind of distortion to the points whose flag is set, multiplying residuals by the weights.
-     * Locking and listener notifications are handled here.
+     * Callers are responsible for locking and for notifying the listener.
      *
      * @param weights  weights of each point, or null if all of them are 1.
      * @param selected flags of the points to be used, or null to use all of them.

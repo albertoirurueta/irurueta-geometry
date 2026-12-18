@@ -46,13 +46,13 @@ final class DistortionLinearSolver {
      * @param aMatrix matrix of the linear system. It is modified by this method.
      * @param b       right hand side of the linear system.
      * @return solution of the system.
-     * @throws AlgebraException                   if the system cannot be solved, or if it is rank deficient.
-     * @throws RadialDistortionEstimatorException if a column has a zero or non-finite norm (e.g. all the points
-     *                                            are at the distortion center or all the weights are zero) or a
-     *                                            coefficient is not finite.
+     * @throws AlgebraException             if the system cannot be solved, or if it is rank deficient.
+     * @throws DistortionEstimatorException if a column has a zero or non-finite norm (e.g. all the points are at the
+     *                                      distortion center or all the weights are zero) or a coefficient is not
+     *                                      finite.
      */
     static double[] solve(final Matrix aMatrix, final double[] b) throws AlgebraException,
-            RadialDistortionEstimatorException {
+            DistortionEstimatorException {
         final var rows = aMatrix.getRows();
         final var columns = aMatrix.getColumns();
         final var norms = new double[columns];
@@ -64,7 +64,7 @@ final class DistortionLinearSolver {
             }
             final var norm = Math.sqrt(sum);
             if (!Double.isFinite(norm) || norm <= 0.0) {
-                throw new RadialDistortionEstimatorException("Degenerate system: column " + j
+                throw new DistortionEstimatorException("Degenerate system: column " + j
                         + " has a zero or non-finite norm");
             }
             norms[j] = norm;
@@ -83,7 +83,7 @@ final class DistortionLinearSolver {
         for (var j = 0; j < columns; j++) {
             params[j] /= norms[j];
             if (!Double.isFinite(params[j])) {
-                throw new RadialDistortionEstimatorException("Non finite coefficient " + j);
+                throw new DistortionEstimatorException("Non finite coefficient " + j);
             }
         }
         return params;

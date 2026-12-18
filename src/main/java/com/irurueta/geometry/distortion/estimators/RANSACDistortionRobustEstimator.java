@@ -248,8 +248,7 @@ public class RANSACDistortionRobustEstimator extends DistortionRobustEstimator {
             throw new NotReadyException();
         }
 
-        // the listener is created before locking, and fails if number of coefficients or intrinsic parameters
-        // are not valid
+        // the listener captures the current kind and subset size, so it is created on each estimation
         final var innerEstimator = new RANSACRobustEstimator<>(new RobustListener() {
             @Override
             public double getThreshold() {

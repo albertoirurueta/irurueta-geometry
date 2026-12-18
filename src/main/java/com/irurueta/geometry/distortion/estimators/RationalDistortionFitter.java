@@ -216,7 +216,7 @@ class RationalDistortionFitter extends DistortionFitter {
                 }
             }
             return result;
-        } catch (final AlgebraException | RadialDistortionEstimatorException e) {
+        } catch (final AlgebraException | DistortionEstimatorException e) {
             return null;
         }
     }

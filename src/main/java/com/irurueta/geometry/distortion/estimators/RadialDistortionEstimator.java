@@ -709,7 +709,11 @@ public abstract class RadialDistortionEstimator {
      */
     double[] solve(final Matrix aMatrix, final double[] b) throws AlgebraException,
             RadialDistortionEstimatorException {
-        return DistortionLinearSolver.solve(aMatrix, b);
+        try {
+            return DistortionLinearSolver.solve(aMatrix, b);
+        } catch (final DistortionEstimatorException e) {
+            throw new RadialDistortionEstimatorException(e.getMessage(), e);
+        }
     }
 
     /**

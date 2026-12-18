@@ -91,7 +91,7 @@ abstract class LinearDistortionFitter extends DistortionFitter {
             }
 
             return DistortionLinearSolver.solve(a, b);
-        } catch (final AlgebraException | RadialDistortionEstimatorException e) {
+        } catch (final AlgebraException e) {
             throw new DistortionEstimatorException(e);
         }
     }

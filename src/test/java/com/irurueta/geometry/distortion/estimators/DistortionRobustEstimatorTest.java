@@ -364,6 +364,37 @@ class DistortionRobustEstimatorTest implements DistortionRobustEstimatorListener
         assertEquals(KIND.getNumParameters(), covariance.getColumns());
     }
 
+    @ParameterizedTest
+    @EnumSource(value = RobustEstimatorMethod.class)
+    void getInliersData_whenResultIsRefined_matchesReturnedDistortion(final RobustEstimatorMethod method)
+            throws Exception {
+        final var data = DistortionRobustTestSupport.generate(KIND, DistortionRobustTestSupport.NUM_POINTS,
+                DistortionRobustTestSupport.NOISE, SEED);
+        final var estimator = DistortionRobustEstimator.create(KIND, data.distortedPoints(), data.undistortedPoints(),
+                data.qualityScores(), method);
+
+        final var result = estimator.estimate();
+
+        final var inliersData = estimator.getInliersData();
+        final var inliers = inliersData.getInliers();
+        final var residuals = inliersData.getResiduals();
+        assertEquals(inliers.cardinality(), inliersData.getNumInliers());
+        assertEquals(DistortionRobustTestSupport.NUM_POINTS, residuals.length);
+        var maxInlier = 0.0;
+        var minOutlier = Double.MAX_VALUE;
+        final var predicted = Point2D.create();
+        for (var i = 0; i < residuals.length; i++) {
+            result.distort(data.undistortedPoints().get(i), predicted);
+            assertEquals(predicted.distanceTo(data.distortedPoints().get(i)), residuals[i], 1e-12);
+            if (inliers.get(i)) {
+                maxInlier = Math.max(maxInlier, residuals[i]);
+            } else {
+                minOutlier = Math.min(minOutlier, residuals[i]);
+            }
+        }
+        assertTrue(maxInlier < minOutlier);
+    }
+
     private static DistortionKind[] kinds() {
         return DistortionTestData.kinds();
     }

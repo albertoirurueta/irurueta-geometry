@@ -532,6 +532,9 @@ public abstract class DistortionRobustEstimator {
 
     /**
      * Gets data related to inliers found after estimation.
+     * When the result has been refined, inliers and residuals are the ones of the returned distortion, and inliers are
+     * the points whose residual is not greater than {@link #getRefinementInlierThreshold()}. Otherwise, this is the
+     * data provided by the robust method.
      *
      * @return data related to inliers found after estimation, or null if not available.
      */
@@ -779,10 +782,11 @@ public abstract class DistortionRobustEstimator {
 
     /**
      * Attempts to refine the estimated distortion using all the found inliers.
-     * The refinement is repeated, up to {@link #MAX_REFINEMENT_PASSES} times, selecting as inliers the points whose
-     * residual with the refined distortion is not greater than {@link #getRefinementInlierThreshold()}, because the
-     * preliminary solution of a subset of few points can leave out many true inliers (typically when the robust
-     * method stops early).
+     * The refinement is repeated, up to {@link #MAX_REFINEMENT_PASSES} times, selecting again the inliers with the
+     * refined distortion, because the preliminary solution of a subset of few points can leave out many true inliers
+     * (typically when the robust method stops early). Inliers are the points whose residual is not greater than 3, 2
+     * and then 1 times {@link #getRefinementInlierThreshold()} after the first, the second and the following passes.
+     * When the result is refined, {@link #getInliersData()} is replaced by the data of the refined distortion.
      * If the refinement is disabled, fails or does not improve the result, the provided distortion is returned.
      *
      * @param distortion distortion to be refined.
@@ -795,6 +799,7 @@ public abstract class DistortionRobustEstimator {
         }
 
         var current = distortion;
+        InliersData refinedInliersData = null;
         BitSet previousInliers = null;
         try {
             var refiner = new DistortionRefiner(current, keepCovariance, getInliersData(), undistortedPoints,
@@ -810,20 +815,25 @@ public abstract class DistortionRobustEstimator {
                 if (!improved) {
                     break;
                 }
-                current = result;
 
                 // select the inliers of the refined distortion for the next pass
                 final var total = distortedPoints.size();
                 final var inliers = new BitSet(total);
+                final var nominalInliers = new BitSet(total);
                 final var residuals = new double[total];
                 final var testPoint = Point2D.create(CoordinatesType.INHOMOGENEOUS_COORDINATES);
                 // the threshold is wider on the first passes, because a model estimated from few points can be
                 // far from the real one, and it decreases to the nominal one once the model is closer
-                final var threshold = Math.max(1.0, INITIAL_THRESHOLD_FACTOR - pass) * getRefinementInlierThreshold();
+                final var nominalThreshold = getRefinementInlierThreshold();
+                final var threshold = Math.max(1.0, INITIAL_THRESHOLD_FACTOR - pass) * nominalThreshold;
                 for (var i = 0; i < total; i++) {
-                    residuals[i] = computeResidual(current, i, testPoint);
+                    residuals[i] = computeResidual(result, i, testPoint);
                     inliers.set(i, residuals[i] <= threshold);
+                    nominalInliers.set(i, residuals[i] <= nominalThreshold);
                 }
+                current = result;
+                refinedInliersData = new RefinedInliersData(nominalInliers, residuals);
+
                 final var numInliers = inliers.cardinality();
                 if (numInliers < preliminarySubsetSize
                         || (pass >= INITIAL_THRESHOLD_FACTOR - 1 && inliers.equals(previousInliers))) {
@@ -835,6 +845,11 @@ public abstract class DistortionRobustEstimator {
             }
         } catch (final LockedException | NotReadyException | RefinerException | RuntimeException ignore) {
             // refinement failed, so we keep the last valid value
+        }
+
+        if (refinedInliersData != null) {
+            // this is done at the end, because the thresholds depend on the data of the robust method
+            inliersData = refinedInliersData;
         }
         return current;
     }
@@ -1027,6 +1042,39 @@ public abstract class DistortionRobustEstimator {
         @Override
         public double[] getQualityScores() {
             return null;
+        }
+    }
+
+    /**
+     * Inliers and residuals of a refined distortion.
+     */
+    private static final class RefinedInliersData extends InliersData {
+
+        /**
+         * Points considered inliers.
+         */
+        private final BitSet inliers;
+
+        /**
+         * Constructor.
+         *
+         * @param inliers   points considered inliers.
+         * @param residuals residuals of all the points.
+         */
+        private RefinedInliersData(final BitSet inliers, final double[] residuals) {
+            this.inliers = inliers;
+            this.residuals = residuals;
+            this.numInliers = inliers.cardinality();
+        }
+
+        /**
+         * Gets the points considered inliers.
+         *
+         * @return points considered inliers.
+         */
+        @Override
+        public BitSet getInliers() {
+            return inliers;
         }
     }
 }

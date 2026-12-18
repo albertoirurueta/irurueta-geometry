@@ -641,6 +641,8 @@ They work like the <<radial-distortion-estimators,radial ones>> (same `setConfid
   (a `LMSEDistortionEstimator` over the inliers) and the inliers are selected again with the refined model, repeating up
   to 10 times with a threshold of 3, 2 and then 1 times the nominal one; LMedS and PROMedS use 3 times their estimated
   threshold as nominal one. If the refinement fails or does not improve the result, the unrefined model is returned.
+  When the model is refined, `getInliersData()` returns its inliers (with the nominal threshold) and residuals, instead
+  of the ones found by the robust method.
 * Outliers: the estimators are tested with 20% of outliers; LMedS and PROMedS need less than 50%. The random sampling of
   `irurueta-numerical` cannot be seeded, and in rare runs (about 1% with PROSAC) the model found with noisy data is poor,
   so the tests tolerate one failure among three runs.
