@@ -255,10 +255,6 @@ solution is
   result is meaningless (see the first example).
 * If it is `true`, the system has two rows per correspondence and the result is the least squares fit over all of them.
 
-The Javadoc of the setter, the getter and the field of the class says that "the 6 first correspondences" are used when
-the LMSE solution is not allowed. That is wrong: the code uses `getMinNumberOfMatchedPoints()`, that is `numKParams`
-correspondences (2 by default).
-
 The consequence is that `new LMSERadialDistortionEstimator(...)` followed by `estimate()` does not use all the data:
 call
 `setLMSESolutionAllowed(true)` whenever there are more correspondences than coefficients. The constructors with a

@@ -264,14 +264,16 @@ input along the hull.
   coincident sets (all points within stem:[10^{-12}] relative to the extent of a line, `areColinear`: the largest cross
   product with the longest segment from the first point is at most stem:[10^{-12}] times its squared length).
 . *Duplicated points* are merged (first occurrence kept) so they are not fuzzed into degenerate triangles. Triangles
-  whose
-  area in original coordinates is below stem:[10^{-12}] times the squared extent (possible after fuzzing) are discarded.
+  for which twice the area in original coordinates is below stem:[10^{-12}] times the squared extent (the longest side
+  of
+  the bounding box) are discarded; they are possible after fuzzing.
 . *Triangles touching the super-triangle are dropped*, which can leave thin triangles along the hull missing because
   their
   circumcircle contains a super-triangle vertex. `fillHullPockets` rebuilds the boundary loop of the result and clips
-  empty ears over its reflex (clockwise) vertices until the convex hull is covered again. If the boundary is not a
-single
-  simple loop nothing is done.
+  empty ears over its reflex (clockwise) vertices, which normally covers the convex hull again. If no triangle is left
+  or
+  the boundary is not a single simple loop nothing is done, and the result is incomplete (see <<thin-clouds,very thin
+  clouds>>).
 . A final *Lawson flip pass* over all interior edges (`ConstrainedDelaunayTriangulator2D.flip` with no locked edges)
   restores the Delaunay property where the previous step changed it. The reported triangles keep the original vertex
   objects and, optionally, their indices in the input list (counterclockwise, one `int[3]` per triangle, in the same
@@ -407,14 +409,21 @@ are `TriangulatorException`; the message is given when there is one.
  only meaningful when the offsets from the best fit plane are small with respect to the spacing of the points.
 |===
 
-The reported triangles always cover the convex hull of the distinct points: the pocket repair of
-<<triangulator-2d>> exists for that reason.
+[#thin-clouds]
+*Very thin clouds.* For clouds that are not very thin the reported triangles cover the convex hull of the distinct
+points: the pocket repair of <<triangulator-2d>> exists for that reason. The repair needs a first result with a single
+simple boundary loop. When the cloud is very thin (measured from about 100 times longer than wide, and occasionally from
+10 times with 4 points) the engine can lose most or all of its triangles, and the result is then incomplete or an *empty
+list without an exception*. For example, the strictly convex pentagon
+stem:[(0,0),(1,0),(2,0.01),(3,0.03),(4,0.06)] gives 0 triangles. This is a defect of the library: check `isEmpty()` or
+compare the areas, and use ear clipping or the constrained method for thin convex polygons.
 
 [#numerics]
 == Numerical considerations and complexity
 
-* *Tolerances.* The only tolerances are relative: stem:[10^{-12}] for colinearity and for the minimum triangle area
-  (times the squared extent of the points), stem:[10^{-6}] for the fuzz, stem:[K=1000] for the super-triangle.
+* *Tolerances.* The only tolerances are relative: stem:[10^{-12}] for colinearity and for the minimum of
+  twice the triangle area (times the squared longest side of the bounding box of the points), stem:[10^{-6}] for the
+  fuzz, stem:[K=1000] for the super-triangle.
 Coordinates
   are used as they are: they are not normalised, only the in-circle determinant is translated to the query point.
 * *No exact predicates.* `inCircle` and the orientation tests are plain double arithmetic.

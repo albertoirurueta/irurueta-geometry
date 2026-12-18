@@ -120,9 +120,13 @@ flowchart TD
 
 Consequences worth knowing:
 
-* *Orientation matters.* Condition (b) is the convexity test for a *counterclockwise* polygon. Clockwise input has no
-  convex candidates, so every candidate is rejected and `TriangulatorException` is thrown (verified on the pentagon
-  of the figure, reversed). Use `Polygon2D.areVerticesClockwise()` to check, and reverse the list when needed;
+* *Orientation matters.* Condition (b) is the convexity test for a *counterclockwise* polygon. Clockwise input is
+  not supported: its convex corners are rejected, so the usual outcome is `TriangulatorException` (verified on the
+  pentagon of the figure, reversed). The exception is *not guaranteed*: the last triangle is not checked, so a clockwise
+  triangle is returned as it is, and some clockwise concave polygons, whose reflex corners look like ears, are
+  triangulated wrongly and silently. The quad stem:[(0,0),(0,4),(1,1),(4,0)], of area 4, gives two triangles with a
+  total
+  area of 12. Use `Polygon2D.areVerticesClockwise()` first, and reverse the list when needed;
   `ConstrainedDelaunayTriangulator2D` does this automatically.
 * *Complexity.* A successful ear test scans all stem:[r] remaining vertices, so one clip costs stem:[O(r)] when the
   first candidate succeeds and stem:[O(r^2)] in the worst case, because the scan restarts at index 0 after each cut.
@@ -135,6 +139,11 @@ Consequences worth knowing:
   geometric meaning.
 * *Holes are not supported* (the vertex list is a single boundary).
 * *Colinear intermediate vertices* are not removed beforehand; the test only discards a colinear *final* triangle.
+  In 2D a colinear corner is not reflex, so it can itself be clipped as an ear and give a *zero-area triangle*,
+  depending
+  on the first vertex of the list: the square stem:[(1,0),(2,0),(2,2),(0,2),(0,0)] gives triangles of areas 0, 2 and 2.
+  The
+  3D version never clips such a corner, and the constrained and automatic methods repair it.
 
 *3D (`VanGoghTriangulator3D`).* The 3D version does *not* project: the same loop is run on 3D points, with the same
 stem:[\tau_A] and stem:[\tau_d] computed from the 3D bounding box of the original polygon. Vertex matching compares
@@ -153,9 +162,9 @@ clamped to
 stem:[[-1,1]] before `acos`, because rounding used to give `NaN` for antiparallel normals and a reflex corner was then
 accepted as
 an ear. A candidate with a
-degenerate normal (`CoincidentPointsException`) is simply not an ear. For a planar polygon this is the 2D algorithm in
-the
-polygon's plane; for a non-planar one the "inside" test never triggers (off-plane vertices are never inside), so only
+degenerate normal (`CoincidentPointsException`) is simply not an ear. For a planar polygon without colinear
+corners this is the 2D algorithm in the polygon's plane; for a non-planar one the "inside" test never triggers
+(off-plane vertices are never inside), so only
 the
 orientation test filters candidates and the result is an approximation. Degenerate polygons throw
 `TriangulatorException` as in 2D.
@@ -372,12 +381,14 @@ section above and were read from the source.
 triangle has an area above stem:[\tau_A].
 |Non-finite coordinates (`NaN`) |`TriangulatorException("degenerate polygon")`, because the areas are not above the
 tolerance.
-|Clockwise outline in 2D |No candidate is convex, so no ear is found after a full scan: `TriangulatorException`.
-Reverse the
-list (`Polygon2D.areVerticesClockwise()` tells which case it is).
+|Clockwise outline in 2D |Not supported. Usually no ear is found after a full scan and `TriangulatorException` is
+thrown, but a clockwise
+triangle is returned as it is and some concave polygons give a wrong result without an exception (see
+<<scan-diagram,above>>). Reverse the list first (`Polygon2D.areVerticesClockwise()` tells which case it is).
 |Clockwise outline in 3D |Accepted, the orientation test is relative to the polygon (see the example).
 |A colinear corner in the middle of a side (square with an extra vertex, stem:[(0,0),(1,0),(2,0),(2,2),(0,2)]) |Not
-removed beforehand: 3 triangles (stem:[n-2]), one of them has the colinear vertex as a corner.
+removed beforehand: 3 triangles (stem:[n-2]), one of them has the colinear vertex as a corner. With another first vertex
+one of the 2D triangles can have zero area.
 |A repeated vertex, stem:[(0,0),(1,0),(1,0),(1,1),(0,1)] |3 triangles. A polygon vertex that matches a vertex of the
 candidate within the distance tolerance is skipped by the
 ear test, so the repeated vertex does not block the cut.

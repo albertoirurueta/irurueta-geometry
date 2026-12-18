@@ -317,9 +317,10 @@ try {
 }
 ----
 
-The snippet was compiled and run against the library. It prints `1.2000000000005673` for `omegaExact`,
-`1.2028788253901517` for `omegaNoisy`, `0.0` for `tooSmall`, `3.141591653589793` (that is stem:[\pi - 10^{-6}]) for
-`tooLarge`, and the message "At least 1 point with non-zero weight, and a radius other than 0 and 0.5 is required" for
+The snippet was compiled and run against the library. The values are `1.2000000000005673` for `omegaExact`,
+`1.2028788253901517` for `omegaNoisy`, `0.0` for `tooSmall` and `3.141591653589793` (that is stem:[\pi - 10^{-6}]) for
+`tooLarge`, and it prints the message "At least 1 point with non-zero weight, and a radius other than 0 and 0.5 is
+required" for
 the point of radius 0.5. The point of radius 0.5 of `radii` is ignored in the first two fits, and the noise is
 `java.util.Random` with seed 7: other seeds give other values of the same order. `tooSmall` and `tooLarge` are the two
 ends of the range: a point at stem:[r = 0.2] observed at 0.1 (the lens would have to shrink it, which the model cannot

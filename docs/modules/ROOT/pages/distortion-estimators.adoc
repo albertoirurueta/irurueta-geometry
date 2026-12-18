@@ -41,7 +41,8 @@ xref:reference.adoc#bib-zhang-2000[Zhang].
 [#cost-function]
 == Cost function
 
-All the estimators minimise the sum of the squared distances, in the distorted plane, between the observed points and
+All the estimators except the one of the division model (see below) minimise the sum of the squared distances, in the
+distorted plane, between the observed points and
 the ones that the model predicts from the undistorted points, each one multiplied by the squared weight of its pair of
 points:
 
@@ -156,9 +157,10 @@ others. This was checked once with a scratch program, and it is not part of the 
 
 * *Fewer different radii than radial unknowns.* Points on one circle give columns that are multiples of each other.
   The solver finds them dependent and the estimator throws `DistortionEstimatorException` (cause:
-  `RankDeficientMatrixException`); see the example below. Likewise, the perpendicular equations of the Brown-Conrady
-  model need two points whose directions from the centre are not parallel, because stem:[\delta_p] is proportional to
-  stem:[p_1 x - p_2 y].
+  `RankDeficientMatrixException`); see the example below. With points on a single line
+  through the centre, the perpendicular equations of the Brown-Conrady model (stem:[\delta_p] is proportional to
+  stem:[p_1 x - p_2 y]) only give one combination of stem:[p_1] and stem:[p_2]. The other one comes from the radial
+  equations, so at least 4 different radii are needed instead of 3.
 * *Points at the origin.* They have stem:[r = 0], so every radial equation is zero and the point carries no
   information. If all the points are there, a column of the system is zero and the estimator throws
   `DistortionEstimatorException` (message "Degenerate system: column 0 has a zero or non-finite norm").

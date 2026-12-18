@@ -27,8 +27,11 @@ an iterative search. The same division also gives a one coefficient approximatio
 (see <<brown,below>>).
 
 Use it as a cheap one parameter model for moderate distortion, in particular when the un-distortion is what the
-application needs (it is a division). Do not use it for wide angle lenses, where its validity range is short
-(see <<limits,Limits>>), nor when tangential terms matter.
+application needs (it is a division). With negative stem:[\lambda] it covers every angle below 90
+degrees (stem:[\lambda = -1/4] is the stereographic projection stem:[r_d = 2\tan(\theta/2)]), but one parameter may not
+fit
+a given wide angle lens. With positive stem:[\lambda] its range is limited (see <<limits,Limits>>). Do not use it when
+tangential terms matter.
 
 [#formula]
 == Formula
@@ -240,9 +243,11 @@ model reaches its limits (<<limits,above>>) where the polynomial keeps growing.
 [#tools]
 == Equivalence with other tools
 
-The model is not available in OpenCV or COLMAP and has no entry in the table of xref:lens-distortion.adoc#tools[Mapping
-from other tools], so there is no array to copy: to use a coefficient from Fitzgibbon's method, or from any software
-that estimates a division model, pass it to `new DivisionDistortion(lambda)` (or to `Distortion.create` with
+The model is not available in OpenCV. COLMAP has it since version 4.0.0, as `SIMPLE_DIVISION` (`f, cx, cy, k`) and
+`DIVISION` (`fx, fy, cx, cy, k`): its source uses the same equation, so `k` is stem:[\lambda] (see
+xref:lens-distortion.adoc#tools[Mapping from other tools]; not checked here against its numerical output). To use a
+coefficient from COLMAP, from Fitzgibbon's method, or from any software that estimates a division model, pass it to
+`new DivisionDistortion(lambda)` (or to `Distortion.create` with
 `DistortionKind.DIVISION_DISTORTION` and an array with one element) after converting it to normalised coordinates as
 explained in <<formula,Formula>>. To feed a tool that only knows Brown or OpenCV `distCoeffs`, use the approximate
 correspondence of the previous section, or fit a `BrownConradyDistortion` to points produced with `distort`
@@ -296,8 +301,8 @@ there is no other software to compare with.
 * xref:reference.adoc#bib-fitzgibbon-division[Fitzgibbon, 2001]: the division model and its linear estimation. Cited,
   not consulted.
 * xref:reference.adoc#bib-opencv-calib3d[OpenCV camera calibration documentation] and
-  xref:reference.adoc#bib-colmap-cameras[COLMAP camera models]: neither has this model. Cited, not consulted, for the
-  statement that it is absent; the statement follows the Javadoc of the class.
+  xref:reference.adoc#bib-colmap-cameras[COLMAP camera models]: OpenCV does not have this model (cited, not
+  consulted); COLMAP has it since 4.0.0 (its source file `sensor/models/division.h` and its changelog were consulted).
 * xref:reference.adoc#bib-wikipedia-distortion[Distortion (optics)]: barrel and pincushion. Cited, not consulted.
 
 == Key classes

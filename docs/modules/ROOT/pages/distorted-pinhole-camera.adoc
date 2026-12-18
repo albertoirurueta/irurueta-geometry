@@ -164,7 +164,8 @@ image::distorted-camera-pipeline.svg[{pipeline-alt}]
 [#back-projection]
 == Back-projection
 
-`backProject(pixel)` runs the same path in the opposite direction, from a distorted pixel (bottom row of the figure):
+`backProject(pixel)` runs the same path in the opposite direction, from a distorted pixel (bottom row of the figure,
+read from right to left):
 
 . remove the intrinsic parameters from the distorted pixel, as in step 2, to get stem:[(x_d, y_d)];
 . un-distort with `Distortion.undistort`, to get the ideal normalised point stem:[(x, y)];
@@ -184,7 +185,9 @@ stem:[\lambda > 0] are in front of the camera. The solution is not unique: `Pinh
 single point stem:[\mathbf{P}^{+}(u, v, 1)^{\mathsf T}] (with stem:[\mathbf{P}^{+}] the pseudo-inverse of the camera
 matrix), which is any point of that ray, and so does `DistortedPinholeCamera.backProject`. When the camera center is
 the origin that point is a point at infinity (homogeneous coordinate stem:[W = 0], the direction stem:[(x, y, 1)]);
-for any other camera center it is a finite point of the ray (see the second example below).
+for any other center it is a finite point of the ray (see the second example below), unless the ray is perpendicular to
+the vector stem:[\mathbf{C}] (for instance, the principal ray of a camera displaced sideways), where it is also at
+infinity. The point may also lie behind the camera, so use it only to define the ray.
 
 Both directions are inverse of each other inside the validity range of the model: `project(backProject(pixel))`
 returns the same pixel, up to the tolerance of the iterative un-distortion (below 1e-9 pixels in the examples), and

@@ -20,7 +20,8 @@ NOTE: This documentation was generated with the assistance of AI. Please report 
 
 A real lens bends light so that straight lines in the world do not stay straight in the image. The linear
 xref:pinhole-camera.adoc[`PinholeCamera`] does not model it; the package `com.irurueta.geometry.distortion` does, as
-a *map between points of the image plane*, applied before (or undone after) the linear projection. Every model
+a *map between points of the image plane*, applied after the linear projection, and undone before back-projecting. Every
+model
 extends `Distortion`, is `Serializable`, is identified by a `DistortionKind` and exposes its coefficients as a
 `double[]` in a documented order, so that coefficients read from COLMAP, OpenCV and similar tools can be passed as
 they are.
@@ -169,9 +170,10 @@ thinPrism.distort(q);      // (0.564827917, -0.403448512)
   for the angle between its viewing ray and the optical axis. The origin always maps to the origin.
 * *Zero parameters.* All zeros means no distortion, except for `KannalaBrandtDistortion` and
   `ThinPrismFisheyeDistortion`, whose zero value is the equidistant fisheye projection stem:[\theta_d = \theta].
-* *Failures.* `undistort` of a new model throws `DistortionException` when a point cannot be mapped (beyond the fold of
-  the model, outside its field of view, or without convergence) instead of returning a wrong point; `RadialDistortion`
-  keeps returning its last estimate. `distort` is a closed form and only throws it when the formula is not defined:
+* *Failures.* `undistort` of a new model throws `DistortionException` when it detects that a point cannot be mapped
+  (beyond the fold of the model, outside its field of view, or without convergence). Some points beyond a fold are not
+  detected (see <<fold>>), and `RadialDistortion` keeps returning its last estimate. `distort` is a closed form and only
+  throws it when the formula is not defined:
   a denominator that is not positive (`RationalDistortion`), a radicand that is negative (`DivisionDistortion`) or a
   non finite point (`FieldOfViewDistortion`, `KannalaBrandtDistortion`). `BrownConradyDistortion`,
   `ThinPrismFisheyeDistortion` and `RadialDistortion` do not check the input of `distort`: a non finite point gives
@@ -236,9 +238,9 @@ Each class name links to the page of its model, with the derivation, the figures
 
 |xref:distortion-division.adoc[`DivisionDistortion`] (`DIVISION_DISTORTION`)
 |`lambda`
-|Fitzgibbon's linear estimation (not in OpenCV or COLMAP)
+|Fitzgibbon's linear estimation, COLMAP `SIMPLE_DIVISION` and `DIVISION` (since 4.0.0). Not in OpenCV
 |closed form / closed form
-|see below
+|stem:[1 + \lambda r_d^2 > 0] to un-distort, stem:[1 - 4\lambda r_u^2 \ge 0] to distort
 |===
 
 Iterative un-distortion of the `NormalizedDistortion` models (all but `RadialDistortion`) uses damped Newton steps with
@@ -291,7 +293,8 @@ All the `NormalizedDistortion` models (every model but `RadialDistortion`) have 
 `undistort(distorted, undistorted)` with `DEFAULT_MAX_ITERS = 50` and `DEFAULT_TOLERANCE = 1e-12`, and
 `undistort(distorted, undistorted, maxIters, tolerance)`, which throws `IllegalArgumentException` if `maxIters` is not
 positive or `tolerance` is not positive (or is NaN). `RadialDistortion` has its own defaults, `DEFAULT_MAX_ITERS = 20`
-and `DEFAULT_TOLERANCE = 1e-5`, with the same two overloads and the same checks.
+and `DEFAULT_TOLERANCE = 1e-5`, with the same two overloads and the same checks, except that a NaN tolerance is not
+rejected.
 
 [#fixed-point]
 === Fixed point iteration (`RadialDistortion`)
@@ -308,8 +311,10 @@ The code starts at stem:[x_u = x_d], evaluates stem:[s] at the current point, up
 stops when stem:[|s_k - s_{k-1}| \le \text{tolerance}] (the change of the distortion magnitude, with stem:[s_{-1} = 0])
 or after `maxIters` iterations. With a distortion center stem:[c] the final point is stem:[x_u = (x_d + c\,s)/(1 + s)],
 using the last stem:[s]. Convergence is linear: the iteration is a contraction around the solution only while
-stem:[|\mathrm{d}r_d/\mathrm{d}r|] stays well above the distortion that it removes, so the error shrinks by a fixed
-factor per iteration and the stopping test, which looks at stem:[s] and not at the position, stops early. There is no
+stem:[|2r^2 S'(r^2)/(1+S)| < 1], with stem:[S] the radial sum and stem:[S'] its derivative with respect to stem:[r^2]
+(see
+xref:distortion-radial.adoc[]). That value is also the factor by which the error shrinks per iteration, and the stopping
+test, which looks at stem:[s] and not at the position, stops early. There is no
 safeguard of any kind: no Jacobian is checked, no exception is thrown and the last iterate is returned whatever it is.
 
 The following run (`RadialDistortion` with stem:[k = (-0.28, 0.09, -0.012)], un-distorting the image of
@@ -330,7 +335,8 @@ radial.undistort(observed, undistorted, 10, 1e-14);      // (0.599999968, -0.399
 
 The error of the x coordinate is about 0.016, 0.00005 and 3e-8 after 1, 5 and 10 iterations (a factor of about 0.23 per
 iteration), and the defaults stop with an error of 6e-7. A point beyond the fold (see <<fold>>) is not detected: with the single coefficient
-stem:[k_1 = -0.3] a distorted point at radius 0.8, which no ideal point maps to, is returned as stem:[x = -0.19] after
+stem:[k_1 = -0.3] a distorted point at radius 0.8, which no ideal point maps to with a positive
+radial factor, is returned as stem:[x = -0.19] after
 the default 20 iterations (and as -0.18 after 1000).
 
 [#newton]
@@ -492,22 +498,36 @@ evaluates the full stem:[\det J] of the model numerically.
 *Why the solution is not unique.* Take stem:[k_1 = -0.3] and the other coefficients zero (`BrownConradyDistortion`):
 stem:[r_d = r - 0.3 r^3] increases until stem:[r = 1/\sqrt{0.9} = 1.054] where it reaches its maximum
 stem:[r_d = 0.703], and decreases afterwards. The observed radius 0.6 is the image of two ideal radii (0.705 and 1.368),
-and the observed radius 0.8 is the image of none:
+and the observed radius 0.8 is the image of none (with a positive radial factor):
 
 image::distortion-fold.svg["{fold-alt}"]
 
 The right panel shows the same map on a grid: the part with stem:[r \le 1.054] (blue) fills a disc of radius 0.703 and
 the part beyond it (amber) falls back inside that same disc. A distorted point inside the disc has two (or more)
-candidate ideal points; one outside has none. The library never searches for the other solutions: the valid one is the
-one connected to the origin, where stem:[\det J = 1], without crossing the fold, and that is the one Newton finds from
-the distorted point.
+candidate ideal points; one outside has none with a positive radial factor. The valid solution is the one
+connected to the origin, where stem:[\det J = 1], without crossing the fold. The library never searches for the others.
+
+*Newton normally reaches the valid solution, but this is not guaranteed*, because the determinant is only checked at the
+points visited, starting at the distorted point:
+
+* if the distortion moves points outwards, the distorted point can itself lie beyond the fold, and an invertible point
+  close to the fold is then rejected. With stem:[k_1 = 0.5], stem:[k_2 = -0.3] the fold is at stem:[r = 1.207], but
+  un-distorting the image of the radius 1.1 throws "Point is beyond the fold";
+* if stem:[\det J] becomes positive again beyond the fold, a point of that outer branch can be returned without an
+  exception. With stem:[k_1 = -1], stem:[k_2 = 0.4] the fold is at stem:[r = 0.707] (stem:[r_d = 0.424]), and the
+  distorted
+  radius 0.6 returns 1.307.
 
 *What the library does.* `DistortionNewtonSolver` checks stem:[\det J] at every iterate before taking a step, and stops
 with `DistortionException("Point is beyond the fold of the distortion model")` as soon as it is not finite and positive.
 The check is local: a trial point that lands beyond the fold is accepted if its residual decreases, and the next
-iteration then raises the exception. The other exceptions of the models are the same condition seen differently: the
-rational denominator not positive, the Kannala-Brandt equation without a root below stem:[\pi/2],
-stem:[r_d\omega \ge \pi/2] for the field of view model or stem:[1 + \lambda r_d^2 \le 0] for the division model.
+iteration then raises the exception. The other models fail for other reasons: a pole (the rational denominator is not
+positive), no
+angle below stem:[\pi/2] (Kannala-Brandt), or a point at infinity (stem:[r_d\omega \ge \pi/2] for the field of view
+model,
+stem:[1 + \lambda r_d^2 \le 0] for the division model with negative stem:[\lambda]). `DivisionDistortion` with positive
+stem:[\lambda] does not detect its fold when un-distorting: for stem:[r_d > 1/\sqrt{\lambda}] it returns a point of the
+other branch (stem:[\lambda = 1] un-distorts the radius 2 to 0.4).
 `RadialDistortion` has no check and returns its last iterate (see <<fixed-point>>).
 
 A real example, with `BrownConradyDistortion(-0.3, 0, 0, 0, 0)` (results printed by the library):
@@ -564,8 +584,8 @@ xref:distortion-rational.adoc#rational-non-unique[the page of the rational model
 [#tools]
 == Mapping from other tools
 
-The "zeros" column lists the parameters that must be filled with zero when the tool has fewer coefficients than
-the class. Every tool distorts normalised coordinates in the direction of `distort`, except NVM (see
+The "Array to pass" column already includes the zeros needed when the tool has fewer coefficients than the class. Every
+tool distorts normalised coordinates in the direction of `distort`, except NVM (see
 <<inverse,Inverse convention>>).
 
 [cols="2,3,2,2",options="header"]
@@ -650,14 +670,21 @@ the class. Every tool distorts normalised coordinates in the direction of `disto
 |`KANNALA_BRANDT_DISTORTION`
 |`+{k1, k2, k3, k4}+`
 
+|COLMAP `SIMPLE_DIVISION`, `DIVISION` (since 4.0.0)
+|`f, cx, cy, k` / `fx, fy, cx, cy, k`
+|`DIVISION_DISTORTION`
+|`+{k}+`
+
 |NVM (VisualSfM)
 |`f, k` (applied to the distorted point)
 |`BROWN_CONRADY_DISTORTION` inside `InverseDistortion`
 |`+{k, 0, 0, 0, 0}+`
 |===
 
-The COLMAP and OpenCV rows were checked against their numerical outputs (see the tests of each model); the Bundler,
-Meshroom and NVM rows follow the formats of those tools and are not checked against their software here.
+The unit tests of the models compare them with numerical outputs of COLMAP `RADIAL`, `FULL_OPENCV`, `OPENCV_FISHEYE`,
+`FOV` and `THIN_PRISM_FISHEYE`, and of the OpenCV functions `projectPoints` and `cv::fisheye`. The other rows follow
+from
+the formulas and formats of those tools and are not checked against their software here.
 
 Not supported: the OpenCV 12 and 14 coefficient variants (thin prism terms and tilt), and the other COLMAP and
 Meshroom models not listed above. Intrinsics (`f`, `fx`, `fy`, `cx`, `cy`) belong to the `PinholeCamera`, not to the

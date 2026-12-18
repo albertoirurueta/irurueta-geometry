@@ -136,7 +136,10 @@ Every exit with an exception raises `DistortionEstimatorException` (the rank def
 `RankDeficientMatrixException` of the decomposer). Only `fillRows` changes from one model to another, and the next
 sections derive it. The estimator then builds the model with `Distortion.create(kind, parameters)`; it does not check
 that the result is valid (for instance that the Kannala-Brandt polynomial is increasing in its range, or that the
-division denominator is positive), so a poor fit shows up as a `DistortionException` when the model is used.
+division denominator is positive), so a poor fit may throw a `DistortionException` when the model is used, or
+silently un-distort to a different point: `KannalaBrandtDistortion(-0.9, 0, 0, 0)` un-distorts the image of the radius
+0.8
+to 0.599.
 
 [#brown-conrady]
 == Brown-Conrady
@@ -425,10 +428,12 @@ is, and it grows with the square of the noise. The next experiment compares this
 |The radial columns are proportional. The singular values of the scaled matrix are 3 (not 5), 1 (not 4) and 5 (not 8)
 non zero ones for 8, 8 and 12 points on a circle, and the library throws for these three.
 
-|All the points at the origin, or all the weights 0, or a non finite coordinate
+|All the points at the origin, or all the weights 0, or a non finite undistorted coordinate
 |`DistortionEstimatorException` ("Degenerate system: column 0 has a zero or non-finite norm").
 |A column of zeros (or with infinity or NaN) cannot be scaled to unit norm. Points at the origin were tested with
-the division and Kannala-Brandt fitters, and zero weights with the division one.
+the division and Kannala-Brandt fitters, and zero weights with the division one. A non finite *distorted* coordinate
+gives
+"Non finite coefficient 0" instead, except in the division model, whose column uses it.
 
 |Some points at the origin among others
 |They are accepted: their rows are zero (the origin maps to the origin).
@@ -436,7 +441,7 @@ the division and Kannala-Brandt fitters, and zero weights with the division one.
 
 |Points on a line through the origin
 |Accepted by Brown-Conrady (8 points at different radii on a ray recovered the five parameters), because each
-point still gives a radial and a perpendicular equation.
+point still gives a radial and a perpendicular equation. At least 4 different radii are needed: 3 points throw.
 |The two combinations of stem:[p_1, p_2] are still independent.
 
 |A weight of 0 in some points
@@ -457,9 +462,11 @@ gives a very large and meaningless coefficient: only exact degeneracy is detecte
 == Numerical considerations and complexity
 
 * *Conditioning.* The columns of the radial terms are odd powers of the radius (up to stem:[x r^6] for Brown-Conrady
-  and stem:[u t^8] for the fisheye models). With normalised coordinates they are of similar size, and the scaling of
-  the columns only matters when coordinates are not normalised (in pixels the powers differ by many orders of
-  magnitude, as the Javadoc of the solver explains). For the grids of the examples below the condition number of the
+  and stem:[u t^8] for the fisheye models). With normalised coordinates their norms can still differ by two orders
+  of magnitude when the points are near the centre (see
+  xref:distortion-estimators.adoc#linear-solver[Linear solver]), and in pixels by many more, as the Javadoc of the
+  solver
+  explains; scaling the columns corrects both. For the grids of the examples below the condition number of the
   matrix with scaled columns is 61 (Brown-Conrady, 49 points), 494 (Kannala-Brandt, 81 points) and 494 (thin prism, 81
   points).
 * *Noise amplification.* The standard deviation of a parameter is

@@ -40,6 +40,9 @@ import java.util.Set;
  * </ul>
  * Instances of this class are not thread-safe: they are meant to be configured and executed from a single thread
  * for performance reasons.
+ * <p>
+ * See the documentation page
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/triangulation-delaunay.html">Triangulation: Delaunay</a>.
  */
 public class DelaunayTriangulator2D extends Triangulator2D {
 

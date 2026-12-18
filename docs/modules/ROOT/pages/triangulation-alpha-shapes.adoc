@@ -130,8 +130,9 @@ flowchart TD
 [#choosing-alpha]
 === Choosing alpha
 
-*Choosing alpha.* Alpha is a length: points closer than roughly stem:[\alpha] are connected, and gaps wider than it open
-holes. A value much smaller than the point spacing keeps nothing; the triangulator then throws a
+*Choosing alpha.* Alpha is a length: points closer than roughly stem:[\alpha] are connected, and gaps wider than
+about stem:[2\alpha] open holes (alpha is compared with a radius). A value much smaller than the point spacing keeps
+nothing; the triangulator then throws a
 `TriangulatorException` whose message names the alpha used ("no triangle/tetrahedron has a circumradius not larger
 than alpha"). A value larger than every circumradius reproduces the convex hull (2D: the Delaunay triangulation).
 `setAlpha(Double.POSITIVE_INFINITY)` is accepted for that purpose; alpha must otherwise be strictly positive (zero,
@@ -179,7 +180,8 @@ Details read in the source:
 ==== Limits with non-uniform samples
 
 The mean nearest-neighbour distance is a single global number, so the automatic alpha is right only when the sampling
-density is roughly the same everywhere and the features to preserve are wider than about stem:[3] sample spacings.
+density is roughly the same everywhere and the gaps to preserve are wider than about stem:[6] sample spacings
+(an empty disc of radius alpha, 3 spacings, must fit in them).
 
 * *Different densities.* Where the sample is sparser than average, the circumradius of the triangles can exceed alpha,
   so the sparse region is dropped even though it is real. The example below has a dense 10 x 10 grid (step 0.1) and a
@@ -192,7 +194,9 @@ density is roughly the same everywhere and the features to preserve are wider th
 * *Near duplicates.* Only exact duplicates are merged. A 10 x 10 grid in which every point has a copy 1e-6 away has
   alpha about 3e-6 and no triangle is kept (`TriangulatorException`), whereas the grid without copies is kept entirely
   (162 triangles). Remove near duplicates before triangulating, or set alpha.
-* *Gaps narrower than 3 spacings.* A notch whose empty discs have a radius smaller than alpha is partly filled instead
+* *Gaps narrower than about 6 spacings (2 alpha).* Two grids of step 1 separated by a gap of 5.5 are joined with the
+  automatic alpha, and they stay apart from a gap of 6. A notch whose empty discs have a radius smaller than alpha is
+  partly filled instead
   of carved (see the 3D example: 186 boundary triangles with the automatic alpha against 204 with an explicit alpha of
   1.0).
 

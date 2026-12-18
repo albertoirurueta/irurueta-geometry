@@ -159,8 +159,11 @@ flowchart TD
     A[Subset of kind minimum + 2 points] --> B[Fit with LMSEDistortionEstimator]
     B --> C[Distance between distorted points]
     C --> D{Best model so far?}
-    D -- no --> A
-    D -- yes --> E[Select inliers]
+    D -- yes --> K[Keep the model]
+    D -- no --> S{Stop criterion?}
+    K --> S
+    S -- no --> A
+    S -- yes --> E[Inliers of the best model]
     E --> F[DistortionRefiner over inliers]
     F --> G[Select inliers again, up to 10 times]
     G --> H[NormalizedDistortion]
@@ -250,7 +253,10 @@ consulted for this page; the same numbers come out of the formula):
 The number is capped by `setMaxIterations` (default 5000). The estimators that adapt stem:[w] (RANSAC, MSAC, LMedS)
 start from stem:[N = \infty] and lower it each time a better model is found; PROSAC and PROMedS compute it once for
 `maxOutliersProportion` 0.8, which the distortion estimators do not expose (see <<thresholds,thresholds>> for what it
-costs). With the example data below and the settings of the examples (500 runs) RANSAC and MSAC ended after 15 to 65
+costs). PROSAC also stops earlier with the maximality bound of its termination length (see xref:estimators.adoc[]),
+which is
+why it ends in a few iterations; in PROMedS that bound does not drop in practice. With the example data below and the
+settings of the examples (500 runs) RANSAC and MSAC ended after 15 to 65
 iterations (median 26), LMedS after 1 to 56 (median 7), PROSAC after 3 to 8 and PROMedS after 3 to 31. LMedS with its
 default stop threshold, which it does not reach there, always took 146 iterations, the 146 of the table for
 stem:[s = 5] and 50% of inliers, because half of its points are inliers by construction.
@@ -519,8 +525,8 @@ The covariance is `null` when:
 When the refinement does not improve the robust model (the sum of squared residuals over the inliers does not
 decrease), the estimator returns the unrefined model, but the radial estimator and pass 0 of the generic one still keep
 the covariance that was computed for the refit. In the other passes of the generic one the covariance is replaced only
-by a pass that improves the model. So `getCovariance()` is the covariance of the last refit whose matrix could be
-computed, not always of the returned model.
+by a pass that improves the model. So `getCovariance()` is the covariance of the last refit that improved the model (or
+of pass 0), and `null` if it could not be computed for that refit. It is not always the one of the returned model.
 
 *Why it can be very large for `RationalDistortion`.* The parameters of that model are not unique (see
 xref:distortion-rational.adoc#rational-non-unique[Rational]): the radial factor is a ratio of polynomials in
@@ -545,7 +551,8 @@ inliers; accepts any outlier below the threshold.
 sensitive to a tight threshold (measured below).
 |LMedS |a stop threshold (optional) |uniform, adaptive |fails above 50% of outliers; its inliers are half of the
 points, so the quality of the result depends on the refinement.
-|PROSAC |a threshold and quality scores |progressive, number of samples fixed for 80% of outliers |worthless if the
+|PROSAC |a threshold and quality scores |progressive, at most the number of samples for 80% of outliers, with early
+termination |worthless if the
 scores do not correlate with correctness; the first model is poor, so keep the refinement.
 |PROMedS |quality scores and a stop threshold |progressive |the weak points of LMedS, and a stop threshold that is
 also an inlier threshold; a default that never stops (radial: also an empty set of inliers).
@@ -571,7 +578,8 @@ Each row has one fixed data set; only the sampling changes between runs.
   iterations; PROMedS with its default stop threshold, 5000).
 * Above 50% only RANSAC and PROSAC are reliable here (PROSAC with scores that correlate with the truth). LMedS and
   PROMedS degrade at 55% and fail at 70%, and MSAC fails before.
-* When the noise is larger than the default threshold, RANSAC and PROSAC lose inliers (1.6e-3 against 8.3e-4 with
+* When the default threshold is tight for the noise (5e-3 is only 1.25 times the noise of 4e-3), RANSAC and PROSAC lose
+  inliers (1.6e-3 against 8.3e-4 with
   the right threshold) and MSAC fails in 131 of 300 runs; LMedS and PROMedS, which estimate the scale from the data, are
   better. Set the threshold to 2.5 to 3 times the noise.
 * The random sampling cannot be seeded, so these numbers are measurements, not guarantees; the tests of the library
@@ -933,10 +941,11 @@ Bounds over 20000 runs (the error of LMSE, which uses all the points, is the sam
 |===
 
 The medians are those of a separate run of 20000 estimates with the same data; 99% of the RANSAC, MSAC and PROMedS
-errors are below 0.22 pixels, and 99% of the LMedS ones below 0.28. There are 240 correct correspondences and
-60 outliers moved by at least 10 pixels. The radial estimators refit once over the inliers of the robust method, without
+errors are below 0.22 pixels, and 99% of the LMedS ones below 0.28. There are 243 correct correspondences and
+57 outliers (19%) moved by at least 10 pixels. The radial estimators refit once over the inliers of the robust method,
+without
 selecting them again (see <<refinement,refinement>>): the inliers are those of the best minimal sample (141 to 241 of
-240 for RANSAC, MSAC and PROSAC with a threshold of 1 pixel) or, in LMedS, the 150 points at or below the median
+243 for RANSAC, MSAC and PROSAC with a threshold of 1 pixel) or, in LMedS, the 150 points at or below the median
 residual (half of the points), so the errors are larger than those of the generic estimators, though 90% of the RANSAC
 and MSAC runs end under 0.1 pixels. PROMedS prints 0 inliers in every run: with a stop threshold of 1e-3 pixels no point
 is an inlier by threshold, that set is the smaller one and the one kept, and the refinement does nothing (see

@@ -357,8 +357,10 @@ The Delaunay triangulators work in 2D, so 3D input is first mapped to a plane (p
 . *Unordered point sets* (`fitPlane`): the plane through the centroid that best fits the points in the least squares sense
   has as normal the right singular vector of the smallest singular value of the stem:[n\times3] matrix of centered
   coordinates (computed with `SingularValueDecomposer` of `irurueta-algebra`; see xref:point-line-plane-estimators.adoc[]
-  for the proof for a general fit). The sign is chosen to agree with the Newell normal of the list order, so the result
-  is stable under reordering. If the middle singular value is below stem:[10^{-12}] times the largest one (all points are
+  for the proof for a general fit). The sign is chosen to agree with the Newell normal of the list order, so the
+  triangles
+  keep the orientation of an ordered input; reordering the points can reverse it. If the middle singular value is below
+  stem:[10^{-12}] times the largest one (all points are
   colinear or coincident) a `TriangulatorException` is thrown.
 . An orthonormal basis stem:[\mathbf{u},\mathbf{v}] of the plane is built: stem:[\mathbf{u}] is the normalised cross product
   of the coordinate axis least aligned with stem:[\mathbf{n}] and stem:[\mathbf{n}], and stem:[\mathbf{v}=\mathbf{n}\times\mathbf{u}].

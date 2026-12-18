@@ -213,7 +213,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   bibliography list the new pages and symbols (#121).
 - Corrected the Javadoc of `LMSERadialDistortionEstimator`: it said that only the first 6 correspondences were used
   (in three places) and that at least 2 points are always required. The number of correspondences used and required
-  depends on the number of coefficients to estimate (`numKParams`). Only comments changed (#121).
+  depends on the number of coefficients to estimate (`numKParams`). Also corrected the Javadoc of `DivisionDistortion`
+  (COLMAP has the division model since version 4.0.0) and of `CoconeTriangulator3D` (the returned surface is always
+  closed). Only comments changed (#121).
 
 ## [1.6.2] - 2026-11-24
 

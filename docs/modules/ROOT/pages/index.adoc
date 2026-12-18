@@ -20,8 +20,8 @@ The library is organized into five areas:
 * `com.irurueta.geometry.estimators` -- non-robust and robust estimators that fit a geometric entity (a circle,
   conic, transformation, or pinhole camera) from point/line correspondences. Robust estimators come in families
   named after the robust algorithm used: `RANSAC`, `LMedS`, `MSAC`, `PROSAC`, `PROMedS`.
-* `com.irurueta.geometry.refiners` -- non-linear refinement of an entity after an initial robust estimate
-  (including `DistortionRefiner` and `RadialDistortionRefiner` for the lens distortion).
+* `com.irurueta.geometry.refiners` -- non-linear refinement of an entity after an initial robust estimate, and
+  the least squares refits of `DistortionRefiner` and `RadialDistortionRefiner` for the lens distortion.
 * `com.irurueta.geometry.distortion` -- lens distortion models (`RadialDistortion`, `BrownConradyDistortion`,
   `RationalDistortion`, `KannalaBrandtDistortion`, `FieldOfViewDistortion`, `ThinPrismFisheyeDistortion` and
   `DivisionDistortion`), `InverseDistortion` and `DistortedPinholeCamera`. See xref:lens-distortion.adoc[].

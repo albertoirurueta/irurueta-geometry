@@ -235,7 +235,8 @@ that a fisheye model assigns to it.
 
 |stem:[\mathbf{f}(\mathbf{x}; \boldsymbol{\theta})]
 |Mapping of a distortion model with parameter vector stem:[\boldsymbol{\theta}] when a page needs the vector as a whole
-(so stem:[\theta] without bold is the angle above).
+(so stem:[\theta] without bold is the angle above). Some estimator pages write the vector without bold when no angle
+appears.
 
 |stem:[w_i], stem:[\sigma_i]
 |Weight of correspondence stem:[i], which multiplies its residual (so the squared residual is multiplied by stem:[w_i^2]),
@@ -245,8 +246,9 @@ and standard deviation of its noise.
 |Number of correspondences (or points) and number of triangles or tetrahedra, as each page states.
 
 |stem:[\alpha]
-|Radius of the ball carved away in an alpha shape (triangulation pages), and the confidence level of the robust
-estimators (estimator pages). The field of view page uses it locally for the angle of a ray.
+|Radius of the ball carved away in an alpha shape (triangulation pages), and the probability that an inlier
+has a residual below the threshold (estimator pages; the confidence of the robust estimators is stem:[p]). The field of
+view page uses it locally for the angle of a ray.
 |===
 
 [#section-template]

@@ -141,7 +141,7 @@ stem:[k_1 = -0.4,\ k_2 = 0.16,\ k_3 = -0.064]. The distorted radius of both mode
 |1.5 |0.7895 |0.2715 |0.5180
 |===
 
-image::distortion-rational.svg["Left: a grid of the plane and its image with the rational model of denominator 1 plus 0.4 r squared. Right: distorted against undistorted radius for the rational model, which flattens at 0.79, and for its degree three polynomial expansion, which turns down at r 1.06 and becomes negative beyond r 1.58, with the fold of the rational model at r 1.58 marked"]
+image::distortion-rational.svg["Left: a grid of the plane and its image with the rational model of denominator 1 plus 0.4 r squared. Right: distorted against undistorted radius for the rational model, which flattens at 0.79, and for its degree three polynomial expansion, which turns down at r 1.07 and becomes negative beyond r 1.58, with the fold of the rational model at r 1.58 marked"]
 
 The polynomial is accurate up to stem:[r \approx 0.5] and then leaves the curve, while the ratio is exact because the
 function is itself a ratio. Real lenses are not exactly of this form, but the same reasoning applies to the numerator
@@ -180,7 +180,8 @@ See xref:lens-distortion.adoc#fold[the overview page] for the fold in general.
 |`distort` with a NaN coordinate, or an infinite one with a denominator that is not positive
 |`DistortionException`, through the denominator
 
-|`distort` with an infinite coordinate and a denominator that stays positive (for instance with `k4 > 0`)
+|`distort` with an infinite coordinate and a denominator that evaluates to infinity (for instance with `k4`, `k5` and
+`k6` all positive)
 |No exception: the result is `(NaN, NaN)`. `distort` does not check that the point is finite, unlike
 `KannalaBrandtDistortion`
 

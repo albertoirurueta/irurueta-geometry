@@ -145,12 +145,14 @@ magnification and of the derivative of the radial map.
 
 The map is invertible locally while stem:[\det\mathbf{J} > 0]. Where the determinant reaches zero the map *folds*:
 points
-on both sides of a curve map to the same neighbourhood, so the inverse is not unique beyond it and un-distortion fails
-with `DistortionException` (the general discussion is in xref:lens-distortion.adoc#fold[the fold]). The Javadoc says
+on both sides of a curve map to the same neighbourhood, so the inverse is not unique beyond it and un-distortion
+normally
+fails with `DistortionException`. Near or beyond the fold it can also reject a valid point or return a wrong one (the
+general discussion is in xref:lens-distortion.adoc#fold[the fold]). The Javadoc says
 that it holds over the usual field of view, "roughly stem:[r \le 1] for moderate coefficients". Some values computed
 with
 the library: for the coefficients stem:[k_1 = -0.2, p_1 = 0.04, p_2 = -0.03] of the figure the first zero of
-stem:[\det\mathbf{J}] on the axes is at stem:[r = 1.145] (stem:[+x]), 1.440 (stem:[-x]), 1.500 (stem:[+y]) and 1.105
+stem:[\det\mathbf{J}] on the axes is at stem:[r = 1.142] (stem:[+x]), 1.437 (stem:[-x]), 1.499 (stem:[+y]) and 1.102
 (stem:[-y]), so the tangential terms shift the fold differently in each direction; for the OpenCV coefficients of the
 unit
 tests it is at about stem:[r = 1.86] on the three directions that were scanned; for stem:[k_1 = -0.5] alone it is at
@@ -199,10 +201,12 @@ flowchart TD
   of
   the distortion model", "Newton iterations stalled" and "Newton iterations did not converge".
 
-Convergence is quadratic near the solution because the method is Newton's. For a grid of distorted points over
-stem:[|x|, |y| \le 0.75] with the coefficients of the figure, the smallest number of iterations that avoids the
+Convergence is quadratic near the solution because the method is Newton's. For the distorted images of a grid of ideal
+points
+over stem:[|x|, |y| \le 0.75] with the coefficients of the figure, the smallest number of iterations that avoids the
 exception
-with a tolerance of 1e-12 was at most 10, and for the OpenCV coefficients over stem:[[-1, 1]^2] it was at most 4
+with a tolerance of 1e-12 was at most 10, and for the OpenCV coefficients, with ideal points over
+stem:[[-1, 1]^2], it was at most 4
 (measured
 by calling `undistort` with increasing `maxIters`). The error of the recovered point is at the level of the tolerance:
 about 3e-12 at worst on the first grid with the default values.
@@ -262,8 +266,9 @@ The second figure draws the displacement stem:[F(\mathbf{x}) - \mathbf{x}] of th
 the
 radial part (stem:[k_1 = -0.2], stem:[k_2 = 0.03]), the tangential part (stem:[p_1 = 0.06], stem:[p_2 = -0.04]) and
 their
-sum, which is the displacement of the full model because the terms are additive. The tangential arrows have the same
-direction near the center and grow as stem:[r^2], in the way described by the formula of stem:[\mathbf{d}_t].
+sum, which is the displacement of the full model because the terms are additive. The direction of a
+tangential arrow depends only on the polar angle of the point, and its length grows as stem:[r^2], in the way described
+by the formula of stem:[\mathbf{d}_t].
 
 [#tools]
 == Equivalence with COLMAP, OpenCV and other tools
@@ -351,7 +356,8 @@ final var t = tangential.distort(new InhomogeneousPoint2D(0.4, -0.3));
 // (0.38665, -0.28780)
 ----
 
-Beyond the fold the call fails instead of returning a wrong point. With stem:[k_1 = -0.5] the distorted radius cannot
+Beyond the fold the call normally fails instead of returning a wrong point (see
+xref:lens-distortion.adoc#fold[the fold] for the exceptions). With stem:[k_1 = -0.5] the distorted radius cannot
 exceed 0.5443:
 
 [source,java]
@@ -374,7 +380,7 @@ final var ok = strong.undistort(strong.distort(new InhomogeneousPoint2D(0.5, 0.0
 * xref:reference.adoc#bib-opencv-calib3d[OpenCV camera calibration documentation]: `distCoeffs`. Cited, not consulted
   here; agreement checked by the unit tests against OpenCV 4.14.0 outputs.
 * xref:reference.adoc#bib-colmap-cameras[COLMAP camera models]: `OPENCV`, `FULL_OPENCV`. Cited, not consulted here;
-  agreement checked by the unit tests against COLMAP 3.13.0 outputs.
+  the unit tests of this class only compare it with COLMAP 3.13.0 outputs of the `RADIAL` model.
 
 == Key classes
 

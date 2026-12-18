@@ -55,7 +55,8 @@ image::cocone.svg["A torus sampled by 511 points, its Cocone reconstruction with
 The result is a closed surface, so the number of triangles of a genus-stem:[g] surface with stem:[V] vertices is
 stem:[2V+4(g-1)]; for the torus of the figure stem:[g=1] and the 511 points give 1022 triangles. Points that are not
 on the reconstructed surface (for instance points inside it) do not appear. The points must sample the surface densely
-enough: otherwise a `TriangulatorException` is thrown or the surface can contain holes. Cocone is meaningful only for
+enough: otherwise a `TriangulatorException` is thrown, or a closed surface with the wrong shape is returned. Cocone is
+meaningful only for
 3D clouds, so in 2D `COCONE_TRIANGULATOR` simply maps to the Delaunay triangulator (see
 xref:triangulation.adoc#pipeline[]).
 
@@ -68,12 +69,13 @@ stem:[2V-4] for a sphere (stem:[g=0]) and stem:[2V] for a torus.
 Use Cocone when the points are a dense, fairly clean sample of the boundary of one or several solids and the surface
 can be concave, or have holes through it (handles), so that the convex hull is too coarse. Do not use it:
 
-* for a sparse sample, a sample of an open surface (a terrain, a scan of a single side), or a very noisy one: the
-  result has holes, the call throws, or the surface is not the expected one. Use `AlphaShapeTriangulator3D` with an
+* for a sparse sample, a sample of an open surface (a terrain, a scan of a single side), or a very noisy one: the call
+  throws, or the (closed) surface is not the expected one. Use `AlphaShapeTriangulator3D` with an
   explicit alpha (xref:triangulation-alpha-shapes.adoc[]) or work on the points first;
 * when the points are the corners of a convex object: the convex hull is the answer and is much cheaper
-  (xref:triangulation-convex-hull.adoc[]). In fact a Cocone reconstruction of points on a convex surface returns the
-  hull;
+  (xref:triangulation-convex-hull.adoc[]). When the sample is dense enough the Cocone reconstruction of
+  a convex surface is the hull, but for few points (a tetrahedron, a prism, a pyramid, sparse samples) the call usually
+  throws;
 * to triangulate a polygon: `triangulate(Polygon3D)` is delegated to `ConstrainedDelaunayTriangulator3D`
   (xref:triangulation-constrained-delaunay.adoc[]), because surface reconstruction only applies to point clouds;
 * to recover inner cavities: only the outer surface is reconstructed (see <<cocone-extraction>>).
@@ -333,8 +335,9 @@ stem:[n] points are separated on average by stem:[\sqrt{15.8/n}]:
 This is a measurement on one deterministic sample, not a rule: a different sample of the same torus has a different
 threshold,
 and the curvature and thickness of the shape matter more than the number of points. In the same experiment all the
-spheres of 8, 12, 20, 30, 50, 100, 200 and 500 points were reconstructed, because all their points are on the convex
-hull and the hull is already the right answer. A random cloud of 40 points inside the unit cube is not a sample of a
+spheres of 8, 12, 20, 30, 50, 100, 200 and 500 points were reconstructed. Those samples are evenly spread: random
+samples of
+10 to 20 points on a sphere often throw. A random cloud of 40 points inside the unit cube is not a sample of a
 surface, and the call throws.
 
 Noise has the same effect as a sparser sample. The unit tests reconstruct a sphere of 500 points whose radius is
@@ -588,7 +591,8 @@ oriented outwards) and a little smaller than the exact ones, as expected from a 
 == Related pages
 
 * xref:triangulation.adoc[] -- the triangulation methods and how to choose one.
-* xref:triangulation-convex-hull.adoc[] -- the convex hull, which is what Cocone returns for a convex sample.
+* xref:triangulation-convex-hull.adoc[] -- the convex hull, which is what Cocone returns for a dense sample of
+  a convex surface.
 * xref:triangulation-alpha-shapes.adoc[] -- the other surface method, controlled by a length scale.
 * xref:triangulation-delaunay.adoc[] -- Delaunay triangulation, and the planar fallback.
 * xref:voronoi-diagrams.adoc[] -- the Voronoi diagram and the Delaunay tetrahedralization it is built on.

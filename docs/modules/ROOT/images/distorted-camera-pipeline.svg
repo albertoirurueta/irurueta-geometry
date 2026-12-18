@@ -59,15 +59,15 @@
   <polygon points="527,299 536,294 536,304" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="1" stroke-linejoin="round"/>
   <line x1="738" y1="299" x2="709.5" y2="299" stroke="#dc2626" stroke-width="2"/>
   <polygon points="709.5,299 718.5,294 718.5,304" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="1" stroke-linejoin="round"/>
-  <text x="176.3" y="350" text-anchor="middle" font-size="12.5" fill="#dc2626" font-weight="600">1  PinholeCamera.backProject</text>
+  <text x="176.3" y="350" text-anchor="middle" font-size="12.5" fill="#dc2626" font-weight="600">4  PinholeCamera.backProject</text>
   <text x="176.3" y="366" text-anchor="middle" font-size="12" fill="#111827">X = P+ (u, v, 1)</text>
   <text x="176.3" y="382" text-anchor="middle" font-size="12" fill="#111827">(P+ is the pseudo-inverse of P)</text>
-  <text x="358.8" y="350" text-anchor="middle" font-size="12.5" fill="#dc2626" font-weight="600">2  apply K</text>
+  <text x="358.8" y="350" text-anchor="middle" font-size="12.5" fill="#dc2626" font-weight="600">3  apply K</text>
   <text x="358.8" y="366" text-anchor="middle" font-size="12" fill="#111827">u = f<tspan baseline-shift="sub" font-size="10">x</tspan> x + s y + c<tspan baseline-shift="sub" font-size="10">x</tspan></text>
   <text x="358.8" y="382" text-anchor="middle" font-size="12" fill="#111827">v = f<tspan baseline-shift="sub" font-size="10">y</tspan> y + c<tspan baseline-shift="sub" font-size="10">y</tspan></text>
-  <text x="541.3" y="350" text-anchor="middle" font-size="12.5" fill="#dc2626" font-weight="600">3  Distortion.undistort</text>
+  <text x="541.3" y="350" text-anchor="middle" font-size="12.5" fill="#dc2626" font-weight="600">2  Distortion.undistort</text>
   <text x="541.3" y="366" text-anchor="middle" font-size="12" fill="#111827">(x, y) = f^-1(x<tspan baseline-shift="sub" font-size="10">d</tspan>, y<tspan baseline-shift="sub" font-size="10">d</tspan>)</text>
-  <text x="723.8" y="350" text-anchor="middle" font-size="12.5" fill="#dc2626" font-weight="600">4  remove K</text>
+  <text x="723.8" y="350" text-anchor="middle" font-size="12.5" fill="#dc2626" font-weight="600">1  remove K</text>
   <text x="723.8" y="366" text-anchor="middle" font-size="12" fill="#111827">y<tspan baseline-shift="sub" font-size="10">d</tspan> = (v<tspan baseline-shift="sub" font-size="10">d</tspan> - c<tspan baseline-shift="sub" font-size="10">y</tspan>) / f<tspan baseline-shift="sub" font-size="10">y</tspan></text>
   <text x="723.8" y="382" text-anchor="middle" font-size="12" fill="#111827">x<tspan baseline-shift="sub" font-size="10">d</tspan> = (u<tspan baseline-shift="sub" font-size="10">d</tspan> - c<tspan baseline-shift="sub" font-size="10">x</tspan> - s y<tspan baseline-shift="sub" font-size="10">d</tspan>) / f<tspan baseline-shift="sub" font-size="10">x</tspan></text>
   <text x="450" y="418" text-anchor="middle" font-size="12.5" fill="#334155">Camera: f = 800, principal point (320, 240), no skew, R = I, C = 0. Distortion: Brown-Conrady k1 = -0.28, k2 = 0.09.</text>

@@ -313,11 +313,13 @@ when it cannot, but `RadialDistortion` keeps its behaviour for compatibility. In
 [#figure]
 == Figure
 
-image::distortion-radial.svg["Barrel grid, radius curves and error of the fixed point iteration"]
+image::distortion-radial.svg["Grid with barrel distortion that turns outwards at the corners, radius curves and error of the fixed point iteration"]
 
 The figure was computed with the library. Left: the grid lines stem:[x, y \in \{-1, -0.75, \dots, 1\}] of the ideal
 image
-(grey) and their images under `distort` (blue). Centre: stem:[r_d] against stem:[r] for stem:[k_1 = -0.25, k_2 = 0.08]
+(grey) and their images under `distort` (blue). The corners are beyond stem:[r = 1.25], where the radial factor has its
+minimum, so there the grid turns outwards again (mustache shape). Centre: stem:[r_d] against stem:[r] for
+stem:[k_1 = -0.25, k_2 = 0.08]
 (blue), stem:[k_1 = 0.15] (green) and stem:[k_1 = -0.5] (red, with its maximum at stem:[r = 0.82]). Right: the distance
 between the recovered and the true point for `undistort` with `maxIters` from 1 to 20 and a tolerance too small to stop
 early, at undistorted radii 0.22, 0.71 and 1.27; the circles are the error of the default call.

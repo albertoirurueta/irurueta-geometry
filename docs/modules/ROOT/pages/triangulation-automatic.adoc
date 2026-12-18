@@ -38,8 +38,9 @@ makes sense for a boundary:
 |Otherwise (concave)
 |`ConstrainedDelaunayTriangulator2D`/`3D`.
 
-|Any `TriangulatorException` of the previous rules
-|Retried with `VanGoghTriangulator2D`/`3D`; the exception is rethrown if that fails too.
+|A `TriangulatorException` of the Delaunay or constrained step
+|Retried with `VanGoghTriangulator2D`/`3D`, whose exception is thrown if it fails too. The rules for fewer than 3
+vertices and for a degenerate triangle throw directly.
 |===
 
 *Limit on co-circular ties.* When 4 or more vertices lie on one circle several triangulations are equally valid. Ear
@@ -66,7 +67,8 @@ that is correct for it and keeps ear clipping as a safety net:
 
 * use it when the polygons are not known in advance (meshes read from files, user drawn outlines) and quality matters,
   because the common cases (triangles and quads, which are most of the polygons of a mesh) never reach an iterative
-  algorithm;
+  algorithm. Very thin convex polygons of 5 or more vertices are an exception (see <<automatic-degenerate,Degenerate
+  inputs>>);
 * do not use it for a point cloud that is not an ordered boundary (the vertices are always read as a polygon), nor for
   truly 3D surfaces (xref:triangulation-convex-hull.adoc[], xref:triangulation-alpha-shapes.adoc[],
   xref:triangulation-cocone.adoc[]);
@@ -203,7 +205,14 @@ projection), while the angles that rank the valid diagonals are those of the 3D 
 |`TriangulatorException`.
 
 |Triangle with zero area, repeated or colinear vertices, or `NaN`/infinite coordinates
-|`TriangulatorException("degenerate triangle")`.
+|`TriangulatorException("degenerate triangle")`. Only a computed area of exactly zero is rejected: colinear points
+affected
+ by rounding, such as stem:[(0.1,0.3),(0.2,0.6),(0.3,0.9)], are returned as a triangle of negligible area.
+
+|Very thin convex polygon of 5 or more vertices
+|The Delaunay step can return fewer triangles, or none, without an exception, so ear clipping does not run. For example,
+ stem:[(0,0),(1,0),(2,0.01),(3,0.03),(4,0.06)] gives 0 triangles (see
+ xref:triangulation-delaunay.adoc#thin-clouds[very thin clouds]). Use ear clipping or the constrained method for them.
 
 |Quad with all vertices colinear
 |No valid diagonal; the general rules run and fail (2D: `isConvex` is `false`, the constrained and ear clipping steps
