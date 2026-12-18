@@ -56,8 +56,13 @@ public class PROMedSRadialDistortionRobustEstimator extends RadialDistortionRobu
      * Because of this behaviour the stop threshold can be set to a value much
      * lower than the one typically used in RANSAC, and yet the algorithm could
      * still produce even smaller thresholds in estimated results.
+     * <p>
+     * PROMedS also uses this value as a threshold to select inliers, so it must not be much smaller than the noise
+     * of the points. Otherwise, there are too few inliers (or none) to refine the result.
+     * By default, 0.5 is considered a good value for points measured in pixels with a noise of up to about 1 pixel.
+     * It is too large for normalized points, which need a threshold of the order of their own noise (i.e. 1e-3).
      */
-    public static final double DEFAULT_STOP_THRESHOLD = 1e-3;
+    public static final double DEFAULT_STOP_THRESHOLD = 0.5;
 
     /**
      * Minimum allowed stop threshold value.

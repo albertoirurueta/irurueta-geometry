@@ -61,8 +61,9 @@ NOTE: This documentation was generated with the assistance of AI. Please report 
   `PROMedSRadialDistortionRobustEstimator`, and `RadialDistortionRobustEstimatorListener`. There is also a new
   `RadialDistortionRefiner` in `com.irurueta.geometry.refiners`. Compared with irurueta-ar, each minimal sample has
   `numKParams` points (`setNumKParams`) instead of a fixed size, invalid intrinsic parameters make `estimate()` throw
-  `RobustEstimatorException`, and the result is refined over the inliers by default (`setResultRefined(false)` disables
-  it). See xref:distortion-estimators-radial.adoc[Radial distortion estimators] and
+  `RobustEstimatorException`, the default stop threshold of PROMedS is 0.5 pixels instead of 1e-3
+  (https://github.com/albertoirurueta/irurueta-geometry/issues/131[#131]), and the result is refined over the inliers by
+  default (`setResultRefined(false)` disables it). See xref:distortion-estimators-radial.adoc[Radial distortion estimators] and
   xref:distortion-estimators-robust.adoc[robust estimators]
   (https://github.com/albertoirurueta/irurueta-geometry/issues/115[#115]).
 * ✨ `Triangulator2D`/`Triangulator3D` have a new abstract `triangulate(polygon, indices)` overload, implemented by every

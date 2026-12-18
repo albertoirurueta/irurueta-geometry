@@ -67,6 +67,10 @@ class PROMedSRadialDistortionRobustEstimatorTest implements RadialDistortionRobu
 
     private static final int NOISY_RUNS = 20;
 
+    private static final int MIN_DEFAULT_INLIERS = 100;
+
+    private static final double MAX_PIXEL_ERROR = 3.0;
+
     private int estimateStart;
     private int estimateEnd;
     private int estimateNextIteration;
@@ -1247,6 +1251,32 @@ class PROMedSRadialDistortionRobustEstimatorTest implements RadialDistortionRobu
         }
 
         assertTrue(refinedError < notRefinedError);
+    }
+
+    @Test
+    void estimate_whenDefaultStopThresholdAndNoisyPixels_refinesResultOverInliers() throws LockedException,
+            NotReadyException, RobustEstimatorException, DistortionException, NotSupportedException {
+        final var center = new InhomogeneousPoint2D(640.0, 480.0);
+        final var corner = new InhomogeneousPoint2D(0.0, 0.0);
+        for (final var noiseStd : new double[]{0.1, 0.3, 0.5}) {
+            for (var i = 0; i < NOISY_RUNS; i++) {
+                final var data = generateData(new double[]{-0.25, 0.08}, center, 800.0, 800.0, 0.0, 0.0, 1280.0, 0.0,
+                        960.0, 20.0, noiseStd, 1000L + i);
+                final var estimator = new PROMedSRadialDistortionRobustEstimator(data.measuredPoints(),
+                        data.undistortedPoints(), data.qualityScores());
+                estimator.setIntrinsic(data.distortion().getIntrinsic());
+                estimator.setCovarianceKept(true);
+
+                final var result = estimator.estimate();
+
+                assertTrue(estimator.getInliersData().getNumInliers() >= MIN_DEFAULT_INLIERS);
+                // covariance is only available when the refinement has been done
+                assertNotNull(estimator.getCovariance());
+                // error is the largest at the corners of the image
+                assertEquals(0.0, result.distort(corner).distanceTo(data.distortion().distort(corner)),
+                        MAX_PIXEL_ERROR);
+            }
+        }
     }
 
     private void reset() {

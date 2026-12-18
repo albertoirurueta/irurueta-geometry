@@ -86,7 +86,7 @@ They are used like the other robust estimators of xref:estimators.adoc[]:
   (`null` is the origin), `setIntrinsic` or `setHorizontalFocalLength`, `setVerticalFocalLength` and `setSkew`
   (defaults 1, 1 and 0).
 * Thresholds: RANSAC, MSAC and PROSAC use `setThreshold` (default 1.0, must be greater than 0); LMedS and PROMedS use
-  `setStopThreshold` (default 1e-3, also greater than 0). `setConfidence` (default 0.99), `setMaxIterations`
+  `setStopThreshold` (default 1e-3 for LMedS and 0.5 for PROMedS, also greater than 0). `setConfidence` (default 0.99), `setMaxIterations`
   (default 5000) and `setProgressDelta` (default 0.05) are common. RANSAC and PROSAC can also keep inliers and residuals
   (`setComputeAndKeepInliersEnabled`, `setComputeAndKeepResidualsEnabled`, disabled by default).
 * Subset size: each minimal sample has `numKParams` points, because each coefficient needs one correspondence
@@ -295,8 +295,8 @@ candidate costs one evaluation per correspondence.
 |Estimators |Property |Default |Unit
 |`RANSACRadialDistortionRobustEstimator`, `MSACRadialDistortionRobustEstimator`,
 `PROSACRadialDistortionRobustEstimator` |`threshold` |1.0 |that of the points (pixels)
-|`LMedSRadialDistortionRobustEstimator`, `PROMedSRadialDistortionRobustEstimator` |`stopThreshold` |1e-3 |that of the
-points (pixels)
+|`LMedSRadialDistortionRobustEstimator` |`stopThreshold` |1e-3 |that of the points (pixels)
+|`PROMedSRadialDistortionRobustEstimator` |`stopThreshold` |0.5 |that of the points (pixels)
 |`RANSACDistortionRobustEstimator`, `MSACDistortionRobustEstimator`, `PROSACDistortionRobustEstimator` |`threshold`
 |5e-3 |normalised coordinates
 |`LMedSDistortionRobustEstimator`, `PROMedSDistortionRobustEstimator` |`stopThreshold` |1e-3 |normalised
@@ -306,7 +306,7 @@ coordinates
 Both properties must be greater than 0 (`IllegalArgumentException` otherwise). A normalised coordinate is a pixel
 coordinate divided by the focal length (after subtracting the principal point), so a threshold of stem:[t] pixels
 is stem:[t/f] in normalised coordinates: the 5e-3 of the generic estimators is 4 pixels with a focal length of 800. The
-default of the radial estimators is meant for pixels; it is far too loose for normalised points (the radial estimators
+default of the radial estimators (except LMedS) is meant for pixels; it is far too loose for normalised points (the radial estimators
 also accept normalised points, with the default intrinsics: then use a threshold of the order of 1e-3).
 
 *What a threshold means in each method* (the loops are those of `irurueta-numerical`, summarised on
@@ -342,16 +342,19 @@ MSAC fails in about 40% of the runs with the default (131 of 300 in the table be
 with 1e-2.
 
 *Stop threshold of LMedS and PROMedS.* It is the residual below which a model is good enough to stop the search, and for
-PROMedS it limits the inliers too. The default of 1e-3 is about the median residual of data with stem:[\sigma = 10^{-3}]
+PROMedS it limits the inliers too. The default of 1e-3 of the generic estimators is about the median residual of data with stem:[\sigma = 10^{-3}]
 (1.18 stem:[\sigma], the median of a Rayleigh distribution), so with such noise it is not reached and the search runs to
 its limit: with the data of the examples and the default stop threshold LMedS takes 146 iterations and PROMedS 5000, the
 cap of `maxIterations`, because its number of samples does not adapt. With `setStopThreshold(2e-3)` PROMedS ends in 3 to
 29 iterations (200 runs) and the result is the same. Set it near the median residual that you expect, in the units of
-the residual. With the *radial* PROMedS and pixels the default is much too small: no point is at less than 1e-3 pixels
-of a model, so the set of inliers by threshold is empty, it is the set kept, `getInliersData().getNumInliers()` is 0
-(with the example data of the <<examples,radial example>>, in all runs), so the refiner is not ready, the estimator
-catches the exception and the unrefined model is returned silently. Set `setStopThreshold` to about the noise in pixels
-there (0.3 with that data gives about 100 inliers).
+the residual.
+
+The *radial* PROMedS has a default of 0.5 because its points are usually measured in pixels: the inliers are then half of
+the points with a noise of up to about 0.4 pixels, and fewer with more noise. Do not set a value much smaller than
+the noise: no point would be an inlier, `getInliersData().getNumInliers()` would be 0, the refiner would not be ready
+and the unrefined model would be returned without an exception. A value much larger than the noise stops the search at the
+first models, which are less accurate. Set it to about the noise of the points in pixels if you know it, and to the order
+of 1e-3 if the points are normalised.
 
 [#quality-scores]
 == Quality scores of PROSAC and PROMedS
@@ -555,7 +558,7 @@ points, so the quality of the result depends on the refinement.
 termination |worthless if the
 scores do not correlate with correctness; the first model is poor, so keep the refinement.
 |PROMedS |quality scores and a stop threshold |progressive |the weak points of LMedS, and a stop threshold that is
-also an inlier threshold; a default that never stops (radial: also an empty set of inliers).
+also an inlier threshold; the default of the generic estimators never stops.
 |===
 
 The table gives the median error (rms, in normalised coordinates, as in the <<minimal-sample,subset sizes>>) and the
@@ -909,7 +912,7 @@ static double radialRms(final RadialDistortion estimate, final RadialDistortion 
 ----
 
 All the five methods, with their default thresholds (1.0 pixel for RANSAC, MSAC and PROSAC; 1e-3 pixels for LMedS and
-PROMedS):
+0.5 pixels for PROMedS):
 
 [source,java]
 ----
@@ -937,21 +940,21 @@ Bounds over 20000 runs (the error of LMSE, which uses all the points, is the sam
 |LMedS |150 |0 to 1.2 |0.09
 |MSAC |151 to 241 |0 to 1.0 |0.025
 |PROSAC |174 to 241 |0.02 to 0.18 |0.14
-|PROMedS |0 |0 to 0.18 |0.05
+|PROMedS |150 |0.01 to 0.25 |0.17
 |===
 
-The medians are those of a separate run of 20000 estimates with the same data; 99% of the RANSAC, MSAC and PROMedS
-errors are below 0.22 pixels, and 99% of the LMedS ones below 0.28. There are 243 correct correspondences and
+The medians are those of a separate run of 20000 estimates with the same data; 99% of the RANSAC and
+MSAC errors are below 0.22 pixels, 99% of the PROMedS ones below 0.24, and 99% of the LMedS ones below 0.28. There are 243 correct correspondences and
 57 outliers (19%) moved by at least 10 pixels. The radial estimators refit once over the inliers of the robust method,
 without
 selecting them again (see <<refinement,refinement>>): the inliers are those of the best minimal sample (141 to 241 of
-243 for RANSAC, MSAC and PROSAC with a threshold of 1 pixel) or, in LMedS, the 150 points at or below the median
+243 for RANSAC, MSAC and PROSAC with a threshold of 1 pixel) or, in LMedS and PROMedS, the 150 points at or below the median
 residual (half of the points), so the errors are larger than those of the generic estimators, though 90% of the RANSAC
-and MSAC runs end under 0.1 pixels. PROMedS prints 0 inliers in every run: with a stop threshold of 1e-3 pixels no point
-is an inlier by threshold, that set is the smaller one and the one kept, and the refinement does nothing (see
-<<thresholds,thresholds>>).
+and MSAC runs end under 0.1 pixels. PROMedS stops after 7 iterations on average, as soon as a model has a median residual
+below its stop threshold (see <<thresholds,thresholds>>).
 
-PROMedS with a stop threshold of the size of the noise, which gives it a non-empty set of inliers:
+PROMedS with a stop threshold of the size of the noise, which searches for longer (113 iterations) and is more
+accurate:
 
 [source,java]
 ----

@@ -39,6 +39,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Changed in the robust radial distortion estimators with respect to irurueta-ar: the minimal sample size is
   `numKParams` (`setNumKParams`), invalid intrinsic parameters make `estimate()` throw `RobustEstimatorException`, and
   the result is refined over the inliers by default (`setResultRefined(false)` disables it) (#115).
+- Changed the default stop threshold of `PROMedSRadialDistortionRobustEstimator` from 1e-3 to 0.5, suitable for points in
+  pixels. With the previous value there were no inliers with normal pixel noise, and the result was not refined. Set a
+  smaller value (i.e. 1e-3) for normalised points (#131).
 - Added `triangulate(polygon, indices)` to `Triangulator2D`/`Triangulator3D` (abstract, implemented by every
   triangulator): it keeps the boundary of concave polygons and fills the vertex indices of each triangle (#109).
 - Added public strict convexity tests `isConvex()`, `isConvex(threshold)` and static `isConvex(vertices, threshold)` to
