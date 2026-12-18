@@ -381,6 +381,19 @@ class Polygon2DTest {
     }
 
     @Test
+    void isInside_whenClockwiseQuadOfIssue_returnsExpectedResult() throws NotEnoughVerticesException, TriangulatorException {
+        final var vertices = new ArrayList<Point2D>();
+        vertices.add(new InhomogeneousPoint2D(0.0, 0.0));
+        vertices.add(new InhomogeneousPoint2D(0.0, 4.0));
+        vertices.add(new InhomogeneousPoint2D(1.0, 1.0));
+        vertices.add(new InhomogeneousPoint2D(4.0, 0.0));
+        final var polygon = new Polygon2D(vertices);
+
+        assertFalse(polygon.isInside(new InhomogeneousPoint2D(2.0, 2.0)));
+        assertTrue(polygon.isInside(new InhomogeneousPoint2D(0.5, 0.5)));
+    }
+
+    @Test
     void isInside_whenPointsInsideAndOutside_returnsExpectedResult() throws NotEnoughVerticesException, TriangulatorException {
 
         final var randomizer = new UniformRandomizer();

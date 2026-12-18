@@ -117,9 +117,9 @@ Details that the table above does not show:
   consecutive vertices, goes to `ConstrainedDelaunayTriangulator2D`/`3D`, which clips ears and then flips diagonals
   towards the Delaunay property without ever removing a boundary edge.
 * *Fallback.* A `TriangulatorException` thrown by the Delaunay or constrained step is caught and the polygon is ear
-  clipped by `VanGoghTriangulator2D`/`3D`. Ear clipping needs a counterclockwise polygon: the 2D class, when ear
-  clipping fails on a polygon whose shoelace area is negative, triangulates the reversed polygon and maps the indices
-  back (`n - 1 - i`); the 3D class calls `VanGoghTriangulator3D` directly. If the fallback fails too, its exception is
+  clipped by `VanGoghTriangulator2D`/`3D`. Ear clipping accepts clockwise polygons (the 2D version reverses its
+  working copy), so both classes call `VanGoghTriangulator2D`/`3D` directly, without reversing the list and mapping the
+  indices back as the 2D class did before #127. If the fallback fails too, its exception is
   what the caller receives.
 * *Indices.* When `indices` is not `null` it is cleared first and filled with one `int[3]` per returned triangle, in
   the same order. The `int[3]` are clones, so the caller can modify them.
@@ -231,12 +231,14 @@ affected
 |`isConvex` is `false` (the corner has no turn), so it is handled by the constrained method.
 
 |Self intersecting polygon with 5 or more vertices
-|The constrained method may reject it; the ear clipping fallback accepts some of them (covered by a unit test), with
- no guarantee that the result tiles the polygon.
+|The constrained method may reject it; ear clipping accepts some of them, with
+ no guarantee that the result tiles the polygon. Since #127 ear clipping never clips flat corners and throws
+ `TriangulatorException` when it finds neither an ear nor a flat corner, so some of these polygons that used to give a
+ meaningless result now throw, and the exception is what the caller receives.
 
 |Clockwise polygon
-|Accepted by every rule. If ear clipping is reached in 2D, the polygon is reversed for it and the indices are mapped
- back.
+|Accepted by every rule. If ear clipping is reached in 2D, it reverses its working copy itself; the indices refer to
+ the list of the caller.
 |===
 
 [#automatic-numerics]

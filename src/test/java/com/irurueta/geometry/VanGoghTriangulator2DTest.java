@@ -19,6 +19,7 @@ import com.irurueta.statistics.UniformRandomizer;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Random;
 
@@ -412,6 +413,145 @@ class VanGoghTriangulator2DTest {
     }
 
 
+    @Test
+    void triangulate_whenClockwiseQuadOfIssue_returnsCounterclockwiseTrianglesWithExpectedArea()
+            throws TriangulatorException, NotEnoughVerticesException {
+        final var vertices = vertices(0, 0, 0, 4, 1, 1, 4, 0);
+        assertTriangulation(vertices, 4.0, 2);
+    }
+
+    @Test
+    void triangulate_whenCounterclockwiseQuadOfIssue_returnsExpectedArea() throws TriangulatorException, NotEnoughVerticesException {
+        final var vertices = vertices(0, 0, 4, 0, 1, 1, 0, 4);
+        assertTriangulation(vertices, 4.0, 2);
+    }
+
+    @Test
+    void triangulate_whenClockwiseTriangle_returnsOneCounterclockwiseTriangle() throws TriangulatorException, NotEnoughVerticesException {
+        final var vertices = vertices(0, 0, 0, 2, 2, 0);
+        assertTriangulation(vertices, 2.0, 1);
+
+        final var indices = new ArrayList<int[]>();
+        final var triangles = new VanGoghTriangulator2D().triangulate(vertices, indices);
+        assertEquals(1, triangles.size());
+        assertTrue(triangles.get(0).getSignedArea() > 0.0);
+        assertIndicesMatch(new Polygon2D(vertices), triangles, indices);
+    }
+
+    @Test
+    void triangulate_whenRandomClockwiseSimplePolygons_returnsExpectedArea() throws TriangulatorException, NotEnoughVerticesException {
+        final var random = new Random(2024L);
+        for (var iter = 0; iter < 400; iter++) {
+            final var ccw = randomStarShaped(random);
+            final var clockwise = new ArrayList<>(ccw);
+            Collections.reverse(clockwise);
+
+            assertTriangulation(clockwise, Math.abs(Polygon2D.signedArea(clockwise)), clockwise.size() - 2);
+            assertTriangulation(ccw, Math.abs(Polygon2D.signedArea(ccw)), ccw.size() - 2);
+        }
+    }
+
+    @Test
+    void triangulate_whenRandomPolygonsWithVerticesInTheMiddleOfSides_returnsTrianglesWithAreaAboveTolerance()
+            throws TriangulatorException, NotEnoughVerticesException {
+        final var random = new Random(77L);
+        for (var iter = 0; iter < 400; iter++) {
+            final var base = randomStarShaped(random);
+            final var vertices = new ArrayList<Point2D>();
+            for (var i = 0; i < base.size(); i++) {
+                final var a = base.get(i);
+                final var b = base.get((i + 1) % base.size());
+                vertices.add(a);
+                if (random.nextBoolean()) {
+                    final var t = 0.2 + 0.6 * random.nextDouble();
+                    vertices.add(new InhomogeneousPoint2D(
+                            a.getInhomX() + t * (b.getInhomX() - a.getInhomX()),
+                            a.getInhomY() + t * (b.getInhomY() - a.getInhomY())));
+                }
+            }
+            final var clockwise = new ArrayList<>(vertices);
+            Collections.reverse(clockwise);
+
+            for (final var polygonVertices : List.of(vertices, clockwise)) {
+                final var triangles = assertTriangulation(
+                        polygonVertices, Math.abs(Polygon2D.signedArea(polygonVertices)), -1);
+                for (final var triangle : triangles) {
+                    assertTrue(triangle.getArea() > 1e-9);
+                }
+            }
+        }
+    }
+
+    @Test
+    void triangulate_whenSquareWithFlatVertexStartingAtEveryVertex_returnsThreeTriangles()
+            throws TriangulatorException, NotEnoughVerticesException {
+        final var base = vertices(1, 0, 2, 0, 2, 2, 0, 2, 0, 0);
+        for (var reverse = 0; reverse < 2; reverse++) {
+            final var oriented = new ArrayList<>(base);
+            if (reverse == 1) {
+                Collections.reverse(oriented);
+            }
+            for (var start = 0; start < oriented.size(); start++) {
+                final var rotated = new ArrayList<Point2D>();
+                for (var i = 0; i < oriented.size(); i++) {
+                    rotated.add(oriented.get((start + i) % oriented.size()));
+                }
+                final var triangles = assertTriangulation(rotated, 4.0, 3);
+                for (final var triangle : triangles) {
+                    assertTrue(triangle.getArea() > 1e-9);
+                }
+            }
+        }
+    }
+
+    @Test
+    void triangulate_whenRepeatedVertex_returnsTrianglesWithoutZeroArea() throws TriangulatorException, NotEnoughVerticesException {
+        final var vertices = vertices(0, 0, 1, 0, 1, 0, 1, 1, 0, 1);
+        final var reversed = new ArrayList<>(vertices);
+        Collections.reverse(reversed);
+        for (final var polygonVertices : List.of(vertices, reversed)) {
+            final var triangles = assertTriangulation(polygonVertices, 1.0, -1);
+            assertTrue(triangles.size() <= polygonVertices.size() - 2);
+            for (final var triangle : triangles) {
+                assertTrue(triangle.getArea() > 1e-9);
+            }
+        }
+    }
+
+    @Test
+    void triangulate_whenAllVerticesRepeated_returnsTrianglesWithoutZeroArea() throws TriangulatorException, NotEnoughVerticesException {
+        final var vertices = vertices(0, 0, 0, 0, 1, 0, 1, 0, 1, 1, 1, 1, 0, 1, 0, 1);
+        final var reversed = new ArrayList<>(vertices);
+        Collections.reverse(reversed);
+        for (final var polygonVertices : List.of(vertices, reversed)) {
+            final var triangles = assertTriangulation(polygonVertices, 1.0, -1);
+            for (final var triangle : triangles) {
+                assertTrue(triangle.getArea() > 1e-9);
+            }
+        }
+    }
+
+    @Test
+    void triangulate_whenColinearPolygonWithMoreThanThreeVertices_throwsTriangulatorException() {
+        assertDegenerate(1.0, 0.0, 0.0, 2.0, 0.0, 1.0, 0.0, 3.0, 0.0);
+        assertDegenerate(1.0, 0.0, 0.0, 1.0, 0.0, 2.0, 0.0, 3.0, 0.0, 1.0, 0.0);
+    }
+
+    @Test
+    void triangulate_whenSmallClockwiseSquareFarFromOrigin_returnsTwoTriangles() throws TriangulatorException, NotEnoughVerticesException {
+        final var offset = 1e5;
+        final var side = 1e-3;
+        final var vertices = List.<Point2D>of(
+                new InhomogeneousPoint2D(offset, offset),
+                new InhomogeneousPoint2D(offset, offset + side),
+                new InhomogeneousPoint2D(offset + side, offset + side),
+                new InhomogeneousPoint2D(offset + side, offset));
+        final var triangles = assertTriangulation(vertices, side * side, 2);
+        for (final var triangle : triangles) {
+            assertTrue(triangle.getSignedArea() > 0.0);
+        }
+    }
+
     private static List<Point2D> buildPolygonVertices(final int sides, final double radius) {
         final var vertices = new ArrayList<Point2D>(sides);
         for (var i = 0; i < sides; i++) {
@@ -503,5 +643,79 @@ class VanGoghTriangulator2DTest {
         assertThrows(TriangulatorException.class, () -> triangulator.triangulate(vertices, indices));
         assertThrows(TriangulatorException.class, () -> triangulator.triangulate(new Polygon2D(vertices)));
         assertThrows(TriangulatorException.class, () -> triangulator.triangulate(new Polygon2D(vertices), indices));
+    }
+
+    /**
+     * Triangulates through the four overloads and checks area, orientation, indices and count.
+     *
+     * @param vertices          vertices of the polygon.
+     * @param expectedArea      expected total area of triangles.
+     * @param expectedTriangles expected number of triangles, or -1 to skip checking it.
+     * @return triangles obtained.
+     * @throws TriangulatorException if triangulation fails.
+     */
+    private static List<Triangle2D> assertTriangulation(
+            final List<Point2D> vertices, final double expectedArea, final int expectedTriangles)
+            throws TriangulatorException, NotEnoughVerticesException {
+        final var triangulator = new VanGoghTriangulator2D();
+        final var tolerance = 1e-9 * Math.max(1.0, expectedArea);
+        final var indices = new ArrayList<int[]>();
+        final var polygon = new Polygon2D(vertices);
+
+        final var results = new ArrayList<List<Triangle2D>>();
+        results.add(triangulator.triangulate(vertices));
+        results.add(triangulator.triangulate(vertices, indices));
+        assertIndicesMatch(polygon, results.get(1), indices);
+        results.add(triangulator.triangulate(polygon));
+        indices.clear();
+        results.add(triangulator.triangulate(polygon, indices));
+        assertIndicesMatch(polygon, results.get(3), indices);
+
+        for (final var triangles : results) {
+            assertEquals(expectedArea, totalArea(triangles), tolerance);
+            if (expectedTriangles >= 0) {
+                assertEquals(expectedTriangles, triangles.size());
+            }
+            for (final var triangle : triangles) {
+                assertTrue(triangle.getSignedArea() > 0.0);
+                assertTrue(isInsidePolygon(triangle, vertices));
+            }
+        }
+        return results.get(0);
+    }
+
+    // centroid of the triangle must lie inside the polygon (independent ray casting test)
+    private static boolean isInsidePolygon(final Triangle2D triangle, final List<Point2D> vertices) {
+        final var cx = (triangle.getVertex1().getInhomX() + triangle.getVertex2().getInhomX()
+                + triangle.getVertex3().getInhomX()) / 3.0;
+        final var cy = (triangle.getVertex1().getInhomY() + triangle.getVertex2().getInhomY()
+                + triangle.getVertex3().getInhomY()) / 3.0;
+        var inside = false;
+        final var n = vertices.size();
+        var j = n - 1;
+        for (var i = 0; i < n; i++) {
+            final var xi = vertices.get(i).getInhomX();
+            final var yi = vertices.get(i).getInhomY();
+            final var xj = vertices.get(j).getInhomX();
+            final var yj = vertices.get(j).getInhomY();
+            if ((yi > cy) != (yj > cy) && cx < (xj - xi) * (cy - yi) / (yj - yi) + xi) {
+                inside = !inside;
+            }
+            j = i;
+        }
+        return inside;
+    }
+
+    // random counterclockwise simple polygon, star-shaped around the origin
+    private static List<Point2D> randomStarShaped(final Random random) {
+        final var n = 4 + random.nextInt(9);
+        final var result = new ArrayList<Point2D>(n);
+        for (var i = 0; i < n; i++) {
+            // each angle lies in its own sector, so gaps between consecutive angles stay below pi
+            final var angle = (i + 0.1 + 0.8 * random.nextDouble()) * 2.0 * Math.PI / n;
+            final var radius = 1.0 + 9.0 * random.nextDouble();
+            result.add(new InhomogeneousPoint2D(radius * Math.cos(angle), radius * Math.sin(angle)));
+        }
+        return result;
     }
 }

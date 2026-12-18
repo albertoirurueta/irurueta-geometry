@@ -178,28 +178,7 @@ public class Polygon2D implements Serializable {
      * @return Signed area of this polygon.
      */
     public double getSignedArea() {
-        // iterate instead of indexing, since vertices might be stored in a linked list
-        final var iterator = vertices.iterator();
-
-        // because there are at least 3 vertices
-        final var origin = iterator.next();
-        final var x0 = origin.getInhomX();
-        final var y0 = origin.getInhomY();
-        final var second = iterator.next();
-        var prevX = second.getInhomX() - x0;
-        var prevY = second.getInhomY() - y0;
-
-        var sum = 0.0;
-        while (iterator.hasNext()) {
-            final var current = iterator.next();
-            final var x = current.getInhomX() - x0;
-            final var y = current.getInhomY() - y0;
-            sum += prevX * y - x * prevY;
-            prevX = x;
-            prevY = y;
-        }
-        // terms involving the first vertex vanish because its relative coordinates are zero
-        return 0.5 * sum;
+        return signedArea(vertices);
     }
 
     /**
@@ -524,6 +503,39 @@ public class Polygon2D implements Serializable {
             triangles = triangulator.triangulate(vertices);
             triangulated = true;
         }
+    }
+
+    /**
+     * Computes the signed area of the polygon formed by provided vertices (shoelace formula, positive when
+     * vertices are in counterclockwise order). Coordinates are taken relative to the first vertex to reduce
+     * cancellation errors when the polygon is far from the origin.
+     *
+     * @param vertices Vertices of the polygon. It must contain at least 3 vertices.
+     * @return Signed area of the polygon.
+     */
+    static double signedArea(final List<Point2D> vertices) {
+        // iterate instead of indexing, since vertices might be stored in a linked list
+        final var iterator = vertices.iterator();
+
+        // because there are at least 3 vertices
+        final var origin = iterator.next();
+        final var x0 = origin.getInhomX();
+        final var y0 = origin.getInhomY();
+        final var second = iterator.next();
+        var prevX = second.getInhomX() - x0;
+        var prevY = second.getInhomY() - y0;
+
+        var sum = 0.0;
+        while (iterator.hasNext()) {
+            final var current = iterator.next();
+            final var x = current.getInhomX() - x0;
+            final var y = current.getInhomY() - y0;
+            sum += prevX * y - x * prevY;
+            prevX = x;
+            prevY = y;
+        }
+        // terms involving the first vertex vanish because its relative coordinates are zero
+        return 0.5 * sum;
     }
 
     /**

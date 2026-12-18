@@ -192,14 +192,11 @@ class Triangulator2DTest {
             final TriangulatorMethod method) throws NotEnoughVerticesException, TriangulatorException {
         final var triangulator = Triangulator2D.create(method);
 
-        // ear clipping only supports counter-clockwise polygons
         final var shapes = new ArrayList<List<Point2D>>();
         shapes.add(concaveVertices(0, 0, 4, 0, 4, 2, 2, 2, 2, 4, 0, 4));
         shapes.add(concaveVertices(0, 0, 5, 0, 5, 4, 4, 4, 4, 1, 1, 1, 1, 4, 0, 4));
-        if (method != TriangulatorMethod.VAN_GOGH_TRIANGULATOR) {
-            shapes.add(concaveVertices(0, 0, 0, 4, 2, 4, 2, 2, 4, 2, 4, 0));
-            shapes.add(concaveVertices(0, 0, 0, 4, 1, 4, 1, 1, 4, 1, 4, 4, 5, 4, 5, 0));
-        }
+        shapes.add(concaveVertices(0, 0, 0, 4, 2, 4, 2, 2, 4, 2, 4, 0));
+        shapes.add(concaveVertices(0, 0, 0, 4, 1, 4, 1, 1, 4, 1, 4, 4, 5, 4, 5, 0));
         for (final var shape : shapes) {
             final var polygon = new Polygon2D(shape);
             final var indices = new ArrayList<int[]>();
