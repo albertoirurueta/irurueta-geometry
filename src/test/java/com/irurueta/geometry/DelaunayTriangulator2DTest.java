@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
 
@@ -623,6 +624,213 @@ class DelaunayTriangulator2DTest {
         assertEquals(triangles.size(), withoutIndices.size());
     }
 
+
+    @Test
+    void triangulate_whenThinPentagonOfIssue_returnsThreeTriangles()
+            throws TriangulatorException, NotEnoughVerticesException {
+        final var points = vertices(0, 0, 1, 0, 2, 0.01, 3, 0.03, 4, 0.06);
+
+        final var indices = new ArrayList<int[]>();
+        final var triangles = new DelaunayTriangulator2D().triangulate(points, indices);
+        assertThinPentagon(points, triangles, indices);
+
+        final var withoutIndices = new DelaunayTriangulator2D().triangulate(points);
+        assertEquals(3, withoutIndices.size());
+        assertEquals(0.05, totalArea(withoutIndices), 1e-12);
+
+        final var polygon = new Polygon2D(points);
+        final var polygonIndices = new ArrayList<int[]>();
+        final var polygonTriangles = new DelaunayTriangulator2D().triangulate(polygon, polygonIndices);
+        assertThinPentagon(points, polygonTriangles, polygonIndices);
+
+        final var polygonWithoutIndices = new DelaunayTriangulator2D().triangulate(polygon);
+        assertEquals(3, polygonWithoutIndices.size());
+        assertEquals(0.05, totalArea(polygonWithoutIndices), 1e-12);
+    }
+
+    @Test
+    void triangulate_whenRandomThinClouds_coversHullAndIsDelaunay() throws TriangulatorException {
+        final var random = new Random(126L);
+        for (final var height : new double[]{0.01, 0.001}) {
+            for (var iter = 0; iter < 300; iter++) {
+                final var n = 4 + random.nextInt(57);
+                final var angle = iter % 2 == 0 ? 0.0 : random.nextDouble() * 2.0 * Math.PI;
+                final var cos = Math.cos(angle);
+                final var sin = Math.sin(angle);
+                final var points = new ArrayList<Point2D>();
+                for (var i = 0; i < n; i++) {
+                    final var px = random.nextDouble();
+                    final var py = random.nextDouble() * height;
+                    points.add(new InhomogeneousPoint2D(px * cos - py * sin, px * sin + py * cos));
+                }
+
+                final var triangles = new DelaunayTriangulator2D().triangulate(points);
+
+                final var hullArea = hullArea(points);
+                assertEquals(hullArea, totalArea(triangles), 1e-6 * hullArea);
+                assertEquals(2 * n - 2 - hullSize(points), triangles.size());
+                for (final var triangle : triangles) {
+                    assertTrue(Triangle2D.signedArea(triangle) > 0.0);
+                }
+                assertRelativeDelaunay(points, triangles);
+            }
+        }
+    }
+
+    @Test
+    void triangulate_whenThinGrid_returnsAllTriangles() throws TriangulatorException {
+        final var points = new ArrayList<Point2D>();
+        for (var i = 0; i < 30; i++) {
+            for (var j = 0; j < 30; j++) {
+                points.add(new InhomogeneousPoint2D(i, j * 0.001));
+            }
+        }
+
+        final var triangles = new DelaunayTriangulator2D().triangulate(points);
+
+        assertEquals(1682, triangles.size());
+        assertEquals(hullArea(points), totalArea(triangles), 1e-6 * hullArea(points));
+    }
+
+    @Test
+    void triangulate_whenRotatedThinGrids_everyInteriorEdgeIsSharedByTwoTriangles() throws TriangulatorException {
+        final var triangulator = new DelaunayTriangulator2D();
+        final var cos = Math.cos(0.4);
+        final var sin = Math.sin(0.4);
+        for (var columns = 2; columns <= 13; columns++) {
+            for (var rows = 2; rows <= 13; rows++) {
+                for (final var rotated : new boolean[]{false, true}) {
+                    final var points = new ArrayList<Point2D>();
+                    for (var i = 0; i < columns * rows; i++) {
+                        final var px = 0.1 * (i % columns);
+                        final var py = 1e-4 * (i / columns);
+                        points.add(rotated ? new InhomogeneousPoint2D(px * cos - py * sin, px * sin + py * cos)
+                                : new InhomogeneousPoint2D(px, py));
+                    }
+
+                    final var indices = new ArrayList<int[]>();
+                    final var triangles = triangulator.triangulate(points, indices);
+
+                    final var hullArea = hullArea(points);
+                    assertEquals(hullArea, totalArea(triangles), 1e-6 * hullArea);
+                    assertSimpleBoundary(indices);
+                }
+            }
+        }
+    }
+
+    @Test
+    void triangulate_whenThinParabola_returnsAllTriangles() throws TriangulatorException {
+        final var points = new ArrayList<Point2D>();
+        for (var i = 0; i < 50; i++) {
+            final var px = i / 49.0;
+            points.add(new InhomogeneousPoint2D(px, 0.01 * px * px));
+        }
+
+        final var triangles = new DelaunayTriangulator2D().triangulate(points);
+
+        assertEquals(48, triangles.size());
+        assertEquals(hullArea(points), totalArea(triangles), 1e-6 * hullArea(points));
+    }
+
+    @Test
+    void triangulate_whenThinCloudWithDuplicatedPoints_indicesReferToFirstOccurrences()
+            throws TriangulatorException {
+        final var random = new Random(7L);
+        final var points = new ArrayList<Point2D>();
+        for (var i = 0; i < 20; i++) {
+            points.add(new InhomogeneousPoint2D(random.nextDouble(), random.nextDouble() * 0.001));
+        }
+        for (var i = 0; i < 10; i++) {
+            final var source = points.get(i);
+            points.add(new InhomogeneousPoint2D(source.getInhomX(), source.getInhomY()));
+        }
+
+        final var indices = new ArrayList<int[]>();
+        final var triangles = new DelaunayTriangulator2D().triangulate(points, indices);
+
+        assertEquals(hullArea(points), totalArea(triangles), 1e-6 * hullArea(points));
+        for (final var tri : indices) {
+            for (final var index : tri) {
+                assertTrue(index < 20);
+            }
+        }
+    }
+
+    @Test
+    void triangulate_whenDenseCircle_returnsAllTriangles() throws TriangulatorException {
+        final var points = buildRegularPolygon(20000, 1.0, 0.0);
+
+        final var triangles = new DelaunayTriangulator2D().triangulate(points);
+
+        assertEquals(19998, triangles.size());
+    }
+
+    @Test
+    void triangulate_whenTrianglesAreDegenerate_throwsTriangulatorException() {
+        final var random = new Random(3L);
+        final var points = new ArrayList<Point2D>();
+        for (var i = 0; i < 30; i++) {
+            points.add(new InhomogeneousPoint2D(random.nextDouble(), random.nextDouble() * 1e-10));
+        }
+
+        final var triangulator = new DelaunayTriangulator2D();
+        assertThrows(TriangulatorException.class, () -> triangulator.triangulate(points));
+    }
+
+    private static void assertThinPentagon(final List<Point2D> points, final List<Triangle2D> triangles,
+                                           final List<int[]> indices) {
+        assertEquals(3, triangles.size());
+        assertEquals(3, indices.size());
+        assertEquals(0.05, totalArea(triangles), 1e-12);
+        for (var t = 0; t < triangles.size(); t++) {
+            assertTrue(Triangle2D.signedArea(triangles.get(t)) > 0.0);
+            for (var k = 0; k < 3; k++) {
+                assertSame(points.get(indices.get(t)[k]), triangles.get(t).getVertices().get(k));
+            }
+        }
+    }
+
+    /**
+     * Asserts that no edge is used twice in the same direction, and that each vertex starts at most one edge that
+     * belongs to a single triangle, so that such edges are the boundary and any other is shared by two triangles.
+     *
+     * @param indices vertex indices of each triangle.
+     */
+    private static void assertSimpleBoundary(final List<int[]> indices) {
+        final var edges = new HashSet<Long>();
+        for (final var tri : indices) {
+            for (var k = 0; k < 3; k++) {
+                assertTrue(edges.add(DelaunayTriangulator2D.key(tri[k], tri[(k + 1) % 3])));
+            }
+        }
+        final var starts = new HashSet<Integer>();
+        for (final var tri : indices) {
+            for (var k = 0; k < 3; k++) {
+                if (!edges.contains(DelaunayTriangulator2D.key(tri[(k + 1) % 3], tri[k]))) {
+                    assertTrue(starts.add(tri[k]));
+                }
+            }
+        }
+    }
+
+    private static void assertRelativeDelaunay(final List<Point2D> points, final List<Triangle2D> triangles) {
+        for (final var triangle : triangles) {
+            final var a = triangle.getVertex1();
+            final var b = triangle.getVertex2();
+            final var c = triangle.getVertex3();
+            for (final var p : points) {
+                if (p == a || p == b || p == c) {
+                    continue;
+                }
+                final var det = DelaunayEngine.inCircle(a.getInhomX(), a.getInhomY(), b.getInhomX(),
+                        b.getInhomY(), c.getInhomX(), c.getInhomY(), p.getInhomX(), p.getInhomY());
+                final var size = Math.max(Math.max(a.distanceTo(b), a.distanceTo(c)),
+                        Math.max(a.distanceTo(p), b.distanceTo(p)));
+                assertTrue(det <= 1e-6 * Math.pow(size, 4), "point inside circumcircle, det = " + det);
+            }
+        }
+    }
 
     private static List<Point2D> buildRegularPolygon(final int sides, final double radius, final double phase) {
         final var result = new ArrayList<Point2D>();

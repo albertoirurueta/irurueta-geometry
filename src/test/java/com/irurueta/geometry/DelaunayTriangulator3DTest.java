@@ -28,6 +28,11 @@ class DelaunayTriangulator3DTest {
 
     private static final double ABSOLUTE_ERROR = 1e-9;
 
+    /**
+     * Ratio between areas on the plane z = 0.5 x + 0.25 y + 1 and their projection on the XY plane.
+     */
+    private static final double TILTED_AREA_FACTOR = Math.sqrt(1.0 + 0.5 * 0.5 + 0.25 * 0.25);
+
     @Test
     void getMethod_whenCreated_returnsExpectedMethod() {
         assertEquals(TriangulatorMethod.DELAUNAY_TRIANGULATOR, new DelaunayTriangulator3D().getMethod());
@@ -168,6 +173,80 @@ class DelaunayTriangulator3DTest {
         final var triangles = triangulator.triangulate(polygon, null);
         assertEquals(triangulator.triangulate(polygon).size(), triangles.size());
         assertTrue(!triangles.isEmpty());
+    }
+
+    @Test
+    void triangulate_whenThinPentagonOnTiltedPlane_returnsThreeTrianglesCoveringPolygon() throws Exception {
+        final var vertices = List.of(onTiltedPlane(0, 0), onTiltedPlane(1, 0), onTiltedPlane(2, 0.01),
+                onTiltedPlane(3, 0.03), onTiltedPlane(4, 0.06));
+        final var expected = 0.05 * TILTED_AREA_FACTOR;
+        final var triangulator = new DelaunayTriangulator3D();
+
+        final var indices = new ArrayList<int[]>();
+        final var fromList = triangulator.triangulate(vertices, indices);
+        final var fromPolygon = triangulator.triangulate(new Polygon3D(vertices));
+
+        assertEquals(3, fromList.size());
+        assertEquals(3, indices.size());
+        assertEquals(3, fromPolygon.size());
+        assertEquals(expected, area(fromList), 1e-6 * expected);
+        assertEquals(expected, area(fromPolygon), 1e-6 * expected);
+    }
+
+    @Test
+    void triangulate_whenRandomThinCloudsOnTiltedPlane_totalAreaIsHullArea() throws Exception {
+        final var random = new java.util.Random(126L);
+        final var triangulator = new DelaunayTriangulator3D();
+
+        for (final var height : new double[]{0.01, 0.001}) {
+            for (var iter = 0; iter < 100; iter++) {
+                final var n = 4 + random.nextInt(57);
+                final var vertices = new ArrayList<Point3D>();
+                final var flat = new ArrayList<double[]>();
+                for (var k = 0; k < n; k++) {
+                    final var x = random.nextDouble();
+                    final var y = height * random.nextDouble();
+                    vertices.add(onTiltedPlane(x, y));
+                    flat.add(new double[]{x, y});
+                }
+
+                final var expected = hullArea(flat) * TILTED_AREA_FACTOR;
+                final var triangles = triangulator.triangulate(vertices);
+
+                assertEquals(expected, area(triangles), 1e-6 * expected);
+            }
+        }
+    }
+
+    private static double hullArea(final List<double[]> points) {
+        final var sorted = new ArrayList<>(points);
+        sorted.sort((p, q) -> p[0] != q[0] ? Double.compare(p[0], q[0]) : Double.compare(p[1], q[1]));
+        final var hull = new ArrayList<double[]>();
+        for (var i = 0; i < sorted.size(); i++) {
+            while (hull.size() >= 2 && cross(hull.get(hull.size() - 2), hull.get(hull.size() - 1), sorted.get(i)) <= 0.0) {
+                hull.remove(hull.size() - 1);
+            }
+            hull.add(sorted.get(i));
+        }
+        final var lower = hull.size() + 1;
+        for (var i = sorted.size() - 2; i >= 0; i--) {
+            while (hull.size() >= lower && cross(hull.get(hull.size() - 2), hull.get(hull.size() - 1), sorted.get(i)) <= 0.0) {
+                hull.remove(hull.size() - 1);
+            }
+            hull.add(sorted.get(i));
+        }
+        hull.remove(hull.size() - 1);
+        var sum = 0.0;
+        for (var i = 0; i < hull.size(); i++) {
+            final var p = hull.get(i);
+            final var q = hull.get((i + 1) % hull.size());
+            sum += p[0] * q[1] - q[0] * p[1];
+        }
+        return Math.abs(sum) / 2.0;
+    }
+
+    private static double cross(final double[] o, final double[] a, final double[] b) {
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
     }
 
     private static Point3D tilt(final double x, final double y) {

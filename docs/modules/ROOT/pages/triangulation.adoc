@@ -94,8 +94,9 @@ The table below describes what each method does with the same input. "Boundary k
 |Unordered point set: Delaunay triangulation of its convex hull. 3D: the points are projected on their best fit
  plane.
 |`triangulate(polygon)`: a convex polygon is triangulated directly, a concave one is delegated to the constrained
- method, so yes. List: no, the convex hull is covered. A very thin convex polygon or cloud can be covered only in part,
- or not at all (xref:triangulation-delaunay.adoc#thin-clouds[very thin clouds]). All the distinct points are vertices.
+ method, so yes. List: no, the convex hull is covered. A very thin convex polygon or cloud is triangulated again with a
+ sweep and edge flips if the engine loses area, and a `TriangulatorException` is thrown if it cannot be covered
+ (xref:triangulation-delaunay.adoc#thin-clouds[very thin clouds]). All the distinct points are vertices.
 
 |`CONSTRAINED_DELAUNAY`
 |Ordered polygon, either orientation (2D clockwise lists are handled by ear clipping). 3D: projected with the Newell normal.
@@ -179,7 +180,8 @@ The number of triangles of the result and what happens with degenerate input:
 |`DELAUNAY`
 |stem:[2N-n_h-2] for stem:[N] distinct points and stem:[n_h] hull vertices.
 |`TriangulatorException` for fewer than 3 points, colinear or coincident points, points at infinity and non-finite
- coordinates. Duplicated points are merged. A very thin input can give fewer triangles, or none, without an exception.
+ coordinates. Duplicated points are merged. A very thin input whose hull cannot be covered by non-degenerate triangles throws
+ `TriangulatorException` instead of returning fewer triangles, or none.
 
 |`CONSTRAINED_DELAUNAY`
 |stem:[n-2], as ear clipping.
@@ -202,10 +204,10 @@ The number of triangles of the result and what happens with degenerate input:
  if the Voronoi diagram fails, no surface is found or the surface is not a manifold.
 
 |`AUTOMATIC`
-|stem:[n-2], whatever rule is applied, except for very thin convex polygons of 5 or more vertices.
+|stem:[n-2], whatever rule is applied.
 |A `TriangulatorException` of the Delaunay or constrained step is retried with `VanGoghTriangulator2D`/`3D`, whose
  exception is thrown if it fails too. Fewer than 3 vertices and a degenerate triangle throw directly. A very thin convex
- polygon can give fewer triangles, or none, without an exception, so the retry does not run.
+ polygon is covered by the Delaunay step (which rebuilds a result that misses area), or throws and is retried as above.
 |===
 
 
@@ -411,10 +413,10 @@ triangle for 3 vertices and its quad split are decided by the rules of xref:tria
 == Degenerate inputs
 
 Every triangulator raises `TriangulatorException` (the checked exception of the package) when it detects that it cannot
-return triangles (the exception to this rule are xref:triangulation-delaunay.adoc#thin-clouds[very thin clouds]): fewer
-than 3 vertices, a polygon or cloud whose points are colinear or coincident, points at infinity or with
-non-finite coordinates. The table of <<comparison>> lists the additional failure and fallback of each method. Tolerances
-are relative to the size of the input (`1e-12` times its size for ear clipping and the Delaunay colinearity test), so
+return triangles: fewer than 3 vertices, a polygon or cloud whose points are colinear or coincident, points at infinity
+or with non-finite coordinates. The Delaunay method also raises it for very thin inputs whose convex hull cannot be
+covered (xref:triangulation-delaunay.adoc#thin-clouds[very thin clouds]), instead of returning a result that misses area.
+The table of <<comparison>> lists the additional failure and fallback of each method. Tolerances are relative to the size of the input (`1e-12` times its size for ear clipping and the Delaunay colinearity test), so
 scaling a polygon does not change its triangulation, except for co-circular ties (see
 xref:triangulation-automatic.adoc[]). Polygons with holes and self-intersecting polygons are outside the contract of
 every method.

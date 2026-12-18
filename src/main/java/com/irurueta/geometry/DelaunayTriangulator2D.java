@@ -15,6 +15,8 @@
  */
 package com.irurueta.geometry;
 
+import com.irurueta.algebra.RobustPredicates;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -38,6 +40,12 @@ import java.util.Set;
  *     A non-convex polygon cannot be triangulated by a pure Delaunay triangulation without altering its
  *     boundary, so it is triangulated using a boundary preserving algorithm.</li>
  * </ul>
+ * The triangles always cover the convex hull of the distinct points: the result of the algorithm above is checked,
+ * and if it misses area (thin inputs can lose hull triangles, because the finite super-triangle is thin too and
+ * many circumcircles contain its vertices) the hull is triangulated again with a sweep followed by edge flips
+ * (see de Berg et al., Computational Geometry, 3rd ed., chapters 1 and 9, only as background). If it still cannot
+ * be covered a {@link TriangulatorException} is thrown instead of returning an incomplete result.
+ * <p>
  * Instances of this class are not thread-safe: they are meant to be configured and executed from a single thread
  * for performance reasons.
  * <p>
@@ -55,6 +63,21 @@ public class DelaunayTriangulator2D extends Triangulator2D {
      * Factor bounding the area error of a triangle caused by the rounding of its coordinates.
      */
     private static final double ROUNDING_FACTOR = 4.0;
+
+    /**
+     * Tolerance, relative to the area of the convex hull, of the area covered by the triangles of the Delaunay
+     * engine for them to be accepted. It is strict because the engine only loses area when it discards hull
+     * triangles, which is a defect and not a rounding effect.
+     */
+    private static final double ENGINE_COVERAGE_TOLERANCE = 1e-9;
+
+    /**
+     * Tolerance, relative to the area of the convex hull, of the area covered by the triangles of the sweep for
+     * them to be accepted. It is looser than {@link #ENGINE_COVERAGE_TOLERANCE} because the sweep only misses the
+     * triangles discarded as degenerate after the flips, and in dense inputs (e.g. a circle of 100000 points)
+     * they add up to about 4e-9 of the hull, so a single strict value would make valid inputs throw.
+     */
+    private static final double SWEEP_COVERAGE_TOLERANCE = 1e-6;
 
     /**
      * Triangulator used for non-convex polygons, reused between calls.
@@ -129,15 +152,17 @@ public class DelaunayTriangulator2D extends Triangulator2D {
      * Duplicated points are merged (triangles refer to the first occurrence of each point), degenerate triangles
      * (zero or negative area in the original coordinates, which may appear when degenerate points are fuzzed)
      * are discarded, and the thin triangles along the convex hull that the finite super-triangle of the
-     * Numerical Recipes algorithm can miss are restored (and made Delaunay with edge flips), so the whole convex
-     * hull is always covered.
+     * Numerical Recipes algorithm can miss are restored (and made Delaunay with edge flips). If the result still
+     * does not cover the convex hull, it is rebuilt with a sweep and edge flips, so the whole convex hull is always
+     * covered or an exception is thrown.
      *
      * @param vertices List of points.
      * @param indices  List where indices of original points of each triangle will be stored (cleared first),
      *                 counter-clockwise. If null, indices won't be stored.
      * @return List of triangles. Triangles use the original point instances.
      * @throws TriangulatorException Raised if triangulation cannot be done (less than {@link #MIN_VERTICES}
-     *                               points, colinear or coincident points, or non-finite points).
+     *                               points, colinear or coincident points, non-finite points, or points so thin
+     *                               that the convex hull cannot be covered by non-degenerate triangles).
      */
     @Override
     public List<Triangle2D> triangulate(final List<Point2D> vertices, final List<int[]> indices)
@@ -150,12 +175,14 @@ public class DelaunayTriangulator2D extends Triangulator2D {
      * (unique) points and original points. This is the code path shared by
      * {@link #triangulate(List, List)} and the Voronoi diagram code.
      * Duplicated points are merged (duplicate points map to the first occurrence), degenerate triangles are
-     * discarded and thin hull triangles are restored and flipped to be Delaunay.
+     * discarded and thin hull triangles are restored and flipped to be Delaunay. The result is checked to cover the
+     * convex hull, and otherwise rebuilt with a sweep and edge flips.
      *
      * @param vertices List of points.
      * @return counter-clockwise triangles in original point indices and unique to original index mapping.
      * @throws TriangulatorException Raised if triangulation cannot be done (less than {@link #MIN_VERTICES}
-     *                               points, colinear or coincident points, or non-finite points).
+     *                               points, colinear or coincident points, non-finite points, or points so thin
+     *                               that the convex hull cannot be covered by non-degenerate triangles).
      */
     Triangulation2D triangulateForVoronoi(final List<Point2D> vertices) throws TriangulatorException {
         final var n = vertices.size();
@@ -202,7 +229,7 @@ public class DelaunayTriangulator2D extends Triangulator2D {
         fillHullPockets(tris, x, y, minArea);
         ConstrainedDelaunayTriangulator2D.flip(tris, Set.of(), x, y, minArea);
 
-        return new Triangulation2D(tris, uniqueToOriginal);
+        return ensureCoverage(tris, uniqueToOriginal, x, y, minArea);
     }
 
     /**
@@ -366,11 +393,158 @@ public class DelaunayTriangulator2D extends Triangulator2D {
     }
 
     /**
+     * Checks that the triangles cover the convex hull of the distinct points, use all of them and have a boundary
+     * that is a single simple loop (otherwise flat triangles were discarded inside the hull, and an edge can face
+     * several shorter ones instead of a single triangle). If they do not, the hull is triangulated again with a
+     * sweep followed by edge flips, which needs no super-triangle and so cannot lose hull triangles. Background: de Berg et al., Computational Geometry, 3rd ed., chapters 1 (hull by
+     * incremental sweep) and 9 (edge flips).
+     *
+     * @param tris             triangles of the Delaunay engine.
+     * @param uniqueToOriginal indices of the distinct points.
+     * @param x                X coordinates of the original points.
+     * @param y                Y coordinates of the original points.
+     * @param minArea          minimum area of a non-degenerate triangle.
+     * @return triangulation covering the convex hull.
+     * @throws TriangulatorException if the convex hull cannot be covered.
+     */
+    private static Triangulation2D ensureCoverage(
+            final List<int[]> tris, final List<Integer> uniqueToOriginal, final double[] x, final double[] y,
+            final double minArea) throws TriangulatorException {
+        final var swept = sweep(uniqueToOriginal, x, y);
+        final var hullArea = totalArea(swept, x, y);
+        if (isCovered(tris, x, y, hullArea, ENGINE_COVERAGE_TOLERANCE) && usesAllPoints(tris, uniqueToOriginal)
+                && !boundaryLoop(tris).isEmpty()) {
+            return new Triangulation2D(tris, uniqueToOriginal);
+        }
+        // flat triangles take part in the flips, otherwise they would block them, and are discarded afterwards
+        ConstrainedDelaunayTriangulator2D.flip(swept, Set.of(), x, y, 0.0);
+        swept.removeIf(tri -> area(x, y, tri[0], tri[1], tri[2]) <= minArea);
+        if (!isCovered(swept, x, y, hullArea, SWEEP_COVERAGE_TOLERANCE)) {
+            throw new TriangulatorException("convex hull cannot be covered");
+        }
+        return new Triangulation2D(swept, uniqueToOriginal);
+    }
+
+    /**
+     * Triangulates the convex hull of the points with a sweep in lexicographic order: each new point is joined to
+     * the hull edges that it sees. It needs no super-triangle, so it cannot lose hull triangles. Triangles can be
+     * flat when points are (almost) colinear. Orientations use exact predicates so that triangles are consistent
+     * with each other however thin the input is.
+     *
+     * @param points indices of the distinct points.
+     * @param x      X coordinates of the original points.
+     * @param y      Y coordinates of the original points.
+     * @return counter-clockwise triangles tiling the convex hull.
+     */
+    private static List<int[]> sweep(final List<Integer> points, final double[] x, final double[] y) {
+        // a comparator is needed because ties in X must be broken by Y, which the sorters of irurueta-sorting
+        // do not do
+        final var sorted = new ArrayList<>(points);
+        sorted.sort((i, j) -> {
+            final var cmp = Double.compare(x[i], x[j]);
+            return cmp != 0 ? cmp : Double.compare(y[i], y[j]);
+        });
+
+        final var result = new ArrayList<int[]>();
+        final var lower = new int[sorted.size()];
+        final var upper = new int[sorted.size()];
+        var lowerSize = 0;
+        var upperSize = 0;
+        final var buffer = new double[6];
+        for (final int p : sorted) {
+            while (lowerSize >= 2 && orientSign(buffer, x, y, lower[lowerSize - 2], lower[lowerSize - 1], p) < 0) {
+                result.add(new int[]{lower[lowerSize - 2], p, lower[lowerSize - 1]});
+                lowerSize--;
+            }
+            while (upperSize >= 2 && orientSign(buffer, x, y, upper[upperSize - 2], upper[upperSize - 1], p) > 0) {
+                result.add(new int[]{upper[upperSize - 2], upper[upperSize - 1], p});
+                upperSize--;
+            }
+            lower[lowerSize++] = p;
+            upper[upperSize++] = p;
+        }
+        return result;
+    }
+
+    /**
+     * Exact orientation of three points.
+     *
+     * @param buffer reused buffer of 6 values.
+     * @param x      X coordinates.
+     * @param y      Y coordinates.
+     * @param a      first point.
+     * @param b      second point.
+     * @param c      third point.
+     * @return positive if counter-clockwise, negative if clockwise, zero if colinear.
+     */
+    private static int orientSign(final double[] buffer, final double[] x, final double[] y, final int a,
+                                  final int b, final int c) {
+        buffer[0] = x[a];
+        buffer[1] = y[a];
+        buffer[2] = x[b];
+        buffer[3] = y[b];
+        buffer[4] = x[c];
+        buffer[5] = y[c];
+        return RobustPredicates.orientSign(buffer, 2);
+    }
+
+    /**
+     * Computes twice the total area of triangles.
+     *
+     * @param tris counter-clockwise triangles.
+     * @param x    X coordinates.
+     * @param y    Y coordinates.
+     * @return sum of {@link #area(double[], double[], int, int, int)}.
+     */
+    private static double totalArea(final List<int[]> tris, final double[] x, final double[] y) {
+        var sum = 0.0;
+        for (final var tri : tris) {
+            sum += area(x, y, tri[0], tri[1], tri[2]);
+        }
+        return sum;
+    }
+
+    /**
+     * Checks that every distinct point is a vertex of some triangle. The engine can return large triangles that
+     * add up to the area of the hull but contain other points when thin inputs make it discard triangles, and the
+     * area alone cannot detect it.
+     *
+     * @param tris             triangles.
+     * @param uniqueToOriginal indices of the distinct points.
+     * @return true if all distinct points are used.
+     */
+    private static boolean usesAllPoints(final List<int[]> tris, final List<Integer> uniqueToOriginal) {
+        final var used = new HashSet<Integer>();
+        for (final var tri : tris) {
+            used.add(tri[0]);
+            used.add(tri[1]);
+            used.add(tri[2]);
+        }
+        return used.size() == uniqueToOriginal.size();
+    }
+
+    /**
+     * Checks that triangles cover the convex hull.
+     *
+     * @param tris      triangles.
+     * @param x         X coordinates.
+     * @param y         Y coordinates.
+     * @param hullArea  twice the area of the convex hull.
+     * @param tolerance tolerance relative to the area of the hull.
+     * @return true if the difference of areas is not larger than the tolerance (false for NaN).
+     */
+    private static boolean isCovered(final List<int[]> tris, final double[] x, final double[] y,
+                                     final double hullArea, final double tolerance) {
+        return Math.abs(hullArea - totalArea(tris, x, y)) <= tolerance * hullArea;
+    }
+
+    /**
      * Adds the triangles missing along the convex hull. The finite super-triangle of the Numerical Recipes
      * algorithm can discard thin hull triangles (those whose circumcircle encloses a super-triangle vertex),
      * leaving reflex vertices on the outer boundary. Each reflex boundary vertex whose ear contains no other
      * boundary vertex is cut off until the boundary is convex.
-     * If the boundary is not a single simple loop nothing is done.
+     * If the boundary is not a single simple loop nothing is done. Incomplete results left by this method are
+     * detected by the caller, which checks the covered area, the used points and the boundary.
      *
      * @param tris    counter-clockwise triangles (modified).
      * @param x       X coordinates.
@@ -379,36 +553,7 @@ public class DelaunayTriangulator2D extends Triangulator2D {
      */
     private static void fillHullPockets(final List<int[]> tris, final double[] x, final double[] y,
                                         final double minArea) {
-        final var directed = new HashSet<Long>();
-        for (final var tri : tris) {
-            for (var k = 0; k < 3; k++) {
-                directed.add(key(tri[k], tri[(k + 1) % 3]));
-            }
-        }
-        final var next = new HashMap<Integer, Integer>();
-        for (final var tri : tris) {
-            for (var k = 0; k < 3; k++) {
-                final var a = tri[k];
-                final var b = tri[(k + 1) % 3];
-                if (!directed.contains(key(b, a)) && next.put(a, b) != null) {
-                    // pinched boundary, not a simple loop
-                    return;
-                }
-            }
-        }
-        if (next.isEmpty()) {
-            return;
-        }
-        final var loop = new ArrayList<Integer>(next.size());
-        final var first = next.keySet().iterator().next();
-        var current = first;
-        do {
-            loop.add(current);
-            current = next.get(current);
-        } while (current != null && current.intValue() != first && loop.size() <= next.size());
-        if (current == null || loop.size() != next.size()) {
-            return;
-        }
+        final var loop = boundaryLoop(tris);
 
         var changed = true;
         while (changed && loop.size() > 3) {
@@ -426,6 +571,47 @@ public class DelaunayTriangulator2D extends Triangulator2D {
                 }
             }
         }
+    }
+
+    /**
+     * Finds the boundary of a triangulation, which is formed by the edges that belong to a single triangle.
+     *
+     * @param tris counter-clockwise triangles.
+     * @return boundary vertices in counter-clockwise order, or an empty list if there are no triangles, two of them
+     * overlap along an edge, or the boundary is not a single simple loop.
+     */
+    private static List<Integer> boundaryLoop(final List<int[]> tris) {
+        final var directed = new HashSet<Long>();
+        for (final var tri : tris) {
+            for (var k = 0; k < 3; k++) {
+                if (!directed.add(key(tri[k], tri[(k + 1) % 3]))) {
+                    // two triangles on the same side of an edge
+                    return new ArrayList<>();
+                }
+            }
+        }
+        final var next = new HashMap<Integer, Integer>();
+        for (final var tri : tris) {
+            for (var k = 0; k < 3; k++) {
+                final var a = tri[k];
+                final var b = tri[(k + 1) % 3];
+                if (!directed.contains(key(b, a)) && next.put(a, b) != null) {
+                    // pinched boundary, not a simple loop
+                    return new ArrayList<>();
+                }
+            }
+        }
+        final var loop = new ArrayList<Integer>(next.size());
+        if (next.isEmpty()) {
+            return loop;
+        }
+        final var first = next.keySet().iterator().next();
+        var current = first;
+        do {
+            loop.add(current);
+            current = next.get(current);
+        } while (current != null && current.intValue() != first && loop.size() <= next.size());
+        return current != null && loop.size() == next.size() ? loop : new ArrayList<>();
     }
 
     /**

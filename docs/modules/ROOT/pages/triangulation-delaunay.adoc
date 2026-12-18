@@ -272,10 +272,19 @@ input along the hull.
   circumcircle contains a super-triangle vertex. `fillHullPockets` rebuilds the boundary loop of the result and clips
   empty ears over its reflex (clockwise) vertices, which normally covers the convex hull again. If no triangle is left
   or
-  the boundary is not a single simple loop nothing is done, and the result is incomplete (see <<thin-clouds,very thin
-  clouds>>).
+  the boundary is not a single simple loop nothing is done, and the result is incomplete, which the next step detects
+  (see <<thin-clouds,very thin clouds>>).
 . A final *Lawson flip pass* over all interior edges (`ConstrainedDelaunayTriangulator2D.flip` with no locked edges)
-  restores the Delaunay property where the previous step changed it. The reported triangles keep the original vertex
+  restores the Delaunay property where the previous step changed it.
+. *Coverage check.* The hull is also triangulated with a sweep (see <<thin-clouds,very thin clouds>>) and its area, the
+  area of the convex hull, is the reference. The result of the engine is accepted only if its total area differs from it
+  by at most stem:[10^{-9}] times that area, every distinct point is a vertex of some triangle (`usesAllPoints`:
+  a thin input can give large overlapping triangles that add up to the right area but leave points unused, so the area
+  alone is not enough) *and* its boundary is a single simple loop (`boundaryLoop`: in thin grids, flat triangles
+  discarded inside the hull can leave an edge facing several shorter ones). Otherwise the sweep is made Delaunay with the same flip pass (flat triangles take part in the
+  flips and are discarded afterwards) and accepted if its area differs from the reference by at most
+  stem:[10^{-6}] times it; if it does not, `TriangulatorException` ("convex hull cannot be covered") is thrown. The
+  reported triangles keep the original vertex
   objects and, optionally, their indices in the input list (counterclockwise, one `int[3]` per triangle, in the same
 order
   as the triangles).
@@ -292,7 +301,12 @@ flowchart TD
     E --> F["keep triangles without super-triangle vertices and with area above the minimum"]
     F --> G["fillHullPockets: clip empty ears at reflex hull vertices"]
     G --> H["Lawson flip pass over all interior edges"]
-    H --> I["triangles with the original Point2D objects, indices optional"]
+    H --> J{"area within 1e-9 of the hull, every distinct point used and simple boundary?"}
+    J -->|yes| I["triangles with the original Point2D objects, indices optional"]
+    J -->|no| S["sweep of the hull in lexicographic order, then Lawson flip pass"]
+    S --> K{"area within 1e-6 of the hull?"}
+    K -->|yes| I
+    K -->|no| X
 ....
 
 `triangulate(Polygon2D)` first checks whether the polygon is strictly convex (`Polygon2D.isConvex` with a relative
@@ -410,13 +424,29 @@ are `TriangulatorException`; the message is given when there is one.
 |===
 
 [#thin-clouds]
-*Very thin clouds.* For clouds that are not very thin the reported triangles cover the convex hull of the distinct
-points: the pocket repair of <<triangulator-2d>> exists for that reason. The repair needs a first result with a single
-simple boundary loop. When the cloud is very thin (measured from about 100 times longer than wide, and occasionally from
-10 times with 4 points) the engine can lose most or all of its triangles, and the result is then incomplete or an *empty
-list without an exception*. For example, the strictly convex pentagon
-stem:[(0,0),(1,0),(2,0.01),(3,0.03),(4,0.06)] gives 0 triangles. This is a defect of the library: check `isEmpty()` or
-compare the areas, and use ear clipping or the constrained method for thin convex polygons.
+*Very thin clouds.* The triangles always cover the convex hull of the distinct points, or `TriangulatorException` is
+thrown; an incomplete result or an empty list is never returned. The engine can lose hull triangles when the cloud is
+very thin (from about 100 times longer than wide, and occasionally from 10 times with 4 points), because its
+super-triangle scales with the width and height of the box separately and is thin too, so many circumcircles contain its
+vertices. `DelaunayTriangulator2D` therefore checks the result of the engine (see the coverage check in
+<<triangulator-2d>>) and, if it fails, triangulates the hull again with a sweep that needs no super-triangle: the points
+are sorted by stem:[x] and then by stem:[y], and each new point is joined to the hull edges that it sees (the lower and
+upper chains of the hull are kept in two stacks), with the exact orientation of `RobustPredicates.orientSign` of
+irurueta-algebra so that the triangles are consistent however thin the input is. The sweep is then made Delaunay with
+edge flips (de Berg et al., chapters 1 and 9, only as background). The two tolerances are relative to the area of the hull:
+stem:[10^{-9}] accepts the engine, whose losses are defects and not rounding, and stem:[10^{-6}] accepts the sweep,
+which only misses the triangles discarded as degenerate after the flips and that add up in dense inputs (about
+stem:[4\cdot 10^{-9}] for a circle of 100000 points). If the points are so thin that their triangles are degenerate
+(for example 30 random points in a box of 1 by stem:[10^{-10}]) the sweep cannot cover the hull either and
+`TriangulatorException` is thrown. For example, the strictly convex pentagon
+stem:[(0,0),(1,0),(2,0.01),(3,0.03),(4,0.06)] gives 3 triangles with a total area of 0.05, both with
+`DelaunayTriangulator2D` and with `AutomaticTriangulator2D`. The same applies to `DelaunayTriangulator3D`, which projects
+on a plane, and to `AlphaShapeTriangulator2D` and `VoronoiDiagram2D`, which use this class. Results that were complete
+do not change.
+
+The area is right but the triangles may not match edge to edge in one case: aligned points (rows of a grid) about
+stem:[10^5] times longer than wide and rotated, where rounding makes the rows not exactly straight and the flat triangles
+between them are discarded.
 
 [#numerics]
 == Numerical considerations and complexity
@@ -432,16 +462,18 @@ Coordinates
   cocircular quadruples can be misclassified: an edge that exact arithmetic would flip may be kept.
 * *Finite super-triangle.* With stem:[K=1000] a hull triangle can be missing from the engine result when its
   circumcircle
-  contains a super-triangle vertex; `DelaunayTriangulator2D` repairs it (see above), so the Delaunay property holds for
-the
-  repaired triangles up to the final flip pass, but a very thin hull triangle added by the repair is only as good as the
-  final flips can make it.
+  contains a super-triangle vertex; `DelaunayTriangulator2D` repairs it (see above) and, if the result still does not
+  cover the convex hull (area within stem:[10^{-9}], every distinct point used and a simple boundary), rebuilds it with a sweep, so the
+  Delaunay property holds for the repaired triangles up to the final flip pass, but a very thin hull triangle added by the
+  repair is only as good as the final flips can make it. If the hull cannot be covered, `TriangulatorException` is
+  thrown.
 * *Complexity.* Insertion in random order has expected running time stem:[O(N\log N)]
   (Numerical Recipes, p. 1134, proof cited there); the worst case of a single point location is the depth of the
 daughter
   tree. The merge of duplicates is linear, the final flip pass visits every interior edge, and the cost of the pocket
 repair
-  is not analysed here. `DelaunayTriangulator3D` adds the stem:[O(N)] centring and the SVD of an stem:[N\times 3]
+  is not analysed here. The coverage check always runs the sweep, whose cost is dominated by the sort, stem:[O(N\log N)];
+  the flips that follow it only run when the engine fails and are quadratic in the worst case. `DelaunayTriangulator3D` adds the stem:[O(N)] centring and the SVD of an stem:[N\times 3]
 matrix.
 * *Thread safety.* Instances are not thread-safe: they are meant to be configured and executed from a single thread.
 
