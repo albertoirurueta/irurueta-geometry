@@ -16,7 +16,6 @@
 package com.irurueta.geometry.distortion.estimators;
 
 import com.irurueta.algebra.AlgebraException;
-import com.irurueta.algebra.EconomyQRDecomposer;
 import com.irurueta.algebra.Matrix;
 import com.irurueta.algebra.Utils;
 import com.irurueta.geometry.InhomogeneousPoint2D;
@@ -61,12 +60,6 @@ public abstract class RadialDistortionEstimator {
      */
     public static final RadialDistortionEstimatorType DEFAULT_ESTIMATOR_TYPE =
             RadialDistortionEstimatorType.LMSE_RADIAL_DISTORTION_ESTIMATOR;
-
-    /**
-     * Tolerance to determine whether the linear system is rank deficient. It is relative, because the columns of the
-     * system are scaled to have unit norm.
-     */
-    private static final double RANK_TOLERANCE = 1e-12;
 
     /**
      * True when estimator is estimating radial distortion.
@@ -716,40 +709,11 @@ public abstract class RadialDistortionEstimator {
      */
     double[] solve(final Matrix aMatrix, final double[] b) throws AlgebraException,
             RadialDistortionEstimatorException {
-        final var rows = aMatrix.getRows();
-        final var columns = aMatrix.getColumns();
-        final var norms = new double[columns];
-        for (var j = 0; j < columns; j++) {
-            var sum = 0.0;
-            for (var i = 0; i < rows; i++) {
-                final var value = aMatrix.getElementAt(i, j);
-                sum += value * value;
-            }
-            final var norm = Math.sqrt(sum);
-            if (!Double.isFinite(norm) || norm <= 0.0) {
-                throw new RadialDistortionEstimatorException("Degenerate system: column " + j
-                        + " has a zero or non-finite norm");
-            }
-            norms[j] = norm;
+        try {
+            return DistortionLinearSolver.solve(aMatrix, b);
+        } catch (final DistortionEstimatorException e) {
+            throw new RadialDistortionEstimatorException(e.getMessage(), e);
         }
-
-        for (var j = 0; j < columns; j++) {
-            for (var i = 0; i < rows; i++) {
-                aMatrix.setElementAt(i, j, aMatrix.getElementAt(i, j) / norms[j]);
-            }
-        }
-
-        // Utils.solve is not used because it has no tolerance to detect rank deficient systems
-        final var decomposer = new EconomyQRDecomposer(aMatrix);
-        decomposer.decompose();
-        final var params = decomposer.solve(Matrix.newFromArray(b, true), RANK_TOLERANCE).toArray(true);
-        for (var j = 0; j < columns; j++) {
-            params[j] /= norms[j];
-            if (!Double.isFinite(params[j])) {
-                throw new RadialDistortionEstimatorException("Non finite coefficient " + j);
-            }
-        }
-        return params;
     }
 
     /**

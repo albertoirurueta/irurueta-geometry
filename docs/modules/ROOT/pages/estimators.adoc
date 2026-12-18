@@ -564,6 +564,118 @@ final var robustDistortion = robust.estimate(); // RadialDistortion
 final var inliers = robust.getInliersData();
 ----
 
+[#distortion-estimators]
+== Estimators of the other distortion models
+
+The other six models of xref:lens-distortion.adoc[] (`BrownConradyDistortion`, `KannalaBrandtDistortion`,
+`ThinPrismFisheyeDistortion`, `DivisionDistortion`, `RationalDistortion` and `FieldOfViewDistortion`) are estimated by a
+single generic set of classes in `com.irurueta.geometry.distortion.estimators`, selected by a `DistortionKind` instead of
+having one class per model. They work in normalised coordinates, take lists of distorted and undistorted points of the
+same size, and `estimate()` returns a `NormalizedDistortion`, which can be cast to the class of the kind when typed
+getters are needed. `DistortionKind.BROWN_RADIAL_DISTORTION` and a null kind throw `IllegalArgumentException`: that
+model has a center, intrinsic parameters and a variable number of coefficients, and is estimated by the
+<<radial-distortion-estimators,radial distortion estimators>>, whose API does not change.
+
+* Non-robust: `DistortionEstimator` (abstract; `DistortionEstimator.create(kind)` or `create(kind, type)` with a
+  `DistortionEstimatorType`, `LMSE_DISTORTION_ESTIMATOR` by default), `LMSEDistortionEstimator` and
+  `WeightedDistortionEstimator`, with `DistortionEstimatorListener` and `DistortionEstimatorException`
+  (thrown for numerical failures, such as a degenerate system).
+* Robust: `DistortionRobustEstimator` (abstract; `create(kind, ...)` for a `RobustEstimatorMethod`, `PROMEDS` by
+  default) with `RANSACDistortionRobustEstimator`, `LMedSDistortionRobustEstimator`, `MSACDistortionRobustEstimator`,
+  `PROSACDistortionRobustEstimator` and `PROMedSDistortionRobustEstimator`, and `DistortionRobustEstimatorListener`.
+* Refinement: `DistortionRefiner` (package `refiners`).
+
+=== Cost function
+
+Let stem:[\mathbf{x}_i] be the undistorted points, stem:[\mathbf{x}_{d,i}] the distorted ones and
+stem:[f(\mathbf{x}; \theta)] the model with parameters stem:[\theta]. The estimators minimise
+
+[stem]
+++++
+\sum_i w_i^2 \left\| f(\mathbf{x}_i; \theta) - \mathbf{x}_{d,i} \right\|^2
+++++
+
+with stem:[w_i = 1] in `LMSEDistortionEstimator`. In `WeightedDistortionEstimator` the weights multiply the residuals,
+so stem:[1/\sigma_i] is the optimal weight, only relative values matter, and by default the 50 points with the largest
+weights are used (`DEFAULT_MAX_POINTS`, `setMaxPoints`, `setSortWeightsEnabled`). Inputs are never modified.
+
+=== Minimum number of points and how each model is solved
+
+The radial coefficients only appear in the component of the equations along the radius, so each point gives a single
+equation for them, and the minimum is not half the number of parameters:
+
+[cols="2,1,1,4",options="header"]
+|===
+|Model |Parameters |Minimum points |Solution
+|`BrownConradyDistortion` |5 |3 |Linear least squares.
+|`KannalaBrandtDistortion` |4 |4 |Linear least squares, after mapping each point with stem:[\arctan(r)/r].
+|`ThinPrismFisheyeDistortion` |8 |6 |Linear least squares; the perpendicular equations only give two combinations of the
+tangential and thin prism terms.
+|`DivisionDistortion` |1 |1 |Linear least squares on the algebraic residual, not on the distance between distorted
+points.
+|`RationalDistortion` |8 |6 |Levenberg-Marquardt, started at the Brown-Conrady fit (with the three denominator
+coefficients equal to zero) and, when it is valid, at a linear solution; the one with the smallest cost is kept.
+|`FieldOfViewDistortion` |1 |1 |One-dimensional search over stem:[q = \omega^2], refined with a root finder; it needs a
+point with a radius other than 0 and 0.5, where the distorted radius does not depend on stem:[\omega].
+|===
+
+`DistortionEstimator.getMinNumberOfPoints(kind)` returns these values, and `isReady()` checks the minimum of the current
+kind. The linear solution of `RationalDistortion` often has a non-positive denominator at some points with noisy data, so it
+is not used alone. Points aligned with the distortion center do not produce `NaN`. The parameters of `RationalDistortion`
+are not unique (see xref:lens-distortion.adoc#rational-non-unique[Rational]), so compare distorted points, not parameters.
+
+=== Robust estimators
+
+They work like the <<radial-distortion-estimators,radial ones>> (same `setConfidence` 0.99, `setMaxIterations` 5000,
+`setProgressDelta` 0.05, `setQualityScores` for PROSAC and PROMedS, `getInliersData()`, `setCovarianceKept`,
+`LockedException` while estimating, not thread-safe), with these differences:
+
+* Subset size: `getPreliminarySubsetSize()` is the minimum of the kind plus 2 (`DEFAULT_EXTRA_SUBSET_POINTS`), changed with
+  `setPreliminarySubsetSize` (a value below the minimum throws `IllegalArgumentException`; `setKind` restores the
+  default). A few more points than the minimum make each preliminary model much less sensitive to noise, with a similar
+  number of iterations. `isReady()` requires that many points.
+* Thresholds, in normalised coordinates: `DEFAULT_THRESHOLD = 5e-3` for RANSAC, MSAC and PROSAC (about 4 pixels with a
+  focal length of 800), and `DEFAULT_STOP_THRESHOLD = 1e-3` for LMedS and PROMedS. The 1.0 of the radial estimators is
+  meant for pixels. The residual is the distance between distorted points.
+* Refinement is enabled by default (`setResultRefined`): the model is refitted over the inliers with `DistortionRefiner`
+  (a `LMSEDistortionEstimator` over the inliers) and the inliers are selected again with the refined model, repeating up
+  to 10 times with a threshold of 3, 2 and then 1 times the nominal one; LMedS and PROMedS use 3 times their estimated
+  threshold as nominal one. If the refinement fails or does not improve the result, the unrefined model is returned.
+  When the model is refined, `getInliersData()` returns its inliers (with the nominal threshold) and residuals, instead
+  of the ones found by the robust method.
+* Outliers: the estimators are tested with 20% of outliers; LMedS and PROMedS need less than 50%. The random sampling of
+  `irurueta-numerical` cannot be seeded, and in rare runs (about 1% with PROSAC) the model found with noisy data is poor,
+  so the tests tolerate one failure among three runs.
+* The covariance of `RationalDistortion` can be very large, because different parameters give the same mapping.
+
+[mermaid]
+....
+flowchart TD
+    A[Subset of kind minimum + 2 points] --> B[Fit with LMSEDistortionEstimator]
+    B --> C[Distance between distorted points]
+    C --> D{Best model so far?}
+    D -- no --> A
+    D -- yes --> E[Select inliers]
+    E --> F[DistortionRefiner over inliers]
+    F --> G[Select inliers again, up to 10 times]
+    G --> H[NormalizedDistortion]
+....
+
+[source,java]
+----
+// least squares, Kannala-Brandt (minimum 4 points)
+final var estimator = DistortionEstimator.create(DistortionKind.KANNALA_BRANDT_DISTORTION);
+estimator.setPoints(distortedPoints, undistortedPoints);
+final var kb = (KannalaBrandtDistortion) estimator.estimate();
+
+// robust, with outliers
+final var robust = new RANSACDistortionRobustEstimator(DistortionKind.BROWN_CONRADY_DISTORTION,
+        distortedPoints, undistortedPoints);
+robust.setThreshold(5e-3);                   // normalised coordinates
+final var bc = (BrownConradyDistortion) robust.estimate();
+final var inliers = robust.getInliersData();
+----
+
 == References
 
 Full citations are in the xref:reference.adoc#bibliography[bibliography]. Sources actually read for this page:
@@ -589,8 +701,10 @@ Full citations are in the xref:reference.adoc#bibliography[bibliography]. Source
   entity (for instance `RANSACLine2DRobustEstimator`, `LMedSLine2DRobustEstimator`,
   `PROSACLine2DRobustEstimator`, `RANSACEuclideanTransformation2DRobustEstimator`).
 * `com.irurueta.geometry.distortion.estimators`: `RadialDistortionRobustEstimator` and its RANSAC, LMedS, MSAC, PROSAC
-  and PROMedS versions.
-* `com.irurueta.geometry.refiners`: `EuclideanTransformation2DRefiner`, `RadialDistortionRefiner` and the other refiners.
+  and PROMedS versions; `DistortionEstimator`, `LMSEDistortionEstimator`, `WeightedDistortionEstimator` and
+  `DistortionRobustEstimator` with its five RANSAC, LMedS, MSAC, PROSAC and PROMedS versions (the other six models,
+  see <<distortion-estimators,above>>).
+* `com.irurueta.geometry.refiners`: `EuclideanTransformation2DRefiner`, `RadialDistortionRefiner`, `DistortionRefiner` and the other refiners.
 
 == Related pages
 
