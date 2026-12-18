@@ -107,6 +107,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Fixed `VanGoghTriangulator2D` (the default `Polygon2D` method) with clockwise polygons: they are now always
+  triangulated, instead of throwing `TriangulatorException` or silently returning wrong triangles. The triangles are
+  counterclockwise and the indices refer to the order of the vertices given by the caller. It also never returns
+  triangles of zero area (flat corners are no longer clipped as ears). A polygon with repeated vertices or flat corners
+  that remain when no ear is left now returns fewer than n - 2 triangles, and some self-intersecting polygons, which
+  gave a meaningless result, now throw `TriangulatorException`. `ConstrainedDelaunayTriangulator2D` and
+  `AutomaticTriangulator2D` no longer reverse clockwise lists themselves (#127).
 - `getShortestDistance`/`shortestDistance` of `Triangle2D` and `Triangle3D` measured the distance to the infinite lines of
   the sides instead of the sides, and `getShortestDistance`, `getClosestPoint` and `closestPoint` of `Polygon2D` and
   `Polygon3D` ignored the vertices when the point was projected within any side. Results were wrong for many points, and

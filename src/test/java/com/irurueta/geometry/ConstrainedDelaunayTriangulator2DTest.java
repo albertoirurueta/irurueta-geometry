@@ -18,6 +18,7 @@ package com.irurueta.geometry;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 
@@ -50,6 +51,22 @@ class ConstrainedDelaunayTriangulator2DTest {
         final var indices = new ArrayList<int[]>();
         final var triangles = new ConstrainedDelaunayTriangulator2D().triangulate(polygon, indices);
         assertValid(polygon, triangles, indices);
+    }
+
+    @Test
+    void triangulate_whenSquareWithFlatCornerInBothOrientations_hasNoZeroAreaTriangles()
+            throws TriangulatorException {
+        final var counterClockwise = vertices(1, 0, 2, 0, 2, 2, 0, 2, 0, 0);
+        final var clockwise = new ArrayList<>(counterClockwise);
+        Collections.reverse(clockwise);
+        for (final var polygon : List.of(counterClockwise, clockwise)) {
+            final var indices = new ArrayList<int[]>();
+            final var triangles = new ConstrainedDelaunayTriangulator2D().triangulate(polygon, indices);
+            assertValid(polygon, triangles, indices);
+            for (final var t : triangles) {
+                assertTrue(Triangle2D.signedArea(t) > 1e-9);
+            }
+        }
     }
 
     @Test

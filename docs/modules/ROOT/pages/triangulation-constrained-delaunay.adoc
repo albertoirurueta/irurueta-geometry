@@ -115,8 +115,9 @@ this for an L shape, a U shape and a star.
 === The algorithm as implemented
 
 `ConstrainedDelaunayTriangulator2D`/`3D` triangulate an *ordered polygon boundary* and must keep every polygon edge.
-They (1) make the vertex order counterclockwise (the sign of the shoelace sum is checked, and the list is reversed
-when negative, mapping indices back), (2) triangulate with ear clipping, which preserves the boundary, and (3) run
+They (1) triangulate with ear clipping, which preserves the boundary and accepts either vertex order (when the signed
+area is negative, `VanGoghTriangulator2D` reverses its own working copy; the indices refer to the list of the caller
+and the triangles are counterclockwise), and (2) run
 Lawson flips over the *interior diagonals only*; the polygon edges are *locked* and never flipped. The `n` edges
 stem:[\mathbf{p}_i\mathbf{p}_{i+1}] (indices modulo `n`) are stored in a set of locked undirected edges, and a map
 from each directed edge to the triangle that owns it gives the neighbour across any edge in constant time.
@@ -126,11 +127,8 @@ from each directed edge to the triangle that owns it gives the neighbour across 
 flowchart TD
     A["ordered vertices"] --> B{"under 3 vertices, point at infinity or non finite?"}
     B -->|yes| X["TriangulatorException"]
-    B -->|no| C{"shoelace sum of the vertices negative?"}
-    C -->|yes| D["ear clip the reversed list and map the indices back"]
-    C -->|no| E["ear clip the list: VanGoghTriangulator2D"]
-    D --> F["orient every triangle counterclockwise, lock the n boundary edges, build the directed edge map"]
-    E --> F
+    B -->|no| E["ear clip the list, clockwise or not: VanGoghTriangulator2D"]
+    E --> F["orient every triangle counterclockwise, lock the n boundary edges, build the directed edge map"]
     F --> G["sweep = 0, maxSweeps = 10 times the number of triangles"]
     G --> H{"sweep below maxSweeps?"}
     H -->|no| Z["stop: triangles as they are, no exception"]
@@ -190,8 +188,9 @@ Concretely:
 |Every boundary edge is in the result (they are locked).
 |That the Delaunay triangulation of the vertices contains the boundary edges: it may not, and then the boundary wins.
 
-|Only polygon vertices are used, and the number of triangles is stem:[n-2] (one fewer if ear clipping discards a
- colinear final triangle, see its Javadoc).
+|Only polygon vertices are used, and the number of triangles is stem:[n-2] (fewer if ear clipping discards a
+ colinear final triangle, a repeated vertex or a flat corner, see xref:triangulation-ear-clipping.adoc[]).
+ No triangle of zero area is returned.
 |Any bound on the angles: with no Steiner points, a thin corner of the polygon stays thin.
 
 |The smallest angle is not smaller than that of ear clipping, and each flip makes the angle vector larger.
@@ -229,8 +228,9 @@ algorithm that are visible in the code.
 |`TriangulatorException("degenerate polygon")` raised by the ear clipping stage.
 
 |Clockwise vertex order
-|Accepted: the list is reversed for ear clipping and the indices are mapped back, so the result is the same set of
- triangles, counterclockwise, with indices into the list given by the caller.
+|Accepted: ear clipping reverses its working copy, so the result is the same set of
+ triangles, counterclockwise, with indices into the list given by the caller. The class no longer reverses the list
+ itself.
 
 |Co-circular vertices (regular polygons)
 |No flip (ties): the result is the ear clipping triangulation.

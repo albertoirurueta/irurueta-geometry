@@ -16,7 +16,6 @@
 package com.irurueta.geometry;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 /**
@@ -28,10 +27,10 @@ import java.util.List;
  *     <li>4 vertices: the quadrilateral is split along the valid diagonal that maximises the smallest interior
  *     angle of the two resulting triangles (for a concave quadrilateral the only valid diagonal is the one
  *     through the reflex vertex).</li>
- *     <li>Convex polygons with more vertices: {@link DelaunayTriangulator2D}.</li>
- *     <li>Any other polygon: {@link ConstrainedDelaunayTriangulator2D}.</li>
- *     <li>If any of the previous methods fails, {@link VanGoghTriangulator2D} is used as a fallback (clockwise
- *     polygons are passed to it in reversed order, since ear clipping requires counterclockwise vertices).</li>
+ *     <li>Convex polygons with more vertices: {@link DelaunayTriangulator2D}, or {@link VanGoghTriangulator2D}
+ *     as a fallback if it fails.</li>
+ *     <li>Any other polygon: {@link ConstrainedDelaunayTriangulator2D}. It has no fallback because it already
+ *     starts with ear clipping ({@link VanGoghTriangulator2D}), which would fail again.</li>
  * </ul>
  * Instances of this class are not thread-safe: they are meant to be configured and executed from a single thread
  * for performance reasons.
@@ -58,7 +57,7 @@ public class AutomaticTriangulator2D extends Triangulator2D {
             new ConstrainedDelaunayTriangulator2D();
 
     /**
-     * Triangulator used as a fallback when any other method fails.
+     * Triangulator used as a fallback when the triangulation of a convex polygon fails.
      */
     private final VanGoghTriangulator2D vanGoghTriangulator = new VanGoghTriangulator2D();
 
@@ -158,13 +157,15 @@ public class AutomaticTriangulator2D extends Triangulator2D {
             }
         }
 
-        try {
-            if (Polygon2D.isConvex(vertices, DelaunayTriangulator2D.RELATIVE_TOLERANCE)) {
-                return delaunayTriangulator.triangulate(vertices, indices);
-            }
+        if (!Polygon2D.isConvex(vertices, DelaunayTriangulator2D.RELATIVE_TOLERANCE)) {
+            // no fallback is needed, since this method already starts with ear clipping
             return constrainedTriangulator.triangulate(vertices, indices);
+        }
+
+        try {
+            return delaunayTriangulator.triangulate(vertices, indices);
         } catch (final TriangulatorException ignore) {
-            return triangulateWithVanGogh(vertices, indices);
+            return vanGoghTriangulator.triangulate(vertices, indices);
         }
     }
 
@@ -200,58 +201,6 @@ public class AutomaticTriangulator2D extends Triangulator2D {
             }
         }
         return best;
-    }
-
-    /**
-     * Triangulates provided vertices with the Van Gogh (ear clipping) method, which requires counterclockwise
-     * vertices: if it fails on a clockwise polygon (negative shoelace area), the polygon is triangulated again in
-     * reversed order and its indices are mapped back to the original order.
-     *
-     * @param vertices ordered polygon vertices.
-     * @param indices  list where indices of original vertices of each triangle will be stored (cleared first), or
-     *                 null.
-     * @return triangles using the original vertices.
-     * @throws TriangulatorException if triangulation cannot be done.
-     */
-    List<Triangle2D> triangulateWithVanGogh(final List<Point2D> vertices, final List<int[]> indices)
-            throws TriangulatorException {
-        try {
-            return vanGoghTriangulator.triangulate(vertices, indices);
-        } catch (final TriangulatorException e) {
-            if (!isClockwise(vertices)) {
-                throw e;
-            }
-        }
-
-        final var n = vertices.size();
-        final var reversed = new ArrayList<>(vertices);
-        Collections.reverse(reversed);
-        final var reversedIndices = new ArrayList<int[]>();
-        final var result = vanGoghTriangulator.triangulate(reversed, reversedIndices);
-        if (indices != null) {
-            indices.clear();
-            for (final var tri : reversedIndices) {
-                indices.add(new int[]{n - 1 - tri[0], n - 1 - tri[1], n - 1 - tri[2]});
-            }
-        }
-        return result;
-    }
-
-    /**
-     * Indicates whether ordered polygon vertices are clockwise, i.e. their shoelace (signed) area is negative.
-     *
-     * @param vertices ordered polygon vertices.
-     * @return true if vertices are clockwise, false otherwise.
-     */
-    private static boolean isClockwise(final List<Point2D> vertices) {
-        final var n = vertices.size();
-        var twiceArea = 0.0;
-        for (var i = 0; i < n; i++) {
-            final var p = vertices.get(i);
-            final var q = vertices.get((i + 1) % n);
-            twiceArea += p.getInhomX() * q.getInhomY() - q.getInhomX() * p.getInhomY();
-        }
-        return twiceArea < 0.0;
     }
 
     /**

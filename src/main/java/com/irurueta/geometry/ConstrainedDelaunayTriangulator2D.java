@@ -139,7 +139,8 @@ public class ConstrainedDelaunayTriangulator2D extends Triangulator2D {
         final var y = coordinates[1];
         final var minArea = DelaunayTriangulator2D.minArea(x, y);
 
-        final var earIndices = earClip(vertices, x, y);
+        final var earIndices = new ArrayList<int[]>();
+        earTriangulator.triangulate(vertices, earIndices);
         final var tris = new ArrayList<int[]>(earIndices.size());
         for (final var t : earIndices) {
             final var tri = t.clone();
@@ -191,44 +192,6 @@ public class ConstrainedDelaunayTriangulator2D extends Triangulator2D {
                 break;
             }
         }
-    }
-
-    /**
-     * Triangulates the polygon using ear clipping, which requires counter-clockwise vertices. Clockwise polygons
-     * are reversed and the resulting indices are mapped back to the original order.
-     *
-     * @param vertices polygon vertices.
-     * @param x        X coordinates of vertices.
-     * @param y        Y coordinates of vertices.
-     * @return index triplets of the original vertices of each triangle.
-     * @throws TriangulatorException if ear clipping fails.
-     */
-    private List<int[]> earClip(final List<Point2D> vertices, final double[] x, final double[] y)
-            throws TriangulatorException {
-        final var n = x.length;
-        var polygonArea = 0.0;
-        for (var i = 0; i < n; i++) {
-            final var j = (i + 1) % n;
-            polygonArea += x[i] * y[j] - x[j] * y[i];
-        }
-
-        final var earIndices = new ArrayList<int[]>();
-        if (polygonArea >= 0.0) {
-            earTriangulator.triangulate(vertices, earIndices);
-            return earIndices;
-        }
-
-        final var reversed = new ArrayList<Point2D>(n);
-        for (var i = n - 1; i >= 0; i--) {
-            reversed.add(vertices.get(i));
-        }
-        earTriangulator.triangulate(reversed, earIndices);
-        for (final var tri : earIndices) {
-            for (var k = 0; k < 3; k++) {
-                tri[k] = n - 1 - tri[k];
-            }
-        }
-        return earIndices;
     }
 
     /**

@@ -80,7 +80,8 @@ public enum TriangulatorMethod {
      *     triangles (the one through the reflex vertex for concave quadrilaterals).</li>
      *     <li>Convex polygons with more vertices: {@link #DELAUNAY_TRIANGULATOR}.</li>
      *     <li>Other polygons: {@link #CONSTRAINED_DELAUNAY_TRIANGULATOR}.</li>
-     *     <li>If any of them fails: {@link #VAN_GOGH_TRIANGULATOR} as a fallback.</li>
+     *     <li>If any of them fails: {@link #VAN_GOGH_TRIANGULATOR} as a fallback (in 2D only for convex polygons,
+     *     because the constrained method already starts with ear clipping).</li>
      * </ul>
      */
     AUTOMATIC_TRIANGULATOR

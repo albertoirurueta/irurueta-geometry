@@ -6,6 +6,12 @@ NOTE: This documentation was generated with the assistance of AI. Please report 
 
 == Unreleased
 
+* 🐛 `VanGoghTriangulator2D` (the default method of `Polygon2D`) now triangulates clockwise polygons instead of throwing
+  `TriangulatorException` or silently returning wrong triangles: the triangles are counterclockwise and the indices
+  refer to the order of the vertices given by the caller. It never returns triangles of zero area, a polygon with
+  repeated vertices or flat corners can return fewer than n - 2 triangles, and some self-intersecting polygons that gave
+  a meaningless result now throw `TriangulatorException`. See xref:triangulation-ear-clipping.adoc[Ear clipping]
+  (https://github.com/albertoirurueta/irurueta-geometry/issues/127[#127]).
 * 📚 Documentation: new pages on the xref:triangulation.adoc[triangulation methods] (a comparison, and one page for
   xref:triangulation-ear-clipping.adoc[ear clipping], xref:triangulation-delaunay.adoc[Delaunay],
   xref:triangulation-constrained-delaunay.adoc[constrained Delaunay], xref:triangulation-convex-hull.adoc[convex hull],

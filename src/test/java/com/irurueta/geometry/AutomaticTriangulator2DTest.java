@@ -153,18 +153,26 @@ class AutomaticTriangulator2DTest {
     }
 
     @Test
-    void triangulate_whenConstrainedFails_fallsBackToVanGogh() throws TriangulatorException {
-        // self-intersecting polygon rejected by the constrained method but accepted by ear clipping
+    void triangulate_whenSelfIntersectingPolygon_throwsTriangulatorException() {
+        // self-intersecting polygon rejected by both the constrained method and ear clipping
         final var vertices = points(1, 1, 3, 1, 3, 2, 2, 0, 1, 3, 2, 2);
         assertThrows(TriangulatorException.class, () -> new ConstrainedDelaunayTriangulator2D().triangulate(vertices));
+        assertThrows(TriangulatorException.class, () -> new VanGoghTriangulator2D().triangulate(vertices));
 
-        final var automaticIndices = new ArrayList<int[]>();
-        final var expectedIndices = new ArrayList<int[]>();
-        final var triangles = new AutomaticTriangulator2D().triangulate(vertices, automaticIndices);
-        final var expected = new VanGoghTriangulator2D().triangulate(vertices, expectedIndices);
+        final var triangulator = new AutomaticTriangulator2D();
+        assertThrows(TriangulatorException.class, () -> triangulator.triangulate(vertices));
+    }
 
-        assertEquals(expected.size(), triangles.size());
-        assertSameIndices(expectedIndices, automaticIndices);
+    @Test
+    void triangulate_whenConvexPolygonIsTooThinForAnyMethod_throwsTriangulatorException() {
+        // strictly convex, but so thin that both the Delaunay method and its ear clipping fallback reject it
+        final var c = 0.8e-12;
+        final var vertices = points(0, 0, 1, c, 2, 4 * c, 3, 9 * c, 4, 16 * c);
+        assertTrue(Polygon2D.isConvex(vertices, DelaunayTriangulator2D.RELATIVE_TOLERANCE));
+        assertThrows(TriangulatorException.class, () -> new DelaunayTriangulator2D().triangulate(vertices));
+
+        final var triangulator = new AutomaticTriangulator2D();
+        assertThrows(TriangulatorException.class, () -> triangulator.triangulate(vertices));
     }
 
     @Test
@@ -256,14 +264,11 @@ class AutomaticTriangulator2DTest {
     }
 
     @Test
-    void triangulateWithVanGogh_whenClockwisePolygon_reversesAndMapsIndices() throws TriangulatorException {
-        // clockwise L-shaped polygon: plain ear clipping rejects it
+    void triangulate_whenClockwiseLShape_coversPolygonAndMapsIndices() throws TriangulatorException {
         final var vertices = points(0, 0, 0, 4, 1, 4, 1, 1, 4, 1, 4, 0);
-        assertThrows(TriangulatorException.class, () -> new VanGoghTriangulator2D().triangulate(vertices));
-
         final var indices = new ArrayList<int[]>();
         indices.add(new int[]{7, 7, 7});
-        final var triangles = new AutomaticTriangulator2D().triangulateWithVanGogh(vertices, indices);
+        final var triangles = new AutomaticTriangulator2D().triangulate(vertices, indices);
 
         assertEquals(vertices.size() - 2, triangles.size());
         assertEquals(triangles.size(), indices.size());
@@ -274,20 +279,7 @@ class AutomaticTriangulator2DTest {
             assertSame(vertices.get(tri[1]), triangles.get(i).getVertex2());
             assertSame(vertices.get(tri[2]), triangles.get(i).getVertex3());
         }
-        assertEquals(triangles.size(),
-                new AutomaticTriangulator2D().triangulateWithVanGogh(vertices, null).size());
-    }
-
-    @Test
-    void triangulateWithVanGogh_whenCounterClockwisePolygon_usesVanGoghDirectly() throws TriangulatorException {
-        final var vertices = points(0, 0, 4, 0, 4, 1, 1, 1, 1, 4, 0, 4);
-        final var indices = new ArrayList<int[]>();
-        final var expectedIndices = new ArrayList<int[]>();
-        final var triangles = new AutomaticTriangulator2D().triangulateWithVanGogh(vertices, indices);
-        final var expected = new VanGoghTriangulator2D().triangulate(vertices, expectedIndices);
-
-        assertEquals(expected.size(), triangles.size());
-        assertSameIndices(expectedIndices, indices);
+        assertEquals(triangles.size(), new AutomaticTriangulator2D().triangulate(vertices, null).size());
     }
 
     private static List<Point2D> points(final double... coordinates) {

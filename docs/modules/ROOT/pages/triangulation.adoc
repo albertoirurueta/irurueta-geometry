@@ -85,9 +85,9 @@ The table below describes what each method does with the same input. "Boundary k
 |Method |Input of the list overload |Boundary kept; interior points
 
 |`VAN_GOGH`
-|Ordered polygon. In 2D the vertices must be counterclockwise: otherwise the result is usually a
- `TriangulatorException`, but it can also be wrong without an exception (see
- xref:triangulation-ear-clipping.adoc#scan-diagram[Ear clipping]). The 3D class accepts both orientations.
+|Ordered polygon, either orientation (2D reverses its working copy when the polygon is clockwise; triangles are
+ counterclockwise and the indices refer to the order of the caller, see
+ xref:triangulation-ear-clipping.adoc#scan-diagram[Ear clipping]). The 3D class accepts both orientations too.
 |Yes. There are no interior points: every vertex is a polygon vertex.
 
 |`DELAUNAY`
@@ -98,7 +98,7 @@ The table below describes what each method does with the same input. "Boundary k
  or not at all (xref:triangulation-delaunay.adoc#thin-clouds[very thin clouds]). All the distinct points are vertices.
 
 |`CONSTRAINED_DELAUNAY`
-|Ordered polygon, either orientation (2D reverses a clockwise list). 3D: projected with the Newell normal.
+|Ordered polygon, either orientation (2D clockwise lists are handled by ear clipping). 3D: projected with the Newell normal.
 |Yes, boundary edges are locked. No interior points.
 
 |`CONVEX_HULL`
@@ -169,10 +169,12 @@ The number of triangles of the result and what happens with degenerate input:
 |Method |Number of triangles |Fallbacks and errors
 
 |`VAN_GOGH`
-|stem:[n-2] for a polygon of stem:[n] vertices (a colinear final triangle is dropped).
+|stem:[n-2] for a polygon of stem:[n] vertices, clockwise or counterclockwise (a colinear final triangle is dropped, and
+ so are repeated vertices and flat corners left when no ear is found, so there can be fewer). Triangles of zero area
+ are never returned.
 |No fallback. `TriangulatorException` for fewer than 3 vertices, a degenerate polygon (colinear, coincident or
- non-finite vertices), or an ear scan that finds no ear (most clockwise polygons and some self-intersecting ones
- in 2D; others give a wrong result without an exception).
+ non-finite vertices), or an ear scan that finds neither an ear nor a flat corner (some self-intersecting polygons
+ in 2D; others give a meaningless result without an exception).
 
 |`DELAUNAY`
 |stem:[2N-n_h-2] for stem:[N] distinct points and stem:[n_h] hull vertices.
@@ -220,7 +222,7 @@ flowchart TD
     Q1 -->|"unordered 2D points"| C2{"what shape is wanted?"}
     Q1 -->|"unordered 3D points, nearly planar"| D3["DELAUNAY: projected on the best fit plane"]
     Q1 -->|"unordered 3D points, spread in 3D"| C3{"what is wanted?"}
-    P -->|"n - 2 triangles, small polygon, counterclockwise in 2D"| VG["VAN_GOGH (default)"]
+    P -->|"n - 2 triangles, small polygon"| VG["VAN_GOGH (default)"]
     P -->|"fewer thin triangles in a concave polygon"| CD["CONSTRAINED_DELAUNAY"]
     P -->|"the library chooses per polygon"| AU["AUTOMATIC"]
     C2 -->|"convex hull with the best triangles"| DE["DELAUNAY (CONVEX_HULL and COCONE map to it in 2D)"]
@@ -266,7 +268,7 @@ flowchart TD
     B -->|yes| R["cached triangles"]
     B -->|no| C["Polygon2D.triangulate()"]
     C --> D["Triangulator2D.create(method)"]
-    D -->|VAN_GOGH| E["ear clipping: requires counterclockwise vertices"]
+    D -->|VAN_GOGH| E["ear clipping: clockwise vertices are reversed internally"]
     D -->|CONSTRAINED_DELAUNAY| F["ear clipping, then Lawson flips of interior diagonals"]
     D -->|DELAUNAY| G["point-set Delaunay: convex hull of the vertices"]
     D -->|CONVEX_HULL, COCONE in 2D| G
@@ -366,11 +368,11 @@ for (var i = 0; i < triangles.size(); i++) {
 == Warnings
 
 WARNING: *The default is `VAN_GOGH_TRIANGULATOR`* (`Triangulator2D.DEFAULT_TRIANGULATOR_METHOD`,
-`Triangulator3D.DEFAULT_TRIANGULATOR_METHOD` and `Polygon2D`/`Polygon3D.DEFAULT_TRIANGULATOR_METHOD`). In 2D it requires
-a counterclockwise polygon: a clockwise one usually throws `TriangulatorException`, but it can also give a wrong result
-without an exception (the 3D class accepts both
-orientations, and the constrained and automatic methods reverse a clockwise 2D list). Check the orientation with
-`Polygon2D.areVerticesClockwise()` when it is not known.
+`Triangulator3D.DEFAULT_TRIANGULATOR_METHOD` and `Polygon2D`/`Polygon3D.DEFAULT_TRIANGULATOR_METHOD`). In 2D it accepts
+both clockwise and counterclockwise polygons (a clockwise one is reversed internally; the triangles are
+counterclockwise and the indices refer to the order of the caller). Before the fix of #127 a clockwise polygon usually
+threw `TriangulatorException` or gave a wrong result. Self-intersecting polygons are not supported: some of them throw
+`TriangulatorException` and others give a meaningless result.
 
 WARNING: *`Polygon2D`/`Polygon3D` call the list overload.* `Polygon.triangulate()`, and therefore `getTriangles()` and
 the methods that depend on it (`isInside`, for example), call `triangulator.triangulate(vertices)`, not

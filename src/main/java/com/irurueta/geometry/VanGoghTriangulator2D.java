@@ -16,6 +16,7 @@
 package com.irurueta.geometry;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedList;
 import java.util.List;
 
@@ -45,10 +46,17 @@ import java.util.List;
  * degenerate) and the distance tolerance is {@code 1e-12 * L} (used to decide whether a polygon vertex
  * coincides with a vertex of the triangle being tested).
  * <p>
+ * Polygons can be provided with their vertices in either clockwise or counterclockwise order: clockwise ones
+ * are reversed internally. Returned triangles are always counterclockwise and the indices refer to the order
+ * of the vertices provided by the caller. Flat (colinear) corners are never clipped as ears, so no triangle of
+ * zero area is ever returned. A polygon with n distinct vertices yields n - 2 triangles, but when it contains
+ * repeated vertices or flat corners that remain after clipping, they are discarded without generating
+ * triangles, so fewer than n - 2 triangles are returned.
+ * <p>
  * A degenerate polygon (all its vertices colinear or coincident, so that no resulting triangle has an area
  * greater than the area tolerance, or with non-finite coordinates) cannot be triangulated and a
  * {@link TriangulatorException} is thrown. A colinear final triangle is still discarded when other valid
- * triangles exist, e.g. a square with an additional vertex in the middle of one of its sides.
+ * triangles exist, e.g. a square with one of its vertices repeated.
  */
 public class VanGoghTriangulator2D extends Triangulator2D {
 
@@ -191,6 +199,12 @@ public class VanGoghTriangulator2D extends Triangulator2D {
         final var areaTolerance = DelaunayTriangulator2D.areaTolerance(x, y);
         final var distanceTolerance = DelaunayTriangulator2D.RELATIVE_TOLERANCE * size;
 
+        // ear clipping requires counterclockwise vertices. Indices are computed by identity respect to the
+        // original list, so reversing the copy does not alter them
+        if (Polygon2D.signedArea(originalVertices) < 0.0) {
+            Collections.reverse(verticesCopy);
+        }
+
         final var result = new LinkedList<Triangle2D>();
 
         boolean madeCut;
@@ -235,8 +249,10 @@ public class VanGoghTriangulator2D extends Triangulator2D {
             }
 
             // if arrived here but no cut was made and polygon size contains
-            // more than 3 vertices, then the algorithm failed for some reason
-            if (!madeCut) {
+            // more than 3 vertices, then the algorithm failed for some reason,
+            // unless only flat corners remain (e.g. because of repeated vertices), which are removed without
+            // generating any triangle
+            if (!madeCut && !removeFlatCorner(verticesCopy, areaTolerance)) {
                 throw new TriangulatorException();
             }
         }
@@ -305,13 +321,35 @@ public class VanGoghTriangulator2D extends Triangulator2D {
     }
 
     /**
-     * Determines if provided triangle can be considered as an ear of the
-     * remaining polygon formed by provided vertices.
-     * An ear is usually a triangle located at a corner of a polygon.
-     * A triangle is considered an ear if no other vertex of the polygon lies
-     * within the triangle and if the triangle is not convex (is concave).
+     * Removes one flat corner (a vertex whose triangle with its neighbours has an area not greater than the
+     * tolerance) from provided vertices, without generating any triangle.
      *
-     * @param triangle        A triangle.
+     * @param vertices      Remaining vertices of the polygon. Modified when a flat corner is found.
+     * @param areaTolerance Area tolerance relative to the size of the original polygon.
+     * @return true if a flat corner was removed, false otherwise.
+     */
+    private static boolean removeFlatCorner(final List<Point2D> vertices, final double areaTolerance) {
+        final var size = vertices.size();
+        for (var i = 0; i < size; i++) {
+            final var corner = new Triangle2D(vertices.get((i + size - 1) % size), vertices.get(i),
+                    vertices.get((i + 1) % size));
+            if (corner.areVerticesColinear(areaTolerance)) {
+                vertices.remove(i);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Determines if provided triangle can be considered as an ear of the
+     * remaining polygon formed by provided vertices, which must be in counterclockwise order.
+     * An ear is a triangle located at a corner of a polygon.
+     * A triangle is considered an ear if it is strictly counterclockwise (its signed area is greater than the
+     * area tolerance, so flat corners and reflex corners are never ears, and no triangle of zero area is
+     * ever returned) and no other vertex of the polygon lies within the triangle.
+     *
+     * @param triangle          A triangle.
      * @param polygonVertices   A list of points forming the remaining polygon
      * @param areaTolerance     Area tolerance relative to the size of the original polygon.
      * @param distanceTolerance Distance tolerance relative to the size of the original polygon.
@@ -320,11 +358,11 @@ public class VanGoghTriangulator2D extends Triangulator2D {
     private static boolean isEar(
             final Triangle2D triangle, final List<Point2D> polygonVertices, final double areaTolerance,
             final double distanceTolerance) {
-
-        boolean isInside;
-        boolean isNotConvex;
-        // in a counterclockwise polygon, reversed orientation means that
-        // triangle is not convex and cannot be an ear
+        // reflex or flat corners cannot be ears (NaN areas are rejected too)
+        final var signedArea = triangle.getSignedArea();
+        if (Double.isNaN(signedArea) || signedArea <= areaTolerance) {
+            return false;
+        }
 
         final var triangleVertices = triangle.getVertices();
 
@@ -332,24 +370,15 @@ public class VanGoghTriangulator2D extends Triangulator2D {
         // the triangle) lie inside the triangle
         for (final var testPoint : polygonVertices) {
             // Do not compare with polygon elements which are triangle points
-            // if end is reached then polygon and triangle is equal and hence the
-            // polygon is the ear
             if (isTriangleVertex(triangleVertices, testPoint, distanceTolerance)) {
                 continue;
             }
 
-            isInside = triangle.isInside(testPoint, areaTolerance);
-            isNotConvex = triangle.areVerticesClockwise(-areaTolerance);
-
-            // if a point is inside the triangle or orientation is reversed, then
-            // it is not an ear
-            if (isInside || isNotConvex) {
+            if (triangle.isInside(testPoint, areaTolerance)) {
                 return false;
             }
         }
 
-        // no points in the polygon where found inside the triangle and
-        // orientation is the same, so an ear is detected
         return true;
     }
 

@@ -13,7 +13,7 @@ concave polygon. The method is the default one of `Polygon2D` and `Polygon3D` (`
 
 *When to use it.* The input is the ordered outline of a simple polygon (convex or concave, without holes), the triangles
 must use only the vertices of the outline, and the outline must be preserved exactly: the result has stem:[n-2]
-triangles (fewer only in the degenerate cases below), no Steiner points and no triangle crosses the boundary. It is
+triangles (fewer only in the degenerate cases below), whether the outline is clockwise or counterclockwise, no Steiner points and no triangle crosses the boundary. It is
 cheap for the small polygons typical of this
 library.
 
@@ -73,20 +73,24 @@ colinear vertices cannot be represented as exactly colinear.
 
 *As implemented* (`VanGoghTriangulator2D.internalTriangulate`):
 
-. Work on a copy of the vertex list. While more than 3 vertices remain, scan the list from index 0; for index
+. Work on a copy of the vertex list. If the signed area of the polygon is negative (clockwise outline), reverse the
+  copy, so that the loop always works on a counterclockwise polygon. Indices are matched later by identity against the
+  caller's list, so they are not affected by the reversal. While more than 3 vertices remain, scan the list from index 0; for index
   stem:[i] form the candidate triangle with its two cyclic neighbors.
 . A candidate is an **ear** if, for every polygon vertex that is not one of the triangle vertices, (a) it is not
   inside the
-  triangle and (b) the triangle is not clockwise. A polygon vertex _is_ a triangle vertex when it is the same instance
+  triangle and (b) the triangle is strictly counterclockwise. A polygon vertex _is_ a triangle vertex when it is the same instance
   or
   when each of its inhomogeneous coordinates differs from those of a triangle vertex by at most stem:[\tau_d] (not by
   `equals`, whose absolute tolerance would break for tiny polygons). Test (a) is the inclusive area-sum test of
   xref:triangles-polygons.adoc#triangle-inside[the inside test of a triangle] with tolerance stem:[\tau_A]. Test (b)
-  rejects the candidate when its signed area is below
-  stem:[-\tau_A] (`areVerticesClockwise(-areaTolerance)`), so a colinear corner (area within stem:[\pm\tau_A]) is not
-  reflex and rounding cannot flip its classification.
+  rejects the candidate unless its signed area is above stem:[\tau_A], so neither a reflex corner nor a flat
+  (colinear) corner, whose area is within stem:[\pm\tau_A], is ever an ear, and rounding cannot flip its
+  classification. No triangle of zero area is therefore ever returned.
 . The first ear found is emitted, its middle vertex is removed from the working list and the scan restarts from index 0.
-  If a full scan finds no ear, `TriangulatorException` is thrown.
+  If a full scan finds no ear, one flat corner of the working list (a vertex whose triangle with its neighbors has an
+  area not above stem:[\tau_A], for example the second copy of a repeated vertex) is removed without emitting any
+  triangle and the scan restarts; `TriangulatorException` is thrown only when no flat corner exists either.
 . With 3 vertices left, they form the final triangle, which is added unless it is colinear within stem:[\tau_A]
   (`areVerticesColinear(areaTolerance)`).
 . If no emitted triangle has an area above stem:[\tau_A] (all vertices colinear or coincident, for example 3 colinear
@@ -102,16 +106,19 @@ index 0 after a cut:
 [mermaid]
 ....
 flowchart TD
-    A["V = copy of the vertices, r = size of V"] --> B{"r above 3?"}
+    A["V = copy of the vertices, reversed if clockwise, r = size of V"] --> B{"r above 3?"}
     B -->|yes| C["i = 0"]
     C --> D["T = V[i-1], V[i], V[i+1] (cyclic)"]
-    D --> E{"ear? no other vertex of V inside T, and T not clockwise"}
+    D --> E{"ear? T counterclockwise with area above the tolerance, and no other vertex of V inside T"}
     E -->|yes| F["emit T, remove V[i]"]
     F --> B
     E -->|no| G{"last candidate?"}
     G -->|no| H["i = i + 1"]
     H --> D
-    G -->|yes| X["TriangulatorException: no ear found"]
+    G -->|yes| Y{"flat corner in V?"}
+    Y -->|yes| Z["remove it without a triangle"]
+    Z --> B
+    Y -->|no| X["TriangulatorException: no ear found"]
     B -->|no| K["final triangle of V, dropped if colinear"]
     K --> L{"any triangle with area above the tolerance?"}
     L -->|yes| M["return the triangles and indices"]
@@ -120,14 +127,12 @@ flowchart TD
 
 Consequences worth knowing:
 
-* *Orientation matters.* Condition (b) is the convexity test for a *counterclockwise* polygon. Clockwise input is
-  not supported: its convex corners are rejected, so the usual outcome is `TriangulatorException` (verified on the
-  pentagon of the figure, reversed). The exception is *not guaranteed*: the last triangle is not checked, so a clockwise
-  triangle is returned as it is, and some clockwise concave polygons, whose reflex corners look like ears, are
-  triangulated wrongly and silently. The quad stem:[(0,0),(0,4),(1,1),(4,0)], of area 4, gives two triangles with a
-  total
-  area of 12. Use `Polygon2D.areVerticesClockwise()` first, and reverse the list when needed;
-  `ConstrainedDelaunayTriangulator2D` does this automatically.
+* *Orientation does not matter.* Clockwise outlines are triangulated too: when the signed area is negative, the
+  working copy of the list is reversed before clipping. The triangles are always counterclockwise and the indices refer
+  to the order of the vertices provided by the caller, so for a clockwise outline the three indices of a triangle are
+  in decreasing order of the outline (the octagon of the example, reversed, gives `[0, 7, 6]` as first clip). The
+  quad stem:[(0,0),(0,4),(1,1),(4,0)], of area 4, gives two triangles of area 2. Clockwise outlines used to give a
+  `TriangulatorException` or, silently, wrong triangles (#127).
 * *Complexity.* A successful ear test scans all stem:[r] remaining vertices, so one clip costs stem:[O(r)] when the
   first candidate succeeds and stem:[O(r^2)] in the worst case, because the scan restarts at index 0 after each cut.
   The total is
@@ -136,14 +141,14 @@ Consequences worth knowing:
   polygons with many thousands of vertices.
 * *Self-intersecting polygons* are outside the contract: there is no guarantee. A bow-tie quadrilateral
   stem:[(0,0),(2,2),(2,0),(0,2)], for example, is triangulated into 2 triangles without an exception, with no
-  geometric meaning.
+  geometric meaning, and other self-intersecting polygons, for which no ear or flat corner can be found, now throw
+  a `TriangulatorException` instead of returning a meaningless result.
 * *Holes are not supported* (the vertex list is a single boundary).
-* *Colinear intermediate vertices* are not removed beforehand; the test only discards a colinear *final* triangle.
-  In 2D a colinear corner is not reflex, so it can itself be clipped as an ear and give a *zero-area triangle*,
-  depending
-  on the first vertex of the list: the square stem:[(1,0),(2,0),(2,2),(0,2),(0,0)] gives triangles of areas 0, 2 and 2.
-  The
-  3D version never clips such a corner, and the constrained and automatic methods repair it.
+* *Colinear intermediate vertices* are not removed beforehand, but a flat corner is never an ear, so it is never
+  clipped and no zero-area triangle is returned: the square stem:[(1,0),(2,0),(2,2),(0,2),(0,0)] gives triangles of
+  areas 1, 1 and 2, whatever the first vertex of the list. A polygon with repeated vertices or with flat corners that
+  remain when no ear is left gets them discarded without a triangle, so it returns fewer than stem:[n-2] triangles
+  (the repeated-vertex square below gives 2). The 3D version never clips such a corner either.
 
 *3D (`VanGoghTriangulator3D`).* The 3D version does *not* project: the same loop is run on 3D points, with the same
 stem:[\tau_A] and stem:[\tau_d] computed from the 3D bounding box of the original polygon. Vertex matching compares
@@ -176,9 +181,8 @@ list.
 
 *Orientation in 3D is relative.* The orientation test of the 3D version compares the candidate with the remaining
 polygon, not with a fixed side of a plane, so reversing the vertex list of a planar 3D polygon does not make the
-triangulation fail (see the example). The counterclockwise requirement of the previous section is therefore a property
-of
-the 2D version only.
+triangulation fail (see the example). The 2D version reaches the same result by reversing its working copy when the
+signed area is negative.
 
 [#ear-derivation]
 == Derivation of the ear test
@@ -195,20 +199,22 @@ as an ear when, for every vertex stem:[\mathbf{w}\in V] that is not a vertex of 
 
 [stem]
 ++++
-S(T_i)\ge-\tau_A\qquad\text{and}\qquad \mathbf{w}\notin T_i
+S(T_i)>\tau_A\qquad\text{and}\qquad \mathbf{w}\notin T_i
 ++++
 
 where "inside" is the inclusive area-sum test with tolerance stem:[\tau_A] (the sub-triangles stem:[\mathbf{w}] forms
 with the sides of stem:[T_i] add up to its area, see xref:triangles-polygons.adoc#triangle-inside[the inside test of a
 triangle]). The first condition
-says that stem:[\mathbf{v}_i] is a convex (or, within the tolerance, a flat) corner of a counterclockwise polygon; the
+says that stem:[\mathbf{v}_i] is a strictly convex corner of a counterclockwise polygon (flat corners, within the tolerance, are
+excluded); the
 second one says that stem:[\mathbf{v}_{i-1}\mathbf{v}_{i+1}] does not leave any other vertex on the wrong side, so that
 it is a diagonal. Both conditions together are the ear definition above, and they are tested against the _remaining_
 polygon, which is why every cut is a valid ear of a smaller simple polygon.
 
 *Number of triangles.* Each cut removes one vertex and emits one triangle, so going from stem:[n] to 3 vertices takes
 stem:[n-3] cuts, and the last 3 vertices add one more triangle: stem:[(n-3)+1=n-2] triangles. A final triangle that is
-colinear within stem:[\tau_A] is dropped, so a polygon with colinear corners can return fewer (see
+colinear within stem:[\tau_A] is dropped, and so is every flat corner removed when no ear is found, so a polygon with
+repeated vertices or colinear corners can return fewer (see
 <<ear-degenerate>>). Because the triangles tile the polygon, their areas add up to the area of the polygon, which the
 example below checks.
 
@@ -279,16 +285,17 @@ public class EarClippingExample {
         }
         System.out.println("sum of areas = " + sum);
 
-        // clockwise input
+        // clockwise input is triangulated too
         final var reversed = new ArrayList<>(vertices);
         Collections.reverse(reversed);
-        try {
-            triangulator.triangulate(reversed);
-        } catch (final TriangulatorException e) {
-            System.out.println("clockwise input -> TriangulatorException");
-        }
         final var fixed = new Polygon2D(reversed);
         System.out.println("reversed clockwise = " + fixed.areVerticesClockwise());
+        final var reversedTriangles = triangulator.triangulate(reversed);
+        var reversedSum = 0.0;
+        for (final var t : reversedTriangles) {
+            reversedSum += t.getArea();
+        }
+        System.out.println("clockwise input -> " + reversedTriangles.size() + " triangles, area = " + reversedSum);
 
         // colinear
         try {
@@ -346,8 +353,8 @@ clip 3: [1, 3, 5] area = 2.0
 clip 4: [7, 1, 5] area = 0.5
 clip 5: [5, 6, 7] area = 2.5
 sum of areas = 29.5
-clockwise input -> TriangulatorException
 reversed clockwise = true
+clockwise input -> 6 triangles, area = 29.5
 colinear -> TriangulatorException: degenerate polygon
 3D triangles = 6
 3D clip 0: [7, 0, 1]
@@ -369,7 +376,7 @@ stem:[\sqrt{1+0.5^2+0.25^2}=1.1456].
 [#ear-degenerate]
 == Degenerate inputs and validity range
 
-All the rows were run against the library (2D version unless stated) except the two last ones, which restate the
+All the rows were run against the library (2D version unless stated) except the last two ones, which restate the
 section above and were read from the source.
 
 [cols="3,4"]
@@ -381,19 +388,20 @@ section above and were read from the source.
 triangle has an area above stem:[\tau_A].
 |Non-finite coordinates (`NaN`) |`TriangulatorException("degenerate polygon")`, because the areas are not above the
 tolerance.
-|Clockwise outline in 2D |Not supported. Usually no ear is found after a full scan and `TriangulatorException` is
-thrown, but a clockwise
-triangle is returned as it is and some concave polygons give a wrong result without an exception (see
-<<scan-diagram,above>>). Reverse the list first (`Polygon2D.areVerticesClockwise()` tells which case it is).
+|Clockwise outline in 2D |Supported: the working copy is reversed. The triangles are counterclockwise and the indices
+refer to the order of the caller (the octagon of the example, reversed, and the quad stem:[(0,0),(0,4),(1,1),(4,0)] give
+the same areas as their counterclockwise versions).
 |Clockwise outline in 3D |Accepted, the orientation test is relative to the polygon (see the example).
 |A colinear corner in the middle of a side (square with an extra vertex, stem:[(0,0),(1,0),(2,0),(2,2),(0,2)]) |Not
-removed beforehand: 3 triangles (stem:[n-2]), one of them has the colinear vertex as a corner. With another first vertex
-one of the 2D triangles can have zero area.
-|A repeated vertex, stem:[(0,0),(1,0),(1,0),(1,1),(0,1)] |3 triangles. A polygon vertex that matches a vertex of the
-candidate within the distance tolerance is skipped by the
-ear test, so the repeated vertex does not block the cut.
+removed beforehand, but never clipped: 3 triangles (stem:[n-2], areas 1, 1 and 2), one of them has the colinear vertex
+as a corner. No triangle has zero area.
+|A repeated vertex, stem:[(0,0),(1,0),(1,0),(1,1),(0,1)] |2 triangles (areas 0.5 and 0.5). A polygon vertex that matches a
+vertex of the candidate within the distance tolerance is skipped by the ear test, but the flat corner formed by the
+repeated vertex is never an ear: it is dropped without a triangle when no ear is left, so there are fewer than
+stem:[n-2] triangles.
 |Self-intersecting outline, stem:[(0,0),(2,2),(2,0),(0,2)] |Outside the contract: 2 triangles and no exception, without
-geometric meaning.
+geometric meaning. Other self-intersecting outlines, with no ear and no flat corner left, now throw
+`TriangulatorException`.
 |Non-planar polygon in 3D |No exception, but the result is only an approximation (the inside test never triggers).
 |Polygons with holes |Not supported: the vertex list is one boundary.
 |===
