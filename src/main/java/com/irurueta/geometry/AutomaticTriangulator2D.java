@@ -27,10 +27,10 @@ import java.util.List;
  *     <li>4 vertices: the quadrilateral is split along the valid diagonal that maximises the smallest interior
  *     angle of the two resulting triangles (for a concave quadrilateral the only valid diagonal is the one
  *     through the reflex vertex).</li>
- *     <li>Convex polygons with more vertices: {@link DelaunayTriangulator2D}.</li>
- *     <li>Any other polygon: {@link ConstrainedDelaunayTriangulator2D}.</li>
- *     <li>If any of the previous methods fails, {@link VanGoghTriangulator2D} is used as a fallback (it
- *     also triangulates clockwise polygons).</li>
+ *     <li>Convex polygons with more vertices: {@link DelaunayTriangulator2D}, or {@link VanGoghTriangulator2D}
+ *     as a fallback if it fails.</li>
+ *     <li>Any other polygon: {@link ConstrainedDelaunayTriangulator2D}. It has no fallback because it already
+ *     starts with ear clipping ({@link VanGoghTriangulator2D}), which would fail again.</li>
  * </ul>
  * Instances of this class are not thread-safe: they are meant to be configured and executed from a single thread
  * for performance reasons.
@@ -57,7 +57,7 @@ public class AutomaticTriangulator2D extends Triangulator2D {
             new ConstrainedDelaunayTriangulator2D();
 
     /**
-     * Triangulator used as a fallback when any other method fails.
+     * Triangulator used as a fallback when the triangulation of a convex polygon fails.
      */
     private final VanGoghTriangulator2D vanGoghTriangulator = new VanGoghTriangulator2D();
 
@@ -157,11 +157,13 @@ public class AutomaticTriangulator2D extends Triangulator2D {
             }
         }
 
-        try {
-            if (Polygon2D.isConvex(vertices, DelaunayTriangulator2D.RELATIVE_TOLERANCE)) {
-                return delaunayTriangulator.triangulate(vertices, indices);
-            }
+        if (!Polygon2D.isConvex(vertices, DelaunayTriangulator2D.RELATIVE_TOLERANCE)) {
+            // no fallback is needed, since this method already starts with ear clipping
             return constrainedTriangulator.triangulate(vertices, indices);
+        }
+
+        try {
+            return delaunayTriangulator.triangulate(vertices, indices);
         } catch (final TriangulatorException ignore) {
             return vanGoghTriangulator.triangulate(vertices, indices);
         }

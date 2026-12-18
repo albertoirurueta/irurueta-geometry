@@ -56,7 +56,7 @@ import java.util.List;
  * A degenerate polygon (all its vertices colinear or coincident, so that no resulting triangle has an area
  * greater than the area tolerance, or with non-finite coordinates) cannot be triangulated and a
  * {@link TriangulatorException} is thrown. A colinear final triangle is still discarded when other valid
- * triangles exist, e.g. a square with an additional vertex in the middle of one of its sides.
+ * triangles exist, e.g. a square with one of its vertices repeated.
  */
 public class VanGoghTriangulator2D extends Triangulator2D {
 

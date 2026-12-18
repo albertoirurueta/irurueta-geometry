@@ -164,6 +164,18 @@ class AutomaticTriangulator2DTest {
     }
 
     @Test
+    void triangulate_whenConvexPolygonIsTooThinForAnyMethod_throwsTriangulatorException() {
+        // strictly convex, but so thin that both the Delaunay method and its ear clipping fallback reject it
+        final var c = 0.8e-12;
+        final var vertices = points(0, 0, 1, c, 2, 4 * c, 3, 9 * c, 4, 16 * c);
+        assertTrue(Polygon2D.isConvex(vertices, DelaunayTriangulator2D.RELATIVE_TOLERANCE));
+        assertThrows(TriangulatorException.class, () -> new DelaunayTriangulator2D().triangulate(vertices));
+
+        final var triangulator = new AutomaticTriangulator2D();
+        assertThrows(TriangulatorException.class, () -> triangulator.triangulate(vertices));
+    }
+
+    @Test
     void triangulate_whenAllMethodsFail_throwsTriangulatorException() {
         final var vertices = points(0, 0, 1, 0, 2, 0, 3, 0, 4, 0);
         final var triangulator = new AutomaticTriangulator2D();

@@ -38,7 +38,7 @@ makes sense for a boundary:
 |Otherwise (concave)
 |`ConstrainedDelaunayTriangulator2D`/`3D`.
 
-|A `TriangulatorException` of the Delaunay or constrained step
+|A `TriangulatorException` of the Delaunay step or, in 3D, of the constrained step
 |Retried with `VanGoghTriangulator2D`/`3D`, whose exception is thrown if it fails too. The rules for fewer than 3
 vertices and for a degenerate triangle throw directly.
 |===
@@ -72,8 +72,8 @@ that is correct for it and keeps ear clipping as a safety net:
 * do not use it for a point cloud that is not an ordered boundary (the vertices are always read as a polygon), nor for
   truly 3D surfaces (xref:triangulation-convex-hull.adoc[], xref:triangulation-alpha-shapes.adoc[],
   xref:triangulation-cocone.adoc[]);
-* it never validates that the polygon is simple. A self intersecting boundary is passed to the fallbacks and the
-  result is then not a meaningful tiling (see <<automatic-degenerate>>).
+* it never validates that the polygon is simple. A self intersecting boundary is triangulated by the general rules: they either
+  fail or give a result that is not a meaningful tiling (see <<automatic-degenerate>>).
 
 [#automatic-rules]
 == The rules as implemented
@@ -99,7 +99,8 @@ flowchart TD
     H -->|yes| I["DelaunayTriangulator2D (3D: on the planar projection)"]
     H -->|no| J["ConstrainedDelaunayTriangulator2D/3D"]
     I -->|TriangulatorException| K
-    J -->|TriangulatorException| K["VanGoghTriangulator2D/3D, ear clipping"]
+    J -->|"TriangulatorException in 3D"| K["VanGoghTriangulator2D/3D, ear clipping"]
+    J -->|"TriangulatorException in 2D"| X3
     K -->|TriangulatorException| X3["TriangulatorException"]
 ....
 
@@ -116,11 +117,11 @@ Details that the table above does not show:
   the planar projection and mapped back to the 3D vertices). Any other polygon, including one with colinear
   consecutive vertices, goes to `ConstrainedDelaunayTriangulator2D`/`3D`, which clips ears and then flips diagonals
   towards the Delaunay property without ever removing a boundary edge.
-* *Fallback.* A `TriangulatorException` thrown by the Delaunay or constrained step is caught and the polygon is ear
-  clipped by `VanGoghTriangulator2D`/`3D`. Ear clipping accepts clockwise polygons (the 2D version reverses its
-  working copy), so both classes call `VanGoghTriangulator2D`/`3D` directly, without reversing the list and mapping the
-  indices back as the 2D class did before #127. If the fallback fails too, its exception is
-  what the caller receives.
+* *Fallback.* A `TriangulatorException` thrown by the Delaunay step is caught and the polygon is ear clipped by
+  `VanGoghTriangulator2D`/`3D`, which accept both orientations. In 3D an exception of the constrained step is also
+  caught. In 2D it is not: `ConstrainedDelaunayTriangulator2D` starts with the same ear clipping, which would fail again,
+  so its exception is what the caller receives. If the fallback fails too, the caller receives the exception of the
+  fallback.
 * *Indices.* When `indices` is not `null` it is cleared first and filled with one `int[3]` per returned triangle, in
   the same order. The `int[3]` are clones, so the caller can modify them.
 
@@ -215,8 +216,8 @@ affected
  xref:triangulation-delaunay.adoc#thin-clouds[very thin clouds]). Use ear clipping or the constrained method for them.
 
 |Quad with all vertices colinear
-|No valid diagonal; the general rules run and fail (2D: `isConvex` is `false`, the constrained and ear clipping steps
- throw, so the caller receives `TriangulatorException`). In 3D the planar projection of the quad fails and ear
+|No valid diagonal; the general rules run and fail (2D: `isConvex` is `false`, the constrained step
+ throws, so the caller receives `TriangulatorException`). In 3D the planar projection of the quad fails and ear
  clipping throws too.
 
 |Quad with a colinear vertex but a non-zero area
@@ -224,7 +225,7 @@ affected
  stem:[(0,0),(2,0),(4,0),(2,3)] the result is stem:[(v_0,v_1,v_3)] and stem:[(v_1,v_2,v_3)].
 
 |Bow tie quad (self intersecting)
-|No valid diagonal, the general rules run. The polygon is not simple, so the triangles that the fallback returns do
+|No valid diagonal, the general rules run. The polygon is not simple, so the triangles returned, if any, do
  not tile it; the method does not detect this.
 
 |Convex polygon with 5 or more vertices that contains colinear consecutive vertices
@@ -252,8 +253,8 @@ affected
   an `acos` of a dot product would.
 * Cost: a triangle or a quad takes constant time. A polygon with stem:[n>4] vertices costs the convexity test,
   stem:[O(n)], plus the triangulator that it selects: stem:[O(n\log n)] expected for the Delaunay insertion, and the
-  cost of ear clipping and of the flips of the constrained method (see their pages) for concave polygons. The fallback
-  adds the cost of ear clipping once.
+  cost of ear clipping and of the flips of the constrained method (see their pages) for concave polygons. The fallback,
+  when it runs, adds the cost of ear clipping once.
 
 [#automatic-example]
 == Example
