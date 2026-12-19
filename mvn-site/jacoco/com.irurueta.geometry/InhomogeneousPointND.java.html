@@ -1,0 +1,245 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>InhomogeneousPointND.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry</a> &gt; <span class="el_source">InhomogeneousPointND.java</span></div><h1>InhomogeneousPointND.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.irurueta.geometry;
+
+import java.util.Arrays;
+
+/**
+ * N-dimensional point represented by its inhomogeneous coordinates, for any number of dimensions {@code d &gt;= 1}.
+ * The number of dimensions is fixed at construction time.
+ * &lt;p&gt;
+ * N-dimensional points are used by {@code BoxND} and {@code KDTreeND}, as explained in the documentation page
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/boxes-kdtrees.html&quot;&gt;Boxes
+ * and KD-Trees&lt;/a&gt;.
+ * &lt;p&gt;
+ * Instances of this class are not thread-safe: they are meant to be configured and used from a single thread
+ * for performance reasons.
+ */
+public class InhomogeneousPointND extends PointND {
+
+    /**
+     * Error message used when a provided point is null.
+     */
+    private static final String NULL_POINT_MESSAGE = &quot;point must not be null&quot;;
+
+    /**
+     * Inhomogeneous coordinates of this point. Its length is the number of dimensions.
+     */
+    private final double[] coordinates;
+
+    /**
+     * Constructor.
+     *
+     * @param coordinates inhomogeneous coordinates of the point. Provided array is copied.
+     * @throws IllegalArgumentException if provided coordinates are null or empty.
+     */
+<span class="fc" id="L50">    public InhomogeneousPointND(final double... coordinates) {</span>
+<span class="fc bfc" id="L51" title="All 4 branches covered.">        if (coordinates == null || coordinates.length == 0) {</span>
+<span class="fc" id="L52">            throw new IllegalArgumentException(&quot;coordinates must be a non-empty array&quot;);</span>
+        }
+<span class="fc" id="L54">        this.coordinates = Arrays.copyOf(coordinates, coordinates.length);</span>
+<span class="fc" id="L55">    }</span>
+
+    /**
+     * Constructor creating a point located at the origin.
+     *
+     * @param dimensions number of dimensions.
+     * @throws IllegalArgumentException if provided number of dimensions is less than 1.
+     */
+<span class="fc" id="L63">    public InhomogeneousPointND(final int dimensions) {</span>
+<span class="fc bfc" id="L64" title="All 2 branches covered.">        if (dimensions &lt; 1) {</span>
+<span class="fc" id="L65">            throw new IllegalArgumentException(&quot;dimensions must be at least 1&quot;);</span>
+        }
+<span class="fc" id="L67">        coordinates = new double[dimensions];</span>
+<span class="fc" id="L68">    }</span>
+
+    /**
+     * Copy constructor.
+     *
+     * @param point point to copy coordinates from.
+     * @throws IllegalArgumentException if provided point is null.
+     */
+<span class="fc" id="L76">    public InhomogeneousPointND(final PointND point) {</span>
+<span class="fc bfc" id="L77" title="All 2 branches covered.">        if (point == null) {</span>
+<span class="fc" id="L78">            throw new IllegalArgumentException(NULL_POINT_MESSAGE);</span>
+        }
+<span class="fc" id="L80">        coordinates = point.asArray();</span>
+<span class="fc" id="L81">    }</span>
+
+    /**
+     * Constructor copying the inhomogeneous coordinates of any other kind of point (e.g. a {@link Point2D} or
+     * a {@link Point3D}).
+     *
+     * @param point point to copy inhomogeneous coordinates from.
+     * @throws IllegalArgumentException if provided point is null or has less than 1 dimension.
+     */
+<span class="fc" id="L90">    public InhomogeneousPointND(final Point&lt;?&gt; point) {</span>
+<span class="fc bfc" id="L91" title="All 2 branches covered.">        if (point == null) {</span>
+<span class="fc" id="L92">            throw new IllegalArgumentException(NULL_POINT_MESSAGE);</span>
+        }
+<span class="fc" id="L94">        final var dimensions = point.getDimensions();</span>
+<span class="pc bpc" id="L95" title="1 of 2 branches missed.">        if (dimensions &lt; 1) {</span>
+<span class="nc" id="L96">            throw new IllegalArgumentException(&quot;point must have at least 1 dimension&quot;);</span>
+        }
+<span class="fc" id="L98">        coordinates = new double[dimensions];</span>
+<span class="fc bfc" id="L99" title="All 2 branches covered.">        for (var i = 0; i &lt; dimensions; i++) {</span>
+<span class="fc" id="L100">            coordinates[i] = point.getInhomogeneousCoordinate(i);</span>
+        }
+<span class="fc" id="L102">    }</span>
+
+    /**
+     * Returns number of dimensions of this point.
+     *
+     * @return number of dimensions.
+     */
+    @Override
+    public int getDimensions() {
+<span class="fc" id="L111">        return coordinates.length;</span>
+    }
+
+    /**
+     * Gets value of inhomogeneous coordinate for provided dimension.
+     *
+     * @param dim dimension to retrieve coordinate for.
+     * @return value of inhomogeneous coordinate.
+     * @throws IllegalArgumentException if provided dimension is negative or not less than the number of
+     *                                  dimensions.
+     */
+    @Override
+    public double getInhomogeneousCoordinate(final int dim) {
+<span class="fc" id="L124">        checkDimension(dim);</span>
+<span class="fc" id="L125">        return coordinates[dim];</span>
+    }
+
+    /**
+     * Sets value of inhomogeneous coordinate for provided dimension.
+     *
+     * @param dim   dimension to set coordinate for.
+     * @param value value to be set.
+     * @throws IllegalArgumentException if provided dimension is negative or not less than the number of
+     *                                  dimensions.
+     */
+    @Override
+    public void setInhomogeneousCoordinate(final int dim, final double value) {
+<span class="fc" id="L138">        checkDimension(dim);</span>
+<span class="fc" id="L139">        coordinates[dim] = value;</span>
+<span class="fc" id="L140">    }</span>
+
+    /**
+     * Returns a copy of the inhomogeneous coordinates of this point.
+     *
+     * @return copy of the inhomogeneous coordinates of this point.
+     */
+    public double[] getCoordinates() {
+<span class="fc" id="L148">        return asArray();</span>
+    }
+
+    /**
+     * Sets the inhomogeneous coordinates of this point. Provided array is copied.
+     *
+     * @param v inhomogeneous coordinates to be set. Its length must be equal to the number of dimensions.
+     * @throws IllegalArgumentException if provided array is null or its length is not equal to the number of
+     *                                  dimensions.
+     */
+    @Override
+    public void setCoordinates(final double... v) {
+<span class="fc bfc" id="L160" title="All 4 branches covered.">        if (v == null || v.length != coordinates.length) {</span>
+<span class="fc" id="L161">            throw new IllegalArgumentException(&quot;coordinates length must be &quot; + coordinates.length);</span>
+        }
+<span class="fc" id="L163">        System.arraycopy(v, 0, coordinates, 0, coordinates.length);</span>
+<span class="fc" id="L164">    }</span>
+
+    /**
+     * Sets the coordinates of this point from provided point.
+     *
+     * @param point point to copy coordinates from.
+     * @throws IllegalArgumentException if provided point is null or has a different number of dimensions.
+     */
+    @Override
+    public void setCoordinates(final PointND point) {
+<span class="fc bfc" id="L174" title="All 4 branches covered.">        if (point == null || point.getDimensions() != coordinates.length) {</span>
+<span class="fc" id="L175">            throw new IllegalArgumentException(&quot;point must have &quot; + coordinates.length + &quot; dimensions&quot;);</span>
+        }
+<span class="fc bfc" id="L177" title="All 2 branches covered.">        for (var i = 0; i &lt; coordinates.length; i++) {</span>
+<span class="fc" id="L178">            coordinates[i] = point.getInhomogeneousCoordinate(i);</span>
+        }
+<span class="fc" id="L180">    }</span>
+
+    /**
+     * Returns the inhomogeneous coordinates of this point as a new array.
+     *
+     * @return array containing the inhomogeneous coordinates of this point.
+     */
+    @Override
+    public double[] asArray() {
+<span class="fc" id="L189">        return Arrays.copyOf(coordinates, coordinates.length);</span>
+    }
+
+    /**
+     * Stores the inhomogeneous coordinates of this point into provided array.
+     *
+     * @param result array where coordinates will be stored. Its length must be equal to the number of dimensions.
+     * @throws IllegalArgumentException if provided array is null or its length is not equal to the number of
+     *                                  dimensions.
+     */
+    @Override
+    public void asArray(final double[] result) {
+<span class="fc bfc" id="L201" title="All 4 branches covered.">        if (result == null || result.length != coordinates.length) {</span>
+<span class="fc" id="L202">            throw new IllegalArgumentException(&quot;result length must be &quot; + coordinates.length);</span>
+        }
+<span class="fc" id="L204">        System.arraycopy(coordinates, 0, result, 0, coordinates.length);</span>
+<span class="fc" id="L205">    }</span>
+
+    /**
+     * Determines whether this point is equal to provided one up to provided threshold on each coordinate.
+     * Points having different number of dimensions (or a null point) are never equal.
+     *
+     * @param point     point to compare.
+     * @param threshold maximum allowed absolute difference on each coordinate.
+     * @return true if both points are considered to be equal, false otherwise.
+     * @throws IllegalArgumentException if threshold is negative.
+     */
+    @Override
+    public boolean equals(final PointND point, final double threshold) {
+<span class="fc bfc" id="L218" title="All 2 branches covered.">        if (threshold &lt; MIN_THRESHOLD) {</span>
+<span class="fc" id="L219">            throw new IllegalArgumentException(&quot;threshold must not be negative&quot;);</span>
+        }
+<span class="fc bfc" id="L221" title="All 4 branches covered.">        if (point == null || point.getDimensions() != coordinates.length) {</span>
+<span class="fc" id="L222">            return false;</span>
+        }
+<span class="fc bfc" id="L224" title="All 2 branches covered.">        for (var i = 0; i &lt; coordinates.length; i++) {</span>
+<span class="fc bfc" id="L225" title="All 2 branches covered.">            if (Math.abs(coordinates[i] - point.getInhomogeneousCoordinate(i)) &gt; threshold) {</span>
+<span class="fc" id="L226">                return false;</span>
+            }
+        }
+<span class="fc" id="L229">        return true;</span>
+    }
+
+    /**
+     * Checks that provided dimension index is valid.
+     *
+     * @param dim dimension index to be checked.
+     * @throws IllegalArgumentException if provided dimension is negative or not less than the number of
+     *                                  dimensions.
+     */
+    private void checkDimension(final int dim) {
+<span class="fc bfc" id="L240" title="All 4 branches covered.">        if (dim &lt; 0 || dim &gt;= coordinates.length) {</span>
+<span class="fc" id="L241">            throw new IllegalArgumentException(&quot;dimension must be between 0 and &quot; + (coordinates.length - 1));</span>
+        }
+<span class="fc" id="L243">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

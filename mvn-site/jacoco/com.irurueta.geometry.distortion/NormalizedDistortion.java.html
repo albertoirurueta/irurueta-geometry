@@ -1,0 +1,229 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>NormalizedDistortion.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.distortion</a> &gt; <span class="el_source">NormalizedDistortion.java</span></div><h1>NormalizedDistortion.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.distortion;
+
+import com.irurueta.geometry.NotSupportedException;
+import com.irurueta.geometry.Point2D;
+
+import java.util.Arrays;
+
+/**
+ * Base class of the distortion models that work in normalised image coordinates, that is, coordinates of the
+ * image plane of a camera with unit focal length and the principal point at the origin.
+ * &lt;p&gt;
+ * Subclasses implement {@link #distort(double, double, double[])} and
+ * {@link #undistort(double, double, int, double, double[])}. Points are converted using their inhomogeneous
+ * coordinates.
+ * &lt;p&gt;
+ * Instances of this class are not thread-safe: they are meant to be configured and used from a single thread for
+ * performance reasons.
+ * &lt;p&gt;
+ * See the documentation page
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/lens-distortion.html&quot;&gt;Lens Distortion&lt;/a&gt;.
+ */
+public abstract class NormalizedDistortion extends Distortion {
+
+    /**
+     * Default maximum number of iterations of iterative un-distortion.
+     */
+    public static final int DEFAULT_MAX_ITERS = 50;
+
+    /**
+     * Default tolerance of iterative un-distortion, as the norm of the residual in normalised coordinates.
+     */
+    public static final double DEFAULT_TOLERANCE = 1e-12;
+
+    /**
+     * Serialization version.
+     */
+    private static final long serialVersionUID = 1L;
+
+    /**
+     * Kind of this distortion.
+     */
+    private final DistortionKind kind;
+
+    /**
+     * Parameters of this distortion.
+     */
+    private double[] parameters;
+
+    /**
+     * Constructor.
+     *
+     * @param kind       kind of this distortion.
+     * @param parameters parameters, in the order documented by the kind.
+     * @throws IllegalArgumentException if parameters is null, its length is not valid for the kind or any value is
+     *                                  not finite.
+     */
+<span class="fc" id="L72">    protected NormalizedDistortion(final DistortionKind kind, final double[] parameters) {</span>
+<span class="fc" id="L73">        this.kind = kind;</span>
+<span class="fc" id="L74">        setParameters(parameters);</span>
+<span class="fc" id="L75">    }</span>
+
+    /**
+     * Distorts provided 2D point and stores result into provided distorted point.
+     * Both points may be the same instance.
+     *
+     * @param undistortedPoint undistorted point to be distorted.
+     * @param distortedPoint   distorted point where result is stored.
+     * @throws NotSupportedException never raised by this implementation.
+     * @throws DistortionException   raised if distortion computation failed.
+     */
+    @Override
+    public void distort(final Point2D undistortedPoint, final Point2D distortedPoint)
+            throws NotSupportedException, DistortionException {
+<span class="fc" id="L89">        final var result = new double[2];</span>
+<span class="fc" id="L90">        distort(undistortedPoint.getInhomX(), undistortedPoint.getInhomY(), result);</span>
+<span class="fc" id="L91">        distortedPoint.setInhomogeneousCoordinates(result[0], result[1]);</span>
+<span class="fc" id="L92">    }</span>
+
+    /**
+     * Un-distorts provided 2D point and stores result into provided undistorted point, using
+     * {@link #DEFAULT_MAX_ITERS} and {@link #DEFAULT_TOLERANCE}.
+     * Both points may be the same instance.
+     *
+     * @param distortedPoint   distorted point to be undistorted.
+     * @param undistortedPoint undistorted point where result is stored.
+     * @throws NotSupportedException never raised by this implementation.
+     * @throws DistortionException   raised if un-distortion computation failed.
+     */
+    @Override
+    public void undistort(final Point2D distortedPoint, final Point2D undistortedPoint)
+            throws NotSupportedException, DistortionException {
+<span class="fc" id="L107">        undistort(distortedPoint, undistortedPoint, DEFAULT_MAX_ITERS, DEFAULT_TOLERANCE);</span>
+<span class="fc" id="L108">    }</span>
+
+    /**
+     * Un-distorts provided 2D point and stores result into provided undistorted point.
+     * Both points may be the same instance.
+     *
+     * @param distortedPoint   distorted point to be undistorted.
+     * @param undistortedPoint undistorted point where result is stored.
+     * @param maxIters         maximum number of iterations. Must be positive.
+     * @param tolerance        tolerance of the residual in normalised coordinates. Must be positive.
+     * @throws IllegalArgumentException if maxIters or tolerance are not positive.
+     * @throws NotSupportedException    never raised by this implementation.
+     * @throws DistortionException      raised if un-distortion computation failed.
+     */
+    public void undistort(final Point2D distortedPoint, final Point2D undistortedPoint, final int maxIters,
+                          final double tolerance) throws NotSupportedException, DistortionException {
+<span class="fc bfc" id="L124" title="All 6 branches covered.">        if (maxIters &lt;= 0 || Double.isNaN(tolerance) || tolerance &lt;= 0.0) {</span>
+<span class="fc" id="L125">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L127">        final var result = new double[2];</span>
+<span class="fc" id="L128">        undistort(distortedPoint.getInhomX(), distortedPoint.getInhomY(), maxIters, tolerance, result);</span>
+<span class="fc" id="L129">        undistortedPoint.setInhomogeneousCoordinates(result[0], result[1]);</span>
+<span class="fc" id="L130">    }</span>
+
+    /**
+     * Indicates whether this instance can distort points.
+     *
+     * @return always true.
+     */
+    @Override
+    public boolean canDistort() {
+<span class="fc" id="L139">        return true;</span>
+    }
+
+    /**
+     * Indicates whether this instance can un-distort points.
+     *
+     * @return always true.
+     */
+    @Override
+    public boolean canUndistort() {
+<span class="fc" id="L149">        return true;</span>
+    }
+
+    /**
+     * Returns kind of distortion.
+     *
+     * @return kind of distortion.
+     */
+    @Override
+    public DistortionKind getKind() {
+<span class="fc" id="L159">        return kind;</span>
+    }
+
+    /**
+     * Gets a copy of the parameters of this distortion.
+     *
+     * @return a new array containing the parameters.
+     */
+    @Override
+    public double[] getParameters() {
+<span class="fc" id="L169">        return Arrays.copyOf(parameters, parameters.length);</span>
+    }
+
+    /**
+     * Sets the parameters of this distortion. The array is copied.
+     *
+     * @param parameters parameters to be set.
+     * @throws IllegalArgumentException if parameters is null, its length is not valid for this distortion or any
+     *                                  value is not finite.
+     */
+    @Override
+    public void setParameters(final double[] parameters) {
+<span class="fc bfc" id="L181" title="All 2 branches covered.">        if (parameters == null) {</span>
+<span class="fc" id="L182">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L184">        final var expected = getKind().getNumParameters();</span>
+<span class="fc bfc" id="L185" title="All 4 branches covered.">        if (expected != DistortionKind.VARIABLE_NUM_PARAMETERS &amp;&amp; parameters.length != expected) {</span>
+<span class="fc" id="L186">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc bfc" id="L188" title="All 2 branches covered.">        for (final var parameter : parameters) {</span>
+<span class="fc bfc" id="L189" title="All 2 branches covered.">            if (!Double.isFinite(parameter)) {</span>
+<span class="fc" id="L190">                throw new IllegalArgumentException();</span>
+            }
+        }
+<span class="fc" id="L193">        this.parameters = Arrays.copyOf(parameters, parameters.length);</span>
+<span class="fc" id="L194">    }</span>
+
+    /**
+     * Distorts a point in normalised coordinates.
+     *
+     * @param x      x coordinate of the undistorted point.
+     * @param y      y coordinate of the undistorted point.
+     * @param result array of at least 2 elements where the distorted coordinates are stored.
+     * @throws DistortionException if distortion computation failed.
+     */
+    protected abstract void distort(double x, double y, double[] result) throws DistortionException;
+
+    /**
+     * Un-distorts a point in normalised coordinates.
+     *
+     * @param x         x coordinate of the distorted point.
+     * @param y         y coordinate of the distorted point.
+     * @param maxIters  maximum number of iterations.
+     * @param tolerance tolerance of the residual.
+     * @param result    array of at least 2 elements where the undistorted coordinates are stored.
+     * @throws DistortionException if un-distortion computation failed.
+     */
+    protected abstract void undistort(double x, double y, int maxIters, double tolerance, double[] result)
+            throws DistortionException;
+
+    /**
+     * Gets the internal array of parameters, without copying it, to avoid an allocation for every mapped point.
+     * It must not be modified.
+     *
+     * @return internal array of parameters.
+     */
+    double[] getInternalParameters() {
+<span class="fc" id="L226">        return parameters;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

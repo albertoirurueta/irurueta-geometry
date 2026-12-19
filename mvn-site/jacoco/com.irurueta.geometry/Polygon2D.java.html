@@ -1,0 +1,556 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Polygon2D.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry</a> &gt; <span class="el_source">Polygon2D.java</span></div><h1>Polygon2D.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2012 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry;
+
+import java.io.Serializable;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * This class defines a polygon in 2D space.
+ * &lt;p&gt;
+ * The signed area is evaluated as the sum over the edges of x_i * (y_(i+1) - y_i) without the factor 1/2 of
+ * the shoelace formula, hence it does not coincide in general with the exact (shoelace) area of the polygon.
+ * See the documentation page
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/triangles-polygons.html&quot;&gt;Triangles
+ * and Polygons&lt;/a&gt;, which explains the difference and the shoelace formula, and de Berg, M., Cheong, O., van
+ * Kreveld, M. and Overmars, M. (2008), Computational Geometry: Algorithms and Applications, 3rd ed.,
+ * Springer, chapter 3.
+ */
+@SuppressWarnings(&quot;DuplicatedCode&quot;)
+public class Polygon2D implements Serializable {
+
+    /**
+     * Default threshold value. Thresholds are used to determine whether a point
+     * lies inside the polygon or not, or if it's locus or not, etc.
+     */
+    public static final double DEFAULT_THRESHOLD = 1e-9;
+
+    /**
+     * Minimum allowed threshold value.
+     */
+    public static final double MIN_THRESHOLD = 0.0;
+
+    /**
+     * Minimum number of vertices that a polygon is allowed to have.
+     */
+    public static final int MIN_VERTICES = 3;
+
+    /**
+     * Default method for triangulation.
+     */
+<span class="fc" id="L55">    public static final TriangulatorMethod DEFAULT_TRIANGULATOR_METHOD = TriangulatorMethod.VAN_GOGH_TRIANGULATOR;</span>
+
+    /**
+     * List containing vertices of this polygon. Each vertex is a 2D point.
+     */
+    private List&lt;Point2D&gt; vertices;
+
+    /**
+     * Boolean indicating whether polygon has already been triangulated.
+     */
+    private boolean triangulated;
+
+    /**
+     * List containing triangles found after triangulating this polygon.
+     * Initially this list will be null until triangulation is done.
+     */
+    private List&lt;Triangle2D&gt; triangles;
+
+    /**
+     * Method to do triangulation.
+     */
+    private TriangulatorMethod triangulatorMethod;
+
+    /**
+     * Constructor.
+     *
+     * @param vertices List of vertices forming this polygon.
+     * @throws NotEnoughVerticesException Raised if list does not contain enough
+     *                                    vertices.
+     * @see #MIN_VERTICES
+     */
+<span class="fc" id="L86">    public Polygon2D(final List&lt;Point2D&gt; vertices) throws NotEnoughVerticesException {</span>
+<span class="fc" id="L87">        setVertices(vertices);</span>
+<span class="fc" id="L88">        triangulatorMethod = DEFAULT_TRIANGULATOR_METHOD;</span>
+<span class="fc" id="L89">    }</span>
+
+    /**
+     * Returns triangulator method. Triangulator method determines the way a
+     * polygon is divided into triangles.
+     * If none has been provided DEFAULT_TRIANGULATOR_METHOD will be returned.
+     *
+     * @return Triangulator method.
+     */
+    public TriangulatorMethod getTriangulatorMethod() {
+<span class="fc" id="L99">        return triangulatorMethod;</span>
+    }
+
+    /**
+     * Sets triangulator method. A triangulator method determines the way a
+     * polygon is divided into triangles.
+     *
+     * @param triangulatorMethod A triangulator method.
+     */
+    public void setTriangulatorMethod(final TriangulatorMethod triangulatorMethod) {
+<span class="fc" id="L109">        this.triangulatorMethod = triangulatorMethod;</span>
+<span class="fc" id="L110">    }</span>
+
+    /**
+     * Returns the list of vertices forming this polygon.
+     *
+     * @return List of vertices.
+     */
+    public List&lt;Point2D&gt; getVertices() {
+<span class="fc" id="L118">        return vertices;</span>
+    }
+
+    /**
+     * Sets list of vertices forming this polygon.
+     *
+     * @param vertices List of vertices.
+     * @throws NotEnoughVerticesException Raised if provided list does not have
+     *                                    enough vertices.
+     * @see #MIN_VERTICES
+     */
+    public final void setVertices(final List&lt;Point2D&gt; vertices) throws NotEnoughVerticesException {
+<span class="fc bfc" id="L130" title="All 2 branches covered.">        if (vertices.size() &lt; MIN_VERTICES) {</span>
+<span class="fc" id="L131">            throw new NotEnoughVerticesException();</span>
+        }
+
+<span class="pc bpc" id="L134" title="1 of 2 branches missed.">        if (vertices instanceof Serializable) {</span>
+<span class="fc" id="L135">            this.vertices = vertices;</span>
+        } else {
+<span class="nc" id="L137">            this.vertices = new ArrayList&lt;&gt;(vertices);</span>
+        }
+<span class="fc" id="L139">        triangulated = false;</span>
+<span class="fc" id="L140">        triangles = null;</span>
+<span class="fc" id="L141">    }</span>
+
+    /**
+     * Determines whether this polygon has already been triangulated.
+     * A polygon will only need to be triangulated once, unless the list of
+     * vertices is reset.
+     *
+     * @return True if polygon has already been triangulated, false otherwise.
+     */
+    public boolean isTriangulated() {
+<span class="fc" id="L151">        return triangulated;</span>
+    }
+
+    /**
+     * Returns a list of triangles forming this polygon.
+     * This method checks whether this polygon has already been triangulated,
+     * if not, it performs triangulation first.
+     *
+     * @return A list of triangles forming this polygon.
+     * @throws TriangulatorException Raised if triangulation was needed and
+     *                               failed.
+     */
+    public List&lt;Triangle2D&gt; getTriangles() throws TriangulatorException {
+<span class="fc bfc" id="L164" title="All 2 branches covered.">        if (!isTriangulated()) {</span>
+<span class="fc" id="L165">            triangulate();</span>
+        }
+<span class="fc" id="L167">        return triangles;</span>
+    }
+
+    /**
+     * Returns signed area of this polygon.
+     * The sign of the area determines whether vertices of the polygon are
+     * provided in clockwise (negative sign) or counterclockwise (positive sign) order.
+     * It is computed with the shoelace formula, A = 1/2 * sum(x_i * y_(i+1) - x_(i+1) * y_i), which is exact
+     * for any simple polygon, convex or not. Coordinates are taken relative to the first vertex to reduce
+     * cancellation errors when the polygon is far from the origin.
+     *
+     * @return Signed area of this polygon.
+     */
+    public double getSignedArea() {
+<span class="fc" id="L181">        return signedArea(vertices);</span>
+    }
+
+    /**
+     * Returns area of this polygon.
+     *
+     * @return Area of this polygon.
+     */
+    public double getArea() {
+<span class="fc" id="L190">        return Math.abs(getSignedArea());</span>
+    }
+
+    /**
+     * Determines whether vertices of this polygon are in clockwise order or
+     * in counterclockwise order.
+     *
+     * @param threshold threshold to determine if vertices are in clockwise
+     *                  order. Usually this value is zero.
+     * @return True if vertices are in clockwise order, false otherwise.
+     */
+    public boolean areVerticesClockwise(final double threshold) {
+<span class="fc bfc" id="L202" title="All 2 branches covered.">        return getSignedArea() &lt; threshold;</span>
+    }
+
+    /**
+     * Determines whether vertices of this polygon are in clockwise order or in
+     * counterclockwise order.
+     *
+     * @return True if vertices are in clockwise order, false otherwise.
+     */
+    public boolean areVerticesClockwise() {
+        // default threshold to check sign
+<span class="fc" id="L213">        return areVerticesClockwise(0.0);</span>
+    }
+
+
+    /**
+     * Returns perimeter of this polygon.
+     * The perimeter is computed as the sum of the distances between consecutive
+     * pairs of vertices.
+     *
+     * @return Perimeter of this polygon.
+     */
+    public double getPerimeter() {
+        // iterate over all vertices and compute their distance
+<span class="fc" id="L226">        final var iterator = vertices.iterator();</span>
+<span class="fc" id="L227">        var prevPoint = iterator.next();</span>
+        Point2D point;
+<span class="fc" id="L229">        var perimeter = 0.0;</span>
+<span class="fc bfc" id="L230" title="All 2 branches covered.">        while (iterator.hasNext()) {</span>
+<span class="fc" id="L231">            point = iterator.next();</span>
+<span class="fc" id="L232">            perimeter += prevPoint.distanceTo(point);</span>
+<span class="fc" id="L233">            prevPoint = point;</span>
+        }
+        // get distance from last point with first one
+<span class="fc" id="L236">        perimeter += prevPoint.distanceTo(vertices.get(0));</span>
+<span class="fc" id="L237">        return perimeter;</span>
+    }
+
+    /**
+     * Determines if provided point lies within the region defined by this
+     * polygon.
+     * Notice that this method is only ensured to work for polygons having no
+     * holes or crossing borders. It will safely work on any other polygon,
+     * no matter if it is regular, non-regular, convex or concave.
+     *
+     * @param point Point to be checked.
+     * @return True if point lies within the area defined by this polygon, false
+     * otherwise.
+     * @throws TriangulatorException Raised if triangulation was required but
+     *                               failed.
+     */
+    public boolean isInside(final Point2D point) throws TriangulatorException {
+<span class="fc" id="L254">        return isInside(point, DEFAULT_THRESHOLD);</span>
+    }
+
+    /**
+     * Determines if provided point lies within the region defined by this
+     * polygon.
+     * Notice that this method is only ensured to work for polygons having no
+     * holes or crossing borders. It will safely work on any other polygon,
+     * no matter if it is regular, non-regular, convex or concave.
+     *
+     * @param point     Point to be checked.
+     * @param threshold Threshold to determine whether point lies inside this
+     *                  polygon. Usually this value should be small.
+     * @return True if point lies within the area defined by this polygon, false
+     * otherwise.
+     * @throws IllegalArgumentException Raised if provided threshold is negative.
+     * @throws TriangulatorException    Raised if triangulation was required but
+     *                                  failed.
+     */
+    public boolean isInside(final Point2D point, final double threshold) throws TriangulatorException {
+<span class="fc bfc" id="L274" title="All 2 branches covered.">        if (threshold &lt; MIN_THRESHOLD) {</span>
+<span class="fc" id="L275">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc bfc" id="L278" title="All 2 branches covered.">        for (final var triangle : getTriangles()) {</span>
+<span class="fc bfc" id="L279" title="All 2 branches covered.">            if (triangle.isInside(point, threshold)) {</span>
+<span class="fc" id="L280">                return true;</span>
+            }
+<span class="fc" id="L282">        }</span>
+<span class="fc" id="L283">        return false;</span>
+    }
+
+    /**
+     * Returns the center of this polygon.
+     * The center is the average point among all the vertices of this polygon.
+     * The center is not ensure to lie within the area formed by this polygon.
+     *
+     * @return Center of this polygon.
+     */
+    public Point2D getCenter() {
+<span class="fc" id="L294">        final var result = Point2D.create();</span>
+<span class="fc" id="L295">        center(result);</span>
+<span class="fc" id="L296">        return result;</span>
+    }
+
+    /**
+     * Computes the center of this polygon.
+     * The center is the average point among all the vertices of this polygon.
+     * The center is not ensured to lie within the area formed by this polygon.
+     *
+     * @param result Instance where the computed center will be stored.
+     */
+    public void center(final Point2D result) {
+        // compute average location of all vertices
+<span class="fc" id="L308">        var inhomX = 0.0;</span>
+<span class="fc" id="L309">        var inhomY = 0.0;</span>
+<span class="fc" id="L310">        final var total = vertices.size();</span>
+
+<span class="fc bfc" id="L312" title="All 2 branches covered.">        for (final var point : vertices) {</span>
+<span class="fc" id="L313">            inhomX += point.getInhomX() / total;</span>
+<span class="fc" id="L314">            inhomY += point.getInhomY() / total;</span>
+<span class="fc" id="L315">        }</span>
+<span class="fc" id="L316">        result.setInhomogeneousCoordinates(inhomX, inhomY);</span>
+<span class="fc" id="L317">    }</span>
+
+    /**
+     * Determines whether provided point is locus of the borders defined by
+     * the vertices of this polygon. A point will be locus if it lies in the
+     * line defined by two consecutive vertices up to a certain threshold of
+     * error.
+     *
+     * @param point     Point to be checked.
+     * @param threshold Threshold of allowed error. This should usually be a
+     *                  small value.
+     * @return True if provided point lies in a border of this polygon, false
+     * otherwise.
+     * @throws IllegalArgumentException Raised if provided threshold is negative.
+     */
+    public boolean isLocus(final Point2D point, final double threshold) {
+<span class="fc bfc" id="L333" title="All 2 branches covered.">        if (threshold &lt; MIN_THRESHOLD) {</span>
+<span class="fc" id="L334">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L337">        final var iterator = vertices.iterator();</span>
+        // it's ok because there are at
+        // least 3 vertices
+<span class="fc" id="L340">        var prevPoint = iterator.next();</span>
+        Point2D curPoint;
+<span class="fc bfc" id="L342" title="All 2 branches covered.">        while (iterator.hasNext()) {</span>
+<span class="fc" id="L343">            curPoint = iterator.next();</span>
+<span class="fc bfc" id="L344" title="All 2 branches covered.">            if (point.isBetween(prevPoint, curPoint, threshold)) {</span>
+<span class="fc" id="L345">                return true;</span>
+            }
+<span class="fc" id="L347">            prevPoint = curPoint;</span>
+        }
+
+        // check last point with first
+<span class="fc" id="L351">        return point.isBetween(prevPoint, vertices.get(0), threshold);</span>
+    }
+
+    /**
+     * Determines whether provided point is locus of the borders defined by the
+     * vertices of this polygon. A point will be locus if it lies in the line
+     * defined by two consecutive vertices.
+     *
+     * @param point Point to be checked.
+     * @return True if provided point lies in a border of this polygon, false
+     * otherwise.
+     */
+    public boolean isLocus(final Point2D point) {
+<span class="fc" id="L364">        return isLocus(point, DEFAULT_THRESHOLD);</span>
+    }
+
+    /**
+     * Checks whether a polygon defined by ordered vertices is strictly convex.
+     * A polygon is convex when every corner turns to the same side (both clockwise and counterclockwise
+     * orientations are accepted) and the boundary winds exactly once around its interior, so self-intersecting or
+     * star-shaped boundaries are rejected.
+     * The rule is strict: a corner is accepted only if {@code |cross| &gt; threshold * |e1| * |e2|}, where
+     * {@code e1} and {@code e2} are the edges meeting at the corner, so {@code threshold} is a relative tolerance on
+     * the sine of the turning angle. Hence consecutive colinear or repeated vertices make the polygon not convex.
+     * See the &quot;Polygon2D / Polygon3D&quot; section of the triangles and polygons documentation page.
+     *
+     * @param vertices  ordered polygon vertices.
+     * @param threshold relative tolerance on the sine of the turning angle of each corner.
+     * @return true if the polygon is convex, false otherwise (including when there are less than
+     * {@link #MIN_VERTICES} vertices, or any vertex is null, at infinity or has non-finite coordinates).
+     * @throws IllegalArgumentException if provided threshold is negative.
+     */
+    public static boolean isConvex(final List&lt;Point2D&gt; vertices, final double threshold) {
+<span class="fc bfc" id="L384" title="All 2 branches covered.">        if (threshold &lt; MIN_THRESHOLD) {</span>
+<span class="fc" id="L385">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc bfc" id="L387" title="All 2 branches covered.">        if (vertices == null) {</span>
+<span class="fc" id="L388">            return false;</span>
+        }
+<span class="fc" id="L390">        final var n = vertices.size();</span>
+<span class="fc bfc" id="L391" title="All 2 branches covered.">        if (n &lt; MIN_VERTICES) {</span>
+<span class="fc" id="L392">            return false;</span>
+        }
+
+<span class="fc bfc" id="L395" title="All 2 branches covered.">        for (final var vertex : vertices) {</span>
+<span class="fc bfc" id="L396" title="All 4 branches covered.">            if (vertex == null || vertex.isAtInfinity()</span>
+<span class="pc bpc" id="L397" title="2 of 4 branches missed.">                    || !Double.isFinite(vertex.getInhomX()) || !Double.isFinite(vertex.getInhomY())) {</span>
+<span class="fc" id="L398">                return false;</span>
+            }
+<span class="fc" id="L400">        }</span>
+
+<span class="fc" id="L402">        var sign = 0;</span>
+<span class="fc" id="L403">        var totalAngle = 0.0;</span>
+<span class="fc bfc" id="L404" title="All 2 branches covered.">        for (var i = 0; i &lt; n; i++) {</span>
+<span class="fc" id="L405">            final var p0 = vertices.get(i);</span>
+<span class="fc" id="L406">            final var p1 = vertices.get((i + 1) % n);</span>
+<span class="fc" id="L407">            final var p2 = vertices.get((i + 2) % n);</span>
+<span class="fc" id="L408">            final var e1x = p1.getInhomX() - p0.getInhomX();</span>
+<span class="fc" id="L409">            final var e1y = p1.getInhomY() - p0.getInhomY();</span>
+<span class="fc" id="L410">            final var e2x = p2.getInhomX() - p1.getInhomX();</span>
+<span class="fc" id="L411">            final var e2y = p2.getInhomY() - p1.getInhomY();</span>
+<span class="fc" id="L412">            final var cross = e1x * e2y - e1y * e2x;</span>
+<span class="fc" id="L413">            final var dot = e1x * e2x + e1y * e2y;</span>
+<span class="fc" id="L414">            final var norm = Math.hypot(e1x, e1y) * Math.hypot(e2x, e2y);</span>
+<span class="pc bpc" id="L415" title="1 of 4 branches missed.">            if (Double.isNaN(cross) || Math.abs(cross) &lt;= threshold * norm) {</span>
+<span class="fc" id="L416">                return false;</span>
+            }
+<span class="fc bfc" id="L418" title="All 2 branches covered.">            final var currentSign = cross &gt; 0.0 ? 1 : -1;</span>
+<span class="fc bfc" id="L419" title="All 2 branches covered.">            if (sign == 0) {</span>
+<span class="fc" id="L420">                sign = currentSign;</span>
+<span class="fc bfc" id="L421" title="All 2 branches covered.">            } else if (sign != currentSign) {</span>
+<span class="fc" id="L422">                return false;</span>
+            }
+<span class="fc" id="L424">            totalAngle += Math.atan2(cross, dot);</span>
+        }
+        // a convex polygon turns exactly once (2 * PI), star shaped polygons turn more
+<span class="fc bfc" id="L427" title="All 2 branches covered.">        return Math.abs(Math.abs(totalAngle) - 2.0 * Math.PI) &lt; 1e-6;</span>
+    }
+
+    /**
+     * Determines whether this polygon is strictly convex.
+     * See {@link #isConvex(List, double)} for the exact rule.
+     *
+     * @param threshold relative tolerance on the sine of the turning angle of each corner.
+     * @return true if this polygon is convex, false otherwise.
+     * @throws IllegalArgumentException if provided threshold is negative.
+     */
+    public boolean isConvex(final double threshold) {
+<span class="fc" id="L439">        return isConvex(vertices, threshold);</span>
+    }
+
+    /**
+     * Determines whether this polygon is strictly convex using {@link #DEFAULT_THRESHOLD}.
+     * See {@link #isConvex(List, double)} for the exact rule.
+     *
+     * @return true if this polygon is convex, false otherwise.
+     */
+    public boolean isConvex() {
+<span class="fc" id="L449">        return isConvex(DEFAULT_THRESHOLD);</span>
+    }
+
+    /**
+     * Returns the shortest distance from provided point to a border of this
+     * polygon. Note that borders are segments defined by consecutive vertices.
+     *
+     * @param point Point to be checked.
+     * @return Shortest distance from provided point to this polygon.
+     */
+    public double getShortestDistance(final Point2D point) {
+<span class="fc" id="L460">        return computeClosestPoint(point, new double[Point2D.POINT2D_INHOMOGENEOUS_COORDINATES_LENGTH]);</span>
+    }
+
+    /**
+     * Returns the closest point to provided point that is locus of this
+     * polygon (i.e. lies on a border of this polygon).
+     *
+     * @param point Point to be checked.
+     * @return Closest point being locus of this polygon.
+     */
+    public Point2D getClosestPoint(final Point2D point) {
+<span class="fc" id="L471">        final var result = Point2D.create();</span>
+<span class="fc" id="L472">        closestPoint(point, result);</span>
+<span class="fc" id="L473">        return result;</span>
+    }
+
+    /**
+     * Computes the closes point to provided point that is locus of this
+     * polygon (i.e. lies on a border of this polygon).
+     *
+     * @param point  Point to be checked.
+     * @param result Instance where the closest point will be stored.
+     */
+    public void closestPoint(final Point2D point, final Point2D result) {
+<span class="fc" id="L484">        final var closest = new double[Point2D.POINT2D_INHOMOGENEOUS_COORDINATES_LENGTH];</span>
+<span class="fc" id="L485">        computeClosestPoint(point, closest);</span>
+<span class="fc" id="L486">        result.setInhomogeneousCoordinates(closest[0], closest[1]);</span>
+<span class="fc" id="L487">    }</span>
+
+    /**
+     * Triangulates this polygon using this polygon's triangulator method.
+     * A polygon only will be triangulated once when required or this method is
+     * called.
+     * This method will make no action if a polygon is already triangulated
+     * unless it's vertices are reset.
+     *
+     * @throws TriangulatorException Raised if triangulation failed
+     * @see #getTriangulatorMethod
+     * @see #setTriangulatorMethod(TriangulatorMethod)
+     */
+    public void triangulate() throws TriangulatorException {
+<span class="fc bfc" id="L501" title="All 2 branches covered.">        if (!triangulated) {</span>
+<span class="fc" id="L502">            final var triangulator = Triangulator2D.create(triangulatorMethod);</span>
+<span class="fc" id="L503">            triangles = triangulator.triangulate(vertices);</span>
+<span class="fc" id="L504">            triangulated = true;</span>
+        }
+<span class="fc" id="L506">    }</span>
+
+    /**
+     * Computes the signed area of the polygon formed by provided vertices (shoelace formula, positive when
+     * vertices are in counterclockwise order). Coordinates are taken relative to the first vertex to reduce
+     * cancellation errors when the polygon is far from the origin.
+     *
+     * @param vertices Vertices of the polygon. It must contain at least 3 vertices.
+     * @return Signed area of the polygon.
+     */
+    static double signedArea(final List&lt;Point2D&gt; vertices) {
+        // iterate instead of indexing, since vertices might be stored in a linked list
+<span class="fc" id="L518">        final var iterator = vertices.iterator();</span>
+
+        // because there are at least 3 vertices
+<span class="fc" id="L521">        final var origin = iterator.next();</span>
+<span class="fc" id="L522">        final var x0 = origin.getInhomX();</span>
+<span class="fc" id="L523">        final var y0 = origin.getInhomY();</span>
+<span class="fc" id="L524">        final var second = iterator.next();</span>
+<span class="fc" id="L525">        var prevX = second.getInhomX() - x0;</span>
+<span class="fc" id="L526">        var prevY = second.getInhomY() - y0;</span>
+
+<span class="fc" id="L528">        var sum = 0.0;</span>
+<span class="fc bfc" id="L529" title="All 2 branches covered.">        while (iterator.hasNext()) {</span>
+<span class="fc" id="L530">            final var current = iterator.next();</span>
+<span class="fc" id="L531">            final var x = current.getInhomX() - x0;</span>
+<span class="fc" id="L532">            final var y = current.getInhomY() - y0;</span>
+<span class="fc" id="L533">            sum += prevX * y - x * prevY;</span>
+<span class="fc" id="L534">            prevX = x;</span>
+<span class="fc" id="L535">            prevY = y;</span>
+<span class="fc" id="L536">        }</span>
+        // terms involving the first vertex vanish because its relative coordinates are zero
+<span class="fc" id="L538">        return 0.5 * sum;</span>
+    }
+
+    /**
+     * Computes the closest point of the borders of this polygon to provided point.
+     *
+     * @param point  point to be checked.
+     * @param result array where inhomogeneous coordinates of the closest point are stored.
+     * @return distance from provided point to the closest point.
+     */
+    private double computeClosestPoint(final Point2D point, final double[] result) {
+<span class="fc" id="L549">        final var coordinates = new double[vertices.size()][];</span>
+<span class="fc bfc" id="L550" title="All 2 branches covered.">        for (var i = 0; i &lt; coordinates.length; i++) {</span>
+<span class="fc" id="L551">            coordinates[i] = BoundaryDistance.coordinates(vertices.get(i));</span>
+        }
+<span class="fc" id="L553">        return BoundaryDistance.closestPoint(BoundaryDistance.coordinates(point), coordinates, result);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

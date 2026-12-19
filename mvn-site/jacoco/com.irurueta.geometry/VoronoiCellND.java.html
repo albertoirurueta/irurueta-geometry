@@ -1,0 +1,675 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>VoronoiCellND.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry</a> &gt; <span class="el_source">VoronoiCellND.java</span></div><h1>VoronoiCellND.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry;
+
+import com.irurueta.algebra.AlgebraException;
+import com.irurueta.algebra.InPlaceLU;
+import com.irurueta.algebra.SingularMatrixException;
+import com.irurueta.numerical.DoubleFactorialEstimator;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Cell of a {@link VoronoiDiagramND}: the set of points of a {@code d}-dimensional space that are closer to the
+ * site of the cell than to any other site.
+ * &lt;p&gt;
+ * A cell is a convex polytope equal to the intersection of the half-spaces delimited by the bisector hyperplanes
+ * between its site and each of its Delaunay neighbour sites, which is how {@link #isInside(Point)} checks
+ * membership. Unlike {@link VoronoiCell2D} and {@link VoronoiCell3D}, this class does not expose ordered edges or
+ * faces (the face lattice of a polytope of arbitrary dimension is not stored): it describes a cell by its site,
+ * its neighbour sites and the Voronoi vertices (circumcentres of the Delaunay simplices around the site). Cells of
+ * sites on the convex hull of the sites are unbounded (see {@link #isBounded()}).
+ * &lt;/p&gt;
+ * &lt;p&gt;
+ * Unbounded cells can be intersected with a box ({@link #clip(Box)}), and the volume of cells is computed by
+ * {@link #getVolume()}. Clipping enumerates the vertices of the clipped polytope as the solutions of every
+ * subset of {@code d} constraints (neighbour bisectors and box faces) that satisfy all the other constraints,
+ * so its cost grows combinatorially with the number of neighbours and the dimension. It is intended for small
+ * dimensions and cells with a moderate number of neighbours: requests exceeding
+ * {@link #MAX_CLIP_SUBSETS} subsets are rejected.
+ * &lt;/p&gt;
+ * &lt;p&gt;
+ * Instances of this class are immutable once built by a {@link VoronoiDiagramND}. They are not thread-safe
+ * regarding the objects they refer to (the sites), which are meant to be used from a single thread for
+ * performance reasons.
+ * &lt;/p&gt;
+ * &lt;p&gt;
+ * See &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/voronoi-diagrams.html&quot;&gt;
+ * the Voronoi diagrams documentation&lt;/a&gt; for further details.
+ * &lt;/p&gt;
+ * &lt;p&gt;
+ * Bibliography:
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-de-berg&quot;&gt;bib-de-berg&lt;/a&gt;.
+ * &lt;/p&gt;
+ *
+ * @param &lt;P&gt; type of the sites.
+ */
+public final class VoronoiCellND&lt;P extends Point&lt;P&gt;&gt; {
+
+    /**
+     * Default threshold, expressed as a distance, used by {@link #isInside(Point)} to accept points lying on the
+     * boundary of the cell despite rounding errors.
+     */
+    public static final double DEFAULT_THRESHOLD = 1e-9;
+
+    /**
+     * Maximum number of subsets of {@code d} constraints that {@link #clip(Box)} accepts to enumerate. The number
+     * of subsets is {@code C(m, d)} where {@code m} is the number of neighbours of the cell plus {@code 2 d} faces
+     * of the box.
+     */
+    public static final int MAX_CLIP_SUBSETS = 5_000_000;
+
+    /**
+     * Tolerance, relative to the largest extent of the box, used to decide whether a candidate vertex satisfies a
+     * constraint and to merge coincident vertices.
+     */
+    private static final double CLIP_TOLERANCE = 1e-9;
+
+    /**
+     * Factorials up to the maximum supported number of dimensions, used to compute simplex volumes.
+     */
+<span class="fc" id="L85">    private static final DoubleFactorialEstimator FACTORIALS =</span>
+            new DoubleFactorialEstimator(DelaunayTriangulatorND.MAX_DIMENSIONS + 1);
+
+    /**
+     * Index of the site of this cell.
+     */
+    private final int siteIndex;
+
+    /**
+     * Site of this cell.
+     */
+    private final P site;
+
+    /**
+     * Indicates whether this cell is bounded.
+     */
+    private final boolean bounded;
+
+    /**
+     * Indices of the Voronoi vertices of this cell.
+     */
+    private final List&lt;Integer&gt; vertexIndices;
+
+    /**
+     * Voronoi vertices of this cell, in the order of {@link #vertexIndices}.
+     */
+    private final List&lt;double[]&gt; vertices;
+
+    /**
+     * Indices of the sites neighbours of this cell.
+     */
+    private final List&lt;Integer&gt; neighbors;
+
+    /**
+     * Sites neighbours of this cell, in the order of {@link #neighbors}.
+     */
+    private final List&lt;P&gt; neighborSites;
+
+    /**
+     * Number of dimensions.
+     */
+    private final int dimensions;
+
+    /**
+     * Constructor.
+     *
+     * @param siteIndex     index of the site of this cell (first occurrence among duplicates).
+     * @param site          site of this cell.
+     * @param bounded       true if the cell is bounded.
+     * @param vertexIndices indices of the vertices of this cell, in ascending order.
+     * @param vertices      vertices of this cell, in the order of the indices (arrays are not copied).
+     * @param neighbors     indices of the neighbour sites, in ascending order.
+     * @param neighborSites neighbour sites, in the order of the indices.
+     */
+    VoronoiCellND(final int siteIndex, final P site, final boolean bounded, final List&lt;Integer&gt; vertexIndices,
+<span class="fc" id="L140">                  final List&lt;double[]&gt; vertices, final List&lt;Integer&gt; neighbors, final List&lt;P&gt; neighborSites) {</span>
+<span class="fc" id="L141">        this.siteIndex = siteIndex;</span>
+<span class="fc" id="L142">        this.site = site;</span>
+<span class="fc" id="L143">        this.bounded = bounded;</span>
+<span class="fc" id="L144">        this.vertexIndices = List.copyOf(vertexIndices);</span>
+<span class="fc" id="L145">        this.vertices = List.copyOf(vertices);</span>
+<span class="fc" id="L146">        this.neighbors = List.copyOf(neighbors);</span>
+<span class="fc" id="L147">        this.neighborSites = List.copyOf(neighborSites);</span>
+<span class="fc" id="L148">        this.dimensions = site.getDimensions();</span>
+<span class="fc" id="L149">    }</span>
+
+    /**
+     * Gets the index of the site of this cell.
+     *
+     * @return index in {@link VoronoiDiagramND#getSites()}. Duplicated sites share the cell (and index) of their
+     * first occurrence.
+     */
+    public int getSiteIndex() {
+<span class="fc" id="L158">        return siteIndex;</span>
+    }
+
+    /**
+     * Gets the site of this cell.
+     *
+     * @return site of this cell.
+     */
+    public P getSite() {
+<span class="fc" id="L167">        return site;</span>
+    }
+
+    /**
+     * Indicates whether this cell is bounded.
+     *
+     * @return false for the cells of the sites that belong to a facet of the convex hull of the sites (they extend
+     * to infinity), true otherwise.
+     */
+    public boolean isBounded() {
+<span class="fc" id="L177">        return bounded;</span>
+    }
+
+    /**
+     * Gets the indices of the Voronoi vertices of this cell.
+     *
+     * @return indices in {@link VoronoiDiagramND#getVertices()}, in ascending order and without repetitions.
+     */
+    public List&lt;Integer&gt; getVertexIndices() {
+<span class="fc" id="L186">        return vertexIndices;</span>
+    }
+
+    /**
+     * Gets the Voronoi vertices of this cell.
+     *
+     * @return copies of the vertices (coordinate arrays of {@code d} values), in the order of
+     * {@link #getVertexIndices()}.
+     */
+    public List&lt;double[]&gt; getVertices() {
+<span class="fc" id="L196">        return VoronoiDiagramND.copyOf(vertices);</span>
+    }
+
+    /**
+     * Gets the sites whose cells are adjacent to this one, which are the Delaunay neighbours of its site.
+     *
+     * @return indices in {@link VoronoiDiagramND#getSites()} of the first occurrence of each neighbour, in
+     * ascending order. Neighbours that only touch this cell at a lower dimensional face (e.g. the diagonal sites
+     * of a regular grid) are also reported, since they are Delaunay neighbours.
+     */
+    public List&lt;Integer&gt; getNeighbors() {
+<span class="fc" id="L207">        return neighbors;</span>
+    }
+
+    /**
+     * Checks whether a point belongs to this cell, using {@link #DEFAULT_THRESHOLD}.
+     *
+     * @param point point to be checked.
+     * @return true if the point is inside the cell or on its boundary, false otherwise.
+     * @throws IllegalArgumentException if the point is null, has a different number of dimensions or non-finite
+     *                                  coordinates.
+     */
+    public boolean isInside(final P point) {
+<span class="fc" id="L219">        return isInside(point, DEFAULT_THRESHOLD);</span>
+    }
+
+    /**
+     * Checks whether a point belongs to this cell. A cell is the intersection of the half-spaces made of the points
+     * that are closer to the site of the cell than to each neighbour, so the point is inside if it is not farther
+     * from the bisector hyperplane of any neighbour than the provided threshold.
+     *
+     * @param point     point to be checked.
+     * @param threshold distance tolerance. A point is accepted when it is at most this distance away from the
+     *                  half-space of each neighbour. It must be positive or zero.
+     * @return true if the point is inside the cell (or on its boundary within the threshold), false otherwise.
+     * @throws IllegalArgumentException if the threshold is negative, or the point is null, has a different number
+     *                                  of dimensions or non-finite coordinates.
+     */
+    public boolean isInside(final P point, final double threshold) {
+<span class="fc bfc" id="L235" title="All 2 branches covered.">        if (threshold &lt; 0.0) {</span>
+<span class="fc" id="L236">            throw new IllegalArgumentException(&quot;threshold must be positive or zero&quot;);</span>
+        }
+<span class="fc" id="L238">        final var q = VoronoiDiagramND.readQuery(point, dimensions);</span>
+<span class="fc bfc" id="L239" title="All 2 branches covered.">        for (var j = 0; j &lt; dimensions; j++) {</span>
+<span class="fc" id="L240">            q[j] -= site.getInhomogeneousCoordinate(j);</span>
+        }
+<span class="fc bfc" id="L242" title="All 2 branches covered.">        for (final var neighbor : neighborSites) {</span>
+<span class="fc" id="L243">            var sqrNorm = 0.0;</span>
+<span class="fc" id="L244">            var dot = 0.0;</span>
+<span class="fc bfc" id="L245" title="All 2 branches covered.">            for (var j = 0; j &lt; dimensions; j++) {</span>
+<span class="fc" id="L246">                final var m = neighbor.getInhomogeneousCoordinate(j) - site.getInhomogeneousCoordinate(j);</span>
+<span class="fc" id="L247">                sqrNorm += m * m;</span>
+<span class="fc" id="L248">                dot += q[j] * m;</span>
+            }
+            // signed distance to the bisector hyperplane, positive at the side of the site
+<span class="fc" id="L251">            final var distance = (sqrNorm - 2.0 * dot) / (2.0 * Math.sqrt(sqrNorm));</span>
+<span class="fc bfc" id="L252" title="All 2 branches covered.">            if (distance &lt; -threshold) {</span>
+<span class="fc" id="L253">                return false;</span>
+            }
+<span class="fc" id="L255">        }</span>
+<span class="fc" id="L256">        return true;</span>
+    }
+
+    /**
+     * Gets the neighbour sites of this cell.
+     *
+     * @return copy of the list of neighbour sites, in the order of {@link #getNeighbors()}.
+     */
+    public List&lt;P&gt; getNeighborSites() {
+<span class="fc" id="L265">        return new ArrayList&lt;&gt;(neighborSites);</span>
+    }
+
+    /**
+     * Gets the volume of this cell.
+     * &lt;p&gt;
+     * The convex hull of the vertices of a bounded cell is the cell itself, and it is filled by the Delaunay
+     * triangulation of those vertices, so the volume is the sum of the volumes {@code |det| / d!} of the simplices
+     * of that triangulation, where {@code det} is the determinant (see
+     * {@link InPlaceLU#detInPlace(double[], int)}) of the {@code d} edge vectors leaving a vertex of the simplex.
+     * &lt;/p&gt;
+     *
+     * @return volume (area in 2D) of the cell, or {@link Double#POSITIVE_INFINITY} if the cell is unbounded.
+     */
+    public double getVolume() {
+<span class="fc bfc" id="L280" title="All 2 branches covered.">        if (!bounded) {</span>
+<span class="fc" id="L281">            return Double.POSITIVE_INFINITY;</span>
+        }
+<span class="fc" id="L283">        return volumeOf(vertices);</span>
+    }
+
+    /**
+     * Intersects this cell with a box.
+     * &lt;p&gt;
+     * The result is the polytope made of the points of the box that are closer to the site of this cell than to
+     * any of its neighbours, which is always bounded, even for unbounded cells. It is described both by its
+     * half-spaces and by its vertices (see {@link ClippedCell}).
+     * &lt;/p&gt;
+     *
+     * @param box box to clip this cell with.
+     * @return clipped cell, which is empty if the cell does not intersect the interior of the box.
+     * @throws IllegalArgumentException if the box is null, has no bounds, its bounds have a different number of
+     *                                  dimensions, are not finite or the lower bound is greater than the upper
+     *                                  one in any dimension, or the number of subsets of constraints to be
+     *                                  enumerated exceeds {@link #MAX_CLIP_SUBSETS}.
+     */
+    public ClippedCell clip(final Box&lt;P&gt; box) {
+<span class="fc bfc" id="L302" title="All 2 branches covered.">        if (box == null) {</span>
+<span class="fc" id="L303">            throw new IllegalArgumentException(&quot;box must not be null&quot;);</span>
+        }
+<span class="fc" id="L305">        final var lo = VoronoiDiagramND.readQuery(box.getLo(), dimensions);</span>
+<span class="fc" id="L306">        final var hi = VoronoiDiagramND.readQuery(box.getHi(), dimensions);</span>
+        // tolerances are relative to the size of the box, so that clipping does not depend on the units
+<span class="fc" id="L308">        var scale = 0.0;</span>
+<span class="fc" id="L309">        var magnitude = 0.0;</span>
+<span class="fc bfc" id="L310" title="All 2 branches covered.">        for (var j = 0; j &lt; dimensions; j++) {</span>
+<span class="fc bfc" id="L311" title="All 2 branches covered.">            if (lo[j] &gt; hi[j]) {</span>
+<span class="fc" id="L312">                throw new IllegalArgumentException(&quot;lower bound must not be greater than upper bound&quot;);</span>
+            }
+<span class="fc" id="L314">            scale = Math.max(scale, hi[j] - lo[j]);</span>
+<span class="fc" id="L315">            magnitude = Math.max(magnitude, Math.max(Math.abs(lo[j]), Math.abs(hi[j])));</span>
+        }
+<span class="fc bfc" id="L317" title="All 2 branches covered.">        if (scale &lt;= 0.0) {</span>
+            // box reduced to a point: fall back to its magnitude
+<span class="fc" id="L319">            scale = Math.max(magnitude, Double.MIN_NORMAL);</span>
+        }
+
+<span class="fc" id="L322">        final var constraints = buildConstraints(lo, hi);</span>
+<span class="fc bfc" id="L323" title="All 2 branches covered.">        if (countSubsets(constraints.size(), dimensions) &gt; MAX_CLIP_SUBSETS) {</span>
+<span class="fc" id="L324">            throw new IllegalArgumentException(&quot;too many constraints to be clipped: more than &quot;</span>
+                    + MAX_CLIP_SUBSETS + &quot; subsets would be enumerated&quot;);
+        }
+
+<span class="fc" id="L328">        final var tolerance = CLIP_TOLERANCE * scale;</span>
+<span class="fc" id="L329">        final var clippedVertices = enumerateVertices(constraints, tolerance);</span>
+<span class="fc" id="L330">        final var halfSpaces = new ArrayList&lt;double[]&gt;();</span>
+<span class="fc bfc" id="L331" title="All 2 branches covered.">        for (final var constraint : constraints) {</span>
+<span class="fc" id="L332">            var tight = 0;</span>
+<span class="fc bfc" id="L333" title="All 2 branches covered.">            for (final var vertex : clippedVertices) {</span>
+<span class="fc bfc" id="L334" title="All 2 branches covered.">                if (Math.abs(evaluate(constraint, vertex)) &lt;= tolerance) {</span>
+<span class="fc" id="L335">                    tight++;</span>
+                }
+<span class="fc" id="L337">            }</span>
+<span class="fc bfc" id="L338" title="All 2 branches covered.">            if (tight &gt;= dimensions) {</span>
+<span class="fc" id="L339">                halfSpaces.add(constraint);</span>
+            }
+<span class="fc" id="L341">        }</span>
+<span class="fc" id="L342">        return new ClippedCell(halfSpaces, clippedVertices);</span>
+    }
+
+    /**
+     * Computes the volume of the convex hull of a set of points, by summing the volumes of the simplices of their
+     * Delaunay triangulation.
+     *
+     * @param points points (coordinate arrays of {@code d} values each).
+     * @return volume of the convex hull, zero if the points do not span the whole space.
+     */
+    static double volumeOf(final List&lt;double[]&gt; points) {
+<span class="fc bfc" id="L353" title="All 2 branches covered.">        if (points.isEmpty()) {</span>
+<span class="fc" id="L354">            return 0.0;</span>
+        }
+<span class="fc" id="L356">        final var d = points.getFirst().length;</span>
+<span class="pc bpc" id="L357" title="2 of 6 branches missed.">        if (points.size() &lt;= d || d &lt; DelaunayTriangulatorND.MIN_DIMENSIONS</span>
+                || d &gt; DelaunayTriangulatorND.MAX_DIMENSIONS) {
+<span class="fc" id="L359">            return 0.0;</span>
+        }
+<span class="fc" id="L361">        final var pointNDs = new ArrayList&lt;PointND&gt;(points.size());</span>
+<span class="fc bfc" id="L362" title="All 2 branches covered.">        for (final var point : points) {</span>
+<span class="fc" id="L363">            pointNDs.add(new InhomogeneousPointND(point.clone()));</span>
+<span class="fc" id="L364">        }</span>
+
+        final DelaunayTriangulatorND.Triangulation triangulation;
+        try {
+<span class="fc" id="L368">            triangulation = new DelaunayTriangulatorND&lt;PointND&gt;().triangulate(pointNDs);</span>
+<span class="fc" id="L369">        } catch (final TriangulatorException e) {</span>
+            // degenerate (flat) or non-finite sets of points enclose no volume
+<span class="fc" id="L371">            return 0.0;</span>
+<span class="fc" id="L372">        }</span>
+
+<span class="fc" id="L374">        final var factorial = FACTORIALS.factorial(d);</span>
+<span class="fc" id="L375">        final var edges = new double[d * d];</span>
+<span class="fc" id="L376">        var volume = 0.0;</span>
+<span class="fc bfc" id="L377" title="All 2 branches covered.">        for (final var simplex : triangulation.simplices()) {</span>
+<span class="fc" id="L378">            final var origin = points.get(simplex[0]);</span>
+<span class="fc bfc" id="L379" title="All 2 branches covered.">            for (var i = 1; i &lt;= d; i++) {</span>
+<span class="fc" id="L380">                final var vertex = points.get(simplex[i]);</span>
+<span class="fc bfc" id="L381" title="All 2 branches covered.">                for (var j = 0; j &lt; d; j++) {</span>
+<span class="fc" id="L382">                    edges[i - 1 + j * d] = vertex[j] - origin[j];</span>
+                }
+            }
+<span class="fc" id="L385">            volume += Math.abs(InPlaceLU.detInPlace(edges, d)) / factorial;</span>
+<span class="fc" id="L386">        }</span>
+<span class="fc" id="L387">        return volume;</span>
+    }
+
+    /**
+     * Computes the affine rank of a set of points (the dimension of their affine hull) with
+     * {@link DelaunayTriangulatorND#affineRank(double[], int, int, double)}, using a tolerance relative to the
+     * largest coordinate difference with respect to the first point.
+     *
+     * @param points points (coordinate arrays of the same length).
+     * @return rank, which is the dimension of the affine hull of the points, or 0 if it cannot be computed.
+     */
+    static int affineRank(final List&lt;double[]&gt; points) {
+<span class="pc bpc" id="L399" title="1 of 2 branches missed.">        if (points.size() &lt; 2) {</span>
+<span class="nc" id="L400">            return 0;</span>
+        }
+<span class="fc" id="L402">        final var first = points.getFirst();</span>
+<span class="fc" id="L403">        final var d = first.length;</span>
+<span class="fc" id="L404">        final var m = points.size();</span>
+<span class="fc" id="L405">        final var coordinates = new double[m * d];</span>
+<span class="fc" id="L406">        var max = 0.0;</span>
+<span class="fc bfc" id="L407" title="All 2 branches covered.">        for (var i = 0; i &lt; m; i++) {</span>
+<span class="fc" id="L408">            final var point = points.get(i);</span>
+<span class="fc" id="L409">            System.arraycopy(point, 0, coordinates, i * d, d);</span>
+<span class="fc bfc" id="L410" title="All 2 branches covered.">            for (var j = 0; j &lt; d; j++) {</span>
+<span class="fc" id="L411">                max = Math.max(max, Math.abs(point[j] - first[j]));</span>
+            }
+        }
+        try {
+<span class="fc" id="L415">            return DelaunayTriangulatorND.affineRank(coordinates, m, d,</span>
+<span class="fc" id="L416">                    CLIP_TOLERANCE * Math.max(max, Double.MIN_NORMAL));</span>
+<span class="nc" id="L417">        } catch (final AlgebraException e) {</span>
+            // the decomposition failed: treat the points as degenerate (no volume)
+<span class="nc" id="L419">            return 0;</span>
+        }
+    }
+
+    /**
+     * Builds the normalized constraints {@code a . x &lt;= b} (stored as {@code d + 1} values {@code a, b}, with
+     * {@code |a| = 1}) of the neighbour bisectors and of the faces of a box.
+     *
+     * @param lo lower bound of the box.
+     * @param hi upper bound of the box.
+     * @return constraints.
+     */
+    private List&lt;double[]&gt; buildConstraints(final double[] lo, final double[] hi) {
+<span class="fc" id="L432">        final var result = new ArrayList&lt;double[]&gt;(neighborSites.size() + 2 * dimensions);</span>
+<span class="fc bfc" id="L433" title="All 2 branches covered.">        for (final var neighbor : neighborSites) {</span>
+<span class="fc" id="L434">            final var constraint = new double[dimensions + 1];</span>
+<span class="fc" id="L435">            var norm = 0.0;</span>
+<span class="fc bfc" id="L436" title="All 2 branches covered.">            for (var j = 0; j &lt; dimensions; j++) {</span>
+<span class="fc" id="L437">                constraint[j] = neighbor.getInhomogeneousCoordinate(j) - site.getInhomogeneousCoordinate(j);</span>
+<span class="fc" id="L438">                norm += constraint[j] * constraint[j];</span>
+            }
+<span class="fc" id="L440">            norm = Math.sqrt(norm);</span>
+<span class="fc" id="L441">            var b = 0.0;</span>
+<span class="fc bfc" id="L442" title="All 2 branches covered.">            for (var j = 0; j &lt; dimensions; j++) {</span>
+<span class="fc" id="L443">                constraint[j] /= norm;</span>
+<span class="fc" id="L444">                b += constraint[j] * 0.5 * (neighbor.getInhomogeneousCoordinate(j)</span>
+<span class="fc" id="L445">                        + site.getInhomogeneousCoordinate(j));</span>
+            }
+<span class="fc" id="L447">            constraint[dimensions] = b;</span>
+<span class="fc" id="L448">            result.add(constraint);</span>
+<span class="fc" id="L449">        }</span>
+<span class="fc bfc" id="L450" title="All 2 branches covered.">        for (var j = 0; j &lt; dimensions; j++) {</span>
+<span class="fc" id="L451">            final var upper = new double[dimensions + 1];</span>
+<span class="fc" id="L452">            upper[j] = 1.0;</span>
+<span class="fc" id="L453">            upper[dimensions] = hi[j];</span>
+<span class="fc" id="L454">            result.add(upper);</span>
+
+<span class="fc" id="L456">            final var lower = new double[dimensions + 1];</span>
+<span class="fc" id="L457">            lower[j] = -1.0;</span>
+<span class="fc" id="L458">            lower[dimensions] = -lo[j];</span>
+<span class="fc" id="L459">            result.add(lower);</span>
+        }
+<span class="fc" id="L461">        return result;</span>
+    }
+
+    /**
+     * Counts the subsets of {@code k} elements of a set of {@code n} elements, saturating at
+     * {@link Double#POSITIVE_INFINITY}.
+     *
+     * @param n number of elements.
+     * @param k size of the subsets.
+     * @return binomial coefficient.
+     */
+    private static double countSubsets(final int n, final int k) {
+<span class="pc bpc" id="L473" title="1 of 2 branches missed.">        if (k &gt; n) {</span>
+<span class="nc" id="L474">            return 0.0;</span>
+        }
+<span class="fc" id="L476">        var result = 1.0;</span>
+<span class="fc bfc" id="L477" title="All 2 branches covered.">        for (var i = 1; i &lt;= k; i++) {</span>
+<span class="fc" id="L478">            result = result * (n - k + i) / i;</span>
+        }
+<span class="fc" id="L480">        return result;</span>
+    }
+
+    /**
+     * Enumerates the vertices of the polytope defined by constraints, solving every subset of {@code d}
+     * constraints taken as equalities and keeping the solutions that satisfy all the constraints.
+     *
+     * @param constraints normalized constraints.
+     * @param tolerance   distance tolerance.
+     * @return distinct vertices of the polytope, or none if the polytope has an empty interior.
+     */
+    private List&lt;double[]&gt; enumerateVertices(final List&lt;double[]&gt; constraints, final double tolerance) {
+<span class="fc" id="L492">        final var m = constraints.size();</span>
+<span class="fc" id="L493">        final var d = dimensions;</span>
+<span class="fc" id="L494">        final var a = new double[d * d];</span>
+<span class="fc" id="L495">        final var pivot = new int[d];</span>
+<span class="fc" id="L496">        final var selection = new int[d];</span>
+<span class="fc bfc" id="L497" title="All 2 branches covered.">        for (var i = 0; i &lt; d; i++) {</span>
+<span class="fc" id="L498">            selection[i] = i;</span>
+        }
+
+<span class="fc" id="L501">        final var result = new ArrayList&lt;double[]&gt;();</span>
+        do {
+<span class="fc" id="L503">            final var b = new double[d];</span>
+<span class="fc bfc" id="L504" title="All 2 branches covered.">            for (var i = 0; i &lt; d; i++) {</span>
+<span class="fc" id="L505">                final var constraint = constraints.get(selection[i]);</span>
+<span class="fc bfc" id="L506" title="All 2 branches covered.">                for (var j = 0; j &lt; d; j++) {</span>
+<span class="fc" id="L507">                    a[i + j * d] = constraint[j];</span>
+                }
+<span class="fc" id="L509">                b[i] = constraint[d];</span>
+            }
+            try {
+<span class="fc" id="L512">                InPlaceLU.solveInPlace(a, d, pivot, b);</span>
+<span class="fc" id="L513">            } catch (final SingularMatrixException e) {</span>
+<span class="fc" id="L514">                continue;</span>
+<span class="fc" id="L515">            }</span>
+<span class="fc bfc" id="L516" title="All 4 branches covered.">            if (isFeasible(constraints, b, tolerance) &amp;&amp; !contains(result, b, tolerance)) {</span>
+<span class="fc" id="L517">                result.add(b);</span>
+            }
+<span class="fc bfc" id="L519" title="All 2 branches covered.">        } while (nextSubset(selection, m));</span>
+
+<span class="pc bpc" id="L521" title="1 of 4 branches missed.">        if (result.size() &lt;= d || affineRank(result) &lt; d) {</span>
+<span class="fc" id="L522">            return new ArrayList&lt;&gt;();</span>
+        }
+<span class="fc" id="L524">        return result;</span>
+    }
+
+    /**
+     * Moves a selection of indices to the next subset in lexicographic order.
+     *
+     * @param selection indices of the current subset, in ascending order. Updated in place.
+     * @param n         number of elements.
+     * @return false if the selection was the last subset.
+     */
+    private static boolean nextSubset(final int[] selection, final int n) {
+<span class="fc" id="L535">        final var k = selection.length;</span>
+<span class="fc" id="L536">        var i = k - 1;</span>
+<span class="fc bfc" id="L537" title="All 4 branches covered.">        while (i &gt;= 0 &amp;&amp; selection[i] == n - k + i) {</span>
+<span class="fc" id="L538">            i--;</span>
+        }
+<span class="fc bfc" id="L540" title="All 2 branches covered.">        if (i &lt; 0) {</span>
+<span class="fc" id="L541">            return false;</span>
+        }
+<span class="fc" id="L543">        selection[i]++;</span>
+<span class="fc bfc" id="L544" title="All 2 branches covered.">        for (var j = i + 1; j &lt; k; j++) {</span>
+<span class="fc" id="L545">            selection[j] = selection[j - 1] + 1;</span>
+        }
+<span class="fc" id="L547">        return true;</span>
+    }
+
+    /**
+     * Checks whether a point satisfies all the constraints.
+     *
+     * @param constraints constraints.
+     * @param point       point to be checked.
+     * @param tolerance   distance tolerance.
+     * @return true if satisfied.
+     */
+    private boolean isFeasible(final List&lt;double[]&gt; constraints, final double[] point, final double tolerance) {
+<span class="fc bfc" id="L559" title="All 2 branches covered.">        for (final var j : point) {</span>
+<span class="pc bpc" id="L560" title="1 of 2 branches missed.">            if (!Double.isFinite(j)) {</span>
+<span class="nc" id="L561">                return false;</span>
+            }
+        }
+<span class="fc bfc" id="L564" title="All 2 branches covered.">        for (final var constraint : constraints) {</span>
+<span class="fc bfc" id="L565" title="All 2 branches covered.">            if (evaluate(constraint, point) &gt; tolerance) {</span>
+<span class="fc" id="L566">                return false;</span>
+            }
+<span class="fc" id="L568">        }</span>
+<span class="fc" id="L569">        return true;</span>
+    }
+
+    /**
+     * Evaluates {@code a . x - b} for a constraint.
+     *
+     * @param constraint constraint, as {@code a, b}.
+     * @param point      point.
+     * @return signed distance to the constraint hyperplane, positive when it is violated.
+     */
+    private double evaluate(final double[] constraint, final double[] point) {
+<span class="fc" id="L580">        var value = -constraint[dimensions];</span>
+<span class="fc bfc" id="L581" title="All 2 branches covered.">        for (var j = 0; j &lt; dimensions; j++) {</span>
+<span class="fc" id="L582">            value += constraint[j] * point[j];</span>
+        }
+<span class="fc" id="L584">        return value;</span>
+    }
+
+    /**
+     * Checks whether a list already contains a point, within a tolerance.
+     *
+     * @param list      list of points.
+     * @param point     point to be searched.
+     * @param tolerance maximum difference in any coordinate.
+     * @return true if found.
+     */
+    private boolean contains(final List&lt;double[]&gt; list, final double[] point, final double tolerance) {
+<span class="fc bfc" id="L596" title="All 2 branches covered.">        for (final var other : list) {</span>
+<span class="fc" id="L597">            var close = true;</span>
+<span class="fc bfc" id="L598" title="All 4 branches covered.">            for (var j = 0; j &lt; dimensions &amp;&amp; close; j++) {</span>
+<span class="fc bfc" id="L599" title="All 2 branches covered.">                close = Math.abs(other[j] - point[j]) &lt;= tolerance;</span>
+            }
+<span class="fc bfc" id="L601" title="All 2 branches covered.">            if (close) {</span>
+<span class="fc" id="L602">                return true;</span>
+            }
+<span class="fc" id="L604">        }</span>
+<span class="fc" id="L605">        return false;</span>
+    }
+
+    /**
+     * Result of clipping a {@link VoronoiCellND} with a box: a bounded convex polytope described by its
+     * half-spaces and its vertices.
+     * &lt;p&gt;
+     * Each half-space is stored as {@code d + 1} values {@code (a_1, ..., a_d, b)} and contains the points
+     * {@code x} such that {@code a . x &lt;= b}, with {@code |a| = 1}. Only the half-spaces that support a facet
+     * (at least {@code d} vertices lie on them) are kept.
+     * &lt;/p&gt;
+     *
+     * @param halfSpaces half-spaces of the polytope.
+     * @param vertices   vertices of the polytope (empty if the polytope is empty).
+     */
+    public record ClippedCell(List&lt;double[]&gt; halfSpaces, List&lt;double[]&gt; vertices) {
+
+        /**
+         * Constructor, which makes defensive copies of the half-spaces and the vertices.
+         */
+<span class="fc" id="L625">        public ClippedCell {</span>
+<span class="fc" id="L626">            halfSpaces = List.copyOf(VoronoiDiagramND.copyOf(halfSpaces));</span>
+<span class="fc" id="L627">            vertices = List.copyOf(VoronoiDiagramND.copyOf(vertices));</span>
+<span class="fc" id="L628">        }</span>
+
+        /**
+         * Gets the half-spaces of the polytope.
+         *
+         * @return copies of the half-spaces, each one as {@code d + 1} values {@code (a, b)}.
+         */
+        @Override
+        public List&lt;double[]&gt; halfSpaces() {
+<span class="fc" id="L637">            return VoronoiDiagramND.copyOf(halfSpaces);</span>
+        }
+
+        /**
+         * Gets the vertices of the polytope.
+         *
+         * @return copies of the vertices, each one as {@code d} coordinates.
+         */
+        @Override
+        public List&lt;double[]&gt; vertices() {
+<span class="fc" id="L647">            return VoronoiDiagramND.copyOf(vertices);</span>
+        }
+
+        /**
+         * Indicates whether the polytope is empty, which happens when it has less than {@code d + 1} affinely
+         * independent vertices (it encloses no volume).
+         *
+         * @return true if empty.
+         */
+        public boolean isEmpty() {
+<span class="fc bfc" id="L657" title="All 2 branches covered.">            if (vertices.isEmpty()) {</span>
+<span class="fc" id="L658">                return true;</span>
+            }
+<span class="fc" id="L660">            final var d = vertices.getFirst().length;</span>
+<span class="fc bfc" id="L661" title="All 4 branches covered.">            return vertices.size() &lt;= d || affineRank(vertices) &lt; d;</span>
+        }
+
+        /**
+         * Gets the volume of the polytope, computed as the sum of the volumes of the simplices of the Delaunay
+         * triangulation of its vertices (see {@link VoronoiCellND#getVolume()}).
+         *
+         * @return volume (area in 2D), zero if empty.
+         */
+        public double getVolume() {
+<span class="fc" id="L671">            return volumeOf(vertices);</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

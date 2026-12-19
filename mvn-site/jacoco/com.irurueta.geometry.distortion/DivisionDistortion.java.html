@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DivisionDistortion.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.distortion</a> &gt; <span class="el_source">DivisionDistortion.java</span></div><h1>DivisionDistortion.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.distortion;
+
+/**
+ * Division distortion model (Fitzgibbon, &quot;Simultaneous linear estimation of multiple view geometry and lens
+ * distortion&quot;, CVPR 2001) in normalised image coordinates.
+ * &lt;p&gt;
+ * With {@code r^2 = x^2 + y^2}, the undistorted point is obtained from the distorted one as:
+ * &lt;pre&gt;
+ *     x_u = x_d / (1 + lambda r_d^2)
+ *     y_u = y_d / (1 + lambda r_d^2)
+ * &lt;/pre&gt;
+ * and the inverse (distortion) is the root of the resulting quadratic that is continuous at the origin:
+ * &lt;pre&gt;
+ *     x_d = 2 x_u / (1 + sqrt(1 - 4 lambda r_u^2))
+ *     y_d = 2 y_u / (1 + sqrt(1 - 4 lambda r_u^2))
+ * &lt;/pre&gt;
+ * Both directions have a closed form, so no iteration is needed and the {@code maxIters} and {@code tolerance}
+ * arguments of un-distortion have no effect.
+ * &lt;p&gt;
+ * Parameters (see {@link DistortionKind#DIVISION_DISTORTION}): {@code lambda}. A zero value means no distortion;
+ * negative values produce barrel distortion and positive values pincushion distortion.
+ * &lt;p&gt;
+ * Validity range: un-distortion requires {@code 1 + lambda r_d^2 &gt; 0} and {@code lambda r_d^2 &lt;= 1}, and distortion
+ * requires {@code 1 - 4 lambda r_u^2 &gt;= 0}. Otherwise a {@link DistortionException} is raised. The latter two only
+ * restrict points when {@code lambda &gt; 0}. The condition {@code lambda r_d^2 &lt;= 1} is the fold of the model: the
+ * distorted radius is largest at {@code lambda r_d^2 = 1}, and beyond it the closed form of un-distortion would
+ * return a point that does not distort back to the given one, so the point is rejected instead.
+ * &lt;p&gt;
+ * This model is not available in OpenCV. COLMAP provides it since version 4.0.0 ({@code SIMPLE_DIVISION} and
+ * {@code DIVISION}). It is also used by tools that estimate lens distortion linearly together with multi-view geometry,
+ * and as a simple approximation of radial distortion.
+ * &lt;p&gt;
+ * Instances of this class are not thread-safe: they are meant to be configured and used from a single thread for
+ * performance reasons.
+ * &lt;p&gt;
+ * See the documentation page
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/distortion-division.html&quot;&gt;Lens distortion: division model&lt;/a&gt;.
+ */
+public class DivisionDistortion extends NormalizedDistortion {
+
+    /**
+     * Serialization version.
+     */
+    private static final long serialVersionUID = 1L;
+
+    /**
+     * Margin allowed above the fold ({@code lambda r_d^2 = 1}), because the distorted image of the fold itself can
+     * exceed it by rounding.
+     */
+<span class="fc" id="L65">    private static final double FOLD_MARGIN = 8.0 * Math.ulp(1.0);</span>
+
+    /**
+     * Constructor. All parameters are zero, which means no distortion.
+     */
+    public DivisionDistortion() {
+<span class="fc" id="L71">        super(DistortionKind.DIVISION_DISTORTION, new double[1]);</span>
+<span class="fc" id="L72">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param lambda division coefficient.
+     * @throws IllegalArgumentException if lambda is not finite.
+     */
+    public DivisionDistortion(final double lambda) {
+<span class="fc" id="L81">        super(DistortionKind.DIVISION_DISTORTION, new double[]{lambda});</span>
+<span class="fc" id="L82">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param parameters parameters, containing only {@code lambda}.
+     * @throws IllegalArgumentException if parameters is null, its length is not 1 or any value is not finite.
+     */
+    public DivisionDistortion(final double[] parameters) {
+<span class="fc" id="L91">        super(DistortionKind.DIVISION_DISTORTION, parameters);</span>
+<span class="fc" id="L92">    }</span>
+
+    /**
+     * Gets the division coefficient.
+     *
+     * @return division coefficient.
+     */
+    public double getLambda() {
+<span class="fc" id="L100">        return getInternalParameters()[0];</span>
+    }
+
+    /**
+     * Sets the division coefficient.
+     *
+     * @param lambda division coefficient.
+     * @throws IllegalArgumentException if lambda is not finite.
+     */
+    public void setLambda(final double lambda) {
+<span class="fc" id="L110">        setParameters(new double[]{lambda});</span>
+<span class="fc" id="L111">    }</span>
+
+    /**
+     * Indicates that distorting a point has a closed form.
+     *
+     * @return always true.
+     */
+    @Override
+    public boolean isDistortClosedForm() {
+<span class="fc" id="L120">        return true;</span>
+    }
+
+    /**
+     * Indicates that un-distorting a point has a closed form.
+     *
+     * @return always true.
+     */
+    @Override
+    public boolean isUndistortClosedForm() {
+<span class="fc" id="L130">        return true;</span>
+    }
+
+    /**
+     * Distorts a point in normalised coordinates.
+     *
+     * @param x      x coordinate of the undistorted point.
+     * @param y      y coordinate of the undistorted point.
+     * @param result array of at least 2 elements where the distorted coordinates are stored.
+     * @throws DistortionException if {@code 1 - 4 lambda r^2} is negative.
+     */
+    @Override
+    protected void distort(final double x, final double y, final double[] result) throws DistortionException {
+<span class="fc" id="L143">        final var lambda = getInternalParameters()[0];</span>
+<span class="fc" id="L144">        final var radicand = 1.0 - 4.0 * lambda * (x * x + y * y);</span>
+<span class="pc bpc" id="L145" title="1 of 4 branches missed.">        if (Double.isNaN(radicand) || radicand &lt; 0.0) {</span>
+<span class="fc" id="L146">            throw new DistortionException();</span>
+        }
+<span class="fc" id="L148">        final var scale = 2.0 / (1.0 + Math.sqrt(radicand));</span>
+<span class="fc" id="L149">        result[0] = x * scale;</span>
+<span class="fc" id="L150">        result[1] = y * scale;</span>
+<span class="fc" id="L151">    }</span>
+
+    /**
+     * Un-distorts a point in normalised coordinates. The closed form does not use maxIters nor tolerance.
+     *
+     * @param x         x coordinate of the distorted point.
+     * @param y         y coordinate of the distorted point.
+     * @param maxIters  ignored.
+     * @param tolerance ignored.
+     * @param result    array of at least 2 elements where the undistorted coordinates are stored.
+     * @throws DistortionException if {@code 1 + lambda r^2} is not positive, or if the point is beyond the fold of
+     *                             the model ({@code lambda r^2} is greater than 1, with a small tolerance for
+     *                             rounding).
+     */
+    @Override
+    protected void undistort(final double x, final double y, final int maxIters, final double tolerance,
+                             final double[] result) throws DistortionException {
+<span class="fc" id="L168">        final var lambda = getInternalParameters()[0];</span>
+<span class="fc" id="L169">        final var scaledRadius = lambda * (x * x + y * y);</span>
+<span class="fc" id="L170">        final var denominator = 1.0 + scaledRadius;</span>
+<span class="pc bpc" id="L171" title="1 of 4 branches missed.">        if (Double.isNaN(denominator) || denominator &lt;= 0.0) {</span>
+<span class="fc" id="L172">            throw new DistortionException();</span>
+        }
+<span class="fc bfc" id="L174" title="All 2 branches covered.">        if (scaledRadius &gt; 1.0 + FOLD_MARGIN) {</span>
+<span class="fc" id="L175">            throw new DistortionException(&quot;Point is beyond the fold of the distortion model&quot;);</span>
+        }
+<span class="fc" id="L177">        result[0] = x / denominator;</span>
+<span class="fc" id="L178">        result[1] = y / denominator;</span>
+<span class="fc" id="L179">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

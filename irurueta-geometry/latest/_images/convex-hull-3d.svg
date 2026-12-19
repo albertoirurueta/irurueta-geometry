@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 440" font-family="'Segoe UI', Helvetica, Arial, sans-serif">
+  <rect x="0" y="0" width="720" height="440" fill="#ffffff"/>
+  <text x="360" y="26" text-anchor="middle" font-size="17" font-weight="600" fill="#111827">Convex hull of 30 points: boundary faces of the tetrahedralization</text>
+  <rect x="20" y="44" width="680" height="346" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="190" y="68" text-anchor="middle" font-size="13" fill="#374151">point cloud</text>
+  <text x="530" y="68" text-anchor="middle" font-size="13" fill="#374151">hull triangles (outward oriented)</text>
+  <circle cx="215.64" cy="171.97" r="3.2" fill="#dc2626"/>
+  <circle cx="264.09" cy="153.69" r="3.2" fill="#dc2626"/>
+  <circle cx="216.57" cy="249.98" r="3.2" fill="#dc2626"/>
+  <circle cx="123.09" cy="234.96" r="3.2" fill="#dc2626"/>
+  <circle cx="171.80" cy="281.27" r="3.2" fill="#dc2626"/>
+  <circle cx="181.42" cy="186.81" r="3.2" fill="#dc2626"/>
+  <circle cx="281.22" cy="192.43" r="3.2" fill="#dc2626"/>
+  <circle cx="97.23" cy="243.82" r="3.2" fill="#dc2626"/>
+  <circle cx="140.90" cy="213.82" r="3.2" fill="#dc2626"/>
+  <circle cx="148.97" cy="284.23" r="3.2" fill="#dc2626"/>
+  <circle cx="208.27" cy="270.64" r="3.2" fill="#dc2626"/>
+  <circle cx="276.23" cy="253.01" r="3.2" fill="#dc2626"/>
+  <circle cx="157.81" cy="219.79" r="3.2" fill="#dc2626"/>
+  <circle cx="99.66" cy="210.96" r="3.2" fill="#dc2626"/>
+  <circle cx="186.52" cy="256.46" r="3.2" fill="#dc2626"/>
+  <circle cx="251.70" cy="225.16" r="3.2" fill="#dc2626"/>
+  <circle cx="199.88" cy="259.17" r="3.2" fill="#dc2626"/>
+  <circle cx="109.30" cy="257.53" r="3.2" fill="#dc2626"/>
+  <circle cx="121.84" cy="243.02" r="3.2" fill="#dc2626"/>
+  <circle cx="178.16" cy="274.76" r="3.2" fill="#dc2626"/>
+  <circle cx="258.75" cy="215.29" r="3.2" fill="#dc2626"/>
+  <circle cx="227.76" cy="329.29" r="3.2" fill="#dc2626"/>
+  <circle cx="112.54" cy="179.79" r="3.2" fill="#dc2626"/>
+  <circle cx="163.95" cy="266.73" r="3.2" fill="#dc2626"/>
+  <circle cx="300.93" cy="174.09" r="3.2" fill="#dc2626"/>
+  <circle cx="191.06" cy="201.34" r="3.2" fill="#dc2626"/>
+  <circle cx="186.67" cy="158.04" r="3.2" fill="#dc2626"/>
+  <circle cx="59.99" cy="264.61" r="3.2" fill="#dc2626"/>
+  <circle cx="128.87" cy="290.71" r="3.2" fill="#dc2626"/>
+  <circle cx="233.14" cy="167.17" r="3.2" fill="#dc2626"/>
+  <polygon points="555.64,171.97 604.09,153.69 463.09,234.96" fill="rgb(178,178,255)" fill-opacity="0.92" stroke="#2563eb" stroke-width="0.9" stroke-linejoin="round"/>
+  <polygon points="604.09,153.69 511.80,281.27 468.87,290.71" fill="rgb(203,203,255)" fill-opacity="0.92" stroke="#2563eb" stroke-width="0.9" stroke-linejoin="round"/>
+  <polygon points="463.09,234.96 604.09,153.69 468.87,290.71" fill="rgb(200,200,255)" fill-opacity="0.92" stroke="#2563eb" stroke-width="0.9" stroke-linejoin="round"/>
+  <polygon points="604.09,153.69 555.64,171.97 526.67,158.04" fill="rgb(194,194,255)" fill-opacity="0.92" stroke="#2563eb" stroke-width="0.9" stroke-linejoin="round"/>
+  <polygon points="604.09,153.69 526.67,158.04 640.93,174.09" fill="rgb(214,214,255)" fill-opacity="0.92" stroke="#2563eb" stroke-width="0.9" stroke-linejoin="round"/>
+  <polygon points="604.09,153.69 567.76,329.29 511.80,281.27" fill="rgb(215,215,255)" fill-opacity="0.92" stroke="#2563eb" stroke-width="0.9" stroke-linejoin="round"/>
+  <polygon points="555.64,171.97 463.09,234.96 526.67,158.04" fill="rgb(192,192,255)" fill-opacity="0.92" stroke="#2563eb" stroke-width="0.9" stroke-linejoin="round"/>
+  <polygon points="640.93,174.09 567.76,329.29 604.09,153.69" fill="rgb(216,216,255)" fill-opacity="0.92" stroke="#2563eb" stroke-width="0.9" stroke-linejoin="round"/>
+  <polygon points="511.80,281.27 567.76,329.29 468.87,290.71" fill="rgb(217,217,255)" fill-opacity="0.92" stroke="#2563eb" stroke-width="0.9" stroke-linejoin="round"/>
+  <polygon points="640.93,174.09 616.23,253.01 567.76,329.29" fill="rgb(218,218,255)" fill-opacity="0.92" stroke="#2563eb" stroke-width="0.9" stroke-linejoin="round"/>
+  <polygon points="463.09,234.96 468.87,290.71 399.99,264.61" fill="rgb(178,178,255)" fill-opacity="0.92" stroke="#2563eb" stroke-width="0.9" stroke-linejoin="round"/>
+  <polygon points="526.67,158.04 463.09,234.96 452.54,179.79" fill="rgb(201,201,255)" fill-opacity="0.92" stroke="#2563eb" stroke-width="0.9" stroke-linejoin="round"/>
+  <polygon points="468.87,290.71 567.76,329.29 399.99,264.61" fill="rgb(203,203,255)" fill-opacity="0.92" stroke="#2563eb" stroke-width="0.9" stroke-linejoin="round"/>
+  <polygon points="526.67,158.04 591.70,225.16 640.93,174.09" fill="rgb(214,214,255)" fill-opacity="0.92" stroke="#2563eb" stroke-width="0.9" stroke-linejoin="round"/>
+  <polygon points="640.93,174.09 591.70,225.16 616.23,253.01" fill="rgb(192,192,255)" fill-opacity="0.92" stroke="#2563eb" stroke-width="0.9" stroke-linejoin="round"/>
+  <polygon points="439.66,210.96 452.54,179.79 463.09,234.96" fill="rgb(200,200,255)" fill-opacity="0.92" stroke="#2563eb" stroke-width="0.9" stroke-linejoin="round"/>
+  <polygon points="463.09,234.96 399.99,264.61 439.66,210.96" fill="rgb(199,199,255)" fill-opacity="0.92" stroke="#2563eb" stroke-width="0.9" stroke-linejoin="round"/>
+  <polygon points="616.23,253.01 591.70,225.16 567.76,329.29" fill="rgb(199,199,255)" fill-opacity="0.92" stroke="#2563eb" stroke-width="0.9" stroke-linejoin="round"/>
+  <polygon points="591.70,225.16 526.67,158.04 452.54,179.79" fill="rgb(214,214,255)" fill-opacity="0.92" stroke="#2563eb" stroke-width="0.9" stroke-linejoin="round"/>
+  <polygon points="567.76,329.29 488.97,284.23 399.99,264.61" fill="rgb(199,199,255)" fill-opacity="0.92" stroke="#2563eb" stroke-width="0.9" stroke-linejoin="round"/>
+  <polygon points="439.66,210.96 399.99,264.61 452.54,179.79" fill="rgb(203,203,255)" fill-opacity="0.92" stroke="#2563eb" stroke-width="0.9" stroke-linejoin="round"/>
+  <polygon points="567.76,329.29 591.70,225.16 548.27,270.64" fill="rgb(199,199,255)" fill-opacity="0.92" stroke="#2563eb" stroke-width="0.9" stroke-linejoin="round"/>
+  <polygon points="567.76,329.29 548.27,270.64 488.97,284.23" fill="rgb(197,197,255)" fill-opacity="0.92" stroke="#2563eb" stroke-width="0.9" stroke-linejoin="round"/>
+  <polygon points="461.84,243.02 452.54,179.79 399.99,264.61" fill="rgb(219,219,255)" fill-opacity="0.92" stroke="#2563eb" stroke-width="0.9" stroke-linejoin="round"/>
+  <polygon points="591.70,225.16 452.54,179.79 497.81,219.79" fill="rgb(215,215,255)" fill-opacity="0.92" stroke="#2563eb" stroke-width="0.9" stroke-linejoin="round"/>
+  <polygon points="488.97,284.23 461.84,243.02 399.99,264.61" fill="rgb(180,180,255)" fill-opacity="0.92" stroke="#2563eb" stroke-width="0.9" stroke-linejoin="round"/>
+  <polygon points="497.81,219.79 452.54,179.79 461.84,243.02" fill="rgb(219,219,255)" fill-opacity="0.92" stroke="#2563eb" stroke-width="0.9" stroke-linejoin="round"/>
+  <polygon points="591.70,225.16 497.81,219.79 548.27,270.64" fill="rgb(207,207,255)" fill-opacity="0.92" stroke="#2563eb" stroke-width="0.9" stroke-linejoin="round"/>
+  <polygon points="488.97,284.23 548.27,270.64 461.84,243.02" fill="rgb(180,180,255)" fill-opacity="0.92" stroke="#2563eb" stroke-width="0.9" stroke-linejoin="round"/>
+  <polygon points="497.81,219.79 461.84,243.02 548.27,270.64" fill="rgb(206,206,255)" fill-opacity="0.92" stroke="#2563eb" stroke-width="0.9" stroke-linejoin="round"/>
+  <circle cx="555.64" cy="171.97" r="2.4" fill="#1d4ed8"/>
+  <circle cx="604.09" cy="153.69" r="2.4" fill="#1d4ed8"/>
+  <circle cx="463.09" cy="234.96" r="2.4" fill="#1d4ed8"/>
+  <circle cx="511.80" cy="281.27" r="2.4" fill="#1d4ed8"/>
+  <circle cx="488.97" cy="284.23" r="2.4" fill="#1d4ed8"/>
+  <circle cx="548.27" cy="270.64" r="2.4" fill="#1d4ed8"/>
+  <circle cx="616.23" cy="253.01" r="2.4" fill="#1d4ed8"/>
+  <circle cx="497.81" cy="219.79" r="2.4" fill="#1d4ed8"/>
+  <circle cx="439.66" cy="210.96" r="2.4" fill="#1d4ed8"/>
+  <circle cx="591.70" cy="225.16" r="2.4" fill="#1d4ed8"/>
+  <circle cx="461.84" cy="243.02" r="2.4" fill="#1d4ed8"/>
+  <circle cx="567.76" cy="329.29" r="2.4" fill="#1d4ed8"/>
+  <circle cx="452.54" cy="179.79" r="2.4" fill="#1d4ed8"/>
+  <circle cx="640.93" cy="174.09" r="2.4" fill="#1d4ed8"/>
+  <circle cx="526.67" cy="158.04" r="2.4" fill="#1d4ed8"/>
+  <circle cx="399.99" cy="264.61" r="2.4" fill="#1d4ed8"/>
+  <circle cx="468.87" cy="290.71" r="2.4" fill="#1d4ed8"/>
+  <rect x="40" y="352" width="10" height="10" fill="#1d4ed8"/><text x="56" y="361" font-size="12" fill="#374151">17 hull vertices</text>
+  <text x="680" y="361" text-anchor="end" font-size="12" fill="#374151">30 triangles, 13 interior points dropped</text>
+  <text x="360" y="418" text-anchor="middle" font-size="12" fill="#6b7280">Faces of the Delaunay tetrahedralization (108 tetrahedra) that have no neighbour.</text>
+</svg>

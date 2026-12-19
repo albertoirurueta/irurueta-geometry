@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>KannalaBrandtDistortionFitter.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.distortion.estimators</a> &gt; <span class="el_source">KannalaBrandtDistortionFitter.java</span></div><h1>KannalaBrandtDistortionFitter.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.distortion.estimators;
+
+import com.irurueta.geometry.distortion.DistortionKind;
+
+/**
+ * Fitter of {@link com.irurueta.geometry.distortion.KannalaBrandtDistortion}. Parameters are ordered as
+ * {@code k1, k2, k3, k4}. A point is first mapped to {@code (u, v) = (x, y) atan(r) / r} (the identity at
+ * {@code r = 0}), and with {@code t^2 = u^2 + v^2} rows are:
+ * &lt;pre&gt;
+ * x: [u t^2, u t^4, u t^6, u t^8]   target: x_d - u
+ * y: [v t^2, v t^4, v t^6, v t^8]   target: y_d - v
+ * &lt;/pre&gt;
+ * At least 4 points are required.
+ * &lt;p&gt;
+ * Instances of this class are not thread-safe: they are meant to be configured and executed from a single thread
+ * for performance reasons.
+ * &lt;p&gt;
+ * See the documentation page
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/distortion-estimators-linear.html&quot;&gt;Distortion estimators: linear fits&lt;/a&gt;.
+ */
+class KannalaBrandtDistortionFitter extends LinearDistortionFitter {
+
+    /**
+     * Minimum number of points.
+     */
+    static final int MIN_POINTS = 4;
+
+    /**
+     * Number of parameters.
+     */
+    private static final int NUM_PARAMS = 4;
+
+    /**
+     * Constructor.
+     */
+    KannalaBrandtDistortionFitter() {
+<span class="fc" id="L52">        super(DistortionKind.KANNALA_BRANDT_DISTORTION, MIN_POINTS);</span>
+<span class="fc" id="L53">    }</span>
+
+    @Override
+    void fillRows(final double x, final double y, final double dx, final double dy, final double[] rows,
+                  final double[] target) {
+<span class="fc" id="L58">        final var r = Math.hypot(x, y);</span>
+<span class="fc bfc" id="L59" title="All 2 branches covered.">        final var scale = r == 0.0 ? 1.0 : Math.atan(r) / r;</span>
+<span class="fc" id="L60">        final var u = x * scale;</span>
+<span class="fc" id="L61">        final var v = y * scale;</span>
+<span class="fc" id="L62">        final var t2 = u * u + v * v;</span>
+
+<span class="fc" id="L64">        var power = 1.0;</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">        for (var j = 0; j &lt; NUM_PARAMS; j++) {</span>
+<span class="fc" id="L66">            power *= t2;</span>
+<span class="fc" id="L67">            rows[j] = u * power;</span>
+<span class="fc" id="L68">            rows[NUM_PARAMS + j] = v * power;</span>
+        }
+
+<span class="fc" id="L71">        target[0] = dx - u;</span>
+<span class="fc" id="L72">        target[1] = dy - v;</span>
+<span class="fc" id="L73">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

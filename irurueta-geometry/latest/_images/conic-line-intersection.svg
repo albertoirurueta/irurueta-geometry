@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 360" font-family="'Segoe UI', Helvetica, Arial, sans-serif">
+  <rect x="0" y="0" width="620" height="360" fill="#ffffff"/>
+  <text x="310.0" y="28" text-anchor="middle" font-size="17" font-weight="600" fill="#111827">Intersection of a line with a conic</text>
+
+  <!-- secant: two points -->
+  <ellipse cx="105" cy="170" rx="70" ry="50" fill="#f8fafc" stroke="#2563eb" stroke-width="2.5"/>
+  <line x1="10" y1="190" x2="200" y2="190" stroke="#16a34a" stroke-width="2.5"/>
+  <circle cx="40.85" cy="190" r="5" fill="#dc2626"/>
+  <circle cx="169.15" cy="190" r="5" fill="#dc2626"/>
+  <text x="105" y="258" text-anchor="middle" font-size="14" font-weight="600" fill="#111827">Secant line</text>
+  <text x="105" y="278" text-anchor="middle" font-size="13" fill="#334155">2 points</text>
+  <text x="105" y="298" text-anchor="middle" font-size="13" fill="#334155">discriminant &gt; 0</text>
+
+  <!-- tangent: one point -->
+  <ellipse cx="310" cy="170" rx="70" ry="50" fill="#f8fafc" stroke="#2563eb" stroke-width="2.5"/>
+  <line x1="215" y1="120" x2="405" y2="120" stroke="#16a34a" stroke-width="2.5"/>
+  <circle cx="310" cy="120" r="5" fill="#dc2626"/>
+  <text x="310" y="258" text-anchor="middle" font-size="14" font-weight="600" fill="#111827">Tangent line</text>
+  <text x="310" y="278" text-anchor="middle" font-size="13" fill="#334155">1 point (double root)</text>
+  <text x="310" y="298" text-anchor="middle" font-size="13" fill="#334155">discriminant = 0</text>
+
+  <!-- external: no real points -->
+  <ellipse cx="515" cy="170" rx="70" ry="50" fill="#f8fafc" stroke="#2563eb" stroke-width="2.5"/>
+  <line x1="420" y1="95" x2="610" y2="95" stroke="#16a34a" stroke-width="2.5"/>
+  <text x="515" y="258" text-anchor="middle" font-size="14" font-weight="600" fill="#111827">External line</text>
+  <text x="515" y="278" text-anchor="middle" font-size="13" fill="#334155">no real points</text>
+  <text x="515" y="298" text-anchor="middle" font-size="13" fill="#334155">discriminant &lt; 0</text>
+
+  <!-- legend -->
+  <line x1="150" y1="58" x2="176" y2="58" stroke="#2563eb" stroke-width="2.5"/>
+  <text x="182" y="63" font-size="13" fill="#2563eb">conic</text>
+  <line x1="245" y1="58" x2="271" y2="58" stroke="#16a34a" stroke-width="2.5"/>
+  <text x="277" y="63" font-size="13" fill="#16a34a">line</text>
+  <circle cx="338" cy="58" r="5" fill="#dc2626"/>
+  <text x="350" y="63" font-size="13" fill="#dc2626">intersection point</text>
+
+  <text x="310.0" y="340" text-anchor="middle" font-size="12.5" fill="#334155">The sign of S12^2 - S11 S22 selects the case; a line contained in the conic has S11 = S12 = S22 = 0.</text>
+</svg>

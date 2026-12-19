@@ -1,0 +1,259 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AutomaticTriangulator2D.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry</a> &gt; <span class="el_source">AutomaticTriangulator2D.java</span></div><h1>AutomaticTriangulator2D.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Triangulator for 2D polygons that automatically picks the most suitable method for each polygon.
+ * Vertices are always treated as an ordered polygon (so the boundary is preserved), applying these rules:
+ * &lt;ul&gt;
+ *     &lt;li&gt;3 vertices: the triangle itself is returned (indices {@code {0, 1, 2}}), unless it is degenerate
+ *     (zero area or non-finite coordinates), in which case a {@link TriangulatorException} is raised.&lt;/li&gt;
+ *     &lt;li&gt;4 vertices: the quadrilateral is split along the valid diagonal that maximises the smallest interior
+ *     angle of the two resulting triangles (for a concave quadrilateral the only valid diagonal is the one
+ *     through the reflex vertex).&lt;/li&gt;
+ *     &lt;li&gt;Convex polygons with more vertices: {@link DelaunayTriangulator2D}, or {@link VanGoghTriangulator2D}
+ *     as a fallback if it fails.&lt;/li&gt;
+ *     &lt;li&gt;Any other polygon: {@link ConstrainedDelaunayTriangulator2D}. It has no fallback because it already
+ *     starts with ear clipping ({@link VanGoghTriangulator2D}), which would fail again.&lt;/li&gt;
+ * &lt;/ul&gt;
+ * Instances of this class are not thread-safe: they are meant to be configured and executed from a single thread
+ * for performance reasons.
+ * &lt;p&gt;
+ * The mathematical details are explained in the documentation page
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/triangulation-automatic.html&quot;&gt;Triangulation: automatic method&lt;/a&gt;.
+ */
+public class AutomaticTriangulator2D extends Triangulator2D {
+
+    /**
+     * Number of vertices of a quadrilateral.
+     */
+    private static final int QUAD_VERTICES = 4;
+
+    /**
+     * Triangulator used for convex polygons.
+     */
+<span class="fc" id="L51">    private final DelaunayTriangulator2D delaunayTriangulator = new DelaunayTriangulator2D();</span>
+
+    /**
+     * Triangulator used for non-convex polygons.
+     */
+<span class="fc" id="L56">    private final ConstrainedDelaunayTriangulator2D constrainedTriangulator =</span>
+            new ConstrainedDelaunayTriangulator2D();
+
+    /**
+     * Triangulator used as a fallback when the triangulation of a convex polygon fails.
+     */
+<span class="fc" id="L62">    private final VanGoghTriangulator2D vanGoghTriangulator = new VanGoghTriangulator2D();</span>
+
+    /**
+     * Constructor.
+     */
+<span class="fc" id="L67">    public AutomaticTriangulator2D() {</span>
+        // no action needed
+<span class="fc" id="L69">    }</span>
+
+    /**
+     * Returns triangulator method.
+     *
+     * @return {@link TriangulatorMethod#AUTOMATIC_TRIANGULATOR}.
+     */
+    @Override
+    public TriangulatorMethod getMethod() {
+<span class="fc" id="L78">        return TriangulatorMethod.AUTOMATIC_TRIANGULATOR;</span>
+    }
+
+    /**
+     * Triangulates provided polygon by dividing it into a set of triangles.
+     *
+     * @param polygon Polygon to be triangulated.
+     * @return List of triangles forming the polygon that has been triangulated.
+     * @throws TriangulatorException Raised if triangulation cannot be done.
+     *                               Usually this indicates numerical instability or polygon degeneracy.
+     */
+    @Override
+    public List&lt;Triangle2D&gt; triangulate(final Polygon2D polygon) throws TriangulatorException {
+<span class="fc" id="L91">        return triangulate(polygon, null);</span>
+    }
+
+    /**
+     * Triangulates provided polygon by dividing it into a set of triangles, also providing the indices of the
+     * vertices of each triangle.
+     *
+     * @param polygon Polygon to be triangulated.
+     * @param indices List where indices of original polygon vertices will be stored (cleared first, one
+     *                {@code int[3]} per returned triangle, in the same order). If null, indices won't be stored.
+     * @return List of triangles forming the polygon that has been triangulated.
+     * @throws TriangulatorException Raised if triangulation cannot be done.
+     *                               Usually this indicates numerical instability or polygon degeneracy.
+     */
+    @Override
+    public List&lt;Triangle2D&gt; triangulate(final Polygon2D polygon, final List&lt;int[]&gt; indices)
+            throws TriangulatorException {
+<span class="fc" id="L108">        return triangulate(polygon.getVertices(), indices);</span>
+    }
+
+    /**
+     * Triangulates a polygon formed by provided ordered vertices.
+     *
+     * @param vertices List of points considered as ordered vertices of a polygon.
+     * @return List of triangles forming the polygon that has been triangulated.
+     * @throws TriangulatorException Raised if triangulation cannot be done.
+     *                               Usually this indicates numerical instability or polygon degeneracy.
+     */
+    @Override
+    public List&lt;Triangle2D&gt; triangulate(final List&lt;Point2D&gt; vertices) throws TriangulatorException {
+<span class="fc" id="L121">        return triangulate(vertices, null);</span>
+    }
+
+    /**
+     * Triangulates a polygon formed by provided ordered vertices, applying the rules described in the class
+     * documentation.
+     *
+     * @param vertices List of points considered as ordered vertices of a polygon.
+     * @param indices  List where indices of original vertices of each triangle will be stored (cleared first, one
+     *                 {@code int[3]} per returned triangle, in the same order). If null, indices won't be stored.
+     * @return List of triangles forming the polygon that has been triangulated.
+     * @throws TriangulatorException Raised if triangulation cannot be done (less than {@link #MIN_VERTICES}
+     *                               vertices, degenerate polygon or numerical instability).
+     */
+    @Override
+    public List&lt;Triangle2D&gt; triangulate(final List&lt;Point2D&gt; vertices, final List&lt;int[]&gt; indices)
+            throws TriangulatorException {
+<span class="fc" id="L138">        final var n = vertices.size();</span>
+<span class="fc bfc" id="L139" title="All 2 branches covered.">        if (n &lt; MIN_VERTICES) {</span>
+<span class="fc" id="L140">            throw new TriangulatorException();</span>
+        }
+
+<span class="fc bfc" id="L143" title="All 2 branches covered.">        if (n == MIN_VERTICES) {</span>
+<span class="fc" id="L144">            final var area = Triangle2D.signedArea(vertices.get(0), vertices.get(1), vertices.get(2));</span>
+<span class="fc bfc" id="L145" title="All 4 branches covered.">            if (!Double.isFinite(area) || area == 0.0) {</span>
+                // colinear or repeated vertices, points at infinity or non-finite coordinates
+<span class="fc" id="L147">                throw new TriangulatorException(&quot;degenerate triangle&quot;);</span>
+            }
+<span class="fc" id="L149">            return build(vertices, new int[][]{{0, 1, 2}}, indices);</span>
+        }
+
+<span class="fc bfc" id="L152" title="All 2 branches covered.">        if (n == QUAD_VERTICES) {</span>
+<span class="fc" id="L153">            final var split = selectQuadSplit(vertices,</span>
+<span class="fc" id="L154">                    (i, j, k) -&gt; Triangle2D.smallestAngle(vertices.get(i), vertices.get(j), vertices.get(k)));</span>
+<span class="pc bpc" id="L155" title="1 of 2 branches missed.">            if (split.length &gt; 0) {</span>
+<span class="fc" id="L156">                return build(vertices, split, indices);</span>
+            }
+        }
+
+<span class="fc bfc" id="L160" title="All 2 branches covered.">        if (!Polygon2D.isConvex(vertices, DelaunayTriangulator2D.RELATIVE_TOLERANCE)) {</span>
+            // no fallback is needed, since this method already starts with ear clipping
+<span class="fc" id="L162">            return constrainedTriangulator.triangulate(vertices, indices);</span>
+        }
+
+        try {
+<span class="fc" id="L166">            return delaunayTriangulator.triangulate(vertices, indices);</span>
+<span class="fc" id="L167">        } catch (final TriangulatorException ignore) {</span>
+<span class="nc" id="L168">            return vanGoghTriangulator.triangulate(vertices, indices);</span>
+        }
+    }
+
+    /**
+     * Chooses how to split a quadrilateral into two triangles. A diagonal is valid when both triangles have the
+     * same orientation as the quadrilateral and are not degenerate. Among valid diagonals, the one maximising the
+     * smallest interior angle of both triangles is chosen.
+     *
+     * @param quad    4 points of the (projected) quadrilateral, used to check orientations.
+     * @param quality computes the smallest interior angle of the triangle formed by 3 vertices of the quad.
+     * @return the vertex indices of the two triangles, or an empty array if there is no valid diagonal.
+     */
+    static int[][] selectQuadSplit(final List&lt;Point2D&gt; quad, final TriangleQuality quality) {
+<span class="fc" id="L182">        final var quadSign = Math.signum(signedArea(quad, 0, 1, 2) + signedArea(quad, 0, 2, 3));</span>
+<span class="fc" id="L183">        final var candidates = new int[][][]{</span>
+                {{0, 1, 2}, {0, 2, 3}},
+                {{0, 1, 3}, {1, 2, 3}}
+        };
+
+<span class="fc" id="L188">        var best = new int[0][];</span>
+<span class="fc" id="L189">        var bestAngle = Double.NEGATIVE_INFINITY;</span>
+<span class="fc bfc" id="L190" title="All 2 branches covered.">        for (final var candidate : candidates) {</span>
+<span class="fc" id="L191">            final var first = candidate[0];</span>
+<span class="fc" id="L192">            final var second = candidate[1];</span>
+<span class="fc bfc" id="L193" title="All 2 branches covered.">            if (quadSign * signedArea(quad, first[0], first[1], first[2]) &gt; 0.0</span>
+<span class="fc bfc" id="L194" title="All 2 branches covered.">                    &amp;&amp; quadSign * signedArea(quad, second[0], second[1], second[2]) &gt; 0.0) {</span>
+<span class="fc" id="L195">                final var angle = Math.min(quality.smallestAngle(first[0], first[1], first[2]),</span>
+<span class="fc" id="L196">                        quality.smallestAngle(second[0], second[1], second[2]));</span>
+<span class="fc bfc" id="L197" title="All 2 branches covered.">                if (angle &gt; bestAngle) {</span>
+<span class="fc" id="L198">                    bestAngle = angle;</span>
+<span class="fc" id="L199">                    best = candidate;</span>
+                }
+            }
+        }
+<span class="fc" id="L203">        return best;</span>
+    }
+
+    /**
+     * Builds triangles from vertex indices, storing the indices when requested.
+     *
+     * @param vertices polygon vertices.
+     * @param tris     vertex indices of each triangle.
+     * @param indices  list where indices are stored (cleared first), or null.
+     * @return triangles.
+     */
+    private static List&lt;Triangle2D&gt; build(final List&lt;Point2D&gt; vertices, final int[][] tris,
+                                          final List&lt;int[]&gt; indices) {
+<span class="fc bfc" id="L216" title="All 2 branches covered.">        if (indices != null) {</span>
+<span class="fc" id="L217">            indices.clear();</span>
+        }
+<span class="fc" id="L219">        final var result = new ArrayList&lt;Triangle2D&gt;(tris.length);</span>
+<span class="fc bfc" id="L220" title="All 2 branches covered.">        for (final var tri : tris) {</span>
+<span class="fc" id="L221">            result.add(new Triangle2D(vertices.get(tri[0]), vertices.get(tri[1]), vertices.get(tri[2])));</span>
+<span class="fc bfc" id="L222" title="All 2 branches covered.">            if (indices != null) {</span>
+<span class="fc" id="L223">                indices.add(tri.clone());</span>
+            }
+        }
+<span class="fc" id="L226">        return result;</span>
+    }
+
+    /**
+     * Signed area of the triangle formed by 3 points of a list.
+     *
+     * @param points points.
+     * @param i      index of first vertex.
+     * @param j      index of second vertex.
+     * @param k      index of third vertex.
+     * @return signed area, positive if counter-clockwise.
+     */
+    private static double signedArea(final List&lt;Point2D&gt; points, final int i, final int j, final int k) {
+<span class="fc" id="L239">        return Triangle2D.signedArea(points.get(i), points.get(j), points.get(k));</span>
+    }
+
+    /**
+     * Computes the quality (smallest interior angle) of a triangle given by 3 vertex indices.
+     */
+    @FunctionalInterface
+    interface TriangleQuality {
+
+        /**
+         * Computes the smallest interior angle of the triangle formed by provided vertices.
+         *
+         * @param i index of first vertex.
+         * @param j index of second vertex.
+         * @param k index of third vertex.
+         * @return smallest interior angle in radians.
+         */
+        double smallestAngle(int i, int j, int k);
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

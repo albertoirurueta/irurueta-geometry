@@ -1,0 +1,615 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.estimators</a> &gt; <span class="el_source">PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator.java</span></div><h1>PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2017 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.estimators;
+
+import com.irurueta.geometry.PinholeCamera;
+import com.irurueta.geometry.PinholeCameraIntrinsicParameters;
+import com.irurueta.geometry.Point2D;
+import com.irurueta.geometry.Point3D;
+import com.irurueta.numerical.robust.PROMedSRobustEstimator;
+import com.irurueta.numerical.robust.RobustEstimatorException;
+import com.irurueta.numerical.robust.RobustEstimatorMethod;
+
+import java.util.List;
+
+/**
+ * Finds the best pinhole camera for provided collections of matched 2D/3D
+ * points using PROMedS + EPnP algorithms.
+ */
+@SuppressWarnings(&quot;DuplicatedCode&quot;)
+public class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator extends
+        EPnPPointCorrespondencePinholeCameraRobustEstimator {
+
+    /**
+     * Default value to be used for stop threshold. Stop threshold can be used
+     * to keep the algorithm iterating in case that best estimated threshold
+     * using median of residuals is not small enough. Once a solution is found
+     * that generates a threshold below this value, the algorithm will stop.
+     * The stop threshold can be used to prevent the LMedS algorithm iterating
+     * too many times in cases where samples have a very similar accuracy.
+     * For instance, in cases where proportion of outliers is very small (close
+     * to 0%), and samples are very accurate (i.e. 1e-6), the algorithm would
+     * iterate for a long time trying to find the best solution when indeed
+     * there is no need to do that if a reasonable threshold has already been
+     * reached.
+     * Because of this behaviour the stop threshold can be set to a value much
+     * lower than the one typically used in RANSAC, and yet the algorithm could
+     * still produce even smaller thresholds in estimated results.
+     */
+    public static final double DEFAULT_STOP_THRESHOLD = 1.0;
+
+    /**
+     * Minimum allowed stop threshold value.
+     */
+    public static final double MIN_STOP_THRESHOLD = 0.0;
+
+    /**
+     * Threshold to be used to keep the algorithm iterating in case that best
+     * estimated threshold using median of residuals is not small enough. Once
+     * a solution is found that generates a threshold below this value, the
+     * algorithm will stop.
+     * The stop threshold can be used to prevent the LMedS algorithm iterating
+     * too many times in cases where samples have a very similar accuracy.
+     * For instance, in cases where proportion of outliers is very small (close
+     * to 0%), and samples are very accurate (i.e. 1e-6), the algorithm would
+     * iterate for a long time trying to find the best solution when indeed
+     * there is no need to do that if a reasonable threshold has already been
+     * reached.
+     * Because of this behaviour the stop threshold can be set to a value much
+     * lower than the one typically used in RANSAC, and yet the algorithm could
+     * still produce even smaller thresholds in estimated results.
+     */
+    private double stopThreshold;
+
+    /**
+     * Quality scores corresponding to each pair of matched points.
+     * The larger the score value the better the quality of the matching.
+     */
+    private double[] qualityScores;
+
+    /**
+     * Constructor.
+     */
+    public PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator() {
+<span class="fc" id="L87">        super();</span>
+<span class="fc" id="L88">        stopThreshold = DEFAULT_STOP_THRESHOLD;</span>
+<span class="fc" id="L89">    }</span>
+
+    /**
+     * Constructor with lists of points to be used to estimate a pinhole camera.
+     * Points in the list located at the same position are considered to be
+     * matched. Hence, both lists must have the same size, and their size must
+     * be greater or equal than MIN_NUMBER_OF_POINT_CORRESPONDENCES.
+     *
+     * @param points3D list of 3D points used to estimate a pinhole camera.
+     * @param points2D list of corresponding projected 2D points used to
+     *                 estimate a pinhole camera.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than required minimum size
+     *                                  (6 correspondences).
+     */
+    public PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator(
+            final List&lt;Point3D&gt; points3D, final List&lt;Point2D&gt; points2D) {
+<span class="fc" id="L106">        super(points3D, points2D);</span>
+<span class="fc" id="L107">        stopThreshold = DEFAULT_STOP_THRESHOLD;</span>
+<span class="fc" id="L108">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     */
+    public PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator(
+            final PinholeCameraRobustEstimatorListener listener) {
+<span class="fc" id="L118">        super(listener);</span>
+<span class="fc" id="L119">        stopThreshold = DEFAULT_STOP_THRESHOLD;</span>
+<span class="fc" id="L120">    }</span>
+
+    /**
+     * Constructor with listener and lists of points to be used ot estimate a
+     * pinhole camera.
+     * Points in the list located at the same position are considered to be
+     * matched. Hence, both lists must have the same size, and their size must
+     * be greater or equal than MIN_NUMBER_OF_POINT_CORRESPONDENCES.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     * @param points3D list of 3D points used to estimate a pinhole camera.
+     * @param points2D list of corresponding projected 2D points used to
+     *                 estimate a pinhole camera.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than required minimum size
+     *                                  (6 correspondences).
+     */
+    public PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator(
+            final PinholeCameraRobustEstimatorListener listener, final List&lt;Point3D&gt; points3D,
+            final List&lt;Point2D&gt; points2D) {
+<span class="fc" id="L141">        super(listener, points3D, points2D);</span>
+<span class="fc" id="L142">        stopThreshold = DEFAULT_STOP_THRESHOLD;</span>
+<span class="fc" id="L143">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than MINIMUM_SIZE (i.e. 3 samples).
+     */
+    public PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator(final double[] qualityScores) {
+<span class="fc" id="L154">        super();</span>
+<span class="fc" id="L155">        stopThreshold = DEFAULT_STOP_THRESHOLD;</span>
+<span class="fc" id="L156">        internalSetQualityScores(qualityScores);</span>
+<span class="fc" id="L157">    }</span>
+
+    /**
+     * Constructor with lists of points to be used to estimate a pinhole camera.
+     * Points in the list located at the same position are considered to be
+     * matched. Hence, both lists must have the same size, and their size must
+     * be greater or equal than MIN_NUMBER_OF_POINT_CORRESPONDENCES.
+     *
+     * @param points3D      list of 3D points used to estimate a pinhole camera.
+     * @param points2D      list of corresponding projected 2D points used to
+     *                      estimate a pinhole camera.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @throws IllegalArgumentException if provided lists of points and array
+     *                                  of quality scores don't have the same size or their size is smaller than
+     *                                  6 correspondences.
+     */
+    public PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator(
+            final List&lt;Point3D&gt; points3D, final List&lt;Point2D&gt; points2D, final double[] qualityScores) {
+<span class="fc" id="L176">        super(points3D, points2D);</span>
+
+<span class="fc bfc" id="L178" title="All 2 branches covered.">        if (qualityScores.length != points3D.size()) {</span>
+<span class="fc" id="L179">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L182">        stopThreshold = DEFAULT_STOP_THRESHOLD;</span>
+<span class="fc" id="L183">        internalSetQualityScores(qualityScores);</span>
+<span class="fc" id="L184">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than MINIMUM_SIZE (i.e. 3 samples).
+     */
+    public PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator(
+            final PinholeCameraRobustEstimatorListener listener, final double[] qualityScores) {
+<span class="fc" id="L198">        super(listener);</span>
+<span class="fc" id="L199">        stopThreshold = DEFAULT_STOP_THRESHOLD;</span>
+<span class="fc" id="L200">        internalSetQualityScores(qualityScores);</span>
+<span class="fc" id="L201">    }</span>
+
+    /**
+     * Constructor with listener and lists of points to be used ot estimate a
+     * pinhole camera.
+     * Points in the list located at the same position are considered to be
+     * matched. Hence, both lists must have the same size, and their size must
+     * be greater or equal than MIN_NUMBER_OF_POINT_CORRESPONDENCES.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param points3D      list of 3D points used to estimate a pinhole camera.
+     * @param points2D      list of corresponding projected 2D points used to
+     *                      estimate a pinhole camera.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than
+     *                                  MIN_NUMBER_OF_POINT_CORRESPONDENCES.
+     */
+    public PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator(
+            final PinholeCameraRobustEstimatorListener listener, final List&lt;Point3D&gt; points3D,
+            final List&lt;Point2D&gt; points2D, final double[] qualityScores) {
+<span class="fc" id="L224">        super(listener, points3D, points2D);</span>
+
+<span class="fc bfc" id="L226" title="All 2 branches covered.">        if (qualityScores.length != points3D.size()) {</span>
+<span class="fc" id="L227">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L230">        stopThreshold = DEFAULT_STOP_THRESHOLD;</span>
+<span class="fc" id="L231">        internalSetQualityScores(qualityScores);</span>
+<span class="fc" id="L232">    }</span>
+
+    /**
+     * Constructor with intrinsic parameters.
+     *
+     * @param intrinsic intrinsic parameters of camera to be estimated.
+     */
+    public PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator(
+            final PinholeCameraIntrinsicParameters intrinsic) {
+<span class="fc" id="L241">        super(intrinsic);</span>
+<span class="fc" id="L242">        stopThreshold = DEFAULT_STOP_THRESHOLD;</span>
+<span class="fc" id="L243">    }</span>
+
+    /**
+     * Constructor with lists of points to be used to estimate a pinhole camera
+     * and intrinsic parameters.
+     * Points in the list located at the same position are considered to be
+     * matched. Hence, both lists must have the same size, and their size must
+     * be greater or equal than MIN_NUMBER_OF_POINT_CORRESPONDENCES.
+     *
+     * @param intrinsic intrinsic parameters of camera to be estimated.
+     * @param points3D  list of 3D points used to estimate a pinhole camera.
+     * @param points2D  list of corresponding projected 2D points used to
+     *                  estimate a pinhole camera.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than required minimum size
+     *                                  (6 correspondences).
+     */
+    public PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator(
+            final PinholeCameraIntrinsicParameters intrinsic, final List&lt;Point3D&gt; points3D,
+            final List&lt;Point2D&gt; points2D) {
+<span class="fc" id="L263">        super(intrinsic, points3D, points2D);</span>
+<span class="fc" id="L264">        stopThreshold = DEFAULT_STOP_THRESHOLD;</span>
+<span class="fc" id="L265">    }</span>
+
+    /**
+     * Constructor with intrinsic parameters and listener.
+     *
+     * @param listener  listener to be notified of events such as when estimation
+     *                  starts, ends or its progress significantly changes.
+     * @param intrinsic intrinsic parameters of camera to be estimated.
+     */
+    public PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator(
+            final PinholeCameraRobustEstimatorListener listener, final PinholeCameraIntrinsicParameters intrinsic) {
+<span class="fc" id="L276">        super(listener, intrinsic);</span>
+<span class="fc" id="L277">        stopThreshold = DEFAULT_STOP_THRESHOLD;</span>
+<span class="fc" id="L278">    }</span>
+
+    /**
+     * Constructor with listener and lists of points to be used ot estimate a
+     * pinhole camera and intrinsic parameters.
+     * Points in the list located at the same position are considered to be
+     * matched. Hence, both lists must have the same size, and their size must
+     * be greater or equal than MIN_NUMBER_OF_POINT_CORRESPONDENCES.
+     *
+     * @param listener  listener to be notified of events such as when estimation
+     *                  starts, ends or its progress significantly changes.
+     * @param intrinsic intrinsic parameters of camera to be estimated.
+     * @param points3D  list of 3D points used to estimate a pinhole camera.
+     * @param points2D  list of corresponding projected 2D points used to
+     *                  estimate a pinhole camera.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than required minimum size
+     *                                  (6 correspondences).
+     */
+    public PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator(
+            final PinholeCameraRobustEstimatorListener listener,
+            final PinholeCameraIntrinsicParameters intrinsic, final List&lt;Point3D&gt; points3D,
+            final List&lt;Point2D&gt; points2D) {
+<span class="fc" id="L301">        super(listener, intrinsic, points3D, points2D);</span>
+<span class="fc" id="L302">        stopThreshold = DEFAULT_STOP_THRESHOLD;</span>
+<span class="fc" id="L303">    }</span>
+
+    /**
+     * Constructor with quality scores and intrinsic parameters.
+     *
+     * @param intrinsic     intrinsic parameters of camera to be estimated.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than MINIMUM_SIZE (i.e. 3 samples).
+     */
+    public PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator(
+            final PinholeCameraIntrinsicParameters intrinsic, final double[] qualityScores) {
+<span class="fc" id="L316">        super(intrinsic);</span>
+<span class="fc" id="L317">        stopThreshold = DEFAULT_STOP_THRESHOLD;</span>
+<span class="fc" id="L318">        internalSetQualityScores(qualityScores);</span>
+<span class="fc" id="L319">    }</span>
+
+    /**
+     * Constructor with lists of points to be used to estimate a pinhole camera.
+     * Points in the list located at the same position are considered to be
+     * matched. Hence, both lists must have the same size, and their size must
+     * be greater or equal than MIN_NUMBER_OF_POINT_CORRESPONDENCES.
+     *
+     * @param intrinsic     intrinsic parameters of camera to be estimated.
+     * @param points3D      list of 3D points used to estimate a pinhole camera.
+     * @param points2D      list of corresponding projected 2D points used to
+     *                      estimate a pinhole camera.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @throws IllegalArgumentException if provided lists of points and array
+     *                                  of quality scores don't have the same size or their size is smaller than
+     *                                  6 correspondences.
+     */
+    public PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator(
+            final PinholeCameraIntrinsicParameters intrinsic, final List&lt;Point3D&gt; points3D,
+            final List&lt;Point2D&gt; points2D, final double[] qualityScores) {
+<span class="fc" id="L340">        super(intrinsic, points3D, points2D);</span>
+
+<span class="fc bfc" id="L342" title="All 2 branches covered.">        if (qualityScores.length != points3D.size()) {</span>
+<span class="fc" id="L343">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L346">        stopThreshold = DEFAULT_STOP_THRESHOLD;</span>
+<span class="fc" id="L347">        internalSetQualityScores(qualityScores);</span>
+<span class="fc" id="L348">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param intrinsic     intrinsic parameters of camera to be estimated.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than MINIMUM_SIZE (i.e. 3 samples).
+     */
+    public PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator(
+            final PinholeCameraRobustEstimatorListener listener, final PinholeCameraIntrinsicParameters intrinsic,
+            final double[] qualityScores) {
+<span class="fc" id="L364">        super(listener, intrinsic);</span>
+<span class="fc" id="L365">        stopThreshold = DEFAULT_STOP_THRESHOLD;</span>
+<span class="fc" id="L366">        internalSetQualityScores(qualityScores);</span>
+<span class="fc" id="L367">    }</span>
+
+    /**
+     * Constructor with listener and lists of points to be used ot estimate a
+     * pinhole camera and intrinsic parameters.
+     * Points in the list located at the same position are considered to be
+     * matched. Hence, both lists must have the same size, and their size must
+     * be greater or equal than MIN_NUMBER_OF_POINT_CORRESPONDENCES.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param intrinsic     intrinsic parameters of camera to be estimated.
+     * @param points3D      list of 3D points used to estimate a pinhole camera.
+     * @param points2D      list of corresponding projected 2D points used to
+     *                      estimate a pinhole camera.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than
+     *                                  MIN_NUMBER_OF_POINT_CORRESPONDENCES.
+     */
+    public PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator(
+            final PinholeCameraRobustEstimatorListener listener, final PinholeCameraIntrinsicParameters intrinsic,
+            final List&lt;Point3D&gt; points3D, final List&lt;Point2D&gt; points2D, final double[] qualityScores) {
+<span class="fc" id="L391">        super(listener, intrinsic, points3D, points2D);</span>
+
+<span class="fc bfc" id="L393" title="All 2 branches covered.">        if (qualityScores.length != points3D.size()) {</span>
+<span class="fc" id="L394">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L397">        stopThreshold = DEFAULT_STOP_THRESHOLD;</span>
+<span class="fc" id="L398">        internalSetQualityScores(qualityScores);</span>
+<span class="fc" id="L399">    }</span>
+
+    /**
+     * Returns threshold to be used to keep the algorithm iterating in case that
+     * best estimated threshold using median of residuals is not small enough.
+     * Once a solution is found that generates a threshold below this value, the
+     * algorithm will stop.
+     * As in LMedS, the stop threshold can be used to prevent the PROMedS
+     * algorithm iterating too many times in cases where samples have a very
+     * similar accuracy.
+     * For instance, in cases where proportion of outliers is very small (close
+     * to 0%), and samples are very accurate (i.e. 1e-6), the algorithm would
+     * iterate for a long time trying to find the best solution when indeed
+     * there is no need to do that if a reasonable threshold has already been
+     * reached.
+     * Because of this behaviour the stop threshold can be set to a value much
+     * lower than the one typically used in RANSAC, and yet the algorithm could
+     * still produce even smaller thresholds in estimated results.
+     *
+     * @return stop threshold to stop the algorithm prematurely when a certain
+     * accuracy has been reached.
+     */
+    public double getStopThreshold() {
+<span class="fc" id="L422">        return stopThreshold;</span>
+    }
+
+    /**
+     * Sets threshold to be used to keep the algorithm iterating in case that
+     * best estimated threshold using median of residuals is not small enough.
+     * Once a solution is found that generates a threshold below this value, the
+     * algorithm will stop.
+     * As in LMedS, the stop threshold can be used to prevent the PROMedS
+     * algorithm iterating too many times in cases where samples have a very
+     * similar accuracy.
+     * For instance, in cases where proportion of outliers is very small (close
+     * to 0%), and samples are very accurate (i.e. 1e-6), the algorithm would
+     * iterate for a long time trying to find the best solution when indeed
+     * there is no need to do that if a reasonable threshold has already been
+     * reached.
+     * Because of this behaviour the stop threshold can be set to a value much
+     * lower than the one typically used in RANSAC, and yet the algorithm could
+     * still produce even smaller thresholds in estimated results.
+     *
+     * @param stopThreshold stop threshold to stop the algorithm prematurely
+     *                      when a certain accuracy has been reached.
+     * @throws IllegalArgumentException if provided value is zero or negative.
+     * @throws LockedException          if robust estimator is locked because an
+     *                                  estimation is already in progress.
+     */
+    public void setStopThreshold(final double stopThreshold) throws LockedException {
+<span class="fc bfc" id="L449" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L450">            throw new LockedException();</span>
+        }
+<span class="fc bfc" id="L452" title="All 2 branches covered.">        if (stopThreshold &lt;= MIN_STOP_THRESHOLD) {</span>
+<span class="fc" id="L453">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L456">        this.stopThreshold = stopThreshold;</span>
+<span class="fc" id="L457">    }</span>
+
+    /**
+     * Returns quality scores corresponding to each pair of matched points.
+     * The larger the score value the better the quality of the matching.
+     *
+     * @return quality scores corresponding to each pair of matched points.
+     */
+    @Override
+    public double[] getQualityScores() {
+<span class="fc" id="L467">        return qualityScores;</span>
+    }
+
+    /**
+     * Sets quality scores corresponding to each pair of matched points.
+     * The larger the score value the better the quality of the matching.
+     *
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @throws LockedException          if robust estimator is locked because an
+     *                                  estimation is already in progress.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than MINIMUM_SIZE (i.e. 6 samples).
+     */
+    @Override
+    public void setQualityScores(final double[] qualityScores) throws LockedException {
+<span class="fc bfc" id="L483" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L484">            throw new LockedException();</span>
+        }
+<span class="fc" id="L486">        internalSetQualityScores(qualityScores);</span>
+<span class="fc" id="L487">    }</span>
+
+    /**
+     * Indicates if estimator is ready to start the affine 2D transformation
+     * estimation.
+     * This is true when input data (i.e. lists of matched points and quality
+     * scores) are provided and a minimum of MINIMUM_SIZE points are available.
+     *
+     * @return true if estimator is ready, false otherwise.
+     */
+    @Override
+    public boolean isReady() {
+<span class="pc bpc" id="L499" title="1 of 6 branches missed.">        return super.isReady() &amp;&amp; qualityScores != null &amp;&amp; qualityScores.length == points3D.size();</span>
+    }
+
+    /**
+     * Estimates an affine 2D transformation using a robust estimator and
+     * the best set of matched 2D point correspondences found using the robust
+     * estimator.
+     *
+     * @return an affine 2D transformation.
+     * @throws LockedException          if robust estimator is locked because an
+     *                                  estimation is already in progress.
+     * @throws NotReadyException        if provided input data is not enough to start
+     *                                  the estimation.
+     * @throws RobustEstimatorException if estimation fails for any reason
+     *                                  (i.e. numerical instability, no solution available, etc).
+     */
+    @Override
+    public PinholeCamera estimate() throws LockedException, NotReadyException, RobustEstimatorException {
+<span class="fc bfc" id="L517" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L518">            throw new LockedException();</span>
+        }
+<span class="pc bpc" id="L520" title="1 of 2 branches missed.">        if (!isReady()) {</span>
+<span class="nc" id="L521">            throw new NotReadyException();</span>
+        }
+
+        // pinhole camera estimator using EPnP (Efficient Perspective-n-Point) algorithm
+<span class="fc" id="L525">        final var nonRobustEstimator = new EPnPPointCorrespondencePinholeCameraEstimator(intrinsic);</span>
+
+<span class="fc" id="L527">        nonRobustEstimator.setPlanarConfigurationAllowed(planarConfigurationAllowed);</span>
+<span class="fc" id="L528">        nonRobustEstimator.setNullspaceDimension2Allowed(nullspaceDimension2Allowed);</span>
+<span class="fc" id="L529">        nonRobustEstimator.setNullspaceDimension3Allowed(nullspaceDimension3Allowed);</span>
+<span class="fc" id="L530">        nonRobustEstimator.setPlanarThreshold(planarThreshold);</span>
+
+        // suggestions
+<span class="fc" id="L533">        copySuggestionsTo(nonRobustEstimator);</span>
+
+<span class="fc" id="L535">        final var innerEstimator = new PROMedSRobustEstimator&lt;&gt;(new RobustListener(nonRobustEstimator) {</span>
+
+            @Override
+            public double getThreshold() {
+<span class="fc" id="L539">                return stopThreshold;</span>
+            }
+            
+            @Override
+            public int getSubsetSize() {
+<span class="fc" id="L544">                return MIN_NUMBER_OF_POINT_CORRESPONDENCES;</span>
+            }
+            
+            @Override
+            public double[] getQualityScores() {
+<span class="fc" id="L549">                return qualityScores;</span>
+            }
+        });
+
+        try {
+<span class="fc" id="L554">            locked = true;</span>
+<span class="fc" id="L555">            inliersData = null;</span>
+<span class="fc" id="L556">            innerEstimator.setConfidence(confidence);</span>
+<span class="fc" id="L557">            innerEstimator.setMaxIterations(maxIterations);</span>
+<span class="fc" id="L558">            innerEstimator.setProgressDelta(progressDelta);</span>
+<span class="fc" id="L559">            final var result = innerEstimator.estimate();</span>
+<span class="fc" id="L560">            inliersData = innerEstimator.getInliersData();</span>
+<span class="fc" id="L561">            return attemptRefine(result, nonRobustEstimator.getMaxSuggestionWeight());</span>
+<span class="nc" id="L562">        } catch (final com.irurueta.numerical.LockedException e) {</span>
+<span class="nc" id="L563">            throw new LockedException(e);</span>
+<span class="nc" id="L564">        } catch (final com.irurueta.numerical.NotReadyException e) {</span>
+<span class="nc" id="L565">            throw new NotReadyException(e);</span>
+        } finally {
+<span class="fc" id="L567">            locked = false;</span>
+        }
+    }
+
+    /**
+     * Returns method being used for robust estimation.
+     *
+     * @return method being used for robust estimation.
+     */
+    @Override
+    public RobustEstimatorMethod getMethod() {
+<span class="fc" id="L578">        return RobustEstimatorMethod.PROMEDS;</span>
+    }
+
+    /**
+     * Gets standard deviation used for Levenberg-Marquardt fitting during
+     * refinement.
+     * Returned value gives an indication of how much variance each residual
+     * has.
+     * Typically, this value is related to the threshold used on each robust
+     * estimation, since residuals of found inliers are within the range of
+     * such threshold.
+     *
+     * @return standard deviation used for refinement.
+     */
+    @Override
+    protected double getRefinementStandardDeviation() {
+<span class="fc" id="L594">        final var inliersData = (PROMedSRobustEstimator.PROMedSInliersData) getInliersData();</span>
+<span class="fc" id="L595">        return inliersData.getEstimatedThreshold();</span>
+    }
+
+    /**
+     * Sets quality scores corresponding to each pair of matched points.
+     * This method is used internally and does not check whether instance is
+     * locked or not.
+     *
+     * @param qualityScores quality scores to be set.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than MINIMUM_SIZE.
+     */
+    private void internalSetQualityScores(double[] qualityScores) {
+<span class="fc bfc" id="L608" title="All 2 branches covered.">        if (qualityScores.length &lt; MIN_NUMBER_OF_POINT_CORRESPONDENCES) {</span>
+<span class="fc" id="L609">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L612">        this.qualityScores = qualityScores;</span>
+<span class="fc" id="L613">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

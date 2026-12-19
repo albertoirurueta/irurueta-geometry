@@ -1,0 +1,454 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>VoronoiCell2D.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry</a> &gt; <span class="el_source">VoronoiCell2D.java</span></div><h1>VoronoiCell2D.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Cell of a 2D Voronoi diagram (see {@link VoronoiDiagram2D}).
+ * &lt;p&gt;
+ * The cell of a site is the (convex) region of the plane made of the points that are closer to that site than to
+ * any other site. A cell is either bounded (a convex polygon, for sites in the interior of the convex hull of all
+ * sites) or unbounded (for the sites lying on the boundary of the convex hull, and for all the sites when they are
+ * colinear).
+ * &lt;/p&gt;
+ * &lt;p&gt;
+ * The boundary of the cell is described counter-clockwise:
+ * &lt;/p&gt;
+ * &lt;ul&gt;
+ *     &lt;li&gt;A bounded cell with {@code k} vertices has {@code k} edges, being the {@code i}-th edge the one going
+ *     from vertex {@code i} to vertex {@code (i + 1) % k}.&lt;/li&gt;
+ *     &lt;li&gt;An unbounded cell with {@code k} vertices has {@code k + 1} edges: first a ray coming from infinity to
+ *     the first vertex, then the segments between consecutive vertices and finally a ray leaving from the last
+ *     vertex to infinity. If all sites are colinear there are no vertices: the cell of the extreme sites has a
+ *     single edge (a line) and the cell of any other site is a strip delimited by two parallel lines.&lt;/li&gt;
+ * &lt;/ul&gt;
+ * &lt;p&gt;
+ * The {@code i}-th neighbour is the site on the other side of the {@code i}-th edge. Neighbours that only touch the
+ * cell at a single vertex (such as the diagonal sites of a square grid) are not neighbours, because the edge
+ * between both sites has zero length and is dropped.
+ * &lt;/p&gt;
+ * &lt;p&gt;
+ * Instances of this class are immutable and are created by {@link VoronoiDiagram2D}.
+ * &lt;/p&gt;
+ * &lt;p&gt;
+ * See &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/voronoi-diagrams.html&quot;&gt;
+ * the Voronoi diagrams documentation&lt;/a&gt; for further details.
+ * &lt;/p&gt;
+ * &lt;p&gt;
+ * Bibliography:
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-nr-voronoi&quot;&gt;bib-nr-voronoi&lt;/a&gt;,
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-de-berg&quot;&gt;bib-de-berg&lt;/a&gt;.
+ * &lt;/p&gt;
+ */
+public final class VoronoiCell2D {
+
+    /**
+     * Default threshold, expressed as a distance, used by {@link #isInside(Point2D)} to accept points lying on the
+     * boundary of the cell despite rounding errors.
+     */
+    public static final double DEFAULT_THRESHOLD = 1e-9;
+
+    /**
+     * Relative tolerance (to the size of the clipping box) below which clipped vertices are considered coincident
+     * and clipped polygons are considered degenerate.
+     */
+    private static final double CLIP_TOLERANCE = 1e-12;
+
+    /**
+     * Index of the site of this cell.
+     */
+    private final int siteIndex;
+
+    /**
+     * Site of this cell.
+     */
+    private final Point2D site;
+
+    /**
+     * Indicates whether this cell is bounded.
+     */
+    private final boolean bounded;
+
+    /**
+     * Indices of the Voronoi vertices of the boundary of this cell.
+     */
+    private final List&lt;Integer&gt; vertexIndices;
+
+    /**
+     * Voronoi vertices of the boundary of this cell.
+     */
+    private final List&lt;Point2D&gt; vertices;
+
+    /**
+     * Indices of the edges of the boundary of this cell.
+     */
+    private final List&lt;Integer&gt; edgeIndices;
+
+    /**
+     * Indices of the neighbour sites, one for each edge.
+     */
+    private final List&lt;Integer&gt; neighbors;
+
+    /**
+     * Neighbour sites, one for each edge.
+     */
+    private final List&lt;Point2D&gt; neighborSites;
+
+    /**
+     * Unit direction of the ray leaving the first vertex to infinity, or null if there is no such ray.
+     */
+    private final double[] startRayDirection;
+
+    /**
+     * Unit direction of the ray leaving the last vertex to infinity, or null if there is no such ray.
+     */
+    private final double[] endRayDirection;
+
+    /**
+     * Constructor.
+     *
+     * @param siteIndex     index of the site of this cell.
+     * @param site          site of this cell.
+     * @param bounded       true if the cell is bounded.
+     * @param vertexIndices indices of the Voronoi vertices.
+     * @param vertices      Voronoi vertices.
+     * @param edgeIndices   indices of the edges of the boundary.
+     * @param neighbors     indices of the neighbour sites (one for each edge).
+     * @param neighborSites neighbour sites (one for each edge).
+     * @param startRayDirection unit direction of the ray leaving the first vertex to infinity, or null.
+     * @param endRayDirection   unit direction of the ray leaving the last vertex to infinity, or null.
+     */
+    VoronoiCell2D(final int siteIndex, final Point2D site, final boolean bounded,
+                  final List&lt;Integer&gt; vertexIndices, final List&lt;Point2D&gt; vertices,
+                  final List&lt;Integer&gt; edgeIndices, final List&lt;Integer&gt; neighbors,
+                  final List&lt;Point2D&gt; neighborSites, final double[] startRayDirection,
+<span class="fc" id="L140">                  final double[] endRayDirection) {</span>
+<span class="fc" id="L141">        this.siteIndex = siteIndex;</span>
+<span class="fc" id="L142">        this.site = new InhomogeneousPoint2D(site);</span>
+<span class="fc" id="L143">        this.bounded = bounded;</span>
+<span class="fc" id="L144">        this.vertexIndices = List.copyOf(vertexIndices);</span>
+<span class="fc" id="L145">        this.vertices = copyPoints(vertices);</span>
+<span class="fc" id="L146">        this.edgeIndices = List.copyOf(edgeIndices);</span>
+<span class="fc" id="L147">        this.neighbors = List.copyOf(neighbors);</span>
+<span class="fc" id="L148">        this.neighborSites = copyPoints(neighborSites);</span>
+<span class="fc bfc" id="L149" title="All 2 branches covered.">        this.startRayDirection = startRayDirection != null ? startRayDirection.clone() : null;</span>
+<span class="fc bfc" id="L150" title="All 2 branches covered.">        this.endRayDirection = endRayDirection != null ? endRayDirection.clone() : null;</span>
+<span class="fc" id="L151">    }</span>
+
+    /**
+     * Gets the index of the site of this cell. When duplicated sites were provided, this is the index of the first
+     * occurrence.
+     *
+     * @return index of the site.
+     */
+    public int getSiteIndex() {
+<span class="fc" id="L160">        return siteIndex;</span>
+    }
+
+    /**
+     * Gets the site of this cell.
+     *
+     * @return a copy of the site.
+     */
+    public Point2D getSite() {
+<span class="fc" id="L169">        return new InhomogeneousPoint2D(site);</span>
+    }
+
+    /**
+     * Indicates whether this cell is bounded.
+     *
+     * @return true if the cell is a bounded convex polygon, false if it extends to infinity.
+     */
+    public boolean isBounded() {
+<span class="fc" id="L178">        return bounded;</span>
+    }
+
+    /**
+     * Gets the indices of the Voronoi vertices of this cell, in counter-clockwise order.
+     *
+     * @return indices in {@link VoronoiDiagram2D#getVertices()}. It is empty when all sites are colinear.
+     */
+    public List&lt;Integer&gt; getVertexIndices() {
+<span class="fc" id="L187">        return vertexIndices;</span>
+    }
+
+    /**
+     * Gets the Voronoi vertices of this cell, in counter-clockwise order.
+     *
+     * @return copies of the vertices. It is empty when all sites are colinear.
+     */
+    public List&lt;Point2D&gt; getVertices() {
+<span class="fc" id="L196">        return copyPoints(vertices);</span>
+    }
+
+    /**
+     * Gets the indices of the edges of the boundary of this cell, in counter-clockwise order.
+     *
+     * @return indices in {@link VoronoiDiagram2D#getEdges()}.
+     */
+    public List&lt;Integer&gt; getEdgeIndices() {
+<span class="fc" id="L205">        return edgeIndices;</span>
+    }
+
+    /**
+     * Gets the indices of the neighbour sites. The {@code i}-th neighbour is the one on the other side of the
+     * {@code i}-th edge (see {@link #getEdgeIndices()}).
+     *
+     * @return indices of the neighbour sites.
+     */
+    public List&lt;Integer&gt; getNeighbors() {
+<span class="fc" id="L215">        return neighbors;</span>
+    }
+
+    /**
+     * Gets the direction of the boundary ray that goes from infinity to the first vertex of this unbounded cell.
+     * The returned direction points from the first vertex towards infinity, along the outward normal of the convex
+     * hull edge joining the site and its first neighbour.
+     *
+     * @return copy of the unit direction, or null if the cell is bounded or the sites are colinear (in which case
+     * the cell has no vertices and its boundary is made of lines).
+     */
+    public double[] getStartRayDirection() {
+<span class="fc bfc" id="L227" title="All 2 branches covered.">        return startRayDirection != null ? startRayDirection.clone() : null;</span>
+    }
+
+    /**
+     * Gets the direction of the boundary ray that leaves the last vertex of this unbounded cell to infinity, along
+     * the outward normal of the convex hull edge joining its last neighbour and the site.
+     *
+     * @return copy of the unit direction, or null if the cell is bounded or the sites are colinear (in which case
+     * the cell has no vertices and its boundary is made of lines).
+     */
+    public double[] getEndRayDirection() {
+<span class="fc bfc" id="L238" title="All 2 branches covered.">        return endRayDirection != null ? endRayDirection.clone() : null;</span>
+    }
+
+    /**
+     * Gets the area of this cell.
+     *
+     * @return area of the cell, or {@link Double#POSITIVE_INFINITY} if the cell is unbounded.
+     */
+    public double getArea() {
+<span class="fc bfc" id="L247" title="All 2 branches covered.">        if (!bounded) {</span>
+<span class="fc" id="L248">            return Double.POSITIVE_INFINITY;</span>
+        }
+<span class="fc" id="L250">        return area(vertices);</span>
+    }
+
+    /**
+     * Checks whether a point belongs to this cell, using {@link #DEFAULT_THRESHOLD}.
+     *
+     * @param point point to be checked.
+     * @return true if the point is inside the cell or on its boundary, false otherwise.
+     */
+    public boolean isInside(final Point2D point) {
+<span class="fc" id="L260">        return isInside(point, DEFAULT_THRESHOLD);</span>
+    }
+
+    /**
+     * Checks whether a point belongs to this cell. A cell is the intersection of the half-planes made of the points
+     * that are closer to the site of the cell than to each neighbour, so the point is inside if it is not farther
+     * from the bisector of any neighbour than the provided threshold.
+     *
+     * @param point     point to be checked.
+     * @param threshold distance tolerance. A point is accepted when it is at most this distance away from the
+     *                  half-plane of each neighbour. It must be positive or zero.
+     * @return true if the point is inside the cell (or on its boundary within the threshold), false otherwise.
+     * @throws IllegalArgumentException if the threshold is negative or the point is at infinity.
+     */
+    public boolean isInside(final Point2D point, final double threshold) {
+<span class="fc bfc" id="L275" title="All 2 branches covered.">        if (threshold &lt; 0.0) {</span>
+<span class="fc" id="L276">            throw new IllegalArgumentException(&quot;threshold must be positive or zero&quot;);</span>
+        }
+<span class="fc bfc" id="L278" title="All 2 branches covered.">        if (point.isAtInfinity()) {</span>
+<span class="fc" id="L279">            throw new IllegalArgumentException(&quot;point must not be at infinity&quot;);</span>
+        }
+<span class="fc" id="L281">        final var qx = point.getInhomX() - site.getInhomX();</span>
+<span class="fc" id="L282">        final var qy = point.getInhomY() - site.getInhomY();</span>
+<span class="fc bfc" id="L283" title="All 2 branches covered.">        for (final var neighbor : neighborSites) {</span>
+<span class="fc" id="L284">            final var mx = neighbor.getInhomX() - site.getInhomX();</span>
+<span class="fc" id="L285">            final var my = neighbor.getInhomY() - site.getInhomY();</span>
+<span class="fc" id="L286">            final var norm = Math.hypot(mx, my);</span>
+            // signed distance to the bisector, positive at the side of the site
+<span class="fc" id="L288">            final var distance = (mx * mx + my * my - 2.0 * (qx * mx + qy * my)) / (2.0 * norm);</span>
+<span class="fc bfc" id="L289" title="All 2 branches covered.">            if (distance &lt; -threshold) {</span>
+<span class="fc" id="L290">                return false;</span>
+            }
+<span class="fc" id="L292">        }</span>
+<span class="fc" id="L293">        return true;</span>
+    }
+
+    /**
+     * Converts this cell into a polygon.
+     *
+     * @return polygon whose vertices are the Voronoi vertices of this cell, in counter-clockwise order.
+     * @throws VoronoiException if the cell is unbounded (use {@link #clip(Box2D)} instead).
+     */
+    public Polygon2D toPolygon() throws VoronoiException {
+<span class="fc bfc" id="L303" title="All 2 branches covered.">        if (!bounded) {</span>
+<span class="fc" id="L304">            throw new VoronoiException(&quot;unbounded cells cannot be converted to a polygon&quot;);</span>
+        }
+        try {
+<span class="fc" id="L307">            return new Polygon2D(copyPoints(vertices));</span>
+<span class="nc" id="L308">        } catch (final NotEnoughVerticesException e) {</span>
+<span class="nc" id="L309">            throw new VoronoiException(&quot;cell has not enough vertices&quot;, e);</span>
+        }
+    }
+
+    /**
+     * Intersects this cell with a box, which makes it possible to obtain a finite polygon for unbounded cells.
+     * The box is clipped by the half-plane of each neighbour of the site.
+     *
+     * @param box box to clip this cell with.
+     * @return counter-clockwise convex polygon containing the part of the cell inside the box, or null if the
+     * intersection is empty or degenerate (zero area).
+     * @throws IllegalArgumentException if the box is null.
+     */
+    public Polygon2D clip(final Box2D box) {
+<span class="fc bfc" id="L323" title="All 2 branches covered.">        if (box == null) {</span>
+<span class="fc" id="L324">            throw new IllegalArgumentException(&quot;box must not be null&quot;);</span>
+        }
+<span class="fc" id="L326">        final var loX = box.getLo().getInhomX();</span>
+<span class="fc" id="L327">        final var loY = box.getLo().getInhomY();</span>
+<span class="fc" id="L328">        final var hiX = box.getHi().getInhomX();</span>
+<span class="fc" id="L329">        final var hiY = box.getHi().getInhomY();</span>
+<span class="fc" id="L330">        final var scale = Math.max(hiX - loX, hiY - loY);</span>
+<span class="pc bpc" id="L331" title="1 of 4 branches missed.">        if (Double.isNaN(scale) || scale &lt;= 0.0) {</span>
+<span class="fc" id="L332">            return null;</span>
+        }
+
+<span class="fc" id="L335">        List&lt;double[]&gt; polygon = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L336">        polygon.add(new double[]{loX, loY});</span>
+<span class="fc" id="L337">        polygon.add(new double[]{hiX, loY});</span>
+<span class="fc" id="L338">        polygon.add(new double[]{hiX, hiY});</span>
+<span class="fc" id="L339">        polygon.add(new double[]{loX, hiY});</span>
+<span class="fc bfc" id="L340" title="All 2 branches covered.">        for (final var neighbor : neighborSites) {</span>
+<span class="fc" id="L341">            polygon = clipHalfPlane(polygon, neighbor);</span>
+<span class="fc bfc" id="L342" title="All 2 branches covered.">            if (polygon.isEmpty()) {</span>
+<span class="fc" id="L343">                return null;</span>
+            }
+<span class="fc" id="L345">        }</span>
+
+<span class="fc" id="L347">        final var points = removeCoincident(polygon, CLIP_TOLERANCE * scale);</span>
+<span class="fc bfc" id="L348" title="All 2 branches covered.">        if (points.size() &lt; Polygon2D.MIN_VERTICES) {</span>
+<span class="fc" id="L349">            return null;</span>
+        }
+        try {
+<span class="pc bpc" id="L352" title="1 of 2 branches missed.">            return area(points) &gt; CLIP_TOLERANCE * scale * scale ? new Polygon2D(points) : null;</span>
+<span class="nc" id="L353">        } catch (final NotEnoughVerticesException e) {</span>
+<span class="nc" id="L354">            return null;</span>
+        }
+    }
+
+    /**
+     * Clips a convex polygon with the half-plane of the points closer to the site of this cell than to a neighbour
+     * (Sutherland-Hodgman algorithm).
+     *
+     * @param polygon  vertices of the polygon, each one containing X and Y coordinates.
+     * @param neighbor neighbour site.
+     * @return clipped polygon vertices, which might be empty.
+     */
+    private List&lt;double[]&gt; clipHalfPlane(final List&lt;double[]&gt; polygon, final Point2D neighbor) {
+<span class="fc" id="L367">        final var mx = neighbor.getInhomX() - site.getInhomX();</span>
+<span class="fc" id="L368">        final var my = neighbor.getInhomY() - site.getInhomY();</span>
+<span class="fc" id="L369">        final var sqrNorm = mx * mx + my * my;</span>
+<span class="fc" id="L370">        final var result = new ArrayList&lt;double[]&gt;();</span>
+<span class="fc" id="L371">        final var n = polygon.size();</span>
+<span class="fc bfc" id="L372" title="All 2 branches covered.">        for (var i = 0; i &lt; n; i++) {</span>
+<span class="fc" id="L373">            final var a = polygon.get(i);</span>
+<span class="fc" id="L374">            final var b = polygon.get((i + 1) % n);</span>
+<span class="fc" id="L375">            final var fa = sqrNorm - 2.0 * ((a[0] - site.getInhomX()) * mx + (a[1] - site.getInhomY()) * my);</span>
+<span class="fc" id="L376">            final var fb = sqrNorm - 2.0 * ((b[0] - site.getInhomX()) * mx + (b[1] - site.getInhomY()) * my);</span>
+<span class="fc bfc" id="L377" title="All 2 branches covered.">            if (fa &gt;= 0.0) {</span>
+<span class="fc" id="L378">                result.add(a);</span>
+            }
+<span class="fc bfc" id="L380" title="All 6 branches covered.">            if ((fa &gt;= 0.0) != (fb &gt;= 0.0)) {</span>
+<span class="fc" id="L381">                final var t = fa / (fa - fb);</span>
+<span class="fc" id="L382">                result.add(new double[]{a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])});</span>
+            }
+        }
+<span class="fc" id="L385">        return result;</span>
+    }
+
+    /**
+     * Converts polygon vertices into points removing consecutive vertices that are closer than a tolerance.
+     *
+     * @param polygon   polygon vertices, each one containing X and Y coordinates.
+     * @param tolerance distance below which vertices are considered coincident.
+     * @return points of the polygon.
+     */
+    private static List&lt;Point2D&gt; removeCoincident(final List&lt;double[]&gt; polygon, final double tolerance) {
+<span class="fc" id="L396">        final var result = new ArrayList&lt;double[]&gt;();</span>
+<span class="fc bfc" id="L397" title="All 2 branches covered.">        for (final var vertex : polygon) {</span>
+<span class="fc bfc" id="L398" title="All 4 branches covered.">            if (result.isEmpty() || distance(result.getLast(), vertex) &gt; tolerance) {</span>
+<span class="fc" id="L399">                result.add(vertex);</span>
+            }
+<span class="fc" id="L401">        }</span>
+<span class="pc bpc" id="L402" title="2 of 4 branches missed.">        while (result.size() &gt; 1 &amp;&amp; distance(result.getLast(), result.getFirst()) &lt;= tolerance) {</span>
+<span class="nc" id="L403">            result.removeLast();</span>
+        }
+<span class="fc" id="L405">        final var points = new ArrayList&lt;Point2D&gt;(result.size());</span>
+<span class="fc bfc" id="L406" title="All 2 branches covered.">        for (final var vertex : result) {</span>
+<span class="fc" id="L407">            points.add(new InhomogeneousPoint2D(vertex[0], vertex[1]));</span>
+<span class="fc" id="L408">        }</span>
+<span class="fc" id="L409">        return points;</span>
+    }
+
+    /**
+     * Computes the area of a counter-clockwise polygon with the shoelace formula.
+     *
+     * @param polygon polygon vertices.
+     * @return area (negative if vertices are clockwise).
+     */
+    private static double area(final List&lt;Point2D&gt; polygon) {
+<span class="fc" id="L419">        var sum = 0.0;</span>
+<span class="fc" id="L420">        final var n = polygon.size();</span>
+<span class="fc bfc" id="L421" title="All 2 branches covered.">        for (var i = 0; i &lt; n; i++) {</span>
+<span class="fc" id="L422">            final var p = polygon.get(i);</span>
+<span class="fc" id="L423">            final var q = polygon.get((i + 1) % n);</span>
+<span class="fc" id="L424">            sum += p.getInhomX() * q.getInhomY() - q.getInhomX() * p.getInhomY();</span>
+        }
+<span class="fc" id="L426">        return 0.5 * sum;</span>
+    }
+
+    /**
+     * Euclidean distance between two vertices.
+     *
+     * @param a first vertex containing X and Y coordinates.
+     * @param b second vertex containing X and Y coordinates.
+     * @return distance.
+     */
+    private static double distance(final double[] a, final double[] b) {
+<span class="fc" id="L437">        return Math.hypot(a[0] - b[0], a[1] - b[1]);</span>
+    }
+
+    /**
+     * Copies a list of points.
+     *
+     * @param points points to be copied.
+     * @return list containing copies of the points.
+     */
+    private static List&lt;Point2D&gt; copyPoints(final List&lt;Point2D&gt; points) {
+<span class="fc" id="L447">        final var result = new ArrayList&lt;Point2D&gt;(points.size());</span>
+<span class="fc bfc" id="L448" title="All 2 branches covered.">        for (final var point : points) {</span>
+<span class="fc" id="L449">            result.add(new InhomogeneousPoint2D(point));</span>
+<span class="fc" id="L450">        }</span>
+<span class="fc" id="L451">        return result;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

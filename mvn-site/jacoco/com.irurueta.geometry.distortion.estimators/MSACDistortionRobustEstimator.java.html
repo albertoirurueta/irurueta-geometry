@@ -1,0 +1,234 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>MSACDistortionRobustEstimator.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.distortion.estimators</a> &gt; <span class="el_source">MSACDistortionRobustEstimator.java</span></div><h1>MSACDistortionRobustEstimator.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.distortion.estimators;
+
+import com.irurueta.geometry.Point2D;
+import com.irurueta.geometry.distortion.DistortionKind;
+import com.irurueta.geometry.distortion.NormalizedDistortion;
+import com.irurueta.geometry.estimators.LockedException;
+import com.irurueta.geometry.estimators.NotReadyException;
+import com.irurueta.geometry.refiners.DistortionRefiner;
+import com.irurueta.numerical.robust.MSACRobustEstimator;
+import com.irurueta.numerical.robust.RobustEstimatorException;
+import com.irurueta.numerical.robust.RobustEstimatorMethod;
+
+import java.util.List;
+
+/**
+ * Finds the best lens distortion for provided collections of 2D points using
+ * MSAC algorithm.
+ * &lt;p&gt;
+ * By default, the result is refined over the inliers (see
+ * {@link DistortionRefiner}), which can be disabled with {@link #setResultRefined(boolean)}.
+ * It has been tested with 20% of outliers.
+ * &lt;p&gt;
+ * Instances of this class are not thread-safe: they are meant to be configured and executed from a single thread
+ * for performance reasons.
+ * &lt;p&gt;
+ * See the documentation page
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/distortion-estimators-robust.html&quot;&gt;Distortion estimators: robust estimators and refiners&lt;/a&gt;.
+ */
+public class MSACDistortionRobustEstimator extends DistortionRobustEstimator {
+
+    /**
+     * Constant defining default threshold to determine whether points are
+     * inliers or not.
+     * It is expressed in normalised coordinates, where 5e-3 is about 4 pixels
+     * with a focal length of 800 (the value of 1.0 of the radial estimators is meant for pixels).
+     */
+    public static final double DEFAULT_THRESHOLD = 5e-3;
+
+    /**
+     * Minimum value that can be set as threshold.
+     * Threshold must be strictly greater than 0.0.
+     */
+    public static final double MIN_THRESHOLD = 0.0;
+
+    /**
+     * Threshold to determine whether points are inliers or not when testing
+     * possible estimation solutions.
+     * The threshold refers to the amount of error (i.e. distance) a possible
+     * solution has on a matched pair of points.
+     */
+    private double threshold;
+
+    /**
+     * Constructor.
+     *
+     * @param kind              kind of distortion to be estimated.
+     * @throws IllegalArgumentException if the kind is null or {@link DistortionKind#BROWN_RADIAL_DISTORTION}.
+     */
+    public MSACDistortionRobustEstimator(final DistortionKind kind) {
+<span class="fc" id="L75">        super(kind);</span>
+<span class="fc" id="L76">        threshold = DEFAULT_THRESHOLD;</span>
+<span class="fc" id="L77">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param kind              kind of distortion to be estimated.
+     * @param listener          listener to be notified of events such as when
+     *                          estimation starts, ends or its progress significantly changes.
+     * @throws IllegalArgumentException if the kind is null or {@link DistortionKind#BROWN_RADIAL_DISTORTION}.
+     */
+    public MSACDistortionRobustEstimator(final DistortionKind kind,
+            final DistortionRobustEstimatorListener listener) {
+<span class="fc" id="L89">        super(kind, listener);</span>
+<span class="fc" id="L90">        threshold = DEFAULT_THRESHOLD;</span>
+<span class="fc" id="L91">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param kind              kind of distortion to be estimated.
+     * @param distortedPoints   list of distorted points. Distorted points are
+     *                          obtained after distortion is applied to an undistorted point.
+     * @param undistortedPoints list of undistorted points.
+     * @throws IllegalArgumentException if the kind is null or {@link DistortionKind#BROWN_RADIAL_DISTORTION}, or if provided
+     *                                  points or quality scores are not valid.
+     */
+    public MSACDistortionRobustEstimator(final DistortionKind kind, final List&lt;Point2D&gt; distortedPoints,
+            final List&lt;Point2D&gt; undistortedPoints) {
+<span class="fc" id="L105">        super(kind, distortedPoints, undistortedPoints);</span>
+<span class="fc" id="L106">        threshold = DEFAULT_THRESHOLD;</span>
+<span class="fc" id="L107">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param kind              kind of distortion to be estimated.
+     * @param distortedPoints   list of distorted points. Distorted points are
+     *                          obtained after distortion is applied to an undistorted point.
+     * @param undistortedPoints list of undistorted points.
+     * @param listener          listener to be notified of events such as when
+     *                          estimation starts, ends or its progress significantly changes.
+     * @throws IllegalArgumentException if the kind is null or {@link DistortionKind#BROWN_RADIAL_DISTORTION}, or if provided
+     *                                  points or quality scores are not valid.
+     */
+    public MSACDistortionRobustEstimator(final DistortionKind kind, final List&lt;Point2D&gt; distortedPoints,
+            final List&lt;Point2D&gt; undistortedPoints,
+            final DistortionRobustEstimatorListener listener) {
+<span class="fc" id="L124">        super(kind, distortedPoints, undistortedPoints, listener);</span>
+<span class="fc" id="L125">        threshold = DEFAULT_THRESHOLD;</span>
+<span class="fc" id="L126">    }</span>
+
+    /**
+     * Returns threshold to determine whether points are inliers or not when
+     * testing possible estimation solutions.
+     * The threshold refers to the amount of error (i.e. Euclidean distance) a
+     * possible solution has on projected 2D points.
+     *
+     * @return threshold to determine whether points are inliers or not when
+     * testing possible estimation solutions.
+     */
+    public double getThreshold() {
+<span class="fc" id="L138">        return threshold;</span>
+    }
+
+    /**
+     * Sets threshold to determine whether points are inliers or not when
+     * testing possible estimation solutions.
+     * The threshold refers to the amount of error (i.e. Euclidean distance) a
+     * possible solution has on projected 2D points.
+     *
+     * @param threshold threshold to be set.
+     * @throws IllegalArgumentException if provided value is equal or less than
+     *                                  zero.
+     * @throws LockedException          if robust estimator is locked because an
+     *                                  estimation is already in progress.
+     */
+    public void setThreshold(final double threshold) throws LockedException {
+<span class="fc bfc" id="L154" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L155">            throw new LockedException();</span>
+        }
+<span class="fc bfc" id="L157" title="All 2 branches covered.">        if (threshold &lt;= MIN_THRESHOLD) {</span>
+<span class="fc" id="L158">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L160">        this.threshold = threshold;</span>
+<span class="fc" id="L161">    }</span>
+
+    /**
+     * Estimates a lens distortion using a robust estimator and
+     * the best set of matched 2D points found using the robust estimator.
+     *
+     * @return a lens distortion.
+     * @throws LockedException          if robust estimator is locked because an
+     *                                  estimation is already in progress.
+     * @throws NotReadyException        if provided input data is not enough to start
+     *                                  the estimation.
+     * @throws RobustEstimatorException if estimation fails for any reason
+     *                                  (i.e. numerical instability, no solution available, etc).
+     */
+    @SuppressWarnings(&quot;DuplicatedCode&quot;)
+    @Override
+    public NormalizedDistortion estimate() throws LockedException, NotReadyException, RobustEstimatorException {
+<span class="fc bfc" id="L178" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L179">            throw new LockedException();</span>
+        }
+
+<span class="fc bfc" id="L182" title="All 2 branches covered.">        if (!isReady()) {</span>
+<span class="fc" id="L183">            throw new NotReadyException();</span>
+        }
+
+        // the listener captures the current kind and subset size, so it is created on each estimation
+<span class="fc" id="L187">        final var innerEstimator = new MSACRobustEstimator&lt;&gt;(new RobustListener() {</span>
+            @Override
+            public double getThreshold() {
+<span class="fc" id="L190">                return threshold;</span>
+            }
+        });
+
+        try {
+<span class="fc" id="L195">            locked = true;</span>
+<span class="fc" id="L196">            inliersData = null;</span>
+<span class="fc" id="L197">            covariance = null;</span>
+<span class="fc" id="L198">            innerEstimator.setConfidence(confidence);</span>
+<span class="fc" id="L199">            innerEstimator.setMaxIterations(maxIterations);</span>
+<span class="fc" id="L200">            innerEstimator.setProgressDelta(progressDelta);</span>
+
+<span class="fc" id="L202">            final var distortion = innerEstimator.estimate();</span>
+<span class="fc" id="L203">            inliersData = innerEstimator.getInliersData();</span>
+<span class="fc" id="L204">            return attemptRefine(distortion);</span>
+<span class="nc" id="L205">        } catch (final com.irurueta.numerical.LockedException e) {</span>
+<span class="nc" id="L206">            throw new LockedException(e);</span>
+<span class="nc" id="L207">        } catch (final com.irurueta.numerical.NotReadyException e) {</span>
+<span class="nc" id="L208">            throw new NotReadyException(e);</span>
+        } finally {
+<span class="fc" id="L210">            locked = false;</span>
+        }
+    }
+
+    /**
+     * Returns method being used for robust estimation.
+     *
+     * @return method being used for robust estimation.
+     */
+    @Override
+    public RobustEstimatorMethod getMethod() {
+<span class="fc" id="L221">        return RobustEstimatorMethod.MSAC;</span>
+    }
+
+    /**
+     * Gets standard deviation used for the refinement, which is the threshold.
+     *
+     * @return standard deviation used for the refinement.
+     */
+    @Override
+    protected double getRefinementStandardDeviation() {
+<span class="fc" id="L231">        return threshold;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

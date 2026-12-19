@@ -1,0 +1,771 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CoconeTriangulator3D.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry</a> &gt; <span class="el_source">CoconeTriangulator3D.java</span></div><h1>CoconeTriangulator3D.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry;
+
+import com.irurueta.geometry.DelaunayTetrahedralizer3D.Tetrahedralization;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+
+/**
+ * Surface reconstruction of a cloud of 3D points sampled on a smooth closed surface, using the Cocone algorithm
+ * (Amenta, Choi, Dey and Leekha) on top of {@link VoronoiDiagram3D}.
+ * &lt;p&gt;
+ * The algorithm works as follows:
+ * &lt;ol&gt;
+ *     &lt;li&gt;The Voronoi diagram of the points is computed. For each point the &lt;i&gt;pole&lt;/i&gt; is the Voronoi vertex of
+ *     its cell that is farthest from the point, and the axis of the point is the direction from the point to its
+ *     pole. Cells of points on the convex hull are unbounded, and their axis is the average of the outward normals
+ *     of the adjacent hull triangles.&lt;/li&gt;
+ *     &lt;li&gt;The &lt;i&gt;cocone&lt;/i&gt; of a point is the complement of the double cone around its axis, with half-opening
+ *     angle {@code pi / 2 - theta} and {@code theta = pi / 8}. A Delaunay triangle is a candidate if its dual
+ *     Voronoi edge (a segment, or a ray for triangles on the convex hull) intersects the cocone of its three
+ *     vertices.&lt;/li&gt;
+ *     &lt;li&gt;Candidate triangles with a sharp edge are pruned, repeatedly: an edge is sharp if it has a single
+ *     candidate triangle or if two consecutive candidate triangles around it form an angle larger than
+ *     {@code 3 pi / 2}.&lt;/li&gt;
+ *     &lt;li&gt;The manifold is extracted by walking from the outside of the point cloud through the Delaunay
+ *     tetrahedra without crossing candidate triangles. The boundary of the tetrahedra that are not reached is the
+ *     outer surface, so candidate triangles inside the surface or sharp spurious ones are discarded. If the
+ *     boundary is not a manifold (a vertex whose adjacent triangles do not form a single fan) the outside
+ *     tetrahedra around the offending vertices are absorbed and the extraction is repeated.&lt;/li&gt;
+ * &lt;/ol&gt;
+ * The result is a closed surface made of triangles that use the original vertex instances (no Steiner points),
+ * oriented counter-clockwise when seen from outside, so that their normal points outwards. Points that are not on
+ * the reconstructed surface (such as points inside it) do not appear in the result. The points must sample the
+ * surface densely enough for the algorithm to succeed, otherwise a {@link TriangulatorException} is raised or a closed
+ * surface with the wrong shape is returned.
+ * &lt;p&gt;
+ * If there are fewer than four distinct vertices, or all of them are coplanar, the triangulation falls back to
+ * {@link DelaunayTriangulator3D}. Any other failure computing the Voronoi diagram raises a
+ * {@link TriangulatorException}. Polygons are
+ * triangulated by delegating to {@link ConstrainedDelaunayTriangulator3D}, since surface reconstruction only
+ * applies to point clouds.
+ * &lt;p&gt;
+ * Instances of this class are not thread-safe: they are meant to be configured and executed from a single thread
+ * for performance reasons.
+ * &lt;p&gt;
+ * See the documentation page
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/triangulation-cocone.html#cocone&quot;&gt;Triangulation: Cocone surface reconstruction&lt;/a&gt; and the bibliography entries
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-amenta-cocone-2002&quot;&gt;bib-amenta-cocone-2002&lt;/a&gt;,
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-amenta-cocone-1998&quot;&gt;bib-amenta-cocone-1998&lt;/a&gt;.
+ */
+public class CoconeTriangulator3D extends Triangulator3D {
+
+    /**
+     * Cocone angle theta, in radians, as recommended by the authors of the algorithm.
+     */
+    private static final double COCONE_ANGLE = Math.PI / 8.0;
+
+    /**
+     * Squared sine of the cocone angle.
+     */
+<span class="fc" id="L82">    private static final double SIN2_THETA = Math.sin(COCONE_ANGLE) * Math.sin(COCONE_ANGLE);</span>
+
+    /**
+     * Maximum number of times the reconstructed solid is grown (the outer region is shrunk) around non-manifold
+     * vertices to repair its boundary.
+     */
+    private static final int MAX_REPAIRS = 50;
+
+    /**
+     * Angle, in radians, between two consecutive candidate triangles around an edge above which the edge is sharp.
+     */
+    private static final double SHARP_ANGLE = 1.5 * Math.PI;
+
+    /**
+     * Face vertices (positions within a tetrahedron) of the face opposite to the vertex at each position, so that
+     * the face is seen counter-clockwise from outside of a positively oriented tetrahedron.
+     */
+<span class="fc" id="L99">    private static final int[][] OUTWARD_FACES = ConvexHullTriangulator3D.OUTWARD_FACES;</span>
+
+    /**
+     * Fallback triangulator for coplanar vertices.
+     */
+<span class="fc" id="L104">    private final DelaunayTriangulator3D coplanarTriangulator = new DelaunayTriangulator3D();</span>
+
+    /**
+     * Triangulator used to triangulate polygons.
+     */
+<span class="fc" id="L109">    private final ConstrainedDelaunayTriangulator3D polygonTriangulator = new ConstrainedDelaunayTriangulator3D();</span>
+
+    /**
+     * Constructor.
+     */
+<span class="fc" id="L114">    public CoconeTriangulator3D() {</span>
+        // no action needed
+<span class="fc" id="L116">    }</span>
+
+    /**
+     * Returns triangulator method.
+     *
+     * @return Triangulator method.
+     */
+    @Override
+    public TriangulatorMethod getMethod() {
+<span class="fc" id="L125">        return TriangulatorMethod.COCONE_TRIANGULATOR;</span>
+    }
+
+    /**
+     * Triangulates provided polygon by dividing it into a set of triangles, also reporting the vertex indices
+     * of each triangle.
+     * The polygon boundary is preserved.
+     *
+     * @param polygon Polygon to be triangulated.
+     * @param indices List where indices of original vertices will be stored. The list is cleared first and
+     *                one {@code int[3]} is added per resulting triangle, in the same order as the returned
+     *                triangles. Each index refers to a position in {@code polygon.getVertices()}. Notice
+     *                that vertices indices might be repeated because vertices might appear in
+     *                more than one triangle after triangulation. If this parameter is null,
+     *                indices won't be stored in this list.
+     * @return List of triangles forming the polygon that has been triangulated.
+     * @throws TriangulatorException Raised if triangulation cannot be done.
+     *                               Usually this indicates numerical instability or polygon degeneracy.
+     */
+    @Override
+    public List&lt;Triangle3D&gt; triangulate(final Polygon3D polygon, final List&lt;int[]&gt; indices)
+            throws TriangulatorException {
+<span class="fc" id="L147">        return polygonTriangulator.triangulate(polygon.getVertices(), indices);</span>
+    }
+
+    /**
+     * Reconstructs the surface sampled by a set of vertices.
+     *
+     * @param vertices List of 3D points.
+     * @return List of outward oriented triangles using the original vertices.
+     * @throws TriangulatorException Raised if triangulation cannot be done (less than {@link #MIN_VERTICES}
+     *                               vertices, non-finite vertices or no surface can be reconstructed).
+     */
+    @Override
+    public List&lt;Triangle3D&gt; triangulate(final List&lt;Point3D&gt; vertices) throws TriangulatorException {
+<span class="fc" id="L160">        return triangulate(vertices, null);</span>
+    }
+
+    /**
+     * Reconstructs the surface sampled by a set of vertices.
+     *
+     * @param vertices List of 3D points.
+     * @param indices  List where indices of original vertices of each triangle will be stored (cleared first).
+     *                 If null, indices won't be stored.
+     * @return List of outward oriented triangles using the original vertices. If there are fewer than four
+     * vertices or all of them are coplanar, the result of {@link DelaunayTriangulator3D} is returned instead.
+     * @throws TriangulatorException Raised if triangulation cannot be done (less than {@link #MIN_VERTICES}
+     *                               vertices, non-finite vertices or no surface can be reconstructed).
+     */
+    @Override
+    public List&lt;Triangle3D&gt; triangulate(final List&lt;Point3D&gt; vertices, final List&lt;int[]&gt; indices)
+            throws TriangulatorException {
+        final VoronoiDiagram3D diagram;
+        try {
+<span class="fc" id="L179">            diagram = new VoronoiDiagram3D(vertices);</span>
+<span class="fc" id="L180">        } catch (final VoronoiException e) {</span>
+            // invalid input or numerical failure: never hide it behind a planar triangulation
+<span class="fc" id="L182">            throw new TriangulatorException(&quot;Voronoi diagram of the vertices cannot be computed&quot;, e);</span>
+<span class="fc" id="L183">        }</span>
+<span class="fc bfc" id="L184" title="All 2 branches covered.">        if (diagram.isPlanar()) {</span>
+            // fewer than four distinct vertices or coplanar ones
+<span class="fc" id="L186">            return coplanarTriangulator.triangulate(vertices, indices);</span>
+        }
+
+<span class="fc" id="L189">        final var mesh = new Mesh(diagram, vertices);</span>
+<span class="fc" id="L190">        final var outside = mesh.walkOutside(mesh.prune(mesh.cocone()));</span>
+<span class="fc" id="L191">        return ConvexHullTriangulator3D.buildTriangles(vertices, mesh.extractSurface(outside), indices);</span>
+    }
+
+    /**
+     * Extracts the boundary of the region of a tetrahedralization that is not outside. Where the boundary is not a
+     * manifold, the outside tetrahedra around the offending vertices are absorbed into the solid (the outside region
+     * shrinks) and the extraction is repeated, at most {@link #MAX_REPAIRS} times. After pruning sharp candidate
+     * triangles this repair is rarely needed; it is kept as a safety net so that the result is always a manifold.
+     *
+     * @param tetrahedra positively oriented tetrahedra.
+     * @param neighbours for each tetrahedron, neighbour across the face opposite to each vertex (-1 on the hull).
+     * @param outside    for each tetrahedron, whether it is outside of the reconstructed solid. It is modified.
+     * @return faces of the surface oriented counter-clockwise when seen from outside.
+     * @throws TriangulatorException if no surface can be reconstructed or it cannot be repaired into a manifold.
+     */
+    static List&lt;int[]&gt; extractSurface(final List&lt;int[]&gt; tetrahedra, final List&lt;int[]&gt; neighbours,
+                                      final boolean[] outside) throws TriangulatorException {
+<span class="fc" id="L208">        final var tetrahedralization = new Tetrahedralization(tetrahedra, neighbours, List.of());</span>
+<span class="pc bpc" id="L209" title="1 of 2 branches missed.">        for (var repair = 0; repair &lt;= MAX_REPAIRS; repair++) {</span>
+<span class="fc bfc" id="L210" title="All 2 branches covered.">            final var faces = ConvexHullTriangulator3D.boundaryFaces(tetrahedralization, t -&gt; !outside[t]);</span>
+<span class="fc bfc" id="L211" title="All 2 branches covered.">            if (faces.isEmpty()) {</span>
+<span class="fc" id="L212">                throw new TriangulatorException(&quot;no surface can be reconstructed from the points&quot;);</span>
+            }
+<span class="fc" id="L214">            final var bad = new HashSet&lt;&gt;(nonManifoldVertices(faces));</span>
+<span class="fc bfc" id="L215" title="All 2 branches covered.">            if (bad.isEmpty()) {</span>
+<span class="fc" id="L216">                return faces;</span>
+            }
+<span class="fc bfc" id="L218" title="All 2 branches covered.">            for (var t = 0; t &lt; outside.length; t++) {</span>
+<span class="fc bfc" id="L219" title="All 4 branches covered.">                if (outside[t] &amp;&amp; Mesh.touches(tetrahedra.get(t), bad)) {</span>
+<span class="fc" id="L220">                    outside[t] = false;</span>
+                }
+            }
+        }
+<span class="nc" id="L224">        throw new TriangulatorException(&quot;the reconstructed surface is not a manifold&quot;);</span>
+    }
+
+    /**
+     * Checks whether the link of every vertex of a closed oriented surface is a single cycle.
+     *
+     * @param faces faces of the surface, each one containing three vertex indices.
+     * @return indices of the vertices whose adjacent faces do not form a single fan, which is empty for a closed
+     * manifold surface.
+     */
+    private static List&lt;Integer&gt; nonManifoldVertices(final List&lt;int[]&gt; faces) {
+<span class="fc" id="L235">        final var links = new HashMap&lt;Integer, Map&lt;Integer, Integer&gt;&gt;();</span>
+<span class="fc" id="L236">        final var bad = new TreeSet&lt;Integer&gt;();</span>
+<span class="fc bfc" id="L237" title="All 2 branches covered.">        for (final var face : faces) {</span>
+<span class="fc bfc" id="L238" title="All 2 branches covered.">            for (var i = 0; i &lt; 3; i++) {</span>
+<span class="fc" id="L239">                final var link = links.computeIfAbsent(face[i], k -&gt; new HashMap&lt;&gt;());</span>
+<span class="pc bpc" id="L240" title="1 of 2 branches missed.">                if (link.put(face[(i + 1) % 3], face[(i + 2) % 3]) != null) {</span>
+<span class="nc" id="L241">                    bad.add(face[i]);</span>
+                }
+            }
+<span class="fc" id="L244">        }</span>
+<span class="fc bfc" id="L245" title="All 2 branches covered.">        for (final var entry : links.entrySet()) {</span>
+<span class="pc bpc" id="L246" title="1 of 2 branches missed.">            if (bad.contains(entry.getKey())) {</span>
+<span class="nc" id="L247">                continue;</span>
+            }
+<span class="fc" id="L249">            final var link = entry.getValue();</span>
+<span class="fc" id="L250">            final int start = link.keySet().iterator().next();</span>
+<span class="fc" id="L251">            int current = start;</span>
+<span class="fc" id="L252">            var count = 0;</span>
+            do {
+<span class="fc" id="L254">                final var next = link.get(current);</span>
+<span class="fc" id="L255">                count++;</span>
+<span class="pc bpc" id="L256" title="2 of 4 branches missed.">                if (next == null || count &gt; link.size()) {</span>
+<span class="nc" id="L257">                    count = -1;</span>
+<span class="nc" id="L258">                    break;</span>
+                }
+<span class="fc" id="L260">                current = next;</span>
+<span class="fc bfc" id="L261" title="All 2 branches covered.">            } while (current != start);</span>
+<span class="fc bfc" id="L262" title="All 2 branches covered.">            if (count != link.size()) {</span>
+<span class="fc" id="L263">                bad.add(entry.getKey());</span>
+            }
+<span class="fc" id="L265">        }</span>
+<span class="fc" id="L266">        return new ArrayList&lt;&gt;(bad);</span>
+    }
+
+    /**
+     * Gets the coordinates of a point.
+     *
+     * @param point point.
+     * @return coordinates.
+     */
+    private static double[] coordinates(final Point3D point) {
+<span class="fc" id="L276">        return new double[]{point.getInhomX(), point.getInhomY(), point.getInhomZ()};</span>
+    }
+
+    /**
+     * Dot product of two vectors.
+     *
+     * @param a first vector.
+     * @param b second vector.
+     * @return dot product.
+     */
+    private static double dot(final double[] a, final double[] b) {
+<span class="fc" id="L287">        return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];</span>
+    }
+
+    /**
+     * Cross product of two vectors.
+     *
+     * @param a first vector.
+     * @param b second vector.
+     * @return cross product.
+     */
+    private static double[] cross(final double[] a, final double[] b) {
+<span class="fc" id="L298">        return new double[]{a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};</span>
+    }
+
+    /**
+     * Normalizes a vector.
+     *
+     * @param v vector.
+     * @return unit vector, or null if the vector has zero (or non-finite) length.
+     */
+    private static double[] normalize(final double[] v) {
+<span class="fc" id="L308">        final var norm = Math.sqrt(dot(v, v));</span>
+<span class="pc bpc" id="L309" title="2 of 4 branches missed.">        if (norm == 0.0 || !Double.isFinite(norm)) {</span>
+<span class="nc" id="L310">            return null;</span>
+        }
+<span class="fc" id="L312">        return new double[]{v[0] / norm, v[1] / norm, v[2] / norm};</span>
+    }
+
+    /**
+     * Checks whether a segment, or a ray, intersects the cocone of a point.
+     *
+     * @param p      point (apex of the cocone).
+     * @param axis   unit axis of the cocone.
+     * @param origin first point of the segment or ray.
+     * @param dir    segment vector (from first to second point) or ray direction.
+     * @param ray    true for a ray, false for a segment.
+     * @return true if any point of the segment or ray lies in the cocone.
+     */
+    private static boolean intersectsCocone(final double[] p, final double[] axis, final double[] origin,
+                                            final double[] dir, final boolean ray) {
+<span class="fc" id="L327">        final var u0 = new double[]{origin[0] - p[0], origin[1] - p[1], origin[2] - p[2]};</span>
+<span class="fc" id="L328">        final var u0n = dot(u0, axis);</span>
+<span class="fc" id="L329">        final var wn = dot(dir, axis);</span>
+        // q(s) = (u(s) · axis)^2 - sin^2(theta) |u(s)|^2 &lt;= 0 means that u(s) is in the cocone
+<span class="fc" id="L331">        final var a = wn * wn - SIN2_THETA * dot(dir, dir);</span>
+<span class="fc" id="L332">        final var b = 2.0 * (u0n * wn - SIN2_THETA * dot(u0, dir));</span>
+<span class="fc" id="L333">        final var c = u0n * u0n - SIN2_THETA * dot(u0, u0);</span>
+<span class="fc bfc" id="L334" title="All 2 branches covered.">        if (c &lt;= 0.0) {</span>
+<span class="fc" id="L335">            return true;</span>
+        }
+<span class="fc" id="L337">        final var qEnd = a + b + c;</span>
+<span class="fc bfc" id="L338" title="All 4 branches covered.">        if (!ray &amp;&amp; qEnd &lt;= 0.0) {</span>
+<span class="fc" id="L339">            return true;</span>
+        }
+<span class="pc bpc" id="L341" title="4 of 8 branches missed.">        if (ray &amp;&amp; (a &lt; 0.0 || (a == 0.0 &amp;&amp; b &lt; 0.0))) {</span>
+<span class="nc" id="L342">            return true;</span>
+        }
+<span class="fc bfc" id="L344" title="All 2 branches covered.">        if (a &gt; 0.0) {</span>
+<span class="fc" id="L345">            final var s = -b / (2.0 * a);</span>
+<span class="fc bfc" id="L346" title="All 6 branches covered.">            if (s &gt; 0.0 &amp;&amp; (ray || s &lt; 1.0)) {</span>
+<span class="fc bfc" id="L347" title="All 2 branches covered.">                return (a * s + b) * s + c &lt;= 0.0;</span>
+            }
+        }
+<span class="fc" id="L350">        return false;</span>
+    }
+
+    /**
+     * Delaunay tetrahedralization with the data needed by the Cocone algorithm.
+     */
+    private static final class Mesh {
+
+        /**
+         * Voronoi diagram of the points.
+         */
+        private final VoronoiDiagram3D diagram;
+
+        /**
+         * Coordinates of the points.
+         */
+        private final double[][] points;
+
+        /**
+         * Positively oriented Delaunay tetrahedra.
+         */
+        private final List&lt;int[]&gt; tetrahedra;
+
+        /**
+         * For each tetrahedron, neighbour across the face opposite to each vertex (-1 on the convex hull).
+         */
+        private final List&lt;int[]&gt; neighbours;
+
+        /**
+         * Circumcentres of the tetrahedra (null for degenerate ones).
+         */
+        private final double[][] centers;
+
+        /**
+         * Unit axes of the points (null for points without axis).
+         */
+        private final double[][] axes;
+
+        /**
+         * Builds the mesh.
+         *
+         * @param diagram  Voronoi diagram.
+         * @param vertices vertices used to build the diagram.
+         */
+<span class="fc" id="L394">        Mesh(final VoronoiDiagram3D diagram, final List&lt;Point3D&gt; vertices) {</span>
+<span class="fc" id="L395">            this.diagram = diagram;</span>
+<span class="fc" id="L396">            tetrahedra = diagram.getDelaunayTetrahedra();</span>
+<span class="fc" id="L397">            points = new double[vertices.size()][];</span>
+<span class="fc bfc" id="L398" title="All 2 branches covered.">            for (var i = 0; i &lt; points.length; i++) {</span>
+<span class="fc" id="L399">                points[i] = coordinates(vertices.get(i));</span>
+            }
+
+<span class="fc" id="L402">            centers = new double[tetrahedra.size()][];</span>
+<span class="fc bfc" id="L403" title="All 2 branches covered.">            for (var t = 0; t &lt; centers.length; t++) {</span>
+<span class="fc" id="L404">                final var tetrahedron = tetrahedra.get(t);</span>
+                try {
+<span class="fc" id="L406">                    centers[t] = coordinates(new Sphere(vertices.get(tetrahedron[0]), vertices.get(tetrahedron[1]),</span>
+<span class="fc" id="L407">                            vertices.get(tetrahedron[2]), vertices.get(tetrahedron[3])).getCenter());</span>
+<span class="nc" id="L408">                } catch (final CoplanarPointsException e) {</span>
+<span class="nc" id="L409">                    centers[t] = null;</span>
+<span class="fc" id="L410">                }</span>
+            }
+
+<span class="fc" id="L413">            neighbours = new ArrayList&lt;&gt;(tetrahedra.size());</span>
+<span class="fc" id="L414">            final var open = new HashMap&lt;List&lt;Integer&gt;, int[]&gt;();</span>
+<span class="fc bfc" id="L415" title="All 2 branches covered.">            for (final var ignored : tetrahedra) {</span>
+<span class="fc" id="L416">                neighbours.add(new int[]{-1, -1, -1, -1});</span>
+<span class="fc" id="L417">            }</span>
+<span class="fc bfc" id="L418" title="All 2 branches covered.">            for (var t = 0; t &lt; tetrahedra.size(); t++) {</span>
+<span class="fc" id="L419">                final var tetrahedron = tetrahedra.get(t);</span>
+<span class="fc bfc" id="L420" title="All 2 branches covered.">                for (var i = 0; i &lt; OUTWARD_FACES.length; i++) {</span>
+<span class="fc" id="L421">                    final var key = key(tetrahedron, OUTWARD_FACES[i]);</span>
+<span class="fc" id="L422">                    final var other = open.remove(key);</span>
+<span class="fc bfc" id="L423" title="All 2 branches covered.">                    if (other == null) {</span>
+<span class="fc" id="L424">                        open.put(key, new int[]{t, i});</span>
+                    } else {
+<span class="fc" id="L426">                        neighbours.get(t)[i] = other[0];</span>
+<span class="fc" id="L427">                        neighbours.get(other[0])[other[1]] = t;</span>
+                    }
+                }
+            }
+<span class="fc" id="L431">            axes = computeAxes(vertices.size());</span>
+<span class="fc" id="L432">        }</span>
+
+        /**
+         * Finds the candidate triangles, whose dual Voronoi edge intersects the cocone of their three vertices.
+         *
+         * @return for each tetrahedron and face position, whether the face is a candidate triangle.
+         */
+        boolean[][] cocone() {
+<span class="fc" id="L440">            final var candidate = new boolean[tetrahedra.size()][4];</span>
+<span class="fc bfc" id="L441" title="All 2 branches covered.">            for (var t = 0; t &lt; tetrahedra.size(); t++) {</span>
+<span class="fc" id="L442">                final var tetrahedron = tetrahedra.get(t);</span>
+<span class="fc bfc" id="L443" title="All 2 branches covered.">                for (var i = 0; i &lt; OUTWARD_FACES.length; i++) {</span>
+<span class="fc" id="L444">                    final var neighbour = neighbours.get(t)[i];</span>
+<span class="fc bfc" id="L445" title="All 4 branches covered.">                    if (neighbour &gt;= 0 &amp;&amp; neighbour &lt; t) {</span>
+<span class="fc" id="L446">                        continue;</span>
+                    }
+<span class="fc" id="L448">                    final var face = OUTWARD_FACES[i];</span>
+<span class="fc bfc" id="L449" title="All 2 branches covered.">                    final var normal = neighbour &lt; 0 ? outwardNormal(tetrahedron, face) : null;</span>
+<span class="fc bfc" id="L450" title="All 2 branches covered.">                    if (isCocone(tetrahedron, face, t, neighbour, normal)) {</span>
+<span class="fc" id="L451">                        candidate[t][i] = true;</span>
+<span class="fc bfc" id="L452" title="All 2 branches covered.">                        if (neighbour &gt;= 0) {</span>
+<span class="fc" id="L453">                            candidate[neighbour][indexOf(neighbours.get(neighbour), t)] = true;</span>
+                        }
+                    }
+                }
+            }
+<span class="fc" id="L458">            return candidate;</span>
+        }
+
+        /**
+         * Prunes candidate triangles having sharp edges, repeatedly until no sharp edge remains. An edge is sharp
+         * when it has a single candidate triangle, or when two consecutive candidate triangles around it form an
+         * angle larger than {@link #SHARP_ANGLE} (3 pi / 2), i.e. all its candidate triangles lie within a wedge
+         * narrower than pi / 2. Such triangles cannot belong to a smooth closed surface.
+         *
+         * @param candidate candidate triangles, see {@link #cocone()}. It is modified.
+         * @return pruned candidate triangles (the same array).
+         */
+        boolean[][] prune(final boolean[][] candidate) {
+<span class="fc" id="L471">            var changed = true;</span>
+<span class="fc bfc" id="L472" title="All 2 branches covered.">            while (changed) {</span>
+<span class="fc" id="L473">                changed = false;</span>
+                // each candidate triangle is stored once, by the tetrahedron with the lowest index sharing it
+<span class="fc" id="L475">                final var edges = new HashMap&lt;List&lt;Integer&gt;, List&lt;int[]&gt;&gt;();</span>
+<span class="fc bfc" id="L476" title="All 2 branches covered.">                for (var t = 0; t &lt; tetrahedra.size(); t++) {</span>
+<span class="fc bfc" id="L477" title="All 2 branches covered.">                    for (var i = 0; i &lt; OUTWARD_FACES.length; i++) {</span>
+<span class="fc" id="L478">                        final var neighbour = neighbours.get(t)[i];</span>
+<span class="fc bfc" id="L479" title="All 6 branches covered.">                        if (!candidate[t][i] || (neighbour &gt;= 0 &amp;&amp; neighbour &lt; t)) {</span>
+<span class="fc" id="L480">                            continue;</span>
+                        }
+<span class="fc" id="L482">                        final var tetrahedron = tetrahedra.get(t);</span>
+<span class="fc" id="L483">                        final var face = OUTWARD_FACES[i];</span>
+<span class="fc bfc" id="L484" title="All 2 branches covered.">                        for (var k = 0; k &lt; 3; k++) {</span>
+<span class="fc" id="L485">                            final var a = tetrahedron[face[k]];</span>
+<span class="fc" id="L486">                            final var b = tetrahedron[face[(k + 1) % 3]];</span>
+<span class="fc" id="L487">                            final var c = tetrahedron[face[(k + 2) % 3]];</span>
+<span class="fc" id="L488">                            edges.computeIfAbsent(List.of(Math.min(a, b), Math.max(a, b)), e -&gt; new ArrayList&lt;&gt;())</span>
+<span class="fc" id="L489">                                    .add(new int[]{t, i, c});</span>
+                        }
+                    }
+                }
+<span class="fc bfc" id="L493" title="All 2 branches covered.">                for (final var entry : edges.entrySet()) {</span>
+<span class="fc" id="L494">                    final var triangles = entry.getValue();</span>
+<span class="fc bfc" id="L495" title="All 2 branches covered.">                    if (!isSharp(entry.getKey().get(0), entry.getKey().get(1), triangles)) {</span>
+<span class="fc" id="L496">                        continue;</span>
+                    }
+<span class="fc bfc" id="L498" title="All 2 branches covered.">                    for (final var triangle : triangles) {</span>
+<span class="fc" id="L499">                        final var t = triangle[0];</span>
+<span class="fc" id="L500">                        final var i = triangle[1];</span>
+<span class="fc bfc" id="L501" title="All 2 branches covered.">                        if (candidate[t][i]) {</span>
+<span class="fc" id="L502">                            candidate[t][i] = false;</span>
+<span class="fc" id="L503">                            final var neighbour = neighbours.get(t)[i];</span>
+<span class="fc bfc" id="L504" title="All 2 branches covered.">                            if (neighbour &gt;= 0) {</span>
+<span class="fc" id="L505">                                candidate[neighbour][indexOf(neighbours.get(neighbour), t)] = false;</span>
+                            }
+<span class="fc" id="L507">                            changed = true;</span>
+                        }
+<span class="fc" id="L509">                    }</span>
+<span class="fc" id="L510">                }</span>
+<span class="fc" id="L511">            }</span>
+<span class="fc" id="L512">            return candidate;</span>
+        }
+
+        /**
+         * Marks the tetrahedra reachable from the outside of the point cloud without crossing candidate triangles.
+         *
+         * @param candidate candidate triangles, see {@link #cocone()}.
+         * @return for each tetrahedron, whether it belongs to the outer region.
+         */
+        boolean[] walkOutside(final boolean[][] candidate) {
+<span class="fc" id="L522">            final var outside = new boolean[tetrahedra.size()];</span>
+<span class="fc" id="L523">            final var stack = new ArrayList&lt;Integer&gt;();</span>
+<span class="fc bfc" id="L524" title="All 2 branches covered.">            for (var t = 0; t &lt; outside.length; t++) {</span>
+<span class="fc bfc" id="L525" title="All 2 branches covered.">                for (var i = 0; i &lt; OUTWARD_FACES.length; i++) {</span>
+<span class="fc bfc" id="L526" title="All 6 branches covered.">                    if (neighbours.get(t)[i] &lt; 0 &amp;&amp; !candidate[t][i] &amp;&amp; !outside[t]) {</span>
+<span class="fc" id="L527">                        outside[t] = true;</span>
+<span class="fc" id="L528">                        stack.add(t);</span>
+                    }
+                }
+            }
+<span class="fc bfc" id="L532" title="All 2 branches covered.">            while (!stack.isEmpty()) {</span>
+<span class="fc" id="L533">                final var t = stack.remove(stack.size() - 1);</span>
+<span class="fc bfc" id="L534" title="All 2 branches covered.">                for (var i = 0; i &lt; OUTWARD_FACES.length; i++) {</span>
+<span class="fc" id="L535">                    final var neighbour = neighbours.get(t)[i];</span>
+<span class="fc bfc" id="L536" title="All 6 branches covered.">                    if (neighbour &gt;= 0 &amp;&amp; !candidate[t][i] &amp;&amp; !outside[neighbour]) {</span>
+<span class="fc" id="L537">                        outside[neighbour] = true;</span>
+<span class="fc" id="L538">                        stack.add(neighbour);</span>
+                    }
+                }
+<span class="fc" id="L541">            }</span>
+<span class="fc" id="L542">            return outside;</span>
+        }
+
+        /**
+         * Extracts the reconstructed surface, see {@link CoconeTriangulator3D#extractSurface(List, List, boolean[])}.
+         *
+         * @param outside outer region, see {@link #walkOutside(boolean[][])}. It is modified.
+         * @return faces of the surface oriented counter-clockwise when seen from outside.
+         * @throws TriangulatorException if no surface can be reconstructed.
+         */
+        List&lt;int[]&gt; extractSurface(final boolean[] outside) throws TriangulatorException {
+<span class="fc" id="L553">            return CoconeTriangulator3D.extractSurface(tetrahedra, neighbours, outside);</span>
+        }
+
+        /**
+         * Builds a key identifying a face regardless of the order of its vertices.
+         *
+         * @param tetrahedron tetrahedron.
+         * @param face        positions of the vertices of the face within the tetrahedron.
+         * @return sorted vertex indices of the face.
+         */
+        private static List&lt;Integer&gt; key(final int[] tetrahedron, final int[] face) {
+<span class="fc" id="L564">            final var sorted = new int[]{tetrahedron[face[0]], tetrahedron[face[1]], tetrahedron[face[2]]};</span>
+<span class="fc" id="L565">            Arrays.sort(sorted);</span>
+<span class="fc" id="L566">            return List.of(sorted[0], sorted[1], sorted[2]);</span>
+        }
+
+        /**
+         * Finds a value within an array.
+         *
+         * @param array array to be searched.
+         * @param value value to be found.
+         * @return position of the value, or -1 if absent.
+         */
+        private static int indexOf(final int[] array, final int value) {
+<span class="pc bpc" id="L577" title="1 of 2 branches missed.">            for (var i = 0; i &lt; array.length; i++) {</span>
+<span class="fc bfc" id="L578" title="All 2 branches covered.">                if (array[i] == value) {</span>
+<span class="fc" id="L579">                    return i;</span>
+                }
+            }
+<span class="nc" id="L582">            return -1;</span>
+        }
+
+        /**
+         * Checks whether a tetrahedron has any of the given vertices.
+         *
+         * @param tetrahedron tetrahedron.
+         * @param vertices    vertex indices.
+         * @return true if the tetrahedron uses any of the vertices.
+         */
+        private static boolean touches(final int[] tetrahedron, final Set&lt;Integer&gt; vertices) {
+<span class="fc bfc" id="L593" title="All 2 branches covered.">            for (final var vertex : tetrahedron) {</span>
+<span class="fc bfc" id="L594" title="All 2 branches covered.">                if (vertices.contains(vertex)) {</span>
+<span class="fc" id="L595">                    return true;</span>
+                }
+            }
+<span class="fc" id="L598">            return false;</span>
+        }
+
+        /**
+         * Checks whether an edge is sharp for the given candidate triangles around it.
+         *
+         * @param a         first vertex of the edge.
+         * @param b         second vertex of the edge.
+         * @param triangles candidate triangles sharing the edge, each one containing the tetrahedron, the face
+         *                  position and the vertex of the triangle opposite to the edge.
+         * @return true if the edge is sharp.
+         */
+        private boolean isSharp(final int a, final int b, final List&lt;int[]&gt; triangles) {
+<span class="fc bfc" id="L611" title="All 2 branches covered.">            if (triangles.size() &lt; 2) {</span>
+<span class="fc" id="L612">                return true;</span>
+            }
+<span class="fc" id="L614">            final var pa = points[a];</span>
+<span class="fc" id="L615">            final var axis = normalize(new double[]{points[b][0] - pa[0], points[b][1] - pa[1],</span>
+                    points[b][2] - pa[2]});
+<span class="pc bpc" id="L617" title="1 of 2 branches missed.">            if (axis == null) {</span>
+<span class="nc" id="L618">                return false;</span>
+            }
+            // orthonormal basis (u, v) of the plane perpendicular to the edge
+<span class="fc bfc" id="L621" title="All 2 branches covered.">            final var helper = Math.abs(axis[0]) &lt; 0.9 ? new double[]{1.0, 0.0, 0.0} : new double[]{0.0, 1.0, 0.0};</span>
+<span class="fc" id="L622">            final var u = normalize(cross(axis, helper));</span>
+<span class="pc bpc" id="L623" title="1 of 2 branches missed.">            if (u == null) {</span>
+<span class="nc" id="L624">                return false;</span>
+            }
+<span class="fc" id="L626">            final var v = cross(axis, u);</span>
+<span class="fc" id="L627">            final var angles = new double[triangles.size()];</span>
+<span class="fc bfc" id="L628" title="All 2 branches covered.">            for (var k = 0; k &lt; angles.length; k++) {</span>
+<span class="fc" id="L629">                final var pc = points[triangles.get(k)[2]];</span>
+<span class="fc" id="L630">                final var w = new double[]{pc[0] - pa[0], pc[1] - pa[1], pc[2] - pa[2]};</span>
+<span class="fc" id="L631">                angles[k] = Math.atan2(dot(w, v), dot(w, u));</span>
+            }
+<span class="fc" id="L633">            Arrays.sort(angles);</span>
+<span class="fc" id="L634">            var maxGap = angles[0] + 2.0 * Math.PI - angles[angles.length - 1];</span>
+<span class="fc bfc" id="L635" title="All 2 branches covered.">            for (var k = 1; k &lt; angles.length; k++) {</span>
+<span class="fc" id="L636">                maxGap = Math.max(maxGap, angles[k] - angles[k - 1]);</span>
+            }
+<span class="fc bfc" id="L638" title="All 2 branches covered.">            return maxGap &gt; SHARP_ANGLE;</span>
+        }
+
+        /**
+         * Computes the unit outward normal of a face of a positively oriented tetrahedron.
+         *
+         * @param tetrahedron tetrahedron.
+         * @param face        positions of the vertices of the face within the tetrahedron.
+         * @return unit normal, or null if the face is degenerate.
+         */
+        private double[] outwardNormal(final int[] tetrahedron, final int[] face) {
+<span class="fc" id="L649">            final var a = points[tetrahedron[face[0]]];</span>
+<span class="fc" id="L650">            final var b = points[tetrahedron[face[1]]];</span>
+<span class="fc" id="L651">            final var c = points[tetrahedron[face[2]]];</span>
+<span class="fc" id="L652">            final var ux = b[0] - a[0];</span>
+<span class="fc" id="L653">            final var uy = b[1] - a[1];</span>
+<span class="fc" id="L654">            final var uz = b[2] - a[2];</span>
+<span class="fc" id="L655">            final var vx = c[0] - a[0];</span>
+<span class="fc" id="L656">            final var vy = c[1] - a[1];</span>
+<span class="fc" id="L657">            final var vz = c[2] - a[2];</span>
+<span class="fc" id="L658">            return normalize(new double[]{uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx});</span>
+        }
+
+        /**
+         * Checks whether the Voronoi edge dual to a Delaunay triangle intersects the cocone of its vertices.
+         *
+         * @param tetrahedron tetrahedron owning the triangle.
+         * @param face        positions of the vertices of the triangle within the tetrahedron.
+         * @param t           index of the tetrahedron.
+         * @param neighbour   tetrahedron on the other side of the triangle, or -1 on the convex hull.
+         * @param normal      outward normal of the triangle if it is on the convex hull, null otherwise.
+         * @return true if the triangle is a candidate.
+         */
+        private boolean isCocone(final int[] tetrahedron, final int[] face, final int t, final int neighbour,
+                                 final double[] normal) {
+<span class="fc" id="L673">            final var origin = centers[t];</span>
+<span class="pc bpc" id="L674" title="1 of 2 branches missed.">            if (origin == null) {</span>
+<span class="nc" id="L675">                return false;</span>
+            }
+            final double[] dir;
+<span class="fc bfc" id="L678" title="All 2 branches covered.">            if (neighbour &gt;= 0) {</span>
+<span class="fc" id="L679">                final var end = centers[neighbour];</span>
+<span class="pc bpc" id="L680" title="1 of 2 branches missed.">                if (end == null) {</span>
+<span class="nc" id="L681">                    return false;</span>
+                }
+<span class="fc" id="L683">                dir = new double[]{end[0] - origin[0], end[1] - origin[1], end[2] - origin[2]};</span>
+<span class="pc bpc" id="L684" title="1 of 2 branches missed.">            } else if (normal != null) {</span>
+<span class="fc" id="L685">                dir = normal;</span>
+            } else {
+<span class="nc" id="L687">                return false;</span>
+            }
+<span class="fc bfc" id="L689" title="All 2 branches covered.">            for (final var position : face) {</span>
+<span class="fc" id="L690">                final var vertex = tetrahedron[position];</span>
+<span class="fc" id="L691">                final var axis = axes[vertex];</span>
+<span class="pc bpc" id="L692" title="1 of 6 branches missed.">                if (axis == null || !intersectsCocone(points[vertex], axis, origin, dir, neighbour &lt; 0)) {</span>
+<span class="fc" id="L693">                    return false;</span>
+                }
+            }
+<span class="fc" id="L696">            return true;</span>
+        }
+
+        /**
+         * Computes the axis of each point: direction to its pole, or average outward normal of the adjacent hull
+         * triangles when its Voronoi cell is unbounded.
+         *
+         * @param n number of points.
+         * @return axes, null for points that are not a vertex of any tetrahedron or have no valid axis.
+         */
+        private double[][] computeAxes(final int n) {
+<span class="fc" id="L707">            final var hullNormals = new double[n][3];</span>
+<span class="fc" id="L708">            final var used = new boolean[n];</span>
+<span class="fc bfc" id="L709" title="All 2 branches covered.">            for (var t = 0; t &lt; tetrahedra.size(); t++) {</span>
+<span class="fc" id="L710">                final var tetrahedron = tetrahedra.get(t);</span>
+<span class="fc bfc" id="L711" title="All 2 branches covered.">                for (final var vertex : tetrahedron) {</span>
+<span class="fc" id="L712">                    used[vertex] = true;</span>
+                }
+<span class="fc bfc" id="L714" title="All 2 branches covered.">                for (var i = 0; i &lt; OUTWARD_FACES.length; i++) {</span>
+<span class="fc bfc" id="L715" title="All 2 branches covered.">                    if (neighbours.get(t)[i] &gt;= 0) {</span>
+<span class="fc" id="L716">                        continue;</span>
+                    }
+<span class="fc" id="L718">                    final var normal = outwardNormal(tetrahedron, OUTWARD_FACES[i]);</span>
+<span class="pc bpc" id="L719" title="1 of 2 branches missed.">                    if (normal == null) {</span>
+<span class="nc" id="L720">                        continue;</span>
+                    }
+<span class="fc bfc" id="L722" title="All 2 branches covered.">                    for (final var position : OUTWARD_FACES[i]) {</span>
+<span class="fc" id="L723">                        final var sum = hullNormals[tetrahedron[position]];</span>
+<span class="fc" id="L724">                        sum[0] += normal[0];</span>
+<span class="fc" id="L725">                        sum[1] += normal[1];</span>
+<span class="fc" id="L726">                        sum[2] += normal[2];</span>
+                    }
+                }
+            }
+
+<span class="fc" id="L731">            final var result = new double[n][];</span>
+<span class="fc bfc" id="L732" title="All 2 branches covered.">            for (var i = 0; i &lt; n; i++) {</span>
+<span class="fc bfc" id="L733" title="All 2 branches covered.">                if (!used[i]) {</span>
+<span class="fc" id="L734">                    continue;</span>
+                }
+<span class="fc" id="L736">                final var cell = diagram.getCell(i);</span>
+<span class="fc bfc" id="L737" title="All 2 branches covered.">                if (!cell.isBounded()) {</span>
+<span class="fc" id="L738">                    result[i] = normalize(hullNormals[i]);</span>
+                }
+<span class="fc bfc" id="L740" title="All 2 branches covered.">                if (result[i] == null) {</span>
+<span class="fc" id="L741">                    result[i] = poleDirection(i, cell);</span>
+                }
+            }
+<span class="fc" id="L744">            return result;</span>
+        }
+
+        /**
+         * Computes the direction from a point to the farthest vertex of its Voronoi cell.
+         *
+         * @param index index of the point.
+         * @param cell  Voronoi cell of the point.
+         * @return unit direction, or null if the cell has no vertices.
+         */
+        private double[] poleDirection(final int index, final VoronoiCell3D cell) {
+<span class="fc" id="L755">            final var p = points[index];</span>
+<span class="fc" id="L756">            double[] best = null;</span>
+<span class="fc" id="L757">            var bestDistance = -1.0;</span>
+<span class="fc bfc" id="L758" title="All 2 branches covered.">            for (final var vertex : cell.getVertices()) {</span>
+<span class="fc" id="L759">                final var d = new double[]{vertex.getInhomX() - p[0], vertex.getInhomY() - p[1],</span>
+<span class="fc" id="L760">                        vertex.getInhomZ() - p[2]};</span>
+<span class="fc" id="L761">                final var distance = dot(d, d);</span>
+<span class="fc bfc" id="L762" title="All 2 branches covered.">                if (distance &gt; bestDistance) {</span>
+<span class="fc" id="L763">                    bestDistance = distance;</span>
+<span class="fc" id="L764">                    best = d;</span>
+                }
+<span class="fc" id="L766">            }</span>
+<span class="pc bpc" id="L767" title="1 of 2 branches missed.">            return best != null ? normalize(best) : null;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

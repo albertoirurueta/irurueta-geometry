@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>LineEstimationHelper.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.estimators</a> &gt; <span class="el_source">LineEstimationHelper.java</span></div><h1>LineEstimationHelper.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.estimators;
+
+import com.irurueta.geometry.CoincidentLinesException;
+import com.irurueta.geometry.Line2D;
+
+/**
+ * Package-private helper containing code shared by estimators based on 2D line correspondences.
+ */
+final class LineEstimationHelper {
+
+    /**
+     * Utility class, not meant to be instantiated.
+     */
+    private LineEstimationHelper() {
+    }
+
+    /**
+     * Normalizes the parameters of provided line so that its normal vector
+     * (a, b) has unit norm, without modifying provided line.
+     *
+     * @param line line to be normalized.
+     * @return array containing normalized parameters a, b and c.
+     * @throws CoincidentLinesException if line is located at infinity, and
+     *                                  hence it has no defined normal.
+     */
+    static double[] normalizedParameters(final Line2D line) throws CoincidentLinesException {
+<span class="fc" id="L42">        final var a = line.getA();</span>
+<span class="fc" id="L43">        final var b = line.getB();</span>
+<span class="fc" id="L44">        final var norm = Math.sqrt(a * a + b * b);</span>
+<span class="fc bfc" id="L45" title="All 2 branches covered.">        if (norm == 0.0) {</span>
+<span class="fc" id="L46">            throw new CoincidentLinesException();</span>
+        }
+<span class="fc" id="L48">        return new double[]{a / norm, b / norm, line.getC() / norm};</span>
+    }
+
+    /**
+     * Estimates the rotation angle from the average of doubled angle differences between output and input
+     * normals, which is invariant to the unknown sign of each line.
+     * The returned angle is defined modulo π (the π ambiguity must be resolved by the caller).
+     *
+     * @param inputParams  normalized input line parameters (a, b, c), as returned by
+     *                     {@link #normalizedParameters(Line2D)}.
+     * @param outputParams normalized output line parameters (a, b, c), as returned by
+     *                     {@link #normalizedParameters(Line2D)}.
+     * @return rotation angle in radians, in range (-π/2, π/2].
+     */
+    static double averageRotationAngle(final double[][] inputParams, final double[][] outputParams) {
+<span class="fc" id="L63">        var sumSin = 0.0;</span>
+<span class="fc" id="L64">        var sumCos = 0.0;</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">        for (var i = 0; i &lt; inputParams.length; i++) {</span>
+<span class="fc" id="L66">            final var in = inputParams[i];</span>
+<span class="fc" id="L67">            final var out = outputParams[i];</span>
+<span class="fc" id="L68">            final var delta = Math.atan2(out[1], out[0]) - Math.atan2(in[1], in[0]);</span>
+<span class="fc" id="L69">            sumSin += Math.sin(2.0 * delta);</span>
+<span class="fc" id="L70">            sumCos += Math.cos(2.0 * delta);</span>
+        }
+<span class="fc" id="L72">        return 0.5 * Math.atan2(sumSin, sumCos);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 400" font-family="'Segoe UI', Helvetica, Arial, sans-serif">
+  <rect x="0" y="0" width="900" height="400" fill="#ffffff"/>
+  <text x="450" y="26" text-anchor="middle" font-size="17" fill="#111827" font-weight="600">Constrained Delaunay: ear clipping followed by Lawson flips (locked boundary)</text>
+  <rect x="20" y="48" width="420" height="270" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+  <rect x="460" y="48" width="420" height="270" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+  <polygon points="403.9,259.7 403.9,114.7 317,172.7" fill="none" stroke="none" stroke-width="0" stroke-linejoin="round"/>
+  <polygon points="56.1,259.7 403.9,259.7 317,172.7" fill="none" stroke="none" stroke-width="0" stroke-linejoin="round"/>
+  <polygon points="56.1,259.7 317,172.7 230,114.7" fill="none" stroke="none" stroke-width="0" stroke-linejoin="round"/>
+  <polygon points="56.1,259.7 230,114.7 143,172.7" fill="#fecaca" fill-opacity="0.8" stroke="none" stroke-width="0" stroke-linejoin="round"/>
+  <polygon points="56.1,259.7 143,172.7 56.1,114.7" fill="none" stroke="none" stroke-width="0" stroke-linejoin="round"/>
+  <clipPath id="clip0"><rect x="30" y="88" width="400" height="210"/></clipPath>
+  <g clip-path="url(#clip0)">
+  <circle cx="199.4" cy="254.8" r="143.4" fill="none" stroke="#d97706" stroke-width="1.5" stroke-dasharray="5 4"/>
+  </g>
+  <line x1="317" y1="172.7" x2="403.9" y2="259.7" stroke="#334155" stroke-width="1.5"/>
+  <line x1="317" y1="172.7" x2="56.1" y2="259.7" stroke="#334155" stroke-width="1.5"/>
+  <line x1="230" y1="114.7" x2="56.1" y2="259.7" stroke="#dc2626" stroke-width="2.5" stroke-dasharray="7 4"/>
+  <line x1="143" y1="172.7" x2="56.1" y2="259.7" stroke="#334155" stroke-width="1.5"/>
+  <line x1="56.1" y1="259.7" x2="403.9" y2="259.7" stroke="#2563eb" stroke-width="3.5"/>
+  <line x1="403.9" y1="259.7" x2="403.9" y2="114.7" stroke="#2563eb" stroke-width="3.5"/>
+  <line x1="403.9" y1="114.7" x2="317" y2="172.7" stroke="#2563eb" stroke-width="3.5"/>
+  <line x1="317" y1="172.7" x2="230" y2="114.7" stroke="#2563eb" stroke-width="3.5"/>
+  <line x1="230" y1="114.7" x2="143" y2="172.7" stroke="#2563eb" stroke-width="3.5"/>
+  <line x1="143" y1="172.7" x2="56.1" y2="114.7" stroke="#2563eb" stroke-width="3.5"/>
+  <line x1="56.1" y1="114.7" x2="56.1" y2="259.7" stroke="#2563eb" stroke-width="3.5"/>
+  <circle cx="56.1" cy="259.7" r="4" fill="#111827"/>
+  <text x="36.3" y="270.1" font-size="13" fill="#111827">v0</text>
+  <circle cx="403.9" cy="259.7" r="4" fill="#111827"/>
+  <text x="413.7" y="270.1" font-size="13" fill="#111827">v1</text>
+  <circle cx="403.9" cy="114.7" r="4" fill="#111827"/>
+  <text x="413.7" y="114.4" font-size="13" fill="#111827">v2</text>
+  <circle cx="317" cy="172.7" r="4" fill="#111827"/>
+  <text x="327.7" y="175.4" font-size="13" fill="#111827">v3</text>
+  <circle cx="230" cy="114.7" r="4" fill="#111827"/>
+  <text x="225" y="105.7" font-size="13" fill="#111827">v4</text>
+  <circle cx="143" cy="172.7" r="4" fill="#111827"/>
+  <text x="122.3" y="175.4" font-size="13" fill="#111827">v5</text>
+  <circle cx="56.1" cy="114.7" r="4" fill="#111827"/>
+  <text x="36.3" y="114.4" font-size="13" fill="#111827">v6</text>
+  <text x="230" y="276" text-anchor="middle" font-size="12.5" fill="#d97706" font-weight="600">the dashed circle through v0, v3, v4 contains v5</text>
+  <text x="230" y="294" text-anchor="middle" font-size="13" fill="#dc2626" font-weight="600">smallest angle 5.2°, 5 triangles</text>
+  <polygon points="843.9,259.7 843.9,114.7 757,172.7" fill="none" stroke="none" stroke-width="0" stroke-linejoin="round"/>
+  <polygon points="496.1,259.7 843.9,259.7 757,172.7" fill="none" stroke="none" stroke-width="0" stroke-linejoin="round"/>
+  <polygon points="670,114.7 583,172.7 757,172.7" fill="#bbf7d0" fill-opacity="0.8" stroke="none" stroke-width="0" stroke-linejoin="round"/>
+  <polygon points="583,172.7 496.1,259.7 757,172.7" fill="#bbf7d0" fill-opacity="0.8" stroke="none" stroke-width="0" stroke-linejoin="round"/>
+  <polygon points="496.1,259.7 583,172.7 496.1,114.7" fill="none" stroke="none" stroke-width="0" stroke-linejoin="round"/>
+  <line x1="757" y1="172.7" x2="843.9" y2="259.7" stroke="#334155" stroke-width="1.5"/>
+  <line x1="757" y1="172.7" x2="496.1" y2="259.7" stroke="#334155" stroke-width="1.5"/>
+  <line x1="583" y1="172.7" x2="757" y2="172.7" stroke="#16a34a" stroke-width="3"/>
+  <line x1="583" y1="172.7" x2="496.1" y2="259.7" stroke="#334155" stroke-width="1.5"/>
+  <line x1="496.1" y1="259.7" x2="843.9" y2="259.7" stroke="#2563eb" stroke-width="3.5"/>
+  <line x1="843.9" y1="259.7" x2="843.9" y2="114.7" stroke="#2563eb" stroke-width="3.5"/>
+  <line x1="843.9" y1="114.7" x2="757" y2="172.7" stroke="#2563eb" stroke-width="3.5"/>
+  <line x1="757" y1="172.7" x2="670" y2="114.7" stroke="#2563eb" stroke-width="3.5"/>
+  <line x1="670" y1="114.7" x2="583" y2="172.7" stroke="#2563eb" stroke-width="3.5"/>
+  <line x1="583" y1="172.7" x2="496.1" y2="114.7" stroke="#2563eb" stroke-width="3.5"/>
+  <line x1="496.1" y1="114.7" x2="496.1" y2="259.7" stroke="#2563eb" stroke-width="3.5"/>
+  <circle cx="496.1" cy="259.7" r="4" fill="#111827"/>
+  <text x="476.3" y="270.1" font-size="13" fill="#111827">v0</text>
+  <circle cx="843.9" cy="259.7" r="4" fill="#111827"/>
+  <text x="853.7" y="270.1" font-size="13" fill="#111827">v1</text>
+  <circle cx="843.9" cy="114.7" r="4" fill="#111827"/>
+  <text x="853.7" y="114.4" font-size="13" fill="#111827">v2</text>
+  <circle cx="757" cy="172.7" r="4" fill="#111827"/>
+  <text x="767.7" y="175.4" font-size="13" fill="#111827">v3</text>
+  <circle cx="670" cy="114.7" r="4" fill="#111827"/>
+  <text x="665" y="105.7" font-size="13" fill="#111827">v4</text>
+  <circle cx="583" cy="172.7" r="4" fill="#111827"/>
+  <text x="562.3" y="175.4" font-size="13" fill="#111827">v5</text>
+  <circle cx="496.1" cy="114.7" r="4" fill="#111827"/>
+  <text x="476.3" y="114.4" font-size="13" fill="#111827">v6</text>
+  <text x="670" y="276" text-anchor="middle" font-size="12.5" fill="#334155">v3 v5 replaces v0 v4; the boundary is unchanged</text>
+  <text x="670" y="294" text-anchor="middle" font-size="13" fill="#16a34a" font-weight="600">smallest angle 18.4°, 5 triangles</text>
+  <text x="230" y="72" text-anchor="middle" font-size="14" fill="#111827" font-weight="600">1. Ear clipping (VanGoghTriangulator2D)</text>
+  <text x="670" y="72" text-anchor="middle" font-size="14" fill="#111827" font-weight="600">2. After the flips (ConstrainedDelaunayTriangulator2D)</text>
+  <line x1="40" y1="345" x2="76" y2="345" stroke="#2563eb" stroke-width="4"/>
+  <text x="84" y="349" font-size="13" fill="#111827">locked polygon edge</text>
+  <line x1="250" y1="345" x2="286" y2="345" stroke="#334155" stroke-width="1.5"/>
+  <text x="294" y="349" font-size="13" fill="#111827">interior diagonal</text>
+  <line x1="430" y1="345" x2="466" y2="345" stroke="#dc2626" stroke-width="2.5" stroke-dasharray="7 4"/>
+  <text x="474" y="349" font-size="13" fill="#111827">illegal diagonal</text>
+  <line x1="600" y1="345" x2="636" y2="345" stroke="#16a34a" stroke-width="3"/>
+  <text x="644" y="349" font-size="13" fill="#111827">diagonal created by the flip</text>
+  <text x="450" y="382" text-anchor="middle" font-size="13" fill="#334155">Smallest angle over all triangles, computed with the library: 5.2° before the flips, 18.4° after them.</text>
+</svg>

@@ -1,0 +1,1094 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Triangulation: choosing a method :: Irurueta Geometry</title>
+    <meta name="description" content="Overview of the seven TriangulatorMethod values of Triangulator2D and Triangulator3D: comparison table, decision diagram, method selection pipeline, the polygon indices contract and the warnings about cached triangles, the list overload and the 2D mapping of the 3D methods.">
+    <meta name="keywords" content="triangulation, TriangulatorMethod, Triangulator2D, Triangulator3D, ear clipping, Van Gogh, Delaunay, constrained Delaunay, alpha shapes, Cocone, convex hull, automatic, polygon indices">
+    <meta name="generator" content="Antora 3.2.2">
+    <link rel="stylesheet" href="../../_/css/site.css">
+    <link rel="stylesheet" href="../../pagefind/pagefind-ui.css">
+    <link rel="stylesheet" href="../../_/css/pagefind-site.css">
+<link rel="icon" type="image/svg+xml" href="../../_/img/logo.svg">
+  </head>
+  <body class="article">
+<script type="module">import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs'; mermaid.initialize({"startOnLoad":true}); </script><header class="header">
+  <nav class="navbar">
+    <div class="navbar-brand">
+      <a class="navbar-item" href="../.."><img src="../../_/img/logo.svg" alt="Irurueta Geometry" class="navbar-brand-logo">Irurueta Geometry</a>
+      <div class="navbar-item search hide-for-print">
+        <div id="search"></div>
+      </div>
+    </div>
+  </nav>
+</header>
+<div class="body">
+<div class="nav-container" data-component="irurueta-geometry" data-version="1.6.2">
+  <aside class="nav">
+    <div class="panels">
+<div class="nav-panel-menu is-active" data-panel="menu">
+  <nav class="nav-menu">
+    <button class="nav-menu-toggle" aria-label="Toggle expand/collapse all" style="display: none"></button>
+    <h3 class="title"><a href="index.html">Irurueta Geometry</a></h3>
+<ul class="nav-list">
+  <!-- nav-tree override -->
+  <li class="nav-item is-active" data-depth="0">
+<ul class="nav-list">
+  <!-- nav-tree override -->
+  <li class="nav-item is-active" data-depth="1">
+    <a class="nav-link" href="index.html">Irurueta Geometry</a>
+  </li>
+  <li class="nav-item is-active" data-depth="1">
+    <a class="nav-link" href="whats-new.html">What&#8217;s New</a>
+  </li>
+  <li class="nav-item is-active" data-depth="1">
+    <a class="nav-link" href="installation.html">Installation</a>
+  </li>
+  <li class="nav-item is-active" data-depth="1">
+    <a class="nav-link" href="notation.html">Notation and conventions</a>
+  </li>
+  <li class="nav-item is-active" data-depth="1">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">Geometric entities</span>
+<ul class="nav-list">
+  <!-- nav-tree override -->
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="transformations.html">Transformations</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="rotations.html">Rotations</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="points-lines-planes.html">Points, Lines and Planes</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="conics-quadrics.html">Conics and Quadrics</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="triangles-polygons.html">Triangles and Polygons</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="voronoi-diagrams.html">Voronoi Diagrams</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="boxes-kdtrees.html">Boxes and KD-Trees</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item is-active" data-depth="1">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">Triangulation</span>
+<ul class="nav-list">
+  <!-- nav-tree override -->
+  <li class="nav-item is-current-page is-active" data-depth="2">
+    <a class="nav-link" href="triangulation.html">Triangulation: choosing a method</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="triangulation-ear-clipping.html">Triangulation: ear clipping</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="triangulation-delaunay.html">Triangulation: Delaunay</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="triangulation-constrained-delaunay.html">Triangulation: constrained Delaunay</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="triangulation-convex-hull.html">Triangulation: convex hull in 3D</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="triangulation-alpha-shapes.html">Triangulation: alpha shapes</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="triangulation-cocone.html">Triangulation: Cocone surface reconstruction</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="triangulation-automatic.html">Triangulation: automatic method</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item is-active" data-depth="1">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">Camera model</span>
+<ul class="nav-list">
+  <!-- nav-tree override -->
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="pinhole-camera.html">Pinhole Camera</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distorted-pinhole-camera.html">Camera with lens distortion: DistortedPinholeCamera</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item is-active" data-depth="1">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">Lens distortion</span>
+<ul class="nav-list">
+  <!-- nav-tree override -->
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="lens-distortion.html">Lens Distortion</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-radial.html">Lens distortion: Brown radial model</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-brown-conrady.html">Lens distortion: Brown-Conrady model</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-rational.html">Lens distortion: rational model</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-kannala-brandt.html">Lens distortion: Kannala-Brandt fisheye model</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-field-of-view.html">Lens distortion: field of view model</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-thin-prism-fisheye.html">Lens distortion: thin prism fisheye model</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-division.html">Lens distortion: division model</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item is-active" data-depth="1">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">Estimators</span>
+<ul class="nav-list">
+  <!-- nav-tree override -->
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="estimators.html">Estimators</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="point-line-plane-estimators.html">Point, Line and Plane Estimators</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="conic-quadric-estimators.html">Conic and Quadric Estimators</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="transformation-estimators.html">Transformation Estimators</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="pinhole-camera-estimators.html">Pinhole Camera Estimators</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-estimators.html">Distortion estimators: overview</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-estimators-radial.html">Distortion estimators: Brown radial</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-estimators-linear.html">Distortion estimators: linear fits</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-estimators-rational.html">Distortion estimators: rational model</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-estimators-field-of-view.html">Distortion estimators: field of view</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-estimators-robust.html">Distortion estimators: robust estimators and refiners</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item is-active" data-depth="1">
+    <a class="nav-link" href="reference.html">Reference</a>
+  </li>
+</ul>
+  </li>
+</ul>
+  </nav>
+</div>
+<div class="nav-panel-explore" data-panel="explore">
+  <div class="context">
+    <span class="title">Irurueta Geometry</span>
+    <span class="version">1.6.2</span>
+  </div>
+  <ul class="components">
+    <li class="component is-current">
+      <div class="title"><a href="index.html">Irurueta Geometry</a></div>
+      <ul class="versions">
+        <li class="version is-current is-latest">
+          <a href="index.html">1.6.2</a>
+        </li>
+      </ul>
+    </li>
+  </ul>
+</div>
+    </div>
+  </aside>
+</div>
+<main class="article">
+<div class="toolbar" role="navigation">
+<button class="nav-toggle"></button>
+  <a href="index.html" class="home-link"></a>
+<nav class="breadcrumbs" aria-label="breadcrumbs">
+  <ul>
+    <li><a href="index.html">Irurueta Geometry</a></li>
+    <li>Triangulation</li>
+    <li><a href="triangulation.html">Triangulation: choosing a method</a></li>
+  </ul>
+</nav>
+<div class="edit-this-page"><a href="https://github.com/albertoirurueta/irurueta-geometry/edit/develop/docs/modules/ROOT/pages/triangulation.adoc">Edit this Page</a></div>
+</div>
+  <div class="content">
+<aside class="toc sidebar" data-title="Contents" data-levels="2">
+  <div class="toc-menu"></div>
+</aside>
+<article class="doc" data-pagefind-body>
+<span data-pagefind-filter="component[data-component]" data-component="Irurueta Geometry" hidden></span>
+<h1 class="page">Triangulation: choosing a method</h1>
+<div id="preamble">
+<div class="sectionbody">
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+This documentation was generated with the assistance of AI. Please report any inaccuracies.
+</td>
+</tr>
+</table>
+</div>
+<div class="paragraph">
+<p><code>Triangulator2D</code> and <code>Triangulator3D</code> turn a polygon or a point cloud into triangles, and <code>TriangulatorMethod</code> selects
+the algorithm. This page compares the seven methods, helps to choose one and explains what is common to all of them:
+how <code>Polygon2D</code>/<code>Polygon3D</code> select and cache a method and the contract of the <code>indices</code> list. Each method has its own
+page (listed in <a href="#comparison">Comparison of the seven methods</a>), the triangles and polygons themselves are on <a href="triangles-polygons.html" class="xref page">Triangles and Polygons</a>, and the
+symbols follow <a href="notation.html" class="xref page">Notation and conventions</a>.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="problem"><a class="anchor" href="#problem"></a>Two kinds of input</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>All the methods answer the same question, "which triangles?", but they read their input in two different ways, and
+choosing the wrong reading is the most common mistake:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>An <strong>ordered polygon boundary</strong>: the vertex <span class="steminline"> <svg style="vertical-align: -0.025ex; overflow: visible;" xmlns="http://www.w3.org/2000/svg" width="0.781ex" height="1.52ex" role="img" focusable="false" viewBox="0 -661 345 672"><g stroke="currentColor" fill="currentColor" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><path data-c="1D456" d="M184 600Q184 624 203 642T247 661Q265 661 277 649T290 619Q290 596 270 577T226 557Q211 557 198 567T184 600ZM21 287Q21 295 30 318T54 369T98 420T158 442Q197 442 223 419T250 357Q250 340 236 301T196 196T154 83Q149 61 149 51Q149 26 166 26Q175 26 185 29T208 43T235 78T260 137Q263 149 265 151T282 153Q302 153 302 143Q302 135 293 112T268 61T223 11T161 -11Q129 -11 102 10T74 74Q74 91 79 106T122 220Q160 321 166 341T173 380Q173 404 156 404H154Q124 404 99 371T61 287Q60 286 59 284T58 281T56 279T53 278T49 278T41 278H27Q21 284 21 287Z"></path></g></g></g></svg> </span> is joined to the vertex <span class="steminline"> <svg style="vertical-align: -0.186ex; overflow: visible;" xmlns="http://www.w3.org/2000/svg" width="4.677ex" height="1.692ex" role="img" focusable="false" viewBox="0 -666 2067.4 748"><g stroke="currentColor" fill="currentColor" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><path data-c="1D456" d="M184 600Q184 624 203 642T247 661Q265 661 277 649T290 619Q290 596 270 577T226 557Q211 557 198 567T184 600ZM21 287Q21 295 30 318T54 369T98 420T158 442Q197 442 223 419T250 357Q250 340 236 301T196 196T154 83Q149 61 149 51Q149 26 166 26Q175 26 185 29T208 43T235 78T260 137Q263 149 265 151T282 153Q302 153 302 143Q302 135 293 112T268 61T223 11T161 -11Q129 -11 102 10T74 74Q74 91 79 106T122 220Q160 321 166 341T173 380Q173 404 156 404H154Q124 404 99 371T61 287Q60 286 59 284T58 281T56 279T53 278T49 278T41 278H27Q21 284 21 287Z"></path></g><g data-mml-node="mo" transform="translate(567.2,0)"><path data-c="2B" d="M56 237T56 250T70 270H369V420L370 570Q380 583 389 583Q402 583 409 568V270H707Q722 262 722 250T707 230H409V-68Q401 -82 391 -82H389H387Q375 -82 369 -68V230H70Q56 237 56 250Z"></path></g><g data-mml-node="mn" transform="translate(1567.4,0)"><path data-c="31" d="M213 578L200 573Q186 568 160 563T102 556H83V602H102Q149 604 189 617T245 641T273 663Q275 666 285 666Q294 666 302 660V361L303 61Q310 54 315 52T339 48T401 46H427V0H416Q395 3 257 3Q121 3 100 0H88V46H114Q136 46 152 46T177 47T193 50T201 52T207 57T213 61V578Z"></path></g></g></g></svg> </span>, and the result must cover the
+inside of that boundary, concave corners included, using the polygon vertices only. <code>VAN_GOGH_TRIANGULATOR</code>,
+<code>CONSTRAINED_DELAUNAY_TRIANGULATOR</code> and <code>AUTOMATIC_TRIANGULATOR</code> always read a list this way.</p>
+</li>
+<li>
+<p>An <strong>unordered point cloud</strong>: the order of the list is irrelevant, the result depends only on the set of points and
+covers their convex hull (<code>DELAUNAY_TRIANGULATOR</code>), a shape that follows them (<code>ALPHA_SHAPE_TRIANGULATOR</code>) or the
+surface they sample (<code>CONVEX_HULL_TRIANGULATOR</code>, <code>COCONE_TRIANGULATOR</code>).</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>The <code>triangulate(Polygon)</code> overload of every triangulator keeps the boundary of the polygon, whatever the method
+(<a href="#polygon-indices">Triangulating with polygon indices</a>). The <code>triangulate(List)</code> overloads, which are the ones that <code>Polygon2D.getTriangles()</code> and
+<code>Polygon3D.getTriangles()</code> call (<a href="#pipeline">Method selection</a>), read the list as described above, which depends on the method.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="comparison"><a class="anchor" href="#comparison"></a>Comparison of the seven methods</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p><code>TriangulatorMethod</code> has seven values. <code>Triangulator2D.create(method)</code> and <code>Triangulator3D.create(method)</code> instantiate
+the class of the first table. All the classes can be used directly, and all of them are <strong>not thread-safe</strong>: they are
+meant to be configured and executed from a single thread. In the tables the <code>_TRIANGULATOR</code> suffix of the values is
+omitted.</p>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 27.2727%;">
+<col style="width: 45.4545%;">
+<col style="width: 27.2728%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top"><code>TriangulatorMethod</code></th>
+<th class="tableblock halign-left valign-top">Classes (2D and 3D)</th>
+<th class="tableblock halign-left valign-top">Read more</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>VAN_GOGH</code> (default)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">2D: <code>VanGoghTriangulator2D</code><br>
+3D: <code>VanGoghTriangulator3D</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="triangulation-ear-clipping.html" class="xref page">Ear clipping</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>DELAUNAY</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">2D: <code>DelaunayTriangulator2D</code><br>
+3D: <code>DelaunayTriangulator3D</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="triangulation-delaunay.html" class="xref page">Delaunay</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>CONSTRAINED_DELAUNAY</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">2D: <code>ConstrainedDelaunayTriangulator2D</code><br>
+3D: <code>ConstrainedDelaunayTriangulator3D</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="triangulation-constrained-delaunay.html" class="xref page">Constrained Delaunay</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>CONVEX_HULL</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">2D: <code>DelaunayTriangulator2D</code> (mapped)<br>
+3D: <code>ConvexHullTriangulator3D</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="triangulation-convex-hull.html" class="xref page">Convex hull</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>ALPHA_SHAPE</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">2D: <code>AlphaShapeTriangulator2D</code><br>
+3D: <code>AlphaShapeTriangulator3D</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="triangulation-alpha-shapes.html" class="xref page">Alpha shapes</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>COCONE</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">2D: <code>DelaunayTriangulator2D</code> (mapped)<br>
+3D: <code>CoconeTriangulator3D</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="triangulation-cocone.html" class="xref page">Cocone</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>AUTOMATIC</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">2D: <code>AutomaticTriangulator2D</code><br>
+3D: <code>AutomaticTriangulator3D</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="triangulation-automatic.html" class="xref page">Automatic</a></p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p>The table below describes what each method does with the same input. "Boundary kept" refers to
+<code>triangulate(polygon)</code>, "list" to <code>triangulate(List)</code>.</p>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 20%;">
+<col style="width: 40%;">
+<col style="width: 40%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Method</th>
+<th class="tableblock halign-left valign-top">Input of the list overload</th>
+<th class="tableblock halign-left valign-top">Boundary kept; interior points</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>VAN_GOGH</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Ordered polygon, either orientation (2D reverses its working copy when the polygon is clockwise; triangles are
+ counterclockwise and the indices refer to the order of the caller, see
+ <a href="triangulation-ear-clipping.html#scan-diagram" class="xref page">Ear clipping</a>). The 3D class accepts both orientations too.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Yes. There are no interior points: every vertex is a polygon vertex.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>DELAUNAY</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Unordered point set: Delaunay triangulation of its convex hull. 3D: the points are projected on their best fit
+ plane.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>triangulate(polygon)</code>: a convex polygon is triangulated directly, a concave one is delegated to the constrained
+ method, so yes. List: no, the convex hull is covered. A very thin convex polygon or cloud is triangulated again with a
+ sweep and edge flips if the engine loses area, and a <code>TriangulatorException</code> is thrown if it cannot be covered
+ (<a href="triangulation-delaunay.html#thin-clouds" class="xref page">very thin clouds</a>). All the distinct points are vertices.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>CONSTRAINED_DELAUNAY</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Ordered polygon, either orientation (2D clockwise lists are handled by ear clipping). 3D: projected with the Newell normal.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Yes, boundary edges are locked. No interior points.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>CONVEX_HULL</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">3D: unordered cloud, boundary of its convex hull. 2D: Delaunay triangulation (mapped).</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>triangulate(polygon)</code>: delegates to the constrained method, yes. List: no. Interior points are not used.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>ALPHA_SHAPE</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Unordered cloud: the Delaunay triangles (2D) or the boundary of the Delaunay tetrahedra (3D) whose circumradius is
+ not larger than alpha.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>triangulate(polygon)</code>: delegates to the constrained method, yes. List: no. Points that belong to no kept simplex do
+ not
+ appear.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>COCONE</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">3D: unordered cloud sampling a smooth closed surface. 2D: Delaunay triangulation (mapped).</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>triangulate(polygon)</code>: delegates to the constrained method, yes. List: no. Points that are not on the surface do
+ not appear.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>AUTOMATIC</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Ordered polygon, always (all its overloads).</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Yes. No interior points.</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p>The parameters and the complexity of each method:</p>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 20%;">
+<col style="width: 40%;">
+<col style="width: 40%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Method</th>
+<th class="tableblock halign-left valign-top">Parameters</th>
+<th class="tableblock halign-left valign-top">Complexity</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>VAN_GOGH</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">None.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Between <span class="steminline"> <svg style="vertical-align: -0.566ex; overflow: visible;" xmlns="http://www.w3.org/2000/svg" width="5.866ex" height="2.452ex" role="img" focusable="false" viewBox="0 -833.9 2592.6 1083.9"><g stroke="currentColor" fill="currentColor" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><path data-c="398" d="M56 340Q56 423 86 494T164 610T270 680T388 705Q521 705 621 601T722 341Q722 260 693 191T617 75T510 4T388 -22T267 3T160 74T85 189T56 340ZM610 339Q610 428 590 495T535 598T463 651T384 668Q332 668 289 638T221 566Q168 485 168 339Q168 274 176 235Q189 158 228 105T324 28Q356 16 388 16Q415 16 442 24T501 54T555 111T594 205T610 339ZM223 263V422H263V388H514V422H554V263H514V297H263V263H223Z"></path></g><g data-mml-node="mo" transform="translate(778,0)"><path data-c="28" d="M94 250Q94 319 104 381T127 488T164 576T202 643T244 695T277 729T302 750H315H319Q333 750 333 741Q333 738 316 720T275 667T226 581T184 443T167 250T184 58T225 -81T274 -167T316 -220T333 -241Q333 -250 318 -250H315H302L274 -226Q180 -141 137 -14T94 250Z"></path></g><g data-mml-node="msup" transform="translate(1167,0)"><g data-mml-node="mi"><path data-c="1D45B" d="M21 287Q22 293 24 303T36 341T56 388T89 425T135 442Q171 442 195 424T225 390T231 369Q231 367 232 367L243 378Q304 442 382 442Q436 442 469 415T503 336T465 179T427 52Q427 26 444 26Q450 26 453 27Q482 32 505 65T540 145Q542 153 560 153Q580 153 580 145Q580 144 576 130Q568 101 554 73T508 17T439 -10Q392 -10 371 17T350 73Q350 92 386 193T423 345Q423 404 379 404H374Q288 404 229 303L222 291L189 157Q156 26 151 16Q138 -11 108 -11Q95 -11 87 -5T76 7T74 17Q74 30 112 180T152 343Q153 348 153 366Q153 405 129 405Q91 405 66 305Q60 285 60 284Q58 278 41 278H27Q21 284 21 287Z"></path></g><g data-mml-node="mn" transform="translate(633,363) scale(0.707)"><path data-c="32" d="M109 429Q82 429 66 447T50 491Q50 562 103 614T235 666Q326 666 387 610T449 465Q449 422 429 383T381 315T301 241Q265 210 201 149L142 93L218 92Q375 92 385 97Q392 99 409 186V189H449V186Q448 183 436 95T421 3V0H50V19V31Q50 38 56 46T86 81Q115 113 136 137Q145 147 170 174T204 211T233 244T261 278T284 308T305 340T320 369T333 401T340 431T343 464Q343 527 309 573T212 619Q179 619 154 602T119 569T109 550Q109 549 114 549Q132 549 151 535T170 489Q170 464 154 447T109 429Z"></path></g></g><g data-mml-node="mo" transform="translate(2203.6,0)"><path data-c="29" d="M60 749L64 750Q69 750 74 750H86L114 726Q208 641 251 514T294 250Q294 182 284 119T261 12T224 -76T186 -143T145 -194T113 -227T90 -246Q87 -249 86 -250H74Q66 -250 63 -250T58 -247T55 -238Q56 -237 66 -225Q221 -64 221 250T66 725Q56 737 55 738Q55 746 60 749Z"></path></g></g></g></svg> </span> and <span class="steminline"> <svg style="vertical-align: -0.566ex; overflow: visible;" xmlns="http://www.w3.org/2000/svg" width="5.832ex" height="2.451ex" role="img" focusable="false" viewBox="0 -833.2 2577.6 1083.2"><g stroke="currentColor" fill="currentColor" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><path data-c="1D442" d="M740 435Q740 320 676 213T511 42T304 -22Q207 -22 138 35T51 201Q50 209 50 244Q50 346 98 438T227 601Q351 704 476 704Q514 704 524 703Q621 689 680 617T740 435ZM637 476Q637 565 591 615T476 665Q396 665 322 605Q242 542 200 428T157 216Q157 126 200 73T314 19Q404 19 485 98T608 313Q637 408 637 476Z"></path></g><g data-mml-node="mo" transform="translate(763,0)"><path data-c="28" d="M94 250Q94 319 104 381T127 488T164 576T202 643T244 695T277 729T302 750H315H319Q333 750 333 741Q333 738 316 720T275 667T226 581T184 443T167 250T184 58T225 -81T274 -167T316 -220T333 -241Q333 -250 318 -250H315H302L274 -226Q180 -141 137 -14T94 250Z"></path></g><g data-mml-node="msup" transform="translate(1152,0)"><g data-mml-node="mi"><path data-c="1D45B" d="M21 287Q22 293 24 303T36 341T56 388T89 425T135 442Q171 442 195 424T225 390T231 369Q231 367 232 367L243 378Q304 442 382 442Q436 442 469 415T503 336T465 179T427 52Q427 26 444 26Q450 26 453 27Q482 32 505 65T540 145Q542 153 560 153Q580 153 580 145Q580 144 576 130Q568 101 554 73T508 17T439 -10Q392 -10 371 17T350 73Q350 92 386 193T423 345Q423 404 379 404H374Q288 404 229 303L222 291L189 157Q156 26 151 16Q138 -11 108 -11Q95 -11 87 -5T76 7T74 17Q74 30 112 180T152 343Q153 348 153 366Q153 405 129 405Q91 405 66 305Q60 285 60 284Q58 278 41 278H27Q21 284 21 287Z"></path></g><g data-mml-node="mn" transform="translate(633,363) scale(0.707)"><path data-c="33" d="M127 463Q100 463 85 480T69 524Q69 579 117 622T233 665Q268 665 277 664Q351 652 390 611T430 522Q430 470 396 421T302 350L299 348Q299 347 308 345T337 336T375 315Q457 262 457 175Q457 96 395 37T238 -22Q158 -22 100 21T42 130Q42 158 60 175T105 193Q133 193 151 175T169 130Q169 119 166 110T159 94T148 82T136 74T126 70T118 67L114 66Q165 21 238 21Q293 21 321 74Q338 107 338 175V195Q338 290 274 322Q259 328 213 329L171 330L168 332Q166 335 166 348Q166 366 174 366Q202 366 232 371Q266 376 294 413T322 525V533Q322 590 287 612Q265 626 240 626Q208 626 181 615T143 592T132 580H135Q138 579 143 578T153 573T165 566T175 555T183 540T186 520Q186 498 172 481T127 463Z"></path></g></g><g data-mml-node="mo" transform="translate(2188.6,0)"><path data-c="29" d="M60 749L64 750Q69 750 74 750H86L114 726Q208 641 251 514T294 250Q294 182 284 119T261 12T224 -76T186 -143T145 -194T113 -227T90 -246Q87 -249 86 -250H74Q66 -250 63 -250T58 -247T55 -238Q56 -237 66 -225Q221 -64 221 250T66 725Q56 737 55 738Q55 746 60 749Z"></path></g></g></g></svg> </span> (<a href="triangulation-ear-clipping.html#ear-complexity" class="xref page">derivation</a>).</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>DELAUNAY</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">None.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Expected <span class="steminline"> <svg style="vertical-align: -0.566ex; overflow: visible;" xmlns="http://www.w3.org/2000/svg" width="11.15ex" height="2.262ex" role="img" focusable="false" viewBox="0 -750 4928.3 1000"><g stroke="currentColor" fill="currentColor" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><path data-c="1D442" d="M740 435Q740 320 676 213T511 42T304 -22Q207 -22 138 35T51 201Q50 209 50 244Q50 346 98 438T227 601Q351 704 476 704Q514 704 524 703Q621 689 680 617T740 435ZM637 476Q637 565 591 615T476 665Q396 665 322 605Q242 542 200 428T157 216Q157 126 200 73T314 19Q404 19 485 98T608 313Q637 408 637 476Z"></path></g><g data-mml-node="mo" transform="translate(763,0)"><path data-c="28" d="M94 250Q94 319 104 381T127 488T164 576T202 643T244 695T277 729T302 750H315H319Q333 750 333 741Q333 738 316 720T275 667T226 581T184 443T167 250T184 58T225 -81T274 -167T316 -220T333 -241Q333 -250 318 -250H315H302L274 -226Q180 -141 137 -14T94 250Z"></path></g><g data-mml-node="mi" transform="translate(1152,0)"><path data-c="1D441" d="M234 637Q231 637 226 637Q201 637 196 638T191 649Q191 676 202 682Q204 683 299 683Q376 683 387 683T401 677Q612 181 616 168L670 381Q723 592 723 606Q723 633 659 637Q635 637 635 648Q635 650 637 660Q641 676 643 679T653 683Q656 683 684 682T767 680Q817 680 843 681T873 682Q888 682 888 672Q888 650 880 642Q878 637 858 637Q787 633 769 597L620 7Q618 0 599 0Q585 0 582 2Q579 5 453 305L326 604L261 344Q196 88 196 79Q201 46 268 46H278Q284 41 284 38T282 19Q278 6 272 0H259Q228 2 151 2Q123 2 100 2T63 2T46 1Q31 1 31 10Q31 14 34 26T39 40Q41 46 62 46Q130 49 150 85Q154 91 221 362L289 634Q287 635 234 637Z"></path></g><g data-mml-node="mi" transform="translate(2206.7,0)"><path data-c="6C" d="M42 46H56Q95 46 103 60V68Q103 77 103 91T103 124T104 167T104 217T104 272T104 329Q104 366 104 407T104 482T104 542T103 586T103 603Q100 622 89 628T44 637H26V660Q26 683 28 683L38 684Q48 685 67 686T104 688Q121 689 141 690T171 693T182 694H185V379Q185 62 186 60Q190 52 198 49Q219 46 247 46H263V0H255L232 1Q209 2 183 2T145 3T107 3T57 1L34 0H26V46H42Z"></path><path data-c="6F" d="M28 214Q28 309 93 378T250 448Q340 448 405 380T471 215Q471 120 407 55T250 -10Q153 -10 91 57T28 214ZM250 30Q372 30 372 193V225V250Q372 272 371 288T364 326T348 362T317 390T268 410Q263 411 252 411Q222 411 195 399Q152 377 139 338T126 246V226Q126 130 145 91Q177 30 250 30Z" transform="translate(278,0)"></path><path data-c="67" d="M329 409Q373 453 429 453Q459 453 472 434T485 396Q485 382 476 371T449 360Q416 360 412 390Q410 404 415 411Q415 412 416 414V415Q388 412 363 393Q355 388 355 386Q355 385 359 381T368 369T379 351T388 325T392 292Q392 230 343 187T222 143Q172 143 123 171Q112 153 112 133Q112 98 138 81Q147 75 155 75T227 73Q311 72 335 67Q396 58 431 26Q470 -13 470 -72Q470 -139 392 -175Q332 -206 250 -206Q167 -206 107 -175Q29 -140 29 -75Q29 -39 50 -15T92 18L103 24Q67 55 67 108Q67 155 96 193Q52 237 52 292Q52 355 102 398T223 442Q274 442 318 416L329 409ZM299 343Q294 371 273 387T221 404Q192 404 171 388T145 343Q142 326 142 292Q142 248 149 227T179 192Q196 182 222 182Q244 182 260 189T283 207T294 227T299 242Q302 258 302 292T299 343ZM403 -75Q403 -50 389 -34T348 -11T299 -2T245 0H218Q151 0 138 -6Q118 -15 107 -34T95 -74Q95 -84 101 -97T122 -127T170 -155T250 -167Q319 -167 361 -139T403 -75Z" transform="translate(778,0)"></path></g><g data-mml-node="mo" transform="translate(3484.7,0)"><path data-c="2061" d=""></path></g><g data-mml-node="mi" transform="translate(3651.3,0)"><path data-c="1D441" d="M234 637Q231 637 226 637Q201 637 196 638T191 649Q191 676 202 682Q204 683 299 683Q376 683 387 683T401 677Q612 181 616 168L670 381Q723 592 723 606Q723 633 659 637Q635 637 635 648Q635 650 637 660Q641 676 643 679T653 683Q656 683 684 682T767 680Q817 680 843 681T873 682Q888 682 888 672Q888 650 880 642Q878 637 858 637Q787 633 769 597L620 7Q618 0 599 0Q585 0 582 2Q579 5 453 305L326 604L261 344Q196 88 196 79Q201 46 268 46H278Q284 41 284 38T282 19Q278 6 272 0H259Q228 2 151 2Q123 2 100 2T63 2T46 1Q31 1 31 10Q31 14 34 26T39 40Q41 46 62 46Q130 49 150 85Q154 91 221 362L289 634Q287 635 234 637Z"></path></g><g data-mml-node="mo" transform="translate(4539.3,0)"><path data-c="29" d="M60 749L64 750Q69 750 74 750H86L114 726Q208 641 251 514T294 250Q294 182 284 119T261 12T224 -76T186 -143T145 -194T113 -227T90 -246Q87 -249 86 -250H74Q66 -250 63 -250T58 -247T55 -238Q56 -237 66 -225Q221 -64 221 250T66 725Q56 737 55 738Q55 746 60 749Z"></path></g></g></g></svg> </span> for the insertion of the Numerical Recipes engine (randomised, fixed seed). This
+ documentation does not bound the hull repair and the final flip pass.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>CONSTRAINED_DELAUNAY</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">None.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The cost of ear clipping, plus flip sweeps capped at 10 times the number of triangles.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>CONVEX_HULL</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">None.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">That of <code>DelaunayTetrahedralizer3D</code>, see <a href="voronoi-diagrams.html#complexity" class="xref page">Voronoi diagrams, complexity</a>. The size
+ of the result is linear in the number of points.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>ALPHA_SHAPE</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>setAlpha(double)</code>: strictly positive, <code>Double.POSITIVE_INFINITY</code> accepted (otherwise <code>IllegalArgumentException</code>).
+ <code>setAutomaticAlpha()</code> (the default): 3 times the mean nearest neighbour distance of the points, computed on each call.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">That of the Delaunay triangulation or tetrahedralization, plus a linear filter (and a k-d tree query per point for the
+ automatic alpha).</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>COCONE</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">None (the cocone angle <span class="steminline"> <svg style="vertical-align: -0.566ex; overflow: visible;" xmlns="http://www.w3.org/2000/svg" width="3.552ex" height="2.262ex" role="img" focusable="false" viewBox="0 -750 1570 1000"><g stroke="currentColor" fill="currentColor" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><path data-c="1D70B" d="M132 -11Q98 -11 98 22V33L111 61Q186 219 220 334L228 358H196Q158 358 142 355T103 336Q92 329 81 318T62 297T53 285Q51 284 38 284Q19 284 19 294Q19 300 38 329T93 391T164 429Q171 431 389 431Q549 431 553 430Q573 423 573 402Q573 371 541 360Q535 358 472 358H408L405 341Q393 269 393 222Q393 170 402 129T421 65T431 37Q431 20 417 5T381 -10Q370 -10 363 -7T347 17T331 77Q330 86 330 121Q330 170 339 226T357 318T367 358H269L268 354Q268 351 249 275T206 114T175 17Q164 -11 132 -11Z"></path></g><g data-mml-node="TeXAtom" data-mjx-texclass="ORD" transform="translate(570,0)"><g data-mml-node="mo"><path data-c="2F" d="M423 750Q432 750 438 744T444 730Q444 725 271 248T92 -240Q85 -250 75 -250Q68 -250 62 -245T56 -231Q56 -221 230 257T407 740Q411 750 423 750Z"></path></g></g><g data-mml-node="mn" transform="translate(1070,0)"><path data-c="38" d="M70 417T70 494T124 618T248 666Q319 666 374 624T429 515Q429 485 418 459T392 417T361 389T335 371T324 363L338 354Q352 344 366 334T382 323Q457 264 457 174Q457 95 399 37T249 -22Q159 -22 101 29T43 155Q43 263 172 335L154 348Q133 361 127 368Q70 417 70 494ZM286 386L292 390Q298 394 301 396T311 403T323 413T334 425T345 438T355 454T364 471T369 491T371 513Q371 556 342 586T275 624Q268 625 242 625Q201 625 165 599T128 534Q128 511 141 492T167 463T217 431Q224 426 228 424L286 386ZM250 21Q308 21 350 55T392 137Q392 154 387 169T375 194T353 216T330 234T301 253T274 270Q260 279 244 289T218 306L210 311Q204 311 181 294T133 239T107 157Q107 98 150 60T250 21Z"></path></g></g></g></svg> </span> and the 50 repairs are constants).</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">That of the Voronoi diagram and the tetrahedralization it needs, plus the pruning and the manifold extraction.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>AUTOMATIC</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">None.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">That of the rule that is applied: constant for a triangle or a quad, Delaunay for a convex polygon, constrained for a
+ concave one.</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p>The number of triangles of the result and what happens with degenerate input:</p>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 20%;">
+<col style="width: 30%;">
+<col style="width: 50%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Method</th>
+<th class="tableblock halign-left valign-top">Number of triangles</th>
+<th class="tableblock halign-left valign-top">Fallbacks and errors</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>VAN_GOGH</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><span class="steminline"> <svg style="vertical-align: -0.186ex; overflow: visible;" xmlns="http://www.w3.org/2000/svg" width="5.254ex" height="1.692ex" role="img" focusable="false" viewBox="0 -666 2322.4 748"><g stroke="currentColor" fill="currentColor" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><path data-c="1D45B" d="M21 287Q22 293 24 303T36 341T56 388T89 425T135 442Q171 442 195 424T225 390T231 369Q231 367 232 367L243 378Q304 442 382 442Q436 442 469 415T503 336T465 179T427 52Q427 26 444 26Q450 26 453 27Q482 32 505 65T540 145Q542 153 560 153Q580 153 580 145Q580 144 576 130Q568 101 554 73T508 17T439 -10Q392 -10 371 17T350 73Q350 92 386 193T423 345Q423 404 379 404H374Q288 404 229 303L222 291L189 157Q156 26 151 16Q138 -11 108 -11Q95 -11 87 -5T76 7T74 17Q74 30 112 180T152 343Q153 348 153 366Q153 405 129 405Q91 405 66 305Q60 285 60 284Q58 278 41 278H27Q21 284 21 287Z"></path></g><g data-mml-node="mo" transform="translate(822.2,0)"><path data-c="2212" d="M84 237T84 250T98 270H679Q694 262 694 250T679 230H98Q84 237 84 250Z"></path></g><g data-mml-node="mn" transform="translate(1822.4,0)"><path data-c="32" d="M109 429Q82 429 66 447T50 491Q50 562 103 614T235 666Q326 666 387 610T449 465Q449 422 429 383T381 315T301 241Q265 210 201 149L142 93L218 92Q375 92 385 97Q392 99 409 186V189H449V186Q448 183 436 95T421 3V0H50V19V31Q50 38 56 46T86 81Q115 113 136 137Q145 147 170 174T204 211T233 244T261 278T284 308T305 340T320 369T333 401T340 431T343 464Q343 527 309 573T212 619Q179 619 154 602T119 569T109 550Q109 549 114 549Q132 549 151 535T170 489Q170 464 154 447T109 429Z"></path></g></g></g></svg> </span> for a polygon of <span class="steminline"> <svg style="vertical-align: -0.025ex; overflow: visible;" xmlns="http://www.w3.org/2000/svg" width="1.357ex" height="1.025ex" role="img" focusable="false" viewBox="0 -442 600 453"><g stroke="currentColor" fill="currentColor" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><path data-c="1D45B" d="M21 287Q22 293 24 303T36 341T56 388T89 425T135 442Q171 442 195 424T225 390T231 369Q231 367 232 367L243 378Q304 442 382 442Q436 442 469 415T503 336T465 179T427 52Q427 26 444 26Q450 26 453 27Q482 32 505 65T540 145Q542 153 560 153Q580 153 580 145Q580 144 576 130Q568 101 554 73T508 17T439 -10Q392 -10 371 17T350 73Q350 92 386 193T423 345Q423 404 379 404H374Q288 404 229 303L222 291L189 157Q156 26 151 16Q138 -11 108 -11Q95 -11 87 -5T76 7T74 17Q74 30 112 180T152 343Q153 348 153 366Q153 405 129 405Q91 405 66 305Q60 285 60 284Q58 278 41 278H27Q21 284 21 287Z"></path></g></g></g></svg> </span> vertices, clockwise or counterclockwise (a colinear final triangle is dropped, and
+ so are repeated vertices and flat corners left when no ear is found, so there can be fewer). Triangles of zero area
+ are never returned.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">No fallback. <code>TriangulatorException</code> for fewer than 3 vertices, a degenerate polygon (colinear, coincident or
+ non-finite vertices), or an ear scan that finds neither an ear nor a flat corner (some self-intersecting polygons
+ in 2D; others give a meaningless result without an exception).</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>DELAUNAY</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><span class="steminline"> <svg style="vertical-align: -0.357ex; overflow: visible;" xmlns="http://www.w3.org/2000/svg" width="12.27ex" height="1.902ex" role="img" focusable="false" viewBox="0 -683 5423.2 840.8"><g stroke="currentColor" fill="currentColor" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mn"><path data-c="32" d="M109 429Q82 429 66 447T50 491Q50 562 103 614T235 666Q326 666 387 610T449 465Q449 422 429 383T381 315T301 241Q265 210 201 149L142 93L218 92Q375 92 385 97Q392 99 409 186V189H449V186Q448 183 436 95T421 3V0H50V19V31Q50 38 56 46T86 81Q115 113 136 137Q145 147 170 174T204 211T233 244T261 278T284 308T305 340T320 369T333 401T340 431T343 464Q343 527 309 573T212 619Q179 619 154 602T119 569T109 550Q109 549 114 549Q132 549 151 535T170 489Q170 464 154 447T109 429Z"></path></g><g data-mml-node="mi" transform="translate(500,0)"><path data-c="1D441" d="M234 637Q231 637 226 637Q201 637 196 638T191 649Q191 676 202 682Q204 683 299 683Q376 683 387 683T401 677Q612 181 616 168L670 381Q723 592 723 606Q723 633 659 637Q635 637 635 648Q635 650 637 660Q641 676 643 679T653 683Q656 683 684 682T767 680Q817 680 843 681T873 682Q888 682 888 672Q888 650 880 642Q878 637 858 637Q787 633 769 597L620 7Q618 0 599 0Q585 0 582 2Q579 5 453 305L326 604L261 344Q196 88 196 79Q201 46 268 46H278Q284 41 284 38T282 19Q278 6 272 0H259Q228 2 151 2Q123 2 100 2T63 2T46 1Q31 1 31 10Q31 14 34 26T39 40Q41 46 62 46Q130 49 150 85Q154 91 221 362L289 634Q287 635 234 637Z"></path></g><g data-mml-node="mo" transform="translate(1610.2,0)"><path data-c="2212" d="M84 237T84 250T98 270H679Q694 262 694 250T679 230H98Q84 237 84 250Z"></path></g><g data-mml-node="msub" transform="translate(2610.4,0)"><g data-mml-node="mi"><path data-c="1D45B" d="M21 287Q22 293 24 303T36 341T56 388T89 425T135 442Q171 442 195 424T225 390T231 369Q231 367 232 367L243 378Q304 442 382 442Q436 442 469 415T503 336T465 179T427 52Q427 26 444 26Q450 26 453 27Q482 32 505 65T540 145Q542 153 560 153Q580 153 580 145Q580 144 576 130Q568 101 554 73T508 17T439 -10Q392 -10 371 17T350 73Q350 92 386 193T423 345Q423 404 379 404H374Q288 404 229 303L222 291L189 157Q156 26 151 16Q138 -11 108 -11Q95 -11 87 -5T76 7T74 17Q74 30 112 180T152 343Q153 348 153 366Q153 405 129 405Q91 405 66 305Q60 285 60 284Q58 278 41 278H27Q21 284 21 287Z"></path></g><g data-mml-node="mi" transform="translate(633,-150) scale(0.707)"><path data-c="210E" d="M137 683Q138 683 209 688T282 694Q294 694 294 685Q294 674 258 534Q220 386 220 383Q220 381 227 388Q288 442 357 442Q411 442 444 415T478 336Q478 285 440 178T402 50Q403 36 407 31T422 26Q450 26 474 56T513 138Q516 149 519 151T535 153Q555 153 555 145Q555 144 551 130Q535 71 500 33Q466 -10 419 -10H414Q367 -10 346 17T325 74Q325 90 361 192T398 345Q398 404 354 404H349Q266 404 205 306L198 293L164 158Q132 28 127 16Q114 -11 83 -11Q69 -11 59 -2T48 16Q48 30 121 320L195 616Q195 629 188 632T149 637H128Q122 643 122 645T124 664Q129 683 137 683Z"></path></g></g><g data-mml-node="mo" transform="translate(3923,0)"><path data-c="2212" d="M84 237T84 250T98 270H679Q694 262 694 250T679 230H98Q84 237 84 250Z"></path></g><g data-mml-node="mn" transform="translate(4923.2,0)"><path data-c="32" d="M109 429Q82 429 66 447T50 491Q50 562 103 614T235 666Q326 666 387 610T449 465Q449 422 429 383T381 315T301 241Q265 210 201 149L142 93L218 92Q375 92 385 97Q392 99 409 186V189H449V186Q448 183 436 95T421 3V0H50V19V31Q50 38 56 46T86 81Q115 113 136 137Q145 147 170 174T204 211T233 244T261 278T284 308T305 340T320 369T333 401T340 431T343 464Q343 527 309 573T212 619Q179 619 154 602T119 569T109 550Q109 549 114 549Q132 549 151 535T170 489Q170 464 154 447T109 429Z"></path></g></g></g></svg> </span> for <span class="steminline"> <svg style="vertical-align: 0; overflow: visible;" xmlns="http://www.w3.org/2000/svg" width="2.009ex" height="1.545ex" role="img" focusable="false" viewBox="0 -683 888 683"><g stroke="currentColor" fill="currentColor" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><path data-c="1D441" d="M234 637Q231 637 226 637Q201 637 196 638T191 649Q191 676 202 682Q204 683 299 683Q376 683 387 683T401 677Q612 181 616 168L670 381Q723 592 723 606Q723 633 659 637Q635 637 635 648Q635 650 637 660Q641 676 643 679T653 683Q656 683 684 682T767 680Q817 680 843 681T873 682Q888 682 888 672Q888 650 880 642Q878 637 858 637Q787 633 769 597L620 7Q618 0 599 0Q585 0 582 2Q579 5 453 305L326 604L261 344Q196 88 196 79Q201 46 268 46H278Q284 41 284 38T282 19Q278 6 272 0H259Q228 2 151 2Q123 2 100 2T63 2T46 1Q31 1 31 10Q31 14 34 26T39 40Q41 46 62 46Q130 49 150 85Q154 91 221 362L289 634Q287 635 234 637Z"></path></g></g></g></svg> </span> distinct points and <span class="steminline"> <svg style="vertical-align: -0.357ex; overflow: visible;" xmlns="http://www.w3.org/2000/svg" width="2.467ex" height="1.357ex" role="img" focusable="false" viewBox="0 -442 1090.3 599.8"><g stroke="currentColor" fill="currentColor" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="msub"><g data-mml-node="mi"><path data-c="1D45B" d="M21 287Q22 293 24 303T36 341T56 388T89 425T135 442Q171 442 195 424T225 390T231 369Q231 367 232 367L243 378Q304 442 382 442Q436 442 469 415T503 336T465 179T427 52Q427 26 444 26Q450 26 453 27Q482 32 505 65T540 145Q542 153 560 153Q580 153 580 145Q580 144 576 130Q568 101 554 73T508 17T439 -10Q392 -10 371 17T350 73Q350 92 386 193T423 345Q423 404 379 404H374Q288 404 229 303L222 291L189 157Q156 26 151 16Q138 -11 108 -11Q95 -11 87 -5T76 7T74 17Q74 30 112 180T152 343Q153 348 153 366Q153 405 129 405Q91 405 66 305Q60 285 60 284Q58 278 41 278H27Q21 284 21 287Z"></path></g><g data-mml-node="mi" transform="translate(633,-150) scale(0.707)"><path data-c="210E" d="M137 683Q138 683 209 688T282 694Q294 694 294 685Q294 674 258 534Q220 386 220 383Q220 381 227 388Q288 442 357 442Q411 442 444 415T478 336Q478 285 440 178T402 50Q403 36 407 31T422 26Q450 26 474 56T513 138Q516 149 519 151T535 153Q555 153 555 145Q555 144 551 130Q535 71 500 33Q466 -10 419 -10H414Q367 -10 346 17T325 74Q325 90 361 192T398 345Q398 404 354 404H349Q266 404 205 306L198 293L164 158Q132 28 127 16Q114 -11 83 -11Q69 -11 59 -2T48 16Q48 30 121 320L195 616Q195 629 188 632T149 637H128Q122 643 122 645T124 664Q129 683 137 683Z"></path></g></g></g></g></svg> </span> hull vertices.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>TriangulatorException</code> for fewer than 3 points, colinear or coincident points, points at infinity and non-finite
+ coordinates. Duplicated points are merged. A very thin input whose hull cannot be covered by non-degenerate triangles throws
+ <code>TriangulatorException</code> instead of returning fewer triangles, or none.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>CONSTRAINED_DELAUNAY</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><span class="steminline"> <svg style="vertical-align: -0.186ex; overflow: visible;" xmlns="http://www.w3.org/2000/svg" width="5.254ex" height="1.692ex" role="img" focusable="false" viewBox="0 -666 2322.4 748"><g stroke="currentColor" fill="currentColor" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><path data-c="1D45B" d="M21 287Q22 293 24 303T36 341T56 388T89 425T135 442Q171 442 195 424T225 390T231 369Q231 367 232 367L243 378Q304 442 382 442Q436 442 469 415T503 336T465 179T427 52Q427 26 444 26Q450 26 453 27Q482 32 505 65T540 145Q542 153 560 153Q580 153 580 145Q580 144 576 130Q568 101 554 73T508 17T439 -10Q392 -10 371 17T350 73Q350 92 386 193T423 345Q423 404 379 404H374Q288 404 229 303L222 291L189 157Q156 26 151 16Q138 -11 108 -11Q95 -11 87 -5T76 7T74 17Q74 30 112 180T152 343Q153 348 153 366Q153 405 129 405Q91 405 66 305Q60 285 60 284Q58 278 41 278H27Q21 284 21 287Z"></path></g><g data-mml-node="mo" transform="translate(822.2,0)"><path data-c="2212" d="M84 237T84 250T98 270H679Q694 262 694 250T679 230H98Q84 237 84 250Z"></path></g><g data-mml-node="mn" transform="translate(1822.4,0)"><path data-c="32" d="M109 429Q82 429 66 447T50 491Q50 562 103 614T235 666Q326 666 387 610T449 465Q449 422 429 383T381 315T301 241Q265 210 201 149L142 93L218 92Q375 92 385 97Q392 99 409 186V189H449V186Q448 183 436 95T421 3V0H50V19V31Q50 38 56 46T86 81Q115 113 136 137Q145 147 170 174T204 211T233 244T261 278T284 308T305 340T320 369T333 401T340 431T343 464Q343 527 309 573T212 619Q179 619 154 602T119 569T109 550Q109 549 114 549Q132 549 151 535T170 489Q170 464 154 447T109 429Z"></path></g></g></g></svg> </span>, as ear clipping.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">As ear clipping. The flips only improve the result: it is not a full constrained Delaunay triangulation.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>CONVEX_HULL</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">3D: <span class="steminline"> <svg style="vertical-align: -0.357ex; overflow: visible;" xmlns="http://www.w3.org/2000/svg" width="7.495ex" height="1.889ex" role="img" focusable="false" viewBox="0 -677 3312.7 834.8"><g stroke="currentColor" fill="currentColor" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mn"><path data-c="32" d="M109 429Q82 429 66 447T50 491Q50 562 103 614T235 666Q326 666 387 610T449 465Q449 422 429 383T381 315T301 241Q265 210 201 149L142 93L218 92Q375 92 385 97Q392 99 409 186V189H449V186Q448 183 436 95T421 3V0H50V19V31Q50 38 56 46T86 81Q115 113 136 137Q145 147 170 174T204 211T233 244T261 278T284 308T305 340T320 369T333 401T340 431T343 464Q343 527 309 573T212 619Q179 619 154 602T119 569T109 550Q109 549 114 549Q132 549 151 535T170 489Q170 464 154 447T109 429Z"></path></g><g data-mml-node="msub" transform="translate(500,0)"><g data-mml-node="mi"><path data-c="1D45B" d="M21 287Q22 293 24 303T36 341T56 388T89 425T135 442Q171 442 195 424T225 390T231 369Q231 367 232 367L243 378Q304 442 382 442Q436 442 469 415T503 336T465 179T427 52Q427 26 444 26Q450 26 453 27Q482 32 505 65T540 145Q542 153 560 153Q580 153 580 145Q580 144 576 130Q568 101 554 73T508 17T439 -10Q392 -10 371 17T350 73Q350 92 386 193T423 345Q423 404 379 404H374Q288 404 229 303L222 291L189 157Q156 26 151 16Q138 -11 108 -11Q95 -11 87 -5T76 7T74 17Q74 30 112 180T152 343Q153 348 153 366Q153 405 129 405Q91 405 66 305Q60 285 60 284Q58 278 41 278H27Q21 284 21 287Z"></path></g><g data-mml-node="mi" transform="translate(633,-150) scale(0.707)"><path data-c="210E" d="M137 683Q138 683 209 688T282 694Q294 694 294 685Q294 674 258 534Q220 386 220 383Q220 381 227 388Q288 442 357 442Q411 442 444 415T478 336Q478 285 440 178T402 50Q403 36 407 31T422 26Q450 26 474 56T513 138Q516 149 519 151T535 153Q555 153 555 145Q555 144 551 130Q535 71 500 33Q466 -10 419 -10H414Q367 -10 346 17T325 74Q325 90 361 192T398 345Q398 404 354 404H349Q266 404 205 306L198 293L164 158Q132 28 127 16Q114 -11 83 -11Q69 -11 59 -2T48 16Q48 30 121 320L195 616Q195 629 188 632T149 637H128Q122 643 122 645T124 664Q129 683 137 683Z"></path></g></g><g data-mml-node="mo" transform="translate(1812.5,0)"><path data-c="2212" d="M84 237T84 250T98 270H679Q694 262 694 250T679 230H98Q84 237 84 250Z"></path></g><g data-mml-node="mn" transform="translate(2812.7,0)"><path data-c="34" d="M462 0Q444 3 333 3Q217 3 199 0H190V46H221Q241 46 248 46T265 48T279 53T286 61Q287 63 287 115V165H28V211L179 442Q332 674 334 675Q336 677 355 677H373L379 671V211H471V165H379V114Q379 73 379 66T385 54Q393 47 442 46H471V0H462ZM293 211V545L74 212L183 211H293Z"></path></g></g></g></svg> </span>, with <span class="steminline"> <svg style="vertical-align: -0.357ex; overflow: visible;" xmlns="http://www.w3.org/2000/svg" width="2.467ex" height="1.357ex" role="img" focusable="false" viewBox="0 -442 1090.3 599.8"><g stroke="currentColor" fill="currentColor" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="msub"><g data-mml-node="mi"><path data-c="1D45B" d="M21 287Q22 293 24 303T36 341T56 388T89 425T135 442Q171 442 195 424T225 390T231 369Q231 367 232 367L243 378Q304 442 382 442Q436 442 469 415T503 336T465 179T427 52Q427 26 444 26Q450 26 453 27Q482 32 505 65T540 145Q542 153 560 153Q580 153 580 145Q580 144 576 130Q568 101 554 73T508 17T439 -10Q392 -10 371 17T350 73Q350 92 386 193T423 345Q423 404 379 404H374Q288 404 229 303L222 291L189 157Q156 26 151 16Q138 -11 108 -11Q95 -11 87 -5T76 7T74 17Q74 30 112 180T152 343Q153 348 153 366Q153 405 129 405Q91 405 66 305Q60 285 60 284Q58 278 41 278H27Q21 284 21 287Z"></path></g><g data-mml-node="mi" transform="translate(633,-150) scale(0.707)"><path data-c="210E" d="M137 683Q138 683 209 688T282 694Q294 694 294 685Q294 674 258 534Q220 386 220 383Q220 381 227 388Q288 442 357 442Q411 442 444 415T478 336Q478 285 440 178T402 50Q403 36 407 31T422 26Q450 26 474 56T513 138Q516 149 519 151T535 153Q555 153 555 145Q555 144 551 130Q535 71 500 33Q466 -10 419 -10H414Q367 -10 346 17T325 74Q325 90 361 192T398 345Q398 404 354 404H349Q266 404 205 306L198 293L164 158Q132 28 127 16Q114 -11 83 -11Q69 -11 59 -2T48 16Q48 30 121 320L195 616Q195 629 188 632T149 637H128Q122 643 122 645T124 664Q129 683 137 683Z"></path></g></g></g></g></svg> </span> the points on the hull, those inside its faces and edges included. 2D: as Delaunay.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Fewer than four points, or coplanar points: falls back to <code>DelaunayTriangulator3D</code>. Non-finite points:
+ <code>TriangulatorException</code>.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>ALPHA_SHAPE</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Depends on alpha: from none (exception) to the Delaunay triangulation or the convex hull for an infinite alpha.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">3D: fewer than four points or coplanar points fall back to <code>DelaunayTriangulator3D</code>. If no simplex has a circumradius
+ not
+ larger than alpha: <code>TriangulatorException</code>.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>COCONE</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">3D: <span class="steminline"> <svg style="vertical-align: -0.566ex; overflow: visible;" xmlns="http://www.w3.org/2000/svg" width="13.504ex" height="2.262ex" role="img" focusable="false" viewBox="0 -750 5968.9 1000"><g stroke="currentColor" fill="currentColor" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mn"><path data-c="32" d="M109 429Q82 429 66 447T50 491Q50 562 103 614T235 666Q326 666 387 610T449 465Q449 422 429 383T381 315T301 241Q265 210 201 149L142 93L218 92Q375 92 385 97Q392 99 409 186V189H449V186Q448 183 436 95T421 3V0H50V19V31Q50 38 56 46T86 81Q115 113 136 137Q145 147 170 174T204 211T233 244T261 278T284 308T305 340T320 369T333 401T340 431T343 464Q343 527 309 573T212 619Q179 619 154 602T119 569T109 550Q109 549 114 549Q132 549 151 535T170 489Q170 464 154 447T109 429Z"></path></g><g data-mml-node="mi" transform="translate(500,0)"><path data-c="1D449" d="M52 648Q52 670 65 683H76Q118 680 181 680Q299 680 320 683H330Q336 677 336 674T334 656Q329 641 325 637H304Q282 635 274 635Q245 630 242 620Q242 618 271 369T301 118L374 235Q447 352 520 471T595 594Q599 601 599 609Q599 633 555 637Q537 637 537 648Q537 649 539 661Q542 675 545 679T558 683Q560 683 570 683T604 682T668 681Q737 681 755 683H762Q769 676 769 672Q769 655 760 640Q757 637 743 637Q730 636 719 635T698 630T682 623T670 615T660 608T652 599T645 592L452 282Q272 -9 266 -16Q263 -18 259 -21L241 -22H234Q216 -22 216 -15Q213 -9 177 305Q139 623 138 626Q133 637 76 637H59Q52 642 52 648Z"></path></g><g data-mml-node="mo" transform="translate(1491.2,0)"><path data-c="2B" d="M56 237T56 250T70 270H369V420L370 570Q380 583 389 583Q402 583 409 568V270H707Q722 262 722 250T707 230H409V-68Q401 -82 391 -82H389H387Q375 -82 369 -68V230H70Q56 237 56 250Z"></path></g><g data-mml-node="mn" transform="translate(2491.4,0)"><path data-c="34" d="M462 0Q444 3 333 3Q217 3 199 0H190V46H221Q241 46 248 46T265 48T279 53T286 61Q287 63 287 115V165H28V211L179 442Q332 674 334 675Q336 677 355 677H373L379 671V211H471V165H379V114Q379 73 379 66T385 54Q393 47 442 46H471V0H462ZM293 211V545L74 212L183 211H293Z"></path></g><g data-mml-node="mo" transform="translate(2991.4,0)"><path data-c="28" d="M94 250Q94 319 104 381T127 488T164 576T202 643T244 695T277 729T302 750H315H319Q333 750 333 741Q333 738 316 720T275 667T226 581T184 443T167 250T184 58T225 -81T274 -167T316 -220T333 -241Q333 -250 318 -250H315H302L274 -226Q180 -141 137 -14T94 250Z"></path></g><g data-mml-node="mi" transform="translate(3380.4,0)"><path data-c="1D454" d="M311 43Q296 30 267 15T206 0Q143 0 105 45T66 160Q66 265 143 353T314 442Q361 442 401 394L404 398Q406 401 409 404T418 412T431 419T447 422Q461 422 470 413T480 394Q480 379 423 152T363 -80Q345 -134 286 -169T151 -205Q10 -205 10 -137Q10 -111 28 -91T74 -71Q89 -71 102 -80T116 -111Q116 -121 114 -130T107 -144T99 -154T92 -162L90 -164H91Q101 -167 151 -167Q189 -167 211 -155Q234 -144 254 -122T282 -75Q288 -56 298 -13Q311 35 311 43ZM384 328L380 339Q377 350 375 354T369 368T359 382T346 393T328 402T306 405Q262 405 221 352Q191 313 171 233T151 117Q151 38 213 38Q269 38 323 108L331 118L384 328Z"></path></g><g data-mml-node="mo" transform="translate(4079.7,0)"><path data-c="2212" d="M84 237T84 250T98 270H679Q694 262 694 250T679 230H98Q84 237 84 250Z"></path></g><g data-mml-node="mn" transform="translate(5079.9,0)"><path data-c="31" d="M213 578L200 573Q186 568 160 563T102 556H83V602H102Q149 604 189 617T245 641T273 663Q275 666 285 666Q294 666 302 660V361L303 61Q310 54 315 52T339 48T401 46H427V0H416Q395 3 257 3Q121 3 100 0H88V46H114Q136 46 152 46T177 47T193 50T201 52T207 57T213 61V578Z"></path></g><g data-mml-node="mo" transform="translate(5579.9,0)"><path data-c="29" d="M60 749L64 750Q69 750 74 750H86L114 726Q208 641 251 514T294 250Q294 182 284 119T261 12T224 -76T186 -143T145 -194T113 -227T90 -246Q87 -249 86 -250H74Q66 -250 63 -250T58 -247T55 -238Q56 -237 66 -225Q221 -64 221 250T66 725Q56 737 55 738Q55 746 60 749Z"></path></g></g></g></svg> </span> for a closed surface of genus <span class="steminline"> <svg style="vertical-align: -0.464ex; overflow: visible;" xmlns="http://www.w3.org/2000/svg" width="1.079ex" height="1.464ex" role="img" focusable="false" viewBox="0 -442 477 647"><g stroke="currentColor" fill="currentColor" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><path data-c="1D454" d="M311 43Q296 30 267 15T206 0Q143 0 105 45T66 160Q66 265 143 353T314 442Q361 442 401 394L404 398Q406 401 409 404T418 412T431 419T447 422Q461 422 470 413T480 394Q480 379 423 152T363 -80Q345 -134 286 -169T151 -205Q10 -205 10 -137Q10 -111 28 -91T74 -71Q89 -71 102 -80T116 -111Q116 -121 114 -130T107 -144T99 -154T92 -162L90 -164H91Q101 -167 151 -167Q189 -167 211 -155Q234 -144 254 -122T282 -75Q288 -56 298 -13Q311 35 311 43ZM384 328L380 339Q377 350 375 354T369 368T359 382T346 393T328 402T306 405Q262 405 221 352Q191 313 171 233T151 117Q151 38 213 38Q269 38 323 108L331 118L384 328Z"></path></g></g></g></svg> </span> with <span class="steminline"> <svg style="vertical-align: -0.05ex; overflow: visible;" xmlns="http://www.w3.org/2000/svg" width="1.74ex" height="1.595ex" role="img" focusable="false" viewBox="0 -683 769 705"><g stroke="currentColor" fill="currentColor" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><path data-c="1D449" d="M52 648Q52 670 65 683H76Q118 680 181 680Q299 680 320 683H330Q336 677 336 674T334 656Q329 641 325 637H304Q282 635 274 635Q245 630 242 620Q242 618 271 369T301 118L374 235Q447 352 520 471T595 594Q599 601 599 609Q599 633 555 637Q537 637 537 648Q537 649 539 661Q542 675 545 679T558 683Q560 683 570 683T604 682T668 681Q737 681 755 683H762Q769 676 769 672Q769 655 760 640Q757 637 743 637Q730 636 719 635T698 630T682 623T670 615T660 608T652 599T645 592L452 282Q272 -9 266 -16Q263 -18 259 -21L241 -22H234Q216 -22 216 -15Q213 -9 177 305Q139 623 138 626Q133 637 76 637H59Q52 642 52 648Z"></path></g></g></g></svg> </span> vertices.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Fewer than four distinct points, or coplanar points: falls back to <code>DelaunayTriangulator3D</code>. <code>TriangulatorException</code>
+ if the Voronoi diagram fails, no surface is found or the surface is not a manifold.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>AUTOMATIC</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><span class="steminline"> <svg style="vertical-align: -0.186ex; overflow: visible;" xmlns="http://www.w3.org/2000/svg" width="5.254ex" height="1.692ex" role="img" focusable="false" viewBox="0 -666 2322.4 748"><g stroke="currentColor" fill="currentColor" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><path data-c="1D45B" d="M21 287Q22 293 24 303T36 341T56 388T89 425T135 442Q171 442 195 424T225 390T231 369Q231 367 232 367L243 378Q304 442 382 442Q436 442 469 415T503 336T465 179T427 52Q427 26 444 26Q450 26 453 27Q482 32 505 65T540 145Q542 153 560 153Q580 153 580 145Q580 144 576 130Q568 101 554 73T508 17T439 -10Q392 -10 371 17T350 73Q350 92 386 193T423 345Q423 404 379 404H374Q288 404 229 303L222 291L189 157Q156 26 151 16Q138 -11 108 -11Q95 -11 87 -5T76 7T74 17Q74 30 112 180T152 343Q153 348 153 366Q153 405 129 405Q91 405 66 305Q60 285 60 284Q58 278 41 278H27Q21 284 21 287Z"></path></g><g data-mml-node="mo" transform="translate(822.2,0)"><path data-c="2212" d="M84 237T84 250T98 270H679Q694 262 694 250T679 230H98Q84 237 84 250Z"></path></g><g data-mml-node="mn" transform="translate(1822.4,0)"><path data-c="32" d="M109 429Q82 429 66 447T50 491Q50 562 103 614T235 666Q326 666 387 610T449 465Q449 422 429 383T381 315T301 241Q265 210 201 149L142 93L218 92Q375 92 385 97Q392 99 409 186V189H449V186Q448 183 436 95T421 3V0H50V19V31Q50 38 56 46T86 81Q115 113 136 137Q145 147 170 174T204 211T233 244T261 278T284 308T305 340T320 369T333 401T340 431T343 464Q343 527 309 573T212 619Q179 619 154 602T119 569T109 550Q109 549 114 549Q132 549 151 535T170 489Q170 464 154 447T109 429Z"></path></g></g></g></svg> </span>, whatever rule is applied.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">A <code>TriangulatorException</code> of the Delaunay or constrained step is retried with <code>VanGoghTriangulator2D</code>/<code>3D</code>, whose
+ exception is thrown if it fails too. Fewer than 3 vertices and a degenerate triangle throw directly. A very thin convex
+ polygon is covered by the Delaunay step (which rebuilds a result that misses area), or throws and is retried as above.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<div class="sect1">
+<h2 id="choosing"><a class="anchor" href="#choosing"></a>How to choose a method</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>The decision depends first on what the input is, and then on what the result must be:</p>
+</div>
+<div class="imageblock"><div class="mermaid content" style=" ">flowchart TD
+    S["What do you have?"] --> Q1{"input"}
+    Q1 -->|"ordered polygon, boundary must be kept"| P{"what matters most?"}
+    Q1 -->|"unordered 2D points"| C2{"what shape is wanted?"}
+    Q1 -->|"unordered 3D points, nearly planar"| D3["DELAUNAY: projected on the best fit plane"]
+    Q1 -->|"unordered 3D points, spread in 3D"| C3{"what is wanted?"}
+    P -->|"n - 2 triangles, small polygon"| VG["VAN_GOGH (default)"]
+    P -->|"fewer thin triangles in a concave polygon"| CD["CONSTRAINED_DELAUNAY"]
+    P -->|"the library chooses per polygon"| AU["AUTOMATIC"]
+    C2 -->|"convex hull with the best triangles"| DE["DELAUNAY (CONVEX_HULL and COCONE map to it in 2D)"]
+    C2 -->|"concavities and holes, spacing known or uniform"| AL["ALPHA_SHAPE"]
+    C3 -->|"outer envelope"| CH["CONVEX_HULL"]
+    C3 -->|"concavities and holes, spacing known or uniform"| AL3["ALPHA_SHAPE"]
+    C3 -->|"dense sample of a smooth closed surface"| CO["COCONE"]</div></div>
+<div class="paragraph">
+<p>Rules of thumb that the diagram summarises:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><strong>Polygon with a boundary to preserve</strong>: use <code>VAN_GOGH_TRIANGULATOR</code> when speed matters and the polygon is small, or
+<code>CONSTRAINED_DELAUNAY_TRIANGULATOR</code> when thin triangles matter (the smallest angle of the example in <a href="#example">Example: the same polygon with every method</a> goes
+from 5.2 to 18.4 degrees). <code>AUTOMATIC_TRIANGULATOR</code> applies a rule per polygon (triangle, quad, convex, concave) and
+falls back to ear clipping, which is the safest choice when the polygons are not known in advance.</p>
+</li>
+<li>
+<p><strong>Planar point cloud</strong>: <code>DELAUNAY_TRIANGULATOR</code> for the triangulation of its convex hull, <code>ALPHA_SHAPE_TRIANGULATOR</code>
+when the cloud has concavities or holes that must stay open.</p>
+</li>
+<li>
+<p><strong>Cloud that spreads in 3D</strong>: <code>CONVEX_HULL_TRIANGULATOR</code>, <code>ALPHA_SHAPE_TRIANGULATOR</code> or <code>COCONE_TRIANGULATOR</code>.
+<code>DELAUNAY_TRIANGULATOR</code> is not a choice for them: it projects the points on a plane (<a href="#comparison">Comparison of the seven methods</a>, figure below).</p>
+</li>
+<li>
+<p><strong>Polygons stored in a <code>Polygon2D</code>/<code>Polygon3D</code></strong>: only <code>VAN_GOGH_TRIANGULATOR</code>, <code>CONSTRAINED_DELAUNAY_TRIANGULATOR</code> and
+<code>AUTOMATIC_TRIANGULATOR</code> give the polygon through <code>getTriangles()</code> (<a href="#warnings">Warnings</a>).</p>
+</li>
+</ul>
+</div>
+<div class="imageblock">
+<div class="content">
+<img src="_images/triangulation-methods-comparison.svg" alt="The same concave polygon, the same 2D point cloud and the same 3D point cloud triangulated with each method that applies: ear clipping, constrained Delaunay and automatic give 5 triangles of area 48; Delaunay through the list overload covers the convex hull with 7 triangles; Delaunay, alpha shape with automatic alpha and with alpha 0.8 on a C shaped cloud; convex hull, alpha shape, Cocone and the meaningless projected Delaunay triangulation of 240 points on a torus">
+</div>
+</div>
+<div class="paragraph">
+<p>The figure was computed with the library. In the first row, ear clipping leaves a sliver with a smallest angle of 5.2
+degrees, whereas the constrained and automatic methods choose other diagonals and reach 18.4 degrees (for a concave
+polygon of more than 4 vertices the automatic method applies the constrained one); the fourth panel is the result of
+<code>Polygon2D.getTriangles()</code> with <code>DELAUNAY_TRIANGULATOR</code>, which covers the convex hull (area 60) instead of the polygon
+(area 48). In the second row the automatic alpha follows the C shape of the cloud, a small alpha breaks it into
+fragments and the Delaunay triangulation fills the hull. In the third row the convex hull ignores the hole of the torus,
+Cocone reconstructs the closed surface (480 triangles, which is <span class="steminline"> <svg style="vertical-align: -0.05ex; overflow: visible;" xmlns="http://www.w3.org/2000/svg" width="2.871ex" height="1.595ex" role="img" focusable="false" viewBox="0 -683 1269 705"><g stroke="currentColor" fill="currentColor" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mn"><path data-c="32" d="M109 429Q82 429 66 447T50 491Q50 562 103 614T235 666Q326 666 387 610T449 465Q449 422 429 383T381 315T301 241Q265 210 201 149L142 93L218 92Q375 92 385 97Q392 99 409 186V189H449V186Q448 183 436 95T421 3V0H50V19V31Q50 38 56 46T86 81Q115 113 136 137Q145 147 170 174T204 211T233 244T261 278T284 308T305 340T320 369T333 401T340 431T343 464Q343 527 309 573T212 619Q179 619 154 602T119 569T109 550Q109 549 114 549Q132 549 151 535T170 489Q170 464 154 447T109 429Z"></path></g><g data-mml-node="mi" transform="translate(500,0)"><path data-c="1D449" d="M52 648Q52 670 65 683H76Q118 680 181 680Q299 680 320 683H330Q336 677 336 674T334 656Q329 641 325 637H304Q282 635 274 635Q245 630 242 620Q242 618 271 369T301 118L374 235Q447 352 520 471T595 594Q599 601 599 609Q599 633 555 637Q537 637 537 648Q537 649 539 661Q542 675 545 679T558 683Q560 683 570 683T604 682T668 681Q737 681 755 683H762Q769 676 769 672Q769 655 760 640Q757 637 743 637Q730 636 719 635T698 630T682 623T670 615T660 608T652 599T645 592L452 282Q272 -9 266 -16Q263 -18 259 -21L241 -22H234Q216 -22 216 -15Q213 -9 177 305Q139 623 138 626Q133 637 76 637H59Q52 642 52 648Z"></path></g></g></g></svg> </span> for the genus 1 surface with <span class="steminline"> <svg style="vertical-align: -0.186ex; overflow: visible;" xmlns="http://www.w3.org/2000/svg" width="8.151ex" height="1.731ex" role="img" focusable="false" viewBox="0 -683 3602.6 765"><g stroke="currentColor" fill="currentColor" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><path data-c="1D449" d="M52 648Q52 670 65 683H76Q118 680 181 680Q299 680 320 683H330Q336 677 336 674T334 656Q329 641 325 637H304Q282 635 274 635Q245 630 242 620Q242 618 271 369T301 118L374 235Q447 352 520 471T595 594Q599 601 599 609Q599 633 555 637Q537 637 537 648Q537 649 539 661Q542 675 545 679T558 683Q560 683 570 683T604 682T668 681Q737 681 755 683H762Q769 676 769 672Q769 655 760 640Q757 637 743 637Q730 636 719 635T698 630T682 623T670 615T660 608T652 599T645 592L452 282Q272 -9 266 -16Q263 -18 259 -21L241 -22H234Q216 -22 216 -15Q213 -9 177 305Q139 623 138 626Q133 637 76 637H59Q52 642 52 648Z"></path></g><g data-mml-node="mo" transform="translate(1046.8,0)"><path data-c="3D" d="M56 347Q56 360 70 367H707Q722 359 722 347Q722 336 708 328L390 327H72Q56 332 56 347ZM56 153Q56 168 72 173H708Q722 163 722 153Q722 140 707 133H70Q56 140 56 153Z"></path></g><g data-mml-node="mn" transform="translate(2102.6,0)"><path data-c="32" d="M109 429Q82 429 66 447T50 491Q50 562 103 614T235 666Q326 666 387 610T449 465Q449 422 429 383T381 315T301 241Q265 210 201 149L142 93L218 92Q375 92 385 97Q392 99 409 186V189H449V186Q448 183 436 95T421 3V0H50V19V31Q50 38 56 46T86 81Q115 113 136 137Q145 147 170 174T204 211T233 244T261 278T284 308T305 340T320 369T333 401T340 431T343 464Q343 527 309 573T212 619Q179 619 154 602T119 569T109 550Q109 549 114 549Q132 549 151 535T170 489Q170 464 154 447T109 429Z"></path><path data-c="34" d="M462 0Q444 3 333 3Q217 3 199 0H190V46H221Q241 46 248 46T265 48T279 53T286 61Q287 63 287 115V165H28V211L179 442Q332 674 334 675Q336 677 355 677H373L379 671V211H471V165H379V114Q379 73 379 66T385 54Q393 47 442 46H471V0H462ZM293 211V545L74 212L183 211H293Z" transform="translate(500,0)"></path><path data-c="30" d="M96 585Q152 666 249 666Q297 666 345 640T423 548Q460 465 460 320Q460 165 417 83Q397 41 362 16T301 -15T250 -22Q224 -22 198 -16T137 16T82 83Q39 165 39 320Q39 494 96 585ZM321 597Q291 629 250 629Q208 629 178 597Q153 571 145 525T137 333Q137 175 145 125T181 46Q209 16 250 16Q290 16 318 46Q347 76 354 130T362 333Q362 478 354 524T321 597Z" transform="translate(1000,0)"></path></g></g></g></svg> </span>
+points), alpha shape with automatic alpha gives 470 triangles, and the planar <code>DELAUNAY_TRIANGULATOR</code> collapses the
+torus onto its best fit plane.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="pipeline"><a class="anchor" href="#pipeline"></a>Method selection</h2>
+<div class="sectionbody">
+<div class="imageblock"><div class="mermaid content" style=" ">flowchart TD
+    A["Polygon2D.getTriangles()"] --> B{"already triangulated?"}
+    B -->|yes| R["cached triangles"]
+    B -->|no| C["Polygon2D.triangulate()"]
+    C --> D["Triangulator2D.create(method)"]
+    D -->|VAN_GOGH| E["ear clipping: clockwise vertices are reversed internally"]
+    D -->|CONSTRAINED_DELAUNAY| F["ear clipping, then Lawson flips of interior diagonals"]
+    D -->|DELAUNAY| G["point-set Delaunay: convex hull of the vertices"]
+    D -->|CONVEX_HULL, COCONE in 2D| G
+    D -->|ALPHA_SHAPE in 2D| J["Delaunay triangles with circumradius not larger than alpha"]
+    D -->|CONVEX_HULL, ALPHA_SHAPE, COCONE in 3D| K["tetrahedralization: hull, alpha-shape boundary or Cocone surface"]
+    D -->|AUTOMATIC| L["per polygon: triangle, quad split, Delaunay or constrained, Van Gogh fallback"]
+    G --> H["engine: super-triangle, random insertion, in-circle flips"]
+    H --> I["hull pockets filled, final flip pass"]
+    E --> R
+    F --> R
+    I --> R
+    J --> R
+    K --> R
+    L --> R</div></div>
+<div class="paragraph">
+<p>In 2D, <code>CONVEX_HULL_TRIANGULATOR</code> and <code>COCONE_TRIANGULATOR</code> map explicitly to <code>DelaunayTriangulator2D</code>, whose result
+already covers the convex hull, and <code>ALPHA_SHAPE_TRIANGULATOR</code> to <code>AlphaShapeTriangulator2D</code>. In 3D the three new
+methods map to <code>ConvexHullTriangulator3D</code>, <code>AlphaShapeTriangulator3D</code> and <code>CoconeTriangulator3D</code>
+(<a href="triangulation-convex-hull.html" class="xref page">Triangulation: convex hull in 3D</a>, <a href="triangulation-alpha-shapes.html" class="xref page">Triangulation: alpha shapes</a> and <a href="triangulation-cocone.html" class="xref page">Triangulation: Cocone surface reconstruction</a>),
+which fall back to <code>DelaunayTriangulator3D</code> for coplanar points and whose polygon overload delegates to
+<code>ConstrainedDelaunayTriangulator3D</code>. The default method stays <code>VAN_GOGH_TRIANGULATOR</code>; any value not mapped explicitly
+falls back to it. The same flow holds for <code>Polygon3D</code> with the <code>Triangulator3D</code> classes and the projection step. The
+cache is filled once; <code>setVertices</code> clears it, but <code>setTriangulatorMethod</code> does <strong>not</strong>, so changing the method after the
+first <code>getTriangles()</code> has no effect until the vertices are set again. A triangulator can also be used directly, which
+bypasses the cache:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">// concave pentagon, counterclockwise
+final var vertices = new ArrayList&lt;Point2D&gt;(List.of(
+        new InhomogeneousPoint2D(0.0, 0.0), new InhomogeneousPoint2D(4.0, 0.0),
+        new InhomogeneousPoint2D(4.0, 4.0), new InhomogeneousPoint2D(2.0, 1.0),
+        new InhomogeneousPoint2D(0.0, 4.0)));
+final var polygon = new Polygon2D(vertices);
+
+// ear clipping (default method): n - 2 = 3 triangles
+final var ears = polygon.getTriangles();
+
+// boundary preserving, locally Delaunay triangulation of the same polygon (area 10)
+final var constrainedTriangulator =
+        Triangulator2D.create(TriangulatorMethod.CONSTRAINED_DELAUNAY_TRIANGULATOR);
+final var constrained = constrainedTriangulator.triangulate(polygon);
+
+// Delaunay triangulation of an unordered point set, with the vertex indices of each triangle
+final var points = new ArrayList&lt;Point2D&gt;(List.of(
+        new InhomogeneousPoint2D(0.0, 0.0), new InhomogeneousPoint2D(5.0, 0.5),
+        new InhomogeneousPoint2D(4.0, 4.0), new InhomogeneousPoint2D(1.0, 3.5),
+        new InhomogeneousPoint2D(2.0, 1.5), new InhomogeneousPoint2D(3.0, 2.5)));
+final var indices = new ArrayList&lt;int[]&gt;();
+final var triangulator = Triangulator2D.create(TriangulatorMethod.DELAUNAY_TRIANGULATOR);
+final var delaunay = triangulator.triangulate(points, indices);
+
+// empty circumcircle property: no point lies strictly inside the circumcircle of a triangle
+for (final var triangle : delaunay) {
+    final var circle = triangle.getCircumscribedCircle();
+    for (final var point : points) {
+        final var inside = circle.getCenter().distanceTo(point) &lt; circle.getRadius() - 1e-9;
+        assert !inside;
+    }
+}
+// N = 6 points, n = 4 on the convex hull: T = 2N - n - 2 = 6 triangles
+System.out.println(delaunay.size());</code></pre>
+</div>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="polygon-indices"><a class="anchor" href="#polygon-indices"></a>Triangulating with polygon indices</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>Every triangulator has <code>triangulate(polygon)</code> and <code>triangulate(polygon, indices)</code>, for <code>Polygon2D</code> and <code>Polygon3D</code>
+(<code>Triangulator2D</code>/<code>Triangulator3D</code> declare it abstract, so it is implemented by every subclass; the plain overload
+delegates to it with <code>null</code>). For every <code>TriangulatorMethod</code> the polygon boundary is kept: no triangle lies outside a
+concave polygon. The <code>indices</code> contract is the one of the list overloads:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>the list is cleared first, then one <code>int[3]</code> is added per returned triangle, in the same order;</p>
+</li>
+<li>
+<p>each entry holds the positions of the triangle vertices in <code>polygon.getVertices()</code>, in the triangle&#8217;s own vertex
+order;</p>
+</li>
+<li>
+<p>nothing is stored when <code>indices</code> is <code>null</code>.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>The point-cloud methods (<code>CONVEX_HULL_TRIANGULATOR</code>, <code>ALPHA_SHAPE_TRIANGULATOR</code>, <code>COCONE_TRIANGULATOR</code>) delegate to
+their <code>ConstrainedDelaunayTriangulator2D</code>/<code>3D</code>, as their <code>triangulate(polygon)</code> already did.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">// polygon read from a file: the vertex i of the polygon is the record i of the file
+final var polygon = new Polygon2D(vertices);
+final var indices = new ArrayList&lt;int[]&gt;();
+final var triangles = Triangulator2D.create(TriangulatorMethod.CONSTRAINED_DELAUNAY_TRIANGULATOR)
+        .triangulate(polygon, indices);
+for (var i = 0; i &lt; triangles.size(); i++) {
+    final var triangle = triangles.get(i);
+    final var fileRecords = indices.get(i); // e.g. {0, 1, 3}: records of the three corners
+    // triangle.getVertex1() equals vertices.get(fileRecords[0]), and so on
+}</code></pre>
+</div>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="warnings"><a class="anchor" href="#warnings"></a>Warnings</h2>
+<div class="sectionbody">
+<div class="admonitionblock warning">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-warning" title="Warning"></i>
+</td>
+<td class="content">
+<strong>The default is <code>VAN_GOGH_TRIANGULATOR</code></strong> (<code>Triangulator2D.DEFAULT_TRIANGULATOR_METHOD</code>,
+<code>Triangulator3D.DEFAULT_TRIANGULATOR_METHOD</code> and <code>Polygon2D</code>/<code>Polygon3D.DEFAULT_TRIANGULATOR_METHOD</code>). In 2D it accepts
+both clockwise and counterclockwise polygons (a clockwise one is reversed internally; the triangles are
+counterclockwise and the indices refer to the order of the caller). Before the fix of #127 a clockwise polygon usually
+threw <code>TriangulatorException</code> or gave a wrong result. Self-intersecting polygons are not supported: some of them throw
+<code>TriangulatorException</code> and others give a meaningless result.
+</td>
+</tr>
+</table>
+</div>
+<div class="admonitionblock warning">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-warning" title="Warning"></i>
+</td>
+<td class="content">
+<strong><code>Polygon2D</code>/<code>Polygon3D</code> call the list overload.</strong> <code>Polygon.triangulate()</code>, and therefore <code>getTriangles()</code> and
+the methods that depend on it (<code>isInside</code>, for example), call <code>triangulator.triangulate(vertices)</code>, not
+<code>triangulate(polygon)</code>. With <code>DELAUNAY_TRIANGULATOR</code> the vertices are then an unordered point set, so the result covers
+the <strong>convex hull</strong> of a concave polygon: 7 triangles of total area 60 for the polygon of area 48 of <a href="#example">Example: the same polygon with every method</a>.
+For the concave pentagon with vertices <span class="steminline"> <svg style="vertical-align: -0.566ex; overflow: visible;" xmlns="http://www.w3.org/2000/svg" width="29.167ex" height="2.262ex" role="img" focusable="false" viewBox="0 -750 12892 1000"><g stroke="currentColor" fill="currentColor" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mo"><path data-c="28" d="M94 250Q94 319 104 381T127 488T164 576T202 643T244 695T277 729T302 750H315H319Q333 750 333 741Q333 738 316 720T275 667T226 581T184 443T167 250T184 58T225 -81T274 -167T316 -220T333 -241Q333 -250 318 -250H315H302L274 -226Q180 -141 137 -14T94 250Z"></path></g><g data-mml-node="mn" transform="translate(389,0)"><path data-c="30" d="M96 585Q152 666 249 666Q297 666 345 640T423 548Q460 465 460 320Q460 165 417 83Q397 41 362 16T301 -15T250 -22Q224 -22 198 -16T137 16T82 83Q39 165 39 320Q39 494 96 585ZM321 597Q291 629 250 629Q208 629 178 597Q153 571 145 525T137 333Q137 175 145 125T181 46Q209 16 250 16Q290 16 318 46Q347 76 354 130T362 333Q362 478 354 524T321 597Z"></path></g><g data-mml-node="mo" transform="translate(889,0)"><path data-c="2C" d="M78 35T78 60T94 103T137 121Q165 121 187 96T210 8Q210 -27 201 -60T180 -117T154 -158T130 -185T117 -194Q113 -194 104 -185T95 -172Q95 -168 106 -156T131 -126T157 -76T173 -3V9L172 8Q170 7 167 6T161 3T152 1T140 0Q113 0 96 17Z"></path></g><g data-mml-node="mn" transform="translate(1333.7,0)"><path data-c="30" d="M96 585Q152 666 249 666Q297 666 345 640T423 548Q460 465 460 320Q460 165 417 83Q397 41 362 16T301 -15T250 -22Q224 -22 198 -16T137 16T82 83Q39 165 39 320Q39 494 96 585ZM321 597Q291 629 250 629Q208 629 178 597Q153 571 145 525T137 333Q137 175 145 125T181 46Q209 16 250 16Q290 16 318 46Q347 76 354 130T362 333Q362 478 354 524T321 597Z"></path></g><g data-mml-node="mo" transform="translate(1833.7,0)"><path data-c="29" d="M60 749L64 750Q69 750 74 750H86L114 726Q208 641 251 514T294 250Q294 182 284 119T261 12T224 -76T186 -143T145 -194T113 -227T90 -246Q87 -249 86 -250H74Q66 -250 63 -250T58 -247T55 -238Q56 -237 66 -225Q221 -64 221 250T66 725Q56 737 55 738Q55 746 60 749Z"></path></g><g data-mml-node="mo" transform="translate(2222.7,0)"><path data-c="2C" d="M78 35T78 60T94 103T137 121Q165 121 187 96T210 8Q210 -27 201 -60T180 -117T154 -158T130 -185T117 -194Q113 -194 104 -185T95 -172Q95 -168 106 -156T131 -126T157 -76T173 -3V9L172 8Q170 7 167 6T161 3T152 1T140 0Q113 0 96 17Z"></path></g><g data-mml-node="mo" transform="translate(2667.3,0)"><path data-c="28" d="M94 250Q94 319 104 381T127 488T164 576T202 643T244 695T277 729T302 750H315H319Q333 750 333 741Q333 738 316 720T275 667T226 581T184 443T167 250T184 58T225 -81T274 -167T316 -220T333 -241Q333 -250 318 -250H315H302L274 -226Q180 -141 137 -14T94 250Z"></path></g><g data-mml-node="mn" transform="translate(3056.3,0)"><path data-c="34" d="M462 0Q444 3 333 3Q217 3 199 0H190V46H221Q241 46 248 46T265 48T279 53T286 61Q287 63 287 115V165H28V211L179 442Q332 674 334 675Q336 677 355 677H373L379 671V211H471V165H379V114Q379 73 379 66T385 54Q393 47 442 46H471V0H462ZM293 211V545L74 212L183 211H293Z"></path></g><g data-mml-node="mo" transform="translate(3556.3,0)"><path data-c="2C" d="M78 35T78 60T94 103T137 121Q165 121 187 96T210 8Q210 -27 201 -60T180 -117T154 -158T130 -185T117 -194Q113 -194 104 -185T95 -172Q95 -168 106 -156T131 -126T157 -76T173 -3V9L172 8Q170 7 167 6T161 3T152 1T140 0Q113 0 96 17Z"></path></g><g data-mml-node="mn" transform="translate(4001,0)"><path data-c="30" d="M96 585Q152 666 249 666Q297 666 345 640T423 548Q460 465 460 320Q460 165 417 83Q397 41 362 16T301 -15T250 -22Q224 -22 198 -16T137 16T82 83Q39 165 39 320Q39 494 96 585ZM321 597Q291 629 250 629Q208 629 178 597Q153 571 145 525T137 333Q137 175 145 125T181 46Q209 16 250 16Q290 16 318 46Q347 76 354 130T362 333Q362 478 354 524T321 597Z"></path></g><g data-mml-node="mo" transform="translate(4501,0)"><path data-c="29" d="M60 749L64 750Q69 750 74 750H86L114 726Q208 641 251 514T294 250Q294 182 284 119T261 12T224 -76T186 -143T145 -194T113 -227T90 -246Q87 -249 86 -250H74Q66 -250 63 -250T58 -247T55 -238Q56 -237 66 -225Q221 -64 221 250T66 725Q56 737 55 738Q55 746 60 749Z"></path></g><g data-mml-node="mo" transform="translate(4890,0)"><path data-c="2C" d="M78 35T78 60T94 103T137 121Q165 121 187 96T210 8Q210 -27 201 -60T180 -117T154 -158T130 -185T117 -194Q113 -194 104 -185T95 -172Q95 -168 106 -156T131 -126T157 -76T173 -3V9L172 8Q170 7 167 6T161 3T152 1T140 0Q113 0 96 17Z"></path></g><g data-mml-node="mo" transform="translate(5334.7,0)"><path data-c="28" d="M94 250Q94 319 104 381T127 488T164 576T202 643T244 695T277 729T302 750H315H319Q333 750 333 741Q333 738 316 720T275 667T226 581T184 443T167 250T184 58T225 -81T274 -167T316 -220T333 -241Q333 -250 318 -250H315H302L274 -226Q180 -141 137 -14T94 250Z"></path></g><g data-mml-node="mn" transform="translate(5723.7,0)"><path data-c="34" d="M462 0Q444 3 333 3Q217 3 199 0H190V46H221Q241 46 248 46T265 48T279 53T286 61Q287 63 287 115V165H28V211L179 442Q332 674 334 675Q336 677 355 677H373L379 671V211H471V165H379V114Q379 73 379 66T385 54Q393 47 442 46H471V0H462ZM293 211V545L74 212L183 211H293Z"></path></g><g data-mml-node="mo" transform="translate(6223.7,0)"><path data-c="2C" d="M78 35T78 60T94 103T137 121Q165 121 187 96T210 8Q210 -27 201 -60T180 -117T154 -158T130 -185T117 -194Q113 -194 104 -185T95 -172Q95 -168 106 -156T131 -126T157 -76T173 -3V9L172 8Q170 7 167 6T161 3T152 1T140 0Q113 0 96 17Z"></path></g><g data-mml-node="mn" transform="translate(6668.3,0)"><path data-c="34" d="M462 0Q444 3 333 3Q217 3 199 0H190V46H221Q241 46 248 46T265 48T279 53T286 61Q287 63 287 115V165H28V211L179 442Q332 674 334 675Q336 677 355 677H373L379 671V211H471V165H379V114Q379 73 379 66T385 54Q393 47 442 46H471V0H462ZM293 211V545L74 212L183 211H293Z"></path></g><g data-mml-node="mo" transform="translate(7168.3,0)"><path data-c="29" d="M60 749L64 750Q69 750 74 750H86L114 726Q208 641 251 514T294 250Q294 182 284 119T261 12T224 -76T186 -143T145 -194T113 -227T90 -246Q87 -249 86 -250H74Q66 -250 63 -250T58 -247T55 -238Q56 -237 66 -225Q221 -64 221 250T66 725Q56 737 55 738Q55 746 60 749Z"></path></g><g data-mml-node="mo" transform="translate(7557.3,0)"><path data-c="2C" d="M78 35T78 60T94 103T137 121Q165 121 187 96T210 8Q210 -27 201 -60T180 -117T154 -158T130 -185T117 -194Q113 -194 104 -185T95 -172Q95 -168 106 -156T131 -126T157 -76T173 -3V9L172 8Q170 7 167 6T161 3T152 1T140 0Q113 0 96 17Z"></path></g><g data-mml-node="mo" transform="translate(8002,0)"><path data-c="28" d="M94 250Q94 319 104 381T127 488T164 576T202 643T244 695T277 729T302 750H315H319Q333 750 333 741Q333 738 316 720T275 667T226 581T184 443T167 250T184 58T225 -81T274 -167T316 -220T333 -241Q333 -250 318 -250H315H302L274 -226Q180 -141 137 -14T94 250Z"></path></g><g data-mml-node="mn" transform="translate(8391,0)"><path data-c="32" d="M109 429Q82 429 66 447T50 491Q50 562 103 614T235 666Q326 666 387 610T449 465Q449 422 429 383T381 315T301 241Q265 210 201 149L142 93L218 92Q375 92 385 97Q392 99 409 186V189H449V186Q448 183 436 95T421 3V0H50V19V31Q50 38 56 46T86 81Q115 113 136 137Q145 147 170 174T204 211T233 244T261 278T284 308T305 340T320 369T333 401T340 431T343 464Q343 527 309 573T212 619Q179 619 154 602T119 569T109 550Q109 549 114 549Q132 549 151 535T170 489Q170 464 154 447T109 429Z"></path></g><g data-mml-node="mo" transform="translate(8891,0)"><path data-c="2C" d="M78 35T78 60T94 103T137 121Q165 121 187 96T210 8Q210 -27 201 -60T180 -117T154 -158T130 -185T117 -194Q113 -194 104 -185T95 -172Q95 -168 106 -156T131 -126T157 -76T173 -3V9L172 8Q170 7 167 6T161 3T152 1T140 0Q113 0 96 17Z"></path></g><g data-mml-node="mn" transform="translate(9335.7,0)"><path data-c="31" d="M213 578L200 573Q186 568 160 563T102 556H83V602H102Q149 604 189 617T245 641T273 663Q275 666 285 666Q294 666 302 660V361L303 61Q310 54 315 52T339 48T401 46H427V0H416Q395 3 257 3Q121 3 100 0H88V46H114Q136 46 152 46T177 47T193 50T201 52T207 57T213 61V578Z"></path></g><g data-mml-node="mo" transform="translate(9835.7,0)"><path data-c="29" d="M60 749L64 750Q69 750 74 750H86L114 726Q208 641 251 514T294 250Q294 182 284 119T261 12T224 -76T186 -143T145 -194T113 -227T90 -246Q87 -249 86 -250H74Q66 -250 63 -250T58 -247T55 -238Q56 -237 66 -225Q221 -64 221 250T66 725Q56 737 55 738Q55 746 60 749Z"></path></g><g data-mml-node="mo" transform="translate(10224.7,0)"><path data-c="2C" d="M78 35T78 60T94 103T137 121Q165 121 187 96T210 8Q210 -27 201 -60T180 -117T154 -158T130 -185T117 -194Q113 -194 104 -185T95 -172Q95 -168 106 -156T131 -126T157 -76T173 -3V9L172 8Q170 7 167 6T161 3T152 1T140 0Q113 0 96 17Z"></path></g><g data-mml-node="mo" transform="translate(10669.3,0)"><path data-c="28" d="M94 250Q94 319 104 381T127 488T164 576T202 643T244 695T277 729T302 750H315H319Q333 750 333 741Q333 738 316 720T275 667T226 581T184 443T167 250T184 58T225 -81T274 -167T316 -220T333 -241Q333 -250 318 -250H315H302L274 -226Q180 -141 137 -14T94 250Z"></path></g><g data-mml-node="mn" transform="translate(11058.3,0)"><path data-c="30" d="M96 585Q152 666 249 666Q297 666 345 640T423 548Q460 465 460 320Q460 165 417 83Q397 41 362 16T301 -15T250 -22Q224 -22 198 -16T137 16T82 83Q39 165 39 320Q39 494 96 585ZM321 597Q291 629 250 629Q208 629 178 597Q153 571 145 525T137 333Q137 175 145 125T181 46Q209 16 250 16Q290 16 318 46Q347 76 354 130T362 333Q362 478 354 524T321 597Z"></path></g><g data-mml-node="mo" transform="translate(11558.3,0)"><path data-c="2C" d="M78 35T78 60T94 103T137 121Q165 121 187 96T210 8Q210 -27 201 -60T180 -117T154 -158T130 -185T117 -194Q113 -194 104 -185T95 -172Q95 -168 106 -156T131 -126T157 -76T173 -3V9L172 8Q170 7 167 6T161 3T152 1T140 0Q113 0 96 17Z"></path></g><g data-mml-node="mn" transform="translate(12003,0)"><path data-c="34" d="M462 0Q444 3 333 3Q217 3 199 0H190V46H221Q241 46 248 46T265 48T279 53T286 61Q287 63 287 115V165H28V211L179 442Q332 674 334 675Q336 677 355 677H373L379 671V211H471V165H379V114Q379 73 379 66T385 54Q393 47 442 46H471V0H462ZM293 211V545L74 212L183 211H293Z"></path></g><g data-mml-node="mo" transform="translate(12503,0)"><path data-c="29" d="M60 749L64 750Q69 750 74 750H86L114 726Q208 641 251 514T294 250Q294 182 284 119T261 12T224 -76T186 -143T145 -194T113 -227T90 -246Q87 -249 86 -250H74Q66 -250 63 -250T58 -247T55 -238Q56 -237 66 -225Q221 -64 221 250T66 725Q56 737 55 738Q55 746 60 749Z"></path></g></g></g></svg> </span> and area 10 of the snippet of <a href="#pipeline">Method selection</a>,
+<code>getTriangles()</code> with <code>DELAUNAY_TRIANGULATOR</code> returns 4 triangles of total area 16 (the hull), whereas
+<code>triangulate(polygon)</code> returns the 3 triangles of area 10 of the polygon itself (it delegates to the constrained
+method). The same
+holds for <code>CONVEX_HULL_TRIANGULATOR</code>, <code>ALPHA_SHAPE_TRIANGULATOR</code> (which can also throw <code>TriangulatorException</code> when
+alpha is too small) and <code>COCONE_TRIANGULATOR</code>: through a polygon they return the hull, the alpha shape or the
+reconstructed surface of its vertices. Use <code>VAN_GOGH_TRIANGULATOR</code>, <code>CONSTRAINED_DELAUNAY_TRIANGULATOR</code> or
+<code>AUTOMATIC_TRIANGULATOR</code> for polygons, or call <code>triangulate(polygon)</code> of the triangulator directly. This behaviour is
+documented as it is.
+</td>
+</tr>
+</table>
+</div>
+<div class="admonitionblock warning">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-warning" title="Warning"></i>
+</td>
+<td class="content">
+<strong><code>setTriangulatorMethod</code> does not clear the cached triangles.</strong> The triangles are computed once, by the first
+<code>getTriangles()</code> or <code>triangulate()</code>. <code>setVertices</code> clears them, but changing the method afterwards has no effect until
+the vertices are set again. A triangulator created with <code>Triangulator2D.create(method)</code> does not use the cache.
+</td>
+</tr>
+</table>
+</div>
+<div class="admonitionblock warning">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-warning" title="Warning"></i>
+</td>
+<td class="content">
+<strong>In 2D, <code>CONVEX_HULL_TRIANGULATOR</code> and <code>COCONE_TRIANGULATOR</code> map to <code>DelaunayTriangulator2D</code></strong>, so
+<code>Triangulator2D.create(&#8230;&#8203;).getMethod()</code> returns <code>DELAUNAY_TRIANGULATOR</code> for them, and <code>ALPHA_SHAPE_TRIANGULATOR</code> maps
+to <code>AlphaShapeTriangulator2D</code>. In 3D the three methods use their own classes and need points that spread in 3D: for
+coplanar points (a polygon in a plane, for instance) the hull, alpha shape and Cocone methods fall back to
+<code>DelaunayTriangulator3D</code>.
+</td>
+</tr>
+</table>
+</div>
+<div class="admonitionblock warning">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-warning" title="Warning"></i>
+</td>
+<td class="content">
+<strong><code>DelaunayTriangulator3D</code> is not a tetrahedralization.</strong> It projects the points on a plane (their best fit plane
+for a list, the plane orthogonal to the Newell normal for a polygon), triangulates there and returns triangles. A cloud
+that spreads in 3D, as the torus of the figure, gives a meaningless result. <code>ConstrainedDelaunayTriangulator3D</code> and the
+quad rule of <code>AutomaticTriangulator3D</code> also project, whereas <code>VanGoghTriangulator3D</code> clips ears in 3D without projecting
+(its Javadoc says it projects, which the code does not do).
+</td>
+</tr>
+</table>
+</div>
+<div class="admonitionblock warning">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-warning" title="Warning"></i>
+</td>
+<td class="content">
+<strong><code>AUTOMATIC_TRIANGULATOR</code> reads every list as an ordered polygon</strong>, including the <code>List</code> overloads, and its
+triangle for 3 vertices and its quad split are decided by the rules of <a href="triangulation-automatic.html" class="xref page">Triangulation: automatic method</a>.
+</td>
+</tr>
+</table>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="degenerate"><a class="anchor" href="#degenerate"></a>Degenerate inputs</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>Every triangulator raises <code>TriangulatorException</code> (the checked exception of the package) when it detects that it cannot
+return triangles: fewer than 3 vertices, a polygon or cloud whose points are colinear or coincident, points at infinity
+or with non-finite coordinates. The Delaunay method also raises it for very thin inputs whose convex hull cannot be
+covered (<a href="triangulation-delaunay.html#thin-clouds" class="xref page">very thin clouds</a>), instead of returning a result that misses area.
+The table of <a href="#comparison">Comparison of the seven methods</a> lists the additional failure and fallback of each method. Tolerances are relative to the size of the input (<code>1e-12</code> times its size for ear clipping and the Delaunay colinearity test), so
+scaling a polygon does not change its triangulation, except for co-circular ties (see
+<a href="triangulation-automatic.html" class="xref page">Triangulation: automatic method</a>). Polygons with holes and self-intersecting polygons are outside the contract of
+every method.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="example"><a class="anchor" href="#example"></a>Example: the same polygon with every method</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>The program triangulates the concave polygon of the figure with the seven values of <code>TriangulatorMethod</code>, with the
+boundary preserving overload and with the list overload used by <code>getTriangles()</code>, and then the point-cloud methods with
+the 6-point set of <a href="#pipeline">Method selection</a> and a cube with its centre:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">import com.irurueta.geometry.*;
+import java.util.*;
+import java.util.function.ToDoubleFunction;
+
+// total area of a list of triangles
+final ToDoubleFunction&lt;List&lt;Triangle2D&gt;&gt; totalArea =
+        triangles -&gt; triangles.stream().mapToDouble(Triangle2D::getArea).sum();
+
+// concave polygon, counterclockwise: a 12 x 5 rectangle whose top side has two notches (area 48)
+final var vertices = new ArrayList&lt;Point2D&gt;(List.of(
+        new InhomogeneousPoint2D(0.0, 0.0), new InhomogeneousPoint2D(12.0, 0.0),
+        new InhomogeneousPoint2D(12.0, 5.0), new InhomogeneousPoint2D(9.0, 3.0),
+        new InhomogeneousPoint2D(6.0, 5.0), new InhomogeneousPoint2D(3.0, 3.0),
+        new InhomogeneousPoint2D(0.0, 5.0)));
+final var polygon = new Polygon2D(vertices);
+System.out.println(polygon.getArea());                                  // 48.0
+
+for (final var method : TriangulatorMethod.values()) {
+    // boundary preserving overload: triangulate(polygon)
+    final var triangles = Triangulator2D.create(method).triangulate(polygon);
+    System.out.println(method + " " + triangles.size() + " " + totalArea.applyAsDouble(triangles));
+
+    // Polygon2D.getTriangles() uses the List overload instead
+    final var copy = new Polygon2D(vertices);
+    copy.setTriangulatorMethod(method);
+    final var cached = copy.getTriangles();
+    System.out.println("  getTriangles() " + cached.size() + " " + totalArea.applyAsDouble(cached));
+}
+
+// unordered point set: the methods that read a list as a point cloud
+final var points = new ArrayList&lt;Point2D&gt;(List.of(
+        new InhomogeneousPoint2D(0.0, 0.0), new InhomogeneousPoint2D(5.0, 0.5),
+        new InhomogeneousPoint2D(4.0, 4.0), new InhomogeneousPoint2D(1.0, 3.5),
+        new InhomogeneousPoint2D(2.0, 1.5), new InhomogeneousPoint2D(3.0, 2.5)));
+final var alphaTriangulator = new AlphaShapeTriangulator2D();
+alphaTriangulator.setAlpha(2.0);
+System.out.println(alphaTriangulator.triangulate(points).size());      // 5 of the 6 Delaunay triangles
+for (final var method : new TriangulatorMethod[]{TriangulatorMethod.DELAUNAY_TRIANGULATOR,
+        TriangulatorMethod.CONVEX_HULL_TRIANGULATOR, TriangulatorMethod.ALPHA_SHAPE_TRIANGULATOR}) {
+    final var triangles = Triangulator2D.create(method).triangulate(points);
+    System.out.println(method + " " + triangles.size() + " " + totalArea.applyAsDouble(triangles));
+}
+
+// truly 3D cloud: the corners of the unit cube and its centre
+final var cloud = new ArrayList&lt;Point3D&gt;();
+for (var i = 0; i &lt; 8; i++) {
+    cloud.add(new InhomogeneousPoint3D(i &amp; 1, (i &gt;&gt; 1) &amp; 1, (i &gt;&gt; 2) &amp; 1));
+}
+cloud.add(new InhomogeneousPoint3D(0.5, 0.5, 0.5));
+for (final var method : new TriangulatorMethod[]{TriangulatorMethod.CONVEX_HULL_TRIANGULATOR,
+        TriangulatorMethod.ALPHA_SHAPE_TRIANGULATOR, TriangulatorMethod.COCONE_TRIANGULATOR}) {
+    System.out.println(method + " " + Triangulator3D.create(method).triangulate(cloud).size());
+}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Results printed by the program (areas rounded to one decimal place, the 3D loop prints only the number of triangles):</p>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 33.3333%;">
+<col style="width: 22.2222%;">
+<col style="width: 22.2222%;">
+<col style="width: 22.2223%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Method</th>
+<th class="tableblock halign-left valign-top"><code>triangulate(polygon)</code></th>
+<th class="tableblock halign-left valign-top"><code>getTriangles()</code></th>
+<th class="tableblock halign-left valign-top">Point set (6 points)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>VAN_GOGH</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">5 triangles, area 48.0</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">5 triangles, area 48.0</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">not applicable</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>DELAUNAY</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">5 triangles, area 48.0</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>7 triangles, area 60.0</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">6 triangles, area 14.0</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>CONSTRAINED_DELAUNAY</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">5 triangles, area 48.0</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">5 triangles, area 48.0</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">not applicable</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>CONVEX_HULL</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">5 triangles, area 48.0</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>7 triangles, area 60.0</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">6 triangles, area 14.0</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>ALPHA_SHAPE</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">5 triangles, area 48.0</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>7 triangles, area 60.0</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">6 triangles, area 14.0</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>COCONE</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">5 triangles, area 48.0</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>7 triangles, area 60.0</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">6 triangles (same as Delaunay)</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>AUTOMATIC</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">5 triangles, area 48.0</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">5 triangles, area 48.0</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">not applicable</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p>For the cube with its centre, <code>CONVEX_HULL_TRIANGULATOR</code>, <code>ALPHA_SHAPE_TRIANGULATOR</code> and <code>COCONE_TRIANGULATOR</code> return 12
+triangles (the 6 faces of the cube, split in two, total area 6; the centre is not used). With <code>setAlpha(2.0)</code> the
+alpha shape of the 6 points keeps 5 of the 6 Delaunay triangles (the first line printed for the point set).</p>
+</div>
+<div class="paragraph">
+<p>With <code>triangulate(polygon)</code> all the methods return the 5 = 7 - 2 triangles of total area 48 of the polygon. Through
+<code>getTriangles()</code> only the ear clipping, constrained and automatic methods keep the boundary: the highlighted cells are
+the convex hull of the vertices instead. Ear clipping and the constrained method choose different diagonals, with a
+smallest angle of 5.2 and 18.4 degrees respectively (see the first row of the figure).</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_references"><a class="anchor" href="#_references"></a>References</h2>
+<div class="sectionbody">
+<div class="ulist">
+<ul>
+<li>
+<p><a href="reference.html#bib-de-berg" class="xref page">de Berg et al., <em>Computational Geometry</em>, 3rd ed.</a>: polygon triangulation (ch. 3) and
+Delaunay triangulations (ch. 9). Read for the pages of the individual methods; this overview only cites it.</p>
+</li>
+<li>
+<p><a href="reference.html#bib-nr-delaunay" class="xref page">nr-delaunay</a> and <a href="reference.html#bib-numerical-recipes" class="xref page">Numerical Recipes, 3rd
+ed.</a>, section 21.6: the randomised incremental Delaunay engine behind <code>DelaunayTriangulator2D</code>, with its expected
+<span class="steminline"> <svg style="vertical-align: -0.566ex; overflow: visible;" xmlns="http://www.w3.org/2000/svg" width="11.15ex" height="2.262ex" role="img" focusable="false" viewBox="0 -750 4928.3 1000"><g stroke="currentColor" fill="currentColor" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><path data-c="1D442" d="M740 435Q740 320 676 213T511 42T304 -22Q207 -22 138 35T51 201Q50 209 50 244Q50 346 98 438T227 601Q351 704 476 704Q514 704 524 703Q621 689 680 617T740 435ZM637 476Q637 565 591 615T476 665Q396 665 322 605Q242 542 200 428T157 216Q157 126 200 73T314 19Q404 19 485 98T608 313Q637 408 637 476Z"></path></g><g data-mml-node="mo" transform="translate(763,0)"><path data-c="28" d="M94 250Q94 319 104 381T127 488T164 576T202 643T244 695T277 729T302 750H315H319Q333 750 333 741Q333 738 316 720T275 667T226 581T184 443T167 250T184 58T225 -81T274 -167T316 -220T333 -241Q333 -250 318 -250H315H302L274 -226Q180 -141 137 -14T94 250Z"></path></g><g data-mml-node="mi" transform="translate(1152,0)"><path data-c="1D441" d="M234 637Q231 637 226 637Q201 637 196 638T191 649Q191 676 202 682Q204 683 299 683Q376 683 387 683T401 677Q612 181 616 168L670 381Q723 592 723 606Q723 633 659 637Q635 637 635 648Q635 650 637 660Q641 676 643 679T653 683Q656 683 684 682T767 680Q817 680 843 681T873 682Q888 682 888 672Q888 650 880 642Q878 637 858 637Q787 633 769 597L620 7Q618 0 599 0Q585 0 582 2Q579 5 453 305L326 604L261 344Q196 88 196 79Q201 46 268 46H278Q284 41 284 38T282 19Q278 6 272 0H259Q228 2 151 2Q123 2 100 2T63 2T46 1Q31 1 31 10Q31 14 34 26T39 40Q41 46 62 46Q130 49 150 85Q154 91 221 362L289 634Q287 635 234 637Z"></path></g><g data-mml-node="mi" transform="translate(2206.7,0)"><path data-c="6C" d="M42 46H56Q95 46 103 60V68Q103 77 103 91T103 124T104 167T104 217T104 272T104 329Q104 366 104 407T104 482T104 542T103 586T103 603Q100 622 89 628T44 637H26V660Q26 683 28 683L38 684Q48 685 67 686T104 688Q121 689 141 690T171 693T182 694H185V379Q185 62 186 60Q190 52 198 49Q219 46 247 46H263V0H255L232 1Q209 2 183 2T145 3T107 3T57 1L34 0H26V46H42Z"></path><path data-c="6F" d="M28 214Q28 309 93 378T250 448Q340 448 405 380T471 215Q471 120 407 55T250 -10Q153 -10 91 57T28 214ZM250 30Q372 30 372 193V225V250Q372 272 371 288T364 326T348 362T317 390T268 410Q263 411 252 411Q222 411 195 399Q152 377 139 338T126 246V226Q126 130 145 91Q177 30 250 30Z" transform="translate(278,0)"></path><path data-c="67" d="M329 409Q373 453 429 453Q459 453 472 434T485 396Q485 382 476 371T449 360Q416 360 412 390Q410 404 415 411Q415 412 416 414V415Q388 412 363 393Q355 388 355 386Q355 385 359 381T368 369T379 351T388 325T392 292Q392 230 343 187T222 143Q172 143 123 171Q112 153 112 133Q112 98 138 81Q147 75 155 75T227 73Q311 72 335 67Q396 58 431 26Q470 -13 470 -72Q470 -139 392 -175Q332 -206 250 -206Q167 -206 107 -175Q29 -140 29 -75Q29 -39 50 -15T92 18L103 24Q67 55 67 108Q67 155 96 193Q52 237 52 292Q52 355 102 398T223 442Q274 442 318 416L329 409ZM299 343Q294 371 273 387T221 404Q192 404 171 388T145 343Q142 326 142 292Q142 248 149 227T179 192Q196 182 222 182Q244 182 260 189T283 207T294 227T299 242Q302 258 302 292T299 343ZM403 -75Q403 -50 389 -34T348 -11T299 -2T245 0H218Q151 0 138 -6Q118 -15 107 -34T95 -74Q95 -84 101 -97T122 -127T170 -155T250 -167Q319 -167 361 -139T403 -75Z" transform="translate(778,0)"></path></g><g data-mml-node="mo" transform="translate(3484.7,0)"><path data-c="2061" d=""></path></g><g data-mml-node="mi" transform="translate(3651.3,0)"><path data-c="1D441" d="M234 637Q231 637 226 637Q201 637 196 638T191 649Q191 676 202 682Q204 683 299 683Q376 683 387 683T401 677Q612 181 616 168L670 381Q723 592 723 606Q723 633 659 637Q635 637 635 648Q635 650 637 660Q641 676 643 679T653 683Q656 683 684 682T767 680Q817 680 843 681T873 682Q888 682 888 672Q888 650 880 642Q878 637 858 637Q787 633 769 597L620 7Q618 0 599 0Q585 0 582 2Q579 5 453 305L326 604L261 344Q196 88 196 79Q201 46 268 46H278Q284 41 284 38T282 19Q278 6 272 0H259Q228 2 151 2Q123 2 100 2T63 2T46 1Q31 1 31 10Q31 14 34 26T39 40Q41 46 62 46Q130 49 150 85Q154 91 221 362L289 634Q287 635 234 637Z"></path></g><g data-mml-node="mo" transform="translate(4539.3,0)"><path data-c="29" d="M60 749L64 750Q69 750 74 750H86L114 726Q208 641 251 514T294 250Q294 182 284 119T261 12T224 -76T186 -143T145 -194T113 -227T90 -246Q87 -249 86 -250H74Q66 -250 63 -250T58 -247T55 -238Q56 -237 66 -225Q221 -64 221 250T66 725Q56 737 55 738Q55 746 60 749Z"></path></g></g></g></svg> </span> cost. Read for the pages of the Delaunay methods.</p>
+</li>
+<li>
+<p><a href="reference.html#bib-mei-ear-clipping" class="xref page">Mei, Tipper and Xu</a> (constrained method),
+<a href="reference.html#bib-edelsbrunner-alpha-2d" class="xref page">Edelsbrunner, Kirkpatrick and Seidel</a> and
+<a href="reference.html#bib-edelsbrunner-alpha-3d" class="xref page">Edelsbrunner and Mücke</a> (alpha shapes),
+<a href="reference.html#bib-amenta-cocone-1998" class="xref page">Amenta, Bern and Kamvysselis</a> and
+<a href="reference.html#bib-amenta-cocone-2002" class="xref page">Amenta, Choi, Dey and Leekha</a> (Cocone),
+<a href="reference.html#bib-openflipper-newell" class="xref page">OpenFlipper</a> (Newell normal). Cited as in the Javadoc of the classes; not
+consulted for this page, which only compares the methods as implemented.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>The statements about the methods come from the source of the classes named on this page and from the figure and the
+example, which were run against the library. See the <a href="reference.html#bibliography" class="xref page">full bibliography</a>.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_key_classes"><a class="anchor" href="#_key_classes"></a>Key classes</h2>
+<div class="sectionbody">
+<div class="ulist">
+<ul>
+<li>
+<p><code>TriangulatorMethod</code>, <code>TriangulatorException</code>, <code>Triangulator2D</code>, <code>Triangulator3D</code></p>
+</li>
+<li>
+<p><code>VanGoghTriangulator2D</code>, <code>VanGoghTriangulator3D</code></p>
+</li>
+<li>
+<p><code>DelaunayTriangulator2D</code>, <code>DelaunayTriangulator3D</code>, <code>ConstrainedDelaunayTriangulator2D</code>,
+<code>ConstrainedDelaunayTriangulator3D</code></p>
+</li>
+<li>
+<p><code>ConvexHullTriangulator3D</code>, <code>AlphaShapeTriangulator2D</code>, <code>AlphaShapeTriangulator3D</code>, <code>CoconeTriangulator3D</code></p>
+</li>
+<li>
+<p><code>AutomaticTriangulator2D</code>, <code>AutomaticTriangulator3D</code></p>
+</li>
+<li>
+<p><code>Polygon2D</code>, <code>Polygon3D</code>, <code>Triangle2D</code>, <code>Triangle3D</code></p>
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_related_pages"><a class="anchor" href="#_related_pages"></a>Related pages</h2>
+<div class="sectionbody">
+<div class="ulist">
+<ul>
+<li>
+<p><a href="triangles-polygons.html" class="xref page">Triangles and Polygons</a>&#8201;&#8212;&#8201;triangles, polygons and the planar projection used by the 3D methods.</p>
+</li>
+<li>
+<p><a href="triangulation-ear-clipping.html" class="xref page">Triangulation: ear clipping</a>, <a href="triangulation-delaunay.html" class="xref page">Triangulation: Delaunay</a>,
+<a href="triangulation-constrained-delaunay.html" class="xref page">Triangulation: constrained Delaunay</a>, <a href="triangulation-convex-hull.html" class="xref page">Triangulation: convex hull in 3D</a>,
+<a href="triangulation-alpha-shapes.html" class="xref page">Triangulation: alpha shapes</a>, <a href="triangulation-cocone.html" class="xref page">Triangulation: Cocone surface reconstruction</a> and <a href="triangulation-automatic.html" class="xref page">Triangulation: automatic method</a>&#8201;&#8212;&#8201;one page per method.</p>
+</li>
+<li>
+<p><a href="voronoi-diagrams.html" class="xref page">Voronoi Diagrams</a>&#8201;&#8212;&#8201;the Delaunay tetrahedralization and the Voronoi diagram behind the 3D methods.</p>
+</li>
+<li>
+<p><a href="notation.html" class="xref page">Notation and conventions</a>&#8201;&#8212;&#8201;symbols and the section template used here.</p>
+</li>
+</ul>
+</div>
+</div>
+</div>
+</article>
+  </div>
+</main>
+</div>
+<footer class="footer">
+  <p>Made with ♥ from <strong>BCN</strong></p>
+</footer>
+<script id="site-script" src="../../_/js/site.js" data-ui-root-path="../../_"></script>
+<script async src="../../_/js/vendor/highlight.js"></script>
+<script defer src="../../pagefind/pagefind-ui.js"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    var el = document.getElementById('search')
+    if (!el || typeof PagefindUI === 'undefined') return
+    new PagefindUI({ element: '#search', showSubResults: true })
+    el.classList.add('is-ready')
+  })
+</script>
+  </body>
+</html>

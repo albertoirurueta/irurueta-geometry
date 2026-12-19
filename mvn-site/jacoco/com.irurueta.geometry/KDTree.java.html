@@ -1,0 +1,921 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>KDTree.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry</a> &gt; <span class="el_source">KDTree.java</span></div><h1>KDTree.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2017 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.irurueta.geometry;
+
+import java.lang.reflect.Array;
+import java.util.Collection;
+
+/**
+ * Implementation of a k-D tree in an arbitrary dimension.
+ * Once a K-D tree is built for a collection of points, it can later be used to efficiently do certain operations
+ * such as point location, nearest points searches, etc.
+ * &lt;p&gt;
+ * This is a port of the k-d tree of Press et al., Numerical Recipes, 3rd ed., Cambridge University Press,
+ * 2007, section 21.2, where the data structure is attributed to Bentley, J. L. (1975), Multidimensional
+ * binary search trees used for associative searching, Communications of the ACM 18(9), pp. 509-517. Nodes are
+ * split at the median point along the current axis, and nearest neighbor searches use branch-and-bound
+ * pruning with the distance to the box of each node. The mathematical details are explained in the
+ * documentation page
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/boxes-kdtrees.html&quot;&gt;Boxes
+ * and KD-Trees&lt;/a&gt; (see also the bibliography entries
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-numerical-recipes&quot;&gt;bib-numerical-recipes&lt;/a&gt;
+ * and
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-bentley-kdtree&quot;&gt;bib-bentley-kdtree&lt;/a&gt;).
+ *
+ * @param &lt;P&gt; type of point.
+ */
+public abstract class KDTree&lt;P extends Point&lt;P&gt;&gt; {
+
+    /**
+     * Minimum number of allowed points to be stored in the tree.
+     */
+    public static final int MIN_PTS = 3;
+
+    /**
+     * A very large value to consider as the maximum allowed coordinate value.
+     */
+    protected static final double BIG = Double.MAX_VALUE;
+
+    /**
+     * Number of tasks that can be queued.
+     */
+    private static final int N_TASKS = 50;
+
+    /**
+     * Array of boxes stored in this tree as its nodes.
+     */
+    protected BoxNode&lt;P&gt;[] boxes;
+
+    /**
+     * Indices of points going from boxes in the tree to the input collection of points.
+     * Indices are sorted as the tree is built.
+     */
+    private final int[] ptIndx;
+
+    /**
+     * Indices of points going from input collection of points to boxes in the tree.
+     * This is the reverse of ptIndx.
+     */
+    private final int[] rPtIndx;
+
+    /**
+     * Number of points stored by the tree.
+     */
+    private final int nPts;
+
+    /**
+     * Number of dimensions of the points stored in this tree, resolved before the tree is built (it is always at
+     * least 1).
+     */
+    private final int dimensions;
+
+    /**
+     * Array of points containing input collection of points.
+     */
+    private P[] pts;
+
+    /**
+     * Constructor.
+     *
+     * @param pts   collection of points to store in the tree.
+     * @param clazz class of point implementation to use.
+     */
+    protected KDTree(final Collection&lt;P&gt; pts, final Class&lt;P&gt; clazz) {
+<span class="fc" id="L98">        this(pts, clazz, 0, true);</span>
+<span class="fc" id="L99">    }</span>
+
+    /**
+     * Constructor for implementations whose number of dimensions is only known from the points.
+     * The number of dimensions is stored before the tree is built, so that implementations can use it (through
+     * {@link #getStoredDimensions()}) in {@link #getDimensions()} and {@link #createPoint(double)}, which are
+     * invoked by this constructor before any field of the subclass is initialized.
+     *
+     * @param pts        collection of points to store in the tree.
+     * @param clazz      class of point implementation to use.
+     * @param dimensions number of dimensions of the points.
+     * @throws IllegalArgumentException if dimensions &amp;lt; 1 or fewer than {@link #MIN_PTS} points are provided.
+     */
+    protected KDTree(final Collection&lt;P&gt; pts, final Class&lt;P&gt; clazz, final int dimensions) {
+<span class="fc" id="L113">        this(pts, clazz, dimensions, false);</span>
+<span class="fc" id="L114">    }</span>
+
+    /**
+     * Internal constructor that resolves the number of dimensions and builds the tree.
+     * Java does not allow invoking instance methods in the arguments of {@code this(...)}, hence the flag
+     * indicating whether {@link #getDimensions()} must be called to resolve the number of dimensions.
+     *
+     * @param pts               collection of points to store in the tree.
+     * @param clazz             class of point implementation to use.
+     * @param dimensions        number of dimensions of the points. Ignored if resolveDimensions is true.
+     * @param resolveDimensions true to resolve the number of dimensions with {@link #getDimensions()},
+     *                          false to use provided dimensions.
+     * @throws IllegalArgumentException if the number of dimensions is less than 1 or fewer than
+     *                                  {@link #MIN_PTS} points are provided.
+     */
+    private KDTree(final Collection&lt;P&gt; pts, final Class&lt;P&gt; clazz, final int dimensions,
+<span class="fc" id="L130">                   final boolean resolveDimensions) {</span>
+<span class="fc bfc" id="L131" title="All 2 branches covered.">        this.dimensions = resolveDimensions ? getDimensions() : dimensions;</span>
+<span class="pc bpc" id="L132" title="1 of 2 branches missed.">        if (this.dimensions &lt; 1) {</span>
+<span class="nc" id="L133">            throw new IllegalArgumentException(&quot;number of dimensions must be at least 1&quot;);</span>
+        }
+
+<span class="fc" id="L136">        nPts = pts.size();</span>
+<span class="fc bfc" id="L137" title="All 2 branches covered.">        if (nPts &lt; MIN_PTS) {</span>
+<span class="fc" id="L138">            throw new IllegalArgumentException(&quot;number of points must be at least 3&quot;);</span>
+        }
+
+        //noinspection unchecked
+<span class="fc" id="L142">        this.pts = (P[]) Array.newInstance(clazz, pts.size());</span>
+<span class="fc" id="L143">        this.pts = pts.toArray(this.pts);</span>
+<span class="fc" id="L144">        ptIndx = new int[nPts];</span>
+<span class="fc" id="L145">        rPtIndx = new int[nPts];</span>
+<span class="fc" id="L146">        final var dim = this.dimensions;</span>
+
+        // build tree
+        int ntmp;
+        int m;
+        int k;
+        int kk;
+        int j;
+        int nowtask;
+        int jbox;
+        int np;
+        int tmom;
+        int tdim;
+        int ptlo;
+        int pthi;
+        int hpOffset;
+        int cpOffset;
+<span class="fc" id="L163">        final var taskmom = new int[N_TASKS];</span>
+<span class="fc" id="L164">        final var taskdim = new int[N_TASKS];</span>
+<span class="fc bfc" id="L165" title="All 2 branches covered.">        for (k = 0; k &lt; nPts; k++) {</span>
+<span class="fc" id="L166">            ptIndx[k] = k;</span>
+        }
+<span class="fc" id="L168">        m = 1;</span>
+<span class="fc bfc" id="L169" title="All 2 branches covered.">        for (ntmp = nPts; ntmp != 0; ntmp &gt;&gt;= 1) {</span>
+<span class="fc" id="L170">            m &lt;&lt;= 1;</span>
+        }
+        // number of boxes to store points
+<span class="fc" id="L173">        var nboxes = 2 * nPts - (m &gt;&gt; 1);</span>
+<span class="fc bfc" id="L174" title="All 2 branches covered.">        if (m &lt; nboxes) {</span>
+<span class="fc" id="L175">            nboxes = m;</span>
+        }
+<span class="fc" id="L177">        nboxes--;</span>
+        //noinspection unchecked
+<span class="fc" id="L179">        boxes = (BoxNode&lt;P&gt;[]) Array.newInstance(BoxNode.class, nboxes);</span>
+<span class="fc" id="L180">        final var coords = new double[dim * nPts];</span>
+<span class="fc bfc" id="L181" title="All 2 branches covered.">        for (j = 0, kk = 0; j &lt; dim; j++, kk += nPts) {</span>
+<span class="fc bfc" id="L182" title="All 2 branches covered.">            for (k = 0; k &lt; nPts; k++) {</span>
+<span class="fc" id="L183">                coords[kk + k] = this.pts[k].getInhomogeneousCoordinate(j);</span>
+            }
+        }
+<span class="fc" id="L186">        P lo = createPoint(-BIG);</span>
+<span class="fc" id="L187">        P hi = createPoint(BIG);</span>
+<span class="fc" id="L188">        boxes[0] = new BoxNode&lt;&gt;(lo, hi, 0, 0, 0, 0, nPts - 1);</span>
+<span class="fc" id="L189">        jbox = 0;</span>
+<span class="fc" id="L190">        taskmom[1] = 0;</span>
+<span class="fc" id="L191">        taskdim[1] = 0;</span>
+<span class="fc" id="L192">        nowtask = 1;</span>
+<span class="fc bfc" id="L193" title="All 2 branches covered.">        while (nowtask != 0) {</span>
+<span class="fc" id="L194">            tmom = taskmom[nowtask];</span>
+<span class="fc" id="L195">            tdim = taskdim[nowtask--];</span>
+<span class="fc" id="L196">            ptlo = boxes[tmom].ptLo;</span>
+<span class="fc" id="L197">            pthi = boxes[tmom].ptHi;</span>
+<span class="fc" id="L198">            hpOffset = ptlo;</span>
+<span class="fc" id="L199">            cpOffset = tdim * nPts;</span>
+<span class="fc" id="L200">            np = pthi - ptlo + 1;</span>
+<span class="fc" id="L201">            kk = (np - 1) / 2;</span>
+<span class="fc" id="L202">            selecti(kk, hpOffset, ptIndx, np, cpOffset, coords);</span>
+
+<span class="fc" id="L204">            hi = copyPoint(boxes[tmom].getHi());</span>
+<span class="fc" id="L205">            lo = copyPoint(boxes[tmom].getLo());</span>
+
+<span class="fc" id="L207">            final var value = coords[tdim * nPts + ptIndx[hpOffset + kk]];</span>
+<span class="fc" id="L208">            hi.setInhomogeneousCoordinate(tdim, value);</span>
+<span class="fc" id="L209">            lo.setInhomogeneousCoordinate(tdim, value);</span>
+
+<span class="fc" id="L211">            boxes[++jbox] = new BoxNode&lt;&gt;(copyPoint(boxes[tmom].getLo()), hi, tmom, 0, 0, ptlo, ptlo + kk);</span>
+<span class="fc" id="L212">            boxes[++jbox] = new BoxNode&lt;&gt;(lo, copyPoint(boxes[tmom].getHi()), tmom, 0, 0, ptlo + kk + 1,</span>
+                    pthi);
+<span class="fc" id="L214">            boxes[tmom].dau1 = jbox - 1;</span>
+<span class="fc" id="L215">            boxes[tmom].dau2 = jbox;</span>
+<span class="fc bfc" id="L216" title="All 2 branches covered.">            if (kk &gt; 1) {</span>
+<span class="fc" id="L217">                taskmom[++nowtask] = jbox - 1;</span>
+<span class="fc" id="L218">                taskdim[nowtask] = (tdim + 1) % dim;</span>
+            }
+<span class="fc bfc" id="L220" title="All 2 branches covered.">            if (np - kk &gt; 3) {</span>
+<span class="fc" id="L221">                taskmom[++nowtask] = jbox;</span>
+<span class="fc" id="L222">                taskdim[nowtask] = (tdim + 1) % dim;</span>
+            }
+<span class="fc" id="L224">        }</span>
+<span class="fc bfc" id="L225" title="All 2 branches covered.">        for (j = 0; j &lt; nPts; j++) {</span>
+<span class="fc" id="L226">            rPtIndx[ptIndx[j]] = j;</span>
+        }
+<span class="fc" id="L228">    }</span>
+
+    /**
+     * Gets distance between points located at provided positions on input collection.
+     *
+     * @param jpt index of 1st point.
+     * @param kpt index of 2nd point.
+     * @return distance between points or BIG if indices are equal.
+     */
+    public double distance(final int jpt, final int kpt) {
+<span class="fc bfc" id="L238" title="All 2 branches covered.">        if (jpt == kpt) {</span>
+<span class="fc" id="L239">            return BIG;</span>
+        } else {
+<span class="fc" id="L241">            return pts[jpt].distanceTo(pts[kpt]);</span>
+        }
+    }
+
+    /**
+     * Gets position of smallest box containing provided point in the input list of points.
+     *
+     * @param pt point to locate its containing box. Does not need to be contained in input collection.
+     * @return position of smallest box containing the point.
+     */
+    public int locateBoxIndex(final P pt) {
+<span class="fc" id="L252">        validateQueryPoint(pt);</span>
+<span class="fc" id="L253">        return locateBoxIndexWithoutValidation(pt);</span>
+    }
+
+    /**
+     * Gets smallest box containing provided point in the input list of points.
+     *
+     * @param pt point to locate its containing box. Does not need to be contained in input collection.
+     * @return smallest box containing the point.
+     */
+    public BoxNode&lt;P&gt; locateBox(final P pt) {
+<span class="fc" id="L263">        return boxes[locateBoxIndex(pt)];</span>
+    }
+
+    /**
+     * Index in provided input list of points of closest point to provided one.
+     *
+     * @param pt point to check against. Does not need to be contained in input collection.
+     * @return position of closest point.
+     */
+    public int nearestIndex(final P pt) {
+        int i;
+        int k;
+<span class="fc" id="L275">        int nrst = 0;</span>
+        int ntask;
+        int pi;
+<span class="fc" id="L278">        final var task = new int[N_TASKS];</span>
+<span class="fc" id="L279">        var dnrst = BIG;</span>
+        double d;
+
+<span class="fc" id="L282">        validateQueryPoint(pt);</span>
+
+        // find the smallest box index containing point
+<span class="fc" id="L285">        k = locateBoxIndexWithoutValidation(pt);</span>
+<span class="fc bfc" id="L286" title="All 2 branches covered.">        for (i = boxes[k].ptLo; i &lt;= boxes[k].ptHi; i++) {</span>
+<span class="fc" id="L287">            pi = ptIndx[i];</span>
+<span class="fc" id="L288">            d = pts[pi].distanceTo(pt);</span>
+<span class="fc bfc" id="L289" title="All 2 branches covered.">            if (d &lt; dnrst) {</span>
+                // index of nearest point
+                // distance to nearest point
+<span class="fc" id="L292">                nrst = pi;</span>
+<span class="fc" id="L293">                dnrst = d;</span>
+            }
+        }
+
+        // check other boxes in case they contain any nearer point
+<span class="fc" id="L298">        task[1] = 0;</span>
+<span class="fc" id="L299">        ntask = 1;</span>
+<span class="fc bfc" id="L300" title="All 2 branches covered.">        while (ntask != 0) {</span>
+<span class="fc" id="L301">            k = task[ntask--];</span>
+<span class="fc bfc" id="L302" title="All 2 branches covered.">            if (boxes[k].getDistance(pt) &lt; dnrst) {</span>
+<span class="fc bfc" id="L303" title="All 2 branches covered.">                if (boxes[k].dau1 != 0) {</span>
+<span class="fc" id="L304">                    task[++ntask] = boxes[k].dau1;</span>
+<span class="fc" id="L305">                    task[++ntask] = boxes[k].dau2;</span>
+                } else {
+<span class="fc bfc" id="L307" title="All 2 branches covered.">                    for (i = boxes[k].ptLo; i &lt;= boxes[k].ptHi; i++) {</span>
+<span class="fc" id="L308">                        d = pts[ptIndx[i]].distanceTo(pt);</span>
+<span class="fc bfc" id="L309" title="All 2 branches covered.">                        if (d &lt; dnrst) {</span>
+<span class="fc" id="L310">                            nrst = ptIndx[i];</span>
+<span class="fc" id="L311">                            dnrst = d;</span>
+                        }
+                    }
+                }
+            }
+        }
+<span class="fc" id="L317">        return nrst;</span>
+    }
+
+    /**
+     * Closest point to provided one.
+     *
+     * @param pt point to be checked. Does not need to be contained in input collection.
+     * @return closest point.
+     */
+    public P nearestPoint(final P pt) {
+<span class="fc" id="L327">        return pts[nearestIndex(pt)];</span>
+    }
+
+    /**
+     * Gets n nearest point indices to a given one in the input collection.
+     *
+     * @param jpt index of point to search nearest ones for.
+     * @param nn  array containing resulting indices of nearest points up to the number of found points.
+     * @param dn  array containing resulting distances to nearest points up to the number of found points.
+     * @param n   number of nearest points to find.
+     * @throws IllegalArgumentException if number of nearest points is invalid or if length of arrays
+     *                                  containing results are not valid either.
+     */
+    public void nNearest(final int jpt, final int[] nn, final double[] dn, final int n) {
+<span class="fc bfc" id="L341" title="All 2 branches covered.">        if (n &lt; 0) {</span>
+<span class="fc" id="L342">            throw new IllegalArgumentException(&quot;no neighbours requested&quot;);</span>
+        }
+<span class="fc bfc" id="L344" title="All 2 branches covered.">        if (n &gt; nPts - 1) {</span>
+<span class="fc" id="L345">            throw new IllegalArgumentException(&quot;too many neighbours requested&quot;);</span>
+        }
+<span class="fc bfc" id="L347" title="All 4 branches covered.">        if (nn.length != n || dn.length != n) {</span>
+<span class="fc" id="L348">            throw new IllegalArgumentException(&quot;invalid result array lengths&quot;);</span>
+        }
+
+        int i;
+        int k;
+        int ntask;
+        int kp;
+<span class="fc" id="L355">        final var task = new int[N_TASKS];</span>
+        double d;
+<span class="fc bfc" id="L357" title="All 2 branches covered.">        for (i = 0; i &lt; n; i++) {</span>
+<span class="fc" id="L358">            dn[i] = BIG;</span>
+        }
+<span class="fc" id="L360">        kp = boxes[locate(jpt)].mom;</span>
+<span class="fc bfc" id="L361" title="All 2 branches covered.">        while (boxes[kp].ptHi - boxes[kp].ptLo &lt; n) {</span>
+<span class="fc" id="L362">            kp = boxes[kp].mom;</span>
+        }
+<span class="fc bfc" id="L364" title="All 2 branches covered.">        for (i = boxes[kp].ptLo; i &lt;= boxes[kp].ptHi; i++) {</span>
+<span class="fc bfc" id="L365" title="All 2 branches covered.">            if (jpt == ptIndx[i]) {</span>
+<span class="fc" id="L366">                continue;</span>
+            }
+<span class="fc" id="L368">            d = distance(ptIndx[i], jpt);</span>
+<span class="fc bfc" id="L369" title="All 2 branches covered.">            if (d &lt; dn[0]) {</span>
+<span class="fc" id="L370">                dn[0] = d;</span>
+<span class="fc" id="L371">                nn[0] = ptIndx[i];</span>
+<span class="fc bfc" id="L372" title="All 2 branches covered.">                if (n &gt; 1) {</span>
+<span class="fc" id="L373">                    siftDown(dn, nn, n);</span>
+                }
+            }
+        }
+<span class="fc" id="L377">        task[1] = 0;</span>
+<span class="fc" id="L378">        ntask = 1;</span>
+<span class="fc bfc" id="L379" title="All 2 branches covered.">        while (ntask != 0) {</span>
+<span class="fc" id="L380">            k = task[ntask--];</span>
+<span class="fc bfc" id="L381" title="All 2 branches covered.">            if (k == kp) {</span>
+<span class="fc" id="L382">                continue;</span>
+            }
+<span class="fc bfc" id="L384" title="All 2 branches covered.">            if (boxes[k].getDistance(pts[jpt]) &lt; dn[0]) {</span>
+<span class="fc bfc" id="L385" title="All 2 branches covered.">                if (boxes[k].dau1 != 0) {</span>
+<span class="fc" id="L386">                    task[++ntask] = boxes[k].dau1;</span>
+<span class="fc" id="L387">                    task[++ntask] = boxes[k].dau2;</span>
+                } else {
+<span class="fc bfc" id="L389" title="All 2 branches covered.">                    for (i = boxes[k].ptLo; i &lt;= boxes[k].ptHi; i++) {</span>
+<span class="fc" id="L390">                        d = distance(ptIndx[i], jpt);</span>
+<span class="fc bfc" id="L391" title="All 2 branches covered.">                        if (d &lt; dn[0]) {</span>
+<span class="fc" id="L392">                            dn[0] = d;</span>
+<span class="fc" id="L393">                            nn[0] = ptIndx[i];</span>
+<span class="fc bfc" id="L394" title="All 2 branches covered.">                            if (n &gt; 1) {</span>
+<span class="fc" id="L395">                                siftDown(dn, nn, n);</span>
+                            }
+                        }
+                    }
+                }
+            }
+        }
+<span class="fc" id="L402">    }</span>
+
+    /**
+     * Gets n nearest point indices to a given point in the input collection.
+     *
+     * @param pt point to search nearest ones for.
+     * @param nn array containing resulting indices of nearest points up to the number of found points.
+     * @param dn array containing resulting distances to nearest points up to the number of found points.
+     * @param n  number of nearest points to find.
+     * @throws IllegalArgumentException if number of nearest points is invalid or if length of arrays
+     *                                  containing results are not valid either.
+     */
+    public void nNearest(final P pt, final int[] nn, final double[] dn, final int n) {
+<span class="fc" id="L415">        nNearest(nearestIndex(pt), nn, dn, n);</span>
+<span class="fc" id="L416">    }</span>
+
+    /**
+     * Gets n nearest points to a given point index in the input collection.
+     *
+     * @param jpt index of point to search nearest ones for.
+     * @param pn  array containing nearest points up to the number of found points.
+     * @param dn  array containing resulting distances to nearest points up to the number of found points.
+     * @param n   number of nearest points to find.
+     * @throws IllegalArgumentException if number of nearest points is invalid or if length of arrays
+     *                                  containing results are not valid either.
+     */
+    public void nNearest(final int jpt, final P[] pn, final double[] dn, final int n) {
+<span class="fc bfc" id="L429" title="All 2 branches covered.">        if (n &lt; 0) {</span>
+<span class="fc" id="L430">            throw new IllegalArgumentException(&quot;no neighbours requested&quot;);</span>
+        }
+
+<span class="fc" id="L433">        final var nn = new int[n];</span>
+
+<span class="fc" id="L435">        nNearest(jpt, nn, dn, n);</span>
+
+<span class="fc bfc" id="L437" title="All 2 branches covered.">        for (var i = 0; i &lt; n; i++) {</span>
+<span class="fc" id="L438">            pn[i] = pts[nn[i]];</span>
+        }
+<span class="fc" id="L440">    }</span>
+
+    /**
+     * Gets n nearest points to a given point in the input collection.
+     *
+     * @param pt point to search nearest ones for.
+     * @param pn array containing nearest points up to the number of found points.
+     * @param dn array containing resulting distances to nearest points up to the number of found points.
+     * @param n  number of nearest points to find.
+     * @throws IllegalArgumentException if number of nearest points is invalid or if length of arrays
+     *                                  containing results are not valid either.
+     */
+    public void nNearest(final P pt, final P[] pn, final double[] dn, final int n) {
+<span class="fc" id="L453">        nNearest(nearestIndex(pt), pn, dn, n);</span>
+<span class="fc" id="L454">    }</span>
+
+    /**
+     * Locates some near points to provided one up to a certain radius of search.
+     * This method only returns up to nmax results, which means that not all points within required
+     * radius are returned if more points than provided nmax value are within such radius.
+     *
+     * @param pt   point to search nearby.
+     * @param r    radius of search.
+     * @param list list where indices of found points are stored up to the number of found points.
+     * @param nmax maximum number of points to search.
+     * @return number of found points.
+     * @throws IllegalArgumentException if radius is negative or maximum number of points to search is zero or negative,
+     *                                  or list where indices are stored is not large enough.
+     */
+    public int locateNear(final P pt, final double r, final int[] list, final int nmax) {
+<span class="fc bfc" id="L470" title="All 2 branches covered.">        if (r &lt; 0.0) {</span>
+<span class="fc" id="L471">            throw new IllegalArgumentException(&quot;radius must be non-negative&quot;);</span>
+        }
+<span class="fc bfc" id="L473" title="All 2 branches covered.">        if (nmax &lt;= 0) {</span>
+<span class="fc" id="L474">            throw new IllegalArgumentException(&quot;number of points to search must be at least 1&quot;);</span>
+        }
+<span class="fc bfc" id="L476" title="All 2 branches covered.">        if (list.length &lt; nmax) {</span>
+<span class="fc" id="L477">            throw new IllegalArgumentException(&quot;result might not fit into provided list&quot;);</span>
+        }
+
+<span class="fc" id="L480">        validateQueryPoint(pt);</span>
+
+<span class="fc" id="L482">        final var dim = dimensions;</span>
+
+        int k;
+        int i;
+        int nb;
+        int nbold;
+        int nret;
+        int ntask;
+        int jdim;
+        int d1;
+        int d2;
+<span class="fc" id="L493">        final var task = new int[N_TASKS];</span>
+<span class="fc" id="L494">        nb = jdim = nret = 0;</span>
+
+<span class="fc bfc" id="L496" title="All 2 branches covered.">        while (boxes[nb].dau1 != 0) {</span>
+<span class="fc" id="L497">            nbold = nb;</span>
+<span class="fc" id="L498">            d1 = boxes[nb].dau1;</span>
+<span class="fc" id="L499">            d2 = boxes[nb].dau2;</span>
+<span class="fc" id="L500">            final var coord = pt.getInhomogeneousCoordinate(jdim);</span>
+            // strict comparisons: points equal to the splitting value can be stored in either daughter box, so
+            // only descend into a single daughter when the search ball lies strictly inside it
+<span class="fc bfc" id="L503" title="All 2 branches covered.">            if (coord + r &lt; boxes[d1].getHi().getInhomogeneousCoordinate(jdim)) {</span>
+<span class="fc" id="L504">                nb = d1;</span>
+<span class="fc bfc" id="L505" title="All 2 branches covered.">            } else if (coord - r &gt; boxes[d2].getLo().getInhomogeneousCoordinate(jdim)) {</span>
+<span class="fc" id="L506">                nb = d2;</span>
+            }
+<span class="fc" id="L508">            jdim = ++jdim % dim;</span>
+<span class="fc bfc" id="L509" title="All 2 branches covered.">            if (nb == nbold) {</span>
+<span class="fc" id="L510">                break;</span>
+            }
+<span class="fc" id="L512">        }</span>
+<span class="fc" id="L513">        task[1] = nb;</span>
+<span class="fc" id="L514">        ntask = 1;</span>
+<span class="fc bfc" id="L515" title="All 2 branches covered.">        while (ntask != 0) {</span>
+<span class="fc" id="L516">            k = task[ntask--];</span>
+<span class="fc bfc" id="L517" title="All 2 branches covered.">            if (boxes[k].getDistance(pt) &gt; r) {</span>
+<span class="fc" id="L518">                continue;</span>
+            }
+<span class="fc bfc" id="L520" title="All 2 branches covered.">            if (boxes[k].dau1 != 0) {</span>
+<span class="fc" id="L521">                task[++ntask] = boxes[k].dau1;</span>
+<span class="fc" id="L522">                task[++ntask] = boxes[k].dau2;</span>
+            } else {
+<span class="fc bfc" id="L524" title="All 2 branches covered.">                for (i = boxes[k].ptLo; i &lt;= boxes[k].ptHi; i++) {</span>
+<span class="pc bpc" id="L525" title="1 of 4 branches missed.">                    if (pts[ptIndx[i]].distanceTo(pt) &lt;= r &amp;&amp; nret &lt; nmax) {</span>
+<span class="fc" id="L526">                        list[nret++] = ptIndx[i];</span>
+                    }
+<span class="fc bfc" id="L528" title="All 2 branches covered.">                    if (nret == nmax) {</span>
+<span class="fc" id="L529">                        return nmax;</span>
+                    }
+                }
+            }
+        }
+<span class="fc" id="L534">        return nret;</span>
+    }
+
+    /**
+     * Locates near points to provided one up to a certain radius of search defined in a bounding box.
+     *
+     * @param pt    point to search nearby.
+     * @param r     radius of search defining a bounding box.
+     * @param plist list where found points are stored up to the number of found points.
+     * @param nmax  maximum number of points to search.
+     * @return number of found points.
+     * @throws IllegalArgumentException if radius is negative or maximum number of points to search is zero or negative,
+     *                                  or list where points are stored is not large enough.
+     */
+    public int locateNear(final P pt, final double r, final P[] plist, final int nmax) {
+<span class="fc bfc" id="L549" title="All 2 branches covered.">        if (r &lt; 0.0) {</span>
+<span class="fc" id="L550">            throw new IllegalArgumentException(&quot;radius must be non-negative&quot;);</span>
+        }
+<span class="fc bfc" id="L552" title="All 2 branches covered.">        if (nmax &lt;= 0) {</span>
+<span class="fc" id="L553">            throw new IllegalArgumentException(&quot;number of points to search must be at least 1&quot;);</span>
+        }
+<span class="fc bfc" id="L555" title="All 2 branches covered.">        if (plist.length &lt; nmax) {</span>
+<span class="fc" id="L556">            throw new IllegalArgumentException(&quot;result might not fit into provided list&quot;);</span>
+        }
+
+<span class="fc" id="L559">        final var list = new int[nmax];</span>
+<span class="fc" id="L560">        final var result = locateNear(pt, r, list, nmax);</span>
+
+<span class="fc bfc" id="L562" title="All 2 branches covered.">        for (int i = 0; i &lt; result; i++) {</span>
+<span class="fc" id="L563">            plist[i] = pts[list[i]];</span>
+        }
+
+<span class="fc" id="L566">        return result;</span>
+    }
+
+    /**
+     * Gets number of dimensions supported by this k-D tree implementation on provided list of points.
+     *
+     * @return number of dimensions.
+     */
+    public abstract int getDimensions();
+
+    /**
+     * Creates a point.
+     *
+     * @param value value to be set on point coordinates.
+     * @return created point.
+     */
+    protected abstract P createPoint(double value);
+
+    /**
+     * Copies a point.
+     *
+     * @param point point to be copied.
+     * @return copied point.
+     */
+    protected abstract P copyPoint(P point);
+
+    /**
+     * Gets the number of dimensions stored by this tree when it was built.
+     * Implementations whose number of dimensions is only known from the points (built with
+     * {@link #KDTree(Collection, Class, int)}) can return this value from {@link #getDimensions()} and use it in
+     * {@link #createPoint(double)}, since both are invoked during construction, before any subclass field is
+     * initialized.
+     *
+     * @return number of dimensions stored by this tree.
+     */
+    protected int getStoredDimensions() {
+<span class="fc" id="L602">        return dimensions;</span>
+    }
+
+    /**
+     * Validates a query point before it is used by any point-taking query of this tree
+     * ({@link #locateBoxIndex(Point)}, {@link #locateBox(Point)}, {@link #nearestIndex(Point)},
+     * {@link #nearestPoint(Point)}, the point-taking {@code nNearest} methods and the {@code locateNear} methods).
+     * By default, this method does nothing. Implementations can override it, for instance to reject points having a
+     * number of dimensions different from the one of this tree.
+     *
+     * @param pt query point to be validated.
+     * @throws IllegalArgumentException if implementations consider provided point not valid.
+     */
+    protected void validateQueryPoint(final P pt) {
+        // no validation by default
+<span class="fc" id="L617">    }</span>
+
+    /**
+     * Gets position of smallest box containing provided point in the input list of points, without validating
+     * provided point.
+     *
+     * @param pt point to locate its containing box. Does not need to be contained in input collection.
+     * @return position of smallest box containing the point.
+     */
+    private int locateBoxIndexWithoutValidation(final P pt) {
+<span class="fc" id="L627">        final var dim = dimensions;</span>
+
+<span class="fc" id="L629">        var nb = 0;</span>
+        int d1;
+<span class="fc" id="L631">        var jdim = 0;</span>
+<span class="fc bfc" id="L632" title="All 2 branches covered.">        while (boxes[nb].dau1 != 0) {</span>
+<span class="fc" id="L633">            d1 = boxes[nb].dau1;</span>
+<span class="fc bfc" id="L634" title="All 2 branches covered.">            if (pt.getInhomogeneousCoordinate(jdim) &lt;= boxes[d1].getHi().getInhomogeneousCoordinate(jdim)) {</span>
+<span class="fc" id="L635">                nb = d1;</span>
+            } else {
+<span class="fc" id="L637">                nb = boxes[nb].dau2;</span>
+            }
+<span class="fc" id="L639">            jdim = ++jdim % dim;</span>
+        }
+<span class="fc" id="L641">        return nb;</span>
+    }
+
+    /**
+     * Gets position of point on input collection for provided internal boxes position.
+     *
+     * @param jpt internal position in the boxes.
+     * @return position in the input collection of points.
+     */
+    private int locate(final int jpt) {
+<span class="fc" id="L651">        var nb = 0;</span>
+        int d1;
+<span class="fc" id="L653">        final var jh = rPtIndx[jpt];</span>
+<span class="fc bfc" id="L654" title="All 2 branches covered.">        while (boxes[nb].dau1 != 0) {</span>
+<span class="fc" id="L655">            d1 = boxes[nb].dau1;</span>
+<span class="fc bfc" id="L656" title="All 2 branches covered.">            if (jh &lt;= boxes[d1].ptHi) {</span>
+<span class="fc" id="L657">                nb = d1;</span>
+            } else {
+<span class="fc" id="L659">                nb = boxes[nb].dau2;</span>
+            }
+        }
+<span class="fc" id="L662">        return nb;</span>
+    }
+
+    /**
+     * Makes a selection so that we obtain ordered index at provided k position so that
+     * distances are ordered in such a way that resulting array arr contains distances
+     * as follows: arr[indx[0 .. k-1]] &amp;lt;= arr[indx[k]] &amp;lt;= arr[indx[k+1 .. n]].
+     * So that positions between 0 and k-1 are not in any particular order but is less than
+     * k position, and positions between k+1 and n neither have any particular order but is
+     * more than k position.
+     *
+     * @param k          sorted position to retrieve.
+     * @param indxOffset offset where indx search starts.
+     * @param indx       array to be sorted (i.e. selected).
+     * @param n          length of arrays.
+     * @param arrOffset  offset of distances array. This is usually equal to indxOffset.
+     * @param arr        resulting array containing distances to each selected point.
+     * @return index of selected point.
+     */
+    @SuppressWarnings(&quot;UnusedReturnValue&quot;)
+    private static int selecti(final int k, final int indxOffset, final int[] indx, final int n, final int arrOffset,
+                               final double[] arr) {
+        int i;
+        int ia;
+<span class="fc" id="L686">        var ir = n - 1;</span>
+        int j;
+<span class="fc" id="L688">        var l = 0;</span>
+        int mid;
+        double a;
+
+        for (; ; ) {
+<span class="fc bfc" id="L693" title="All 2 branches covered.">            if (ir &lt;= l + 1) {</span>
+<span class="fc bfc" id="L694" title="All 4 branches covered.">                if (ir == l + 1 &amp;&amp; arr[arrOffset + indx[indxOffset + ir]] &lt; arr[arrOffset + indx[indxOffset + l]]) {</span>
+<span class="fc" id="L695">                    swap(indx, indxOffset + l, indx, indxOffset + ir);</span>
+                }
+<span class="fc" id="L697">                return indx[indxOffset + k];</span>
+            } else {
+<span class="fc" id="L699">                mid = (l + ir) &gt;&gt; 1;</span>
+<span class="fc" id="L700">                swap(indx, indxOffset + mid, indx, indxOffset + l + 1);</span>
+<span class="fc bfc" id="L701" title="All 2 branches covered.">                if (arr[arrOffset + indx[indxOffset + l]] &gt; arr[arrOffset + indx[indxOffset + ir]]) {</span>
+<span class="fc" id="L702">                    swap(indx, indxOffset + l, indx, indxOffset + ir);</span>
+                }
+<span class="fc bfc" id="L704" title="All 2 branches covered.">                if (arr[arrOffset + indx[indxOffset + l + 1]] &gt; arr[arrOffset + indx[indxOffset + ir]]) {</span>
+<span class="fc" id="L705">                    swap(indx, indxOffset + l + 1, indx, indxOffset + ir);</span>
+                }
+<span class="fc bfc" id="L707" title="All 2 branches covered.">                if (arr[arrOffset + indx[indxOffset + l]] &gt; arr[arrOffset + indx[indxOffset + l + 1]]) {</span>
+<span class="fc" id="L708">                    swap(indx, indxOffset + l, indx, indxOffset + l + 1);</span>
+                }
+<span class="fc" id="L710">                i = l + 1;</span>
+<span class="fc" id="L711">                j = ir;</span>
+<span class="fc" id="L712">                ia = indx[indxOffset + l + 1];</span>
+<span class="fc" id="L713">                a = arr[arrOffset + ia];</span>
+                for (; ; ) {
+                    do {
+<span class="fc" id="L716">                        i++;</span>
+<span class="fc bfc" id="L717" title="All 2 branches covered.">                    } while (arr[arrOffset + indx[indxOffset + i]] &lt; a);</span>
+                    do {
+<span class="fc" id="L719">                        j--;</span>
+<span class="fc bfc" id="L720" title="All 2 branches covered.">                    } while (arr[arrOffset + indx[indxOffset + j]] &gt; a);</span>
+<span class="fc bfc" id="L721" title="All 2 branches covered.">                    if (j &lt; i) {</span>
+<span class="fc" id="L722">                        break;</span>
+                    }
+<span class="fc" id="L724">                    swap(indx, indxOffset + i, indx, indxOffset + j);</span>
+                }
+<span class="fc" id="L726">                indx[indxOffset + l + 1] = indx[indxOffset + j];</span>
+<span class="fc" id="L727">                indx[indxOffset + j] = ia;</span>
+<span class="fc bfc" id="L728" title="All 2 branches covered.">                if (j &gt;= k) {</span>
+<span class="fc" id="L729">                    ir = j - 1;</span>
+                }
+<span class="fc bfc" id="L731" title="All 2 branches covered.">                if (j &lt;= k) {</span>
+<span class="fc" id="L732">                    l = i;</span>
+                }
+            }
+        }
+    }
+
+    /**
+     * Moves things around.
+     *
+     * @param heap array of distances.
+     * @param ndx  array of indices.
+     * @param nn   number of indices to move.
+     */
+    private static void siftDown(final double[] heap, final int[] ndx, final int nn) {
+<span class="fc" id="L746">        final var n = nn - 1;</span>
+<span class="fc" id="L747">        var j = 1;</span>
+<span class="fc" id="L748">        var jold = 0;</span>
+<span class="fc" id="L749">        final var ia = ndx[0];</span>
+<span class="fc" id="L750">        final var a = heap[0];</span>
+<span class="fc bfc" id="L751" title="All 2 branches covered.">        while (j &lt;= n) {</span>
+<span class="fc bfc" id="L752" title="All 4 branches covered.">            if (j &lt; n &amp;&amp; heap[j] &lt; heap[j + 1]) {</span>
+<span class="fc" id="L753">                j++;</span>
+            }
+<span class="fc bfc" id="L755" title="All 2 branches covered.">            if (a &gt;= heap[j]) {</span>
+<span class="fc" id="L756">                break;</span>
+            }
+<span class="fc" id="L758">            heap[jold] = heap[j];</span>
+<span class="fc" id="L759">            ndx[jold] = ndx[j];</span>
+<span class="fc" id="L760">            jold = j;</span>
+<span class="fc" id="L761">            j = 2 * j + 1;</span>
+        }
+<span class="fc" id="L763">        heap[jold] = a;</span>
+<span class="fc" id="L764">        ndx[jold] = ia;</span>
+<span class="fc" id="L765">    }</span>
+
+    /**
+     * Swaps values.
+     *
+     * @param a    1st array containing values to swap.
+     * @param posA position to be swapped on 1st array.
+     * @param b    2nd array containing values to swap.
+     * @param posB position to be swapped on 2nd array.
+     */
+    private static void swap(final int[] a, final int posA, final int[] b, final int posB) {
+<span class="fc" id="L776">        final var tmp = a[posA];</span>
+
+<span class="fc" id="L778">        a[posA] = b[posB];</span>
+<span class="fc" id="L779">        b[posB] = tmp;</span>
+<span class="fc" id="L780">    }</span>
+
+    /**
+     * Contains a node of a KD Tree.
+     *
+     * @param &lt;P&gt; type of point.
+     */
+    public static class BoxNode&lt;P extends Point&lt;P&gt;&gt; extends Box&lt;P&gt; {
+
+        /**
+         * Position of mother node in the list of nodes of a tree.
+         */
+        private final int mom;
+
+        /**
+         * Position of 1st daughter node in the list of nodes of a tree.
+         */
+        private int dau1;
+
+        /**
+         * Position of 2nd daughter node of a tree.
+         */
+        private int dau2;
+
+        /**
+         * Low index of list of points inside this box.
+         * ptLo and ptHi define the range of points inside the box.
+         */
+        private final int ptLo;
+
+        /**
+         * High index of list of points inside this box.
+         * ptLo and ptHi define the range of points inside the box.
+         */
+        private final int ptHi;
+
+        /**
+         * Constructor.
+         *
+         * @param lo   low coordinate values.
+         * @param hi   high coordinate values.
+         * @param mom  index of mother node.
+         * @param d1   index of 1st daughter.
+         * @param d2   index of 2nd daughter.
+         * @param ptLo low index of list of points inside this box.
+         * @param ptHi high index of list of points inside this box.
+         */
+        public BoxNode(final P lo, final P hi, final int mom, final int d1, final int d2, final int ptLo,
+                       final int ptHi) {
+<span class="fc" id="L829">            super(lo, hi);</span>
+<span class="fc" id="L830">            this.mom = mom;</span>
+<span class="fc" id="L831">            dau1 = d1;</span>
+<span class="fc" id="L832">            dau2 = d2;</span>
+<span class="fc" id="L833">            this.ptLo = ptLo;</span>
+<span class="fc" id="L834">            this.ptHi = ptHi;</span>
+<span class="fc" id="L835">        }</span>
+
+        /**
+         * Gets position of mother node in the list of nodes of a tree.
+         *
+         * @return position of mother node in the list of nodes of a tree.
+         */
+        public int getMom() {
+<span class="fc" id="L843">            return mom;</span>
+        }
+
+        /**
+         * Gets position of 1st daughter node in the list of nodes of a tree.
+         *
+         * @return position of 1st daughter node in the list of nodes of a tree.
+         */
+        public int getDau1() {
+<span class="fc" id="L852">            return dau1;</span>
+        }
+
+        /**
+         * Gets position of 2nd daughter node of a tree.
+         *
+         * @return position of 2nd daughter node of a tree.
+         */
+        public int getDau2() {
+<span class="fc" id="L861">            return dau2;</span>
+        }
+
+        /**
+         * Gets low index of list of points inside this box.
+         * getPtLo() and {@link #getPtHi()} define the range of indices of points
+         * contained in this box.
+         *
+         * @return low index of list of points inside this box.
+         */
+        public int getPtLo() {
+<span class="fc" id="L872">            return ptLo;</span>
+        }
+
+        /**
+         * Gets high index of list of points inside this box.
+         * {@link #getPtLo()} and getPtHi() define the range of indices of points
+         * contained in this box.
+         *
+         * @return high index of list of points inside this box.
+         */
+        public int getPtHi() {
+<span class="fc" id="L883">            return ptHi;</span>
+        }
+
+        /**
+         * Sets low coordinate values.
+         *
+         * @param lo low coordinate values.
+         * @throws IllegalArgumentException always thrown.
+         */
+        @Override
+        public void setLo(final P lo) {
+<span class="fc" id="L894">            throw new IllegalArgumentException();</span>
+        }
+
+        /**
+         * Sets high coordinate values.
+         *
+         * @param hi high coordinate values.
+         * @throws IllegalArgumentException always thrown.
+         */
+        @Override
+        public void setHi(final P hi) {
+<span class="fc" id="L905">            throw new IllegalArgumentException();</span>
+        }
+
+        /**
+         * Sets boundaries.
+         *
+         * @param lo low coordinate values.
+         * @param hi high coordinate values.
+         * @throws IllegalArgumentException always thrown.
+         */
+        @Override
+        public void setBounds(final P lo, final P hi) {
+<span class="fc" id="L917">            throw new IllegalArgumentException();</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

@@ -1,0 +1,331 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PROSACSphereRobustEstimator.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.estimators</a> &gt; <span class="el_source">PROSACSphereRobustEstimator.java</span></div><h1>PROSACSphereRobustEstimator.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2015 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.estimators;
+
+import com.irurueta.geometry.Point3D;
+import com.irurueta.geometry.Sphere;
+import com.irurueta.numerical.robust.PROSACRobustEstimator;
+import com.irurueta.numerical.robust.RobustEstimatorException;
+import com.irurueta.numerical.robust.RobustEstimatorMethod;
+
+import java.util.List;
+
+/**
+ * Finds the best sphere for provided collection of 3D points using PROSAC
+ * algorithm.
+ */
+@SuppressWarnings(&quot;DuplicatedCode&quot;)
+public class PROSACSphereRobustEstimator extends SphereRobustEstimator {
+    /**
+     * Constant defining default threshold to determine whether points are
+     * inliers or not.
+     * Because typical resolution for points is 1 voxel, then default threshold
+     * is defined as 1.
+     */
+    public static final double DEFAULT_THRESHOLD = 1.0;
+
+    /**
+     * Minimum value that can be set as threshold.
+     * Threshold must be strictly greater than 0.0.
+     */
+    public static final double MIN_THRESHOLD = 0.0;
+
+    /**
+     * Threshold to determine whether points are inliers or not when testing
+     * possible estimation solutions.
+     * The threshold refers to the amount of error (i.e. distance) a possible
+     * solution has on a matched pair of points.
+     */
+    private double threshold;
+
+    /**
+     * Quality scores corresponding to each provided point.
+     * The larger the score value the better the quality of the sample.
+     */
+    private double[] qualityScores;
+
+    /**
+     * Constructor.
+     */
+    public PROSACSphereRobustEstimator() {
+<span class="fc" id="L64">        super();</span>
+<span class="fc" id="L65">        threshold = DEFAULT_THRESHOLD;</span>
+<span class="fc" id="L66">    }</span>
+
+    /**
+     * Constructor with points.
+     *
+     * @param points 3D points to estimate a sphere.
+     * @throws IllegalArgumentException if provided list of points don't have
+     *                                  a size greater or equal than MINIMUM_SIZE.
+     */
+    public PROSACSphereRobustEstimator(final List&lt;Point3D&gt; points) {
+<span class="fc" id="L76">        super(points);</span>
+<span class="fc" id="L77">        threshold = DEFAULT_THRESHOLD;</span>
+<span class="fc" id="L78">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     */
+    public PROSACSphereRobustEstimator(final SphereRobustEstimatorListener listener) {
+<span class="fc" id="L87">        super(listener);</span>
+<span class="fc" id="L88">        threshold = DEFAULT_THRESHOLD;</span>
+<span class="fc" id="L89">    }</span>
+
+
+    /**
+     * Constructor.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     * @param points   3D points to estimate a sphere.
+     * @throws IllegalArgumentException if provided list of points don't have
+     *                                  a size greater or equal than MINIMUM_SIZE.
+     */
+    public PROSACSphereRobustEstimator(final SphereRobustEstimatorListener listener, final List&lt;Point3D&gt; points) {
+<span class="fc" id="L102">        super(listener, points);</span>
+<span class="fc" id="L103">        threshold = DEFAULT_THRESHOLD;</span>
+<span class="fc" id="L104">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param qualityScores quality scores corresponding to each provided point.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than MINIMUM_SIZE (i.e. 4 points).
+     */
+    public PROSACSphereRobustEstimator(final double[] qualityScores) {
+<span class="fc" id="L114">        super();</span>
+<span class="fc" id="L115">        threshold = DEFAULT_THRESHOLD;</span>
+<span class="fc" id="L116">        internalSetQualityScores(qualityScores);</span>
+<span class="fc" id="L117">    }</span>
+
+    /**
+     * Constructor with points.
+     *
+     * @param points        3D points to estimate a sphere.
+     * @param qualityScores quality scores corresponding to each provided point.
+     * @throws IllegalArgumentException if provided list of points don't have
+     *                                  the same size as the list of provided quality scores, or it their size
+     *                                  is not greater or equal than MINIMUM_SIZE.
+     */
+    public PROSACSphereRobustEstimator(final List&lt;Point3D&gt; points, final double[] qualityScores) {
+<span class="fc" id="L129">        super(points);</span>
+
+<span class="fc bfc" id="L131" title="All 2 branches covered.">        if (qualityScores.length != points.size()) {</span>
+<span class="fc" id="L132">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L135">        threshold = DEFAULT_THRESHOLD;</span>
+<span class="fc" id="L136">        internalSetQualityScores(qualityScores);</span>
+<span class="fc" id="L137">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param qualityScores quality scores corresponding to each provided point.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than MINIMUM_SIZE (i.e. 3 points).
+     */
+    public PROSACSphereRobustEstimator(final SphereRobustEstimatorListener listener, final double[] qualityScores) {
+<span class="fc" id="L149">        super(listener);</span>
+<span class="fc" id="L150">        threshold = DEFAULT_THRESHOLD;</span>
+<span class="fc" id="L151">        internalSetQualityScores(qualityScores);</span>
+<span class="fc" id="L152">    }</span>
+
+
+    /**
+     * Constructor.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param points        3D points to estimate a sphere.
+     * @param qualityScores quality scores corresponding to each provided point.
+     * @throws IllegalArgumentException if provided list of points don't have
+     *                                  the same size as the list of provided quality scores, or it their size
+     *                                  is not greater or equal than MINIMUM_SIZE.
+     */
+    public PROSACSphereRobustEstimator(
+            final SphereRobustEstimatorListener listener, final List&lt;Point3D&gt; points, final double[] qualityScores) {
+<span class="fc" id="L168">        super(listener, points);</span>
+
+<span class="fc bfc" id="L170" title="All 2 branches covered.">        if (qualityScores.length != points.size()) {</span>
+<span class="fc" id="L171">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L174">        threshold = DEFAULT_THRESHOLD;</span>
+<span class="fc" id="L175">        internalSetQualityScores(qualityScores);</span>
+<span class="fc" id="L176">    }</span>
+
+    /**
+     * Returns threshold to determine whether points are inliers or not when
+     * testing possible estimation solutions.
+     * The threshold refers to the amount of error a possible solution has on a
+     * given point.
+     *
+     * @return threshold to determine whether points are inliers or not when
+     * testing possible estimation solutions.
+     */
+    public double getThreshold() {
+<span class="fc" id="L188">        return threshold;</span>
+    }
+
+    /**
+     * Sets threshold to determine whether points are inliers or not when
+     * testing possible estimation solutions.
+     * The threshold refers to the amount of error a possible solution has on
+     * a given point.
+     *
+     * @param threshold threshold to be set.
+     * @throws IllegalArgumentException if provided value is equal or less than
+     *                                  zero.
+     * @throws LockedException          if robust estimator is locked because an
+     *                                  estimation is already in progress.
+     */
+    public void setThreshold(final double threshold) throws LockedException {
+<span class="fc bfc" id="L204" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L205">            throw new LockedException();</span>
+        }
+<span class="fc bfc" id="L207" title="All 2 branches covered.">        if (threshold &lt;= MIN_THRESHOLD) {</span>
+<span class="fc" id="L208">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L210">        this.threshold = threshold;</span>
+<span class="fc" id="L211">    }</span>
+
+    /**
+     * Returns quality scores corresponding to each provided point.
+     * The larger the score value the better the quality of the sampled point.
+     *
+     * @return quality scores corresponding to each point.
+     */
+    @Override
+    public double[] getQualityScores() {
+<span class="fc" id="L221">        return qualityScores;</span>
+    }
+
+    /**
+     * Sets quality scores corresponding to each provided point.
+     * The larger the score value the better the quality of the sampled point.
+     *
+     * @param qualityScores quality scores corresponding to each point.
+     * @throws LockedException          if robust estimator is locked because an
+     *                                  estimation is already in progress.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than MINIMUM_SIZE (i.e. 3 samples).
+     */
+    @Override
+    public void setQualityScores(final double[] qualityScores) throws LockedException {
+<span class="pc bpc" id="L236" title="1 of 2 branches missed.">        if (isLocked()) {</span>
+<span class="nc" id="L237">            throw new LockedException();</span>
+        }
+<span class="fc" id="L239">        internalSetQualityScores(qualityScores);</span>
+<span class="fc" id="L240">    }</span>
+
+    /**
+     * Indicates if estimator is ready to start the conic estimation.
+     * This is true when input data (i.e. 2D points and quality scores) are
+     * provided and a minimum of MINIMUM_SIZE points are available.
+     *
+     * @return true if estimator is ready, false otherwise.
+     */
+    @Override
+    public boolean isReady() {
+<span class="pc bpc" id="L251" title="1 of 6 branches missed.">        return super.isReady() &amp;&amp; qualityScores != null &amp;&amp; qualityScores.length == points.size();</span>
+    }
+
+    /**
+     * Estimates a sphere using a robust estimator and the best set of 3D points
+     * that fit into the locus of the estimated sphere found using the robust
+     * estimator.
+     *
+     * @return a sphere.
+     * @throws LockedException          if robust estimator is locked because an
+     *                                  estimation is already in progress.
+     * @throws NotReadyException        if provided input data is not enough to start
+     *                                  the estimation.
+     * @throws RobustEstimatorException if estimation fails for any reason
+     *                                  (i.e. numerical instability, no solution available, etc).
+     */
+    @Override
+    public Sphere estimate() throws LockedException, NotReadyException, RobustEstimatorException {
+<span class="fc bfc" id="L269" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L270">            throw new LockedException();</span>
+        }
+<span class="pc bpc" id="L272" title="1 of 2 branches missed.">        if (!isReady()) {</span>
+<span class="nc" id="L273">            throw new NotReadyException();</span>
+        }
+
+<span class="fc" id="L276">        final var innerEstimator = new PROSACRobustEstimator&lt;&gt;(new RobustListener() {</span>
+
+            @Override
+            public double getThreshold() {
+<span class="fc" id="L280">                return threshold;</span>
+            }
+            
+            @Override
+            public double[] getQualityScores() {
+<span class="fc" id="L285">                return qualityScores;</span>
+            }
+        });
+
+        try {
+<span class="fc" id="L290">            locked = true;</span>
+<span class="fc" id="L291">            innerEstimator.setConfidence(confidence);</span>
+<span class="fc" id="L292">            innerEstimator.setMaxIterations(maxIterations);</span>
+<span class="fc" id="L293">            innerEstimator.setProgressDelta(progressDelta);</span>
+<span class="fc" id="L294">            return innerEstimator.estimate();</span>
+<span class="nc" id="L295">        } catch (final com.irurueta.numerical.LockedException e) {</span>
+<span class="nc" id="L296">            throw new LockedException(e);</span>
+<span class="nc" id="L297">        } catch (final com.irurueta.numerical.NotReadyException e) {</span>
+<span class="nc" id="L298">            throw new NotReadyException(e);</span>
+        } finally {
+<span class="fc" id="L300">            locked = false;</span>
+        }
+    }
+
+    /**
+     * Returns method being used for robust estimation.
+     *
+     * @return method being used for robust estimation.
+     */
+    @Override
+    public RobustEstimatorMethod getMethod() {
+<span class="fc" id="L311">        return RobustEstimatorMethod.PROSAC;</span>
+    }
+
+    /**
+     * Sets quality scores corresponding to each provided point.
+     * This method is used internally and does not check whether instance is
+     * locked or not.
+     *
+     * @param qualityScores quality scores to be set.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than MINIMUM_SIZE.
+     */
+    private void internalSetQualityScores(final double[] qualityScores) {
+<span class="fc bfc" id="L324" title="All 2 branches covered.">        if (qualityScores.length &lt; MINIMUM_SIZE) {</span>
+<span class="fc" id="L325">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L328">        this.qualityScores = qualityScores;</span>
+<span class="fc" id="L329">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

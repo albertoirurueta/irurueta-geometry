@@ -1,0 +1,415 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RationalDistortion.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.distortion</a> &gt; <span class="el_source">RationalDistortion.java</span></div><h1>RationalDistortion.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.distortion;
+
+import java.util.Arrays;
+
+/**
+ * Rational lens distortion model, the 8 coefficient model of OpenCV ({@code CALIB_RATIONAL_MODEL}), working in
+ * normalised image coordinates.
+ * &lt;p&gt;
+ * Being {@code r^2 = x^2 + y^2}, the distorted point {@code (x_d, y_d)} of an undistorted point {@code (x, y)} is:
+ * &lt;pre&gt;
+ * f   = (1 + k1 r^2 + k2 r^4 + k3 r^6) / (1 + k4 r^2 + k5 r^4 + k6 r^6)
+ * x_d = x f + 2 p1 x y + p2 (r^2 + 2 x^2)
+ * y_d = y f + p1 (r^2 + 2 y^2) + 2 p2 x y
+ * &lt;/pre&gt;
+ * Parameters are stored in the order {@code k1, k2, p1, p2, k3, k4, k5, k6}, which is the order used by OpenCV, so
+ * coefficients read from that tool can be passed as they are. With {@code k4 = k5 = k6 = 0} this model is the
+ * {@link DistortionKind#BROWN_CONRADY_DISTORTION} model, and with all parameters equal to zero there is no
+ * distortion.
+ * &lt;p&gt;
+ * Validity range: the denominator of {@code f} must be positive. Distorting a point where it is not positive
+ * throws a {@link DistortionException}. Un-distortion is only unique up to the fold of the model, where the
+ * determinant of the Jacobian of the distortion stops being positive; beyond it a {@link DistortionException} is
+ * raised.
+ * &lt;p&gt;
+ * Distortion is computed in closed form. Un-distortion is iterative (Newton iterations using the analytic
+ * Jacobian, started at the distorted point and, when that start is not on the branch of the origin, a continuation
+ * from the origin). Only the point of the branch connected to the origin is returned, and a
+ * {@link DistortionException} is thrown when the distorted point is beyond the fold or the pole of the model. It takes the maximum number of iterations and the tolerance
+ * of the residual in normalised coordinates, by default {@link #DEFAULT_MAX_ITERS} and
+ * {@link #DEFAULT_TOLERANCE}.
+ * &lt;p&gt;
+ * Instances of this class are not thread-safe: they are meant to be configured and used from a single thread for
+ * performance reasons.
+ * &lt;p&gt;
+ * See the documentation page
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/distortion-rational.html&quot;&gt;Lens distortion: rational model&lt;/a&gt;.
+ */
+public final class RationalDistortion extends NormalizedDistortion {
+
+    /**
+     * Serialization version.
+     */
+    private static final long serialVersionUID = 1L;
+
+    /**
+     * Number of parameters of this model.
+     */
+    private static final int NUM_PARAMETERS = 8;
+
+    /**
+     * Radial coefficient of the numerator of the order 2.
+     */
+    private double k1;
+
+    /**
+     * Radial coefficient of the numerator of the order 4.
+     */
+    private double k2;
+
+    /**
+     * First tangential coefficient.
+     */
+    private double p1;
+
+    /**
+     * Second tangential coefficient.
+     */
+    private double p2;
+
+    /**
+     * Radial coefficient of the numerator of the order 6.
+     */
+    private double k3;
+
+    /**
+     * Radial coefficient of the denominator of the order 2.
+     */
+    private double k4;
+
+    /**
+     * Radial coefficient of the denominator of the order 4.
+     */
+    private double k5;
+
+    /**
+     * Radial coefficient of the denominator of the order 6.
+     */
+    private double k6;
+
+    /**
+     * Constructor. All parameters are zero, so there is no distortion.
+     */
+    public RationalDistortion() {
+<span class="fc" id="L109">        super(DistortionKind.RATIONAL_DISTORTION, new double[NUM_PARAMETERS]);</span>
+<span class="fc" id="L110">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param k1 radial coefficient of the numerator of the order 2.
+     * @param k2 radial coefficient of the numerator of the order 4.
+     * @param p1 first tangential coefficient.
+     * @param p2 second tangential coefficient.
+     * @param k3 radial coefficient of the numerator of the order 6.
+     * @param k4 radial coefficient of the denominator of the order 2.
+     * @param k5 radial coefficient of the denominator of the order 4.
+     * @param k6 radial coefficient of the denominator of the order 6.
+     * @throws IllegalArgumentException if any value is not finite.
+     */
+    public RationalDistortion(final double k1, final double k2, final double p1, final double p2, final double k3,
+                              final double k4, final double k5, final double k6) {
+<span class="fc" id="L127">        this(new double[]{k1, k2, p1, p2, k3, k4, k5, k6});</span>
+<span class="fc" id="L128">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param parameters parameters in the order {@code k1, k2, p1, p2, k3, k4, k5, k6}.
+     * @throws IllegalArgumentException if parameters is null, its length is not 8 or any value is not finite.
+     */
+    public RationalDistortion(final double[] parameters) {
+<span class="fc" id="L137">        super(DistortionKind.RATIONAL_DISTORTION, parameters);</span>
+<span class="fc" id="L138">    }</span>
+
+    /**
+     * Gets the radial coefficient of the numerator of the order 2.
+     *
+     * @return k1.
+     */
+    public double getK1() {
+<span class="fc" id="L146">        return k1;</span>
+    }
+
+    /**
+     * Sets the radial coefficient of the numerator of the order 2.
+     *
+     * @param k1 k1.
+     * @throws IllegalArgumentException if the value is not finite.
+     */
+    public void setK1(final double k1) {
+<span class="fc" id="L156">        setParameter(0, k1);</span>
+<span class="fc" id="L157">    }</span>
+
+    /**
+     * Gets the radial coefficient of the numerator of the order 4.
+     *
+     * @return k2.
+     */
+    public double getK2() {
+<span class="fc" id="L165">        return k2;</span>
+    }
+
+    /**
+     * Sets the radial coefficient of the numerator of the order 4.
+     *
+     * @param k2 k2.
+     * @throws IllegalArgumentException if the value is not finite.
+     */
+    public void setK2(final double k2) {
+<span class="fc" id="L175">        setParameter(1, k2);</span>
+<span class="fc" id="L176">    }</span>
+
+    /**
+     * Gets the first tangential coefficient.
+     *
+     * @return p1.
+     */
+    public double getP1() {
+<span class="fc" id="L184">        return p1;</span>
+    }
+
+    /**
+     * Sets the first tangential coefficient.
+     *
+     * @param p1 p1.
+     * @throws IllegalArgumentException if the value is not finite.
+     */
+    public void setP1(final double p1) {
+<span class="fc" id="L194">        setParameter(2, p1);</span>
+<span class="fc" id="L195">    }</span>
+
+    /**
+     * Gets the second tangential coefficient.
+     *
+     * @return p2.
+     */
+    public double getP2() {
+<span class="fc" id="L203">        return p2;</span>
+    }
+
+    /**
+     * Sets the second tangential coefficient.
+     *
+     * @param p2 p2.
+     * @throws IllegalArgumentException if the value is not finite.
+     */
+    public void setP2(final double p2) {
+<span class="fc" id="L213">        setParameter(3, p2);</span>
+<span class="fc" id="L214">    }</span>
+
+    /**
+     * Gets the radial coefficient of the numerator of the order 6.
+     *
+     * @return k3.
+     */
+    public double getK3() {
+<span class="fc" id="L222">        return k3;</span>
+    }
+
+    /**
+     * Sets the radial coefficient of the numerator of the order 6.
+     *
+     * @param k3 k3.
+     * @throws IllegalArgumentException if the value is not finite.
+     */
+    public void setK3(final double k3) {
+<span class="fc" id="L232">        setParameter(4, k3);</span>
+<span class="fc" id="L233">    }</span>
+
+    /**
+     * Gets the radial coefficient of the denominator of the order 2.
+     *
+     * @return k4.
+     */
+    public double getK4() {
+<span class="fc" id="L241">        return k4;</span>
+    }
+
+    /**
+     * Sets the radial coefficient of the denominator of the order 2.
+     *
+     * @param k4 k4.
+     * @throws IllegalArgumentException if the value is not finite.
+     */
+    public void setK4(final double k4) {
+<span class="fc" id="L251">        setParameter(5, k4);</span>
+<span class="fc" id="L252">    }</span>
+
+    /**
+     * Gets the radial coefficient of the denominator of the order 4.
+     *
+     * @return k5.
+     */
+    public double getK5() {
+<span class="fc" id="L260">        return k5;</span>
+    }
+
+    /**
+     * Sets the radial coefficient of the denominator of the order 4.
+     *
+     * @param k5 k5.
+     * @throws IllegalArgumentException if the value is not finite.
+     */
+    public void setK5(final double k5) {
+<span class="fc" id="L270">        setParameter(6, k5);</span>
+<span class="fc" id="L271">    }</span>
+
+    /**
+     * Gets the radial coefficient of the denominator of the order 6.
+     *
+     * @return k6.
+     */
+    public double getK6() {
+<span class="fc" id="L279">        return k6;</span>
+    }
+
+    /**
+     * Sets the radial coefficient of the denominator of the order 6.
+     *
+     * @param k6 k6.
+     * @throws IllegalArgumentException if the value is not finite.
+     */
+    public void setK6(final double k6) {
+<span class="fc" id="L289">        setParameter(7, k6);</span>
+<span class="fc" id="L290">    }</span>
+
+    /**
+     * Sets the parameters of this distortion. The array is copied.
+     *
+     * @param parameters parameters in the order {@code k1, k2, p1, p2, k3, k4, k5, k6}.
+     * @throws IllegalArgumentException if parameters is null, its length is not 8 or any value is not finite.
+     */
+    @Override
+    public void setParameters(final double[] parameters) {
+<span class="fc" id="L300">        super.setParameters(parameters);</span>
+<span class="fc" id="L301">        k1 = parameters[0];</span>
+<span class="fc" id="L302">        k2 = parameters[1];</span>
+<span class="fc" id="L303">        p1 = parameters[2];</span>
+<span class="fc" id="L304">        p2 = parameters[3];</span>
+<span class="fc" id="L305">        k3 = parameters[4];</span>
+<span class="fc" id="L306">        k4 = parameters[5];</span>
+<span class="fc" id="L307">        k5 = parameters[6];</span>
+<span class="fc" id="L308">        k6 = parameters[7];</span>
+<span class="fc" id="L309">    }</span>
+
+    /**
+     * Indicates that distortion is computed in closed form.
+     *
+     * @return always true.
+     */
+    @Override
+    public boolean isDistortClosedForm() {
+<span class="fc" id="L318">        return true;</span>
+    }
+
+    /**
+     * Indicates that un-distortion is iterative.
+     *
+     * @return always false.
+     */
+    @Override
+    public boolean isUndistortClosedForm() {
+<span class="fc" id="L328">        return false;</span>
+    }
+
+    /**
+     * Distorts a point in normalised coordinates.
+     *
+     * @param x      x coordinate of the undistorted point.
+     * @param y      y coordinate of the undistorted point.
+     * @param result array of at least 2 elements where the distorted coordinates are stored.
+     * @throws DistortionException if the denominator of the radial factor is not positive.
+     */
+    @Override
+    protected void distort(final double x, final double y, final double[] result) throws DistortionException {
+<span class="fc" id="L341">        final var r2 = x * x + y * y;</span>
+<span class="fc" id="L342">        final var r4 = r2 * r2;</span>
+<span class="fc" id="L343">        final var r6 = r4 * r2;</span>
+<span class="fc" id="L344">        final var denominator = 1.0 + k4 * r2 + k5 * r4 + k6 * r6;</span>
+<span class="pc bpc" id="L345" title="1 of 4 branches missed.">        if (Double.isNaN(denominator) || denominator &lt;= 0.0) {</span>
+<span class="fc" id="L346">            throw new DistortionException(&quot;Denominator of rational distortion is not positive&quot;);</span>
+        }
+<span class="fc" id="L348">        final var f = (1.0 + k1 * r2 + k2 * r4 + k3 * r6) / denominator;</span>
+<span class="fc" id="L349">        result[0] = x * f + 2.0 * p1 * x * y + p2 * (r2 + 2.0 * x * x);</span>
+<span class="fc" id="L350">        result[1] = y * f + p1 * (r2 + 2.0 * y * y) + 2.0 * p2 * x * y;</span>
+<span class="fc" id="L351">    }</span>
+
+    /**
+     * Un-distorts a point in normalised coordinates using Newton iterations with a continuation
+     * from the origin when needed.
+     *
+     * @param x         x coordinate of the distorted point.
+     * @param y         y coordinate of the distorted point.
+     * @param maxIters  maximum number of iterations.
+     * @param tolerance tolerance of the residual.
+     * @param result    array of at least 2 elements where the undistorted coordinates are stored.
+     * @throws DistortionException if there is no convergence or the point is beyond the fold of the model.
+     */
+    @Override
+    protected void undistort(final double x, final double y, final int maxIters, final double tolerance,
+                             final double[] result) throws DistortionException {
+<span class="fc" id="L367">        DistortionNewtonSolver.solve(this::evaluate, x, y, maxIters, tolerance, result);</span>
+<span class="fc" id="L368">    }</span>
+
+    /**
+     * Sets a single parameter, validating it.
+     *
+     * @param index index of the parameter.
+     * @param value value of the parameter.
+     * @throws IllegalArgumentException if the value is not finite.
+     */
+    private void setParameter(final int index, final double value) {
+<span class="fc" id="L378">        final var parameters = getParameters();</span>
+<span class="fc" id="L379">        parameters[index] = value;</span>
+<span class="fc" id="L380">        setParameters(parameters);</span>
+<span class="fc" id="L381">    }</span>
+
+    /**
+     * Evaluates the distortion and its Jacobian. Values are NaN where the denominator is not positive, so the
+     * solver fails.
+     *
+     * @param x      x coordinate of the undistorted point.
+     * @param y      y coordinate of the undistorted point.
+     * @param result array of 6 elements where {@code {xd, yd, dxd/dx, dxd/dy, dyd/dx, dyd/dy}} is stored.
+     */
+    private void evaluate(final double x, final double y, final double[] result) {
+<span class="fc" id="L392">        final var r2 = x * x + y * y;</span>
+<span class="fc" id="L393">        final var r4 = r2 * r2;</span>
+<span class="fc" id="L394">        final var r6 = r4 * r2;</span>
+<span class="fc" id="L395">        final var numerator = 1.0 + k1 * r2 + k2 * r4 + k3 * r6;</span>
+<span class="fc" id="L396">        final var denominator = 1.0 + k4 * r2 + k5 * r4 + k6 * r6;</span>
+<span class="pc bpc" id="L397" title="1 of 4 branches missed.">        if (Double.isNaN(denominator) || denominator &lt;= 0.0) {</span>
+<span class="fc" id="L398">            Arrays.fill(result, Double.NaN);</span>
+<span class="fc" id="L399">            return;</span>
+        }
+<span class="fc" id="L401">        final var dNumerator = k1 + 2.0 * k2 * r2 + 3.0 * k3 * r4;</span>
+<span class="fc" id="L402">        final var dDenominator = k4 + 2.0 * k5 * r2 + 3.0 * k6 * r4;</span>
+<span class="fc" id="L403">        final var f = numerator / denominator;</span>
+        // derivative of f with respect to r^2
+<span class="fc" id="L405">        final var df = (dNumerator * denominator - numerator * dDenominator) / (denominator * denominator);</span>
+
+<span class="fc" id="L407">        result[0] = x * f + 2.0 * p1 * x * y + p2 * (r2 + 2.0 * x * x);</span>
+<span class="fc" id="L408">        result[1] = y * f + p1 * (r2 + 2.0 * y * y) + 2.0 * p2 * x * y;</span>
+<span class="fc" id="L409">        result[2] = f + 2.0 * x * x * df + 2.0 * p1 * y + 6.0 * p2 * x;</span>
+<span class="fc" id="L410">        result[3] = 2.0 * x * y * df + 2.0 * p1 * x + 2.0 * p2 * y;</span>
+<span class="fc" id="L411">        result[4] = 2.0 * x * y * df + 2.0 * p1 * x + 2.0 * p2 * y;</span>
+<span class="fc" id="L412">        result[5] = f + 2.0 * y * y * df + 6.0 * p1 * y + 2.0 * p2 * x;</span>
+<span class="fc" id="L413">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

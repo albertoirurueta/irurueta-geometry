@@ -1,0 +1,434 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PROMedSLineCorrespondenceProjectiveTransformation2DRobustEstimator.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.estimators</a> &gt; <span class="el_source">PROMedSLineCorrespondenceProjectiveTransformation2DRobustEstimator.java</span></div><h1>PROMedSLineCorrespondenceProjectiveTransformation2DRobustEstimator.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2015 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.estimators;
+
+import com.irurueta.geometry.Line2D;
+import com.irurueta.geometry.ProjectiveTransformation2D;
+import com.irurueta.numerical.robust.PROMedSRobustEstimator;
+import com.irurueta.numerical.robust.RobustEstimatorException;
+import com.irurueta.numerical.robust.RobustEstimatorMethod;
+
+import java.util.List;
+
+/**
+ * Finds the best projective 2D transformation for provided collections of
+ * matched 2D lines using PROMedS algorithm.
+ */
+@SuppressWarnings(&quot;DuplicatedCode&quot;)
+public class PROMedSLineCorrespondenceProjectiveTransformation2DRobustEstimator
+        extends LineCorrespondenceProjectiveTransformation2DRobustEstimator {
+
+    /**
+     * Default value to be used for stop threshold. Stop threshold can be used
+     * to keep the algorithm iterating in case that best estimated threshold
+     * using median of residuals is not small enough. Once a solution is found
+     * that generates a threshold below this value, the algorithm will stop.
+     * The stop threshold can be used to prevent the LMedS algorithm iterating
+     * too many times in cases where samples have a very similar accuracy.
+     * For instance, in cases where proportion of outliers is very small (close
+     * to 0%), and samples are very accurate (i.e. 1e-6), the algorithm would
+     * iterate for a long time trying to find the best solution when indeed
+     * there is no need to do that if a reasonable threshold has already been
+     * reached.
+     * Because of this behaviour the stop threshold can be set to a value much
+     * lower than the one typically used in RANSAC, and yet the algorithm could
+     * still produce even smaller thresholds in estimated results.
+     */
+    public static final double DEFAULT_STOP_THRESHOLD = 1e-6;
+
+    /**
+     * Minimum allowed stop threshold value.
+     */
+    public static final double MIN_STOP_THRESHOLD = 0.0;
+
+    /**
+     * Threshold to be used to keep the algorithm iterating in case that best
+     * estimated threshold using median of residuals is not small enough. Once
+     * a solution is found that generates a threshold below this value, the
+     * algorithm will stop.
+     * The stop threshold can be used to prevent the LMedS algorithm iterating
+     * too many times in cases where samples have a very similar accuracy.
+     * For instance, in cases where proportion of outliers is very small (close
+     * to 0%), and samples are very accurate (i.e. 1e-6), the algorithm would
+     * iterate for a long time trying to find the best solution when indeed
+     * there is no need to do that if a reasonable threshold has already been
+     * reached.
+     * Because of this behaviour the stop threshold can be set to a value much
+     * lower than the one typically used in RANSAC, and yet the algorithm could
+     * still produce even smaller thresholds in estimated results.
+     */
+    private double stopThreshold;
+
+    /**
+     * Quality scores corresponding to each pair of matched lines.
+     * The larger the score value the better the quality of the matching
+     */
+    private double[] qualityScores;
+
+    /**
+     * Constructor.
+     */
+    public PROMedSLineCorrespondenceProjectiveTransformation2DRobustEstimator() {
+<span class="fc" id="L85">        super();</span>
+<span class="fc" id="L86">        stopThreshold = DEFAULT_STOP_THRESHOLD;</span>
+<span class="fc" id="L87">    }</span>
+
+    /**
+     * Constructor with lists of lines to be used to estimate a projective 2D
+     * transformation.
+     * Lines in the list located at the same position are considered to be
+     * matched. Hence, both lists must have the same size, and their size must
+     * be greater or equal than MINIMUM_SIZE.
+     *
+     * @param inputLines  list of input lines to be used to estimate a projective
+     *                    2D transformation.
+     * @param outputLines list of output lines to be used to estimate a
+     *                    projective 2D transformation.
+     * @throws IllegalArgumentException if provided lists of lines don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public PROMedSLineCorrespondenceProjectiveTransformation2DRobustEstimator(
+            final List&lt;Line2D&gt; inputLines, final List&lt;Line2D&gt; outputLines) {
+<span class="fc" id="L105">        super(inputLines, outputLines);</span>
+<span class="fc" id="L106">        stopThreshold = DEFAULT_STOP_THRESHOLD;</span>
+<span class="fc" id="L107">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     */
+    public PROMedSLineCorrespondenceProjectiveTransformation2DRobustEstimator(
+            final ProjectiveTransformation2DRobustEstimatorListener listener) {
+<span class="fc" id="L117">        super(listener);</span>
+<span class="fc" id="L118">        stopThreshold = DEFAULT_STOP_THRESHOLD;</span>
+<span class="fc" id="L119">    }</span>
+
+    /**
+     * Constructor with listener and lists of lines to be used to estimate a
+     * projective 2D transformation.
+     * Lines in the list located at the same position are considered to be
+     * matched. Hence, both lists must have the same size, and their size must
+     * be greater or equal than MINIMUM_SIZE.
+     *
+     * @param listener    listener to be notified of events such as when estimation
+     *                    starts, ends or its progress significantly changes.
+     * @param inputLines  list of input lines to be used to estimate a projective
+     *                    2D transformation.
+     * @param outputLines list of output lines to be used to estimate a
+     *                    projective 2D transformation.
+     * @throws IllegalArgumentException if provided lists of lines don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public PROMedSLineCorrespondenceProjectiveTransformation2DRobustEstimator(
+            final ProjectiveTransformation2DRobustEstimatorListener listener,
+            final List&lt;Line2D&gt; inputLines, final List&lt;Line2D&gt; outputLines) {
+<span class="fc" id="L140">        super(listener, inputLines, outputLines);</span>
+<span class="fc" id="L141">        stopThreshold = DEFAULT_STOP_THRESHOLD;</span>
+<span class="fc" id="L142">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than MINIMUM_SIZE (i.e. 3 samples).
+     */
+    public PROMedSLineCorrespondenceProjectiveTransformation2DRobustEstimator(final double[] qualityScores) {
+<span class="fc" id="L153">        super();</span>
+<span class="fc" id="L154">        stopThreshold = DEFAULT_STOP_THRESHOLD;</span>
+<span class="fc" id="L155">        internalSetQualityScores(qualityScores);</span>
+<span class="fc" id="L156">    }</span>
+
+    /**
+     * Constructor with lists of lines to be used to estimate a projective 2D
+     * transformation.
+     * Lines in the list located at the same position are considered to be
+     * matched. Hence, both lists must have the same size, and their size must
+     * be greater or equal than MINIMUM_SIZE.
+     *
+     * @param inputLines    list of input lines to be used to estimate a projective
+     *                      2D transformation.
+     * @param outputLines   list of output lines to be used to estimate a
+     *                      projective 2D transformation.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      lines.
+     * @throws IllegalArgumentException if provided lists of lines and array
+     *                                  of quality scores don't have the same size or their size is smaller than
+     *                                  MINIMUM_SIZE.
+     */
+    public PROMedSLineCorrespondenceProjectiveTransformation2DRobustEstimator(
+            final List&lt;Line2D&gt; inputLines, final List&lt;Line2D&gt; outputLines, final double[] qualityScores) {
+<span class="fc" id="L177">        super(inputLines, outputLines);</span>
+
+<span class="fc bfc" id="L179" title="All 2 branches covered.">        if (qualityScores.length != inputLines.size()) {</span>
+<span class="fc" id="L180">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L183">        stopThreshold = DEFAULT_STOP_THRESHOLD;</span>
+<span class="fc" id="L184">        internalSetQualityScores(qualityScores);</span>
+<span class="fc" id="L185">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      lines.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than MINIMUM_SIZE (i.e. 3 samples).
+     */
+    public PROMedSLineCorrespondenceProjectiveTransformation2DRobustEstimator(
+            final ProjectiveTransformation2DRobustEstimatorListener listener, final double[] qualityScores) {
+<span class="fc" id="L199">        super(listener);</span>
+<span class="fc" id="L200">        stopThreshold = DEFAULT_STOP_THRESHOLD;</span>
+<span class="fc" id="L201">        internalSetQualityScores(qualityScores);</span>
+<span class="fc" id="L202">    }</span>
+
+    /**
+     * Constructor with listener and lists of lines to be used to estimate a
+     * projective 2D transformation.
+     * Lines in the list located at the same position are considered to be
+     * matched. Hence, both lists must have the same size, and their size must
+     * be greater or equal than MINIMUM_SIZE.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param inputLines    list of input lines to be used to estimate a projective
+     *                      2D transformation.
+     * @param outputLines   list of output lines to be used to estimate a
+     *                      projective 2D transformation.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      lines.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MINIMUM_SIZE.
+     */
+    public PROMedSLineCorrespondenceProjectiveTransformation2DRobustEstimator(
+            final ProjectiveTransformation2DRobustEstimatorListener listener,
+            final List&lt;Line2D&gt; inputLines, final List&lt;Line2D&gt; outputLines, final double[] qualityScores) {
+<span class="fc" id="L225">        super(listener, inputLines, outputLines);</span>
+
+<span class="fc bfc" id="L227" title="All 2 branches covered.">        if (qualityScores.length != inputLines.size()) {</span>
+<span class="fc" id="L228">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L231">        stopThreshold = DEFAULT_STOP_THRESHOLD;</span>
+<span class="fc" id="L232">        internalSetQualityScores(qualityScores);</span>
+<span class="fc" id="L233">    }</span>
+
+    /**
+     * Returns threshold to be used to keep the algorithm iterating in case that
+     * best estimated threshold using median of residuals is not small enough.
+     * Once a solution is found that generates a threshold below this value, the
+     * algorithm will stop.
+     * The stop threshold can be used to prevent the LMedS algorithm iterating
+     * too many times in cases where samples have a very similar accuracy.
+     * For instance, in cases where proportion of outliers is very small (close
+     * to 0%), and samples are very accurate (i.e. 1e-6), the algorithm would
+     * iterate for a long time trying to find the best solution when indeed
+     * there is no need to do that if a reasonable threshold has already been
+     * reached.
+     * Because of this behaviour the stop threshold can be set to a value much
+     * lower than the one typically used in RANSAC, and yet the algorithm could
+     * still produce even smaller thresholds in estimated results.
+     *
+     * @return stop threshold to stop the algorithm prematurely when a certain
+     * accuracy has been reached.
+     */
+    public double getStopThreshold() {
+<span class="fc" id="L255">        return stopThreshold;</span>
+    }
+
+    /**
+     * Sets threshold to be used to keep the algorithm iterating in case that
+     * best estimated threshold using median of residuals is not small enough.
+     * Once a solution is found that generates a threshold below this value, the
+     * algorithm will stop.
+     * The stop threshold can be used to prevent the LMedS algorithm iterating
+     * too many times in cases where samples have a very similar accuracy.
+     * For instance, in cases where proportion of outliers is very small (close
+     * to 0%), and samples are very accurate (i.e. 1e-6), the algorithm would
+     * iterate for a long time trying to find the best solution when indeed
+     * there is no need to do that if a reasonable threshold has already been
+     * reached.
+     * Because of this behaviour the stop threshold can be set to a value much
+     * lower than the one typically used in RANSAC, and yet the algorithm could
+     * still produce even smaller thresholds in estimated results.
+     *
+     * @param stopThreshold stop threshold to stop the algorithm prematurely
+     *                      when a certain accuracy has been reached.
+     * @throws IllegalArgumentException if provided value is zero or negative.
+     * @throws LockedException          if robust estimator is locked because an
+     *                                  estimation is already in progress.
+     */
+    public void setStopThreshold(final double stopThreshold) throws LockedException {
+<span class="fc bfc" id="L281" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L282">            throw new LockedException();</span>
+        }
+<span class="fc bfc" id="L284" title="All 2 branches covered.">        if (stopThreshold &lt;= MIN_STOP_THRESHOLD) {</span>
+<span class="fc" id="L285">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L288">        this.stopThreshold = stopThreshold;</span>
+<span class="fc" id="L289">    }</span>
+
+    /**
+     * Returns quality scores corresponding to each pair of matched lines.
+     * The larger the score value the better the quality of the matching.
+     *
+     * @return quality scores corresponding to each pair of matched lines.
+     */
+    @Override
+    public double[] getQualityScores() {
+<span class="fc" id="L299">        return qualityScores;</span>
+    }
+
+    /**
+     * Sets quality scores corresponding to each pair of matched lines.
+     * The larger the score value the better the quality of the matching.
+     *
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      lines.
+     * @throws LockedException          if robust estimator is locked because an
+     *                                  estimation is already in progress.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than MINIMUM_SIZE (i.e. 3 samples).
+     */
+    @Override
+    public void setQualityScores(final double[] qualityScores) throws LockedException {
+<span class="pc bpc" id="L315" title="1 of 2 branches missed.">        if (isLocked()) {</span>
+<span class="nc" id="L316">            throw new LockedException();</span>
+        }
+<span class="fc" id="L318">        internalSetQualityScores(qualityScores);</span>
+<span class="fc" id="L319">    }</span>
+
+    /**
+     * Indicates if estimator is ready to start the affine 2D transformation
+     * estimation.
+     * This is true when input data (i.e. lists of matched lines and quality
+     * scores) are provided and a minimum of MINIMUM_SIZE lines are available.
+     *
+     * @return true if estimator is ready, false otherwise.
+     */
+    @Override
+    public boolean isReady() {
+<span class="pc bpc" id="L331" title="1 of 6 branches missed.">        return super.isReady() &amp;&amp; qualityScores != null &amp;&amp; qualityScores.length == inputLines.size();</span>
+    }
+
+    /**
+     * Estimates a projective 2D transformation using a robust estimator and
+     * the best set of matched 2D lines correspondences found using the robust
+     * estimator.
+     *
+     * @return a projective 2D transformation.
+     * @throws LockedException          if robust estimator is locked because an
+     *                                  estimation is already in progress.
+     * @throws NotReadyException        if provided input data is not enough to start
+     *                                  the estimation.
+     * @throws RobustEstimatorException if estimation fails for any reason
+     *                                  (i.e. numerical instability, no solution available, etc).
+     */
+    @Override
+    public ProjectiveTransformation2D estimate() throws LockedException, NotReadyException, RobustEstimatorException {
+<span class="fc bfc" id="L349" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L350">            throw new LockedException();</span>
+        }
+<span class="pc bpc" id="L352" title="1 of 2 branches missed.">        if (!isReady()) {</span>
+<span class="nc" id="L353">            throw new NotReadyException();</span>
+        }
+
+<span class="fc" id="L356">        final var innerEstimator = new PROMedSRobustEstimator&lt;&gt;(new RobustListener() {</span>
+
+            @Override
+            public double getThreshold() {
+<span class="fc" id="L360">                return stopThreshold;</span>
+            }
+            
+            @Override
+            public double[] getQualityScores() {
+<span class="fc" id="L365">                return qualityScores;</span>
+            }
+        });
+
+        try {
+<span class="fc" id="L370">            locked = true;</span>
+<span class="fc" id="L371">            inliersData = null;</span>
+<span class="fc" id="L372">            innerEstimator.setConfidence(confidence);</span>
+<span class="fc" id="L373">            innerEstimator.setMaxIterations(maxIterations);</span>
+<span class="fc" id="L374">            innerEstimator.setProgressDelta(progressDelta);</span>
+<span class="fc" id="L375">            final var transformation = innerEstimator.estimate();</span>
+<span class="fc" id="L376">            inliersData = innerEstimator.getInliersData();</span>
+<span class="fc" id="L377">            return attemptRefine(transformation);</span>
+<span class="nc" id="L378">        } catch (final com.irurueta.numerical.LockedException e) {</span>
+<span class="nc" id="L379">            throw new LockedException(e);</span>
+<span class="nc" id="L380">        } catch (final com.irurueta.numerical.NotReadyException e) {</span>
+<span class="nc" id="L381">            throw new NotReadyException(e);</span>
+        } finally {
+<span class="fc" id="L383">            locked = false;</span>
+        }
+    }
+
+    /**
+     * Returns method being used for robust estimation.
+     *
+     * @return method being used for robust estimation.
+     */
+    @Override
+    public RobustEstimatorMethod getMethod() {
+<span class="fc" id="L394">        return RobustEstimatorMethod.PROMEDS;</span>
+    }
+
+    /**
+     * Gets standard deviation used for Levenberg-Marquardt fitting during
+     * refinement.
+     * Returned value gives an indication of how much variance each residual
+     * has.
+     * Typically, this value is related to the threshold used on each robust
+     * estimation, since residuals of found inliers are within the range of such
+     * threshold.
+     *
+     * @return standard deviation used for refinement.
+     */
+    @Override
+    protected double getRefinementStandardDeviation() {
+<span class="fc" id="L410">        final var inliersData = (PROMedSRobustEstimator.PROMedSInliersData) getInliersData();</span>
+
+        // avoid setting a threshold too strict
+<span class="fc" id="L413">        final var threshold = inliersData.getEstimatedThreshold();</span>
+<span class="fc" id="L414">        return Math.max(threshold, stopThreshold);</span>
+    }
+
+    /**
+     * Sets quality scores corresponding to each pair of matched lines.
+     * This method is used internally and does not check whether instance is
+     * locked or not.
+     *
+     * @param qualityScores quality scores to be set.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than MINIMUM_SIZE.
+     */
+    private void internalSetQualityScores(final double[] qualityScores) {
+<span class="fc bfc" id="L427" title="All 2 branches covered.">        if (qualityScores.length &lt; MINIMUM_SIZE) {</span>
+<span class="fc" id="L428">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L431">        this.qualityScores = qualityScores;</span>
+<span class="fc" id="L432">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

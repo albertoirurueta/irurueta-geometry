@@ -1,0 +1,296 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>VoronoiEdge2D.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry</a> &gt; <span class="el_source">VoronoiEdge2D.java</span></div><h1>VoronoiEdge2D.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry;
+
+import java.io.Serializable;
+
+/**
+ * Edge of a 2D Voronoi diagram (see {@link VoronoiDiagram2D}).
+ * &lt;p&gt;
+ * An edge is the set of points that are equidistant to two sites (the left and the right site) and no closer to any
+ * other site, so it always lies on the perpendicular bisector of both sites. Depending on the number of Voronoi
+ * vertices it connects, an edge is:
+ * &lt;/p&gt;
+ * &lt;ul&gt;
+ *     &lt;li&gt;A segment, when it goes from one Voronoi vertex to another one.&lt;/li&gt;
+ *     &lt;li&gt;A ray, when it has a single Voronoi vertex (the anchor) and goes to infinity (edges dual to the convex
+ *     hull edges of the sites). The ray always extends from the anchor along the outward normal of the dual hull
+ *     edge. The stored direction is the direction of travel of the oriented edge: when {@link #getStart()} is not
+ *     null the ray leaves the anchor along the stored direction, whereas when {@link #getStart()} is null the ray
+ *     comes from infinity and extends from the anchor in the direction opposite to the stored one.&lt;/li&gt;
+ *     &lt;li&gt;A full line, when all the sites are colinear (or there are only 2 distinct sites) and consequently
+ *     there are no Voronoi vertices.&lt;/li&gt;
+ * &lt;/ul&gt;
+ * &lt;p&gt;
+ * Differences with Numerical Recipes (section 21.7.2): each edge is stored only once in the diagram (Numerical
+ * Recipes stores it twice, once for each site), and edges going to infinity are explicit rays instead of
+ * segments closed at an arbitrary &quot;big scale&quot; distance.
+ * &lt;/p&gt;
+ * &lt;p&gt;
+ * Edges are oriented: when travelling from the start to the end of the edge (or along its direction) the left site
+ * is at the left side and the right site is at the right side. Hence, the edge is traversed counter-clockwise
+ * around the cell of the left site.
+ * &lt;/p&gt;
+ * &lt;p&gt;
+ * Instances of this class are immutable and are created by {@link VoronoiDiagram2D}.
+ * &lt;/p&gt;
+ * &lt;p&gt;
+ * See &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/voronoi-diagrams.html&quot;&gt;
+ * the Voronoi diagrams documentation&lt;/a&gt; for further details.
+ * &lt;/p&gt;
+ * &lt;p&gt;
+ * Bibliography:
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-nr-voronoi&quot;&gt;bib-nr-voronoi&lt;/a&gt;.
+ * &lt;/p&gt;
+ */
+public final class VoronoiEdge2D implements Serializable {
+
+    /**
+     * Value used as vertex index when the edge extends to infinity at that end.
+     */
+    public static final int NO_VERTEX = -1;
+
+    /**
+     * Serial version UID for serialization.
+     */
+    private static final long serialVersionUID = 1L;
+
+    /**
+     * Index of the Voronoi vertex where this edge starts, or {@link #NO_VERTEX} if it comes from infinity.
+     */
+    private final int startVertexIndex;
+
+    /**
+     * Index of the Voronoi vertex where this edge ends, or {@link #NO_VERTEX} if it goes to infinity.
+     */
+    private final int endVertexIndex;
+
+    /**
+     * Index of the site located at the left of this edge.
+     */
+    private final int leftSite;
+
+    /**
+     * Index of the site located at the right of this edge.
+     */
+    private final int rightSite;
+
+    /**
+     * X coordinate of the anchor point of this edge (see {@link #getAnchor()}).
+     */
+    private final double anchorX;
+
+    /**
+     * Y coordinate of the anchor point of this edge (see {@link #getAnchor()}).
+     */
+    private final double anchorY;
+
+    /**
+     * X coordinate of the unit direction of this edge.
+     */
+    private final double directionX;
+
+    /**
+     * Y coordinate of the unit direction of this edge.
+     */
+    private final double directionY;
+
+    /**
+     * X coordinate of the end point of a segment (only meaningful when this edge is bounded).
+     */
+    private final double endX;
+
+    /**
+     * Y coordinate of the end point of a segment (only meaningful when this edge is bounded).
+     */
+    private final double endY;
+
+    /**
+     * Length of this edge, which is infinite for rays and lines.
+     */
+    private final double length;
+
+    /**
+     * Constructor.
+     *
+     * @param startVertexIndex index of the start Voronoi vertex or {@link #NO_VERTEX}.
+     * @param endVertexIndex   index of the end Voronoi vertex or {@link #NO_VERTEX}.
+     * @param leftSite         index of the left site.
+     * @param rightSite        index of the right site.
+     * @param anchorX          X coordinate of the anchor point (see {@link #getAnchor()}).
+     * @param anchorY          Y coordinate of the anchor point (see {@link #getAnchor()}).
+     * @param directionX       X coordinate of the unit direction (from start to end).
+     * @param directionY       Y coordinate of the unit direction (from start to end).
+     * @param endX             X coordinate of the end point (only used by bounded edges).
+     * @param endY             Y coordinate of the end point (only used by bounded edges).
+     * @param length           length of the edge ({@link Double#POSITIVE_INFINITY} if it is not bounded).
+     */
+    VoronoiEdge2D(final int startVertexIndex, final int endVertexIndex, final int leftSite, final int rightSite,
+                  final double anchorX, final double anchorY, final double directionX, final double directionY,
+<span class="fc" id="L143">                  final double endX, final double endY, final double length) {</span>
+<span class="fc" id="L144">        this.startVertexIndex = startVertexIndex;</span>
+<span class="fc" id="L145">        this.endVertexIndex = endVertexIndex;</span>
+<span class="fc" id="L146">        this.leftSite = leftSite;</span>
+<span class="fc" id="L147">        this.rightSite = rightSite;</span>
+<span class="fc" id="L148">        this.anchorX = anchorX;</span>
+<span class="fc" id="L149">        this.anchorY = anchorY;</span>
+<span class="fc" id="L150">        this.directionX = directionX;</span>
+<span class="fc" id="L151">        this.directionY = directionY;</span>
+<span class="fc" id="L152">        this.endX = endX;</span>
+<span class="fc" id="L153">        this.endY = endY;</span>
+<span class="fc" id="L154">        this.length = length;</span>
+<span class="fc" id="L155">    }</span>
+
+    /**
+     * Gets the index of the Voronoi vertex where this edge starts.
+     *
+     * @return index of the start vertex in {@link VoronoiDiagram2D#getVertices()}, or {@link #NO_VERTEX} if this
+     * edge comes from infinity.
+     */
+    public int getStartVertexIndex() {
+<span class="fc" id="L164">        return startVertexIndex;</span>
+    }
+
+    /**
+     * Gets the index of the Voronoi vertex where this edge ends.
+     *
+     * @return index of the end vertex in {@link VoronoiDiagram2D#getVertices()}, or {@link #NO_VERTEX} if this
+     * edge goes to infinity.
+     */
+    public int getEndVertexIndex() {
+<span class="fc" id="L174">        return endVertexIndex;</span>
+    }
+
+    /**
+     * Gets the index of the site located at the left of this edge.
+     *
+     * @return index of the left site.
+     */
+    public int getLeftSite() {
+<span class="fc" id="L183">        return leftSite;</span>
+    }
+
+    /**
+     * Gets the index of the site located at the right of this edge.
+     *
+     * @return index of the right site.
+     */
+    public int getRightSite() {
+<span class="fc" id="L192">        return rightSite;</span>
+    }
+
+    /**
+     * Indicates whether this edge is a segment connecting two Voronoi vertices.
+     *
+     * @return true if this edge is bounded, false if it is a ray or a line.
+     */
+    public boolean isBounded() {
+<span class="fc bfc" id="L201" title="All 4 branches covered.">        return startVertexIndex != NO_VERTEX &amp;&amp; endVertexIndex != NO_VERTEX;</span>
+    }
+
+    /**
+     * Indicates whether this edge is a ray, that is, it has exactly one Voronoi vertex.
+     *
+     * @return true if this edge is a ray, false otherwise.
+     */
+    public boolean isRay() {
+<span class="fc bfc" id="L210" title="All 6 branches covered.">        return (startVertexIndex == NO_VERTEX) != (endVertexIndex == NO_VERTEX);</span>
+    }
+
+    /**
+     * Indicates whether this edge is a full line, that is, it has no Voronoi vertices. This only happens when all
+     * the sites are colinear.
+     *
+     * @return true if this edge is a full line, false otherwise.
+     */
+    public boolean isLine() {
+<span class="fc bfc" id="L220" title="All 4 branches covered.">        return startVertexIndex == NO_VERTEX &amp;&amp; endVertexIndex == NO_VERTEX;</span>
+    }
+
+    /**
+     * Gets the point where this edge starts.
+     *
+     * @return start point, or null if this edge comes from infinity. For segments and rays leaving a vertex this is
+     * the {@link #getAnchor() anchor}.
+     */
+    public Point2D getStart() {
+<span class="fc bfc" id="L230" title="All 2 branches covered.">        return startVertexIndex == NO_VERTEX ? null : new InhomogeneousPoint2D(anchorX, anchorY);</span>
+    }
+
+    /**
+     * Gets the point where this edge ends.
+     *
+     * @return end point, or null if this edge goes to infinity. For rays coming from infinity this is the
+     * {@link #getAnchor() anchor}.
+     */
+    public Point2D getEnd() {
+<span class="fc bfc" id="L240" title="All 2 branches covered.">        if (endVertexIndex == NO_VERTEX) {</span>
+<span class="fc" id="L241">            return null;</span>
+        }
+<span class="fc bfc" id="L243" title="All 2 branches covered.">        return startVertexIndex == NO_VERTEX ? getAnchor() : new InhomogeneousPoint2D(endX, endY);</span>
+    }
+
+    /**
+     * Gets a finite point lying on this edge: the start point of segments and of rays leaving a vertex, the end
+     * point of rays coming from infinity, or the middle point of the segment connecting both sites for lines.
+     *
+     * @return a point of this edge.
+     */
+    public Point2D getAnchor() {
+<span class="fc" id="L253">        return new InhomogeneousPoint2D(anchorX, anchorY);</span>
+    }
+
+    /**
+     * Gets the X coordinate of the unit direction of this edge. The direction goes from the start to the end of the
+     * edge, so the left site is located at the left of the direction.
+     *
+     * @return X coordinate of the direction.
+     */
+    public double getDirectionX() {
+<span class="fc" id="L263">        return directionX;</span>
+    }
+
+    /**
+     * Gets the Y coordinate of the unit direction of this edge. The direction goes from the start to the end of the
+     * edge, so the left site is located at the left of the direction.
+     *
+     * @return Y coordinate of the direction.
+     */
+    public double getDirectionY() {
+<span class="fc" id="L273">        return directionY;</span>
+    }
+
+    /**
+     * Gets the length of this edge.
+     *
+     * @return length of the edge, or {@link Double#POSITIVE_INFINITY} if it is a ray or a line.
+     */
+    public double getLength() {
+<span class="fc" id="L282">        return length;</span>
+    }
+
+    /**
+     * Gets the line containing this edge, which is the perpendicular bisector of the left and right sites.
+     *
+     * @return line containing this edge.
+     */
+    public Line2D getLine() {
+        // Line2D takes the normal (a, b) of the line as its &quot;director vector&quot;, which is the edge direction
+        // rotated 90 degrees, i.e. the direction joining both sites
+<span class="fc" id="L293">        return new Line2D(new InhomogeneousPoint2D(anchorX, anchorY), new double[]{-directionY, directionX});</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

@@ -1,0 +1,426 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>KannalaBrandtDistortion.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.distortion</a> &gt; <span class="el_source">KannalaBrandtDistortion.java</span></div><h1>KannalaBrandtDistortion.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.distortion;
+
+import com.irurueta.numerical.NumericalException;
+import com.irurueta.numerical.roots.BrentSingleRootEstimator;
+import com.irurueta.numerical.roots.SafeNewtonRaphsonSingleRootEstimator;
+
+/**
+ * Kannala-Brandt fisheye distortion, in normalised image coordinates (unit focal length and principal point at
+ * the origin).
+ * &lt;p&gt;
+ * With {@code r^2 = x^2 + y^2} and {@code theta = atan(r)} the angle between the viewing ray and the optical
+ * axis, an undistorted point {@code (x, y)} is mapped to the distorted point {@code (x_d, y_d)} using:
+ * &lt;pre&gt;
+ *     theta_d = theta (1 + k1 theta^2 + k2 theta^4 + k3 theta^6 + k4 theta^8)
+ *     x_d = x theta_d / r
+ *     y_d = y theta_d / r
+ * &lt;/pre&gt;
+ * The map is the identity at {@code r = 0}.
+ * &lt;p&gt;
+ * Parameters are stored and returned in the order {@code k1, k2, k3, k4}. A distortion with all parameters
+ * equal to zero is not the identity: it is the equidistant fisheye projection {@code theta_d = theta}. This is
+ * the model of {@code cv::fisheye} in OpenCV (where {@code theta_d} is the distorted radius) and of the
+ * {@code OPENCV_FISHEYE} camera model of COLMAP.
+ * &lt;p&gt;
+ * Validity range: the model describes points in front of the camera, that is, {@code theta} in
+ * {@code [0, pi/2)}. A distorted radius {@code theta_d} that is not reached by any {@code theta} below
+ * {@code pi/2} cannot come from a point of a plane in normalised coordinates, and un-distorting it raises a
+ * {@link DistortionException}. The coefficients of narrower lenses often make {@code theta_d} decrease before
+ * {@code pi/2}. The inverse is then only defined up to the angle where {@code theta_d} reaches its first maximum:
+ * distorted radii above that maximum raise a {@link DistortionException}, and the rest are un-distorted to the
+ * smallest angle that produces them.
+ * &lt;p&gt;
+ * Limitation beyond the fold: the image of a point beyond the maximum of {@code theta_d} may also be the image of
+ * a point inside it, and nothing in the distorted point tells them apart, so the inner one is returned. For
+ * instance, with {@code k1 = -0.9} and the rest of the parameters zero, the point {@code (0.8, 0)} is beyond the
+ * fold and is distorted to {@code (0.39827, 0)}, which is also the image of {@code (0.5993, 0)}: un-distorting it
+ * returns {@code 0.5993}. Hence {@code undistort(distort(p))} is not {@code p} for points beyond the fold. This is
+ * intentional and the behaviour is not changed.
+ * &lt;p&gt;
+ * Distortion is computed in closed form. Un-distortion is iterative: {@code theta} is the root in
+ * {@code [0, theta_max]} (the increasing range described above) of {@code theta (1 + k1 theta^2 + ...) - theta_d}, found with a
+ * {@link SafeNewtonRaphsonSingleRootEstimator} that uses the analytic derivative, and then
+ * {@code x = tan(theta) x_d / theta_d}, where {@code theta_d} is the distance of the distorted point to the
+ * origin. The tolerance is the one of the estimator, applied to the change of {@code theta} between iterations.
+ * The maximum number of iterations has no effect, because the estimator has its own limit
+ * ({@link SafeNewtonRaphsonSingleRootEstimator#MAXIT}).
+ * &lt;p&gt;
+ * Instances of this class are not thread-safe: they are meant to be configured and used from a single thread for
+ * performance reasons.
+ * &lt;p&gt;
+ * See the documentation page
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/distortion-kannala-brandt.html&quot;&gt;Lens distortion: Kannala-Brandt fisheye model&lt;/a&gt;.
+ */
+public class KannalaBrandtDistortion extends NormalizedDistortion {
+
+    /**
+     * Number of parameters of this distortion.
+     */
+    private static final int NUM_PARAMETERS = 4;
+
+    /**
+     * Number of samples of the derivative of the distorted angle used to find where it stops increasing.
+     */
+    private static final int MAX_ANGLE_SAMPLES = 256;
+
+    /**
+     * Tolerance of the angle where the distorted angle stops increasing.
+     */
+    private static final double MAX_ANGLE_TOLERANCE = 1e-12;
+
+    /**
+     * Serialization version.
+     */
+    private static final long serialVersionUID = 1L;
+
+    /**
+     * Index of the parameter k1.
+     */
+    private static final int K1_INDEX = 0;
+
+    /**
+     * Index of the parameter k2.
+     */
+    private static final int K2_INDEX = 1;
+
+    /**
+     * Index of the parameter k3.
+     */
+    private static final int K3_INDEX = 2;
+
+    /**
+     * Index of the parameter k4.
+     */
+    private static final int K4_INDEX = 3;
+
+    /**
+     * Coefficient of the term of order 3. It is assigned when parameters are set, which happens in the super class
+     * constructor, so it must not have an initializer.
+     */
+    private double k1;
+
+    /**
+     * Coefficient of the term of order 5. See {@link #k1}.
+     */
+    private double k2;
+
+    /**
+     * Coefficient of the term of order 7. See {@link #k1}.
+     */
+    private double k3;
+
+    /**
+     * Coefficient of the term of order 9. See {@link #k1}.
+     */
+    private double k4;
+
+    /**
+     * Largest angle, up to {@code pi/2}, below which the distorted angle is strictly increasing.
+     */
+    private double maxAngle;
+
+    /**
+     * Constructor. All parameters are zero (equidistant projection).
+     */
+    public KannalaBrandtDistortion() {
+<span class="fc" id="L141">        super(DistortionKind.KANNALA_BRANDT_DISTORTION, new double[NUM_PARAMETERS]);</span>
+<span class="fc" id="L142">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param k1 coefficient of {@code theta^3}.
+     * @param k2 coefficient of {@code theta^5}.
+     * @param k3 coefficient of {@code theta^7}.
+     * @param k4 coefficient of {@code theta^9}.
+     * @throws IllegalArgumentException if any value is not finite.
+     */
+    public KannalaBrandtDistortion(final double k1, final double k2, final double k3, final double k4) {
+<span class="fc" id="L154">        super(DistortionKind.KANNALA_BRANDT_DISTORTION, new double[]{k1, k2, k3, k4});</span>
+<span class="fc" id="L155">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param parameters parameters in the order {@code k1, k2, k3, k4}. The array is copied.
+     * @throws IllegalArgumentException if parameters is null, its length is not 4 or any value is not finite.
+     */
+    public KannalaBrandtDistortion(final double[] parameters) {
+<span class="fc" id="L164">        super(DistortionKind.KANNALA_BRANDT_DISTORTION, parameters);</span>
+<span class="fc" id="L165">    }</span>
+
+    /**
+     * Gets the coefficient of {@code theta^3}.
+     *
+     * @return coefficient k1.
+     */
+    public double getK1() {
+<span class="fc" id="L173">        return k1;</span>
+    }
+
+    /**
+     * Sets the coefficient of {@code theta^3}.
+     *
+     * @param k1 coefficient k1.
+     * @throws IllegalArgumentException if the value is not finite.
+     */
+    public void setK1(final double k1) {
+<span class="fc" id="L183">        setParameter(K1_INDEX, k1);</span>
+<span class="fc" id="L184">    }</span>
+
+    /**
+     * Gets the coefficient of {@code theta^5}.
+     *
+     * @return coefficient k2.
+     */
+    public double getK2() {
+<span class="fc" id="L192">        return k2;</span>
+    }
+
+    /**
+     * Sets the coefficient of {@code theta^5}.
+     *
+     * @param k2 coefficient k2.
+     * @throws IllegalArgumentException if the value is not finite.
+     */
+    public void setK2(final double k2) {
+<span class="fc" id="L202">        setParameter(K2_INDEX, k2);</span>
+<span class="fc" id="L203">    }</span>
+
+    /**
+     * Gets the coefficient of {@code theta^7}.
+     *
+     * @return coefficient k3.
+     */
+    public double getK3() {
+<span class="fc" id="L211">        return k3;</span>
+    }
+
+    /**
+     * Sets the coefficient of {@code theta^7}.
+     *
+     * @param k3 coefficient k3.
+     * @throws IllegalArgumentException if the value is not finite.
+     */
+    public void setK3(final double k3) {
+<span class="fc" id="L221">        setParameter(K3_INDEX, k3);</span>
+<span class="fc" id="L222">    }</span>
+
+    /**
+     * Gets the coefficient of {@code theta^9}.
+     *
+     * @return coefficient k4.
+     */
+    public double getK4() {
+<span class="fc" id="L230">        return k4;</span>
+    }
+
+    /**
+     * Sets the coefficient of {@code theta^9}.
+     *
+     * @param k4 coefficient k4.
+     * @throws IllegalArgumentException if the value is not finite.
+     */
+    public void setK4(final double k4) {
+<span class="fc" id="L240">        setParameter(K4_INDEX, k4);</span>
+<span class="fc" id="L241">    }</span>
+
+    /**
+     * Sets the parameters of this distortion. The array is copied.
+     *
+     * @param parameters parameters in the order {@code k1, k2, k3, k4}.
+     * @throws IllegalArgumentException if parameters is null, its length is not 4 or any value is not finite.
+     */
+    @Override
+    public final void setParameters(final double[] parameters) {
+<span class="fc" id="L251">        super.setParameters(parameters);</span>
+        // super class has already validated the array, so it is safe to read it
+<span class="fc" id="L253">        k1 = parameters[K1_INDEX];</span>
+<span class="fc" id="L254">        k2 = parameters[K2_INDEX];</span>
+<span class="fc" id="L255">        k3 = parameters[K3_INDEX];</span>
+<span class="fc" id="L256">        k4 = parameters[K4_INDEX];</span>
+<span class="fc" id="L257">        maxAngle = computeMaxAngle();</span>
+<span class="fc" id="L258">    }</span>
+
+    /**
+     * Indicates that distortion is computed in closed form.
+     *
+     * @return always true.
+     */
+    @Override
+    public boolean isDistortClosedForm() {
+<span class="fc" id="L267">        return true;</span>
+    }
+
+    /**
+     * Indicates that un-distortion is iterative.
+     *
+     * @return always false.
+     */
+    @Override
+    public boolean isUndistortClosedForm() {
+<span class="fc" id="L277">        return false;</span>
+    }
+
+    /**
+     * Distorts a point in normalised coordinates.
+     *
+     * @param x      x coordinate of the undistorted point.
+     * @param y      y coordinate of the undistorted point.
+     * @param result array of at least 2 elements where the distorted coordinates are stored.
+     * @throws DistortionException if the point is not finite.
+     */
+    @Override
+    protected void distort(final double x, final double y, final double[] result) throws DistortionException {
+<span class="fc" id="L290">        final var r = Math.hypot(x, y);</span>
+<span class="fc bfc" id="L291" title="All 2 branches covered.">        if (!Double.isFinite(r)) {</span>
+<span class="fc" id="L292">            throw new DistortionException();</span>
+        }
+<span class="fc bfc" id="L294" title="All 2 branches covered.">        if (r == 0.0) {</span>
+<span class="fc" id="L295">            result[0] = x;</span>
+<span class="fc" id="L296">            result[1] = y;</span>
+<span class="fc" id="L297">            return;</span>
+        }
+
+<span class="fc" id="L300">        final var scale = distortedAngle(Math.atan(r)) / r;</span>
+<span class="fc" id="L301">        result[0] = x * scale;</span>
+<span class="fc" id="L302">        result[1] = y * scale;</span>
+<span class="fc" id="L303">    }</span>
+
+    /**
+     * Un-distorts a point in normalised coordinates.
+     * &lt;p&gt;
+     * If the distorted point is the image of several points (the undistorted point is beyond the fold of the
+     * model), the point with the smallest angle is returned, so {@code undistort(distort(p))} is not {@code p} for
+     * such points. For example, with {@code k1 = -0.9} the image {@code 0.39827} of {@code 0.8} is un-distorted to
+     * {@code 0.5993}. Radii above the maximum of the distorted angle throw a {@link DistortionException}.
+     *
+     * @param x         x coordinate of the distorted point.
+     * @param y         y coordinate of the distorted point.
+     * @param maxIters  ignored, because the root estimator has its own limit of iterations.
+     * @param tolerance tolerance of the root estimator, applied to the change of {@code theta}.
+     * @param result    array of at least 2 elements where the undistorted coordinates are stored.
+     * @throws DistortionException if the point is not finite, or its distance to the origin is not the image of
+     *                             any angle below {@code pi/2}, or the root estimation failed.
+     */
+    @Override
+    protected void undistort(final double x, final double y, final int maxIters, final double tolerance,
+                             final double[] result) throws DistortionException {
+<span class="fc" id="L324">        final var thetaD = Math.hypot(x, y);</span>
+<span class="fc bfc" id="L325" title="All 2 branches covered.">        if (!Double.isFinite(thetaD)) {</span>
+<span class="fc" id="L326">            throw new DistortionException();</span>
+        }
+<span class="fc bfc" id="L328" title="All 2 branches covered.">        if (thetaD == 0.0) {</span>
+<span class="fc" id="L329">            result[0] = x;</span>
+<span class="fc" id="L330">            result[1] = y;</span>
+<span class="fc" id="L331">            return;</span>
+        }
+
+<span class="fc" id="L334">        final var theta = solveTheta(thetaD, tolerance);</span>
+<span class="fc" id="L335">        final var scale = Math.tan(theta) / thetaD;</span>
+<span class="fc" id="L336">        result[0] = x * scale;</span>
+<span class="fc" id="L337">        result[1] = y * scale;</span>
+<span class="fc" id="L338">    }</span>
+
+    /**
+     * Sets a single parameter.
+     *
+     * @param index index of the parameter.
+     * @param value value of the parameter.
+     * @throws IllegalArgumentException if the value is not finite.
+     */
+    private void setParameter(final int index, final double value) {
+<span class="fc" id="L348">        final var parameters = getParameters();</span>
+<span class="fc" id="L349">        parameters[index] = value;</span>
+<span class="fc" id="L350">        setParameters(parameters);</span>
+<span class="fc" id="L351">    }</span>
+
+    /**
+     * Computes {@code theta (1 + k1 theta^2 + k2 theta^4 + k3 theta^6 + k4 theta^8)}.
+     *
+     * @param theta angle between the viewing ray and the optical axis.
+     * @return distorted angle.
+     */
+    private double distortedAngle(final double theta) {
+<span class="fc" id="L360">        final var theta2 = theta * theta;</span>
+<span class="fc" id="L361">        return theta * (1.0 + theta2 * (k1 + theta2 * (k2 + theta2 * (k3 + theta2 * k4))));</span>
+    }
+
+    /**
+     * Computes the derivative of {@link #distortedAngle(double)} with respect to theta.
+     *
+     * @param theta angle between the viewing ray and the optical axis.
+     * @return derivative of the distorted angle.
+     */
+    private double distortedAngleDerivative(final double theta) {
+<span class="fc" id="L371">        final var theta2 = theta * theta;</span>
+<span class="fc" id="L372">        return 1.0 + theta2 * (3.0 * k1 + theta2 * (5.0 * k2 + theta2 * (7.0 * k3 + theta2 * 9.0 * k4)));</span>
+    }
+
+    /**
+     * Computes the largest angle, up to {@code pi/2}, below which the distorted angle is strictly increasing.
+     * The derivative is one at the origin, so it is sampled to find its first change of sign, which is then refined.
+     *
+     * @return largest angle of the increasing range.
+     */
+    private double computeMaxAngle() {
+<span class="fc" id="L382">        final var halfPi = Math.PI / 2.0;</span>
+<span class="fc" id="L383">        var previous = 0.0;</span>
+<span class="fc bfc" id="L384" title="All 2 branches covered.">        for (var i = 1; i &lt;= MAX_ANGLE_SAMPLES; i++) {</span>
+<span class="fc" id="L385">            final var angle = halfPi * i / MAX_ANGLE_SAMPLES;</span>
+<span class="fc bfc" id="L386" title="All 2 branches covered.">            if (distortedAngleDerivative(angle) &lt;= 0.0) {</span>
+                try {
+<span class="fc" id="L388">                    final var estimator = new BrentSingleRootEstimator(this::distortedAngleDerivative, previous, angle,</span>
+                            MAX_ANGLE_TOLERANCE);
+<span class="fc" id="L390">                    estimator.estimate();</span>
+<span class="fc" id="L391">                    return estimator.getRoot();</span>
+<span class="nc" id="L392">                } catch (final NumericalException e) {</span>
+                    // the derivative is known to be positive up to the previous sample
+<span class="nc" id="L394">                    return previous;</span>
+                }
+            }
+<span class="fc" id="L397">            previous = angle;</span>
+        }
+<span class="fc" id="L399">        return halfPi;</span>
+    }
+
+    /**
+     * Finds the angle in {@code [0, pi/2)} whose distorted angle is the provided one.
+     *
+     * @param thetaD    distorted angle, which is the distance of the distorted point to the origin.
+     * @param tolerance tolerance of the root estimator.
+     * @return angle between the viewing ray and the optical axis.
+     * @throws DistortionException if there is no root below {@code pi/2} or the estimation failed.
+     */
+    private double solveTheta(final double thetaD, final double tolerance) throws DistortionException {
+        try {
+<span class="fc" id="L412">            final var estimator = new SafeNewtonRaphsonSingleRootEstimator(</span>
+<span class="fc" id="L413">                    point -&gt; distortedAngle(point) - thetaD, this::distortedAngleDerivative, 0.0, maxAngle,</span>
+                    tolerance);
+<span class="fc" id="L415">            estimator.estimate();</span>
+<span class="fc" id="L416">            final var theta = estimator.getRoot();</span>
+<span class="fc bfc" id="L417" title="All 2 branches covered.">            if (theta &gt;= Math.PI / 2.0) {</span>
+<span class="fc" id="L418">                throw new DistortionException();</span>
+            }
+<span class="fc" id="L420">            return theta;</span>
+<span class="fc" id="L421">        } catch (final NumericalException e) {</span>
+<span class="fc" id="L422">            throw new DistortionException(e);</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

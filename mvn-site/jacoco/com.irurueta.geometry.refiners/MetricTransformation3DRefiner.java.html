@@ -1,0 +1,391 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>MetricTransformation3DRefiner.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.refiners</a> &gt; <span class="el_source">MetricTransformation3DRefiner.java</span></div><h1>MetricTransformation3DRefiner.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2017 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.refiners;
+
+import com.irurueta.algebra.Matrix;
+import com.irurueta.algebra.WrongSizeException;
+import com.irurueta.geometry.*;
+import com.irurueta.geometry.estimators.LockedException;
+import com.irurueta.geometry.estimators.NotReadyException;
+import com.irurueta.numerical.EvaluationException;
+import com.irurueta.numerical.GradientEstimator;
+import com.irurueta.numerical.fitting.FittingException;
+import com.irurueta.numerical.fitting.LevenbergMarquardtMultiDimensionFitter;
+import com.irurueta.numerical.fitting.LevenbergMarquardtMultiDimensionFunctionEvaluator;
+import com.irurueta.numerical.robust.InliersData;
+
+import java.util.BitSet;
+import java.util.List;
+
+/**
+ * Refines a 3D metric transformation by taking into account an initial
+ * estimation, inlier point matches and their residuals.
+ * This class can be used to find a solution that minimizes error of inliers in
+ * LMSE terms.
+ * Typically, a refiner is used by a robust estimator, however it can also be
+ * useful in some other situations.
+ */
+@SuppressWarnings(&quot;DuplicatedCode&quot;)
+public class MetricTransformation3DRefiner extends
+        PairMatchesAndInliersDataRefiner&lt;MetricTransformation3D, Point3D, Point3D&gt; {
+
+    /**
+     * Point to be reused when computing residuals.
+     */
+<span class="fc" id="L48">    private final Point3D residualTestPoint = Point3D.create(CoordinatesType.HOMOGENEOUS_COORDINATES);</span>
+
+    /**
+     * Quaternion to be reused for refinement computations.
+     */
+<span class="fc" id="L53">    private Quaternion quaternion = new Quaternion();</span>
+
+    /**
+     * Standard deviation used for Levenberg-Marquardt fitting during
+     * refinement.
+     * Returned value gives an indication of how much variance each residual
+     * has.
+     * Typically, this value is related to the threshold used on each robust
+     * estimation, since residuals of found inliers are within the range of
+     * such threshold.
+     */
+    private double refinementStandardDeviation;
+
+    /**
+     * Constructor.
+     */
+<span class="fc" id="L69">    public MetricTransformation3DRefiner() {</span>
+<span class="fc" id="L70">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param initialEstimation           initial estimation to be set.
+     * @param keepCovariance              true if covariance of estimation must be kept after
+     *                                    refinement, false otherwise.
+     * @param inliers                     set indicating which of the provided matches are inliers.
+     * @param residuals                   residuals for matched samples.
+     * @param numInliers                  number of inliers on initial estimation.
+     * @param samples1                    1st set of paired samples.
+     * @param samples2                    2nd set of paired samples.
+     * @param refinementStandardDeviation standard deviation used for
+     *                                    Levenberg-Marquardt fitting.
+     */
+    public MetricTransformation3DRefiner(
+            final MetricTransformation3D initialEstimation, final boolean keepCovariance,
+            final BitSet inliers, final double[] residuals, final int numInliers,
+            final List&lt;Point3D&gt; samples1, final List&lt;Point3D&gt; samples2, final double refinementStandardDeviation) {
+<span class="fc" id="L90">        super(initialEstimation, keepCovariance, inliers, residuals, numInliers, samples1, samples2);</span>
+<span class="fc" id="L91">        this.refinementStandardDeviation = refinementStandardDeviation;</span>
+<span class="fc" id="L92">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param initialEstimation           initial estimation to be set.
+     * @param keepCovariance              true if covariance of estimation must be kept after
+     *                                    refinement, false otherwise.
+     * @param inliersData                 inlier data, typically obtained from a robust
+     *                                    estimator.
+     * @param samples1                    1st set of paired samples.
+     * @param samples2                    2nd set of paired samples.
+     * @param refinementStandardDeviation standard deviation used for
+     *                                    Levenberg-Marquardt fitting.
+     */
+    public MetricTransformation3DRefiner(
+            final MetricTransformation3D initialEstimation, final boolean keepCovariance,
+            final InliersData inliersData, final List&lt;Point3D&gt; samples1, final List&lt;Point3D&gt; samples2,
+            final double refinementStandardDeviation) {
+<span class="fc" id="L111">        super(initialEstimation, keepCovariance, inliersData, samples1, samples2);</span>
+<span class="fc" id="L112">        this.refinementStandardDeviation = refinementStandardDeviation;</span>
+<span class="fc" id="L113">    }</span>
+
+    /**
+     * Gets standard deviation used for Levenberg-Marquardt fitting during
+     * refinement.
+     * Returned value gives an indication of how much variance each residual
+     * has.
+     * Typically, this value is related to the threshold used on each robust
+     * estimation, since residuals of found inliers are within the range of
+     * such threshold.
+     *
+     * @return standard deviation used for refinement.
+     */
+    public double getRefinementStandardDeviation() {
+<span class="fc" id="L127">        return refinementStandardDeviation;</span>
+    }
+
+    /**
+     * Sets standard deviation used for Levenberg-Marquardt fitting during
+     * refinement.
+     * Returned value gives an indication of how much variance each residual
+     * has.
+     * Typically, this value is related to the threshold used on each robust
+     * estimation, since residuals of found inliers are within the range of such
+     * threshold.
+     *
+     * @param refinementStandardDeviation standard deviation used for
+     *                                    refinement.
+     * @throws LockedException if estimator is locked.
+     */
+    public void setRefinementStandardDeviation(final double refinementStandardDeviation) throws LockedException {
+<span class="fc bfc" id="L144" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L145">            throw new LockedException();</span>
+        }
+<span class="fc" id="L147">        this.refinementStandardDeviation = refinementStandardDeviation;</span>
+<span class="fc" id="L148">    }</span>
+
+    /**
+     * Refines provided initial estimation.
+     *
+     * @return refines estimation.
+     * @throws NotReadyException if not enough input data has been provided.
+     * @throws LockedException   if estimator is locked because refinement is
+     *                           already in progress.
+     * @throws RefinerException  if refinement fails for some reason (e.g. unable
+     *                           to converge to a result).
+     */
+    @Override
+    public MetricTransformation3D refine() throws NotReadyException, LockedException, RefinerException {
+<span class="fc" id="L162">        final var result = new MetricTransformation3D();</span>
+<span class="fc" id="L163">        refine(result);</span>
+<span class="fc" id="L164">        return result;</span>
+    }
+
+    /**
+     * Refines provided initial estimation.
+     * This method always sets a value into provided result instance regardless
+     * of the fact that error has actually improved in LMSE terms or not.
+     *
+     * @param result instance where refined estimation will be stored.
+     * @return true if result improves (error decreases) in LMSE terms respect
+     * to initial estimation, false if no improvement has been achieved.
+     * @throws NotReadyException if not enough input data has been provided.
+     * @throws LockedException   if estimator is locked because refinement is
+     *                           already in progress.
+     * @throws RefinerException  if refinement fails for some reason (e.g. unable
+     *                           to converge to a result).
+     */
+    @Override
+    public boolean refine(final MetricTransformation3D result) throws NotReadyException, LockedException,
+            RefinerException {
+<span class="fc bfc" id="L184" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L185">            throw new LockedException();</span>
+        }
+<span class="pc bpc" id="L187" title="1 of 2 branches missed.">        if (!isReady()) {</span>
+<span class="nc" id="L188">            throw new NotReadyException();</span>
+        }
+
+<span class="fc" id="L191">        locked = true;</span>
+
+<span class="fc bfc" id="L193" title="All 2 branches covered.">        if (listener != null) {</span>
+<span class="fc" id="L194">            listener.onRefineStart(this, initialEstimation);</span>
+        }
+
+<span class="fc" id="L197">        final var initialTotalResidual = totalResidual(initialEstimation);</span>
+
+        try {
+            // parameters: rotation angle + scale + translation
+<span class="fc" id="L201">            final var initParams = new double[1 + Quaternion.N_PARAMS</span>
+                    + EuclideanTransformation3D.NUM_TRANSLATION_COORDS];
+            // copy rotation values
+<span class="pc bpc" id="L204" title="1 of 2 branches missed.">            if (initialEstimation.getRotation().getType() == Rotation3DType.QUATERNION) {</span>
+<span class="nc" id="L205">                quaternion = (Quaternion) initialEstimation.getRotation();</span>
+            } else {
+<span class="fc" id="L207">                quaternion = initialEstimation.getRotation().toQuaternion();</span>
+            }
+<span class="fc" id="L209">            quaternion.normalize();</span>
+
+            // copy values
+<span class="fc" id="L212">            initParams[0] = initialEstimation.getScale();</span>
+<span class="fc" id="L213">            initParams[1] = quaternion.getA();</span>
+<span class="fc" id="L214">            initParams[2] = quaternion.getB();</span>
+<span class="fc" id="L215">            initParams[3] = quaternion.getC();</span>
+<span class="fc" id="L216">            initParams[4] = quaternion.getD();</span>
+
+<span class="fc" id="L218">            System.arraycopy(initialEstimation.getTranslation(), 0, initParams, Quaternion.N_PARAMS + 1,</span>
+                    EuclideanTransformation3D.NUM_TRANSLATION_COORDS);
+
+            // output values to be fitted/optimized are the residuals of each inlier, whose
+            // ideal value is zero (the residuals of the initial estimation must not be used
+            // as target, otherwise the fit is already at its minimum and nothing is refined)
+<span class="fc" id="L224">            final var y = new double[numInliers];</span>
+            // input values will contain 2 sets of 2D points to compute residuals
+<span class="fc" id="L226">            final var nDims = 2 * Point3D.POINT3D_HOMOGENEOUS_COORDINATES_LENGTH;</span>
+<span class="fc" id="L227">            final var x = new Matrix(numInliers, nDims);</span>
+<span class="fc" id="L228">            final var nSamples = inliers.length();</span>
+<span class="fc" id="L229">            var pos = 0;</span>
+<span class="fc bfc" id="L230" title="All 2 branches covered.">            for (var i = 0; i &lt; nSamples; i++) {</span>
+<span class="fc bfc" id="L231" title="All 2 branches covered.">                if (inliers.get(i)) {</span>
+                    // sample is inlier
+<span class="fc" id="L233">                    final var inputPoint = samples1.get(i);</span>
+<span class="fc" id="L234">                    final var outputPoint = samples2.get(i);</span>
+<span class="fc" id="L235">                    inputPoint.normalize();</span>
+<span class="fc" id="L236">                    outputPoint.normalize();</span>
+<span class="fc" id="L237">                    x.setElementAt(pos, 0, inputPoint.getHomX());</span>
+<span class="fc" id="L238">                    x.setElementAt(pos, 1, inputPoint.getHomY());</span>
+<span class="fc" id="L239">                    x.setElementAt(pos, 2, inputPoint.getHomZ());</span>
+<span class="fc" id="L240">                    x.setElementAt(pos, 3, inputPoint.getHomW());</span>
+<span class="fc" id="L241">                    x.setElementAt(pos, 4, outputPoint.getHomX());</span>
+<span class="fc" id="L242">                    x.setElementAt(pos, 5, outputPoint.getHomY());</span>
+<span class="fc" id="L243">                    x.setElementAt(pos, 6, outputPoint.getHomZ());</span>
+<span class="fc" id="L244">                    x.setElementAt(pos, 7, outputPoint.getHomW());</span>
+
+<span class="fc" id="L246">                    y[pos] = 0.0;</span>
+<span class="fc" id="L247">                    pos++;</span>
+                }
+            }
+
+<span class="fc" id="L251">            final var evaluator = new LevenbergMarquardtMultiDimensionFunctionEvaluator() {</span>
+
+<span class="fc" id="L253">                private final Point3D inputPoint = Point3D.create(CoordinatesType.HOMOGENEOUS_COORDINATES);</span>
+
+<span class="fc" id="L255">                private final Point3D outputPoint = Point3D.create(CoordinatesType.HOMOGENEOUS_COORDINATES);</span>
+
+<span class="fc" id="L257">                private final MetricTransformation3D transformation = new MetricTransformation3D();</span>
+
+<span class="fc" id="L259">                private final GradientEstimator gradientEstimator = new GradientEstimator(params -&gt; {</span>
+                    // copy values
+<span class="fc" id="L261">                    transformation.setScale(params[0]);</span>
+<span class="fc" id="L262">                    quaternion.setA(params[1]);</span>
+<span class="fc" id="L263">                    quaternion.setB(params[2]);</span>
+<span class="fc" id="L264">                    quaternion.setC(params[3]);</span>
+<span class="fc" id="L265">                    quaternion.setD(params[4]);</span>
+<span class="fc" id="L266">                    transformation.setRotation(quaternion);</span>
+
+<span class="fc" id="L268">                    System.arraycopy(params, 1 + Quaternion.N_PARAMS, transformation.getTranslation(), 0,</span>
+                            EuclideanTransformation3D.NUM_TRANSLATION_COORDS);
+
+<span class="fc" id="L271">                    return residual(transformation, inputPoint, outputPoint);</span>
+                });
+
+                @Override
+                public int getNumberOfDimensions() {
+<span class="fc" id="L276">                    return nDims;</span>
+                }
+
+                @Override
+                public double[] createInitialParametersArray() {
+<span class="fc" id="L281">                    return initParams;</span>
+                }
+
+                @Override
+                public double evaluate(final int i, final double[] point, final double[] params,
+                                       final double[] derivatives) throws EvaluationException {
+<span class="fc" id="L287">                    inputPoint.setHomogeneousCoordinates(point[0], point[1], point[2], point[3]);</span>
+<span class="fc" id="L288">                    outputPoint.setHomogeneousCoordinates(point[4], point[5], point[6], point[7]);</span>
+
+                    // copy values
+<span class="fc" id="L291">                    transformation.setScale(params[0]);</span>
+<span class="fc" id="L292">                    quaternion.setA(params[1]);</span>
+<span class="fc" id="L293">                    quaternion.setB(params[2]);</span>
+<span class="fc" id="L294">                    quaternion.setC(params[3]);</span>
+<span class="fc" id="L295">                    quaternion.setD(params[4]);</span>
+<span class="fc" id="L296">                    transformation.setRotation(quaternion);</span>
+
+<span class="fc" id="L298">                    System.arraycopy(params, 1 + Quaternion.N_PARAMS, transformation.getTranslation(), 0,</span>
+                            EuclideanTransformation3D.NUM_TRANSLATION_COORDS);
+
+<span class="fc" id="L301">                    final var y = residual(transformation, inputPoint, outputPoint);</span>
+<span class="fc" id="L302">                    gradientEstimator.gradient(params, derivatives);</span>
+
+<span class="fc" id="L304">                    return y;</span>
+                }
+            };
+
+<span class="fc" id="L308">            final var fitter = new LevenbergMarquardtMultiDimensionFitter(evaluator, x, y,</span>
+<span class="fc" id="L309">                    getRefinementStandardDeviation());</span>
+
+<span class="fc" id="L311">            fitter.fit();</span>
+
+            // obtain estimated params
+<span class="fc" id="L314">            final var params = fitter.getA();</span>
+
+            // update transformation
+<span class="fc" id="L317">            result.setScale(params[0]);</span>
+<span class="fc" id="L318">            quaternion.setA(params[1]);</span>
+<span class="fc" id="L319">            quaternion.setB(params[2]);</span>
+<span class="fc" id="L320">            quaternion.setC(params[3]);</span>
+<span class="fc" id="L321">            quaternion.setD(params[4]);</span>
+<span class="fc" id="L322">            result.setRotation(quaternion);</span>
+<span class="fc" id="L323">            System.arraycopy(params, 1 + Quaternion.N_PARAMS, result.getTranslation(), 0,</span>
+                    EuclideanTransformation3D.NUM_TRANSLATION_COORDS);
+
+<span class="pc bpc" id="L326" title="1 of 2 branches missed.">            if (keepCovariance) {</span>
+                // keep covariance
+<span class="fc" id="L328">                covariance = fitter.getCovar();</span>
+            }
+
+<span class="fc" id="L331">            final var finalTotalResidual = totalResidual(result);</span>
+<span class="fc bfc" id="L332" title="All 2 branches covered.">            final var errorDecreased = finalTotalResidual &lt; initialTotalResidual;</span>
+
+<span class="fc bfc" id="L334" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L335">                listener.onRefineEnd(this, initialEstimation, result, errorDecreased);</span>
+            }
+
+<span class="fc" id="L338">            return errorDecreased;</span>
+
+<span class="nc" id="L340">        } catch (final WrongSizeException | FittingException | com.irurueta.numerical.NotReadyException</span>
+
+                | RuntimeException e) {
+<span class="nc" id="L343">            throw new RefinerException(e);</span>
+        } finally {
+<span class="fc" id="L345">            locked = false;</span>
+        }
+    }
+
+    /**
+     * Computes the residual between the Euclidean transformation and a pair or
+     * matched points.
+     *
+     * @param transformation a transformation.
+     * @param inputPoint     input 3D point.
+     * @param outputPoint    output 3D point.
+     * @return residual.
+     */
+    private double residual(final MetricTransformation3D transformation, final Point3D inputPoint,
+                            final Point3D outputPoint) {
+<span class="fc" id="L360">        inputPoint.normalize();</span>
+<span class="fc" id="L361">        outputPoint.normalize();</span>
+
+<span class="fc" id="L363">        transformation.transform(inputPoint, residualTestPoint);</span>
+<span class="fc" id="L364">        return residualTestPoint.distanceTo(outputPoint);</span>
+    }
+
+    /**
+     * Computes total residual among all provided inlier samples.
+     *
+     * @param transformation a transformation.
+     * @return total residual.
+     */
+    private double totalResidual(final MetricTransformation3D transformation) {
+<span class="fc" id="L374">        var result = 0.0;</span>
+
+<span class="fc" id="L376">        final var nSamples = inliers.length();</span>
+<span class="fc bfc" id="L377" title="All 2 branches covered.">        for (var i = 0; i &lt; nSamples; i++) {</span>
+<span class="fc bfc" id="L378" title="All 2 branches covered.">            if (inliers.get(i)) {</span>
+                // sample is inlier
+<span class="fc" id="L380">                final var inputPoint = samples1.get(i);</span>
+<span class="fc" id="L381">                final var outputPoint = samples2.get(i);</span>
+<span class="fc" id="L382">                inputPoint.normalize();</span>
+<span class="fc" id="L383">                outputPoint.normalize();</span>
+<span class="fc" id="L384">                result += residual(transformation, inputPoint, outputPoint);</span>
+            }
+        }
+
+<span class="fc" id="L388">        return result;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

@@ -1,0 +1,1250 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RadialDistortionRobustEstimator.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.distortion.estimators</a> &gt; <span class="el_source">RadialDistortionRobustEstimator.java</span></div><h1>RadialDistortionRobustEstimator.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2015 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.distortion.estimators;
+
+import com.irurueta.algebra.Matrix;
+import com.irurueta.geometry.CoordinatesType;
+import com.irurueta.geometry.InhomogeneousPoint2D;
+import com.irurueta.geometry.PinholeCameraIntrinsicParameters;
+import com.irurueta.geometry.Point2D;
+import com.irurueta.geometry.distortion.RadialDistortion;
+import com.irurueta.geometry.distortion.RadialDistortionException;
+import com.irurueta.geometry.estimators.LockedException;
+import com.irurueta.geometry.estimators.NotReadyException;
+import com.irurueta.geometry.refiners.RadialDistortionRefiner;
+import com.irurueta.geometry.refiners.RefinerException;
+import com.irurueta.numerical.robust.InliersData;
+import com.irurueta.numerical.robust.MSACRobustEstimatorListener;
+import com.irurueta.numerical.robust.PROMedSRobustEstimatorListener;
+import com.irurueta.numerical.robust.RobustEstimator;
+import com.irurueta.numerical.robust.RobustEstimatorException;
+import com.irurueta.numerical.robust.RobustEstimatorMethod;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * This is an abstract class for algorithms to robustly find the best
+ * RadialDistortion for provided collections of matched distorted and
+ * undistorted 2D points.
+ * Implementations of this class should be able to detect and discard outliers
+ * in order to find the best solution.
+ * &lt;p&gt;
+ * Each minimal sample has as many points as radial distortion coefficients to be estimated
+ * ({@link #getNumKParams()}). Once the best model is found, by default the coefficients are refined with a linear
+ * least squares fit over the inliers (see {@link RadialDistortionRefiner}), which can be disabled with
+ * {@link #setResultRefined(boolean)}.
+ * &lt;p&gt;
+ * Instances of this class are not thread-safe: they are meant to be configured and executed from a single thread
+ * for performance reasons.
+ * &lt;p&gt;
+ * See the documentation page
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/distortion-estimators-robust.html&quot;&gt;Distortion estimators: robust estimators and refiners&lt;/a&gt;.
+ */
+public abstract class RadialDistortionRobustEstimator {
+    /**
+     * Default robust estimator method when none is provided.
+     */
+<span class="fc" id="L61">    public static final RobustEstimatorMethod DEFAULT_ROBUST_METHOD = RobustEstimatorMethod.PROMEDS;</span>
+
+    /**
+     * Default amount of progress variation before notifying a change in
+     * estimation progress. By default, this is set to 5%.
+     */
+    public static final float DEFAULT_PROGRESS_DELTA = 0.05f;
+
+    /**
+     * Minimum allowed value for progress delta.
+     */
+    public static final float MIN_PROGRESS_DELTA = 0.0f;
+
+    /**
+     * Maximum allowed value for progress delta.
+     */
+    public static final float MAX_PROGRESS_DELTA = 1.0f;
+
+    /**
+     * Constant defining default confidence of the estimated result, which is
+     * 99%. This means that with a probability of 99% estimation will be
+     * accurate because chosen sub-samples will be inliers.
+     */
+    public static final double DEFAULT_CONFIDENCE = 0.99;
+
+    /**
+     * Default maximum allowed number of iterations.
+     */
+    public static final int DEFAULT_MAX_ITERATIONS = 5000;
+
+    /**
+     * Minimum allowed confidence value.
+     */
+    public static final double MIN_CONFIDENCE = 0.0;
+
+    /**
+     * Maximum allowed confidence value.
+     */
+    public static final double MAX_CONFIDENCE = 1.0;
+
+    /**
+     * Minimum allowed number of iterations.
+     */
+    public static final int MIN_ITERATIONS = 1;
+
+    /**
+     * Minimum number of required point correspondences to estimate a radial
+     * distortion.
+     */
+    public static final int MIN_NUMBER_OF_POINTS = 2;
+
+    /**
+     * Default number of radial distortion parameters.
+     */
+    public static final int DEFAULT_NUM_K_PARAMS = 2;
+
+    /**
+     * Minimum number of radial distortion parameters.
+     */
+    public static final int MIN_K_PARAMS = 1;
+
+    /**
+     * Indicates that result is refined by default using all the found inliers.
+     */
+    public static final boolean DEFAULT_REFINE_RESULT = true;
+
+    /**
+     * Indicates that covariance is not kept by default after the refinement.
+     */
+    public static final boolean DEFAULT_KEEP_COVARIANCE = false;
+
+    /**
+     * Defines default focal length if none is defined.
+     */
+    public static final double DEFAULT_FOCAL_LENGTH = 1.0;
+
+    /**
+     * Defines default skewness if none is defined.
+     */
+    public static final double DEFAULT_SKEW = 0.0;
+
+    /**
+     * List of distorted points (aka measured points).
+     */
+    protected List&lt;Point2D&gt; distortedPoints;
+
+    /**
+     * List of undistorted points (aka ideal points).
+     */
+    protected List&lt;Point2D&gt; undistortedPoints;
+
+    /**
+     * Distortion center.
+     */
+    protected Point2D distortionCenter;
+
+    /**
+     * Horizontal focal length expressed in pixels.
+     */
+    protected double horizontalFocalLength;
+
+    /**
+     * Vertical focal length expressed in pixels.
+     */
+    protected double verticalFocalLength;
+
+    /**
+     * Skew in pixels.
+     */
+    protected double skew;
+
+    /**
+     * Number of radial distortion parameters to estimate.
+     */
+    protected int numKParams;
+
+    /**
+     * Listener to be notified of events such as when estimation starts, ends
+     * or its progress significantly changes.
+     */
+    protected RadialDistortionRobustEstimatorListener listener;
+
+    /**
+     * Indicates if this estimator is locked because an estimation is being
+     * computed.
+     */
+    protected boolean locked;
+
+    /**
+     * Amount of progress variation before notifying a progress change during
+     * estimation.
+     */
+    protected float progressDelta;
+
+    /**
+     * Amount of confidence expressed as a value between 0.0 and 1.0 (which is
+     * equivalent to 100%). The amount of confidence indicates the probability
+     * that the estimated result is correct. Usually this value will be close
+     * to 1.0, but not exactly 1.0.
+     */
+    protected double confidence;
+
+    /**
+     * Maximum allowed number of iterations. When the maximum number of
+     * iterations is exceeded, result will not be available, however an
+     * approximate result will be available for retrieval.
+     */
+    protected int maxIterations;
+
+    /**
+     * Data related to inliers found after estimation.
+     */
+    protected InliersData inliersData;
+
+    /**
+     * Indicates whether the result must be refined using a linear least squares fit over the inliers.
+     */
+    protected boolean refineResult;
+
+    /**
+     * Indicates whether covariance must be kept after refining the result.
+     */
+    protected boolean keepCovariance;
+
+    /**
+     * Estimated covariance of the estimated radial distortion coefficients, when available.
+     */
+    protected Matrix covariance;
+
+    /**
+     * Constructor.
+     */
+<span class="fc" id="L233">    protected RadialDistortionRobustEstimator() {</span>
+<span class="fc" id="L234">        progressDelta = DEFAULT_PROGRESS_DELTA;</span>
+<span class="fc" id="L235">        confidence = DEFAULT_CONFIDENCE;</span>
+<span class="fc" id="L236">        maxIterations = DEFAULT_MAX_ITERATIONS;</span>
+<span class="fc" id="L237">        horizontalFocalLength = verticalFocalLength = DEFAULT_FOCAL_LENGTH;</span>
+<span class="fc" id="L238">        skew = DEFAULT_SKEW;</span>
+<span class="fc" id="L239">        numKParams = DEFAULT_NUM_K_PARAMS;</span>
+<span class="fc" id="L240">        refineResult = DEFAULT_REFINE_RESULT;</span>
+<span class="fc" id="L241">        keepCovariance = DEFAULT_KEEP_COVARIANCE;</span>
+<span class="fc" id="L242">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param listener listener to be notified of events such as when
+     *                 estimation starts, ends or its progress significantly changes.
+     */
+    protected RadialDistortionRobustEstimator(final RadialDistortionRobustEstimatorListener listener) {
+<span class="fc" id="L251">        this();</span>
+<span class="fc" id="L252">        this.listener = listener;</span>
+<span class="fc" id="L253">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param distortedPoints   list of distorted points. Distorted points are
+     *                          obtained after radial distortion is applied to an undistorted point.
+     * @param undistortedPoints list of undistorted points.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MIN_NUMBER_OF_POINTS.
+     */
+    protected RadialDistortionRobustEstimator(
+            final List&lt;Point2D&gt; distortedPoints, final List&lt;Point2D&gt; undistortedPoints) {
+<span class="fc" id="L266">        this();</span>
+<span class="fc" id="L267">        internalSetPoints(distortedPoints, undistortedPoints);</span>
+<span class="fc" id="L268">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param distortedPoints   list of distorted points. Distorted points are
+     *                          obtained after radial distortion is applied to an undistorted point.
+     * @param undistortedPoints list of undistorted points.
+     * @param listener          listener to be notified of events such as when
+     *                          estimation starts, ends or its progress significantly changes.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MIN_NUMBER_OF_POINTS.
+     */
+    protected RadialDistortionRobustEstimator(
+            final List&lt;Point2D&gt; distortedPoints,
+            final List&lt;Point2D&gt; undistortedPoints,
+            final RadialDistortionRobustEstimatorListener listener) {
+<span class="fc" id="L285">        this(listener);</span>
+<span class="fc" id="L286">        internalSetPoints(distortedPoints, undistortedPoints);</span>
+<span class="fc" id="L287">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param distortedPoints   list of distorted points. Distorted points are
+     *                          obtained after radial distortion is applied to an undistorted point.
+     * @param undistortedPoints list of undistorted points.
+     * @param distortionCenter  radial distortion center. If null it is assumed
+     *                          to be the origin of coordinates, otherwise this is typically equal to
+     *                          the camera principal point.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MIN_NUMBER_OF_POINTS.
+     */
+    protected RadialDistortionRobustEstimator(
+            final List&lt;Point2D&gt; distortedPoints,
+            final List&lt;Point2D&gt; undistortedPoints,
+            final Point2D distortionCenter) {
+<span class="fc" id="L305">        this(distortedPoints, undistortedPoints);</span>
+<span class="fc" id="L306">        this.distortionCenter = distortionCenter;</span>
+<span class="fc" id="L307">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param distortedPoints   list of distorted points. Distorted points are
+     *                          obtained after radial distortion is applied to an undistorted point.
+     * @param undistortedPoints list of undistorted points.
+     * @param distortionCenter  radial distortion center. If null it is assumed
+     *                          to be the origin of coordinates, otherwise this is typically equal to
+     *                          the camera principal point.
+     * @param listener          listener to be notified of events such as when
+     *                          estimation starts, ends or its progress significantly changes.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MIN_NUMBER_OF_POINTS.
+     */
+    protected RadialDistortionRobustEstimator(
+            final List&lt;Point2D&gt; distortedPoints,
+            final List&lt;Point2D&gt; undistortedPoints,
+            final Point2D distortionCenter,
+            final RadialDistortionRobustEstimatorListener listener) {
+<span class="fc" id="L328">        this(distortedPoints, undistortedPoints, listener);</span>
+<span class="fc" id="L329">        this.distortionCenter = distortionCenter;</span>
+<span class="fc" id="L330">    }</span>
+
+    /**
+     * Returns reference to listener to be notified of events such as when
+     * estimation starts, ends or its progress significantly changes.
+     *
+     * @return listener to be notified of events.
+     */
+    public RadialDistortionRobustEstimatorListener getListener() {
+<span class="fc" id="L339">        return listener;</span>
+    }
+
+    /**
+     * Sets listener to be notified of events such as when estimation starts,
+     * ends or its progress significantly changes.
+     *
+     * @param listener listener to be notified of events.
+     * @throws LockedException if robust estimator is locked.
+     */
+    public void setListener(final RadialDistortionRobustEstimatorListener listener) throws LockedException {
+<span class="fc bfc" id="L350" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L351">            throw new LockedException();</span>
+        }
+<span class="fc" id="L353">        this.listener = listener;</span>
+<span class="fc" id="L354">    }</span>
+
+    /**
+     * Indicates whether listener has been provided and is available for
+     * retrieval.
+     *
+     * @return true if available, false otherwise.
+     */
+    public boolean isListenerAvailable() {
+<span class="fc bfc" id="L363" title="All 2 branches covered.">        return listener != null;</span>
+    }
+
+    /**
+     * Indicates if this instance is locked because estimation is being computed.
+     *
+     * @return true if locked, false otherwise.
+     */
+    public boolean isLocked() {
+<span class="fc" id="L372">        return locked;</span>
+    }
+
+    /**
+     * Returns amount of progress variation before notifying a progress change
+     * during estimation.
+     *
+     * @return amount of progress variation before notifying a progress change
+     * during estimation.
+     */
+    public float getProgressDelta() {
+<span class="fc" id="L383">        return progressDelta;</span>
+    }
+
+    /**
+     * Sets amount of progress variation before notifying a progress change
+     * during estimation.
+     *
+     * @param progressDelta amount of progress variation before notifying a
+     *                      progress change during estimation.
+     * @throws IllegalArgumentException if progress delta is less than zero or
+     *                                  greater than 1.
+     * @throws LockedException          if this estimator is locked because an estimation
+     *                                  is being computed.
+     */
+    public void setProgressDelta(final float progressDelta) throws LockedException {
+<span class="fc bfc" id="L398" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L399">            throw new LockedException();</span>
+        }
+<span class="fc bfc" id="L401" title="All 4 branches covered.">        if (progressDelta &lt; MIN_PROGRESS_DELTA || progressDelta &gt; MAX_PROGRESS_DELTA) {</span>
+<span class="fc" id="L402">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L404">        this.progressDelta = progressDelta;</span>
+<span class="fc" id="L405">    }</span>
+
+    /**
+     * Returns amount of confidence expressed as a value between 0.0 and 1.0
+     * (which is equivalent to 100%). The amount of confidence indicates the
+     * probability that the estimated result is correct. Usually this value will
+     * be close to 1.0, but not exactly 1.0.
+     *
+     * @return amount of confidence as a value between 0.0 and 1.0.
+     */
+    public double getConfidence() {
+<span class="fc" id="L416">        return confidence;</span>
+    }
+
+    /**
+     * Sets amount of confidence expressed as a value between 0.0 and 1.0 (which
+     * is equivalent to 100%). The amount of confidence indicates the
+     * probability that the estimated result is correct. Usually this value will
+     * be close to 1.0, but not exactly 1.0.
+     *
+     * @param confidence confidence to be set as a value between 0.0 and 1.0.
+     * @throws IllegalArgumentException if provided value is not between 0.0 and
+     *                                  1.0.
+     * @throws LockedException          if this estimator is locked because an estimator
+     *                                  is being computed.
+     */
+    public void setConfidence(final double confidence) throws LockedException {
+<span class="fc bfc" id="L432" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L433">            throw new LockedException();</span>
+        }
+<span class="fc bfc" id="L435" title="All 4 branches covered.">        if (confidence &lt; MIN_CONFIDENCE || confidence &gt; MAX_CONFIDENCE) {</span>
+<span class="fc" id="L436">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L438">        this.confidence = confidence;</span>
+<span class="fc" id="L439">    }</span>
+
+    /**
+     * Returns maximum allowed number of iterations. If maximum allowed number
+     * of iterations is achieved without converging to a result when calling
+     * estimate(), a RobustEstimatorException will be raised.
+     *
+     * @return maximum allowed number of iterations.
+     */
+    public int getMaxIterations() {
+<span class="fc" id="L449">        return maxIterations;</span>
+    }
+
+    /**
+     * Sets maximum allowed number of iterations. When the maximum number of
+     * iterations is exceeded, result will not be available, however an
+     * approximate result will be available for retrieval
+     *
+     * @param maxIterations maximum allowed number of iterations to be set.
+     * @throws IllegalArgumentException if provided value is less than 1.
+     * @throws LockedException          if this estimator is locked because an estimation
+     *                                  is being computed.
+     */
+    public void setMaxIterations(final int maxIterations) throws LockedException {
+<span class="fc bfc" id="L463" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L464">            throw new LockedException();</span>
+        }
+<span class="fc bfc" id="L466" title="All 2 branches covered.">        if (maxIterations &lt; MIN_ITERATIONS) {</span>
+<span class="fc" id="L467">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L469">        this.maxIterations = maxIterations;</span>
+<span class="fc" id="L470">    }</span>
+
+    /**
+     * Sets list of corresponding distorted and undistorted points.
+     *
+     * @param distortedPoints   list of distorted points. Distorted points are
+     *                          obtained after radial distortion is applied to an undistorted point.
+     * @param undistortedPoints list of undistorted points.
+     * @throws LockedException          if estimator is locked.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size.
+     */
+    public void setPoints(final List&lt;Point2D&gt; distortedPoints, final List&lt;Point2D&gt; undistortedPoints)
+            throws LockedException {
+<span class="fc bfc" id="L484" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L485">            throw new LockedException();</span>
+        }
+
+<span class="fc" id="L488">        internalSetPoints(distortedPoints, undistortedPoints);</span>
+<span class="fc" id="L489">    }</span>
+
+    /**
+     * Returns list of distorted points. Distorted points are obtained after
+     * radial distortion is applied to an undistorted point.
+     *
+     * @return list of distorted points.
+     */
+    public List&lt;Point2D&gt; getDistortedPoints() {
+<span class="fc" id="L498">        return distortedPoints;</span>
+    }
+
+    /**
+     * Returns list of undistorted points.
+     *
+     * @return list of undistorted points.
+     */
+    public List&lt;Point2D&gt; getUndistortedPoints() {
+<span class="fc" id="L507">        return undistortedPoints;</span>
+    }
+
+    /**
+     * Returns distortion center. This is usually equal to the principal point
+     * of an estimated camera. If not set it is assumed to be at the origin of
+     * coordinates (0,0).
+     *
+     * @return distortion center or null.
+     */
+    public Point2D getDistortionCenter() {
+<span class="fc" id="L518">        return distortionCenter;</span>
+    }
+
+    /**
+     * Sets distortion center. This is usually equal to the principal point of
+     * an estimated camera. If not set it is assumed to be at the origin of
+     * coordinates (0,0).
+     *
+     * @param distortionCenter distortion center, or null if set at origin of
+     *                         coordinates.
+     * @throws LockedException if estimator is locked.
+     */
+    public void setDistortionCenter(final Point2D distortionCenter) throws LockedException {
+<span class="fc bfc" id="L531" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L532">            throw new LockedException();</span>
+        }
+
+<span class="fc" id="L535">        this.distortionCenter = distortionCenter;</span>
+<span class="fc" id="L536">    }</span>
+
+    /**
+     * Returns horizontal focal length expressed in pixels.
+     *
+     * @return horizontal focal length expressed in pixels.
+     */
+    public double getHorizontalFocalLength() {
+<span class="fc" id="L544">        return horizontalFocalLength;</span>
+    }
+
+    /**
+     * Sets horizontal focal length expressed in pixels.
+     *
+     * @param horizontalFocalLength horizontal focal length expressed in pixels.
+     * @throws LockedException if estimator is locked.
+     */
+    public void setHorizontalFocalLength(final double horizontalFocalLength) throws LockedException {
+<span class="pc bpc" id="L554" title="1 of 2 branches missed.">        if (isLocked()) {</span>
+<span class="nc" id="L555">            throw new LockedException();</span>
+        }
+
+<span class="fc" id="L558">        this.horizontalFocalLength = horizontalFocalLength;</span>
+<span class="fc" id="L559">    }</span>
+
+    /**
+     * Returns vertical focal length expressed in pixels.
+     *
+     * @return vertical focal length expressed in pixels.
+     */
+    public double getVerticalFocalLength() {
+<span class="fc" id="L567">        return verticalFocalLength;</span>
+    }
+
+    /**
+     * Sets vertical focal length expressed in pixels.
+     *
+     * @param verticalFocalLength vertical focal length expressed in pixels.
+     * @throws LockedException if estimator is locked.
+     */
+    public void setVerticalFocalLength(final double verticalFocalLength) throws LockedException {
+<span class="pc bpc" id="L577" title="1 of 2 branches missed.">        if (isLocked()) {</span>
+<span class="nc" id="L578">            throw new LockedException();</span>
+        }
+
+<span class="fc" id="L581">        this.verticalFocalLength = verticalFocalLength;</span>
+<span class="fc" id="L582">    }</span>
+
+    /**
+     * Returns skew expressed in pixels.
+     *
+     * @return skew expressed in pixels.
+     */
+    public double getSkew() {
+<span class="fc" id="L590">        return skew;</span>
+    }
+
+    /**
+     * Sets skew expressed in pixels.
+     *
+     * @param skew skew expressed in pixels.
+     * @throws LockedException if estimator is locked.
+     */
+    public void setSkew(final double skew) throws LockedException {
+<span class="pc bpc" id="L600" title="1 of 2 branches missed.">        if (isLocked()) {</span>
+<span class="nc" id="L601">            throw new LockedException();</span>
+        }
+
+<span class="fc" id="L604">        this.skew = skew;</span>
+<span class="fc" id="L605">    }</span>
+
+    /**
+     * Returns pinhole camera intrinsic parameters associated to this estimator.
+     *
+     * @return pinhole camera intrinsic parameters associated to this estimator.
+     */
+    public PinholeCameraIntrinsicParameters getIntrinsic() {
+<span class="fc" id="L613">        return new PinholeCameraIntrinsicParameters(horizontalFocalLength,</span>
+                verticalFocalLength,
+<span class="fc bfc" id="L615" title="All 2 branches covered.">                distortionCenter != null ? distortionCenter.getInhomX() : 0.0,</span>
+<span class="fc bfc" id="L616" title="All 2 branches covered.">                distortionCenter != null ? distortionCenter.getInhomY() : 0.0,</span>
+                skew);
+    }
+
+    /**
+     * Sets intrinsic parameters for this estimator from pinhole camera
+     * intrinsic parameters.
+     *
+     * @param intrinsic intrinsic parameters.
+     * @throws LockedException if estimator is locked.
+     */
+    public void setIntrinsic(final PinholeCameraIntrinsicParameters intrinsic)
+            throws LockedException {
+<span class="fc" id="L629">        setIntrinsic(new InhomogeneousPoint2D(</span>
+<span class="fc" id="L630">                intrinsic.getHorizontalPrincipalPoint(), intrinsic.getVerticalPrincipalPoint()),</span>
+<span class="fc" id="L631">                intrinsic.getHorizontalFocalLength(),</span>
+<span class="fc" id="L632">                intrinsic.getVerticalFocalLength(),</span>
+<span class="fc" id="L633">                intrinsic.getSkewness());</span>
+<span class="fc" id="L634">    }</span>
+
+    /**
+     * Sets intrinsic parameters for this estimator.
+     *
+     * @param distortionCenter      distortion center.
+     * @param horizontalFocalLength horizontal focal length in pixels.
+     * @param verticalFocalLength   vertical focal length in pixels.
+     * @param skew                  skew in pixels.
+     * @throws LockedException if estimator is locked.
+     */
+    public void setIntrinsic(
+            final Point2D distortionCenter, final double horizontalFocalLength, final double verticalFocalLength,
+            final double skew) throws LockedException {
+<span class="pc bpc" id="L648" title="1 of 2 branches missed.">        if (isLocked()) {</span>
+<span class="nc" id="L649">            throw new LockedException();</span>
+        }
+
+<span class="fc" id="L652">        this.distortionCenter = distortionCenter;</span>
+<span class="fc" id="L653">        this.horizontalFocalLength = horizontalFocalLength;</span>
+<span class="fc" id="L654">        this.verticalFocalLength = verticalFocalLength;</span>
+<span class="fc" id="L655">        this.skew = skew;</span>
+<span class="fc" id="L656">    }</span>
+
+    /**
+     * Returns number of radial distortion parameters to estimate.
+     *
+     * @return number of radial distortion parameters to estimate.
+     */
+    public int getNumKParams() {
+<span class="fc" id="L664">        return numKParams;</span>
+    }
+
+    /**
+     * Sets number of radial distortion parameters to estimate.
+     *
+     * @param numKParams number of radial distortion parameters to estimate.
+     * @throws LockedException          if estimator is locked.
+     * @throws IllegalArgumentException if number of parameters is less than 1.
+     */
+    public void setNumKParams(final int numKParams) throws LockedException {
+<span class="fc bfc" id="L675" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L676">            throw new LockedException();</span>
+        }
+<span class="pc bpc" id="L678" title="1 of 2 branches missed.">        if (numKParams &lt; MIN_K_PARAMS) {</span>
+<span class="nc" id="L679">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L682">        this.numKParams = numKParams;</span>
+<span class="fc" id="L683">    }</span>
+
+    /**
+     * Indicates if lists of corresponding points have already been provided and
+     * are available for retrieval.
+     *
+     * @return true if available, false otherwise.
+     */
+    public boolean arePointsAvailable() {
+<span class="pc bpc" id="L692" title="1 of 4 branches missed.">        return distortedPoints != null &amp;&amp; undistortedPoints != null;</span>
+    }
+
+    /**
+     * Indicates if this estimator is ready to start th estimation.
+     * This is true when lists of points are provided, having equal size and
+     * at least 2 points, and at least as many points as radial distortion
+     * coefficients to be estimated ({@link #getNumKParams()}).
+     *
+     * @return true if estimator is ready, false otherwise.
+     */
+    public boolean isReady() {
+<span class="fc bfc" id="L704" title="All 4 branches covered.">        return arePointsAvailable() &amp;&amp; areValidPoints(distortedPoints, undistortedPoints)</span>
+<span class="fc bfc" id="L705" title="All 2 branches covered.">                &amp;&amp; distortedPoints.size() &gt;= numKParams;</span>
+    }
+
+    /**
+     * Gets data related to inliers found after estimation.
+     *
+     * @return data related to inliers found after estimation, or null if not available.
+     */
+    public InliersData getInliersData() {
+<span class="fc" id="L714">        return inliersData;</span>
+    }
+
+    /**
+     * Indicates whether the result must be refined using a linear least squares fit over the inliers.
+     * By default, this is {@link #DEFAULT_REFINE_RESULT}.
+     *
+     * @return true if result must be refined, false otherwise.
+     */
+    public boolean isResultRefined() {
+<span class="fc" id="L724">        return refineResult;</span>
+    }
+
+    /**
+     * Specifies whether the result must be refined using a linear least squares fit over the inliers.
+     *
+     * @param refineResult true if result must be refined, false otherwise.
+     * @throws LockedException if estimator is locked.
+     */
+    public void setResultRefined(final boolean refineResult) throws LockedException {
+<span class="fc bfc" id="L734" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L735">            throw new LockedException();</span>
+        }
+<span class="fc" id="L737">        this.refineResult = refineResult;</span>
+<span class="fc" id="L738">    }</span>
+
+    /**
+     * Indicates whether covariance must be kept after refining the result.
+     * This is only taken into account when the result is refined.
+     * By default, this is {@link #DEFAULT_KEEP_COVARIANCE}.
+     *
+     * @return true if covariance must be kept, false otherwise.
+     */
+    public boolean isCovarianceKept() {
+<span class="fc" id="L748">        return keepCovariance;</span>
+    }
+
+    /**
+     * Specifies whether covariance must be kept after refining the result.
+     * This is only taken into account when the result is refined.
+     *
+     * @param keepCovariance true if covariance must be kept, false otherwise.
+     * @throws LockedException if estimator is locked.
+     */
+    public void setCovarianceKept(final boolean keepCovariance) throws LockedException {
+<span class="fc bfc" id="L759" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L760">            throw new LockedException();</span>
+        }
+<span class="fc" id="L762">        this.keepCovariance = keepCovariance;</span>
+<span class="fc" id="L763">    }</span>
+
+    /**
+     * Gets the covariance of the estimated radial distortion coefficients.
+     * It is only available when the result has been refined and covariance is kept.
+     *
+     * @return estimated covariance, or null if not available.
+     */
+    public Matrix getCovariance() {
+<span class="fc" id="L772">        return covariance;</span>
+    }
+
+    /**
+     * Returns quality scores corresponding to each point.
+     * The larger the score value the better the quality of the point measure.
+     * This implementation always returns null.
+     * Subclasses using quality scores must implement proper behaviour.
+     *
+     * @return quality scores corresponding to each point.
+     */
+    public double[] getQualityScores() {
+<span class="fc" id="L784">        return null;</span>
+    }
+
+    /**
+     * Sets quality scores corresponding to each point.
+     * The larger the score value the better the quality of the point sample.
+     * This implementation makes no action.
+     * Subclasses using quality scores must implement proper behaviour.
+     *
+     * @param qualityScores quality scores corresponding to each sampled point.
+     * @throws LockedException          if robust estimator is locked because an
+     *                                  estimation is already in progress.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than MINIMUM_SIZE (i.e. 3 samples).
+     */
+    public void setQualityScores(final double[] qualityScores) throws LockedException {
+<span class="fc" id="L800">    }</span>
+
+    /**
+     * Estimates a radial distortion using a robust estimator and
+     * the best set of matched 2D points found using the robust estimator.
+     *
+     * @return a radial distortion.
+     * @throws LockedException          if robust estimator is locked because an
+     *                                  estimation is already in progress.
+     * @throws NotReadyException        if provided input data is not enough to start
+     *                                  the estimation.
+     * @throws RobustEstimatorException if estimation fails for any reason
+     *                                  (i.e. numerical instability, no solution available, etc).
+     */
+    public abstract RadialDistortion estimate() throws LockedException, NotReadyException, RobustEstimatorException;
+
+    /**
+     * Returns method being used for robust estimation.
+     *
+     * @return method being used for robust estimation.
+     */
+    public abstract RobustEstimatorMethod getMethod();
+
+    /**
+     * Creates a radial distortion robust estimator using provided robust method.
+     *
+     * @param method method of a robust estimator algorithm to estimate the best
+     *               radial distortion.
+     * @return an instance of a radial distortion robust estimator.
+     */
+    public static RadialDistortionRobustEstimator create(
+            final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L832" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L833">            case LMEDS -&gt; new LMedSRadialDistortionRobustEstimator();</span>
+<span class="fc" id="L834">            case MSAC -&gt; new MSACRadialDistortionRobustEstimator();</span>
+<span class="fc" id="L835">            case PROSAC -&gt; new PROSACRadialDistortionRobustEstimator();</span>
+<span class="fc" id="L836">            case PROMEDS -&gt; new PROMedSRadialDistortionRobustEstimator();</span>
+<span class="fc" id="L837">            default -&gt; new RANSACRadialDistortionRobustEstimator();</span>
+        };
+    }
+
+    /**
+     * Creates a radial distortion robust estimator using provided distorted and
+     * undistorted points, as well as the distortion center. If no distortion
+     * center is provided, it is assumed to be at the origin of coordinates.
+     *
+     * @param distortedPoints   list of distorted points. Distorted points are
+     *                          obtained after radial distortion is applied to an undistorted point.
+     * @param undistortedPoints list of undistorted points.
+     * @param qualityScores     quality scores corresponding to each point.
+     * @param distortionCenter  Distortion center. This is usually equal to the
+     *                          principal point of an estimated camera. If not set it is assumed to be at
+     *                          the origin of coordinates (0,0).
+     * @param method            method of a robust estimator algorithm to estimate the best
+     *                          radial distortion.
+     * @return an instance of a radial distortion robust estimator.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size.
+     */
+    public static RadialDistortionRobustEstimator create(
+            final List&lt;Point2D&gt; distortedPoints, final List&lt;Point2D&gt; undistortedPoints, final double[] qualityScores,
+            final Point2D distortionCenter, final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L862" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L863">            case LMEDS -&gt; new LMedSRadialDistortionRobustEstimator(distortedPoints, undistortedPoints,</span>
+                    distortionCenter);
+<span class="fc" id="L865">            case MSAC -&gt; new MSACRadialDistortionRobustEstimator(distortedPoints, undistortedPoints, distortionCenter);</span>
+<span class="fc" id="L866">            case PROSAC -&gt; new PROSACRadialDistortionRobustEstimator(distortedPoints, undistortedPoints, qualityScores,</span>
+                    distortionCenter);
+<span class="fc" id="L868">            case PROMEDS -&gt; new PROMedSRadialDistortionRobustEstimator(distortedPoints, undistortedPoints,</span>
+                    qualityScores, distortionCenter);
+<span class="fc" id="L870">            default -&gt; new RANSACRadialDistortionRobustEstimator(distortedPoints, undistortedPoints, distortionCenter);</span>
+        };
+    }
+
+    /**
+     * Creates a radial distortion robust estimator using provided distorted and
+     * undistorted points, as well as the distortion center. If no distortion
+     * center is provided, it is assumed to be at the origin of coordinates.
+     *
+     * @param distortedPoints   list of distorted points. Distorted points are
+     *                          obtained after radial distortion is applied to an undistorted point.
+     * @param undistortedPoints list of undistorted points.
+     * @param distortionCenter  Distortion center. This is usually equal to the
+     *                          principal point of an estimated camera. If not set it is assumed to be at
+     *                          the origin of coordinates (0,0).
+     * @param method            method of a robust estimator algorithm to estimate the best
+     *                          radial distortion.
+     * @return an instance of a radial distortion robust estimator.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size.
+     */
+    public static RadialDistortionRobustEstimator create(
+            final List&lt;Point2D&gt; distortedPoints, final List&lt;Point2D&gt; undistortedPoints, final Point2D distortionCenter,
+            final RobustEstimatorMethod method) {
+<span class="fc bfc" id="L894" title="All 5 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L895">            case LMEDS -&gt; new LMedSRadialDistortionRobustEstimator(distortedPoints, undistortedPoints,</span>
+                    distortionCenter);
+<span class="fc" id="L897">            case MSAC -&gt; new MSACRadialDistortionRobustEstimator(distortedPoints, undistortedPoints, distortionCenter);</span>
+<span class="fc" id="L898">            case PROSAC -&gt; new PROSACRadialDistortionRobustEstimator(distortedPoints, undistortedPoints,</span>
+                    distortionCenter);
+<span class="fc" id="L900">            case PROMEDS -&gt; new PROMedSRadialDistortionRobustEstimator(distortedPoints, undistortedPoints,</span>
+                    distortionCenter);
+<span class="fc" id="L902">            default -&gt; new RANSACRadialDistortionRobustEstimator(distortedPoints, undistortedPoints, distortionCenter);</span>
+        };
+    }
+
+    /**
+     * Creates a radial distortion robust estimator using provided distorted and
+     * undistorted points and assuming that distortion center is at origin of
+     * coordinates.
+     *
+     * @param distortedPoints   list of distorted points. Distorted points are
+     *                          obtained after radial distortion is applied to an undistorted point.
+     * @param undistortedPoints list of undistorted points.
+     * @param qualityScores     quality scores corresponding to each point.
+     * @param method            method of a robust estimator algorithm to estimate the best
+     *                          radial distortion.
+     * @return an instance of a radial distortion robust estimator.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size.
+     */
+    public static RadialDistortionRobustEstimator create(
+            final List&lt;Point2D&gt; distortedPoints, final List&lt;Point2D&gt; undistortedPoints, final double[] qualityScores,
+            final RobustEstimatorMethod method) {
+<span class="fc" id="L924">        return create(distortedPoints, undistortedPoints, qualityScores, null, method);</span>
+    }
+
+    /**
+     * Creates a radial distortion robust estimator using provided distorted and
+     * undistorted points and assuming that distortion center is at origin of
+     * coordinates.
+     *
+     * @param distortedPoints   list of distorted points. Distorted points are
+     *                          obtained after radial distortion is applied to an undistorted point.
+     * @param undistortedPoints list of undistorted points.
+     * @param method            method of a robust estimator algorithm to estimate the best
+     *                          radial distortion.
+     * @return an instance of a radial distortion robust estimator.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size.
+     */
+    public static RadialDistortionRobustEstimator create(
+            final List&lt;Point2D&gt; distortedPoints, final List&lt;Point2D&gt; undistortedPoints,
+            final RobustEstimatorMethod method) {
+<span class="fc" id="L944">        return create(distortedPoints, undistortedPoints, (Point2D) null, method);</span>
+    }
+
+    /**
+     * Creates a radial distortion robust estimator using default robust method.
+     *
+     * @return an instance of a radial distortion robust estimator.
+     */
+    public static RadialDistortionRobustEstimator create() {
+<span class="fc" id="L953">        return create(DEFAULT_ROBUST_METHOD);</span>
+    }
+
+
+    /**
+     * Creates a radial distortion robust estimator using provided distorted and
+     * undistorted points assuming that distortion center is at origin of
+     * coordinates and using default robust estimation method.
+     *
+     * @param distortedPoints   list of distorted points. Distorted points are
+     *                          obtained after radial distortion is applied to an undistorted point.
+     * @param undistortedPoints list of undistorted points.
+     * @param qualityScores     quality scores corresponding to each point
+     * @return an instance of a radial distortion robust estimator.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size.
+     */
+    public static RadialDistortionRobustEstimator create(
+            final List&lt;Point2D&gt; distortedPoints, final List&lt;Point2D&gt; undistortedPoints, final double[] qualityScores) {
+<span class="fc" id="L972">        return create(distortedPoints, undistortedPoints, qualityScores, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a radial distortion robust estimator using provided distorted and
+     * undistorted points assuming that distortion center is at origin of
+     * coordinates and using default robust estimation method.
+     *
+     * @param distortedPoints   list of distorted points. Distorted points are
+     *                          obtained after radial distortion is applied to an undistorted point.
+     * @param undistortedPoints list of undistorted points.
+     * @return an instance of a radial distortion robust estimator.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size.
+     */
+    public static RadialDistortionRobustEstimator create(
+            final List&lt;Point2D&gt; distortedPoints, final List&lt;Point2D&gt; undistortedPoints) {
+<span class="fc" id="L989">        return create(distortedPoints, undistortedPoints, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a radial distortion robust estimator using provided distorted and
+     * undistorted points, as well as the distortion center using the default
+     * robust estimation method. If no distortion center is provided, it is
+     * assumed to be at the origin of coordinates.
+     *
+     * @param distortedPoints   list of distorted points. Distorted points are
+     *                          obtained after radial distortion is applied to an undistorted point.
+     * @param undistortedPoints list of undistorted points.
+     * @param qualityScores     quality scores corresponding to each point.
+     * @param distortionCenter  Distortion center. This is usually equal to the
+     *                          principal point of an estimated camera. If not set it is assumed to be at
+     *                          the origin of coordinates (0,0).
+     * @return an instance of a radial distortion robust estimator.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size.
+     */
+    public static RadialDistortionRobustEstimator create(
+            final List&lt;Point2D&gt; distortedPoints, final List&lt;Point2D&gt; undistortedPoints, final double[] qualityScores,
+            final Point2D distortionCenter) {
+<span class="fc" id="L1012">        return create(distortedPoints, undistortedPoints, qualityScores, distortionCenter, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Creates a radial distortion robust estimator using provided distorted and
+     * undistorted points, as well as the distortion center using the default
+     * robust estimation method. If no distortion center is provided, it is
+     * assumed to be at the origin of coordinates.
+     *
+     * @param distortedPoints   list of distorted points. Distorted points are
+     *                          obtained after radial distortion is applied to an undistorted point.
+     * @param undistortedPoints list of undistorted points.
+     * @param distortionCenter  Distortion center. This is usually equal to the
+     *                          principal point of an estimated camera. If not set it is assumed to be at
+     *                          the origin of coordinates (0,0).
+     * @return an instance of a radial distortion robust estimator.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size.
+     */
+    public static RadialDistortionRobustEstimator create(
+            final List&lt;Point2D&gt; distortedPoints, final List&lt;Point2D&gt; undistortedPoints,
+            final Point2D distortionCenter) {
+<span class="fc" id="L1034">        return create(distortedPoints, undistortedPoints, distortionCenter, DEFAULT_ROBUST_METHOD);</span>
+    }
+
+    /**
+     * Indicates if lists of corresponding distorted and undistorted points are
+     * valid.
+     * Lists are considered valid if they have the same number of points and
+     * both have more than the required minimum of correspondences (which is 2).
+     *
+     * @param distortedPoints   list of distorted points. Distorted points are
+     *                          obtained after radial distortion is applied to an undistorted point.
+     * @param undistortedPoints list of undistorted points.
+     * @return true if lists of points are valid, false otherwise.
+     */
+    public static boolean areValidPoints(final List&lt;Point2D&gt; distortedPoints, final List&lt;Point2D&gt; undistortedPoints) {
+<span class="fc bfc" id="L1049" title="All 4 branches covered.">        if (distortedPoints == null || undistortedPoints == null) {</span>
+<span class="fc" id="L1050">            return false;</span>
+        }
+<span class="fc bfc" id="L1052" title="All 4 branches covered.">        return distortedPoints.size() == undistortedPoints.size() &amp;&amp; distortedPoints.size() &gt;= MIN_NUMBER_OF_POINTS;</span>
+    }
+
+    /**
+     * Gets standard deviation used for the refinement, which only scales the covariance.
+     *
+     * @return standard deviation used for the refinement.
+     */
+    protected abstract double getRefinementStandardDeviation();
+
+    /**
+     * Attempts to refine the estimated radial distortion using all the found inliers.
+     * If the refinement is disabled, fails or does not improve the result, the provided distortion is returned.
+     *
+     * @param distortion radial distortion to be refined.
+     * @return refined radial distortion, or the provided one if refinement is not enabled, fails or does not
+     * improve the result.
+     */
+    @SuppressWarnings(&quot;DuplicatedCode&quot;)
+    protected RadialDistortion attemptRefine(final RadialDistortion distortion) {
+<span class="fc bfc" id="L1072" title="All 2 branches covered.">        if (refineResult) {</span>
+<span class="fc" id="L1073">            final var refiner = new RadialDistortionRefiner(distortion, keepCovariance, getInliersData(),</span>
+<span class="fc" id="L1074">                    undistortedPoints, distortedPoints, getRefinementStandardDeviation());</span>
+            try {
+<span class="fc" id="L1076">                final var result = new RadialDistortion();</span>
+<span class="fc" id="L1077">                final var improved = refiner.refine(result);</span>
+<span class="fc bfc" id="L1078" title="All 2 branches covered.">                if (keepCovariance) {</span>
+                    // keep covariance
+<span class="fc" id="L1080">                    covariance = refiner.getCovariance();</span>
+                }
+<span class="fc bfc" id="L1082" title="All 2 branches covered.">                return improved ? result : distortion;</span>
+<span class="nc" id="L1083">            } catch (final LockedException | NotReadyException | RefinerException | RuntimeException ignore) {</span>
+                // refinement failed, so we return input value
+<span class="nc" id="L1085">                return distortion;</span>
+            }
+        } else {
+<span class="fc" id="L1088">            return distortion;</span>
+        }
+    }
+
+    /**
+     * Sets list of corresponding distorted and undistorted points.
+     * This method does not check whether estimator is locked.
+     *
+     * @param distortedPoints   list of distorted points. Distorted points are
+     *                          obtained after radial distortion is applied to an undistorted point.
+     * @param undistortedPoints list of undistorted points.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size.
+     */
+    private void internalSetPoints(final List&lt;Point2D&gt; distortedPoints, final List&lt;Point2D&gt; undistortedPoints) {
+
+<span class="fc bfc" id="L1104" title="All 4 branches covered.">        if (distortedPoints == null || undistortedPoints == null) {</span>
+<span class="fc" id="L1105">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc bfc" id="L1108" title="All 2 branches covered.">        if (!areValidPoints(distortedPoints, undistortedPoints)) {</span>
+<span class="fc" id="L1109">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L1112">        this.distortedPoints = distortedPoints;</span>
+<span class="fc" id="L1113">        this.undistortedPoints = undistortedPoints;</span>
+<span class="fc" id="L1114">    }</span>
+
+    /**
+     * Listener of the robust estimators of irurueta-numerical, shared by all the robust estimation methods.
+     * Subclasses only need to override the threshold and the quality scores.
+     */
+    class RobustListener implements PROMedSRobustEstimatorListener&lt;RadialDistortion&gt;,
+            MSACRobustEstimatorListener&lt;RadialDistortion&gt; {
+
+        /**
+         * Point to be reused when computing residuals.
+         */
+<span class="fc" id="L1126">        private final Point2D testPoint = Point2D.create(CoordinatesType.INHOMOGENEOUS_COORDINATES);</span>
+
+        /**
+         * Non-robust radial distortion estimator used with each minimal subset.
+         */
+<span class="fc" id="L1131">        private final LMSERadialDistortionEstimator radialDistortionEstimator = new LMSERadialDistortionEstimator();</span>
+
+        /**
+         * Subset of distorted (i.e. measured) points.
+         */
+<span class="fc" id="L1136">        private final List&lt;Point2D&gt; subsetDistorted = new ArrayList&lt;&gt;();</span>
+
+        /**
+         * Subset of undistorted (i.e. ideal) points.
+         */
+<span class="fc" id="L1141">        private final List&lt;Point2D&gt; subsetUndistorted = new ArrayList&lt;&gt;();</span>
+
+        /**
+         * Constructor.
+         * Number of coefficients and intrinsic parameters are provided to the non-robust estimator.
+         *
+         * @throws RobustEstimatorException if the intrinsic parameters are not valid (e.g. a null focal length).
+         */
+<span class="fc" id="L1149">        RobustListener() throws RobustEstimatorException {</span>
+            try {
+<span class="fc" id="L1151">                radialDistortionEstimator.setLMSESolutionAllowed(false);</span>
+<span class="fc" id="L1152">                radialDistortionEstimator.setNumKParams(numKParams);</span>
+<span class="fc" id="L1153">                radialDistortionEstimator.setIntrinsic(getIntrinsic());</span>
+<span class="fc" id="L1154">            } catch (final LockedException | RadialDistortionException e) {</span>
+<span class="fc" id="L1155">                throw new RobustEstimatorException(e);</span>
+<span class="fc" id="L1156">            }</span>
+<span class="fc" id="L1157">        }</span>
+
+        /**
+         * Returns total number of available samples (i.e. points).
+         *
+         * @return total number of available samples.
+         */
+        @Override
+        public int getTotalSamples() {
+<span class="fc" id="L1166">            return distortedPoints.size();</span>
+        }
+
+        /**
+         * Returns number of samples required to estimate a radial distortion, which is the number of coefficients.
+         *
+         * @return number of samples required for each subset.
+         */
+        @Override
+        public int getSubsetSize() {
+<span class="fc" id="L1176">            return numKParams;</span>
+        }
+
+        @Override
+        public void estimatePreliminarSolutions(final int[] samplesIndices, final List&lt;RadialDistortion&gt; solutions) {
+<span class="fc" id="L1181">            subsetDistorted.clear();</span>
+<span class="fc" id="L1182">            subsetUndistorted.clear();</span>
+<span class="fc bfc" id="L1183" title="All 2 branches covered.">            for (var i = 0; i &lt; numKParams; i++) {</span>
+<span class="fc" id="L1184">                subsetDistorted.add(distortedPoints.get(samplesIndices[i]));</span>
+<span class="fc" id="L1185">                subsetUndistorted.add(undistortedPoints.get(samplesIndices[i]));</span>
+            }
+
+            try {
+<span class="fc" id="L1189">                radialDistortionEstimator.setPoints(subsetDistorted, subsetUndistorted);</span>
+<span class="fc" id="L1190">                solutions.add(radialDistortionEstimator.estimate());</span>
+<span class="nc" id="L1191">            } catch (final Exception e) {</span>
+                // if anything fails, no solution is added
+<span class="fc" id="L1193">            }</span>
+<span class="fc" id="L1194">        }</span>
+
+        @Override
+        public double computeResidual(final RadialDistortion currentEstimation, final int i) {
+<span class="fc" id="L1198">            final var distortedPoint = distortedPoints.get(i);</span>
+<span class="fc" id="L1199">            final var undistortedPoint = undistortedPoints.get(i);</span>
+
+<span class="fc" id="L1201">            currentEstimation.distort(undistortedPoint, testPoint);</span>
+<span class="fc" id="L1202">            return testPoint.distanceTo(distortedPoint);</span>
+        }
+
+        @Override
+        public boolean isReady() {
+<span class="fc" id="L1207">            return RadialDistortionRobustEstimator.this.isReady();</span>
+        }
+
+        @Override
+        public void onEstimateStart(final RobustEstimator&lt;RadialDistortion&gt; estimator) {
+<span class="fc bfc" id="L1212" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L1213">                listener.onEstimateStart(RadialDistortionRobustEstimator.this);</span>
+            }
+<span class="fc" id="L1215">        }</span>
+
+        @Override
+        public void onEstimateEnd(final RobustEstimator&lt;RadialDistortion&gt; estimator) {
+<span class="fc bfc" id="L1219" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L1220">                listener.onEstimateEnd(RadialDistortionRobustEstimator.this);</span>
+            }
+<span class="fc" id="L1222">        }</span>
+
+        @Override
+        public void onEstimateNextIteration(
+                final RobustEstimator&lt;RadialDistortion&gt; estimator, final int iteration) {
+<span class="fc bfc" id="L1227" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L1228">                listener.onEstimateNextIteration(RadialDistortionRobustEstimator.this, iteration);</span>
+            }
+<span class="fc" id="L1230">        }</span>
+
+        @Override
+        public void onEstimateProgressChange(final RobustEstimator&lt;RadialDistortion&gt; estimator, final float progress) {
+<span class="fc bfc" id="L1234" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L1235">                listener.onEstimateProgressChange(RadialDistortionRobustEstimator.this, progress);</span>
+            }
+<span class="fc" id="L1237">        }</span>
+
+        @Override
+        public double getThreshold() {
+<span class="nc" id="L1241">            return 0.0;</span>
+        }
+
+        @Override
+        public double[] getQualityScores() {
+<span class="nc" id="L1246">            return null;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

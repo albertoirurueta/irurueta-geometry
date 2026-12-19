@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 420" font-family="'Segoe UI', Helvetica, Arial, sans-serif">
+  <rect x="0" y="0" width="620" height="420" fill="#ffffff"/>
+  <text x="310.0" y="28" text-anchor="middle" font-size="17" font-weight="600" fill="#111827">Normals (stationary points) from P to an ellipse</text>
+  <ellipse cx="310" cy="240" rx="170" ry="90" fill="#f8fafc" stroke="#2563eb" stroke-width="2.5"/>
+  <line x1="350" y1="220" x2="478.58" y2="251.62" stroke="#64748b" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <line x1="350" y1="220" x2="371.26" y2="323.95" stroke="#64748b" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <line x1="350" y1="220" x2="140.36" y2="245.87" stroke="#dc2626" stroke-width="2.5"/>
+  <line x1="350" y1="220" x2="360.95" y2="154.14" stroke="#16a34a" stroke-width="2.5"/>
+  <circle cx="478.58" cy="251.62" r="5" fill="#64748b"/>
+  <text x="490.6" y="269.6" font-size="15" font-style="italic" paint-order="stroke" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" fill="#64748b">X2</text>
+  <circle cx="371.26" cy="323.95" r="5" fill="#64748b"/>
+  <text x="383.3" y="341.9" font-size="15" font-style="italic" paint-order="stroke" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" fill="#64748b">X3</text>
+  <circle cx="140.36" cy="245.87" r="5" fill="#dc2626"/>
+  <text x="114.4" y="263.9" font-size="15" font-style="italic" paint-order="stroke" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" fill="#dc2626">X4</text>
+  <circle cx="360.95" cy="154.14" r="5" fill="#16a34a"/>
+  <text x="352.9" y="142.1" font-size="15" font-style="italic" paint-order="stroke" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" fill="#16a34a">X1</text>
+  <circle cx="350" cy="220" r="5" fill="#111827"/>
+  <text x="358" y="240" font-size="15" font-style="italic" fill="#111827">P</text>
+  <text x="310.0" y="378" text-anchor="middle" font-size="12.5" fill="#334155">Up to four points of the ellipse have a normal through P (the real roots of the quartic in lambda).</text>
+  <text x="310.0" y="398" text-anchor="middle" font-size="12.5" fill="#334155">Green: closest (X1, minimum distance). Red: farthest (X4). Gray dashed: saddle points (X2, X3).</text>
+</svg>

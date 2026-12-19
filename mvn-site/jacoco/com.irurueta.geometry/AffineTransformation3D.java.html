@@ -1,0 +1,1981 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AffineTransformation3D.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry</a> &gt; <span class="el_source">AffineTransformation3D.java</span></div><h1>AffineTransformation3D.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2012 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry;
+
+import com.irurueta.algebra.AlgebraException;
+import com.irurueta.algebra.ArrayUtils;
+import com.irurueta.algebra.Matrix;
+import com.irurueta.algebra.RQDecomposer;
+import com.irurueta.algebra.SingularValueDecomposer;
+import com.irurueta.algebra.Utils;
+import com.irurueta.algebra.WrongSizeException;
+
+import java.io.Serializable;
+import java.util.Arrays;
+
+/**
+ * This class performs affine transformations on 3D space.
+ * Affine transformations include transformations related to rotations,
+ * translations, independently scaling horizontal or vertical coordinates
+ * or skewing the coordinates axis.
+ * This class is not intended to be used on points located at infinity or
+ * at very large coordinates, since numerical instabilities may occur. For
+ * those cases use a ProjectiveTransformation3D instead.
+ * &lt;p&gt;
+ * An affine transformation maps a point p to A * p + t, and its linear part A can be decomposed by an RQ
+ * decomposition into a triangular and an orthogonal factor (see AffineParameters3D), see Hartley and
+ * Zisserman, Multiple View Geometry in Computer Vision, 2nd ed., Cambridge University Press, 2003, sections
+ * 3.4 to 3.7 (hierarchy of 3D transformations and its invariants). The mathematical details are explained in
+ * the documentation page
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html&quot;&gt;Transformations&lt;/a&gt;.
+ */
+@SuppressWarnings(&quot;DuplicatedCode&quot;)
+public class AffineTransformation3D extends Transformation3D implements Serializable {
+
+    /**
+     * Constant indicating number of coordinates required in translation arrays.
+     */
+    public static final int NUM_TRANSLATION_COORDS = 3;
+
+
+    /**
+     * Constant defining number of inhomogeneous coordinates in 3D space.
+     */
+    public static final int INHOM_COORDS = 3;
+
+    /**
+     * Constant defining number of homogeneous coordinates in 3D space.
+     */
+    public static final int HOM_COORDS = 4;
+
+    /**
+     * Default threshold used to determine whether a matrix is a valid affine transformation matrix, or whether
+     * this transformation is metric or Euclidean. The threshold is relative to the size of the data being checked.
+     */
+    public static final double DEFAULT_MATRIX_THRESHOLD = 1e-9;
+
+    /**
+     * Linear mapping.
+     */
+    private Matrix a;
+
+    /**
+     * 2D translation to be performed on geometric objects.
+     * Translation is specified using inhomogeneous coordinates.
+     */
+    private double[] translation;
+
+    /**
+     * Empty constructor.
+     * Creates transformation that has no effect.
+     */
+    public AffineTransformation3D() {
+<span class="fc" id="L86">        super();</span>
+        try {
+<span class="fc" id="L88">            a = Matrix.identity(INHOM_COORDS, INHOM_COORDS);</span>
+<span class="nc" id="L89">        } catch (final WrongSizeException ignore) {</span>
+            // never happens
+<span class="fc" id="L91">        }</span>
+<span class="fc" id="L92">        translation = new double[NUM_TRANSLATION_COORDS];</span>
+<span class="fc" id="L93">    }</span>
+
+    /**
+     * Creates transformation with provided rotation.
+     *
+     * @param a linear mapping.
+     * @throws NullPointerException     raised if provided rotation is null.
+     * @throws IllegalArgumentException raised if provided matrix does not have
+     *                                  size 3x3.
+     */
+<span class="fc" id="L103">    public AffineTransformation3D(final Matrix a) {</span>
+<span class="fc" id="L104">        setA(a);</span>
+<span class="fc" id="L105">        translation = new double[NUM_TRANSLATION_COORDS];</span>
+<span class="fc" id="L106">    }</span>
+
+    /**
+     * Creates transformation with provided scale value.
+     *
+     * @param scale scale value. Values between 0.0 and 1.0 reduce objects,
+     *              values greater than 1.0 enlarge objects and negative values reverse
+     *              objects.
+     */
+<span class="fc" id="L115">    public AffineTransformation3D(final double scale) {</span>
+<span class="fc" id="L116">        final var diag = new double[INHOM_COORDS];</span>
+<span class="fc" id="L117">        Arrays.fill(diag, scale);</span>
+<span class="fc" id="L118">        a = Matrix.diagonal(diag);</span>
+<span class="fc" id="L119">        translation = new double[NUM_TRANSLATION_COORDS];</span>
+<span class="fc" id="L120">    }</span>
+
+    /**
+     * Creates transformation with provided rotation.
+     *
+     * @param rotation a 3D rotation.
+     * @throws NullPointerException raised if provided rotation is null.
+     */
+<span class="fc" id="L128">    public AffineTransformation3D(final Rotation3D rotation) {</span>
+<span class="fc" id="L129">        a = rotation.asInhomogeneousMatrix();</span>
+<span class="fc" id="L130">        translation = new double[NUM_TRANSLATION_COORDS];</span>
+<span class="fc" id="L131">    }</span>
+
+    /**
+     * Creates transformation with provided scale and rotation.
+     *
+     * @param scale    scale value. Values between 0.0 and 1.0 reduce objects,
+     *                 values greater than 1.0 enlarge objects and negative values reverse
+     *                 objects.
+     * @param rotation a 3D rotation.
+     * @throws NullPointerException raised if provided rotation is null.
+     */
+<span class="fc" id="L142">    public AffineTransformation3D(final double scale, final Rotation3D rotation) {</span>
+<span class="fc" id="L143">        final var diag = new double[INHOM_COORDS];</span>
+<span class="fc" id="L144">        Arrays.fill(diag, scale);</span>
+<span class="fc" id="L145">        a = Matrix.diagonal(diag);</span>
+        try {
+<span class="fc" id="L147">            a.multiply(rotation.asInhomogeneousMatrix());</span>
+<span class="nc" id="L148">        } catch (final WrongSizeException ignore) {</span>
+            // never happens
+<span class="fc" id="L150">        }</span>
+<span class="fc" id="L151">        translation = new double[NUM_TRANSLATION_COORDS];</span>
+<span class="fc" id="L152">    }</span>
+
+    /**
+     * Creates transformation with provided affine parameters and rotation.
+     *
+     * @param params   Affine parameters including horizontal scaling, vertical
+     *                 scaling and skewness.
+     * @param rotation a 3D rotation.
+     * @throws NullPointerException raised if provided parameters are null or
+     *                              if provided rotation is null.
+     */
+<span class="fc" id="L163">    public AffineTransformation3D(final AffineParameters3D params, final Rotation3D rotation) {</span>
+<span class="fc" id="L164">        a = params.asMatrix();</span>
+        try {
+<span class="fc" id="L166">            a.multiply(rotation.asInhomogeneousMatrix());</span>
+<span class="nc" id="L167">        } catch (final WrongSizeException ignore) {</span>
+            // never happens
+<span class="fc" id="L169">        }</span>
+<span class="fc" id="L170">        translation = new double[NUM_TRANSLATION_COORDS];</span>
+<span class="fc" id="L171">    }</span>
+
+    /**
+     * Creates transformation with provided 3D translation.
+     *
+     * @param translation array indicating 3D translation using inhomogeneous
+     *                    coordinates.
+     * @throws NullPointerException     raised if provided array is null.
+     * @throws IllegalArgumentException raised if length of array is not equal
+     *                                  to NUM_TRANSLATION_COORDS.
+     */
+<span class="fc" id="L182">    public AffineTransformation3D(final double[] translation) {</span>
+<span class="fc bfc" id="L183" title="All 2 branches covered.">        if (translation.length != NUM_TRANSLATION_COORDS) {</span>
+<span class="fc" id="L184">            throw new IllegalArgumentException();</span>
+        }
+
+        try {
+<span class="fc" id="L188">            a = Matrix.identity(INHOM_COORDS, INHOM_COORDS);</span>
+<span class="nc" id="L189">        } catch (final WrongSizeException ignore) {</span>
+            // never happens
+<span class="fc" id="L191">        }</span>
+<span class="fc" id="L192">        this.translation = translation;</span>
+<span class="fc" id="L193">    }</span>
+
+    /**
+     * Creates transformation with provided rotation, translation and scale
+     * value.
+     *
+     * @param a           linear mapping.
+     * @param translation array indicating 3D translation using inhomogeneous
+     *                    coordinates.
+     * @throws NullPointerException     raised if provided array is null or if
+     *                                  linear mapping is null.
+     * @throws IllegalArgumentException Raised if length of array is not equal
+     *                                  to NUM_TRANSLATION_COORDS.
+     */
+<span class="fc" id="L207">    public AffineTransformation3D(final Matrix a, final double[] translation) {</span>
+<span class="fc bfc" id="L208" title="All 2 branches covered.">        if (translation.length != NUM_TRANSLATION_COORDS) {</span>
+<span class="fc" id="L209">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L211">        this.translation = translation;</span>
+
+<span class="fc" id="L213">        setA(a);</span>
+<span class="fc" id="L214">    }</span>
+
+    /**
+     * Creates transformation with provided scale and translation.
+     *
+     * @param scale       Scale value. Values between 0.0 and 1.0 reduce objects,
+     *                    values greater than 1.0 enlarge objects and negative values reverse
+     *                    objects.
+     * @param translation Array indicating 3D translation using inhomogeneous
+     *                    coordinates.
+     * @throws NullPointerException     raised if provided translation is null.
+     * @throws IllegalArgumentException Raised if provided translation does not
+     *                                  have length 3.
+     */
+<span class="fc" id="L228">    public AffineTransformation3D(final double scale, final double[] translation) {</span>
+<span class="fc bfc" id="L229" title="All 2 branches covered.">        if (translation.length != NUM_TRANSLATION_COORDS) {</span>
+<span class="fc" id="L230">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L233">        final var diag = new double[INHOM_COORDS];</span>
+<span class="fc" id="L234">        Arrays.fill(diag, scale);</span>
+<span class="fc" id="L235">        a = Matrix.diagonal(diag);</span>
+
+<span class="fc" id="L237">        this.translation = translation;</span>
+<span class="fc" id="L238">    }</span>
+
+    /**
+     * Creates transformation with provided rotation and translation.
+     *
+     * @param rotation    a 3D rotation.
+     * @param translation array indicating 3D translation using inhomogeneous
+     *                    coordinates.
+     * @throws NullPointerException     raised if provided rotation or translation
+     *                                  is null.
+     * @throws IllegalArgumentException raised if provided translation does not
+     *                                  have length 3.
+     */
+<span class="fc" id="L251">    public AffineTransformation3D(final Rotation3D rotation, final double[] translation) {</span>
+<span class="fc bfc" id="L252" title="All 2 branches covered.">        if (translation.length != NUM_TRANSLATION_COORDS) {</span>
+<span class="fc" id="L253">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L256">        a = rotation.asInhomogeneousMatrix();</span>
+<span class="fc" id="L257">        this.translation = translation;</span>
+<span class="fc" id="L258">    }</span>
+
+    /**
+     * Creates transformation with provided scale, rotation and translation.
+     *
+     * @param scale       Scale value. Values between 0.0 and 1.0 reduce objects,
+     *                    values greater than 1.0 enlarge objects and negative values reverse
+     *                    objects.
+     * @param rotation    a 3D rotation.
+     * @param translation array indicating 3D translation using inhomogeneous
+     *                    coordinates.
+     * @throws NullPointerException     raised if provided rotation or translation
+     *                                  is null.
+     * @throws IllegalArgumentException raised if provided translation does not
+     *                                  have length 3.
+     */
+<span class="fc" id="L274">    public AffineTransformation3D(final double scale, final Rotation3D rotation, final double[] translation) {</span>
+<span class="fc bfc" id="L275" title="All 2 branches covered.">        if (translation.length != NUM_TRANSLATION_COORDS) {</span>
+<span class="fc" id="L276">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L279">        final var diag = new double[INHOM_COORDS];</span>
+<span class="fc" id="L280">        Arrays.fill(diag, scale);</span>
+<span class="fc" id="L281">        a = Matrix.diagonal(diag);</span>
+        try {
+<span class="fc" id="L283">            a.multiply(rotation.asInhomogeneousMatrix());</span>
+<span class="nc" id="L284">        } catch (final WrongSizeException ignore) {</span>
+            // never happens
+<span class="fc" id="L286">        }</span>
+
+<span class="fc" id="L288">        this.translation = translation;</span>
+<span class="fc" id="L289">    }</span>
+
+    /**
+     * Creates transformation with provided parameters, rotation and
+     * translation.
+     *
+     * @param params      affine parameters including horizontal scaling, vertical
+     *                    scaling and skewness.
+     * @param rotation    a 3D rotation.
+     * @param translation array indicating 3D translation using inhomogeneous
+     *                    coordinates.
+     * @throws NullPointerException     raised if provided parameters, rotation or
+     *                                  translation is null.
+     * @throws IllegalArgumentException raised if provided translation does not
+     *                                  have length 3.
+     */
+    public AffineTransformation3D(final AffineParameters3D params, final Rotation3D rotation,
+<span class="fc" id="L306">                                  final double[] translation) {</span>
+<span class="fc bfc" id="L307" title="All 2 branches covered.">        if (translation.length != NUM_TRANSLATION_COORDS) {</span>
+<span class="fc" id="L308">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L311">        a = params.asMatrix();</span>
+        try {
+<span class="fc" id="L313">            a.multiply(rotation.asInhomogeneousMatrix());</span>
+<span class="nc" id="L314">        } catch (final WrongSizeException ignore) {</span>
+            // never happens
+<span class="fc" id="L316">        }</span>
+<span class="fc" id="L317">        this.translation = translation;</span>
+<span class="fc" id="L318">    }</span>
+
+    /**
+     * Creates transformation by estimating its internal values using provided 4
+     * corresponding original and transformed points.
+     *
+     * @param inputPoint1  1st input point.
+     * @param inputPoint2  2nd input point.
+     * @param inputPoint3  3rd input point.
+     * @param inputPoint4  4th input point.
+     * @param outputPoint1 1st transformed point corresponding to 1st input
+     *                     point.
+     * @param outputPoint2 2nd transformed point corresponding to 2nd input
+     *                     point.
+     * @param outputPoint3 3rd transformed point corresponding to 3rd input
+     *                     point.
+     * @param outputPoint4 4th transformed point corresponding to 4th input
+     *                     point.
+     * @throws CoincidentPointsException raised if transformation cannot be
+     *                                   estimated for some reason (point configuration degeneracy, duplicate
+     *                                   points or numerical instabilities).
+     */
+    public AffineTransformation3D(
+            final Point3D inputPoint1, final Point3D inputPoint2, final Point3D inputPoint3, final Point3D inputPoint4,
+            final Point3D outputPoint1, final Point3D outputPoint2, final Point3D outputPoint3,
+<span class="fc" id="L343">            final Point3D outputPoint4) throws CoincidentPointsException {</span>
+        try {
+<span class="fc" id="L345">            a = new Matrix(INHOM_COORDS, INHOM_COORDS);</span>
+<span class="nc" id="L346">        } catch (final WrongSizeException ignore) {</span>
+            // never happens
+<span class="fc" id="L348">        }</span>
+<span class="fc" id="L349">        translation = new double[NUM_TRANSLATION_COORDS];</span>
+<span class="fc" id="L350">        setTransformationFromPoints(inputPoint1, inputPoint2, inputPoint3, inputPoint4, outputPoint1, outputPoint2,</span>
+                outputPoint3, outputPoint4);
+<span class="fc" id="L352">    }</span>
+
+    /**
+     * Creates transformation by estimating its internal values using provided 4
+     * corresponding original and transformed planes.
+     *
+     * @param inputPlane1  1st input plane.
+     * @param inputPlane2  2nd input plane.
+     * @param inputPlane3  3rd input plane.
+     * @param inputPlane4  4th input plane.
+     * @param outputPlane1 1st transformed plane corresponding to 1st input
+     *                     plane.
+     * @param outputPlane2 2nd transformed plane corresponding to 2nd input
+     *                     plane.
+     * @param outputPlane3 3rd transformed plane corresponding to 3rd input
+     *                     plane.
+     * @param outputPlane4 4th transformed plane corresponding to 4th input
+     *                     plane.
+     * @throws CoincidentPlanesException raised if transformation cannot be
+     *                                   estimated for some reason (plane configuration degeneracy, duplicate
+     *                                   planes or numerical instabilities).
+     */
+    public AffineTransformation3D(
+            final Plane inputPlane1, final Plane inputPlane2, final Plane inputPlane3, final Plane inputPlane4,
+            final Plane outputPlane1, final Plane outputPlane2, final Plane outputPlane3, final Plane outputPlane4)
+<span class="fc" id="L377">            throws CoincidentPlanesException {</span>
+<span class="fc" id="L378">        setTransformationFromPlanes(inputPlane1, inputPlane2, inputPlane3, inputPlane4, outputPlane1, outputPlane2,</span>
+                outputPlane3, outputPlane4);
+<span class="fc" id="L380">    }</span>
+
+    /**
+     * Creates transformation by estimating internal parameters using provided 2
+     * corresponding original and transformed lines.
+     *
+     * @param inputLine1  1st input line.
+     * @param inputLine2  2nd input line.
+     * @param outputLine1 1st transformed line corresponding to 1st input line.
+     * @param outputLine2 2nd transformed line corresponding to 2nd input line.
+     * @throws CoincidentLinesException raised if transformation cannot be
+     *                                  estimated for some reason (line configuration degeneracy, duplicate lines
+     *                                  or numerical instabilities).
+     */
+    public AffineTransformation3D(
+            final Line3D inputLine1, final Line3D inputLine2, final Line3D outputLine1, final Line3D outputLine2)
+<span class="fc" id="L396">            throws CoincidentLinesException {</span>
+<span class="fc" id="L397">        setTransformationFromLines(inputLine1, inputLine2, outputLine1, outputLine2);</span>
+<span class="fc" id="L398">    }</span>
+
+    /**
+     * Returns linear mapping matrix to perform affine transformation.
+     * Point transformation is computed as a * x + t, where x is a point and t
+     * is the amount of translation.
+     *
+     * @return linear mapping matrix.
+     */
+    public Matrix getA() {
+<span class="fc" id="L408">        return a;</span>
+    }
+
+    /**
+     * Sets linear mapping matrix to perform affine transformation.
+     *
+     * @param a linear mapping matrix.
+     * @throws NullPointerException     raised if provided matrix is null.
+     * @throws IllegalArgumentException raised if provided matrix does not have
+     *                                  size 3x3.
+     */
+    public final void setA(final Matrix a) {
+<span class="fc bfc" id="L420" title="All 2 branches covered.">        if (a == null) {</span>
+<span class="fc" id="L421">            throw new NullPointerException();</span>
+        }
+<span class="pc bpc" id="L423" title="1 of 4 branches missed.">        if (a.getRows() != INHOM_COORDS || a.getColumns() != INHOM_COORDS) {</span>
+<span class="fc" id="L424">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L427">        this.a = a;</span>
+<span class="fc" id="L428">    }</span>
+
+    /**
+     * Returns 3D rotation assigned to this transformation.
+     * Note: if this rotation instance is modified, its changes won't be
+     * reflected on this instance until rotation is set again.
+     *
+     * @return 3D rotation.
+     * @throws AlgebraException if for some reason rotation cannot
+     *                          be estimated (usually because of numerical instability).
+     */
+    public Rotation3D getRotation() throws AlgebraException {
+        // Use QR decomposition to retrieve rotation
+<span class="fc" id="L441">        final var decomposer = new RQDecomposer(a);</span>
+        try {
+<span class="fc" id="L443">            decomposer.decompose();</span>
+<span class="fc" id="L444">            return new MatrixRotation3D(decomposer.getQ());</span>
+<span class="nc" id="L445">        } catch (final InvalidRotationMatrixException ignore) {</span>
+<span class="nc" id="L446">            return null;</span>
+        }
+    }
+
+    /**
+     * Sets 3D rotation for this transformation.
+     *
+     * @param rotation a 3D rotation.
+     * @throws NullPointerException raised if provided rotation is null.
+     * @throws AlgebraException     raised if for numerical reasons rotation cannot
+     *                              be set (usually because of numerical instability in parameters of this
+     *                              transformation).
+     */
+    public void setRotation(final Rotation3D rotation) throws AlgebraException {
+<span class="fc" id="L460">        final var rotMatrix = rotation.asInhomogeneousMatrix();</span>
+
+        // Use QR decomposition to retrieve parameters matrix
+<span class="fc" id="L463">        final var decomposer = new RQDecomposer(a);</span>
+<span class="fc" id="L464">        decomposer.decompose();</span>
+        // retrieves params matrix
+<span class="fc" id="L466">        final var localA = decomposer.getR();</span>
+<span class="fc" id="L467">        localA.multiply(rotMatrix);</span>
+<span class="fc" id="L468">        this.a = localA;</span>
+<span class="fc" id="L469">    }</span>
+
+    /**
+     * Adds provided rotation to current rotation assigned to this
+     * transformation.
+     *
+     * @param rotation 3D rotation to be added.
+     * @throws AlgebraException raised if for numerical reasons rotation cannot
+     *                          be set (usually because of numerical instability in parameters of this
+     *                          transformation).
+     */
+    public void addRotation(final Rotation3D rotation) throws AlgebraException {
+<span class="fc" id="L481">        final var localRotation = getRotation();</span>
+<span class="fc" id="L482">        localRotation.combine(rotation);</span>
+<span class="fc" id="L483">        setRotation(localRotation);</span>
+<span class="fc" id="L484">    }</span>
+
+    /**
+     * Sets scale of this transformation.
+     *
+     * @param scale scale value to be set. a value between 0.0 and 1.0 indicates
+     *              that objects will be reduced, a value greater than 1.0 indicates that
+     *              objects will be enlarged, and a negative value indicates that objects
+     *              will be reversed.
+     * @throws AlgebraException raised if for numerical reasons scale cannot
+     *                          be set (usually because of numerical instability in parameters of this
+     *                          transformation).
+     */
+    public void setScale(final double scale) throws AlgebraException {
+<span class="fc" id="L498">        final var decomposer = new RQDecomposer(a);</span>
+<span class="fc" id="L499">        decomposer.decompose();</span>
+        // params
+<span class="fc" id="L501">        final var localA = decomposer.getR();</span>
+<span class="fc" id="L502">        localA.setElementAt(0, 0, scale);</span>
+<span class="fc" id="L503">        localA.setElementAt(1, 1, scale);</span>
+        // multiply by rotation
+<span class="fc" id="L505">        localA.multiply(decomposer.getQ());</span>
+<span class="fc" id="L506">        this.a = localA;</span>
+<span class="fc" id="L507">    }</span>
+
+    /**
+     * Gets affine parameters of this instance.
+     * Affine parameters contain horizontal scale, vertical scale and skewness
+     * of axes.
+     *
+     * @return affine parameters.
+     * @throws AlgebraException raised if for numerical reasons affine
+     *                          parameters cannot be retrieved (usually because of numerical instability
+     *                          in matrix a).
+     */
+    public AffineParameters3D getParameters() throws AlgebraException {
+<span class="fc" id="L520">        final var parameters = new AffineParameters3D();</span>
+<span class="fc" id="L521">        getParameters(parameters);</span>
+<span class="fc" id="L522">        return parameters;</span>
+    }
+
+    /**
+     * Computes affine parameters of this instance and stores the result in
+     * provided instance.
+     * Affine parameters contain horizontal scale, vertical scale and skewness
+     * of axes.
+     *
+     * @param result instance where affine parameters will be stored.
+     * @throws AlgebraException raised if for numerical reasons affine
+     *                          parameters cannot be retrieved (usually because of numerical instability
+     *                          in matrix a).
+     */
+    public void getParameters(final AffineParameters3D result) throws AlgebraException {
+<span class="fc" id="L537">        final var decomposer = new RQDecomposer(a);</span>
+<span class="fc" id="L538">        decomposer.decompose();</span>
+<span class="fc" id="L539">        final var params = decomposer.getR();</span>
+<span class="fc" id="L540">        result.fromMatrix(params);</span>
+<span class="fc" id="L541">    }</span>
+
+    /**
+     * Sets affine parameters of this instance.
+     * Affine parameters contain horizontal scale, vertical scale and skewness
+     * of axes.
+     *
+     * @param parameters affine parameters to be set.
+     * @throws AlgebraException raised if for numerical reasons affine
+     *                          parameters cannot be set (usually because of numerical instability in
+     *                          current matrix a).
+     */
+    public void setParameters(final AffineParameters3D parameters) throws AlgebraException {
+<span class="fc" id="L554">        final var decomposer = new RQDecomposer(a);</span>
+<span class="fc" id="L555">        decomposer.decompose();</span>
+<span class="fc" id="L556">        final var params = parameters.asMatrix();</span>
+<span class="fc" id="L557">        final var rotation = decomposer.getQ();</span>
+
+<span class="fc" id="L559">        params.multiply(rotation);</span>
+<span class="fc" id="L560">        a = params;</span>
+<span class="fc" id="L561">    }</span>
+
+    /**
+     * Returns 3D translation assigned to this transformation as an array
+     * expressed in inhomogeneous coordinates.
+     *
+     * @return 3D translation array.
+     */
+    public double[] getTranslation() {
+<span class="fc" id="L570">        return translation;</span>
+    }
+
+    /**
+     * Sets 3D translation assigned to this transformation as an array expressed
+     * in inhomogeneous coordinates.
+     *
+     * @param translation 3D translation array.
+     * @throws IllegalArgumentException Raised if provided array does not have
+     *                                  length equal to NUM_TRANSLATION_COORDS.
+     */
+    public void setTranslation(final double[] translation) {
+<span class="fc bfc" id="L582" title="All 2 branches covered.">        if (translation.length != NUM_TRANSLATION_COORDS) {</span>
+<span class="fc" id="L583">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L586">        this.translation = translation;</span>
+<span class="fc" id="L587">    }</span>
+
+    /**
+     * Sets x, y, z coordinates of translation to be made by this
+     * transformation.
+     *
+     * @param translationX translation x coordinate to be set.
+     * @param translationY translation y coordinate to be set.
+     * @param translationZ translation z coordinate to be set.
+     */
+    public void setTranslation(final double translationX, final double translationY, final double translationZ) {
+<span class="fc" id="L598">        translation[0] = translationX;</span>
+<span class="fc" id="L599">        translation[1] = translationY;</span>
+<span class="fc" id="L600">        translation[2] = translationZ;</span>
+<span class="fc" id="L601">    }</span>
+
+    /**
+     * Sets x, y, z coordinates of translation to be made by this
+     * transformation.
+     *
+     * @param translation translation to be set.
+     */
+    public void setTranslation(final Point3D translation) {
+<span class="fc" id="L610">        setTranslation(translation.getInhomX(), translation.getInhomY(), translation.getInhomZ());</span>
+<span class="fc" id="L611">    }</span>
+
+    /**
+     * Adds provided translation to current translation on this transformation.
+     * Provided translation must be expressed as an array of inhomogeneous
+     * coordinates.
+     *
+     * @param translation 3D translation array.
+     * @throws IllegalArgumentException Raised if provided array does not have
+     *                                  length equal to NUM_TRANSLATION_COORDS.
+     */
+    public void addTranslation(final double[] translation) {
+<span class="fc" id="L623">        ArrayUtils.sum(this.translation, translation, this.translation);</span>
+<span class="fc" id="L624">    }</span>
+
+    /**
+     * Adds provided coordinates to current translation assigned to this
+     * transformation.
+     *
+     * @param translationX x coordinate to be added to current translation.
+     * @param translationY y coordinate to be added to current translation.
+     * @param translationZ z coordinate to be added to current translation.
+     */
+    public void addTranslation(final double translationX, final double translationY, final double translationZ) {
+<span class="fc" id="L635">        translation[0] += translationX;</span>
+<span class="fc" id="L636">        translation[1] += translationY;</span>
+<span class="fc" id="L637">        translation[2] += translationZ;</span>
+<span class="fc" id="L638">    }</span>
+
+    /**
+     * Adds provided coordinates to current translation assigned to this
+     * transformation.
+     *
+     * @param translation x, y, z coordinates to be added to current
+     *                    translation.
+     */
+    public void addTranslation(final Point3D translation) {
+<span class="fc" id="L648">        addTranslation(translation.getInhomX(), translation.getInhomY(), translation.getInhomZ());</span>
+<span class="fc" id="L649">    }</span>
+
+    /**
+     * Returns current x coordinate translation assigned to this transformation.
+     *
+     * @return X coordinate translation.
+     */
+    public double getTranslationX() {
+<span class="fc" id="L657">        return translation[0];</span>
+    }
+
+    /**
+     * Sets x coordinate translation to be made by this transformation.
+     *
+     * @param translationX X coordinate translation to be set.
+     */
+    public void setTranslationX(final double translationX) {
+<span class="fc" id="L666">        translation[0] = translationX;</span>
+<span class="fc" id="L667">    }</span>
+
+    /**
+     * Returns current y coordinate translation assigned to this transformation.
+     *
+     * @return Y coordinate translation.
+     */
+    public double getTranslationY() {
+<span class="fc" id="L675">        return translation[1];</span>
+    }
+
+    /**
+     * Sets y coordinate translation to be made by this transformation.
+     *
+     * @param translationY Y coordinate translation to be set.
+     */
+    public void setTranslationY(final double translationY) {
+<span class="fc" id="L684">        translation[1] = translationY;</span>
+<span class="fc" id="L685">    }</span>
+
+    /**
+     * Returns current z coordinate translation assigned to this transformation.
+     *
+     * @return Z coordinate translation.
+     */
+    public double getTranslationZ() {
+<span class="fc" id="L693">        return translation[2];</span>
+    }
+
+    /**
+     * Sets z coordinate translation to be made by this transformation.
+     *
+     * @param translationZ z coordinate translation to be set.
+     */
+    public void setTranslationZ(final double translationZ) {
+<span class="fc" id="L702">        translation[2] = translationZ;</span>
+<span class="fc" id="L703">    }</span>
+
+    /**
+     * Gets x, y, z coordinates of translation to be made by this transformation
+     * as a new point.
+     *
+     * @return a new point containing translation coordinates.
+     */
+    public Point3D getTranslationPoint() {
+<span class="fc" id="L712">        final var out = Point3D.create();</span>
+<span class="fc" id="L713">        getTranslationPoint(out);</span>
+<span class="fc" id="L714">        return out;</span>
+    }
+
+    /**
+     * Gets x, y, z coordinates of translation to be made by this transformation
+     * and stores them into provided point.
+     *
+     * @param out point where translation coordinates will be stored.
+     */
+    public void getTranslationPoint(final Point3D out) {
+<span class="fc" id="L724">        out.setInhomogeneousCoordinates(translation[0], translation[1], translation[2]);</span>
+<span class="fc" id="L725">    }</span>
+
+    /**
+     * Adds provided x coordinate to current translation assigned to this
+     * transformation.
+     *
+     * @param translationX X coordinate to be added to current translation.
+     */
+    public void addTranslationX(final double translationX) {
+<span class="fc" id="L734">        translation[0] += translationX;</span>
+<span class="fc" id="L735">    }</span>
+
+    /**
+     * Adds provided y coordinate to current translation assigned to this
+     * transformation.
+     *
+     * @param translationY Y coordinate to be added to current translation.
+     */
+    public void addTranslationY(final double translationY) {
+<span class="fc" id="L744">        translation[1] += translationY;</span>
+<span class="fc" id="L745">    }</span>
+
+    /**
+     * Adds provided z coordinate to current translation assigned to this
+     * transformation.
+     *
+     * @param translationZ Z coordinate to be added to current translation.
+     */
+    public void addTranslationZ(final double translationZ) {
+<span class="fc" id="L754">        translation[2] += translationZ;</span>
+<span class="fc" id="L755">    }</span>
+
+    /**
+     * Represents this transformation as a 4x4 matrix.
+     * a point can be transformed as T * p, where T is the transformation matrix
+     * and p is a point expressed as an homogeneous vector.
+     *
+     * @return This transformation in matrix form.
+     */
+    @Override
+    public Matrix asMatrix() {
+<span class="fc" id="L766">        Matrix m = null;</span>
+        try {
+<span class="fc" id="L768">            m = new Matrix(HOM_COORDS, HOM_COORDS);</span>
+<span class="fc" id="L769">            asMatrix(m);</span>
+<span class="nc" id="L770">        } catch (final WrongSizeException ignore) {</span>
+            // never happens
+<span class="fc" id="L772">        }</span>
+<span class="fc" id="L773">        return m;</span>
+    }
+
+    /**
+     * Represents this transformation as a 4x4 matrix and stores the result in
+     * provided instance.
+     *
+     * @param m instance where transformation matrix will be stored.
+     * @throws IllegalArgumentException raised if provided instance is not a 4x4
+     *                                  matrix.
+     */
+    @Override
+    public void asMatrix(final Matrix m) {
+<span class="pc bpc" id="L786" title="1 of 4 branches missed.">        if (m.getRows() != HOM_COORDS || m.getColumns() != HOM_COORDS) {</span>
+<span class="fc" id="L787">            throw new IllegalArgumentException();</span>
+        }
+
+        // set rotation
+<span class="fc" id="L791">        m.setSubmatrix(0, 0, 2, 2, a);</span>
+
+        // set translation
+<span class="fc" id="L794">        m.setSubmatrix(0, 3, 2, 3, translation);</span>
+
+        // set last element
+<span class="fc" id="L797">        m.setElementAt(3, 0, 0.0);</span>
+<span class="fc" id="L798">        m.setElementAt(3, 1, 0.0);</span>
+<span class="fc" id="L799">        m.setElementAt(3, 2, 0.0);</span>
+<span class="fc" id="L800">        m.setElementAt(3, 3, 1.0);</span>
+<span class="fc" id="L801">    }</span>
+
+    /**
+     * Transforms input point using this transformation and stores the result in
+     * provided output points.
+     *
+     * @param inputPoint  point to be transformed.
+     * @param outputPoint instance where transformed point data will be stored.
+     */
+    @Override
+    public void transform(final Point3D inputPoint, final Point3D outputPoint) {
+        try {
+<span class="fc" id="L813">            final var coords = new double[Point3D.POINT3D_INHOMOGENEOUS_COORDINATES_LENGTH];</span>
+<span class="fc" id="L814">            coords[0] = inputPoint.getInhomX();</span>
+<span class="fc" id="L815">            coords[1] = inputPoint.getInhomY();</span>
+<span class="fc" id="L816">            coords[2] = inputPoint.getInhomZ();</span>
+
+<span class="fc" id="L818">            final var p = a.multiplyAndReturnNew(Matrix.newFromArray(coords, true));</span>
+
+<span class="fc" id="L820">            outputPoint.setInhomogeneousCoordinates(p.getElementAtIndex(0) + translation[0],</span>
+<span class="fc" id="L821">                    p.getElementAtIndex(1) + translation[1], p.getElementAtIndex(2) + translation[2]);</span>
+<span class="nc" id="L822">        } catch (final WrongSizeException ignore) {</span>
+            // this exception will never be raised
+<span class="fc" id="L824">        }</span>
+<span class="fc" id="L825">    }</span>
+
+    /**
+     * Transforms a quadric using this transformation and stores the result into
+     * provided output quadric.
+     *
+     * @param inputQuadric  quadric to be transformed.
+     * @param outputQuadric instance where data of transformed quadric will be
+     *                      stored.
+     * @throws NonSymmetricMatrixException raised if due to numerical precision
+     *                                     the resulting output conic matrix is not considered to be symmetric.
+     * @throws AlgebraException            raised if transform cannot be computed because of
+     *                                     numerical instabilities.
+     */
+    @Override
+    public void transform(final Quadric inputQuadric, final Quadric outputQuadric) throws NonSymmetricMatrixException,
+            AlgebraException {
+        // point' * quadric * point = 0
+        // point' * T' * transformedQuadric * T * point = 0
+        // where:
+        // - transformedPoint = T * point
+
+        // Hence:
+        // transformedQuadric = T^-1' * quadric * T^-1
+
+<span class="fc" id="L850">        inputQuadric.normalize();</span>
+
+<span class="fc" id="L852">        final var q = inputQuadric.asMatrix();</span>
+<span class="fc" id="L853">        final var invT = inverseAndReturnNew().asMatrix();</span>
+<span class="fc" id="L854">        outputQuadric.setParameters(TransformationMatrixHelper.transformQuadricMatrix(q, invT));</span>
+<span class="fc" id="L855">    }</span>
+
+    /**
+     * Transforms a dual quadric using this transformation and stores the result
+     * into provided output dual quadric.
+     *
+     * @param inputDualQuadric  dual quadric to be transformed.
+     * @param outputDualQuadric instance where data of transformed dual quadric
+     *                          will be stored.
+     * @throws NonSymmetricMatrixException raised if due to numerical precision
+     *                                     the resulting output dual conic matrix is not considered to be symmetric.
+     */
+    @Override
+    public void transform(final DualQuadric inputDualQuadric, final DualQuadric outputDualQuadric)
+            throws NonSymmetricMatrixException {
+        // plane' * dualQuadric * plane = 0
+        // plane' * T^-1 * T * dualQuadric * T' * T^-1'*plane
+
+        // Hence:
+        // transformed plane: T^-1'*plane
+        // transformed dual quadric: T * dualQuadric * T'
+
+<span class="fc" id="L877">        inputDualQuadric.normalize();</span>
+
+<span class="fc" id="L879">        final var dualQ = inputDualQuadric.asMatrix();</span>
+<span class="fc" id="L880">        outputDualQuadric.setParameters(TransformationMatrixHelper.transformDualQuadricMatrix(asMatrix(), dualQ, true));</span>
+<span class="fc" id="L881">    }</span>
+
+    /**
+     * Transforms provided input plane using this transformation and stores the
+     * result into provided output plane instance.
+     *
+     * @param inputPlane  plane to be transformed.
+     * @param outputPlane instance where data of transformed plane will be
+     *                    stored.
+     * @throws AlgebraException raised if transformAndReturnNew cannot be
+     *                          computed because of numerical instabilities.
+     */
+    @Override
+    public void transform(final Plane inputPlane, final Plane outputPlane) throws AlgebraException {
+        // plane' * point = 0 --&gt; plane' * T^-1 * T * point
+        // (plane' * T^-1)*(T*point) = (T^-1'*plane)'*(T*point)
+        // where:
+        // - transformedPlane = T^-1'*plane
+        // - transformedPoint = T*point
+
+<span class="fc" id="L901">        inputPlane.normalize();</span>
+
+<span class="fc" id="L903">        final var invT = inverseAndReturnNew().asMatrix();</span>
+<span class="fc" id="L904">        outputPlane.setParameters(TransformationMatrixHelper.transformHyperplane(invT, inputPlane.asArray(), true));</span>
+<span class="fc" id="L905">    }</span>
+
+    /**
+     * Transforms a camera using this transformation and stores the result into
+     * provided output camera.
+     *
+     * @param inputCamera  camera to be transformed.
+     * @param outputCamera instance where data of transformed camera will be
+     *                     stored.
+     * @throws AlgebraException raised if transform cannot be computed because
+     *                          of numerical instabilities.
+     */
+    @Override
+    public void transform(final PinholeCamera inputCamera, final PinholeCamera outputCamera) throws AlgebraException {
+
+<span class="fc" id="L920">        inputCamera.normalize();</span>
+
+<span class="fc" id="L922">        final var invT = inverseAndReturnNew().asMatrix();</span>
+<span class="fc" id="L923">        final var c = inputCamera.getInternalMatrix();</span>
+<span class="fc" id="L924">        c.multiply(invT);</span>
+<span class="fc" id="L925">        outputCamera.setInternalMatrix(c);</span>
+<span class="fc" id="L926">    }</span>
+
+    /**
+     * Inverses this transformation.
+     *
+     * @throws AlgebraException if inverse transform cannot be computed because
+     *                          of numerical instabilities.
+     */
+    public void inverse() throws AlgebraException {
+<span class="fc" id="L935">        inverse(this);</span>
+<span class="fc" id="L936">    }</span>
+
+    /**
+     * Computes the inverse of this transformation and stores the result in
+     * provided instance.
+     *
+     * @param result instance where inverse transformation will be stored.
+     * @throws AlgebraException if inverse transform cannot be computed because
+     *                          of numerical instabilities.
+     */
+    public void inverse(final AffineTransformation3D result) throws AlgebraException {
+
+        // x' = a * x + t --&gt;
+        // a^-1 * x' = a^-1 * a * x + a^-1 * t = x + a^-1 * t --&gt;
+        // x = a^-1 * x' - a^-1 * t
+
+        try {
+            // reverse rotation
+<span class="fc" id="L954">            final var invA = Utils.inverse(a);</span>
+<span class="fc" id="L955">            result.a = invA;</span>
+
+            // reverse translation
+<span class="fc" id="L958">            final var t = Matrix.newFromArray(translation, true);</span>
+<span class="fc" id="L959">            t.multiplyByScalar(-1.0);</span>
+
+<span class="fc" id="L961">            final var resultT = invA.multiplyAndReturnNew(t);</span>
+<span class="fc" id="L962">            result.translation = resultT.toArray();</span>
+<span class="nc" id="L963">        } catch (final WrongSizeException ignore) {</span>
+            // never happens
+<span class="fc" id="L965">        }</span>
+<span class="fc" id="L966">    }</span>
+
+    /**
+     * Computes the inverse of this transformation and returns the result as a
+     * new transformation instance.
+     *
+     * @return inverse transformation.
+     * @throws AlgebraException if inverse transform cannot be computed because
+     *                          of numerical instabilities.
+     */
+    public Transformation3D inverseAndReturnNew() throws AlgebraException {
+<span class="fc" id="L977">        final var result = new AffineTransformation3D();</span>
+<span class="fc" id="L978">        inverse(result);</span>
+<span class="fc" id="L979">        return result;</span>
+    }
+
+    /**
+     * Converts this transformation into a projective transformation.
+     *
+     * @return This transformation converted into a projective transformation.
+     */
+    public ProjectiveTransformation3D toProjective() {
+<span class="fc" id="L988">        return new ProjectiveTransformation3D(a, translation);</span>
+    }
+
+    /**
+     * Converts this transformation into a projective transformation and stores the result in provided instance.
+     * The result does not share any state with this transformation.
+     *
+     * @param result instance where the projective transformation will be stored.
+     */
+    public void toProjective(final ProjectiveTransformation3D result) {
+<span class="fc" id="L998">        result.setT(asMatrix());</span>
+<span class="fc" id="L999">        result.normalize();</span>
+<span class="fc" id="L1000">    }</span>
+
+    /**
+     * Sets the linear mapping and translation of this transformation from provided 4 x 4 homogeneous matrix, using
+     * {@link #DEFAULT_MATRIX_THRESHOLD}.
+     *
+     * @param m homogeneous transformation matrix.
+     * @throws InvalidTransformationMatrixException if the matrix is not a valid affine transformation matrix.
+     * @see #isValidMatrix(Matrix)
+     * @see &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations&quot;&gt;Converting between transformations&lt;/a&gt;
+     */
+    public void fromMatrix(final Matrix m) throws InvalidTransformationMatrixException {
+<span class="fc" id="L1012">        fromMatrix(m, DEFAULT_MATRIX_THRESHOLD);</span>
+<span class="fc" id="L1013">    }</span>
+
+    /**
+     * Sets the linear mapping and translation of this transformation from provided 4 x 4 homogeneous matrix.
+     * The matrix is normalized by its last element, and must have affine form (last row equal to [0 ... 0 1]) and
+     * an invertible upper-left 3 x 3 block, which becomes the linear mapping of this transformation.
+     * See the documentation page Transformations for details.
+     *
+     * @param m         homogeneous transformation matrix.
+     * @param threshold relative threshold used to check the matrix.
+     * @throws InvalidTransformationMatrixException if the matrix is not a valid affine transformation matrix.
+     * @throws IllegalArgumentException             if threshold is negative.
+     * @see #isValidMatrix(Matrix, double)
+     * @see &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations&quot;&gt;Converting between transformations&lt;/a&gt;
+     */
+    public void fromMatrix(final Matrix m, final double threshold) throws InvalidTransformationMatrixException {
+<span class="fc" id="L1029">        final var normalized = validNormalizedMatrix(m, threshold);</span>
+<span class="fc bfc" id="L1030" title="All 2 branches covered.">        if (normalized == null) {</span>
+<span class="fc" id="L1031">            throw new InvalidTransformationMatrixException();</span>
+        }
+
+<span class="fc" id="L1034">        a = normalized.getSubmatrix(0, 0, INHOM_COORDS - 1, INHOM_COORDS - 1);</span>
+<span class="fc" id="L1035">        translation = new double[]{</span>
+<span class="fc" id="L1036">                normalized.getElementAt(0, 3), normalized.getElementAt(1, 3), normalized.getElementAt(2, 3)};</span>
+<span class="fc" id="L1037">    }</span>
+
+    /**
+     * Indicates whether provided matrix is a valid affine transformation matrix, using
+     * {@link #DEFAULT_MATRIX_THRESHOLD}.
+     *
+     * @param m matrix to be checked.
+     * @return true if valid, false otherwise.
+     */
+    public static boolean isValidMatrix(final Matrix m) {
+<span class="fc" id="L1047">        return isValidMatrix(m, DEFAULT_MATRIX_THRESHOLD);</span>
+    }
+
+    /**
+     * Indicates whether provided matrix is a valid affine transformation matrix: it is 4 x 4, has affine form and
+     * its normalized upper-left 3 x 3 block is invertible.
+     *
+     * @param m         matrix to be checked.
+     * @param threshold relative threshold used to check the matrix.
+     * @return true if valid, false otherwise.
+     * @throws IllegalArgumentException if threshold is negative.
+     */
+    public static boolean isValidMatrix(final Matrix m, final double threshold) {
+<span class="fc bfc" id="L1060" title="All 2 branches covered.">        return validNormalizedMatrix(m, threshold) != null;</span>
+    }
+
+    /**
+     * Indicates whether this transformation is metric (its linear mapping is a scaled rotation), using
+     * {@link #DEFAULT_MATRIX_THRESHOLD}.
+     *
+     * @return true if metric, false otherwise.
+     */
+    public boolean isMetric() {
+<span class="fc" id="L1070">        return isMetric(DEFAULT_MATRIX_THRESHOLD);</span>
+    }
+
+    /**
+     * Indicates whether this transformation is metric, that is, its linear mapping A satisfies
+     * A * A' = s^2 * I for some non-zero scale s (negative if the determinant is negative).
+     *
+     * @param threshold relative threshold used to check the linear mapping.
+     * @return true if metric, false otherwise.
+     * @throws IllegalArgumentException if threshold is negative.
+     */
+    public boolean isMetric(final double threshold) {
+<span class="fc" id="L1082">        checkThreshold(threshold);</span>
+<span class="fc" id="L1083">        final var s = TransformationMatrixHelper.similarityScale(a, INHOM_COORDS, threshold);</span>
+<span class="pc bpc" id="L1084" title="1 of 4 branches missed.">        return !Double.isNaN(s) &amp;&amp; s != 0.0;</span>
+    }
+
+    /**
+     * Converts this transformation into a metric one, using {@link #DEFAULT_MATRIX_THRESHOLD}.
+     *
+     * @return new metric transformation.
+     * @throws InvalidTransformationMatrixException if this transformation is not metric.
+     * @see &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations&quot;&gt;Converting between transformations&lt;/a&gt;
+     */
+    public MetricTransformation3D toMetric() throws InvalidTransformationMatrixException {
+<span class="fc" id="L1095">        return toMetric(DEFAULT_MATRIX_THRESHOLD);</span>
+    }
+
+    /**
+     * Converts this transformation into a metric one.
+     *
+     * @param threshold relative threshold used to check the linear mapping.
+     * @return new metric transformation.
+     * @throws InvalidTransformationMatrixException if this transformation is not metric.
+     * @throws IllegalArgumentException             if threshold is negative.
+     * @see &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations&quot;&gt;Converting between transformations&lt;/a&gt;
+     */
+    public MetricTransformation3D toMetric(final double threshold) throws InvalidTransformationMatrixException {
+<span class="fc" id="L1108">        final var result = new MetricTransformation3D();</span>
+<span class="fc" id="L1109">        toMetric(result, threshold);</span>
+<span class="fc" id="L1110">        return result;</span>
+    }
+
+    /**
+     * Converts this transformation into a metric one and stores the result in provided instance, using
+     * {@link #DEFAULT_MATRIX_THRESHOLD}.
+     *
+     * @param result instance where the metric transformation will be stored.
+     * @throws InvalidTransformationMatrixException if this transformation is not metric.
+     * @see &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations&quot;&gt;Converting between transformations&lt;/a&gt;
+     */
+    public void toMetric(final MetricTransformation3D result) throws InvalidTransformationMatrixException {
+<span class="fc" id="L1122">        toMetric(result, DEFAULT_MATRIX_THRESHOLD);</span>
+<span class="fc" id="L1123">    }</span>
+
+    /**
+     * Converts this transformation into a metric one and stores the result in provided instance. The scale is
+     * recovered from the linear mapping and the rotation is the closest orthonormal matrix to the linear mapping
+     * divided by the scale. The result does not share any state with this transformation.
+     *
+     * @param result    instance where the metric transformation will be stored.
+     * @param threshold relative threshold used to check the linear mapping.
+     * @throws InvalidTransformationMatrixException if this transformation is not metric.
+     * @throws IllegalArgumentException             if threshold is negative.
+     * @see &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations&quot;&gt;Converting between transformations&lt;/a&gt;
+     */
+    public void toMetric(final MetricTransformation3D result, final double threshold)
+            throws InvalidTransformationMatrixException {
+<span class="fc" id="L1138">        checkThreshold(threshold);</span>
+<span class="fc" id="L1139">        final var s = TransformationMatrixHelper.similarityScale(a, INHOM_COORDS, threshold);</span>
+<span class="pc bpc" id="L1140" title="1 of 4 branches missed.">        if (Double.isNaN(s) || s == 0.0) {</span>
+<span class="fc" id="L1141">            throw new InvalidTransformationMatrixException();</span>
+        }
+
+        try {
+<span class="fc" id="L1145">            final var newRotation = closestRotation(s);</span>
+<span class="fc" id="L1146">            result.setRotation(newRotation);</span>
+<span class="fc" id="L1147">            result.setScale(s);</span>
+<span class="fc" id="L1148">            result.setTranslation(translation.clone());</span>
+<span class="nc" id="L1149">        } catch (final AlgebraException | InvalidRotationMatrixException | RuntimeException e) {</span>
+<span class="nc" id="L1150">            throw new InvalidTransformationMatrixException(e);</span>
+<span class="fc" id="L1151">        }</span>
+<span class="fc" id="L1152">    }</span>
+
+    /**
+     * Indicates whether this transformation is Euclidean (its linear mapping is a rotation), using
+     * {@link #DEFAULT_MATRIX_THRESHOLD}.
+     *
+     * @return true if Euclidean, false otherwise.
+     */
+    public boolean isEuclidean() {
+<span class="fc" id="L1161">        return isEuclidean(DEFAULT_MATRIX_THRESHOLD);</span>
+    }
+
+    /**
+     * Indicates whether this transformation is Euclidean, that is, it is metric and its scale is one.
+     *
+     * @param threshold relative threshold used to check the linear mapping.
+     * @return true if Euclidean, false otherwise.
+     * @throws IllegalArgumentException if threshold is negative.
+     */
+    public boolean isEuclidean(final double threshold) {
+<span class="fc" id="L1172">        checkThreshold(threshold);</span>
+<span class="fc" id="L1173">        final var s = TransformationMatrixHelper.similarityScale(a, INHOM_COORDS, threshold);</span>
+<span class="fc bfc" id="L1174" title="All 4 branches covered.">        return !Double.isNaN(s) &amp;&amp; Math.abs(s - 1.0) &lt;= threshold;</span>
+    }
+
+    /**
+     * Converts this transformation into a Euclidean one, using {@link #DEFAULT_MATRIX_THRESHOLD}.
+     *
+     * @return new Euclidean transformation.
+     * @throws InvalidTransformationMatrixException if this transformation is not Euclidean.
+     * @see &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations&quot;&gt;Converting between transformations&lt;/a&gt;
+     */
+    public EuclideanTransformation3D toEuclidean() throws InvalidTransformationMatrixException {
+<span class="fc" id="L1185">        return toEuclidean(DEFAULT_MATRIX_THRESHOLD);</span>
+    }
+
+    /**
+     * Converts this transformation into a Euclidean one.
+     *
+     * @param threshold relative threshold used to check the linear mapping.
+     * @return new Euclidean transformation.
+     * @throws InvalidTransformationMatrixException if this transformation is not Euclidean.
+     * @throws IllegalArgumentException             if threshold is negative.
+     * @see &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations&quot;&gt;Converting between transformations&lt;/a&gt;
+     */
+    public EuclideanTransformation3D toEuclidean(final double threshold)
+            throws InvalidTransformationMatrixException {
+<span class="fc" id="L1199">        final var result = new EuclideanTransformation3D();</span>
+<span class="fc" id="L1200">        toEuclidean(result, threshold);</span>
+<span class="fc" id="L1201">        return result;</span>
+    }
+
+    /**
+     * Converts this transformation into a Euclidean one and stores the result in provided instance, using
+     * {@link #DEFAULT_MATRIX_THRESHOLD}.
+     *
+     * @param result instance where the Euclidean transformation will be stored.
+     * @throws InvalidTransformationMatrixException if this transformation is not Euclidean.
+     * @see &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations&quot;&gt;Converting between transformations&lt;/a&gt;
+     */
+    public void toEuclidean(final EuclideanTransformation3D result) throws InvalidTransformationMatrixException {
+<span class="fc" id="L1213">        toEuclidean(result, DEFAULT_MATRIX_THRESHOLD);</span>
+<span class="fc" id="L1214">    }</span>
+
+    /**
+     * Converts this transformation into a Euclidean one and stores the result in provided instance. The result
+     * does not share any state with this transformation.
+     *
+     * @param result    instance where the Euclidean transformation will be stored.
+     * @param threshold relative threshold used to check the linear mapping.
+     * @throws InvalidTransformationMatrixException if this transformation is not Euclidean.
+     * @throws IllegalArgumentException             if threshold is negative.
+     * @see &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html#converting-transformations&quot;&gt;Converting between transformations&lt;/a&gt;
+     */
+    public void toEuclidean(final EuclideanTransformation3D result, final double threshold)
+            throws InvalidTransformationMatrixException {
+<span class="fc bfc" id="L1228" title="All 2 branches covered.">        if (!isEuclidean(threshold)) {</span>
+<span class="fc" id="L1229">            throw new InvalidTransformationMatrixException();</span>
+        }
+
+        try {
+<span class="fc" id="L1233">            result.setRotation(closestRotation(1.0));</span>
+<span class="fc" id="L1234">            result.setTranslation(translation.clone());</span>
+<span class="fc bfc" id="L1235" title="All 2 branches covered.">            if (result instanceof MetricTransformation3D metricResult) {</span>
+<span class="fc" id="L1236">                metricResult.setScale(MetricTransformation3D.DEFAULT_SCALE);</span>
+            }
+<span class="nc" id="L1238">        } catch (final AlgebraException | InvalidRotationMatrixException | RuntimeException e) {</span>
+<span class="nc" id="L1239">            throw new InvalidTransformationMatrixException(e);</span>
+<span class="fc" id="L1240">        }</span>
+<span class="fc" id="L1241">    }</span>
+
+    /**
+     * Combines this transformation with provided transformation.
+     * The combination is equivalent to multiplying the matrix of this
+     * transformation with the matrix of provided transformation.
+     *
+     * @param transformation Transformation to be combined with.
+     */
+    public void combine(final AffineTransformation3D transformation) {
+<span class="fc" id="L1251">        combine(transformation, this);</span>
+<span class="fc" id="L1252">    }</span>
+
+    /**
+     * Combines this transformation with provided transformation and returns
+     * the result as a new transformation instance.
+     * The combination is equivalent to multiplying the matrix of this
+     * transformation with the matrix of provided transformation.
+     *
+     * @param transformation Transformation to be combined with.
+     * @return a new transformation resulting of the combination with this
+     * transformation and provided transformation.
+     */
+    public AffineTransformation3D combineAndReturnNew(final AffineTransformation3D transformation) {
+
+<span class="fc" id="L1266">        final var result = new AffineTransformation3D();</span>
+<span class="fc" id="L1267">        combine(transformation, result);</span>
+<span class="fc" id="L1268">        return result;</span>
+    }
+
+    /**
+     * Estimates this transformation internal parameters by using 4
+     * corresponding original and transformed points.
+     *
+     * @param inputPoint1  1st input point.
+     * @param inputPoint2  2nd input point.
+     * @param inputPoint3  3rd input point.
+     * @param inputPoint4  4th input point.
+     * @param outputPoint1 1st transformed point corresponding to 1st input
+     *                     point.
+     * @param outputPoint2 2nd transformed point corresponding to 2nd input
+     *                     point.
+     * @param outputPoint3 3rd transformed point corresponding to 3rd input
+     *                     point.
+     * @param outputPoint4 4th transformed point corresponding to 4th input
+     *                     point.
+     * @throws CoincidentPointsException raised if transformation cannot be
+     *                                   estimated for some reason (point configuration degeneracy, duplicate
+     *                                   points or numerical instabilities).
+     */
+    public final void setTransformationFromPoints(
+            final Point3D inputPoint1, final Point3D inputPoint2, final Point3D inputPoint3, final Point3D inputPoint4,
+            final Point3D outputPoint1, final Point3D outputPoint2, final Point3D outputPoint3,
+            final Point3D outputPoint4) throws CoincidentPointsException {
+
+        // normalize points to increase accuracy
+<span class="fc" id="L1297">        inputPoint1.normalize();</span>
+<span class="fc" id="L1298">        inputPoint2.normalize();</span>
+<span class="fc" id="L1299">        inputPoint3.normalize();</span>
+<span class="fc" id="L1300">        inputPoint4.normalize();</span>
+
+<span class="fc" id="L1302">        outputPoint1.normalize();</span>
+<span class="fc" id="L1303">        outputPoint2.normalize();</span>
+<span class="fc" id="L1304">        outputPoint3.normalize();</span>
+<span class="fc" id="L1305">        outputPoint4.normalize();</span>
+
+        // matrix of homogeneous linear system of equations.
+        // There are 13 unknowns and 12 equations (3 for each pair of
+        // corresponding points)
+<span class="fc" id="L1310">        Matrix m = null;</span>
+        try {
+            // build matrix initialized to zero
+<span class="fc" id="L1313">            m = new Matrix(12, 13);</span>
+
+            // 1st pair of points
+<span class="fc" id="L1316">            var iX = inputPoint1.getHomX();</span>
+<span class="fc" id="L1317">            var iY = inputPoint1.getHomY();</span>
+<span class="fc" id="L1318">            var iZ = inputPoint1.getHomZ();</span>
+<span class="fc" id="L1319">            var iW = inputPoint1.getHomW();</span>
+
+<span class="fc" id="L1321">            var oX = outputPoint1.getHomX();</span>
+<span class="fc" id="L1322">            var oY = outputPoint1.getHomY();</span>
+<span class="fc" id="L1323">            var oZ = outputPoint1.getHomZ();</span>
+<span class="fc" id="L1324">            var oW = outputPoint1.getHomW();</span>
+
+<span class="fc" id="L1326">            var oWiX = oW * iX;</span>
+<span class="fc" id="L1327">            var oWiY = oW * iY;</span>
+<span class="fc" id="L1328">            var oWiZ = oW * iZ;</span>
+<span class="fc" id="L1329">            var oWiW = oW * iW;</span>
+
+<span class="fc" id="L1331">            var oXiW = oX * iW;</span>
+<span class="fc" id="L1332">            var oYiW = oY * iW;</span>
+<span class="fc" id="L1333">            var oZiW = oZ * iW;</span>
+
+<span class="fc" id="L1335">            var tmp = oWiX * oWiX + oWiY * oWiY + oWiZ * oWiZ + oWiW * oWiW;</span>
+<span class="fc" id="L1336">            var norm = Math.sqrt(tmp + oXiW * oXiW);</span>
+
+<span class="fc" id="L1338">            m.setElementAt(0, 0, oWiX / norm);</span>
+<span class="fc" id="L1339">            m.setElementAt(0, 1, oWiY / norm);</span>
+<span class="fc" id="L1340">            m.setElementAt(0, 2, oWiZ / norm);</span>
+<span class="fc" id="L1341">            m.setElementAt(0, 9, oWiW / norm);</span>
+<span class="fc" id="L1342">            m.setElementAt(0, 12, -oXiW / norm);</span>
+
+<span class="fc" id="L1344">            norm = Math.sqrt(tmp + oYiW * oYiW);</span>
+
+<span class="fc" id="L1346">            m.setElementAt(1, 3, oWiX / norm);</span>
+<span class="fc" id="L1347">            m.setElementAt(1, 4, oWiY / norm);</span>
+<span class="fc" id="L1348">            m.setElementAt(1, 5, oWiZ / norm);</span>
+<span class="fc" id="L1349">            m.setElementAt(1, 10, oWiW / norm);</span>
+<span class="fc" id="L1350">            m.setElementAt(1, 12, -oYiW / norm);</span>
+
+<span class="fc" id="L1352">            norm = Math.sqrt(tmp + oZiW * oZiW);</span>
+
+<span class="fc" id="L1354">            m.setElementAt(2, 6, oWiX / norm);</span>
+<span class="fc" id="L1355">            m.setElementAt(2, 7, oWiY / norm);</span>
+<span class="fc" id="L1356">            m.setElementAt(2, 8, oWiZ / norm);</span>
+<span class="fc" id="L1357">            m.setElementAt(2, 11, oWiW / norm);</span>
+<span class="fc" id="L1358">            m.setElementAt(2, 12, -oZiW / norm);</span>
+
+            // 2nd pair of points
+<span class="fc" id="L1361">            iX = inputPoint2.getHomX();</span>
+<span class="fc" id="L1362">            iY = inputPoint2.getHomY();</span>
+<span class="fc" id="L1363">            iZ = inputPoint2.getHomZ();</span>
+<span class="fc" id="L1364">            iW = inputPoint2.getHomW();</span>
+
+<span class="fc" id="L1366">            oX = outputPoint2.getHomX();</span>
+<span class="fc" id="L1367">            oY = outputPoint2.getHomY();</span>
+<span class="fc" id="L1368">            oZ = outputPoint2.getHomZ();</span>
+<span class="fc" id="L1369">            oW = outputPoint2.getHomW();</span>
+
+<span class="fc" id="L1371">            oWiX = oW * iX;</span>
+<span class="fc" id="L1372">            oWiY = oW * iY;</span>
+<span class="fc" id="L1373">            oWiZ = oW * iZ;</span>
+<span class="fc" id="L1374">            oWiW = oW * iW;</span>
+
+<span class="fc" id="L1376">            oXiW = oX * iW;</span>
+<span class="fc" id="L1377">            oYiW = oY * iW;</span>
+<span class="fc" id="L1378">            oZiW = oZ * iW;</span>
+
+<span class="fc" id="L1380">            tmp = oWiX * oWiX + oWiY * oWiY + oWiZ * oWiZ + oWiW * oWiW;</span>
+<span class="fc" id="L1381">            norm = Math.sqrt(tmp + oXiW * oXiW);</span>
+
+<span class="fc" id="L1383">            m.setElementAt(3, 0, oWiX / norm);</span>
+<span class="fc" id="L1384">            m.setElementAt(3, 1, oWiY / norm);</span>
+<span class="fc" id="L1385">            m.setElementAt(3, 2, oWiZ / norm);</span>
+<span class="fc" id="L1386">            m.setElementAt(3, 9, oWiW / norm);</span>
+<span class="fc" id="L1387">            m.setElementAt(3, 12, -oXiW / norm);</span>
+
+<span class="fc" id="L1389">            norm = Math.sqrt(tmp + oYiW * oYiW);</span>
+
+<span class="fc" id="L1391">            m.setElementAt(4, 3, oWiX / norm);</span>
+<span class="fc" id="L1392">            m.setElementAt(4, 4, oWiY / norm);</span>
+<span class="fc" id="L1393">            m.setElementAt(4, 5, oWiZ / norm);</span>
+<span class="fc" id="L1394">            m.setElementAt(4, 10, oWiW / norm);</span>
+<span class="fc" id="L1395">            m.setElementAt(4, 12, -oYiW / norm);</span>
+
+<span class="fc" id="L1397">            norm = Math.sqrt(tmp + oZiW * oZiW);</span>
+
+<span class="fc" id="L1399">            m.setElementAt(5, 6, oWiX / norm);</span>
+<span class="fc" id="L1400">            m.setElementAt(5, 7, oWiY / norm);</span>
+<span class="fc" id="L1401">            m.setElementAt(5, 8, oWiZ / norm);</span>
+<span class="fc" id="L1402">            m.setElementAt(5, 11, oWiW / norm);</span>
+<span class="fc" id="L1403">            m.setElementAt(5, 12, -oZiW / norm);</span>
+
+            // 3rd pair of points
+<span class="fc" id="L1406">            iX = inputPoint3.getHomX();</span>
+<span class="fc" id="L1407">            iY = inputPoint3.getHomY();</span>
+<span class="fc" id="L1408">            iZ = inputPoint3.getHomZ();</span>
+<span class="fc" id="L1409">            iW = inputPoint3.getHomW();</span>
+
+<span class="fc" id="L1411">            oX = outputPoint3.getHomX();</span>
+<span class="fc" id="L1412">            oY = outputPoint3.getHomY();</span>
+<span class="fc" id="L1413">            oZ = outputPoint3.getHomZ();</span>
+<span class="fc" id="L1414">            oW = outputPoint3.getHomW();</span>
+
+<span class="fc" id="L1416">            oWiX = oW * iX;</span>
+<span class="fc" id="L1417">            oWiY = oW * iY;</span>
+<span class="fc" id="L1418">            oWiZ = oW * iZ;</span>
+<span class="fc" id="L1419">            oWiW = oW * iW;</span>
+
+<span class="fc" id="L1421">            oXiW = oX * iW;</span>
+<span class="fc" id="L1422">            oYiW = oY * iW;</span>
+<span class="fc" id="L1423">            oZiW = oZ * iW;</span>
+
+<span class="fc" id="L1425">            tmp = oWiX * oWiX + oWiY * oWiY + oWiZ * oWiZ + oWiW * oWiW;</span>
+<span class="fc" id="L1426">            norm = Math.sqrt(tmp + oXiW * oXiW);</span>
+
+<span class="fc" id="L1428">            m.setElementAt(6, 0, oWiX / norm);</span>
+<span class="fc" id="L1429">            m.setElementAt(6, 1, oWiY / norm);</span>
+<span class="fc" id="L1430">            m.setElementAt(6, 2, oWiZ / norm);</span>
+<span class="fc" id="L1431">            m.setElementAt(6, 9, oWiW / norm);</span>
+<span class="fc" id="L1432">            m.setElementAt(6, 12, -oXiW / norm);</span>
+
+<span class="fc" id="L1434">            norm = Math.sqrt(tmp + oYiW * oYiW);</span>
+
+<span class="fc" id="L1436">            m.setElementAt(7, 3, oWiX / norm);</span>
+<span class="fc" id="L1437">            m.setElementAt(7, 4, oWiY / norm);</span>
+<span class="fc" id="L1438">            m.setElementAt(7, 5, oWiZ / norm);</span>
+<span class="fc" id="L1439">            m.setElementAt(7, 10, oWiW / norm);</span>
+<span class="fc" id="L1440">            m.setElementAt(7, 12, -oYiW / norm);</span>
+
+<span class="fc" id="L1442">            norm = Math.sqrt(tmp + oZiW * oZiW);</span>
+
+<span class="fc" id="L1444">            m.setElementAt(8, 6, oWiX / norm);</span>
+<span class="fc" id="L1445">            m.setElementAt(8, 7, oWiY / norm);</span>
+<span class="fc" id="L1446">            m.setElementAt(8, 8, oWiZ / norm);</span>
+<span class="fc" id="L1447">            m.setElementAt(8, 11, oWiW / norm);</span>
+<span class="fc" id="L1448">            m.setElementAt(8, 12, -oZiW / norm);</span>
+
+            // 4th pair of points
+<span class="fc" id="L1451">            iX = inputPoint4.getHomX();</span>
+<span class="fc" id="L1452">            iY = inputPoint4.getHomY();</span>
+<span class="fc" id="L1453">            iZ = inputPoint4.getHomZ();</span>
+<span class="fc" id="L1454">            iW = inputPoint4.getHomW();</span>
+
+<span class="fc" id="L1456">            oX = outputPoint4.getHomX();</span>
+<span class="fc" id="L1457">            oY = outputPoint4.getHomY();</span>
+<span class="fc" id="L1458">            oZ = outputPoint4.getHomZ();</span>
+<span class="fc" id="L1459">            oW = outputPoint4.getHomW();</span>
+
+<span class="fc" id="L1461">            oWiX = oW * iX;</span>
+<span class="fc" id="L1462">            oWiY = oW * iY;</span>
+<span class="fc" id="L1463">            oWiZ = oW * iZ;</span>
+<span class="fc" id="L1464">            oWiW = oW * iW;</span>
+
+<span class="fc" id="L1466">            oXiW = oX * iW;</span>
+<span class="fc" id="L1467">            oYiW = oY * iW;</span>
+<span class="fc" id="L1468">            oZiW = oZ * iW;</span>
+
+<span class="fc" id="L1470">            tmp = oWiX * oWiX + oWiY * oWiY + oWiZ * oWiZ + oWiW * oWiW;</span>
+<span class="fc" id="L1471">            norm = Math.sqrt(tmp + oXiW * oXiW);</span>
+
+<span class="fc" id="L1473">            m.setElementAt(9, 0, oWiX / norm);</span>
+<span class="fc" id="L1474">            m.setElementAt(9, 1, oWiY / norm);</span>
+<span class="fc" id="L1475">            m.setElementAt(9, 2, oWiZ / norm);</span>
+<span class="fc" id="L1476">            m.setElementAt(9, 9, oWiW / norm);</span>
+<span class="fc" id="L1477">            m.setElementAt(9, 12, -oXiW / norm);</span>
+
+<span class="fc" id="L1479">            norm = Math.sqrt(tmp + oYiW * oYiW);</span>
+
+<span class="fc" id="L1481">            m.setElementAt(10, 3, oWiX / norm);</span>
+<span class="fc" id="L1482">            m.setElementAt(10, 4, oWiY / norm);</span>
+<span class="fc" id="L1483">            m.setElementAt(10, 5, oWiZ / norm);</span>
+<span class="fc" id="L1484">            m.setElementAt(10, 10, oWiW / norm);</span>
+<span class="fc" id="L1485">            m.setElementAt(10, 12, -oYiW / norm);</span>
+
+<span class="fc" id="L1487">            norm = Math.sqrt(tmp + oZiW * oZiW);</span>
+
+<span class="fc" id="L1489">            m.setElementAt(11, 6, oWiX / norm);</span>
+<span class="fc" id="L1490">            m.setElementAt(11, 7, oWiY / norm);</span>
+<span class="fc" id="L1491">            m.setElementAt(11, 8, oWiZ / norm);</span>
+<span class="fc" id="L1492">            m.setElementAt(11, 11, oWiW / norm);</span>
+<span class="fc" id="L1493">            m.setElementAt(11, 12, -oZiW / norm);</span>
+<span class="nc" id="L1494">        } catch (final WrongSizeException ignore) {</span>
+            // never happens
+<span class="fc" id="L1496">        }</span>
+
+        // use SVD to decompose matrix m
+        Matrix v;
+        try {
+<span class="fc" id="L1501">            final var decomposer = new SingularValueDecomposer(m);</span>
+<span class="fc" id="L1502">            decomposer.decompose();</span>
+
+            // ensure that matrix m has enough rank and there is a unique
+            // solution (up to scale)
+<span class="fc bfc" id="L1506" title="All 2 branches covered.">            if (decomposer.getRank() &lt; 12) {</span>
+<span class="fc" id="L1507">                throw new CoincidentPointsException();</span>
+            }
+            //V is 13x13
+<span class="fc" id="L1510">            v = decomposer.getV();</span>
+
+            // last column of V will contain parameters of transformation
+<span class="fc" id="L1513">            final var value = v.getElementAt(12, 12);</span>
+<span class="fc" id="L1514">            a.setElementAt(0, 0, v.getElementAt(0, 12) / value);</span>
+<span class="fc" id="L1515">            a.setElementAt(0, 1, v.getElementAt(1, 12) / value);</span>
+<span class="fc" id="L1516">            a.setElementAt(0, 2, v.getElementAt(2, 12) / value);</span>
+<span class="fc" id="L1517">            a.setElementAt(1, 0, v.getElementAt(3, 12) / value);</span>
+<span class="fc" id="L1518">            a.setElementAt(1, 1, v.getElementAt(4, 12) / value);</span>
+<span class="fc" id="L1519">            a.setElementAt(1, 2, v.getElementAt(5, 12) / value);</span>
+<span class="fc" id="L1520">            a.setElementAt(2, 0, v.getElementAt(6, 12) / value);</span>
+<span class="fc" id="L1521">            a.setElementAt(2, 1, v.getElementAt(7, 12) / value);</span>
+<span class="fc" id="L1522">            a.setElementAt(2, 2, v.getElementAt(8, 12) / value);</span>
+
+<span class="fc" id="L1524">            translation[0] = v.getElementAt(9, 12) / value;</span>
+<span class="fc" id="L1525">            translation[1] = v.getElementAt(10, 12) / value;</span>
+<span class="fc" id="L1526">            translation[2] = v.getElementAt(11, 12) / value;</span>
+
+<span class="nc" id="L1528">        } catch (final AlgebraException e) {</span>
+<span class="nc" id="L1529">            throw new CoincidentPointsException(e);</span>
+<span class="fc" id="L1530">        }</span>
+<span class="fc" id="L1531">    }</span>
+
+    /**
+     * Estimates this transformation internal parameters by using 4
+     * corresponding original and transformed planes.
+     *
+     * @param inputPlane1  1st input plane.
+     * @param inputPlane2  2nd input plane.
+     * @param inputPlane3  3rd input plane.
+     * @param inputPlane4  4th input plane.
+     * @param outputPlane1 1st transformed plane corresponding to 1st input
+     *                     plane.
+     * @param outputPlane2 2nd transformed plane corresponding to 2nd input
+     *                     plane.
+     * @param outputPlane3 3rd transformed plane corresponding to 3rd input
+     *                     plane.
+     * @param outputPlane4 4th transformed plane corresponding to 4th input
+     *                     plane.
+     * @throws CoincidentPlanesException raised if transformation cannot be
+     *                                   estimated for some reason (plane configuration degeneracy, duplicate
+     *                                   points or numerical instabilities).
+     */
+    public final void setTransformationFromPlanes(
+            final Plane inputPlane1, final Plane inputPlane2, final Plane inputPlane3, final Plane inputPlane4,
+            final Plane outputPlane1, final Plane outputPlane2, final Plane outputPlane3, final Plane outputPlane4)
+            throws CoincidentPlanesException {
+
+        // normalize points to increase accuracy
+<span class="fc" id="L1559">        inputPlane1.normalize();</span>
+<span class="fc" id="L1560">        inputPlane2.normalize();</span>
+<span class="fc" id="L1561">        inputPlane3.normalize();</span>
+<span class="fc" id="L1562">        inputPlane4.normalize();</span>
+
+<span class="fc" id="L1564">        outputPlane1.normalize();</span>
+<span class="fc" id="L1565">        outputPlane2.normalize();</span>
+<span class="fc" id="L1566">        outputPlane3.normalize();</span>
+<span class="fc" id="L1567">        outputPlane4.normalize();</span>
+
+        // matrix of homogeneous linear system of equations.
+        // There are 13 unknowns and 12 equations (3 for each pair of
+        // corresponding points)
+<span class="fc" id="L1572">        Matrix m = null;</span>
+        try {
+            // build matrix initialized to zero
+<span class="fc" id="L1575">            m = new Matrix(12, 13);</span>
+
+            // 1st pair of planes
+<span class="fc" id="L1578">            var iA = inputPlane1.getA();</span>
+<span class="fc" id="L1579">            var iB = inputPlane1.getB();</span>
+<span class="fc" id="L1580">            var iC = inputPlane1.getC();</span>
+<span class="fc" id="L1581">            var iD = inputPlane1.getD();</span>
+
+<span class="fc" id="L1583">            var oA = outputPlane1.getA();</span>
+<span class="fc" id="L1584">            var oB = outputPlane1.getB();</span>
+<span class="fc" id="L1585">            var oC = outputPlane1.getC();</span>
+<span class="fc" id="L1586">            var oD = outputPlane1.getD();</span>
+
+<span class="fc" id="L1588">            var oDiA = oD * iA;</span>
+<span class="fc" id="L1589">            var oDiB = oD * iB;</span>
+<span class="fc" id="L1590">            var oDiC = oD * iC;</span>
+
+<span class="fc" id="L1592">            var oAiA = oA * iA;</span>
+<span class="fc" id="L1593">            var oAiB = oA * iB;</span>
+<span class="fc" id="L1594">            var oAiC = oA * iC;</span>
+<span class="fc" id="L1595">            var oAiD = oA * iD;</span>
+
+<span class="fc" id="L1597">            var oBiA = oB * iA;</span>
+<span class="fc" id="L1598">            var oBiB = oB * iB;</span>
+<span class="fc" id="L1599">            var oBiC = oB * iC;</span>
+<span class="fc" id="L1600">            var oBiD = oB * iD;</span>
+
+<span class="fc" id="L1602">            var oCiA = oC * iA;</span>
+<span class="fc" id="L1603">            var oCiB = oC * iB;</span>
+<span class="fc" id="L1604">            var oCiC = oC * iC;</span>
+<span class="fc" id="L1605">            var oCiD = oC * iD;</span>
+
+<span class="fc" id="L1607">            var tmp = oDiA * oDiA + oDiB * oDiB + oDiC * oDiC;</span>
+<span class="fc" id="L1608">            var norm = Math.sqrt(tmp + oAiA * oAiA + oAiB * oAiB + oAiC * oAiC + oAiD * oAiD);</span>
+
+<span class="fc" id="L1610">            m.setElementAt(0, 0, oDiA / norm);</span>
+<span class="fc" id="L1611">            m.setElementAt(0, 1, oDiB / norm);</span>
+<span class="fc" id="L1612">            m.setElementAt(0, 2, oDiC / norm);</span>
+<span class="fc" id="L1613">            m.setElementAt(0, 9, -oAiA / norm);</span>
+<span class="fc" id="L1614">            m.setElementAt(0, 10, -oAiB / norm);</span>
+<span class="fc" id="L1615">            m.setElementAt(0, 11, -oAiC / norm);</span>
+<span class="fc" id="L1616">            m.setElementAt(0, 12, -oAiD / norm);</span>
+
+<span class="fc" id="L1618">            norm = Math.sqrt(tmp + oBiA * oBiA + oBiB * oBiB + oBiC * oBiC + oBiD * oBiD);</span>
+
+<span class="fc" id="L1620">            m.setElementAt(1, 3, oDiA / norm);</span>
+<span class="fc" id="L1621">            m.setElementAt(1, 4, oDiB / norm);</span>
+<span class="fc" id="L1622">            m.setElementAt(1, 5, oDiC / norm);</span>
+<span class="fc" id="L1623">            m.setElementAt(1, 9, -oBiA / norm);</span>
+<span class="fc" id="L1624">            m.setElementAt(1, 10, -oBiB / norm);</span>
+<span class="fc" id="L1625">            m.setElementAt(1, 11, -oBiC / norm);</span>
+<span class="fc" id="L1626">            m.setElementAt(1, 12, -oBiD / norm);</span>
+
+<span class="fc" id="L1628">            norm = Math.sqrt(tmp + oCiA * oCiA + oCiB * oCiB + oCiC * oCiC + oCiD * oCiD);</span>
+
+<span class="fc" id="L1630">            m.setElementAt(2, 6, oDiA / norm);</span>
+<span class="fc" id="L1631">            m.setElementAt(2, 7, oDiB / norm);</span>
+<span class="fc" id="L1632">            m.setElementAt(2, 8, oDiC / norm);</span>
+<span class="fc" id="L1633">            m.setElementAt(2, 9, -oCiA / norm);</span>
+<span class="fc" id="L1634">            m.setElementAt(2, 10, -oCiB / norm);</span>
+<span class="fc" id="L1635">            m.setElementAt(2, 11, -oCiC / norm);</span>
+<span class="fc" id="L1636">            m.setElementAt(2, 12, -oCiD / norm);</span>
+
+            // 2nd pair of planes
+<span class="fc" id="L1639">            iA = inputPlane2.getA();</span>
+<span class="fc" id="L1640">            iB = inputPlane2.getB();</span>
+<span class="fc" id="L1641">            iC = inputPlane2.getC();</span>
+<span class="fc" id="L1642">            iD = inputPlane2.getD();</span>
+
+<span class="fc" id="L1644">            oA = outputPlane2.getA();</span>
+<span class="fc" id="L1645">            oB = outputPlane2.getB();</span>
+<span class="fc" id="L1646">            oC = outputPlane2.getC();</span>
+<span class="fc" id="L1647">            oD = outputPlane2.getD();</span>
+
+<span class="fc" id="L1649">            oDiA = oD * iA;</span>
+<span class="fc" id="L1650">            oDiB = oD * iB;</span>
+<span class="fc" id="L1651">            oDiC = oD * iC;</span>
+
+<span class="fc" id="L1653">            oAiA = oA * iA;</span>
+<span class="fc" id="L1654">            oAiB = oA * iB;</span>
+<span class="fc" id="L1655">            oAiC = oA * iC;</span>
+<span class="fc" id="L1656">            oAiD = oA * iD;</span>
+
+<span class="fc" id="L1658">            oBiA = oB * iA;</span>
+<span class="fc" id="L1659">            oBiB = oB * iB;</span>
+<span class="fc" id="L1660">            oBiC = oB * iC;</span>
+<span class="fc" id="L1661">            oBiD = oB * iD;</span>
+
+<span class="fc" id="L1663">            oCiA = oC * iA;</span>
+<span class="fc" id="L1664">            oCiB = oC * iB;</span>
+<span class="fc" id="L1665">            oCiC = oC * iC;</span>
+<span class="fc" id="L1666">            oCiD = oC * iD;</span>
+
+<span class="fc" id="L1668">            tmp = oDiA * oDiA + oDiB * oDiB + oDiC * oDiC;</span>
+<span class="fc" id="L1669">            norm = Math.sqrt(tmp + oAiA * oAiA + oAiB * oAiB + oAiC * oAiC + oAiD * oAiD);</span>
+
+<span class="fc" id="L1671">            m.setElementAt(3, 0, oDiA / norm);</span>
+<span class="fc" id="L1672">            m.setElementAt(3, 1, oDiB / norm);</span>
+<span class="fc" id="L1673">            m.setElementAt(3, 2, oDiC / norm);</span>
+<span class="fc" id="L1674">            m.setElementAt(3, 9, -oAiA / norm);</span>
+<span class="fc" id="L1675">            m.setElementAt(3, 10, -oAiB / norm);</span>
+<span class="fc" id="L1676">            m.setElementAt(3, 11, -oAiC / norm);</span>
+<span class="fc" id="L1677">            m.setElementAt(3, 12, -oAiD / norm);</span>
+
+<span class="fc" id="L1679">            norm = Math.sqrt(tmp + oBiA * oBiA + oBiB * oBiB + oBiC * oBiC + oBiD * oBiD);</span>
+
+<span class="fc" id="L1681">            m.setElementAt(4, 3, oDiA / norm);</span>
+<span class="fc" id="L1682">            m.setElementAt(4, 4, oDiB / norm);</span>
+<span class="fc" id="L1683">            m.setElementAt(4, 5, oDiC / norm);</span>
+<span class="fc" id="L1684">            m.setElementAt(4, 9, -oBiA / norm);</span>
+<span class="fc" id="L1685">            m.setElementAt(4, 10, -oBiB / norm);</span>
+<span class="fc" id="L1686">            m.setElementAt(4, 11, -oBiC / norm);</span>
+<span class="fc" id="L1687">            m.setElementAt(4, 12, -oBiD / norm);</span>
+
+<span class="fc" id="L1689">            norm = Math.sqrt(tmp + oCiA * oCiA + oCiB * oCiB + oCiC * oCiC + oCiD * oCiD);</span>
+
+<span class="fc" id="L1691">            m.setElementAt(5, 6, oDiA / norm);</span>
+<span class="fc" id="L1692">            m.setElementAt(5, 7, oDiB / norm);</span>
+<span class="fc" id="L1693">            m.setElementAt(5, 8, oDiC / norm);</span>
+<span class="fc" id="L1694">            m.setElementAt(5, 9, -oCiA / norm);</span>
+<span class="fc" id="L1695">            m.setElementAt(5, 10, -oCiB / norm);</span>
+<span class="fc" id="L1696">            m.setElementAt(5, 11, -oCiC / norm);</span>
+<span class="fc" id="L1697">            m.setElementAt(5, 12, -oCiD / norm);</span>
+
+            // 3rd pair of planes
+<span class="fc" id="L1700">            iA = inputPlane3.getA();</span>
+<span class="fc" id="L1701">            iB = inputPlane3.getB();</span>
+<span class="fc" id="L1702">            iC = inputPlane3.getC();</span>
+<span class="fc" id="L1703">            iD = inputPlane3.getD();</span>
+
+<span class="fc" id="L1705">            oA = outputPlane3.getA();</span>
+<span class="fc" id="L1706">            oB = outputPlane3.getB();</span>
+<span class="fc" id="L1707">            oC = outputPlane3.getC();</span>
+<span class="fc" id="L1708">            oD = outputPlane3.getD();</span>
+
+<span class="fc" id="L1710">            oDiA = oD * iA;</span>
+<span class="fc" id="L1711">            oDiB = oD * iB;</span>
+<span class="fc" id="L1712">            oDiC = oD * iC;</span>
+
+<span class="fc" id="L1714">            oAiA = oA * iA;</span>
+<span class="fc" id="L1715">            oAiB = oA * iB;</span>
+<span class="fc" id="L1716">            oAiC = oA * iC;</span>
+<span class="fc" id="L1717">            oAiD = oA * iD;</span>
+
+<span class="fc" id="L1719">            oBiA = oB * iA;</span>
+<span class="fc" id="L1720">            oBiB = oB * iB;</span>
+<span class="fc" id="L1721">            oBiC = oB * iC;</span>
+<span class="fc" id="L1722">            oBiD = oB * iD;</span>
+
+<span class="fc" id="L1724">            oCiA = oC * iA;</span>
+<span class="fc" id="L1725">            oCiB = oC * iB;</span>
+<span class="fc" id="L1726">            oCiC = oC * iC;</span>
+<span class="fc" id="L1727">            oCiD = oC * iD;</span>
+
+<span class="fc" id="L1729">            tmp = oDiA * oDiA + oDiB * oDiB + oDiC * oDiC;</span>
+<span class="fc" id="L1730">            norm = Math.sqrt(tmp + oAiA * oAiA + oAiB * oAiB + oAiC * oAiC + oAiD * oAiD);</span>
+
+<span class="fc" id="L1732">            m.setElementAt(6, 0, oDiA / norm);</span>
+<span class="fc" id="L1733">            m.setElementAt(6, 1, oDiB / norm);</span>
+<span class="fc" id="L1734">            m.setElementAt(6, 2, oDiC / norm);</span>
+<span class="fc" id="L1735">            m.setElementAt(6, 9, -oAiA / norm);</span>
+<span class="fc" id="L1736">            m.setElementAt(6, 10, -oAiB / norm);</span>
+<span class="fc" id="L1737">            m.setElementAt(6, 11, -oAiC / norm);</span>
+<span class="fc" id="L1738">            m.setElementAt(6, 12, -oAiD / norm);</span>
+
+<span class="fc" id="L1740">            norm = Math.sqrt(tmp + oBiA * oBiA + oBiB * oBiB + oBiC * oBiC + oBiD * oBiD);</span>
+
+<span class="fc" id="L1742">            m.setElementAt(7, 3, oDiA / norm);</span>
+<span class="fc" id="L1743">            m.setElementAt(7, 4, oDiB / norm);</span>
+<span class="fc" id="L1744">            m.setElementAt(7, 5, oDiC / norm);</span>
+<span class="fc" id="L1745">            m.setElementAt(7, 9, -oBiA / norm);</span>
+<span class="fc" id="L1746">            m.setElementAt(7, 10, -oBiB / norm);</span>
+<span class="fc" id="L1747">            m.setElementAt(7, 11, -oBiC / norm);</span>
+<span class="fc" id="L1748">            m.setElementAt(7, 12, -oBiD / norm);</span>
+
+<span class="fc" id="L1750">            norm = Math.sqrt(tmp + oCiA * oCiA + oCiB * oCiB + oCiC * oCiC + oCiD * oCiD);</span>
+
+<span class="fc" id="L1752">            m.setElementAt(8, 6, oDiA / norm);</span>
+<span class="fc" id="L1753">            m.setElementAt(8, 7, oDiB / norm);</span>
+<span class="fc" id="L1754">            m.setElementAt(8, 8, oDiC / norm);</span>
+<span class="fc" id="L1755">            m.setElementAt(8, 9, -oCiA / norm);</span>
+<span class="fc" id="L1756">            m.setElementAt(8, 10, -oCiB / norm);</span>
+<span class="fc" id="L1757">            m.setElementAt(8, 11, -oCiC / norm);</span>
+<span class="fc" id="L1758">            m.setElementAt(8, 12, -oCiD / norm);</span>
+
+            // 4th pair of planes
+<span class="fc" id="L1761">            iA = inputPlane4.getA();</span>
+<span class="fc" id="L1762">            iB = inputPlane4.getB();</span>
+<span class="fc" id="L1763">            iC = inputPlane4.getC();</span>
+<span class="fc" id="L1764">            iD = inputPlane4.getD();</span>
+
+<span class="fc" id="L1766">            oA = outputPlane4.getA();</span>
+<span class="fc" id="L1767">            oB = outputPlane4.getB();</span>
+<span class="fc" id="L1768">            oC = outputPlane4.getC();</span>
+<span class="fc" id="L1769">            oD = outputPlane4.getD();</span>
+
+<span class="fc" id="L1771">            oDiA = oD * iA;</span>
+<span class="fc" id="L1772">            oDiB = oD * iB;</span>
+<span class="fc" id="L1773">            oDiC = oD * iC;</span>
+
+<span class="fc" id="L1775">            oAiA = oA * iA;</span>
+<span class="fc" id="L1776">            oAiB = oA * iB;</span>
+<span class="fc" id="L1777">            oAiC = oA * iC;</span>
+<span class="fc" id="L1778">            oAiD = oA * iD;</span>
+
+<span class="fc" id="L1780">            oBiA = oB * iA;</span>
+<span class="fc" id="L1781">            oBiB = oB * iB;</span>
+<span class="fc" id="L1782">            oBiC = oB * iC;</span>
+<span class="fc" id="L1783">            oBiD = oB * iD;</span>
+
+<span class="fc" id="L1785">            oCiA = oC * iA;</span>
+<span class="fc" id="L1786">            oCiB = oC * iB;</span>
+<span class="fc" id="L1787">            oCiC = oC * iC;</span>
+<span class="fc" id="L1788">            oCiD = oC * iD;</span>
+
+<span class="fc" id="L1790">            tmp = oDiA * oDiA + oDiB * oDiB + oDiC * oDiC;</span>
+<span class="fc" id="L1791">            norm = Math.sqrt(tmp + oAiA * oAiA + oAiB * oAiB + oAiC * oAiC + oAiD * oAiD);</span>
+
+<span class="fc" id="L1793">            m.setElementAt(9, 0, oDiA / norm);</span>
+<span class="fc" id="L1794">            m.setElementAt(9, 1, oDiB / norm);</span>
+<span class="fc" id="L1795">            m.setElementAt(9, 2, oDiC / norm);</span>
+<span class="fc" id="L1796">            m.setElementAt(9, 9, -oAiA / norm);</span>
+<span class="fc" id="L1797">            m.setElementAt(9, 10, -oAiB / norm);</span>
+<span class="fc" id="L1798">            m.setElementAt(9, 11, -oAiC / norm);</span>
+<span class="fc" id="L1799">            m.setElementAt(9, 12, -oAiD / norm);</span>
+
+<span class="fc" id="L1801">            norm = Math.sqrt(tmp + oBiA * oBiA + oBiB * oBiB + oBiC * oBiC + oBiD * oBiD);</span>
+
+<span class="fc" id="L1803">            m.setElementAt(10, 3, oDiA / norm);</span>
+<span class="fc" id="L1804">            m.setElementAt(10, 4, oDiB / norm);</span>
+<span class="fc" id="L1805">            m.setElementAt(10, 5, oDiC / norm);</span>
+<span class="fc" id="L1806">            m.setElementAt(10, 9, -oBiA / norm);</span>
+<span class="fc" id="L1807">            m.setElementAt(10, 10, -oBiB / norm);</span>
+<span class="fc" id="L1808">            m.setElementAt(10, 11, -oBiC / norm);</span>
+<span class="fc" id="L1809">            m.setElementAt(10, 12, -oBiD / norm);</span>
+
+<span class="fc" id="L1811">            norm = Math.sqrt(tmp + oCiA * oCiA + oCiB * oCiB + oCiC * oCiC + oCiD * oCiD);</span>
+
+<span class="fc" id="L1813">            m.setElementAt(11, 6, oDiA / norm);</span>
+<span class="fc" id="L1814">            m.setElementAt(11, 7, oDiB / norm);</span>
+<span class="fc" id="L1815">            m.setElementAt(11, 8, oDiC / norm);</span>
+<span class="fc" id="L1816">            m.setElementAt(11, 9, -oCiA / norm);</span>
+<span class="fc" id="L1817">            m.setElementAt(11, 10, -oCiB / norm);</span>
+<span class="fc" id="L1818">            m.setElementAt(11, 11, -oCiC / norm);</span>
+<span class="fc" id="L1819">            m.setElementAt(11, 12, -oCiD / norm);</span>
+<span class="nc" id="L1820">        } catch (final WrongSizeException ignore) {</span>
+            // never happens
+<span class="fc" id="L1822">        }</span>
+
+        // use SVD to decompose matrix m
+        Matrix v;
+        try {
+<span class="fc" id="L1827">            final var decomposer = new SingularValueDecomposer(m);</span>
+<span class="fc" id="L1828">            decomposer.decompose();</span>
+
+            // ensure that matrix m has enough rank and there is a unique
+            // solution (up to scale)
+<span class="fc bfc" id="L1832" title="All 2 branches covered.">            if (decomposer.getRank() &lt; 12) {</span>
+<span class="fc" id="L1833">                throw new CoincidentPlanesException();</span>
+            }
+            // V is 13x13
+<span class="fc" id="L1836">            v = decomposer.getV();</span>
+
+            // last column of V will contain parameters of transformation
+<span class="fc" id="L1839">            final var value = v.getElementAt(12, 12);</span>
+
+<span class="fc" id="L1841">            final var invTransA = new Matrix(AffineParameters3D.INHOM_COORDS, AffineParameters3D.INHOM_COORDS);</span>
+            // copy former 9 elements of 13th column of V into &quot;a&quot; in row order
+<span class="fc" id="L1843">            invTransA.setSubmatrix(0, 0, 2, 2,</span>
+<span class="fc" id="L1844">                    v.getSubmatrixAsArray(0, 12, 8, 12),</span>
+                    false);
+            // normalize by scale value
+<span class="fc" id="L1847">            invTransA.multiplyByScalar(1.0 / value);</span>
+
+            // initially &quot;a contains the inverse of its transpose, so to obtain &quot;a&quot;, we need
+            // to transpose it and invert it
+<span class="fc" id="L1851">            invTransA.transpose();</span>
+<span class="fc" id="L1852">            final var a1 = Utils.inverse(invTransA);</span>
+
+<span class="fc" id="L1854">            final var invt = new Matrix(1, 3);</span>
+<span class="fc" id="L1855">            invt.setSubmatrix(0, 0, 0, 2,</span>
+<span class="fc" id="L1856">                    v.getSubmatrixAsArray(9, 12, 11, 12),</span>
+                    false);
+            // normalize by scale value (we need to change sign as well)
+<span class="fc" id="L1859">            invt.multiplyByScalar(-1.0 / value);</span>
+<span class="fc" id="L1860">            invt.transpose();</span>
+
+<span class="fc" id="L1862">            final var t = a1.multiplyAndReturnNew(invt);</span>
+
+<span class="fc" id="L1864">            this.a = a1;</span>
+<span class="fc" id="L1865">            this.translation = t.getBuffer();</span>
+<span class="nc" id="L1866">        } catch (final AlgebraException e) {</span>
+<span class="nc" id="L1867">            throw new CoincidentPlanesException(e);</span>
+<span class="fc" id="L1868">        }</span>
+<span class="fc" id="L1869">    }</span>
+
+    /**
+     * Estimates this transformation internal parameters by using provided 2
+     * corresponding original and transformed lines.
+     *
+     * @param inputLine1  1st input line.
+     * @param inputLine2  2nd input line.
+     * @param outputLine1 1st transformed line corresponding to 1st input line.
+     * @param outputLine2 2nd transformed line corresponding to 2nd input line.
+     * @throws CoincidentLinesException Raised if transformation cannot be
+     *                                  estimated for some reason (line configuration degeneracy, duplicate lines
+     *                                  or numerical instabilities).
+     */
+    public final void setTransformationFromLines(
+            final Line3D inputLine1, final Line3D inputLine2, final Line3D outputLine1, final Line3D outputLine2)
+            throws CoincidentLinesException {
+        try {
+<span class="fc" id="L1887">            setTransformationFromPlanes(inputLine1.getPlane1(), inputLine1.getPlane2(), inputLine2.getPlane1(),</span>
+<span class="fc" id="L1888">                    inputLine2.getPlane2(), outputLine1.getPlane1(), outputLine1.getPlane2(), outputLine2.getPlane1(),</span>
+<span class="fc" id="L1889">                    outputLine2.getPlane2());</span>
+<span class="fc" id="L1890">        } catch (final CoincidentPlanesException e) {</span>
+<span class="fc" id="L1891">            throw new CoincidentLinesException(e);</span>
+<span class="fc" id="L1892">        }</span>
+<span class="fc" id="L1893">    }</span>
+
+    /**
+     * Combines this transformation with provided input transformation and
+     * stores the result into provided output transformation.
+     * The combination is equivalent to multiplying the matrix of this
+     * transformation with the matrix of provided input transformation.
+     *
+     * @param inputTransformation  transformation to be combined with.
+     * @param outputTransformation transformation where result will be stored.
+     */
+    private void combine(final AffineTransformation3D inputTransformation,
+                         final AffineTransformation3D outputTransformation) {
+        // combination in matrix representation is:
+        // [A1 t1] * [A2 t2] = [A1*A2 + t1*0T  A1*t2 + t1*1] = [A1*A2 A1*t2 + t1]
+        // [0T 1 ]   [0T 1 ]   [0T*A2 + 1*0T   0T*t2 + 1*1 ]   [0T    1         ]
+
+        try {
+            // we do translation first, because this.rotation might change later
+<span class="fc" id="L1912">            final var a1 = new Matrix(this.a);</span>
+<span class="fc" id="L1913">            final var t2 = Matrix.newFromArray(inputTransformation.translation, true);</span>
+            // this is R1 * t2
+<span class="fc" id="L1915">            a1.multiply(t2);</span>
+
+<span class="fc" id="L1917">            ArrayUtils.sum(a1.toArray(), this.translation, outputTransformation.translation);</span>
+
+<span class="fc" id="L1919">            outputTransformation.a = this.a.multiplyAndReturnNew(inputTransformation.a);</span>
+
+<span class="nc" id="L1921">        } catch (final WrongSizeException ignore) {</span>
+            // never happens
+<span class="fc" id="L1923">        }</span>
+<span class="fc" id="L1924">    }</span>
+
+    /**
+     * Gets the closest rotation to the linear mapping divided by provided scale.
+     *
+     * @param scale scale of the linear mapping.
+     * @return rotation.
+     * @throws AlgebraException                if decomposition fails.
+     * @throws InvalidRotationMatrixException if the resulting matrix is not a valid rotation.
+     */
+    private Rotation3D closestRotation(final double scale)
+            throws AlgebraException, InvalidRotationMatrixException {
+<span class="fc" id="L1936">        final var r = TransformationMatrixHelper.closestRotation(a, scale);</span>
+<span class="fc" id="L1937">        final var rotation = Rotation3D.create();</span>
+<span class="fc" id="L1938">        rotation.fromInhomogeneousMatrix(r, Rotation3D.DEFAULT_VALID_THRESHOLD);</span>
+<span class="fc" id="L1939">        return rotation;</span>
+    }
+
+    /**
+     * Checks that provided threshold is not negative.
+     *
+     * @param threshold threshold to be checked.
+     * @throws IllegalArgumentException if threshold is negative.
+     */
+    private static void checkThreshold(final double threshold) {
+<span class="fc bfc" id="L1949" title="All 2 branches covered.">        if (threshold &lt; 0.0) {</span>
+<span class="fc" id="L1950">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L1952">    }</span>
+
+    /**
+     * Validates provided matrix and returns it normalized by its last element.
+     *
+     * @param m         matrix to be validated.
+     * @param threshold relative threshold used to check the matrix.
+     * @return normalized matrix, or null if the matrix is not a valid affine transformation matrix.
+     * @throws IllegalArgumentException if threshold is negative.
+     */
+    private static Matrix validNormalizedMatrix(final Matrix m, final double threshold) {
+<span class="fc" id="L1963">        checkThreshold(threshold);</span>
+<span class="pc bpc" id="L1964" title="1 of 4 branches missed.">        if (m.getRows() != HOM_COORDS || m.getColumns() != HOM_COORDS</span>
+<span class="fc bfc" id="L1965" title="All 2 branches covered.">                || !TransformationMatrixHelper.hasAffineForm(m, INHOM_COORDS, threshold)) {</span>
+<span class="fc" id="L1966">            return null;</span>
+        }
+
+        try {
+<span class="fc" id="L1970">            final var normalized = TransformationMatrixHelper.normalizeByLastElement(m);</span>
+<span class="fc" id="L1971">            final var block = normalized.getSubmatrix(0, 0, INHOM_COORDS - 1, INHOM_COORDS - 1);</span>
+<span class="fc" id="L1972">            final var det = Math.abs(Utils.det(block));</span>
+            // relative to the size of the block, so that small (but invertible) linear mappings are accepted
+<span class="fc" id="L1974">            final var limit = threshold * Math.pow(Utils.normF(block), INHOM_COORDS);</span>
+<span class="pc bpc" id="L1975" title="1 of 4 branches missed.">            return Double.isFinite(det) &amp;&amp; det &gt; limit ? normalized : null;</span>
+<span class="nc" id="L1976">        } catch (final AlgebraException | RuntimeException ignore) {</span>
+<span class="nc" id="L1977">            return null;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

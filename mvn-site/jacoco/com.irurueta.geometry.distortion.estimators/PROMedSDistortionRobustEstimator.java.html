@@ -1,0 +1,433 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PROMedSDistortionRobustEstimator.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.distortion.estimators</a> &gt; <span class="el_source">PROMedSDistortionRobustEstimator.java</span></div><h1>PROMedSDistortionRobustEstimator.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.distortion.estimators;
+
+import com.irurueta.geometry.Point2D;
+import com.irurueta.geometry.distortion.DistortionKind;
+import com.irurueta.geometry.distortion.NormalizedDistortion;
+import com.irurueta.geometry.estimators.LockedException;
+import com.irurueta.geometry.estimators.NotReadyException;
+import com.irurueta.geometry.refiners.DistortionRefiner;
+import com.irurueta.numerical.robust.PROMedSRobustEstimator;
+import com.irurueta.numerical.robust.RobustEstimatorException;
+import com.irurueta.numerical.robust.RobustEstimatorMethod;
+
+import java.util.List;
+
+/**
+ * Finds the best lens distortion for provided collections of 2D points using
+ * PROMedS algorithm.
+ * &lt;p&gt;
+ * By default, the result is refined over the inliers (see
+ * {@link DistortionRefiner}), which can be disabled with {@link #setResultRefined(boolean)}.
+ * It has been tested with 20% of outliers, and it needs less than 50% of them.
+ * &lt;p&gt;
+ * Instances of this class are not thread-safe: they are meant to be configured and executed from a single thread
+ * for performance reasons.
+ * &lt;p&gt;
+ * See the documentation page
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/distortion-estimators-robust.html&quot;&gt;Distortion estimators: robust estimators and refiners&lt;/a&gt;.
+ */
+public class PROMedSDistortionRobustEstimator extends DistortionRobustEstimator {
+
+    /**
+     * Default value to be used for stop threshold. Stop threshold can be used
+     * to keep the algorithm iterating in case that best estimated threshold
+     * using median of residuals is not small enough. Once a solution is found
+     * that generates a threshold below this value, the algorithm will stop.
+     * The stop threshold can be used to prevent the LMedS algorithm iterating
+     * too many times in cases where samples have a very similar accuracy.
+     * For instance, in cases where proportion of outliers is very small (close
+     * to 0%), and samples are very accurate (i.e. 1e-6), the algorithm would
+     * iterate for a long time trying to find the best solution when indeed
+     * there is no need to do that if a reasonable threshold has already been
+     * reached.
+     * Because of this behaviour the stop threshold can be set to a value much
+     * lower than the one typically used in RANSAC, and yet the algorithm could
+     * still produce even smaller thresholds in estimated results.
+     */
+    public static final double DEFAULT_STOP_THRESHOLD = 1e-3;
+
+    /**
+     * Minimum allowed stop threshold value.
+     */
+    public static final double MIN_STOP_THRESHOLD = 0.0;
+
+    /**
+     * Factor applied to the standard deviation used for the refinement to obtain the maximum residual of an inlier
+     * when the result is refined again. The threshold estimated from the median of residuals only leaves about half
+     * of the true inliers, which would make the refinement depend on too few points.
+     */
+    public static final double REFINEMENT_INLIER_THRESHOLD_FACTOR = 3.0;
+
+    /**
+     * Threshold to be used to keep the algorithm iterating in case that best
+     * estimated threshold using median of residuals is not small enough. Once
+     * a solution is found that generates a threshold below this value, the
+     * algorithm will stop.
+     * The stop threshold can be used to prevent the LMedS algorithm iterating
+     * too many times in cases where samples have a very similar accuracy.
+     * For instance, in cases where proportion of outliers is very small (close
+     * to 0%), and samples are very accurate (i.e. 1e-6), the algorithm would
+     * iterate for a long time trying to find the best solution when indeed
+     * there is no need to do that if a reasonable threshold has already been
+     * reached.
+     * Because of this behaviour the stop threshold can be set to a value much
+     * lower than the one typically used in RANSAC, and yet the algorithm could
+     * still produce even smaller thresholds in estimated results.
+     */
+    private double stopThreshold;
+
+    /**
+     * Quality scores corresponding to each provided point.
+     * The larger the score value the better the quality of the sample.
+     */
+    private double[] qualityScores;
+
+    /**
+     * Constructor.
+     *
+     * @param kind              kind of distortion to be estimated.
+     * @throws IllegalArgumentException if the kind is null or {@link DistortionKind#BROWN_RADIAL_DISTORTION}.
+     */
+    public PROMedSDistortionRobustEstimator(final DistortionKind kind) {
+<span class="fc" id="L107">        super(kind);</span>
+<span class="fc" id="L108">        stopThreshold = DEFAULT_STOP_THRESHOLD;</span>
+<span class="fc" id="L109">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param kind              kind of distortion to be estimated.
+     * @param listener          listener to be notified of events such as when
+     *                          estimation starts, ends or its progress significantly changes.
+     * @throws IllegalArgumentException if the kind is null or {@link DistortionKind#BROWN_RADIAL_DISTORTION}.
+     */
+    public PROMedSDistortionRobustEstimator(final DistortionKind kind,
+            final DistortionRobustEstimatorListener listener) {
+<span class="fc" id="L121">        super(kind, listener);</span>
+<span class="fc" id="L122">        stopThreshold = DEFAULT_STOP_THRESHOLD;</span>
+<span class="fc" id="L123">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param kind              kind of distortion to be estimated.
+     * @param distortedPoints   list of distorted points. Distorted points are
+     *                          obtained after distortion is applied to an undistorted point.
+     * @param undistortedPoints list of undistorted points.
+     * @throws IllegalArgumentException if the kind is null or {@link DistortionKind#BROWN_RADIAL_DISTORTION}, or if provided
+     *                                  points or quality scores are not valid.
+     */
+    public PROMedSDistortionRobustEstimator(final DistortionKind kind, final List&lt;Point2D&gt; distortedPoints,
+            final List&lt;Point2D&gt; undistortedPoints) {
+<span class="fc" id="L137">        super(kind, distortedPoints, undistortedPoints);</span>
+<span class="fc" id="L138">        stopThreshold = DEFAULT_STOP_THRESHOLD;</span>
+<span class="fc" id="L139">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param kind              kind of distortion to be estimated.
+     * @param distortedPoints   list of distorted points. Distorted points are
+     *                          obtained after distortion is applied to an undistorted point.
+     * @param undistortedPoints list of undistorted points.
+     * @param listener          listener to be notified of events such as when
+     *                          estimation starts, ends or its progress significantly changes.
+     * @throws IllegalArgumentException if the kind is null or {@link DistortionKind#BROWN_RADIAL_DISTORTION}, or if provided
+     *                                  points or quality scores are not valid.
+     */
+    public PROMedSDistortionRobustEstimator(final DistortionKind kind, final List&lt;Point2D&gt; distortedPoints,
+            final List&lt;Point2D&gt; undistortedPoints,
+            final DistortionRobustEstimatorListener listener) {
+<span class="fc" id="L156">        super(kind, distortedPoints, undistortedPoints, listener);</span>
+<span class="fc" id="L157">        stopThreshold = DEFAULT_STOP_THRESHOLD;</span>
+<span class="fc" id="L158">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param kind              kind of distortion to be estimated.
+     * @param qualityScores     quality scores corresponding to each pair of matched points.
+     * @throws IllegalArgumentException if the kind is null or {@link DistortionKind#BROWN_RADIAL_DISTORTION}, or if provided
+     *                                  points or quality scores are not valid.
+     */
+    public PROMedSDistortionRobustEstimator(final DistortionKind kind, final double[] qualityScores) {
+<span class="fc" id="L169">        this(kind);</span>
+<span class="fc" id="L170">        internalSetQualityScores(qualityScores);</span>
+<span class="fc" id="L171">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param kind              kind of distortion to be estimated.
+     * @param qualityScores     quality scores corresponding to each pair of matched points.
+     * @param listener          listener to be notified of events such as when
+     *                          estimation starts, ends or its progress significantly changes.
+     * @throws IllegalArgumentException if the kind is null or {@link DistortionKind#BROWN_RADIAL_DISTORTION}, or if provided
+     *                                  points or quality scores are not valid.
+     */
+    public PROMedSDistortionRobustEstimator(final DistortionKind kind, final double[] qualityScores,
+            final DistortionRobustEstimatorListener listener) {
+<span class="fc" id="L185">        this(kind, listener);</span>
+<span class="fc" id="L186">        internalSetQualityScores(qualityScores);</span>
+<span class="fc" id="L187">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param kind              kind of distortion to be estimated.
+     * @param distortedPoints   list of distorted points. Distorted points are
+     *                          obtained after distortion is applied to an undistorted point.
+     * @param undistortedPoints list of undistorted points.
+     * @param qualityScores     quality scores corresponding to each pair of matched points.
+     * @throws IllegalArgumentException if the kind is null or {@link DistortionKind#BROWN_RADIAL_DISTORTION}, or if provided
+     *                                  points or quality scores are not valid.
+     */
+    public PROMedSDistortionRobustEstimator(final DistortionKind kind, final List&lt;Point2D&gt; distortedPoints,
+            final List&lt;Point2D&gt; undistortedPoints,
+            final double[] qualityScores) {
+<span class="fc" id="L203">        this(kind, distortedPoints, undistortedPoints);</span>
+<span class="fc" id="L204">        internalSetQualityScores(qualityScores);</span>
+<span class="fc" id="L205">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param kind              kind of distortion to be estimated.
+     * @param distortedPoints   list of distorted points. Distorted points are
+     *                          obtained after distortion is applied to an undistorted point.
+     * @param undistortedPoints list of undistorted points.
+     * @param qualityScores     quality scores corresponding to each pair of matched points.
+     * @param listener          listener to be notified of events such as when
+     *                          estimation starts, ends or its progress significantly changes.
+     * @throws IllegalArgumentException if the kind is null or {@link DistortionKind#BROWN_RADIAL_DISTORTION}, or if provided
+     *                                  points or quality scores are not valid.
+     */
+    public PROMedSDistortionRobustEstimator(final DistortionKind kind, final List&lt;Point2D&gt; distortedPoints,
+            final List&lt;Point2D&gt; undistortedPoints,
+            final double[] qualityScores, final DistortionRobustEstimatorListener listener) {
+<span class="fc" id="L223">        this(kind, distortedPoints, undistortedPoints, listener);</span>
+<span class="fc" id="L224">        internalSetQualityScores(qualityScores);</span>
+<span class="fc" id="L225">    }</span>
+
+    /**
+     * Returns threshold to be used to keep the algorithm iterating in case that
+     * best estimated threshold using median of residuals is not small enough.
+     * Once a solution is found that generates a threshold below this value, the
+     * algorithm will stop.
+     * The stop threshold can be used to prevent the LMedS algorithm iterating
+     * too many times in cases where samples have a very similar accuracy.
+     * For instance, in cases where proportion of outliers is very small (close
+     * to 0%), and samples are very accurate (i.e. 1e-6), the algorithm would
+     * iterate for a long time trying to find the best solution when indeed
+     * there is no need to do that if a reasonable threshold has already been
+     * reached.
+     * Because of this behaviour the stop threshold can be set to a value much
+     * lower than the one typically used in RANSAC, and yet the algorithm could
+     * still produce even smaller thresholds in estimated results.
+     *
+     * @return stop threshold to stop the algorithm prematurely when a certain
+     * accuracy has been reached.
+     */
+    public double getStopThreshold() {
+<span class="fc" id="L247">        return stopThreshold;</span>
+    }
+
+    /**
+     * Sets threshold to be used to keep the algorithm iterating in case that
+     * best estimated threshold using median of residuals is not small enough.
+     * Once a solution is found that generates a threshold below this value, the
+     * algorithm will stop.
+     * The stop threshold can be used to prevent the LMedS algorithm iterating
+     * too many times in cases where samples have a very similar accuracy.
+     * For instance, in cases where proportion of outliers is very small (close
+     * to 0%), and samples are very accurate (i.e. 1e-6), the algorithm would
+     * iterate for a long time trying to find the best solution when indeed
+     * there is no need to do that if a reasonable threshold has already been
+     * reached.
+     * Because of this behaviour the stop threshold can be set to a value much
+     * lower than the one typically used in RANSAC, and yet the algorithm could
+     * still produce even smaller thresholds in estimated results.
+     *
+     * @param stopThreshold stop threshold to stop the algorithm prematurely
+     *                      when a certain accuracy has been reached.
+     * @throws IllegalArgumentException if provided value is zero or negative.
+     * @throws LockedException          if robust estimator is locked because an
+     *                                  estimation is already in progress.
+     */
+    public void setStopThreshold(final double stopThreshold) throws LockedException {
+<span class="fc bfc" id="L273" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L274">            throw new LockedException();</span>
+        }
+<span class="fc bfc" id="L276" title="All 2 branches covered.">        if (stopThreshold &lt;= MIN_STOP_THRESHOLD) {</span>
+<span class="fc" id="L277">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L280">        this.stopThreshold = stopThreshold;</span>
+<span class="fc" id="L281">    }</span>
+
+    /**
+     * Returns quality scores corresponding to each provided point.
+     * The larger the score value the better the quality of the sampled point.
+     *
+     * @return quality scores corresponding to each point.
+     */
+    @Override
+    public double[] getQualityScores() {
+<span class="fc" id="L291">        return qualityScores;</span>
+    }
+
+    /**
+     * Sets quality scores corresponding to each provided point.
+     * The larger the score value the better the quality of the sampled point.
+     *
+     * @param qualityScores quality scores corresponding to each point.
+     * @throws LockedException          if robust estimator is locked because an
+     *                                  estimation is already in progress.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than MINIMUM_SIZE (i.e. 3 samples).
+     */
+    @Override
+    public void setQualityScores(final double[] qualityScores) throws LockedException {
+<span class="fc bfc" id="L306" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L307">            throw new LockedException();</span>
+        }
+<span class="fc" id="L309">        internalSetQualityScores(qualityScores);</span>
+<span class="fc" id="L310">    }</span>
+
+    /**
+     * Indicates if estimator is ready to start the lens distortion
+     * estimation.
+     * This is true when input data (i.e. 2D points and quality scores) are
+     * provided and a minimum of 2 points are available.
+     *
+     * @return true if estimator is ready, false otherwise.
+     */
+    @Override
+    public boolean isReady() {
+<span class="fc bfc" id="L322" title="All 6 branches covered.">        return super.isReady() &amp;&amp; qualityScores != null &amp;&amp; qualityScores.length == distortedPoints.size();</span>
+    }
+
+    /**
+     * Estimates a lens distortion using a robust estimator and
+     * the best set of matched 2D points found using the robust estimator.
+     *
+     * @return a lens distortion.
+     * @throws LockedException          if robust estimator is locked because an
+     *                                  estimation is already in progress.
+     * @throws NotReadyException        if provided input data is not enough to start
+     *                                  the estimation.
+     * @throws RobustEstimatorException if estimation fails for any reason
+     *                                  (i.e. numerical instability, no solution available, etc).
+     */
+    @SuppressWarnings(&quot;DuplicatedCode&quot;)
+    @Override
+    public NormalizedDistortion estimate() throws LockedException, NotReadyException, RobustEstimatorException {
+<span class="fc bfc" id="L340" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L341">            throw new LockedException();</span>
+        }
+
+<span class="fc bfc" id="L344" title="All 2 branches covered.">        if (!isReady()) {</span>
+<span class="fc" id="L345">            throw new NotReadyException();</span>
+        }
+
+        // the listener captures the current kind and subset size, so it is created on each estimation
+<span class="fc" id="L349">        final var innerEstimator = new PROMedSRobustEstimator&lt;&gt;(new RobustListener() {</span>
+            @Override
+            public double getThreshold() {
+<span class="fc" id="L352">                return stopThreshold;</span>
+            }
+
+            @Override
+            public double[] getQualityScores() {
+<span class="fc" id="L357">                return qualityScores;</span>
+            }
+        });
+
+        try {
+<span class="fc" id="L362">            locked = true;</span>
+<span class="fc" id="L363">            inliersData = null;</span>
+<span class="fc" id="L364">            covariance = null;</span>
+<span class="fc" id="L365">            innerEstimator.setConfidence(confidence);</span>
+<span class="fc" id="L366">            innerEstimator.setMaxIterations(maxIterations);</span>
+<span class="fc" id="L367">            innerEstimator.setProgressDelta(progressDelta);</span>
+
+<span class="fc" id="L369">            final var distortion = innerEstimator.estimate();</span>
+<span class="fc" id="L370">            inliersData = innerEstimator.getInliersData();</span>
+<span class="fc" id="L371">            return attemptRefine(distortion);</span>
+<span class="nc" id="L372">        } catch (final com.irurueta.numerical.LockedException e) {</span>
+<span class="nc" id="L373">            throw new LockedException(e);</span>
+<span class="nc" id="L374">        } catch (final com.irurueta.numerical.NotReadyException e) {</span>
+<span class="nc" id="L375">            throw new NotReadyException(e);</span>
+        } finally {
+<span class="fc" id="L377">            locked = false;</span>
+        }
+    }
+
+    /**
+     * Returns method being used for robust estimation.
+     *
+     * @return method being used for robust estimation.
+     */
+    @Override
+    public RobustEstimatorMethod getMethod() {
+<span class="fc" id="L388">        return RobustEstimatorMethod.PROMEDS;</span>
+    }
+
+    /**
+     * Gets standard deviation used for the refinement, which is the estimated threshold, but never smaller than
+     * the stop threshold.
+     *
+     * @return standard deviation used for the refinement.
+     */
+    @Override
+    protected double getRefinementStandardDeviation() {
+<span class="fc" id="L399">        final var inliersData = (PROMedSRobustEstimator.PROMedSInliersData) getInliersData();</span>
+        // avoid setting a threshold too strict
+<span class="fc" id="L401">        final var threshold = inliersData.getEstimatedThreshold();</span>
+<span class="fc" id="L402">        return Math.max(threshold, stopThreshold);</span>
+    }
+
+    /**
+     * Gets the maximum residual of a point to be considered an inlier when the result is refined again, which is
+     * {@link #REFINEMENT_INLIER_THRESHOLD_FACTOR} times the standard deviation used for the refinement.
+     *
+     * @return maximum residual of an inlier.
+     */
+    @Override
+    protected double getRefinementInlierThreshold() {
+<span class="fc" id="L413">        return REFINEMENT_INLIER_THRESHOLD_FACTOR * getRefinementStandardDeviation();</span>
+    }
+
+    /**
+     * Sets quality scores corresponding to each provided point.
+     * This method is used internally and does not check whether instance is
+     * locked or not.
+     *
+     * @param qualityScores quality scores to be set.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than MINIMUM_SIZE.
+     */
+    private void internalSetQualityScores(final double[] qualityScores) {
+<span class="fc bfc" id="L426" title="All 2 branches covered.">        if (qualityScores.length &lt; getMinNumberOfPoints()) {</span>
+<span class="fc" id="L427">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L430">        this.qualityScores = qualityScores;</span>
+<span class="fc" id="L431">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>
