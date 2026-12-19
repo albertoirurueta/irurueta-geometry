@@ -280,7 +280,8 @@ candidate costs one evaluation per correspondence.
 
 * Radial estimators: `RadialDistortion.distort` with the distortion centre and the intrinsic parameters of the
   estimator, so the residual is in the units of the points (pixels when the points are in pixels and the intrinsics are
-  given in pixels).
+  given in pixels). If the point cannot be distorted (`DistortionException`, for a non finite point or result) or the
+  residual is not finite, the residual is `Double.MAX_VALUE`, as in the generic estimators.
 * Generic estimators: `NormalizedDistortion.distort`, so the residual is in normalised coordinates. If the model is
   not defined at the point (the denominator of `RationalDistortion` is not positive, the radicand of
   `DivisionDistortion` is negative) or the point is not finite, `distort` throws `DistortionException` and the residual

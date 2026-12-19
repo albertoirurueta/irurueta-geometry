@@ -30,6 +30,9 @@ import java.util.List;
  * This class is abstract, specific implementations for each kind of supported
  * distortion exists.
  * <p>
+ * If a coordinate of a point to be distorted or un-distorted is not finite, or a coordinate of the result is not
+ * finite (e.g. because of an overflow), a {@link DistortionException} is raised and the output point is not modified.
+ * <p>
  * See the documentation page
  * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/lens-distortion.html">Lens Distortion</a>.
  */
@@ -203,7 +206,8 @@ public abstract class Distortion implements Serializable {
      * @param distortedPoint   distorted point where result is stored.
      * @throws NotSupportedException raised if distortion implementation does
      *                               not support distorting points.
-     * @throws DistortionException   raised if distortion computation failed.
+     * @throws DistortionException   raised if distortion computation failed, or if a coordinate of the point or of
+     *                               the result is not finite (the distorted point is not modified).
      */
     public abstract void distort(Point2D undistortedPoint, Point2D distortedPoint)
             throws NotSupportedException, DistortionException;
@@ -216,7 +220,8 @@ public abstract class Distortion implements Serializable {
      * @param undistortedPoint undistorted point where result is stored.
      * @throws NotSupportedException raised if distortion implementation does
      *                               not support un-distorting points.
-     * @throws DistortionException   raised if un-distortion computation failed.
+     * @throws DistortionException   raised if un-distortion computation failed, or if a coordinate of the point or
+     *                               of the result is not finite (the undistorted point is not modified).
      */
     public abstract void undistort(Point2D distortedPoint, Point2D undistortedPoint)
             throws NotSupportedException, DistortionException;

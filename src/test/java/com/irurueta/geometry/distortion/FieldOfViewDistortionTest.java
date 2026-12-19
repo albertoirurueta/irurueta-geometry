@@ -15,8 +15,10 @@
  */
 package com.irurueta.geometry.distortion;
 
+import com.irurueta.geometry.HomogeneousPoint2D;
 import com.irurueta.geometry.InhomogeneousPoint2D;
 import com.irurueta.geometry.NotSupportedException;
+import com.irurueta.geometry.Point2D;
 import com.irurueta.geometry.SerializationHelper;
 import org.junit.jupiter.api.Test;
 
@@ -278,5 +280,76 @@ class FieldOfViewDistortionTest {
 
         assertEquals(DistortionKind.FIELD_OF_VIEW_DISTORTION, distortion2.getKind());
         assertArrayEquals(distortion1.getParameters(), distortion2.getParameters(), 0.0);
+    }
+
+    @Test
+    void distort_whenPointIsNotFinite_throwsDistortionException() {
+        final var distortions = new Distortion[]{
+                new FieldOfViewDistortion(OMEGA)
+        };
+        final var values = new double[]{Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY};
+        for (final var distortion : distortions) {
+            for (final var value : values) {
+                for (final var point : new Point2D[]{
+                        new InhomogeneousPoint2D(value, 0.5), new InhomogeneousPoint2D(0.5, value)}) {
+                    final var output = new InhomogeneousPoint2D(1.0, 2.0);
+
+                    assertThrows(DistortionException.class, () -> distortion.distort(point, output));
+
+                    assertEquals(1.0, output.getInhomX(), 0.0);
+                    assertEquals(2.0, output.getInhomY(), 0.0);
+                }
+            }
+        }
+    }
+
+    @Test
+    void undistort_whenPointIsNotFinite_throwsDistortionException() {
+        final var distortions = new Distortion[]{
+                new FieldOfViewDistortion(OMEGA)
+        };
+        final var values = new double[]{Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY};
+        for (final var distortion : distortions) {
+            for (final var value : values) {
+                for (final var point : new Point2D[]{
+                        new InhomogeneousPoint2D(value, 0.5), new InhomogeneousPoint2D(0.5, value)}) {
+                    final var output = new InhomogeneousPoint2D(1.0, 2.0);
+
+                    assertThrows(DistortionException.class, () -> distortion.undistort(point, output));
+
+                    assertEquals(1.0, output.getInhomX(), 0.0);
+                    assertEquals(2.0, output.getInhomY(), 0.0);
+                }
+            }
+        }
+    }
+
+    @Test
+    void distortAndUndistort_whenPointIsAtInfinity_throwsDistortionException() {
+        final var distortions = new Distortion[]{
+                new FieldOfViewDistortion(OMEGA)
+        };
+        final var point = new HomogeneousPoint2D(1.0, 0.0, 0.0);
+        for (final var distortion : distortions) {
+            final var output = new InhomogeneousPoint2D(1.0, 2.0);
+
+            assertThrows(DistortionException.class, () -> distortion.distort(point, output));
+            assertThrows(DistortionException.class, () -> distortion.undistort(point, output));
+
+            assertEquals(1.0, output.getInhomX(), 0.0);
+            assertEquals(2.0, output.getInhomY(), 0.0);
+        }
+    }
+
+    @Test
+    void distort_whenHugePoint_returnsRightFinitePoint() throws NotSupportedException, DistortionException {
+        final var distortion = new FieldOfViewDistortion(OMEGA);
+        final var point = new InhomogeneousPoint2D(1e200, 0.0);
+        final var result = new InhomogeneousPoint2D();
+
+        distortion.distort(point, result);
+
+        assertEquals(1.74533, result.getInhomX(), 1e-5);
+        assertEquals(0.0, result.getInhomY(), ABSOLUTE_ERROR);
     }
 }

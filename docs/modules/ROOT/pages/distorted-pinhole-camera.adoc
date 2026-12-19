@@ -240,10 +240,8 @@ image through the principal point. No exception is raised. To know whether a poi
 cheirality methods of the linear camera (`getCheirality` and `isPointInFrontOfCamera` of `PinholeCamera`, see
 xref:pinhole-camera.adoc[]): for the second point above `camera.isPointInFrontOfCamera` returns `false`. For the
 points in the plane through the camera center that is perpendicular to the optical axis (stem:[Z_c = 0]) the ideal
-pixel is not finite. The result depends on the model: `RationalDistortion`, `FieldOfViewDistortion`,
-`KannalaBrandtDistortion` and `DivisionDistortion` raise `DistortionException`, while `BrownConradyDistortion`,
-`ThinPrismFisheyeDistortion` and `RadialDistortion` return a pixel with `NaN` coordinates (checked with the library
-for the point stem:[(1, 0, 0)]).
+pixel is not finite. Every model raises `DistortionException`, the seven of
+them (checked with the library for the point stem:[(1, 0, 0)] and models created with `Distortion.create`).
 
 *Fisheye models do not support rays at 90 degrees or more.* The fisheye models are defined for angles
 stem:[\theta < \pi/2], and the camera cannot represent a ray at or beyond 90 degrees as a normalised point. For
@@ -270,7 +268,7 @@ raises `DistortionException` when it is un-distorted (see xref:lens-distortion.a
 
 |`DistortionException`
 |The distortion cannot map the point: beyond the fold of the model, outside its field of view, without convergence, or
-a non-finite input of some models.
+a non finite point or result in any model (including `RadialDistortion`).
 
 |`NotSupportedException`
 |Declared for a `Distortion` that cannot distort or un-distort points. No model of the library raises it.

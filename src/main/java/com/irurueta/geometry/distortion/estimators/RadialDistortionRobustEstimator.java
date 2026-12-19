@@ -20,6 +20,7 @@ import com.irurueta.geometry.CoordinatesType;
 import com.irurueta.geometry.InhomogeneousPoint2D;
 import com.irurueta.geometry.PinholeCameraIntrinsicParameters;
 import com.irurueta.geometry.Point2D;
+import com.irurueta.geometry.distortion.DistortionException;
 import com.irurueta.geometry.distortion.RadialDistortion;
 import com.irurueta.geometry.distortion.RadialDistortionException;
 import com.irurueta.geometry.estimators.LockedException;
@@ -1198,8 +1199,13 @@ public abstract class RadialDistortionRobustEstimator {
             final var distortedPoint = distortedPoints.get(i);
             final var undistortedPoint = undistortedPoints.get(i);
 
-            currentEstimation.distort(undistortedPoint, testPoint);
-            return testPoint.distanceTo(distortedPoint);
+            try {
+                currentEstimation.distort(undistortedPoint, testPoint);
+            } catch (final DistortionException e) {
+                return Double.MAX_VALUE;
+            }
+            final var residual = testPoint.distanceTo(distortedPoint);
+            return Double.isFinite(residual) ? residual : Double.MAX_VALUE;
         }
 
         @Override

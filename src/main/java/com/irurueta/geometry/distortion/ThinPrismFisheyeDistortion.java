@@ -312,10 +312,15 @@ public class ThinPrismFisheyeDistortion extends NormalizedDistortion {
      * @param x      x coordinate of the undistorted point.
      * @param y      y coordinate of the undistorted point.
      * @param result array of at least 2 elements where the distorted coordinates are stored.
+     * @throws DistortionException if the radius of the point is not finite.
      */
     @Override
-    protected void distort(final double x, final double y, final double[] result) {
+    protected void distort(final double x, final double y, final double[] result) throws DistortionException {
+        // Math.hypot is not used because it is slower in this hot path.
         final var r = Math.sqrt(x * x + y * y);
+        if (!Double.isFinite(r)) {
+            throw new DistortionException(NON_FINITE_RESULT);
+        }
         if (r == 0.0) {
             result[0] = 0.0;
             result[1] = 0.0;

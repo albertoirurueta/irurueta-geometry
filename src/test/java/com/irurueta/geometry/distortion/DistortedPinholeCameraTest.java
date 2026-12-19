@@ -145,6 +145,24 @@ class DistortedPinholeCameraTest {
     }
 
     @Test
+    void project_whenPointIsInThePlaneOfTheCameraCenter_throwsDistortionExceptionForAllModels() throws Exception {
+        final var point = new InhomogeneousPoint3D(1.0, 0.0, 0.0);
+        for (final var kind : DistortionKind.values()) {
+            final var numParameters = kind.getNumParameters() == DistortionKind.VARIABLE_NUM_PARAMETERS
+                    ? 2 : kind.getNumParameters();
+            final var distortion = Distortion.create(kind, new double[numParameters]);
+            final var distorted = new DistortedPinholeCamera(createCamera(), distortion);
+            final var result = new InhomogeneousPoint2D(1.0, 2.0);
+
+            assertThrows(DistortionException.class, () -> distorted.project(point), kind.name());
+            assertThrows(DistortionException.class, () -> distorted.project(point, result), kind.name());
+
+            assertEquals(1.0, result.getInhomX(), 0.0);
+            assertEquals(2.0, result.getInhomY(), 0.0);
+        }
+    }
+
+    @Test
     void backProject_whenDistortedPixel_rayProjectsToSamePixel() throws Exception {
         final var distorted = new DistortedPinholeCamera(createCamera(),
                 new BrownConradyDistortion(BROWN_CONRADY_PARAMETERS));

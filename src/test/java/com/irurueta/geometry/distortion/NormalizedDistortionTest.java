@@ -15,8 +15,10 @@
  */
 package com.irurueta.geometry.distortion;
 
+import com.irurueta.geometry.HomogeneousPoint2D;
 import com.irurueta.geometry.InhomogeneousPoint2D;
 import com.irurueta.geometry.NotSupportedException;
+import com.irurueta.geometry.Point2D;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -129,6 +131,73 @@ class NormalizedDistortionTest {
 
         assertEquals(7, ScaleDistortion.lastMaxIters);
         assertEquals(1e-6, ScaleDistortion.lastTolerance, 0.0);
+    }
+
+    @Test
+    void distort_whenPointIsNotFinite_throwsDistortionExceptionAndKeepsOutput() {
+        final var distortion = new ScaleDistortion(new double[]{0.5});
+        final var values = new double[]{Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY};
+        for (final var value : values) {
+            for (final var point : new Point2D[]{
+                    new InhomogeneousPoint2D(value, 0.5), new InhomogeneousPoint2D(0.5, value)}) {
+                final var output = new InhomogeneousPoint2D(1.0, 2.0);
+
+                assertThrows(DistortionException.class, () -> distortion.distort(point, output));
+
+                assertEquals(1.0, output.getInhomX(), 0.0);
+                assertEquals(2.0, output.getInhomY(), 0.0);
+            }
+        }
+    }
+
+    @Test
+    void undistort_whenPointIsNotFinite_throwsDistortionExceptionAndKeepsOutput() {
+        final var distortion = new ScaleDistortion(new double[]{0.5});
+        final var values = new double[]{Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY};
+        for (final var value : values) {
+            for (final var point : new Point2D[]{
+                    new InhomogeneousPoint2D(value, 0.5), new InhomogeneousPoint2D(0.5, value)}) {
+                final var output = new InhomogeneousPoint2D(1.0, 2.0);
+
+                assertThrows(DistortionException.class, () -> distortion.undistort(point, output));
+                assertThrows(DistortionException.class, () -> distortion.undistort(point, output, 5, 1e-6));
+
+                assertEquals(1.0, output.getInhomX(), 0.0);
+                assertEquals(2.0, output.getInhomY(), 0.0);
+            }
+        }
+    }
+
+    @Test
+    void distortAndUndistort_whenPointIsAtInfinity_throwsDistortionException() {
+        final var distortion = new ScaleDistortion(new double[]{0.5});
+        final var point = new HomogeneousPoint2D(1.0, 0.0, 0.0);
+        final var output = new InhomogeneousPoint2D(1.0, 2.0);
+
+        assertThrows(DistortionException.class, () -> distortion.distort(point, output));
+        assertThrows(DistortionException.class, () -> distortion.undistort(point, output));
+
+        assertEquals(1.0, output.getInhomX(), 0.0);
+        assertEquals(2.0, output.getInhomY(), 0.0);
+    }
+
+    @Test
+    void distortAndUndistort_whenResultIsNotFinite_throwsDistortionExceptionAndKeepsOutput() {
+        final var distortion = new ScaleDistortion(new double[]{Double.MAX_VALUE});
+        final var point = new InhomogeneousPoint2D(2.0, 1.0);
+        final var output = new InhomogeneousPoint2D(1.0, 2.0);
+
+        // distorting overflows
+        assertThrows(DistortionException.class, () -> distortion.distort(point, output));
+        assertEquals(1.0, output.getInhomX(), 0.0);
+        assertEquals(2.0, output.getInhomY(), 0.0);
+
+        // un-distorting a huge point with a scale below one overflows
+        final var shrinking = new ScaleDistortion(new double[]{-0.5});
+        final var huge = new InhomogeneousPoint2D(Double.MAX_VALUE, 1.0);
+        assertThrows(DistortionException.class, () -> shrinking.undistort(huge, output));
+        assertEquals(1.0, output.getInhomX(), 0.0);
+        assertEquals(2.0, output.getInhomY(), 0.0);
     }
 
     @Test

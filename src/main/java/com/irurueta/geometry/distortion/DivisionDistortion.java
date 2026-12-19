@@ -136,14 +136,17 @@ public class DivisionDistortion extends NormalizedDistortion {
      * @param x      x coordinate of the undistorted point.
      * @param y      y coordinate of the undistorted point.
      * @param result array of at least 2 elements where the distorted coordinates are stored.
-     * @throws DistortionException if {@code 1 - 4 lambda r^2} is negative.
+     * @throws DistortionException if {@code 1 - 4 lambda r^2} is negative or not finite.
      */
     @Override
     protected void distort(final double x, final double y, final double[] result) throws DistortionException {
         final var lambda = getInternalParameters()[0];
         final var radicand = 1.0 - 4.0 * lambda * (x * x + y * y);
-        if (Double.isNaN(radicand) || radicand < 0.0) {
+        if (radicand < 0.0) {
             throw new DistortionException();
+        }
+        if (!Double.isFinite(radicand)) {
+            throw new DistortionException(NON_FINITE_RESULT);
         }
         final var scale = 2.0 / (1.0 + Math.sqrt(radicand));
         result[0] = x * scale;

@@ -15,8 +15,10 @@
  */
 package com.irurueta.geometry.distortion;
 
+import com.irurueta.geometry.HomogeneousPoint2D;
 import com.irurueta.geometry.InhomogeneousPoint2D;
 import com.irurueta.geometry.NotSupportedException;
+import com.irurueta.geometry.Point2D;
 import com.irurueta.geometry.SerializationHelper;
 import org.junit.jupiter.api.Test;
 
@@ -384,5 +386,84 @@ class BrownConradyDistortionTest {
 
         assertArrayEquals(distortion1.getParameters(), distortion2.getParameters(), 0.0);
         assertEquals(distortion1.getKind(), distortion2.getKind());
+    }
+
+    @Test
+    void distort_whenPointIsNotFinite_throwsDistortionException() {
+        final var distortions = new Distortion[]{
+                new BrownConradyDistortion(K1, K2, P1, P2, K3),
+                new BrownConradyDistortion(RADIAL_K1, RADIAL_K2, 0.0, 0.0, 0.0)
+        };
+        final var values = new double[]{Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY};
+        for (final var distortion : distortions) {
+            for (final var value : values) {
+                for (final var point : new Point2D[]{
+                        new InhomogeneousPoint2D(value, 0.5), new InhomogeneousPoint2D(0.5, value)}) {
+                    final var output = new InhomogeneousPoint2D(1.0, 2.0);
+
+                    assertThrows(DistortionException.class, () -> distortion.distort(point, output));
+
+                    assertEquals(1.0, output.getInhomX(), 0.0);
+                    assertEquals(2.0, output.getInhomY(), 0.0);
+                }
+            }
+        }
+    }
+
+    @Test
+    void undistort_whenPointIsNotFinite_throwsDistortionException() {
+        final var distortions = new Distortion[]{
+                new BrownConradyDistortion(K1, K2, P1, P2, K3),
+                new BrownConradyDistortion(RADIAL_K1, RADIAL_K2, 0.0, 0.0, 0.0)
+        };
+        final var values = new double[]{Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY};
+        for (final var distortion : distortions) {
+            for (final var value : values) {
+                for (final var point : new Point2D[]{
+                        new InhomogeneousPoint2D(value, 0.5), new InhomogeneousPoint2D(0.5, value)}) {
+                    final var output = new InhomogeneousPoint2D(1.0, 2.0);
+
+                    assertThrows(DistortionException.class, () -> distortion.undistort(point, output));
+
+                    assertEquals(1.0, output.getInhomX(), 0.0);
+                    assertEquals(2.0, output.getInhomY(), 0.0);
+                }
+            }
+        }
+    }
+
+    @Test
+    void distortAndUndistort_whenPointIsAtInfinity_throwsDistortionException() {
+        final var distortions = new Distortion[]{
+                new BrownConradyDistortion(K1, K2, P1, P2, K3),
+                new BrownConradyDistortion(RADIAL_K1, RADIAL_K2, 0.0, 0.0, 0.0)
+        };
+        final var point = new HomogeneousPoint2D(1.0, 0.0, 0.0);
+        for (final var distortion : distortions) {
+            final var output = new InhomogeneousPoint2D(1.0, 2.0);
+
+            assertThrows(DistortionException.class, () -> distortion.distort(point, output));
+            assertThrows(DistortionException.class, () -> distortion.undistort(point, output));
+
+            assertEquals(1.0, output.getInhomX(), 0.0);
+            assertEquals(2.0, output.getInhomY(), 0.0);
+        }
+    }
+
+    @Test
+    void distort_whenResultOverflows_throwsDistortionException() {
+        final var distortions = new Distortion[]{
+                new BrownConradyDistortion(K1, K2, P1, P2, K3),
+                new BrownConradyDistortion(RADIAL_K1, RADIAL_K2, 0.0, 0.0, 0.0)
+        };
+        for (final var distortion : distortions) {
+            final var point = new InhomogeneousPoint2D(1e200, 0.0);
+            final var output = new InhomogeneousPoint2D(1.0, 2.0);
+
+            assertThrows(DistortionException.class, () -> distortion.distort(point, output));
+
+            assertEquals(1.0, output.getInhomX(), 0.0);
+            assertEquals(2.0, output.getInhomY(), 0.0);
+        }
     }
 }

@@ -190,9 +190,9 @@ and the usable range is stem:[0 \le r < r_{max}], where stem:[r_{max}] is the fi
 with only stem:[k_1 < 0] it is stem:[r_{max} = 1/\sqrt{-3 k_1}], where stem:[r_d] reaches its maximum
 stem:[\tfrac{2}{3} r_{max}]. For stem:[k_1 = -0.5] that is stem:[r_{max} = 0.8165] and stem:[r_d^{max} = 0.5443] (red
 curve of the figure
-<<figure,below>>). The class does not check any of this: `distort` always returns a point, and beyond stem:[r_{max}] it
-returns a point that the model cannot invert (the checks that the newer models do through the Jacobian are described in
-xref:lens-distortion.adoc#fold[the fold]). `undistort` does not throw either, so it may return a wrong point; use
+<<figure,below>>). The class does not check any of this: `distort` returns a finite point (it throws `DistortionException` only for a non finite point or result), and beyond
+stem:[r_{max}] it returns a point that the model cannot invert (the checks that the newer models do through the Jacobian are described in
+xref:lens-distortion.adoc#fold[the fold]). `undistort` does not throw because of the model either, so it may return a wrong but finite point; use
 <<validity-check,`isUndistortedPointValid`>> to detect it. For the coefficients of COLMAP
 `RADIAL` used in the figure, stem:[k_1 = -0.25] and stem:[k_2 = 0.08], the derivative stem:[1 - 0.75 r^2 + 0.4 r^4] has
 no
@@ -201,18 +201,21 @@ real root, so the map is monotonic for every radius, although the fixed point it
 [#validity-check]
 === Detecting a wrong point
 
-`undistort` declares no checked exception, so it cannot throw a `DistortionException` without stopping the callers that
-exist (for example irurueta-ar) from compiling. It may therefore return a wrong point when the distorted point is beyond
-the fold of the model, or when the fixed point iteration diverges (strong pincushion). With stem:[k_1 = -0.3] the
+`distort` and both `undistort` declare `DistortionException`, which they throw (without modifying the output point) only
+when a coordinate of the point or of the result is not finite. They do not throw because of the model itself, so
+`undistort` may return a wrong but finite point when the distorted point is beyond the fold of the model, or when the fixed point iteration diverges (strong pincushion). With stem:[k_1 = -0.3] the
 distorted point stem:[(0.8, 0)], which no ideal point maps to with a positive radial factor, is un-distorted to
 stem:[-0.1936], and with stem:[k_1 = 0.5] the image of 1.5, stem:[3.1875], is un-distorted to 2.36.
+
+NOTE: Declaring `DistortionException` in `distort` and `undistort` (#130) is binary compatible, but callers written for
+the previous version, such as irurueta-ar, must now catch or declare it. The snippets of this page omit the `try`.
 
 `isUndistortedPointValid(distorted, undistorted, tolerance)` tells whether `undistorted` is the right answer. It returns
 `true` only if `distort(undistorted)` is within `tolerance` of `distorted` (a distance in the units of the points, so
 pixels when the intrinsic parameters are set) and stem:[\det\mathbf{J}] stays positive along the segment from the center
 to `undistorted`, normalised with the intrinsic parameters, that is, if it is the point of the branch of the origin.
 The check is sampled, so a fold narrower than the sampling resolution (a quarter of a unit in normalised coordinates,
-or a tenth of the radius beyond 2.5 units, refined where the determinant dips) might be missed. It returns `false` for a non finite value and throws
+or a tenth of the radius beyond 2.5 units, refined where the determinant dips) might be missed. It returns `false` for a non finite value (also when `distort` of `undistorted` throws) and throws
 `IllegalArgumentException` if the tolerance is not positive. It never changes the results of either `undistort`:
 
 [source,java]
@@ -274,8 +277,9 @@ Details checked in the code:
   tolerance the loop stops after one iteration.
 * The final point is computed with the last sum that was *evaluated*, which is the one used to build the last estimate
   of stem:[\mathbf{n}_u]; it is not recomputed afterwards.
-* `maxIters <= 0` or `tolerance <= 0` throws `IllegalArgumentException`. Running out of iterations is not an error: the
-  last estimate is returned. No `DistortionException` is ever raised by this class.
+* `maxIters <= 0`, `tolerance <= 0` or a `NaN` tolerance throws `IllegalArgumentException`. Running out of iterations is not an error: the
+  last estimate is returned. `DistortionException` is raised, without modifying `undistorted`, only if a coordinate of
+  the distorted point or of the result is not finite (for example when stem:[1 + s = 0]).
 * `undistort(distorted, undistorted)` uses `DEFAULT_MAX_ITERS = 20` and `DEFAULT_TOLERANCE = 1e-5`. They are kept for
   compatibility with irurueta-ar.
 
@@ -312,19 +316,28 @@ test against the COLMAP 3.13.0 reference values does).
 |`IllegalArgumentException`.
 
 |Zero focal length (or any singular stem:[\mathbf{K}])
-|`RadialDistortionException`, thrown by the constructor or by the setter. By reading the code, the stored values are
-already changed while the inverse matrix keeps its previous value.
+|`RadialDistortionException`, thrown by the constructors that take focal lengths, by `setIntrinsic` and by the setters of
+the focal lengths. The setters keep the previous values.
 
-|`maxIters <= 0`, `tolerance <= 0`
-|`IllegalArgumentException`. A `NaN` tolerance is not rejected (the comparison is false), so the loop would run all
-the iterations; the other models reject it.
+|Non finite center, focal length or skew
+|`RadialDistortionException` from the same members. The constructors `(k1, k2, center)` and `(kParams, center)`,
+`setCenter` and `setSkew` declare no checked exception, so they throw `IllegalArgumentException` (with the
+`RadialDistortionException` as its cause) instead. The setters keep the previous values.
+
+|`maxIters <= 0`, `tolerance <= 0`, `NaN` tolerance
+|`IllegalArgumentException`, as in the other models.
 
 |Radius beyond the monotonic range, or beyond the limit of the iteration
-|No exception. `distort` returns the point of the formula; `undistort` returns the last estimate, which may be wrong
-(see the example). `isUndistortedPointValid` detects it (<<validity-check>>).
+|No exception while the result is finite. `distort` returns the point of the formula; `undistort` returns the last
+estimate, which may be wrong (see the example). `isUndistortedPointValid` detects it (<<validity-check>>).
 
 |stem:[1 + s = 0] during the iteration
-|Division by zero: the result has infinite or `NaN` coordinates, without any exception.
+|Division by zero: the result is not finite and `undistort` throws `DistortionException` (`undistorted` is not
+modified).
+
+|Non finite point (`NaN`, infinite or at infinity), or a finite point whose result overflows
+|`DistortionException` from `distort` and from both `undistort`; the output point is not modified. Non finite
+coefficients make `distort` throw too.
 
 |Point at the center
 |Maps to itself.
@@ -342,7 +355,7 @@ stem:[O(m\,n)] for stem:[m \le] `maxIters` iterations, with no allocation except
 and the dependence on the radius are the reason for the low default accuracy; a Newton method with the
 Jacobian, as in xref:distortion-brown-conrady.adoc#undistortion[Brown-Conrady], converges quadratically and raises an
 exception
-when it cannot, but `RadialDistortion` keeps its behaviour for compatibility. Instances are not thread-safe.
+when it cannot, but `RadialDistortion` keeps its fixed point iteration and its behaviour beyond the fold. Instances are not thread-safe.
 
 [#figure]
 == Figure

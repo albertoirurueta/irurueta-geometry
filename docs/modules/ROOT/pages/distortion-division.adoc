@@ -47,6 +47,8 @@ and `undistort` evaluates exactly this: the denominator is computed once and eve
 needs the denominator to be positive; otherwise it throws `DistortionException` (a zero or negative denominator would
 flip the point through the origin or send it to infinity). It also throws when
 stem:[\lambda r_d^2 > 1] (beyond the fold, see below), where the formula would return a point that does not distort back.
+Both directions throw `DistortionException` for a non finite point or a non finite result (for example an overflow of a
+huge point, which used to give a wrong `(0, 0)`), and then the output point is not modified.
 
 The units of stem:[\lambda] are the inverse of a squared length. In normalised coordinates, where a length is the
 pixel distance divided by the focal length stem:[f], a coefficient stem:[\lambda_\text{px}] expressed in pixels
@@ -178,8 +180,10 @@ Flow of `distort`:
 [mermaid]
 ....
 flowchart TD
-    A[distort x, y] --> B[radicand = 1 - 4 lambda r squared]
-    B --> C{radicand is NaN or negative?}
+    A[distort x, y] --> P{x, y finite?}
+    P -- no --> X
+    P -- yes --> B[radicand = 1 - 4 lambda r squared]
+    B --> C{radicand is not finite or negative?}
     C -- yes --> X[DistortionException]
     C -- no --> D[scale = 2 over 1 plus square root of radicand]
     D --> E[xd, yd = scale times x, y]
@@ -190,7 +194,9 @@ Flow of `undistort`:
 [mermaid]
 ....
 flowchart TD
-    F[undistort xd, yd] --> G[denominator = 1 + lambda rd squared]
+    F[undistort xd, yd] --> Q{xd, yd finite?}
+    Q -- no --> X
+    Q -- yes --> G[denominator = 1 + lambda rd squared]
     G --> H{denominator is NaN or not positive?}
     H -- yes --> X[DistortionException]
     H -- no --> J{lambda times rd squared above 1 plus 8 ulp?}

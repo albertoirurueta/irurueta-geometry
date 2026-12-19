@@ -17,6 +17,7 @@ package com.irurueta.geometry.distortion.estimators;
 
 import com.irurueta.geometry.InhomogeneousPoint2D;
 import com.irurueta.geometry.Point2D;
+import com.irurueta.geometry.distortion.DistortionException;
 import com.irurueta.geometry.distortion.RadialDistortion;
 import com.irurueta.geometry.distortion.RadialDistortionException;
 
@@ -54,7 +55,7 @@ record RadialDistortionTestData(RadialDistortion distortion, List<Point2D> undis
     public static RadialDistortionTestData generate(
             final Random random, final RadialDistortion distortion, final double minX, final double maxX,
             final double minY, final double maxY, final int numPoints, final int percentageOutliers,
-            final double noiseStd, final double outlierStd) {
+            final double noiseStd, final double outlierStd) throws DistortionException {
         final var undistorted = new ArrayList<Point2D>();
         final var exact = new ArrayList<Point2D>();
         final var measured = new ArrayList<Point2D>();

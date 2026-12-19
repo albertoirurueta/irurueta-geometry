@@ -273,7 +273,7 @@ class DistortionFoldTest {
     }
 
     private static void checkRadialTarget(final RadialDistortion distortion, final String label, final double x,
-                                          final double y) {
+                                          final double y) throws DistortionException {
         final var target = new InhomogeneousPoint2D(x, y);
         final var result = new InhomogeneousPoint2D();
         distortion.undistort(new InhomogeneousPoint2D(x, y), result, 2000, 1e-14);

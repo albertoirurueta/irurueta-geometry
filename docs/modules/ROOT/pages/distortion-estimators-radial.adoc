@@ -93,8 +93,9 @@ the model that was fitted. Two consequences:
   `setIntrinsic(PinholeCameraIntrinsicParameters)`) to normalise the radius, and the coefficients are of the order of
   one, comparable with those of other software.
 * `setHorizontalFocalLength` and `setVerticalFocalLength` throw `RadialDistortionException` when the matrix of intrinsic
-  parameters is not invertible (a focal length of 0). The setter keeps the invalid value in the field, so call it again
-  with a valid one (or `setIntrinsic`) before estimating.
+  parameters is not invertible (a focal length of 0). The setters keep the previous values when they throw, so the
+  estimator stays usable. A `NaN` or infinite value is accepted by the setters, and then `estimate()` throws
+  `RadialDistortionEstimatorException`.
 
 [#radial-degrees]
 == Degrees of freedom and minimal sample

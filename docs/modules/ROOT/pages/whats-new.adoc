@@ -6,6 +6,15 @@ NOTE: This documentation was generated with the assistance of AI. Please report 
 
 == Unreleased
 
+* 🐛 The lens distortion models handle invalid arguments in the same way: `distort` and `undistort` of the seven models
+  throw `DistortionException` for a point with a `NaN` or infinite coordinate and for a result that is not finite
+  (a huge point gave a wrong `(0, 0)` in `ThinPrismFisheyeDistortion` and `DivisionDistortion`), and do not modify the
+  output point. `RadialDistortion` rejects a `NaN` tolerance and non finite intrinsic parameters, and `setIntrinsic` and
+  the setters of `RadialDistortionEstimator` keep the previous values when they throw. *Breaking:* `RadialDistortion`
+  `distort` and `undistort` now declare `DistortionException` (source incompatible, binary compatible), and `setCenter`,
+  `setSkew` and two constructors throw `IllegalArgumentException` for non finite values. See
+  xref:lens-distortion.adoc[] and xref:distortion-radial.adoc#degenerate[degenerate inputs]
+  (https://github.com/albertoirurueta/irurueta-geometry/issues/130[#130]).
 * 🐛 `undistort` of the lens distortion models no longer returns a wrong point, without an exception, beyond the fold of
   the model, and no longer rejects some valid points. `BrownConradyDistortion`, `RationalDistortion` and
   `ThinPrismFisheyeDistortion` return the point of the branch connected to the origin or throw `DistortionException`
@@ -16,7 +25,7 @@ NOTE: This documentation was generated with the assistance of AI. Please report 
   fold, is un-distorted to 0.5993. See xref:lens-distortion.adoc#fold[the fold]
   (https://github.com/albertoirurueta/irurueta-geometry/issues/129[#129]).
 * ✨ `RadialDistortion.isUndistortedPointValid(distortedPoint, undistortedPoint, tolerance)` tells whether the result
-  of `undistort`, which declares no exception for compatibility, is the right point: with `k1 = -0.3` the radius 0.8
+  of `undistort`, which does not throw beyond the fold for compatibility, is the right point: with `k1 = -0.3` the radius 0.8
   returns -0.194 and `k1 = 0.5` with the image of 1.5 returns 2.36, and both are reported as not valid. See
   xref:distortion-radial.adoc#validity-check[Detecting a wrong point]
   (https://github.com/albertoirurueta/irurueta-geometry/issues/129[#129]).
