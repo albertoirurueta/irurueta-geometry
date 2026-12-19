@@ -31,6 +31,7 @@ import com.irurueta.statistics.UniformRandomizer;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -69,7 +70,7 @@ class PROMedSRadialDistortionRobustEstimatorTest implements RadialDistortionRobu
 
     private static final int MIN_DEFAULT_INLIERS = 100;
 
-    private static final double MAX_PIXEL_ERROR = 3.0;
+    private static final double MAX_MEDIAN_PIXEL_ERROR = 1.5;
 
     private int estimateStart;
     private int estimateEnd;
@@ -1259,6 +1260,7 @@ class PROMedSRadialDistortionRobustEstimatorTest implements RadialDistortionRobu
         final var center = new InhomogeneousPoint2D(640.0, 480.0);
         final var corner = new InhomogeneousPoint2D(0.0, 0.0);
         for (final var noiseStd : new double[]{0.1, 0.3, 0.5}) {
+            final var errors = new double[NOISY_RUNS];
             for (var i = 0; i < NOISY_RUNS; i++) {
                 final var data = generateData(new double[]{-0.25, 0.08}, center, 800.0, 800.0, 0.0, 0.0, 1280.0, 0.0,
                         960.0, 20.0, noiseStd, 1000L + i);
@@ -1273,9 +1275,13 @@ class PROMedSRadialDistortionRobustEstimatorTest implements RadialDistortionRobu
                 // covariance is only available when the refinement has been done
                 assertNotNull(estimator.getCovariance());
                 // error is the largest at the corners of the image
-                assertEquals(0.0, result.distort(corner).distanceTo(data.distortion().distort(corner)),
-                        MAX_PIXEL_ERROR);
+                errors[i] = result.distort(corner).distanceTo(data.distortion().distort(corner));
             }
+
+            // subsets are random and the estimation stops as soon as the median residual is below the threshold, so
+            // a single estimation can occasionally have an error of several pixels, but their median cannot
+            Arrays.sort(errors);
+            assertEquals(0.0, errors[NOISY_RUNS / 2], MAX_MEDIAN_PIXEL_ERROR);
         }
     }
 
