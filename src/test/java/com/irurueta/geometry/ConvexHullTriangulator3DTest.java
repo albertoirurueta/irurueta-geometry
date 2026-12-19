@@ -19,13 +19,16 @@ package com.irurueta.geometry;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -297,6 +300,95 @@ class ConvexHullTriangulator3DTest {
         assertTrue(!triangles.isEmpty());
     }
 
+    /**
+     * Nearly coplanar points of the issue never give an empty hull: down to 1e-12 it is a closed, outward surface of
+     * 4 triangles, and at 1e-13 the flat fallback is used.
+     */
+    @Test
+    void triangulate_whenNearlyCoplanarPointsOfIssue_returnsClosedHullOrFlatFallback() throws Exception {
+        for (var exponent = 1; exponent <= 13; exponent++) {
+            final var h = Math.pow(10.0, -exponent);
+            final var vertices = issuePoints(h);
+
+            final var withoutIndices = new ConvexHullTriangulator3D().triangulate(vertices);
+            final var indices = new ArrayList<int[]>();
+            final var triangles = new ConvexHullTriangulator3D().triangulate(vertices, indices);
+
+            assertFalse(withoutIndices.isEmpty(), "empty for h = " + h);
+            assertFalse(triangles.isEmpty(), "empty with indices for h = " + h);
+            assertEquals(triangles.size(), indices.size());
+            assertEquals(triangles.size(), withoutIndices.size());
+            if (exponent <= 12) {
+                assertEquals(4, triangles.size(), "triangles for h = " + h);
+                assertClosedSurface(indices);
+                assertEuler(indices);
+                assertUsesOriginalVertices(vertices, triangles, indices);
+                assertNoPointInFrontOfFaces(vertices, triangles, 1e-3 * h + 1e-15);
+                final var expected = h / 3.0;
+                assertEquals(expected, signedVolume(triangles), 1e-6 * expected, "volume for h = " + h);
+            } else {
+                final var expectedIndices = new ArrayList<int[]>();
+                final var expected = new DelaunayTriangulator3D().triangulate(vertices, expectedIndices);
+                assertEquals(expected.size(), triangles.size());
+                assertEquals(faceKeys(expectedIndices), faceKeys(indices));
+            }
+        }
+    }
+
+    /**
+     * The pyramid of the documentation page (unit square and a fifth point above its centre) has 6 triangles from
+     * 1e-3 to 1e-11 and 4 flat ones at 1e-12 and 1e-13.
+     */
+    @Test
+    void triangulate_whenFlatPyramid_returnsSixTrianglesOrFourFlatOnes() throws Exception {
+        for (var exponent = 3; exponent <= 13; exponent++) {
+            final var h = Math.pow(10.0, -exponent);
+            final var vertices = List.<Point3D>of(new InhomogeneousPoint3D(0, 0, 0),
+                    new InhomogeneousPoint3D(1, 0, 0), new InhomogeneousPoint3D(1, 1, 0),
+                    new InhomogeneousPoint3D(0, 1, 0), new InhomogeneousPoint3D(0.5, 0.5, h));
+
+            final var indices = new ArrayList<int[]>();
+            final var triangles = new ConvexHullTriangulator3D().triangulate(vertices, indices);
+
+            if (exponent <= 11) {
+                assertEquals(6, triangles.size(), "triangles for h = " + h);
+                assertClosedSurface(indices);
+                assertEuler(indices);
+                assertNoPointInFrontOfFaces(vertices, triangles, 1e-3 * h + 1e-15);
+                final var expected = h / 3.0;
+                assertEquals(expected, signedVolume(triangles), 1e-6 * expected, "volume for h = " + h);
+            } else {
+                assertEquals(4, triangles.size(), "triangles for h = " + h);
+            }
+        }
+    }
+
+    /**
+     * Random clouds of 30 points with a tiny height give closed surfaces with a positive volume.
+     */
+    @Test
+    void triangulate_whenNearlyFlatRandomClouds_returnsClosedSurfaceWithPositiveVolume() throws Exception {
+        for (final var h : new double[]{1e-6, 1e-9, 1e-11}) {
+            for (var seed = 1; seed <= 3; seed++) {
+                final var random = new Random(seed);
+                final var vertices = new ArrayList<Point3D>();
+                for (var i = 0; i < 30; i++) {
+                    vertices.add(new InhomogeneousPoint3D(random.nextDouble(), random.nextDouble(),
+                            h * random.nextDouble()));
+                }
+
+                final var indices = new ArrayList<int[]>();
+                final var triangles = new ConvexHullTriangulator3D().triangulate(vertices, indices);
+
+                assertFalse(triangles.isEmpty(), "empty for h = " + h);
+                assertClosedSurface(indices);
+                assertEuler(indices);
+                assertTrue(signedVolume(triangles) > 0.0, "volume for h = " + h);
+                assertNoPointInFrontOfFaces(vertices, triangles, 1e-3 * h + 1e-15);
+            }
+        }
+    }
+
     private static List<Point3D> randomCloud(final long seed, final int n) {
         final var random = new Random(seed);
         final var result = new ArrayList<Point3D>(n);
@@ -446,5 +538,33 @@ class ConvexHullTriangulator3DTest {
             area += triangles.get(i).getArea();
         }
         assertEquals(Math.abs(polygon.getArea()), area, 1e-6);
+    }
+
+    private static List<Point3D> issuePoints(final double h) {
+        return List.of(new InhomogeneousPoint3D(0, 0, 0), new InhomogeneousPoint3D(1, 0, h),
+                new InhomogeneousPoint3D(1, 1, 0), new InhomogeneousPoint3D(0, 1, h),
+                new InhomogeneousPoint3D(0.5, 0.4, h / 2.0));
+    }
+
+    private static void assertNoPointInFrontOfFaces(final List<Point3D> vertices, final List<Triangle3D> triangles,
+                                                    final double tolerance) {
+        for (final var triangle : triangles) {
+            final var a = triangle.getVertex1();
+            final var normal = cross(sub(triangle.getVertex2(), a), sub(triangle.getVertex3(), a));
+            final var norm = Math.sqrt(dot(normal, normal));
+            for (final var p : vertices) {
+                assertTrue(dot(normal, sub(p, a)) / norm <= tolerance);
+            }
+        }
+    }
+
+    private static Set<List<Integer>> faceKeys(final List<int[]> indices) {
+        final var result = new HashSet<List<Integer>>();
+        for (final var face : indices) {
+            final var key = new ArrayList<>(List.of(face[0], face[1], face[2]));
+            Collections.sort(key);
+            result.add(key);
+        }
+        return result;
     }
 }

@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -302,6 +303,28 @@ class DelaunayTetrahedralizer3DTest {
         final var tetrahedralizer = new DelaunayTetrahedralizer3D();
 
         assertThrows(TriangulatorException.class, () -> tetrahedralizer.tetrahedralize(points));
+    }
+
+    /**
+     * Nearly coplanar points are tetrahedralized, never into an empty result, and the tetrahedra fill the hull.
+     */
+    @Test
+    void tetrahedralize_whenNearlyCoplanarPoints_returnsTetrahedraCoveringHull() throws GeometryException {
+        for (var exponent = 3; exponent <= 12; exponent++) {
+            final var h = Math.pow(10.0, -exponent);
+            final var points = List.of(point(0, 0, 0), point(1, 0, h), point(1, 1, 0), point(0, 1, h),
+                    point(0.5, 0.4, h / 2.0));
+
+            final var result = new DelaunayTetrahedralizer3D().tetrahedralize(points);
+
+            assertFalse(result.tetrahedra().isEmpty(), "empty for h = " + h);
+            for (final var tetrahedron : result.tetrahedra()) {
+                assertTrue(orient(points, tetrahedron) > 0.0);
+            }
+            // the hull is the tetrahedron of the four outer points, whose volume is h / 3
+            final var expected = h / 3.0;
+            assertEquals(expected, volume(points, result), 1e-6 * expected, "volume for h = " + h);
+        }
     }
 
     /**

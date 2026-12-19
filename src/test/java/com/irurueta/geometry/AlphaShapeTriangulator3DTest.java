@@ -269,6 +269,48 @@ class AlphaShapeTriangulator3DTest {
         assertTrue(!triangles.isEmpty());
     }
 
+    /**
+     * With the nearly coplanar points of the issue, an infinite alpha returns the faces of the convex hull and the
+     * automatic alpha throws, down to 1e-12. At 1e-13 both return the flat fallback.
+     */
+    @Test
+    void triangulate_whenNearlyCoplanarPointsOfIssue_returnsHullOrThrowsOrFallsBackToFlat()
+            throws TriangulatorException {
+        for (var exponent = 1; exponent <= 13; exponent++) {
+            final var h = Math.pow(10.0, -exponent);
+            final var vertices = List.<Point3D>of(new InhomogeneousPoint3D(0, 0, 0),
+                    new InhomogeneousPoint3D(1, 0, h), new InhomogeneousPoint3D(1, 1, 0),
+                    new InhomogeneousPoint3D(0, 1, h), new InhomogeneousPoint3D(0.5, 0.4, h / 2.0));
+            final var infinite = new AlphaShapeTriangulator3D();
+            infinite.setAlpha(Double.POSITIVE_INFINITY);
+            final var automatic = new AlphaShapeTriangulator3D();
+
+            final var infiniteIndices = new ArrayList<int[]>();
+            final var triangles = infinite.triangulate(vertices, infiniteIndices);
+
+            assertFalse(triangles.isEmpty(), "empty for h = " + h);
+            final var expectedIndices = new ArrayList<int[]>();
+            final var expected = exponent <= 12
+                    ? new ConvexHullTriangulator3D().triangulate(vertices, expectedIndices)
+                    : new DelaunayTriangulator3D().triangulate(vertices, expectedIndices);
+            assertEquals(expected.size(), triangles.size(), "triangles for h = " + h);
+            assertEquals(faceSet(expectedIndices), faceSet(infiniteIndices));
+            if (exponent <= 12) {
+                assertEquals(4, triangles.size());
+                assertClosedSurface(infiniteIndices);
+                assertEdgesBalanced(infiniteIndices);
+                assertTrue(signedVolume(triangles) > 0.0);
+                assertThrows(TriangulatorException.class, () -> automatic.triangulate(vertices),
+                        "automatic alpha for h = " + h);
+            } else {
+                final var automaticIndices = new ArrayList<int[]>();
+                final var automaticTriangles = automatic.triangulate(vertices, automaticIndices);
+                assertEquals(expected.size(), automaticTriangles.size());
+                assertEquals(faceSet(expectedIndices), faceSet(automaticIndices));
+            }
+        }
+    }
+
     private static List<Point3D> randomCloud(final long seed, final int n) {
         final var random = new Random(seed);
         final var result = new ArrayList<Point3D>(n);

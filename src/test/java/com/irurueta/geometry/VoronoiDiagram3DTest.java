@@ -765,6 +765,29 @@ class VoronoiDiagram3DTest {
     }
 
     /**
+     * Checks that nearly coplanar sites (the points of the issue) give a diagram built from their tetrahedralization,
+     * not a planar one, down to 1e-12.
+     *
+     * @throws VoronoiException if the diagram cannot be built.
+     */
+    @Test
+    void constructor_whenNearlyCoplanarSitesOfIssue_buildsNonPlanarDiagram() throws VoronoiException {
+        for (var exponent = 1; exponent <= 12; exponent++) {
+            final var h = Math.pow(10.0, -exponent);
+            final var sites = List.<Point3D>of(new InhomogeneousPoint3D(0, 0, 0),
+                    new InhomogeneousPoint3D(1, 0, h), new InhomogeneousPoint3D(1, 1, 0),
+                    new InhomogeneousPoint3D(0, 1, h), new InhomogeneousPoint3D(0.5, 0.4, h / 2.0));
+
+            final var diagram = new VoronoiDiagram3D(sites);
+
+            assertFalse(diagram.isPlanar(), "planar for h = " + h);
+            assertEquals(5, diagram.getNumSites());
+            assertEquals(5, diagram.getCells().size());
+            assertFalse(diagram.getDelaunayTetrahedra().isEmpty(), "no tetrahedra for h = " + h);
+        }
+    }
+
+    /**
      * Generates random sites inside a cube.
      *
      * @param count number of sites.

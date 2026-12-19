@@ -308,7 +308,17 @@ As in 2D, the finite super-tetrahedron can miss thin tetrahedra along the hull, 
 super-tetrahedron. `DelaunayTetrahedralizer3D` restores them: every face of the boundary of the computed region that is not a
 face of the convex hull is completed with the Delaunay tetrahedron on its outer side (gift wrapping: the outer point
 whose circumsphere with that face is empty), until the boundary is exactly the convex hull. Hence the union of the
-tetrahedra always equals the convex hull. For cospherical points, which admit several Delaunay tetrahedralizations, one of
+tetrahedra always equals the convex hull. This repair completes existing boundary faces, so it needs at least one tetrahedron.
+For nearly coplanar points the engine can lose all of them, and `DelaunayTetrahedralizer3D` then computes the tetrahedralization
+again with a second algorithm, gift wrapping from a seed (package-private `DelaunayGiftWrapper3D`): it finds one Delaunay
+tetrahedron (the nearest point to point 0 gives a Delaunay edge, and the third point is chosen by ascending circumradius
+until the circumsphere is empty) and grows from it, completing each boundary face with the point on its outer side whose
+circumsphere is empty, until every boundary face is on the hull. It needs no super-tetrahedron, and orientations and
+in-sphere tests are exact (`RobustPredicates`). Cospherical points are decided with a consistent tie rule, a symbolic
+perturbation that raises the lift of the point with the lowest index first, so that every decision refers to the same
+perturbed point set and neighbouring tetrahedra never overlap. Its cost is the number of tetrahedra times the number of
+points, stem:[O(Tn)], so it is used only when the engine returns nothing; the result is never empty, and a
+`TriangulatorException` is thrown if the points enclose no volume or the wrapping does not end. For cospherical points, which admit several Delaunay tetrahedralizations, one of
 them is returned; degenerate (zero-volume) tetrahedra that fuzzing can create are discarded. The 2D case
 (`DelaunayTriangulator2D`) is different: it checks the area and the points used by its triangles and rebuilds the
 triangulation with a sweep if the hull is not covered (xref:triangulation-delaunay.adoc#thin-clouds[very thin clouds]).

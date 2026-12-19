@@ -36,7 +36,9 @@ import java.util.Queue;
  * circumsphere would contain a super-tetrahedron vertex) can be missing. This class restores them: every face of
  * the boundary of the computed region that is not a face of the convex hull is completed with the Delaunay
  * tetrahedron on its outer side (gift wrapping: the outer point whose circumsphere with the face is empty), until
- * the boundary is exactly the convex hull. Hence the union of the tetrahedra always equals the convex hull and the
+ * the boundary is exactly the convex hull. If the engine loses every tetrahedron (nearly coplanar points), there is
+ * nothing to repair and the tetrahedralization is computed again by gift wrapping with exact predicates (see
+ * {@code DelaunayGiftWrapper3D}). The result is never empty: it is the tetrahedralization or an exception. Hence the union of the tetrahedra always equals the convex hull and the
  * Delaunay property holds (for cospherical points, which have several valid tetrahedralizations, one of them is
  * returned).
  * <p>
@@ -78,14 +80,14 @@ public class DelaunayTetrahedralizer3D {
     static final double RELATIVE_TOLERANCE = 1e-12;
 
     /**
+     * Maximum number of hull repair steps per point before giving up.
+     */
+    static final int MAX_REPAIR_STEPS_PER_POINT = 1000;
+
+    /**
      * Number of vertices (and faces) of a tetrahedron.
      */
     private static final int N = 4;
-
-    /**
-     * Maximum number of hull repair steps per point before giving up.
-     */
-    private static final int MAX_REPAIR_STEPS_PER_POINT = 1000;
 
     /**
      * Constructor.
@@ -95,7 +97,8 @@ public class DelaunayTetrahedralizer3D {
     }
 
     /**
-     * Tetrahedralizes a set of points. The result is the Delaunay tetrahedralization of their convex hull.
+     * Tetrahedralizes a set of points. The result is the Delaunay tetrahedralization of their convex hull, never
+     * empty (nearly coplanar points are tetrahedralized by gift wrapping).
      *
      * @param points points to be tetrahedralized.
      * @return tetrahedralization of the points, using indices of the provided list.
@@ -114,7 +117,8 @@ public class DelaunayTetrahedralizer3D {
      * Tetrahedralizes a set of points. The result is the Delaunay tetrahedralization of their convex hull.
      * Duplicated points are merged (tetrahedra refer to the first occurrence of each point), degenerate
      * tetrahedra are discarded and the thin tetrahedra along the convex hull that the finite super-tetrahedron of
-     * the algorithm can miss are restored, so the whole convex hull is always covered.
+     * the algorithm can miss are restored, so the whole convex hull is always covered. If all of them are missing
+     * (nearly coplanar points), they are computed by gift wrapping, so the result is never empty.
      *
      * @param points  points to be tetrahedralized.
      * @param indices list where the indices of the points of each tetrahedron will be stored (cleared first),
@@ -174,6 +178,11 @@ public class DelaunayTetrahedralizer3D {
         }
 
         repairHull(tetrahedra, ux, uy, uz, tolerance);
+        if (tetrahedra.isEmpty()) {
+            // nearly coplanar points: every tetrahedron was lost to the super-tetrahedron, so there was nothing to
+            // repair
+            tetrahedra.addAll(new DelaunayGiftWrapper3D(ux, uy, uz).tetrahedralize());
+        }
 
         final var neighbours = buildNeighbours(tetrahedra);
         final var result = new ArrayList<int[]>(tetrahedra.size());
@@ -190,6 +199,45 @@ public class DelaunayTetrahedralizer3D {
             indices.addAll(result);
         }
         return new Tetrahedralization(result, neighbours, uniqueToOriginal);
+    }
+
+    /**
+     * Adds the faces of a tetrahedron to the set of boundary faces, removing the ones that were already there
+     * (they become interior faces).
+     *
+     * @param tetrahedron tetrahedron vertices.
+     * @param id          tetrahedron id.
+     * @param boundary    boundary faces, mapped to tetrahedron id and face position.
+     * @param pending     queue of boundary faces to be checked, where newly added faces are appended.
+     */
+    static void toggleFaces(final int[] tetrahedron, final int id, final Map<FaceKey, int[]> boundary,
+                            final Queue<FaceKey> pending) {
+        for (var f = 0; f < N; f++) {
+            final var key = faceKey(tetrahedron, f);
+            if (boundary.remove(key) == null) {
+                boundary.put(key, new int[]{id, f});
+                pending.add(key);
+            }
+        }
+    }
+
+    /**
+     * Builds the key of a face of a tetrahedron.
+     *
+     * @param tetrahedron tetrahedron vertices.
+     * @param face        face position (opposite to the vertex at the same position).
+     * @return face key.
+     */
+    static FaceKey faceKey(final int[] tetrahedron, final int face) {
+        final var vertices = new int[N - 1];
+        var k = 0;
+        for (var i = 0; i < N; i++) {
+            if (i != face) {
+                vertices[k++] = tetrahedron[i];
+            }
+        }
+        Arrays.sort(vertices);
+        return new FaceKey(vertices[0], vertices[1], vertices[2]);
     }
 
     /**
@@ -354,7 +402,8 @@ public class DelaunayTetrahedralizer3D {
      * Restores the tetrahedra missing along the convex hull. The boundary faces of the current region are
      * tracked; each one that is not a face of the convex hull (there are points strictly on its outer side) is
      * completed with the Delaunay tetrahedron on its outer side, which may create new boundary faces to be
-     * processed in turn.
+     * processed in turn. Without any tetrahedron there are no faces, so nothing is repaired: the caller computes the
+     * tetrahedralization by gift wrapping in that case.
      *
      * @param tetrahedra  positively oriented tetrahedra (modified in place).
      * @param x           X coordinates.
@@ -426,45 +475,6 @@ public class DelaunayTetrahedralizer3D {
     }
 
     /**
-     * Adds the faces of a tetrahedron to the set of boundary faces, removing the ones that were already there
-     * (they become interior faces).
-     *
-     * @param tetrahedron tetrahedron vertices.
-     * @param id          tetrahedron id.
-     * @param boundary    boundary faces, mapped to tetrahedron id and face position.
-     * @param pending     queue of boundary faces to be checked, where newly added faces are appended.
-     */
-    private static void toggleFaces(final int[] tetrahedron, final int id, final Map<FaceKey, int[]> boundary,
-                                    final Queue<FaceKey> pending) {
-        for (var f = 0; f < N; f++) {
-            final var key = faceKey(tetrahedron, f);
-            if (boundary.remove(key) == null) {
-                boundary.put(key, new int[]{id, f});
-                pending.add(key);
-            }
-        }
-    }
-
-    /**
-     * Builds the key of a face of a tetrahedron.
-     *
-     * @param tetrahedron tetrahedron vertices.
-     * @param face        face position (opposite to the vertex at the same position).
-     * @return face key.
-     */
-    private static FaceKey faceKey(final int[] tetrahedron, final int face) {
-        final var vertices = new int[N - 1];
-        var k = 0;
-        for (var i = 0; i < N; i++) {
-            if (i != face) {
-                vertices[k++] = tetrahedron[i];
-            }
-        }
-        Arrays.sort(vertices);
-        return new FaceKey(vertices[0], vertices[1], vertices[2]);
-    }
-
-    /**
      * Computes the neighbours of each tetrahedron.
      *
      * @param tetrahedra tetrahedra.
@@ -516,6 +526,16 @@ public class DelaunayTetrahedralizer3D {
     }
 
     /**
+     * Key of a face, made of its three vertex indices in ascending order.
+     *
+     * @param a lowest vertex index.
+     * @param b middle vertex index.
+     * @param c highest vertex index.
+     */
+    record FaceKey(int a, int b, int c) {
+    }
+
+    /**
      * Coordinates of a point, used to detect duplicates.
      *
      * @param x X coordinate.
@@ -523,15 +543,5 @@ public class DelaunayTetrahedralizer3D {
      * @param z Z coordinate.
      */
     private record Coordinates(double x, double y, double z) {
-    }
-
-    /**
-     * Key of a face, made of its three vertex indices in ascending order.
-     *
-     * @param a lowest vertex index.
-     * @param b middle vertex index.
-     * @param c highest vertex index.
-     */
-    private record FaceKey(int a, int b, int c) {
     }
 }

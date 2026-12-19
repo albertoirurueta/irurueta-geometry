@@ -217,6 +217,12 @@ infinity"; a list with fewer than 3 points raises it too, with no message)
 |No volume: the result of `DelaunayTriangulator3D` is returned and alpha is ignored (checked: 5 coplanar points with
 alpha 0.001 return 4 triangles). Fewer than 3 points raise `TriangulatorException`
 
+|3D: nearly coplanar points (not coplanar for the tolerance)
+|The tetrahedralization is never empty (it is computed by gift wrapping when the engine loses all the tetrahedra, see
+xref:triangulation-convex-hull.adoc#convex-hull-3d[convex hull]), so an infinite alpha gives the closed, very thin hull and a
+finite or automatic alpha behaves as with any other input: it keeps the tetrahedra whose circumradius allows it, or throws
+`TriangulatorException` if none does
+
 |alpha not strictly positive or `NaN`
 |`IllegalArgumentException` from `setAlpha` (the previous value is kept)
 

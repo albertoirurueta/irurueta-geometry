@@ -359,6 +359,9 @@ The behaviour of each case, checked in the source and with the public API:
 |Two points |`TriangulatorException` (the diagram is planar and the fallback `DelaunayTriangulator3D` rejects it).
 |Three points, or any coplanar set (`isPlanar()`)
 |The result of `DelaunayTriangulator3D`: one triangle for three points, two for the four corners of a square.
+|Nearly coplanar points (not coplanar for the tolerance)
+|The Voronoi diagram is built (the tetrahedralization is never empty), but a thin flat cloud is too coarse a sample, so
+`TriangulatorException` ("no surface can be reconstructed from the points") is thrown, as with any other sample too sparse.
 |Four points that are not coplanar (a tetrahedron)
 |`TriangulatorException`: no surface can be reconstructed. A tetrahedron is too coarse a sample.
 |Duplicated points
