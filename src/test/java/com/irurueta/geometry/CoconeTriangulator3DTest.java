@@ -27,6 +27,7 @@ import java.util.Random;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -333,6 +334,33 @@ class CoconeTriangulator3DTest {
         final var triangles = triangulator.triangulate(polygon, null);
         assertEquals(triangulator.triangulate(polygon).size(), triangles.size());
         assertTrue(!triangles.isEmpty());
+    }
+
+    /**
+     * Five nearly coplanar points do not sample a surface: a {@link TriangulatorException} is thrown, not caused by
+     * a {@link VoronoiException}, down to 1e-12. At 1e-13 the flat fallback is returned.
+     */
+    @Test
+    void triangulate_whenNearlyCoplanarPointsOfIssue_throwsTriangulatorExceptionOrFallsBackToFlat()
+            throws TriangulatorException {
+        for (var exponent = 1; exponent <= 13; exponent++) {
+            final var h = Math.pow(10.0, -exponent);
+            final var vertices = List.<Point3D>of(new InhomogeneousPoint3D(0, 0, 0),
+                    new InhomogeneousPoint3D(1, 0, h), new InhomogeneousPoint3D(1, 1, 0),
+                    new InhomogeneousPoint3D(0, 1, h), new InhomogeneousPoint3D(0.5, 0.4, h / 2.0));
+            final var triangulator = new CoconeTriangulator3D();
+
+            if (exponent <= 12) {
+                final var exception = assertThrows(TriangulatorException.class,
+                        () -> triangulator.triangulate(vertices), "h = " + h);
+                assertFalse(exception.getCause() instanceof VoronoiException, "cause for h = " + h);
+            } else {
+                final var triangles = triangulator.triangulate(vertices);
+                final var expected = new DelaunayTriangulator3D().triangulate(vertices);
+                assertFalse(triangles.isEmpty());
+                assertEquals(expected.size(), triangles.size());
+            }
+        }
     }
 
     private static int sharedVertices(final int[] a, final int[] b) {

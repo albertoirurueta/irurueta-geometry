@@ -31,7 +31,9 @@ import java.util.function.IntPredicate;
  * result.
  * <p>
  * If there are fewer than four vertices, or all of them are coplanar, the hull encloses no volume, and the
- * triangulation falls back to {@link DelaunayTriangulator3D}. The {@link #triangulate(Polygon3D)} and
+ * triangulation falls back to {@link DelaunayTriangulator3D}. Points that are nearly, but not within the tolerance,
+ * coplanar give a closed, very thin hull (the tetrahedralization is never empty); only points within the tolerance
+ * use the flat fallback. The {@link #triangulate(Polygon3D)} and
  * {@link #triangulate(Polygon3D, List)} overloads preserve the polygon boundary and delegate to
  * {@link ConstrainedDelaunayTriangulator3D}.
  * <p>

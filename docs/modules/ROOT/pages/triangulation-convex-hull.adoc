@@ -1,5 +1,5 @@
 = Triangulation: convex hull in 3D
-:description: Convex hull of a 3D point set as the boundary faces of its Delaunay tetrahedralization: outward orientation, the 2n - 4 triangle count derived from Euler's formula, the coplanar fallback and a unit cube example.
+:description: Convex hull of a 3D point set as the boundary faces of its Delaunay tetrahedralization: outward orientation, the 2n - 4 triangle count derived from Euler's formula, the coplanar fallback, nearly coplanar inputs and a unit cube example.
 :keywords: convex hull, ConvexHullTriangulator3D, Delaunay tetrahedralization, boundary faces, Euler formula, outward orientation, coplanar fallback, surface triangulation
 :stem: latexmath
 :hull-random-alt: Convex hull of 30 random points: the 17 hull vertices and 30 boundary triangles, with the 13 \
@@ -165,7 +165,7 @@ flowchart TD
     B -->|no| C["DelaunayTetrahedralizer3D.tetrahedralize"]
     C -->|CoplanarPointsException| F
     C -->|TriangulatorException: non finite or at infinity| X["TriangulatorException to the caller"]
-    C -->|Tetrahedralization| D["boundaryFaces: faces whose neighbour is -1"]
+    C -->|"Tetrahedralization (never empty, gift wrapping for nearly flat points)"| D["boundaryFaces: faces whose neighbour is -1"]
     D --> E["buildTriangles: OUTWARD_FACES order, original Point3D instances"]
     F -->|"collinear or fewer than 3 points"| X
     F --> G["flat triangles, orientation of the best fit plane"]
@@ -178,6 +178,9 @@ flowchart TD
   occurrence of a point), the points are checked for coplanarity, the Bowyer-Watson insertion runs, degenerate
   tetrahedra
   are dropped and the hull is repaired (see xref:voronoi-diagrams.adoc#bowyer-watson[Bowyer-Watson tetrahedralization]).
+  If nothing is left (nearly coplanar points: every tetrahedron was lost to the super-tetrahedron), the
+  tetrahedralization is computed again by gift wrapping with exact predicates
+  (xref:voronoi-diagrams.adoc#hull-repair[hull repair]), so the result is never empty.
   A `CoplanarPointsException` is caught and sends the input to the same fallback.
 . The faces without neighbour are collected in the order of the tetrahedra and, inside each tetrahedron, in the order of
   the positions 0 to 3.
@@ -208,6 +211,11 @@ flowchart TD
 |All points collinear (4 or more)
 |`TriangulatorException` ("degenerate point set").
 |The coplanarity test accepts them (no third point off the line exists), and then the fallback cannot fit a plane.
+
+|Nearly coplanar points (the volume is above the coplanarity tolerance)
+|A closed, very thin hull, never an empty list (for the unit square with a fifth point at height stem:[h], 6 triangles
+down to stem:[h=10^{-11}]).
+|The tetrahedralizer computes the tetrahedra by gift wrapping when the engine loses all of them.
 
 |Points with non finite coordinates or at infinity
 |`TriangulatorException`.
@@ -264,17 +272,24 @@ so
 the result does not depend on its scale. The step that collects the faces uses only integer indices, so the outward
 orientation does not depend on any floating point computation.
 
-*Nearly coplanar inputs.* Between the two regimes above there is a range where the tetrahedralizer does not detect the
-coplanarity (the volume is above the tolerance) and the result is nevertheless wrong. This was measured on one input,
-the unit square with a fifth point at height stem:[h] above its centre (a flat pyramid; other configurations were not
-explored). `ConvexHullTriangulator3D` returns the expected 6 triangles for stem:[h=10^{-3}] and stem:[h=2\cdot10^{-4}],
-and an *empty list* (no exception) for stem:[h=10^{-4},10^{-5},\dots,10^{-11}]; for stem:[h=10^{-12}] and
-stem:[h=10^{-13}] the points are classified as coplanar and the fallback returns 4 flat triangles. The same
-thresholds were obtained, in units of the side of the square, for squares of side 0.01, 1 and 100 (heights
-stem:[10^{-3}]
-side and stem:[10^{-4}] side give 6 and 0 triangles). The empty list is a defect of the library, not a property of
-the convex hull. Until it is fixed, an application that can receive almost flat clouds should check
-`triangles.isEmpty()` and may fall back to `DelaunayTriangulator3D` itself.
+*Nearly coplanar inputs.* Between the two regimes above there is a range where the points are not coplanar for the
+tolerance (the volume is above it) but so flat that the Bowyer-Watson engine, which needs a finite super-tetrahedron,
+loses every tetrahedron: the circumsphere of a nearly flat tetrahedron contains the vertices of the super-tetrahedron.
+There is then nothing for the hull repair to complete, and earlier versions returned an *empty list* without an
+exception (https://github.com/albertoirurueta/irurueta-geometry/issues/128[#128]). This is no longer the case: when the
+engine leaves no tetrahedron, `DelaunayTetrahedralizer3D` computes the tetrahedralization by gift wrapping with the exact
+predicates of `RobustPredicates` (xref:voronoi-diagrams.adoc#hull-repair[hull repair]), so `ConvexHullTriangulator3D`
+returns a closed, very thin hull. It was measured with the library on the unit square with a fifth point at height
+stem:[h] above its centre (a flat pyramid; other configurations were not explored, apart from the points of the issue and
+random clouds of 30 points checked by unit tests): the result has 6 triangles for every stem:[h=10^{-3},10^{-4},\dots,10^{-11}],
+and for stem:[h=10^{-12}], stem:[10^{-13}] and stem:[10^{-14}] the points are classified as coplanar (stem:[h] is below
+the tolerance of the previous section) and the flat fallback returns 4 triangles. The volume of the
+hull of the pyramid is stem:[h/3], and the surface is closed with the Euler count of the section above. The flat fallback is thus used only when the points are within the tolerance, and an application no longer needs
+to check `triangles.isEmpty()` (it is never empty for valid input). In dense and very flat clouds the engine can keep a few tetrahedra and rounding
+errors then prevent the hull repair from ending: gift wrapping is used in that case too. Its time grows with the number
+of tetrahedra times the number of points: about 2 s for 1000 random points, 4 s for 3000 and 17 s for 10000 in a rotated
+box with a thickness between stem:[10^{-11}] and stem:[10^{-9}]. The triangles of such a hull are very thin, so
+quantities computed from them (normals of the faces, for instance) are as ill-conditioned as the data.
 
 === Complexity
 

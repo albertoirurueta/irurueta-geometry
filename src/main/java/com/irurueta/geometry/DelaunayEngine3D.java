@@ -42,7 +42,9 @@ import java.util.SplittableRandom;
  * Slots of tetrahedra removed from a cavity are reused by the tetrahedra created to fill it.
  * <p>
  * As the super-tetrahedron is finite, thin tetrahedra along the convex hull (whose circumsphere encloses a
- * super-tetrahedron vertex) may be missing from the result. Callers are responsible for restoring them.
+ * super-tetrahedron vertex) may be missing from the result, even all of them for nearly coplanar points. Callers are responsible for
+ * restoring them ({@link DelaunayTetrahedralizer3D} completes the hull and, if nothing is left, computes the
+ * tetrahedralization again by gift wrapping).
  * <p>
  * Instances of this class are not thread-safe: they are meant to be used from a single thread for performance
  * reasons.
