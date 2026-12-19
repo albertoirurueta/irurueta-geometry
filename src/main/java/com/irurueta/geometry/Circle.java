@@ -27,7 +27,7 @@ import java.io.Serializable;
  * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/conics-quadrics.html">Conics
  * and Quadrics</a>). Wikipedia: https://en.wikipedia.org/wiki/Conic_section
  */
-public class Circle implements Serializable {
+public class Circle implements Serializable, Copyable<Circle> {
 
     /**
      * Constant defining minimum allowed radius.
@@ -105,6 +105,56 @@ public class Circle implements Serializable {
      */
     public Circle(final Conic conic) {
         setFromConic(conic);
+    }
+
+    /**
+     * Copy constructor.
+     *
+     * @param other instance to copy from.
+     * @throws NullPointerException if provided instance is {@code null}.
+     */
+    public Circle(final Circle other) {
+        copyFrom(other);
+    }
+
+    /**
+     * Creates a deep copy of this instance.
+     *
+     * @return a new instance of the same class with the same state.
+     */
+    @Override
+    public Circle copy() {
+        return new Circle(this);
+    }
+
+    /**
+     * Replaces the whole state of this instance with a deep copy of the state of provided instance.
+     *
+     * @param other instance to copy from.
+     * @throws NullPointerException     if provided instance is {@code null}.
+     * @throws IllegalArgumentException if provided instance is not of the same concrete class as this instance (this
+     *                                  instance is left unmodified).
+     */
+    @Override
+    public void copyFrom(final Circle other) {
+        if (other.getClass() != getClass()) {
+            throw new IllegalArgumentException("Instances must be of the same class");
+        }
+        center = other.center != null ? other.center.copy() : null;
+        radius = other.radius;
+    }
+
+    /**
+     * Copies the state of this instance into provided instance.
+     *
+     * @param result instance where the copy is stored.
+     * @throws NullPointerException     if provided instance is {@code null}.
+     * @throws IllegalArgumentException if provided instance is not of the same concrete class as this instance
+     *                                  (provided instance is left unmodified).
+     */
+    @Override
+    public void copyTo(final Circle result) {
+        result.copyFrom(this);
     }
 
     /**

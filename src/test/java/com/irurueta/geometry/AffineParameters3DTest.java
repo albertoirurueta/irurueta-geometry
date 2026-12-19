@@ -399,4 +399,133 @@ class AffineParameters3DTest {
         assertEquals(params1.getSkewnessXZ(), params2.getSkewnessXZ(), 0.0);
         assertEquals(params1.getSkewnessYZ(), params2.getSkewnessYZ(), 0.0);
     }
+
+    @Test
+    void copy_whenSourceIsModified_returnsEqualIndependentInstance() {
+        final var source = new AffineParameters3D(1.0, 2.0, 3.0, 4.0, 5.0, 6.0);
+        final var copy = source.copy();
+
+        assertNotSame(source, copy);
+        assertSame(AffineParameters3D.class, copy.getClass());
+        assertEquals(source.getScaleX(), copy.getScaleX(), 0.0);
+        assertEquals(source.getScaleY(), copy.getScaleY(), 0.0);
+        assertEquals(source.getScaleZ(), copy.getScaleZ(), 0.0);
+        assertEquals(source.getSkewnessXY(), copy.getSkewnessXY(), 0.0);
+        assertEquals(source.getSkewnessXZ(), copy.getSkewnessXZ(), 0.0);
+        assertEquals(source.getSkewnessYZ(), copy.getSkewnessYZ(), 0.0);
+
+        final var expected = new AffineParameters3D(1.0, 2.0, 3.0, 4.0, 5.0, 6.0);
+        source.setScaleX(source.getScaleX() + 1.0);
+
+        assertEquals(expected.getScaleX(), copy.getScaleX(), 0.0);
+        assertEquals(expected.getScaleY(), copy.getScaleY(), 0.0);
+        assertEquals(expected.getScaleZ(), copy.getScaleZ(), 0.0);
+        assertEquals(expected.getSkewnessXY(), copy.getSkewnessXY(), 0.0);
+        assertEquals(expected.getSkewnessXZ(), copy.getSkewnessXZ(), 0.0);
+        assertEquals(expected.getSkewnessYZ(), copy.getSkewnessYZ(), 0.0);
+        copy.setScaleX(copy.getScaleX() + 1.0);
+        assertNotEquals(expected.getScaleX(), copy.getScaleX());
+    }
+
+    @Test
+    void constructor_whenCopyingInstance_returnsEqualIndependentInstance() {
+        final var source = new AffineParameters3D(1.0, 2.0, 3.0, 4.0, 5.0, 6.0);
+        final var copy = new AffineParameters3D(source);
+
+        assertNotSame(source, copy);
+        assertEquals(source.getScaleX(), copy.getScaleX(), 0.0);
+        assertEquals(source.getScaleY(), copy.getScaleY(), 0.0);
+        assertEquals(source.getScaleZ(), copy.getScaleZ(), 0.0);
+        assertEquals(source.getSkewnessXY(), copy.getSkewnessXY(), 0.0);
+        assertEquals(source.getSkewnessXZ(), copy.getSkewnessXZ(), 0.0);
+        assertEquals(source.getSkewnessYZ(), copy.getSkewnessYZ(), 0.0);
+
+        source.setScaleX(source.getScaleX() + 1.0);
+        assertNotEquals(source.getScaleX(), copy.getScaleX());
+    }
+
+    @Test
+    void constructor_whenCopiedInstanceIsNull_throwsNullPointerException() {
+        assertThrows(NullPointerException.class, () -> new AffineParameters3D((AffineParameters3D) null));
+    }
+
+    @Test
+    void copyFrom_whenSameClass_copiesState() {
+        final var source = new AffineParameters3D(1.0, 2.0, 3.0, 4.0, 5.0, 6.0);
+        final var destination = new AffineParameters3D(7.0, 8.0, 9.0, 10.0, 11.0, 12.0);
+
+        destination.copyFrom(source);
+
+        assertEquals(source.getScaleX(), destination.getScaleX(), 0.0);
+        assertEquals(source.getScaleY(), destination.getScaleY(), 0.0);
+        assertEquals(source.getScaleZ(), destination.getScaleZ(), 0.0);
+        assertEquals(source.getSkewnessXY(), destination.getSkewnessXY(), 0.0);
+        assertEquals(source.getSkewnessXZ(), destination.getSkewnessXZ(), 0.0);
+        assertEquals(source.getSkewnessYZ(), destination.getSkewnessYZ(), 0.0);
+    }
+
+    @Test
+    void copyFrom_whenDifferentClass_throwsIllegalArgumentExceptionAndLeavesDestinationUnmodified() {
+        final var destination = new AffineParameters3D(7.0, 8.0, 9.0, 10.0, 11.0, 12.0);
+        final var expected = new AffineParameters3D(7.0, 8.0, 9.0, 10.0, 11.0, 12.0);
+        final var other = new AffineParameters3D() {
+        };
+
+        assertThrows(IllegalArgumentException.class, () -> destination.copyFrom(other));
+
+        assertEquals(expected.getScaleX(), destination.getScaleX(), 0.0);
+    }
+
+    @Test
+    void copyFrom_whenNull_throwsNullPointerException() {
+        final var destination = new AffineParameters3D(1.0, 2.0, 3.0, 4.0, 5.0, 6.0);
+
+        assertThrows(NullPointerException.class, () -> destination.copyFrom(null));
+    }
+
+    @Test
+    void copyFrom_whenCopyingIntoItself_hasNoEffect() {
+        final var instance = new AffineParameters3D(1.0, 2.0, 3.0, 4.0, 5.0, 6.0);
+        final var expected = instance.copy();
+
+        instance.copyFrom(instance);
+
+        assertEquals(expected.getScaleX(), instance.getScaleX(), 0.0);
+        assertEquals(expected.getScaleY(), instance.getScaleY(), 0.0);
+        assertEquals(expected.getScaleZ(), instance.getScaleZ(), 0.0);
+        assertEquals(expected.getSkewnessXY(), instance.getSkewnessXY(), 0.0);
+        assertEquals(expected.getSkewnessXZ(), instance.getSkewnessXZ(), 0.0);
+        assertEquals(expected.getSkewnessYZ(), instance.getSkewnessYZ(), 0.0);
+    }
+
+    @Test
+    void copyTo_whenSameClass_copiesState() {
+        final var source = new AffineParameters3D(1.0, 2.0, 3.0, 4.0, 5.0, 6.0);
+        final var result = new AffineParameters3D(7.0, 8.0, 9.0, 10.0, 11.0, 12.0);
+
+        source.copyTo(result);
+
+        assertEquals(source.getScaleX(), result.getScaleX(), 0.0);
+        assertEquals(source.getScaleY(), result.getScaleY(), 0.0);
+        assertEquals(source.getScaleZ(), result.getScaleZ(), 0.0);
+        assertEquals(source.getSkewnessXY(), result.getSkewnessXY(), 0.0);
+        assertEquals(source.getSkewnessXZ(), result.getSkewnessXZ(), 0.0);
+        assertEquals(source.getSkewnessYZ(), result.getSkewnessYZ(), 0.0);
+    }
+
+    @Test
+    void copyTo_whenDifferentClass_throwsIllegalArgumentException() {
+        final var source = new AffineParameters3D(1.0, 2.0, 3.0, 4.0, 5.0, 6.0);
+        final var result = new AffineParameters3D() {
+        };
+
+        assertThrows(IllegalArgumentException.class, () -> source.copyTo(result));
+    }
+
+    @Test
+    void copyTo_whenNull_throwsNullPointerException() {
+        final var source = new AffineParameters3D(1.0, 2.0, 3.0, 4.0, 5.0, 6.0);
+
+        assertThrows(NullPointerException.class, () -> source.copyTo(null));
+    }
 }

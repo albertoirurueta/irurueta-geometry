@@ -30,7 +30,7 @@ import java.io.Serializable;
  * A4.1.1. The mathematical details are explained in the documentation page
  * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/transformations.html">Transformations</a>.
  */
-public class AffineParameters3D implements Serializable {
+public class AffineParameters3D implements Serializable, Copyable<AffineParameters3D> {
 
     /**
      * Default scale value having no effect on transformations.
@@ -167,6 +167,61 @@ public class AffineParameters3D implements Serializable {
      */
     public AffineParameters3D(final Matrix m) {
         fromMatrix(m);
+    }
+
+
+    /**
+     * Copy constructor.
+     *
+     * @param other instance to copy from.
+     * @throws NullPointerException if provided instance is {@code null}.
+     */
+    public AffineParameters3D(final AffineParameters3D other) {
+        copyFrom(other);
+    }
+
+    /**
+     * Creates a deep copy of this instance.
+     *
+     * @return a new instance of the same class with the same state.
+     */
+    @Override
+    public AffineParameters3D copy() {
+        return new AffineParameters3D(this);
+    }
+
+    /**
+     * Replaces the whole state of this instance with the state of provided instance.
+     *
+     * @param other instance to copy from.
+     * @throws NullPointerException     if provided instance is {@code null}.
+     * @throws IllegalArgumentException if provided instance is not of the same concrete class as this instance (this
+     *                                  instance is left unmodified).
+     */
+    @Override
+    public void copyFrom(final AffineParameters3D other) {
+        if (other.getClass() != getClass()) {
+            throw new IllegalArgumentException("Instances must be of the same class");
+        }
+        scaleX = other.scaleX;
+        scaleY = other.scaleY;
+        scaleZ = other.scaleZ;
+        skewnessXY = other.skewnessXY;
+        skewnessXZ = other.skewnessXZ;
+        skewnessYZ = other.skewnessYZ;
+    }
+
+    /**
+     * Copies the state of this instance into provided instance.
+     *
+     * @param result instance where the copy is stored.
+     * @throws NullPointerException     if provided instance is {@code null}.
+     * @throws IllegalArgumentException if provided instance is not of the same concrete class as this instance
+     *                                  (provided instance is left unmodified).
+     */
+    @Override
+    public void copyTo(final AffineParameters3D result) {
+        result.copyFrom(this);
     }
 
     /**

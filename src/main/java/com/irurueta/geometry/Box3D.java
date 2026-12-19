@@ -50,6 +50,27 @@ public class Box3D extends Box<Point3D> {
     }
 
     /**
+     * Copy constructor.
+     *
+     * @param other box to copy from.
+     * @throws NullPointerException if {@code other} is {@code null}.
+     */
+    public Box3D(final Box3D other) {
+        super();
+        copyFrom(other);
+    }
+
+    /**
+     * Creates a deep copy of this box.
+     *
+     * @return a new box with copies of the corners of this box.
+     */
+    @Override
+    public Box3D copy() {
+        return new Box3D(this);
+    }
+
+    /**
      * Sets boundaries.
      *
      * @param loX x low coordinate.

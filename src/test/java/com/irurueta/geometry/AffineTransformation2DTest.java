@@ -28,6 +28,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class AffineTransformation2DTest {
 
+    private static final double COPY_TOLERANCE = 1e-12;
+
     private static final int HOM_COORDS = 3;
 
     private static final double MIN_ANGLE_DEGREES = -180.0;
@@ -2594,6 +2596,168 @@ class AffineTransformation2DTest {
         assertTrue(transformation.asMatrix().equals(result.asMatrix(), ABSOLUTE_ERROR));
     }
 
+    /**
+     * Checks that the copy constructor makes an independent deep copy.
+     */
+    @Test
+    void constructor_whenCopying_makesIndependentCopy() throws WrongSizeException {
+        final var source = sampleA();
+        final var expected = sampleA();
+
+        final var copy = new AffineTransformation2D(source);
+
+        assertSameState(expected, copy);
+        mutate(source);
+        assertSameState(expected, copy);
+        final var expectedSource = sampleA();
+        final var source2 = sampleA();
+        final var copy2 = new AffineTransformation2D(source2);
+        mutate(copy2);
+        assertSameState(expectedSource, source2);
+        assertNotSame(source, copy);
+    }
+
+    /**
+     * Checks that the copy constructor rejects a {@code null} argument.
+     */
+    @Test
+    void constructor_whenCopyingNull_throwsNullPointerException() {
+        assertThrows(NullPointerException.class, () -> new AffineTransformation2D((AffineTransformation2D) null));
+    }
+
+    /**
+     * Checks that {@code copy()} returns an equal and independent instance of the same class, also when it
+     * is called through a reference of the base type.
+     */
+    @Test
+    void copy_whenCalled_returnsIndependentInstanceOfSameClass() throws WrongSizeException {
+        final var source = sampleA();
+        final var expected = sampleA();
+
+        final var copy = source.copy();
+        final Transformation2D base = source;
+        final var baseCopy = base.copy();
+
+        assertSameState(expected, copy);
+        assertEquals(AffineTransformation2D.class, baseCopy.getClass());
+        assertSameState(expected, (AffineTransformation2D) baseCopy);
+        mutate(source);
+        assertSameState(expected, copy);
+        assertSameState(expected, (AffineTransformation2D) baseCopy);
+        final var source2 = sampleA();
+        final var copy2 = source2.copy();
+        mutate(copy2);
+        assertSameState(expected, source2);
+        assertNotSame(source, copy);
+    }
+
+    /**
+     * Checks that {@code copyFrom} copies the state, keeps both instances independent in both directions and
+     * does not modify the objects previously held by the destination.
+     */
+    @Test
+    void copyFrom_whenSameClass_copiesStateAndKeepsInstancesIndependent() throws WrongSizeException {
+        final var source = sampleA();
+        final var expected = sampleA();
+        final var destination = sampleB();
+        final var previous = nested(destination);
+        final var previousContents = contents(previous);
+
+        destination.copyFrom(source);
+
+        assertSameState(expected, destination);
+        assertArrayEquals(previousContents, contents(previous));
+        mutate(source);
+        assertSameState(expected, destination);
+        final var source2 = sampleA();
+        final var destination2 = sampleB();
+        destination2.copyFrom(source2);
+        mutate(destination2);
+        assertSameState(expected, source2);
+    }
+
+    /**
+     * Checks that {@code copyFrom} rejects an instance of a different concrete class and leaves the
+     * destination unmodified.
+     */
+    @Test
+    void copyFrom_whenDifferentClass_throwsIllegalArgumentExceptionAndKeepsDestination() throws WrongSizeException {
+        final var destination = sampleA();
+        final var expected = sampleA();
+        final var different = new EuclideanTransformation2D();
+
+        assertThrows(IllegalArgumentException.class, () -> destination.copyFrom(different));
+
+        assertSameState(expected, destination);
+    }
+
+    /**
+     * Checks that {@code copyFrom} rejects a {@code null} argument.
+     */
+    @Test
+    void copyFrom_whenNull_throwsNullPointerException() throws WrongSizeException {
+        final var destination = sampleA();
+        final var expected = sampleA();
+
+        assertThrows(NullPointerException.class, () -> destination.copyFrom(null));
+
+        assertSameState(expected, destination);
+    }
+
+    /**
+     * Checks that copying an instance into itself has no effect.
+     */
+    @Test
+    void copyFrom_whenSelf_hasNoEffect() throws WrongSizeException {
+        final var transformation = sampleA();
+        final var expected = sampleA();
+
+        transformation.copyFrom(transformation);
+
+        assertSameState(expected, transformation);
+    }
+
+    /**
+     * Checks that {@code copyTo} copies the state into an independent destination.
+     */
+    @Test
+    void copyTo_whenSameClass_copiesStateIntoIndependentDestination() throws WrongSizeException {
+        final var source = sampleA();
+        final var expected = sampleA();
+        final var destination = sampleB();
+
+        source.copyTo(destination);
+
+        assertSameState(expected, destination);
+        mutate(source);
+        assertSameState(expected, destination);
+    }
+
+    /**
+     * Checks that {@code copyTo} rejects a destination of a different concrete class and leaves it unmodified.
+     */
+    @Test
+    void copyTo_whenDifferentClass_throwsIllegalArgumentExceptionAndKeepsDestination() throws WrongSizeException {
+        final var source = sampleA();
+        final var destination = new EuclideanTransformation2D();
+        final var expected = new EuclideanTransformation2D();
+
+        assertThrows(IllegalArgumentException.class, () -> source.copyTo(destination));
+
+        assertEquals(expected.getClass(), destination.getClass());
+        assertTrue(expected.asMatrix().equals(destination.asMatrix(), COPY_TOLERANCE));
+    }
+
+    /**
+     * Checks that {@code copyTo} rejects a {@code null} destination.
+     */
+    @Test
+    void copyTo_whenNull_throwsNullPointerException() throws WrongSizeException {
+        final var source = sampleA();
+
+        assertThrows(NullPointerException.class, () -> source.copyTo(null));
+    }
+
     private static AffineTransformation2D randomAffine2D() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var a = new Matrix(2, 2);
@@ -2697,5 +2861,64 @@ class AffineTransformation2DTest {
         transDualC.multiplyByScalar(1.0 / norm);
 
         outputDualConic.setParameters(transDualC);
+    }
+
+    private static AffineTransformation2D sampleA() throws WrongSizeException {
+        return new AffineTransformation2D(matrix(2, 0.0), translation(0.0));
+    }
+
+    private static AffineTransformation2D sampleB() throws WrongSizeException {
+        return new AffineTransformation2D(matrix(2, 7.0), translation(5.0));
+    }
+
+    private static Object[] nested(final AffineTransformation2D x) {
+        return new Object[]{x.getA(), x.getTranslation()};
+    }
+
+    private static void mutate(final AffineTransformation2D x) {
+        x.getA().setElementAt(0, 0, x.getA().getElementAt(0, 0) + 1.0);
+        x.getTranslation()[0] += 1.0;
+    }
+
+    private static void assertSameState(final AffineTransformation2D expected, final AffineTransformation2D actual) {
+        assertTrue(expected.getA().equals(actual.getA(), COPY_TOLERANCE));
+        assertNotSame(expected.getA(), actual.getA());
+        assertArrayEquals(expected.getTranslation(), actual.getTranslation(), COPY_TOLERANCE);
+        assertNotSame(expected.getTranslation(), actual.getTranslation());
+    }
+
+    private static double[][] contents(final Object... references) {
+        final var result = new double[references.length][];
+        for (var i = 0; i < references.length; i++) {
+            final var reference = references[i];
+            if (reference instanceof Matrix matrix) {
+                result[i] = matrix.getBuffer().clone();
+            } else if (reference instanceof double[] array) {
+                result[i] = array.clone();
+            } else if (reference instanceof Rotation2D rotation) {
+                result[i] = rotation.asInhomogeneousMatrix().getBuffer().clone();
+            } else if (reference instanceof Rotation3D rotation) {
+                result[i] = rotation.asInhomogeneousMatrix().getBuffer().clone();
+            }
+        }
+        return result;
+    }
+
+    private static double[] translation(final double seed) {
+        final var result = new double[2];
+        for (var i = 0; i < result.length; i++) {
+            result[i] = seed + i + 1.0;
+        }
+        return result;
+    }
+
+    private static Matrix matrix(final int size, final double seed) throws WrongSizeException {
+        final var result = new Matrix(size, size);
+        for (var i = 0; i < size; i++) {
+            for (var j = 0; j < size; j++) {
+                result.setElementAt(i, j, seed + (i + 1) * 1.5 - (j + 1) * 0.25 + (i == j ? 3.0 : 0.0));
+            }
+        }
+        return result;
     }
 }

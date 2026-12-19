@@ -73,6 +73,17 @@ public class DualConic extends BaseConic implements Serializable {
     }
 
     /**
+     * Copy constructor. Creates a copy of provided dual conic, including its normalization flag.
+     *
+     * @param other dual conic to copy from.
+     * @throws NullPointerException if {@code other} is {@code null}.
+     */
+    public DualConic(final DualConic other) {
+        super();
+        copyFrom(other);
+    }
+
+    /**
      * Instantiates a dual conic where provided lines belong to its locus.
      *
      * @param line1 1st line.
@@ -86,6 +97,16 @@ public class DualConic extends BaseConic implements Serializable {
     public DualConic(final Line2D line1, final Line2D line2, final Line2D line3, final Line2D line4, final Line2D line5)
             throws CoincidentLinesException {
         setParametersFromLines(line1, line2, line3, line4, line5);
+    }
+
+    /**
+     * Creates a copy of this dual conic.
+     *
+     * @return a new dual conic with the same state.
+     */
+    @Override
+    public DualConic copy() {
+        return new DualConic(this);
     }
 
     /**

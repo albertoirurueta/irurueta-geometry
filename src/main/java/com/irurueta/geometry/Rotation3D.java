@@ -39,7 +39,7 @@ import java.io.Serializable;
  * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-sola-arxiv">bib-sola-arxiv</a>).
  */
 @SuppressWarnings("DuplicatedCode")
-public abstract class Rotation3D implements Serializable {
+public abstract class Rotation3D implements Serializable, Copyable<Rotation3D> {
 
     /**
      * Constant defining threshold to determine whether a matrix is orthogonal
@@ -82,6 +82,18 @@ public abstract class Rotation3D implements Serializable {
      * Empty constructor.
      */
     protected Rotation3D() {
+    }
+
+    /**
+     * Copies the state of this instance into provided instance.
+     *
+     * @param result instance where the copy is stored.
+     * @throws NullPointerException     if {@code result} is {@code null}.
+     * @throws IllegalArgumentException if {@code result} is not of the same concrete class as this instance.
+     */
+    @Override
+    public void copyTo(final Rotation3D result) {
+        result.copyFrom(this);
     }
 
     /**

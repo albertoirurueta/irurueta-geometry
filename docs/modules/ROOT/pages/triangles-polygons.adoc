@@ -481,6 +481,11 @@ from first principles. See the xref:reference.adoc#bibliography[full bibliograph
 * `Triangulator2D`, `Triangulator3D`, `TriangulatorMethod`, `TriangulatorException` (see xref:triangulation.adoc[])
 * `PlanarProjection`, `ProjectedTriangulation` (package-private helpers)
 
+[#copying]
+== Copying
+
+`Rectangle`, `Triangle2D`/`3D` and `Polygon2D`/`3D` implement `Copyable` and copy their vertices. A copied polygon keeps its triangulator method, its `triangulated` flag and its cached triangles, which refer to the vertices of the copy, not to those of the source. See xref:copying-entities.adoc[].
+
 == Related pages
 
 * xref:notation.adoc[] -- symbols and the section template used here.
@@ -496,3 +501,4 @@ from first principles. See the xref:reference.adoc#bibliography[full bibliograph
   tetrahedralization.
 * xref:boxes-kdtrees.adoc[] -- `Box2D`/`Box3D`, used for spatial indexing of point sets rather than polygons.
 * xref:pinhole-camera.adoc[] -- projecting 3D triangles/polygons into the image.
+* xref:copying-entities.adoc[] -- copying these entities with `Copyable`: `copy()`, `copyFrom()`, `copyTo()` and copy constructors.

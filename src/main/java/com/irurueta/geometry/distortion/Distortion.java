@@ -15,6 +15,7 @@
  */
 package com.irurueta.geometry.distortion;
 
+import com.irurueta.geometry.Copyable;
 import com.irurueta.geometry.NotSupportedException;
 import com.irurueta.geometry.Point2D;
 
@@ -33,10 +34,13 @@ import java.util.List;
  * If a coordinate of a point to be distorted or un-distorted is not finite, or a coordinate of the result is not
  * finite (e.g. because of an overflow), a {@link DistortionException} is raised and the output point is not modified.
  * <p>
+ * Distortions are {@link Copyable}: copies are deep and only instances of the same concrete class can be copied into
+ * each other.
+ * <p>
  * See the documentation page
  * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/lens-distortion.html">Lens Distortion</a>.
  */
-public abstract class Distortion implements Serializable {
+public abstract class Distortion implements Serializable, Copyable<Distortion> {
 
     /**
      * Constructor.
@@ -73,6 +77,19 @@ public abstract class Distortion implements Serializable {
             case THIN_PRISM_FISHEYE_DISTORTION -> new ThinPrismFisheyeDistortion(copy);
             case DIVISION_DISTORTION -> new DivisionDistortion(copy);
         };
+    }
+
+    /**
+     * Copies the state of this instance into provided instance.
+     *
+     * @param result instance where the copy is stored.
+     * @throws NullPointerException     if provided instance is {@code null}.
+     * @throws IllegalArgumentException if provided instance is not of the same concrete class as this instance
+     *                                  (provided instance is left unmodified).
+     */
+    @Override
+    public void copyTo(final Distortion result) {
+        result.copyFrom(this);
     }
 
     /**

@@ -27,7 +27,7 @@ import java.util.Arrays;
  * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/conics-quadrics.html">Conics
  * and Quadrics</a>). Wikipedia: https://en.wikipedia.org/wiki/Quadric
  */
-public class Ellipsoid implements Serializable {
+public class Ellipsoid implements Serializable, Copyable<Ellipsoid> {
 
     /**
      * Number of dimensions.
@@ -78,6 +78,57 @@ public class Ellipsoid implements Serializable {
      */
     public Ellipsoid(final Point3D center, final double[] semiAxesLengths, final Rotation3D rotation) {
         setCenterAxesAndRotation(center, semiAxesLengths, rotation);
+    }
+
+    /**
+     * Copy constructor.
+     *
+     * @param other instance to copy from.
+     * @throws NullPointerException if provided instance is {@code null}.
+     */
+    public Ellipsoid(final Ellipsoid other) {
+        copyFrom(other);
+    }
+
+    /**
+     * Creates a deep copy of this instance.
+     *
+     * @return a new instance of the same class with the same state.
+     */
+    @Override
+    public Ellipsoid copy() {
+        return new Ellipsoid(this);
+    }
+
+    /**
+     * Replaces the whole state of this instance with a deep copy of the state of provided instance.
+     *
+     * @param other instance to copy from.
+     * @throws NullPointerException     if provided instance is {@code null}.
+     * @throws IllegalArgumentException if provided instance is not of the same concrete class as this instance (this
+     *                                  instance is left unmodified).
+     */
+    @Override
+    public void copyFrom(final Ellipsoid other) {
+        if (other.getClass() != getClass()) {
+            throw new IllegalArgumentException("Instances must be of the same class");
+        }
+        center = other.center != null ? other.center.copy() : null;
+        semiAxesLengths = other.semiAxesLengths != null ? other.semiAxesLengths.clone() : null;
+        rotation = other.rotation != null ? other.rotation.copy() : null;
+    }
+
+    /**
+     * Copies the state of this instance into provided instance.
+     *
+     * @param result instance where the copy is stored.
+     * @throws NullPointerException     if provided instance is {@code null}.
+     * @throws IllegalArgumentException if provided instance is not of the same concrete class as this instance
+     *                                  (provided instance is left unmodified).
+     */
+    @Override
+    public void copyTo(final Ellipsoid result) {
+        result.copyFrom(this);
     }
 
     /**

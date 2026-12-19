@@ -28,7 +28,7 @@ import java.io.Serializable;
  * and Quadrics</a>). Wikipedia: https://en.wikipedia.org/wiki/Quadric
  */
 @SuppressWarnings("WeakerAccess")
-public class Sphere implements Serializable {
+public class Sphere implements Serializable, Copyable<Sphere> {
 
     /**
      * Constant defining minimum allowed radius.
@@ -108,6 +108,56 @@ public class Sphere implements Serializable {
      */
     public Sphere(final Quadric quadric) {
         setFromQuadric(quadric);
+    }
+
+    /**
+     * Copy constructor.
+     *
+     * @param other instance to copy from.
+     * @throws NullPointerException if provided instance is {@code null}.
+     */
+    public Sphere(final Sphere other) {
+        copyFrom(other);
+    }
+
+    /**
+     * Creates a deep copy of this instance.
+     *
+     * @return a new instance of the same class with the same state.
+     */
+    @Override
+    public Sphere copy() {
+        return new Sphere(this);
+    }
+
+    /**
+     * Replaces the whole state of this instance with a deep copy of the state of provided instance.
+     *
+     * @param other instance to copy from.
+     * @throws NullPointerException     if provided instance is {@code null}.
+     * @throws IllegalArgumentException if provided instance is not of the same concrete class as this instance (this
+     *                                  instance is left unmodified).
+     */
+    @Override
+    public void copyFrom(final Sphere other) {
+        if (other.getClass() != getClass()) {
+            throw new IllegalArgumentException("Instances must be of the same class");
+        }
+        center = other.center != null ? other.center.copy() : null;
+        radius = other.radius;
+    }
+
+    /**
+     * Copies the state of this instance into provided instance.
+     *
+     * @param result instance where the copy is stored.
+     * @throws NullPointerException     if provided instance is {@code null}.
+     * @throws IllegalArgumentException if provided instance is not of the same concrete class as this instance
+     *                                  (provided instance is left unmodified).
+     */
+    @Override
+    public void copyTo(final Sphere result) {
+        result.copyFrom(this);
     }
 
     /**

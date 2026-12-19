@@ -356,6 +356,19 @@ public abstract class Point2D implements Serializable, Point<Point2D> {
     }
 
     /**
+     * Copies the state of this point into provided point. It is equivalent to {@code result.copyFrom(this)}.
+     *
+     * @param result point where the copy is stored.
+     * @throws NullPointerException     if {@code result} is {@code null}.
+     * @throws IllegalArgumentException if {@code result} is not of the same concrete class as this point
+     *                                  ({@code result} is left unmodified).
+     */
+    @Override
+    public void copyTo(final Point2D result) {
+        result.copyFrom(this);
+    }
+
+    /**
      * Returns Euclidean distance between this point and provided point.
      *
      * @param point Point to compare.

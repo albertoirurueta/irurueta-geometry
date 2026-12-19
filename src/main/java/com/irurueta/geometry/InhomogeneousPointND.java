@@ -102,6 +102,46 @@ public class InhomogeneousPointND extends PointND {
     }
 
     /**
+     * Copy constructor. It makes an exact copy of provided point.
+     *
+     * @param point point to copy from.
+     * @throws NullPointerException if provided point is {@code null}.
+     */
+    public InhomogeneousPointND(final InhomogeneousPointND point) {
+        coordinates = point.coordinates.clone();
+    }
+
+    /**
+     * Creates a deep copy of this point.
+     *
+     * @return a new point of the same class with the same state.
+     */
+    @Override
+    public InhomogeneousPointND copy() {
+        return new InhomogeneousPointND(this);
+    }
+
+    /**
+     * Replaces the coordinates of this point with a copy of the coordinates of provided point.
+     *
+     * @param other point to copy from.
+     * @throws NullPointerException     if provided point is {@code null}.
+     * @throws IllegalArgumentException if provided point is not an instance of {@link InhomogeneousPointND} or
+     *                                  has a different number of dimensions (this point is left unmodified).
+     */
+    @Override
+    public void copyFrom(final PointND other) {
+        if (other.getClass() != getClass()) {
+            throw new IllegalArgumentException("other must be of the same class as this point");
+        }
+        final var point = (InhomogeneousPointND) other;
+        if (point.coordinates.length != coordinates.length) {
+            throw new IllegalArgumentException("other must have " + coordinates.length + " coordinates");
+        }
+        System.arraycopy(point.coordinates, 0, coordinates, 0, coordinates.length);
+    }
+
+    /**
      * Returns number of dimensions of this point.
      *
      * @return number of dimensions.

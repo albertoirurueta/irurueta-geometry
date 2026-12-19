@@ -322,6 +322,51 @@ public class PinholeCamera extends Camera implements Serializable {
 
 
     /**
+     * Copy constructor.
+     * Creates a deep copy of provided camera, including its flags and cached decomposition.
+     *
+     * @param camera camera to be copied.
+     * @throws NullPointerException if {@code camera} is {@code null}.
+     */
+    public PinholeCamera(final PinholeCamera camera) {
+        this();
+        copyFrom(camera);
+    }
+
+    /**
+     * Creates a deep copy of this instance.
+     *
+     * @return a new {@link PinholeCamera} with the same state.
+     */
+    @Override
+    public PinholeCamera copy() {
+        return new PinholeCamera(this);
+    }
+
+    /**
+     * Replaces the state of this instance with a deep copy of the state of provided instance.
+     * Flags and cached intrinsic parameters, rotation and camera center are copied as they are, without
+     * decomposing or normalizing anything.
+     *
+     * @param other instance to copy from.
+     * @throws NullPointerException     if {@code other} is {@code null}.
+     * @throws IllegalArgumentException if {@code other} is not of the same concrete class as this instance.
+     */
+    @Override
+    public void copyFrom(final Camera other) {
+        if (other.getClass() != getClass()) {
+            throw new IllegalArgumentException("Instances must be of the same class");
+        }
+        final var camera = (PinholeCamera) other;
+        internalMatrix = new Matrix(camera.internalMatrix);
+        normalized = camera.normalized;
+        cameraSignFixed = camera.cameraSignFixed;
+        intrinsicParameters = camera.intrinsicParameters != null ? camera.intrinsicParameters.copy() : null;
+        cameraRotation = camera.cameraRotation != null ? camera.cameraRotation.copy() : null;
+        cameraCenter = camera.cameraCenter != null ? camera.cameraCenter.copy() : null;
+    }
+
+    /**
      * Projects a 3D point into a 2D point in a retinal plane.
      *
      * @param inputPoint 3D point to be projected.

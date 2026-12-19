@@ -467,4 +467,128 @@ class Line3DTest {
         assertEquals(line1.getPlane1(), line2.getPlane1());
         assertEquals(line1.getPlane2(), line2.getPlane2());
     }
+
+    @Test
+    void copy_whenNormalized_returnsEqualIndependentInstance() throws CoincidentPlanesException {
+        final var source = new Line3D(new Plane(1.0, 2.0, 3.0, 4.0), new Plane(-2.0, 1.0, 5.0, 0.5));
+        source.normalize();
+
+        final var copy = source.copy();
+
+        assertNotSame(source, copy);
+        assertSame(Line3D.class, copy.getClass());
+        assertPlanesCopied(source, copy);
+        assertTrue(copy.isNormalized());
+
+        final var expected = source.copy();
+        source.getPlane1().setParameters(9.0, 8.0, 7.0, 6.0);
+        assertPlaneEquals(expected.getPlane1(), copy.getPlane1());
+        copy.getPlane2().setParameters(1.0, 1.0, 1.0, 1.0);
+        assertPlaneEquals(expected.getPlane2(), source.getPlane2());
+    }
+
+    @Test
+    void constructor_whenCopiedInstanceIsValid_copiesPlanesWithoutValidation() throws CoincidentPlanesException {
+        final var source = new Line3D(new Plane(1.0, 2.0, 3.0, 4.0), new Plane(-2.0, 1.0, 5.0, 0.5));
+
+        final var copy = new Line3D(source);
+
+        assertNotSame(source.getPlane1(), copy.getPlane1());
+        assertNotSame(source.getPlane2(), copy.getPlane2());
+        assertPlanesCopied(source, copy);
+    }
+
+    @Test
+    void constructor_whenCopiedInstanceIsNull_throwsNullPointerException() {
+        assertThrows(NullPointerException.class, () -> new Line3D((Line3D) null));
+    }
+
+    @Test
+    void copyFrom_whenSameClass_copiesStateAndReplacesPlanes() throws CoincidentPlanesException {
+        final var source = new Line3D(new Plane(1.0, 2.0, 3.0, 4.0), new Plane(-2.0, 1.0, 5.0, 0.5));
+        source.normalize();
+        final var destination = new Line3D(new Plane(4.0, 5.0, 6.0, 7.0), new Plane(1.0, 0.0, 0.0, 1.0));
+        final var previousPlane1 = destination.getPlane1();
+        final var previousPlane2 = destination.getPlane2();
+        final var expectedPrevious1 = previousPlane1.copy();
+        final var expectedPrevious2 = previousPlane2.copy();
+
+        destination.copyFrom(source);
+
+        assertPlanesCopied(source, destination);
+        assertNotSame(previousPlane1, destination.getPlane1());
+        assertNotSame(previousPlane2, destination.getPlane2());
+        assertPlaneEquals(expectedPrevious1, previousPlane1);
+        assertPlaneEquals(expectedPrevious2, previousPlane2);
+    }
+
+    @Test
+    void copyFrom_whenDifferentClass_throwsIllegalArgumentExceptionAndLeavesDestinationUnmodified()
+            throws CoincidentPlanesException {
+        final var destination = new Line3D(new Plane(4.0, 5.0, 6.0, 7.0), new Plane(1.0, 0.0, 0.0, 1.0));
+        final var expected = destination.copy();
+        final var other = new Line3D(new Plane(1.0, 2.0, 3.0, 4.0), new Plane(-2.0, 1.0, 5.0, 0.5)) {
+        };
+
+        assertThrows(IllegalArgumentException.class, () -> destination.copyFrom(other));
+
+        assertPlanesCopied(expected, destination);
+    }
+
+    @Test
+    void copyFrom_whenNull_throwsNullPointerException() throws CoincidentPlanesException {
+        final var destination = new Line3D(new Plane(4.0, 5.0, 6.0, 7.0), new Plane(1.0, 0.0, 0.0, 1.0));
+
+        assertThrows(NullPointerException.class, () -> destination.copyFrom(null));
+    }
+
+    @Test
+    void copyFrom_whenCopyingIntoItself_hasNoEffect() throws CoincidentPlanesException {
+        final var instance = new Line3D(new Plane(1.0, 2.0, 3.0, 4.0), new Plane(-2.0, 1.0, 5.0, 0.5));
+        final var expected = instance.copy();
+
+        instance.copyFrom(instance);
+
+        assertPlanesCopied(expected, instance);
+    }
+
+    @Test
+    void copyTo_whenSameClass_copiesState() throws CoincidentPlanesException {
+        final var source = new Line3D(new Plane(1.0, 2.0, 3.0, 4.0), new Plane(-2.0, 1.0, 5.0, 0.5));
+        final var result = new Line3D(new Plane(4.0, 5.0, 6.0, 7.0), new Plane(1.0, 0.0, 0.0, 1.0));
+
+        source.copyTo(result);
+
+        assertPlanesCopied(source, result);
+        assertNotSame(source.getPlane1(), result.getPlane1());
+    }
+
+    @Test
+    void copyTo_whenDifferentClass_throwsIllegalArgumentException() throws CoincidentPlanesException {
+        final var source = new Line3D(new Plane(1.0, 2.0, 3.0, 4.0), new Plane(-2.0, 1.0, 5.0, 0.5));
+        final var result = new Line3D(new Plane(4.0, 5.0, 6.0, 7.0), new Plane(1.0, 0.0, 0.0, 1.0)) {
+        };
+
+        assertThrows(IllegalArgumentException.class, () -> source.copyTo(result));
+    }
+
+    @Test
+    void copyTo_whenNull_throwsNullPointerException() throws CoincidentPlanesException {
+        final var source = new Line3D(new Plane(1.0, 2.0, 3.0, 4.0), new Plane(-2.0, 1.0, 5.0, 0.5));
+
+        assertThrows(NullPointerException.class, () -> source.copyTo(null));
+    }
+
+    private static void assertPlanesCopied(final Line3D expected, final Line3D actual) {
+        assertPlaneEquals(expected.getPlane1(), actual.getPlane1());
+        assertPlaneEquals(expected.getPlane2(), actual.getPlane2());
+    }
+
+    private static void assertPlaneEquals(final Plane expected, final Plane actual) {
+        assertEquals(expected.getA(), actual.getA(), 0.0);
+        assertEquals(expected.getB(), actual.getB(), 0.0);
+        assertEquals(expected.getC(), actual.getC(), 0.0);
+        assertEquals(expected.getD(), actual.getD(), 0.0);
+        assertEquals(expected.isNormalized(), actual.isNormalized());
+    }
 }

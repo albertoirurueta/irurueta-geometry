@@ -76,6 +76,17 @@ public class Accuracy3D extends Accuracy {
     }
 
     /**
+     * Copy constructor. Copies all state without recomputing it.
+     *
+     * @param accuracy instance to copy from.
+     * @throws NullPointerException if provided instance is null.
+     */
+    public Accuracy3D(final Accuracy3D accuracy) {
+        super();
+        copyFrom(accuracy);
+    }
+
+    /**
      * Gets number of dimensions.
      *
      * @return always returns 3.
@@ -83,6 +94,16 @@ public class Accuracy3D extends Accuracy {
     @Override
     public int getNumberOfDimensions() {
         return Point3D.POINT3D_INHOMOGENEOUS_COORDINATES_LENGTH;
+    }
+
+    /**
+     * Creates a deep copy of this instance.
+     *
+     * @return a new instance with the same state.
+     */
+    @Override
+    public Accuracy3D copy() {
+        return new Accuracy3D(this);
     }
 
     /**

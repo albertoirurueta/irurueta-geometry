@@ -656,4 +656,78 @@ class Rotation2DTest {
         assertEquals(rotation1, rotation2);
         assertNotSame(rotation1, rotation2);
     }
+
+    @Test
+    void copy_whenCalled_returnsEqualIndependentInstance() {
+        final var rotation = new Rotation2D(0.7);
+
+        final var copy = rotation.copy();
+
+        assertNotSame(rotation, copy);
+        assertEquals(0.7, copy.getTheta(), 0.0);
+
+        rotation.setTheta(1.0);
+        assertEquals(0.7, copy.getTheta(), 0.0);
+        copy.setTheta(2.0);
+        assertEquals(1.0, rotation.getTheta(), 0.0);
+    }
+
+    @Test
+    void copyFrom_whenValid_copiesTheta() {
+        final var source = new Rotation2D(0.7);
+        final var destination = new Rotation2D(0.1);
+
+        destination.copyFrom(source);
+
+        assertEquals(0.7, destination.getTheta(), 0.0);
+        assertEquals(0.7, source.getTheta(), 0.0);
+    }
+
+    @Test
+    void copyFrom_whenSelf_hasNoEffect() {
+        final var rotation = new Rotation2D(0.7);
+
+        rotation.copyFrom(rotation);
+
+        assertEquals(0.7, rotation.getTheta(), 0.0);
+    }
+
+    @Test
+    void copyFrom_whenNull_throwsNullPointerException() {
+        final var rotation = new Rotation2D(0.7);
+
+        assertThrows(NullPointerException.class, () -> rotation.copyFrom(null));
+        assertEquals(0.7, rotation.getTheta(), 0.0);
+    }
+
+    @Test
+    void copyFrom_whenDifferentClass_throwsIllegalArgumentExceptionAndLeavesDestinationUnmodified() {
+        final var subclass = new Rotation2D(0.7) {
+        };
+        final var destination = new Rotation2D(0.1);
+
+        assertThrows(IllegalArgumentException.class, () -> destination.copyFrom(subclass));
+        assertEquals(0.1, destination.getTheta(), 0.0);
+    }
+
+    @Test
+    void copyTo_whenValid_copiesTheta() {
+        final var source = new Rotation2D(0.7);
+        final var destination = new Rotation2D(0.1);
+
+        source.copyTo(destination);
+
+        assertEquals(0.7, destination.getTheta(), 0.0);
+        assertThrows(NullPointerException.class, () -> source.copyTo(null));
+    }
+
+    @Test
+    void constructor_whenCopyConstructor_copiesTheta() {
+        final var rotation = new Rotation2D(0.7);
+
+        final var copy = new Rotation2D(rotation);
+
+        assertEquals(0.7, copy.getTheta(), 0.0);
+        assertThrows(NullPointerException.class, () -> new Rotation2D((Rotation2D) null));
+    }
 }

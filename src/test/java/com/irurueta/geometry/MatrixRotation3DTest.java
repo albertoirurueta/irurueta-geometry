@@ -1263,4 +1263,78 @@ class MatrixRotation3DTest {
         }
     }
 
+    @Test
+    void copy_whenCalledThroughBaseType_returnsEqualIndependentMatrixRotation() throws AlgebraException {
+        final Rotation3D rotation = new MatrixRotation3D(new double[]{0.0, 0.0, 1.0}, 0.5);
+
+        final var copy = rotation.copy();
+
+        assertNotSame(rotation, copy);
+        assertInstanceOf(MatrixRotation3D.class, copy);
+        final var matrixCopy = (MatrixRotation3D) copy;
+        assertNotSame(((MatrixRotation3D) rotation).getInternalMatrix(), matrixCopy.getInternalMatrix());
+        assertTrue(((MatrixRotation3D) rotation).getInternalMatrix().equals(matrixCopy.getInternalMatrix(), 0.0));
+
+        final var expected = new Matrix(matrixCopy.getInternalMatrix());
+        ((MatrixRotation3D) rotation).getInternalMatrix().setElementAt(0, 0, 100.0);
+        assertTrue(expected.equals(matrixCopy.getInternalMatrix(), 0.0));
+    }
+
+    @Test
+    void copyFrom_whenValid_assignsNewMatrixWithoutModifyingPreviousOne() {
+        final var source = new MatrixRotation3D(new double[]{0.0, 0.0, 1.0}, 0.5);
+        final var destination = new MatrixRotation3D();
+        final var previous = destination.getInternalMatrix();
+        final var previousValue = previous.getElementAt(0, 0);
+
+        destination.copyFrom(source);
+
+        assertNotSame(previous, destination.getInternalMatrix());
+        assertEquals(previousValue, previous.getElementAt(0, 0), 0.0);
+        assertNotSame(source.getInternalMatrix(), destination.getInternalMatrix());
+        assertTrue(source.getInternalMatrix().equals(destination.getInternalMatrix(), 0.0));
+    }
+
+    @Test
+    void copyFrom_whenDifferentRotationType_throwsIllegalArgumentExceptionAndLeavesDestinationUnmodified() throws RotationException {
+        final var destination = new MatrixRotation3D(new double[]{0.0, 0.0, 1.0}, 0.5);
+        final var matrix = destination.getInternalMatrix();
+
+        assertThrows(IllegalArgumentException.class, () -> destination.copyFrom(new Quaternion()));
+        assertThrows(IllegalArgumentException.class, () -> destination.copyFrom(new AxisRotation3D()));
+        assertTrue(matrix.equals(destination.getInternalMatrix(), 0.0));
+        assertEquals(0.5, destination.getRotationAngle(), ABSOLUTE_ERROR);
+    }
+
+    @Test
+    void copyFrom_whenNullOrSelf_throwsNullPointerExceptionOrHasNoEffect() {
+        final var rotation = new MatrixRotation3D(new double[]{0.0, 0.0, 1.0}, 0.5);
+        final var expected = new MatrixRotation3D(rotation);
+
+        assertThrows(NullPointerException.class, () -> rotation.copyFrom(null));
+        rotation.copyFrom(rotation);
+
+        assertTrue(expected.getInternalMatrix().equals(rotation.getInternalMatrix(), 0.0));
+    }
+
+    @Test
+    void copyTo_whenValid_copiesMatrix() {
+        final var source = new MatrixRotation3D(new double[]{0.0, 0.0, 1.0}, 0.5);
+        final var destination = new MatrixRotation3D();
+
+        source.copyTo(destination);
+
+        assertTrue(source.getInternalMatrix().equals(destination.getInternalMatrix(), 0.0));
+        assertThrows(NullPointerException.class, () -> source.copyTo(null));
+        assertThrows(IllegalArgumentException.class, () -> source.copyTo(new Quaternion()));
+    }
+
+    @Test
+    void constructor_whenConversionFromRotation3D_stillWorks() throws RotationException {
+        final var quaternion = new Quaternion(new double[]{0.0, 0.0, 1.0}, 0.5);
+
+        final var converted = new MatrixRotation3D((Rotation3D) quaternion);
+
+        assertEquals(0.5, converted.getRotationAngle(), ABSOLUTE_ERROR);
+    }
 }

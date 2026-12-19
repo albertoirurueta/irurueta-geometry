@@ -486,6 +486,11 @@ Cited by the Javadoc of the rotation classes and kept here for completeness (not
   of the same material is xref:reference.adoc#bib-sola-arxiv[Sol&#224;, _Quaternion kinematics for the error-state Kalman filter_].
 * `Quaternion.matrixRotationToQuaternion` is attributed to xref:reference.adoc#bib-shepperd[Shepperd's method].
 
+[#copying]
+== Copying
+
+`Rotation2D`, `AxisRotation3D`, `MatrixRotation3D` and `Quaternion` implement `Copyable` (`Rotation3D` is the root of the 3D ones), and `copy()` keeps the representation. To change the representation use the conversions of this page instead. `Quaternion.copyTo(Quaternion)` and `clone()` are kept. See xref:copying-entities.adoc[].
+
 [#key-classes]
 == Key classes
 
@@ -527,3 +532,4 @@ https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/iruruet
   from point, line or plane correspondences, with the robust RANSAC/LMedS/MSAC/PROSAC/PROMedS wrappers.
 * xref:pinhole-camera.adoc[] -- camera orientation is stored as a `Rotation3D` (`MatrixRotation3D` after RQ
   decomposition of the camera matrix).
+* xref:copying-entities.adoc[] -- copying these entities with `Copyable`: `copy()`, `copyFrom()`, `copyTo()` and copy constructors.

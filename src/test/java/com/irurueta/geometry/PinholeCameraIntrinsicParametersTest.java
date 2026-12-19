@@ -453,6 +453,85 @@ class PinholeCameraIntrinsicParametersTest {
         assertEquals(100.0, k2.getHorizontalFocalLength(), ABSOLUTE_ERROR);
     }
 
+    /**
+     * Checks that copy, copyFrom, copyTo and the copy constructor give equal and independent instances.
+     */
+    @Test
+    void copy_whenCalled_returnsEqualIndependentInstance() {
+        final var k = new PinholeCameraIntrinsicParameters(100.0, 200.0, 10.0, 20.0, 0.5);
+
+        final var viaCopy = k.copy();
+        final var viaConstructor = new PinholeCameraIntrinsicParameters(k);
+        final var viaCopyFrom = new PinholeCameraIntrinsicParameters();
+        viaCopyFrom.copyFrom(k);
+        final var viaCopyTo = new PinholeCameraIntrinsicParameters();
+        k.copyTo(viaCopyTo);
+
+        for (final var other : new PinholeCameraIntrinsicParameters[]{viaCopy, viaConstructor, viaCopyFrom,
+                viaCopyTo}) {
+            assertNotSame(k, other);
+            assertNotSame(k.getInternalMatrix(), other.getInternalMatrix());
+            assertEquals(k.getInternalMatrix(), other.getInternalMatrix());
+        }
+
+        // independence in both directions
+        k.setHorizontalFocalLength(101.0);
+        assertEquals(100.0, viaCopy.getHorizontalFocalLength(), 0.0);
+        viaCopy.setVerticalFocalLength(201.0);
+        assertEquals(200.0, k.getVerticalFocalLength(), 0.0);
+    }
+
+    /**
+     * Checks that copyFrom replaces the internal matrix instead of overwriting the previous one.
+     */
+    @Test
+    void copyFrom_whenCalled_doesNotModifyPreviousMatrix() {
+        final var source = new PinholeCameraIntrinsicParameters(100.0, 200.0, 10.0, 20.0, 0.5);
+        final var destination = new PinholeCameraIntrinsicParameters(1.0, 2.0, 3.0, 4.0, 0.0);
+        final var previousMatrix = destination.getInternalMatrix();
+        final var previousCopy = new Matrix(previousMatrix);
+
+        destination.copyFrom(source);
+
+        assertEquals(previousCopy, previousMatrix);
+        assertEquals(source.getInternalMatrix(), destination.getInternalMatrix());
+    }
+
+    /**
+     * Checks that copying an instance of a different concrete class fails leaving the destination unmodified.
+     */
+    @Test
+    void copyFrom_whenDifferentConcreteClass_throwsIllegalArgumentException() {
+        final var source = new PinholeCameraIntrinsicParameters(100.0, 200.0, 10.0, 20.0, 0.5) {
+        };
+        final var destination = new PinholeCameraIntrinsicParameters(1.0, 2.0, 3.0, 4.0, 0.0);
+        final var expected = destination.getInternalMatrix();
+
+        assertThrows(IllegalArgumentException.class, () -> destination.copyFrom(source));
+        assertThrows(IllegalArgumentException.class, () -> source.copyTo(destination));
+
+        assertEquals(expected, destination.getInternalMatrix());
+    }
+
+    /**
+     * Checks that null arguments throw and that copying into itself has no effect.
+     */
+    @Test
+    void copyFrom_whenNullOrSelf_throwsNullPointerExceptionOrKeepsState() {
+        final var k = new PinholeCameraIntrinsicParameters(100.0, 200.0, 10.0, 20.0, 0.5);
+        final var expected = new Matrix(k.getInternalMatrix());
+
+        assertThrows(NullPointerException.class, () -> k.copyFrom(null));
+        assertThrows(NullPointerException.class, () -> k.copyTo(null));
+        assertThrows(NullPointerException.class, () -> new PinholeCameraIntrinsicParameters(
+                (PinholeCameraIntrinsicParameters) null));
+
+        k.copyFrom(k);
+        k.copyTo(k);
+
+        assertEquals(expected, k.getInternalMatrix());
+    }
+
     @Test
     void isValidMatrix_whenValidAndInvalidMatrices_returnsExpectedResult() throws WrongSizeException {
 

@@ -9,6 +9,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Added the `Copyable` interface (`copy()`, `copyFrom()`, `copyTo()`), implemented by every entity: points, lines, planes,
+  conics, quadrics, circles, ellipses, spheres, ellipsoids, rectangles, triangles, polygons, boxes, rotations, affine
+  parameters, transformations, accuracies, `PinholeCamera`, `PinholeCameraIntrinsicParameters`, lens distortions and
+  `DistortedPinholeCamera`, and a public copy constructor in every concrete class (except `InverseDistortion`, whose
+  `new InverseDistortion(distortion)` still wraps its argument; use `copy()`). Copies are deep and exact, keep the concrete
+  type and throw `IllegalArgumentException` for a different concrete class (#36).
+- Compatibility of `Copyable`: classes outside the library that extend `Point`, `Point2D`, `Point3D`, `PointND`,
+  `BaseConic`, `BaseQuadric`, `Box`, `Camera`, `Rotation3D`, `Transformation2D`, `Transformation3D`, `Accuracy`,
+  `Distortion` or `NormalizedDistortion` must implement the new methods. A call with a literal `null` can be ambiguous in
+  one-argument constructors (e.g. `new RadialDistortion(null)`, `new Circle(null)`): add a cast. Entities without a
+  `serialVersionUID` have a new default one, so instances serialized with previous versions can no longer be read (#36).
 - Added estimators of the six remaining lens distortion models (Brown-Conrady, rational, Kannala-Brandt, field of view,
   thin prism fisheye and division), selected by a `DistortionKind`, in `com.irurueta.geometry.distortion.estimators`:
   `DistortionEstimator`, `LMSEDistortionEstimator`, `WeightedDistortionEstimator`, `DistortionRobustEstimator` with its

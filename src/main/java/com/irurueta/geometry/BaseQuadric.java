@@ -32,7 +32,7 @@ import java.io.Serializable;
  * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/conics-quadrics.html">Conics
  * and Quadrics</a>.
  */
-public abstract class BaseQuadric implements Serializable {
+public abstract class BaseQuadric implements Serializable, Copyable<BaseQuadric> {
     /**
      * Number of rows of one matrix that contains quadric parameters.
      */
@@ -440,6 +440,47 @@ public abstract class BaseQuadric implements Serializable {
     public void setJ(final double j) {
         this.j = j;
         normalized = false;
+    }
+
+    /**
+     * Replaces the whole state of this quadric (parameters and normalization flag) with a copy of the state of
+     * provided quadric. Nothing is normalized or recomputed.
+     *
+     * @param other quadric to copy from.
+     * @throws NullPointerException     if {@code other} is {@code null}.
+     * @throws IllegalArgumentException if {@code other} is not of the same concrete class as this instance (this
+     *                                  instance is left unmodified).
+     */
+    @Override
+    public void copyFrom(final BaseQuadric other) {
+        if (other.getClass() != getClass()) {
+            throw new IllegalArgumentException("Instances must be of the same concrete class");
+        }
+
+        a = other.a;
+        b = other.b;
+        c = other.c;
+        d = other.d;
+        e = other.e;
+        f = other.f;
+        g = other.g;
+        h = other.h;
+        i = other.i;
+        j = other.j;
+        normalized = other.normalized;
+    }
+
+    /**
+     * Copies the state of this quadric into provided quadric. It is equivalent to {@code result.copyFrom(this)}.
+     *
+     * @param result quadric where the copy is stored.
+     * @throws NullPointerException     if {@code result} is {@code null}.
+     * @throws IllegalArgumentException if {@code result} is not of the same concrete class as this instance
+     *                                  ({@code result} is left unmodified).
+     */
+    @Override
+    public void copyTo(final BaseQuadric result) {
+        result.copyFrom(this);
     }
 
     /**

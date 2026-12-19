@@ -945,6 +945,11 @@ https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/iruruet
 https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/distortion/DistortedPinholeCamera.html[Javadoc]
 |===
 
+[#copying]
+== Copying
+
+`Distortion` implements `Copyable`, and the seven models and `InverseDistortion` have `copy()`. Derived fields (such as `kInv` or `maxAngle`) are copied too. `InverseDistortion` has no copy constructor, because `new InverseDistortion(distortion)` wraps its argument: use `copy()`. See xref:copying-entities.adoc[].
+
 == Related pages
 
 * xref:pinhole-camera.adoc[] -- the linear camera that these models complement.
@@ -956,3 +961,4 @@ https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/iruruet
 * xref:estimators.adoc#radial-distortion-estimators[Estimators] -- radial distortion estimators, including the robust ones.
 * xref:estimators.adoc#distortion-estimators[Estimators of the other models] -- least squares, weighted and robust
   estimators of the Brown-Conrady, rational, Kannala-Brandt, field of view, thin prism fisheye and division models.
+* xref:copying-entities.adoc[] -- copying these entities with `Copyable`: `copy()`, `copyFrom()`, `copyTo()` and copy constructors.

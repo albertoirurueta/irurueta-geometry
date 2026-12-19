@@ -33,7 +33,7 @@ import java.io.Serializable;
  * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/conics-quadrics.html">Conics
  * and Quadrics</a>.
  */
-public abstract class BaseConic implements Serializable {
+public abstract class BaseConic implements Serializable, Copyable<BaseConic> {
     /**
      * Number of rows of one matrix that contains conic parameters.
      */
@@ -330,6 +330,43 @@ public abstract class BaseConic implements Serializable {
     public void setF(final double f) {
         this.f = f;
         normalized = false;
+    }
+
+    /**
+     * Replaces the whole state of this conic (parameters and normalization flag) with a copy of the state of
+     * provided conic. Nothing is normalized or recomputed.
+     *
+     * @param other conic to copy from.
+     * @throws NullPointerException     if {@code other} is {@code null}.
+     * @throws IllegalArgumentException if {@code other} is not of the same concrete class as this instance (this
+     *                                  instance is left unmodified).
+     */
+    @Override
+    public void copyFrom(final BaseConic other) {
+        if (other.getClass() != getClass()) {
+            throw new IllegalArgumentException("Instances must be of the same concrete class");
+        }
+
+        a = other.a;
+        b = other.b;
+        c = other.c;
+        d = other.d;
+        e = other.e;
+        f = other.f;
+        normalized = other.normalized;
+    }
+
+    /**
+     * Copies the state of this conic into provided conic. It is equivalent to {@code result.copyFrom(this)}.
+     *
+     * @param result conic where the copy is stored.
+     * @throws NullPointerException     if {@code result} is {@code null}.
+     * @throws IllegalArgumentException if {@code result} is not of the same concrete class as this instance
+     *                                  ({@code result} is left unmodified).
+     */
+    @Override
+    public void copyTo(final BaseConic result) {
+        result.copyFrom(this);
     }
 
     /**

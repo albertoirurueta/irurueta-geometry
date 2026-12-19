@@ -30,7 +30,7 @@ import java.io.Serializable;
  * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/boxes-kdtrees.html">Boxes
  * and KD-Trees</a>.
  */
-public class Rectangle implements Serializable {
+public class Rectangle implements Serializable, Copyable<Rectangle> {
 
     /**
      * Constant defining default threshold value used when none is provided.
@@ -85,6 +85,56 @@ public class Rectangle implements Serializable {
      */
     public Rectangle(final Box2D box) {
         fromBox(box);
+    }
+
+    /**
+     * Copy constructor.
+     *
+     * @param other instance to copy from.
+     * @throws NullPointerException if provided instance is {@code null}.
+     */
+    public Rectangle(final Rectangle other) {
+        copyFrom(other);
+    }
+
+    /**
+     * Creates a deep copy of this instance.
+     *
+     * @return a new instance of the same class with the same state.
+     */
+    @Override
+    public Rectangle copy() {
+        return new Rectangle(this);
+    }
+
+    /**
+     * Replaces the whole state of this instance with a deep copy of the state of provided instance.
+     *
+     * @param other instance to copy from.
+     * @throws NullPointerException     if provided instance is {@code null}.
+     * @throws IllegalArgumentException if provided instance is not of the same concrete class as this instance (this
+     *                                  instance is left unmodified).
+     */
+    @Override
+    public void copyFrom(final Rectangle other) {
+        if (other.getClass() != getClass()) {
+            throw new IllegalArgumentException("Instances must be of the same class");
+        }
+        topLeft = other.topLeft != null ? other.topLeft.copy() : null;
+        bottomRight = other.bottomRight != null ? other.bottomRight.copy() : null;
+    }
+
+    /**
+     * Copies the state of this instance into provided instance.
+     *
+     * @param result instance where the copy is stored.
+     * @throws NullPointerException     if provided instance is {@code null}.
+     * @throws IllegalArgumentException if provided instance is not of the same concrete class as this instance
+     *                                  (provided instance is left unmodified).
+     */
+    @Override
+    public void copyTo(final Rectangle result) {
+        result.copyFrom(this);
     }
 
     /**

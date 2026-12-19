@@ -520,6 +520,45 @@ public class ProjectiveTransformation2D extends Transformation2D implements Seri
     }
 
     /**
+     * Copy constructor. Makes an independent deep copy of provided transformation.
+     *
+     * @param other transformation to copy from.
+     * @throws NullPointerException if provided transformation is {@code null}.
+     */
+    public ProjectiveTransformation2D(final ProjectiveTransformation2D other) {
+        super();
+        copyFrom(other);
+    }
+
+    /**
+     * Creates a deep copy of this transformation.
+     *
+     * @return a new transformation of the same class with the same state.
+     */
+    @Override
+    public ProjectiveTransformation2D copy() {
+        return new ProjectiveTransformation2D(this);
+    }
+
+    /**
+     * Replaces the state of this transformation with a deep copy of the state of provided transformation.
+     *
+     * @param other transformation to copy from.
+     * @throws NullPointerException     if provided transformation is {@code null}.
+     * @throws IllegalArgumentException if provided transformation is not of the same concrete class as this
+     *                                  transformation (this transformation is left unmodified).
+     */
+    @Override
+    public void copyFrom(final Transformation2D other) {
+        if (other.getClass() != getClass()) {
+            throw new IllegalArgumentException("other must be of the same class as this transformation");
+        }
+        final var source = (ProjectiveTransformation2D) other;
+        t = source.t != null ? new Matrix(source.t) : null;
+        normalized = source.normalized;
+    }
+
+    /**
      * Returns internal matrix containing this transformation data.
      * Point transformation is computed as t * x, where x is a 2D point
      * expressed using homogeneous coordinates.

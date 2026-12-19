@@ -29,6 +29,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ProjectiveTransformation3DTest {
 
+    private static final double COPY_TOLERANCE = 1e-12;
+
     private static final int PINHOLE_CAMERA_ROWS = 3;
     private static final int PINHOLE_CAMERA_COLS = 4;
 
@@ -5711,6 +5713,192 @@ class ProjectiveTransformation3DTest {
         assertThrows(InvalidTransformationMatrixException.class, transformation::toAffine);
     }
 
+    /**
+     * Checks that the copy constructor makes an independent deep copy.
+     */
+    @Test
+    void constructor_whenCopying_makesIndependentCopy() throws WrongSizeException {
+        final var source = sampleA();
+        final var expected = sampleA();
+
+        final var copy = new ProjectiveTransformation3D(source);
+
+        assertSameState(expected, copy);
+        mutate(source);
+        assertSameState(expected, copy);
+        final var expectedSource = sampleA();
+        final var source2 = sampleA();
+        final var copy2 = new ProjectiveTransformation3D(source2);
+        mutate(copy2);
+        assertSameState(expectedSource, source2);
+        assertNotSame(source, copy);
+    }
+
+    /**
+     * Checks that the copy constructor rejects a {@code null} argument.
+     */
+    @Test
+    void constructor_whenCopyingNull_throwsNullPointerException() {
+        assertThrows(NullPointerException.class, () -> new ProjectiveTransformation3D((ProjectiveTransformation3D) null));
+    }
+
+    /**
+     * Checks that {@code copy()} returns an equal and independent instance of the same class, also when it
+     * is called through a reference of the base type.
+     */
+    @Test
+    void copy_whenCalled_returnsIndependentInstanceOfSameClass() throws WrongSizeException {
+        final var source = sampleA();
+        final var expected = sampleA();
+
+        final var copy = source.copy();
+        final Transformation3D base = source;
+        final var baseCopy = base.copy();
+
+        assertSameState(expected, copy);
+        assertEquals(ProjectiveTransformation3D.class, baseCopy.getClass());
+        assertSameState(expected, (ProjectiveTransformation3D) baseCopy);
+        mutate(source);
+        assertSameState(expected, copy);
+        assertSameState(expected, (ProjectiveTransformation3D) baseCopy);
+        final var source2 = sampleA();
+        final var copy2 = source2.copy();
+        mutate(copy2);
+        assertSameState(expected, source2);
+        assertNotSame(source, copy);
+    }
+
+    /**
+     * Checks that {@code copyFrom} copies the state, keeps both instances independent in both directions and
+     * does not modify the objects previously held by the destination.
+     */
+    @Test
+    void copyFrom_whenSameClass_copiesStateAndKeepsInstancesIndependent() throws WrongSizeException {
+        final var source = sampleA();
+        final var expected = sampleA();
+        final var destination = sampleB();
+        final var previous = nested(destination);
+        final var previousContents = contents(previous);
+
+        destination.copyFrom(source);
+
+        assertSameState(expected, destination);
+        assertArrayEquals(previousContents, contents(previous));
+        mutate(source);
+        assertSameState(expected, destination);
+        final var source2 = sampleA();
+        final var destination2 = sampleB();
+        destination2.copyFrom(source2);
+        mutate(destination2);
+        assertSameState(expected, source2);
+    }
+
+    /**
+     * Checks that {@code copyFrom} rejects an instance of a different concrete class and leaves the
+     * destination unmodified.
+     */
+    @Test
+    void copyFrom_whenDifferentClass_throwsIllegalArgumentExceptionAndKeepsDestination() throws WrongSizeException {
+        final var destination = sampleA();
+        final var expected = sampleA();
+        final var different = new AffineTransformation3D();
+
+        assertThrows(IllegalArgumentException.class, () -> destination.copyFrom(different));
+
+        assertSameState(expected, destination);
+    }
+
+    /**
+     * Checks that {@code copyFrom} rejects a {@code null} argument.
+     */
+    @Test
+    void copyFrom_whenNull_throwsNullPointerException() throws WrongSizeException {
+        final var destination = sampleA();
+        final var expected = sampleA();
+
+        assertThrows(NullPointerException.class, () -> destination.copyFrom(null));
+
+        assertSameState(expected, destination);
+    }
+
+    /**
+     * Checks that copying an instance into itself has no effect.
+     */
+    @Test
+    void copyFrom_whenSelf_hasNoEffect() throws WrongSizeException {
+        final var transformation = sampleA();
+        final var expected = sampleA();
+
+        transformation.copyFrom(transformation);
+
+        assertSameState(expected, transformation);
+    }
+
+    /**
+     * Checks that {@code copyTo} copies the state into an independent destination.
+     */
+    @Test
+    void copyTo_whenSameClass_copiesStateIntoIndependentDestination() throws WrongSizeException {
+        final var source = sampleA();
+        final var expected = sampleA();
+        final var destination = sampleB();
+
+        source.copyTo(destination);
+
+        assertSameState(expected, destination);
+        mutate(source);
+        assertSameState(expected, destination);
+    }
+
+    /**
+     * Checks that {@code copyTo} rejects a destination of a different concrete class and leaves it unmodified.
+     */
+    @Test
+    void copyTo_whenDifferentClass_throwsIllegalArgumentExceptionAndKeepsDestination() throws WrongSizeException {
+        final var source = sampleA();
+        final var destination = new AffineTransformation3D();
+        final var expected = new AffineTransformation3D();
+
+        assertThrows(IllegalArgumentException.class, () -> source.copyTo(destination));
+
+        assertEquals(expected.getClass(), destination.getClass());
+        assertTrue(expected.asMatrix().equals(destination.asMatrix(), COPY_TOLERANCE));
+    }
+
+    /**
+     * Checks that {@code copyTo} rejects a {@code null} destination.
+     */
+    @Test
+    void copyTo_whenNull_throwsNullPointerException() throws WrongSizeException {
+        final var source = sampleA();
+
+        assertThrows(NullPointerException.class, () -> source.copyTo(null));
+    }
+
+    /**
+     * Checks that the normalization flag is copied together with the matrix.
+     */
+    @Test
+    void copyFrom_whenSourceIsNormalized_keepsNormalizationFlag() throws WrongSizeException {
+        final var normalizedSource = sampleA();
+        normalizedSource.normalize();
+        final var notNormalizedSource = sampleA();
+        notNormalizedSource.setT(matrix(4, 0.0));
+
+        final var normalizedCopy = normalizedSource.copy();
+        final var notNormalizedCopy = notNormalizedSource.copy();
+        normalizedCopy.getT().multiplyByScalar(5.0);
+        notNormalizedCopy.getT().multiplyByScalar(5.0);
+        final var scaledNormalized = new Matrix(normalizedCopy.getT());
+        final var scaledNotNormalized = new Matrix(notNormalizedCopy.getT());
+        normalizedCopy.normalize();
+        notNormalizedCopy.normalize();
+
+        // a normalized copy does not normalize again, whereas a not normalized one does
+        assertTrue(scaledNormalized.equals(normalizedCopy.getT(), COPY_TOLERANCE));
+        assertFalse(scaledNotNormalized.equals(notNormalizedCopy.getT(), COPY_TOLERANCE));
+    }
+
     private static double randomScale(final UniformRandomizer randomizer) {
         return randomizer.nextDouble(0.2, 5.0);
     }
@@ -5834,5 +6022,61 @@ class ProjectiveTransformation3DTest {
         transformPlane(inputPlane2, outputPlane2, transformation);
 
         outputLine.setPlanes(outputPlane1, outputPlane2);
+    }
+
+    private static ProjectiveTransformation3D sampleA() throws WrongSizeException {
+        return new ProjectiveTransformation3D(matrix(4, 0.0));
+    }
+
+    private static ProjectiveTransformation3D sampleB() throws WrongSizeException {
+        return new ProjectiveTransformation3D(matrix(4, 7.0));
+    }
+
+    private static Object[] nested(final ProjectiveTransformation3D x) {
+        return new Object[]{x.getT()};
+    }
+
+    private static void mutate(final ProjectiveTransformation3D x) {
+        x.getT().setElementAt(0, 0, x.getT().getElementAt(0, 0) + 1.0);
+    }
+
+    private static void assertSameState(final ProjectiveTransformation3D expected, final ProjectiveTransformation3D actual) {
+        assertTrue(expected.getT().equals(actual.getT(), COPY_TOLERANCE));
+        assertNotSame(expected.getT(), actual.getT());
+    }
+
+    private static double[][] contents(final Object... references) {
+        final var result = new double[references.length][];
+        for (var i = 0; i < references.length; i++) {
+            final var reference = references[i];
+            if (reference instanceof Matrix matrix) {
+                result[i] = matrix.getBuffer().clone();
+            } else if (reference instanceof double[] array) {
+                result[i] = array.clone();
+            } else if (reference instanceof Rotation2D rotation) {
+                result[i] = rotation.asInhomogeneousMatrix().getBuffer().clone();
+            } else if (reference instanceof Rotation3D rotation) {
+                result[i] = rotation.asInhomogeneousMatrix().getBuffer().clone();
+            }
+        }
+        return result;
+    }
+
+    private static double[] translation(final double seed) {
+        final var result = new double[3];
+        for (var i = 0; i < result.length; i++) {
+            result[i] = seed + i + 1.0;
+        }
+        return result;
+    }
+
+    private static Matrix matrix(final int size, final double seed) throws WrongSizeException {
+        final var result = new Matrix(size, size);
+        for (var i = 0; i < size; i++) {
+            for (var j = 0; j < size; j++) {
+                result.setElementAt(i, j, seed + (i + 1) * 1.5 - (j + 1) * 0.25 + (i == j ? 3.0 : 0.0));
+            }
+        }
+        return result;
     }
 }

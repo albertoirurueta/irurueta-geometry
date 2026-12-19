@@ -7619,4 +7619,163 @@ class RectangleTest {
         assertEquals(r1.getBottomRight(), r2.getBottomRight());
         assertNotSame(r1.getBottomRight(), r2.getBottomRight());
     }
+
+    @Test
+    void constructor_whenCopyingInstance_copiesState() {
+        for (final var center : new Point2D[]{new HomogeneousPoint2D(1.0, 2.0, 0.5), new InhomogeneousPoint2D(1.0, 2.0)}) {
+            final var source = new Rectangle(center, new InhomogeneousPoint2D(6.0, 7.0));
+
+            final var copy = new Rectangle(source);
+
+            assertNotSame(source, copy);
+            assertSameState(source, copy);
+        }
+    }
+
+    @Test
+    void constructor_whenCopyingNullInstance_throwsNullPointerException() {
+        assertThrows(NullPointerException.class, () -> new Rectangle((Rectangle) null));
+    }
+
+    @Test
+    void copy_whenCalled_returnsEqualIndependentInstance() {
+        for (final var center : new Point2D[]{new HomogeneousPoint2D(1.0, 2.0, 0.5), new InhomogeneousPoint2D(1.0, 2.0)}) {
+            final var source = new Rectangle(center, new InhomogeneousPoint2D(6.0, 7.0));
+
+            final var copy = source.copy();
+
+            assertSame(Rectangle.class, copy.getClass());
+            assertNotSame(source, copy);
+            assertSameState(source, copy);
+        }
+    }
+
+    @Test
+    void copyFrom_whenValidInstance_copiesState() {
+        for (final var center : new Point2D[]{new HomogeneousPoint2D(1.0, 2.0, 0.5), new InhomogeneousPoint2D(1.0, 2.0)}) {
+            final var source = new Rectangle(center, new InhomogeneousPoint2D(6.0, 7.0));
+            final var destination = new Rectangle(new InhomogeneousPoint2D(8.0, 9.0), new InhomogeneousPoint2D(7.0, 8.0));
+
+            destination.copyFrom(source);
+
+            assertSameState(source, destination);
+        }
+    }
+
+    @Test
+    void copyFrom_whenCopied_isIndependentInBothDirections() {
+        final var source = new Rectangle(new HomogeneousPoint2D(1.0, 2.0, 0.5), new InhomogeneousPoint2D(6.0, 7.0));
+        final var copy = source.copy();
+        final var original = source.copy();
+
+        mutate(copy);
+        assertSameState(original, source);
+        assertNotEquals(source.getBottomRight().getInhomX(), copy.getBottomRight().getInhomX(), 0.0);
+
+        final var copy2 = source.copy();
+        mutate(source);
+        assertSameState(original, copy2);
+        assertNotEquals(source.getBottomRight().getInhomX(), copy2.getBottomRight().getInhomX(), 0.0);
+    }
+
+    @Test
+    void copyFrom_whenDestinationHasNestedObjects_doesNotModifyPreviousNestedObjects() {
+        final var source = new Rectangle(new HomogeneousPoint2D(1.0, 2.0, 0.5), new InhomogeneousPoint2D(6.0, 7.0));
+        final var destination = new Rectangle(new InhomogeneousPoint2D(8.0, 9.0), new InhomogeneousPoint2D(7.0, 8.0));
+        final var previous = nested(destination);
+        final var snapshots = new Point2D[previous.length];
+        for (var i = 0; i < previous.length; i++) {
+            snapshots[i] = previous[i].copy();
+        }
+
+        destination.copyFrom(source);
+
+        final var current = nested(destination);
+        for (var i = 0; i < previous.length; i++) {
+            assertEquals(snapshots[i], previous[i]);
+            assertNotSame(previous[i], current[i]);
+            assertNotSame(nested(source)[i], current[i]);
+        }
+    }
+
+    @Test
+    void copyFrom_whenDifferentConcreteClass_throwsIllegalArgumentExceptionAndLeavesDestinationUnmodified() {
+        final var source = new Rectangle() {
+        };
+        final var destination = new Rectangle(new InhomogeneousPoint2D(1.0, 2.0), new InhomogeneousPoint2D(6.0, 7.0));
+        final var expected = destination.copy();
+
+        assertThrows(IllegalArgumentException.class, () -> destination.copyFrom(source));
+
+        assertSameState(expected, destination);
+    }
+
+    @Test
+    void copyFrom_whenNull_throwsNullPointerException() {
+        final var destination = new Rectangle(new InhomogeneousPoint2D(1.0, 2.0), new InhomogeneousPoint2D(6.0, 7.0));
+
+        assertThrows(NullPointerException.class, () -> destination.copyFrom(null));
+    }
+
+    @Test
+    void copyFrom_whenCopyingIntoItself_hasNoEffect() {
+        final var instance = new Rectangle(new HomogeneousPoint2D(1.0, 2.0, 0.5), new InhomogeneousPoint2D(6.0, 7.0));
+        final var expected = instance.copy();
+
+        instance.copyFrom(instance);
+
+        assertSameState(expected, instance);
+    }
+
+    @Test
+    void copyTo_whenValidInstance_copiesState() {
+        final var source = new Rectangle(new HomogeneousPoint2D(1.0, 2.0, 0.5), new InhomogeneousPoint2D(6.0, 7.0));
+        final var result = new Rectangle(new InhomogeneousPoint2D(8.0, 9.0), new InhomogeneousPoint2D(7.0, 8.0));
+
+        source.copyTo(result);
+
+        assertSameState(source, result);
+        assertNotSame(source, result);
+    }
+
+    @Test
+    void copyTo_whenDifferentConcreteClass_throwsIllegalArgumentExceptionAndLeavesResultUnmodified() {
+        final var source = new Rectangle(new InhomogeneousPoint2D(1.0, 2.0), new InhomogeneousPoint2D(6.0, 7.0));
+        final var result = new Rectangle() {
+        };
+        final var expected = new Rectangle();
+
+        assertThrows(IllegalArgumentException.class, () -> source.copyTo(result));
+
+        assertSameState(expected, result);
+    }
+
+    @Test
+    void copyTo_whenNull_throwsNullPointerException() {
+        final var source = new Rectangle(new InhomogeneousPoint2D(1.0, 2.0), new InhomogeneousPoint2D(6.0, 7.0));
+
+        assertThrows(NullPointerException.class, () -> source.copyTo(null));
+    }
+
+    private static Point2D[] nested(final Rectangle x) {
+        return new Point2D[]{x.getTopLeft(), x.getBottomRight()};
+    }
+
+    private static void mutate(final Rectangle x) {
+        x.getBottomRight().setInhomogeneousCoordinates(x.getBottomRight().getInhomX() + 1.0, x.getBottomRight().getInhomY() + 1.0);
+        for (final var p : nested(x)) {
+            p.setInhomogeneousCoordinates(p.getInhomX() + 10.0, p.getInhomY() + 10.0);
+        }
+    }
+
+    private static void assertSameState(final Rectangle a, final Rectangle b) {
+        final var pa = nested(a);
+        final var pb = nested(b);
+        assertEquals(pa.length, pb.length);
+        for (var i = 0; i < pa.length; i++) {
+            assertEquals(pa[i], pb[i]);
+            assertSame(pa[i].getClass(), pb[i].getClass());
+        }
+        
+    }
 }

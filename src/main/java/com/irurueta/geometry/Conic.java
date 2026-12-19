@@ -117,6 +117,17 @@ public class Conic extends BaseConic implements Serializable {
     }
 
     /**
+     * Copy constructor. Creates a copy of provided conic, including its normalization flag.
+     *
+     * @param other conic to copy from.
+     * @throws NullPointerException if {@code other} is {@code null}.
+     */
+    public Conic(final Conic other) {
+        super();
+        copyFrom(other);
+    }
+
+    /**
      * Creates conic where provided points are contained (are locus).
      *
      * @param point1 1st point.
@@ -130,6 +141,16 @@ public class Conic extends BaseConic implements Serializable {
     public Conic(final Point2D point1, final Point2D point2, final Point2D point3, final Point2D point4,
                  final Point2D point5) throws CoincidentPointsException {
         setParametersFromPoints(point1, point2, point3, point4, point5);
+    }
+
+    /**
+     * Creates a copy of this conic.
+     *
+     * @return a new conic with the same state.
+     */
+    @Override
+    public Conic copy() {
+        return new Conic(this);
     }
 
     /**

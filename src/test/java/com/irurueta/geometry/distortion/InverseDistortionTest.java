@@ -170,4 +170,108 @@ class InverseDistortionTest {
         final var point = new InhomogeneousPoint2D(0.3, 0.25);
         assertEquals(inverse.undistort(point).getInhomX(), copy.undistort(point).getInhomX(), 0.0);
     }
+
+    @Test
+    void copy_whenCalled_wrapsIndependentCopyOfWrappedDistortion() throws NotSupportedException,
+            DistortionException {
+        final var wrapped = new BrownConradyDistortion(K, 0.0, 0.0, 0.0, 0.0);
+        final var source = new InverseDistortion(wrapped);
+        final Distortion reference = source;
+
+        final var copy = reference.copy();
+
+        assertNotSame(source, copy);
+        assertEquals(InverseDistortion.class, copy.getClass());
+        final var inverseCopy = (InverseDistortion) copy;
+        assertNotSame(wrapped, inverseCopy.getDistortion());
+        assertEquals(BrownConradyDistortion.class, inverseCopy.getDistortion().getClass());
+        assertArrayEquals(source.getParameters(), copy.getParameters(), 0.0);
+        final var point = new InhomogeneousPoint2D(0.3, -0.2);
+        final var expected = source.distort(point);
+        final var actual = copy.distort(point);
+        assertEquals(expected.getInhomX(), actual.getInhomX(), 0.0);
+        assertEquals(expected.getInhomY(), actual.getInhomY(), 0.0);
+
+        // independence in both directions
+        final var originalParameters = source.getParameters();
+        copy.setParameters(new double[]{0.5, 0.0, 0.0, 0.0, 0.0});
+        assertArrayEquals(originalParameters, source.getParameters(), 0.0);
+        source.setParameters(new double[]{0.25, 0.0, 0.0, 0.0, 0.0});
+        assertEquals(0.5, copy.getParameters()[0], 0.0);
+    }
+
+    @Test
+    void constructor_whenGivenInverseDistortion_stillWrapsItAndInvertsTwice() throws NotSupportedException,
+            DistortionException {
+        final var wrapped = new BrownConradyDistortion(K, 0.0, 0.0, 0.0, 0.0);
+        final var inner = new InverseDistortion(wrapped);
+
+        final var outer = new InverseDistortion(inner);
+
+        assertSame(inner, outer.getDistortion());
+        final var point = new InhomogeneousPoint2D(0.3, -0.2);
+        final var expected = wrapped.distort(point);
+        final var actual = outer.distort(point);
+        assertEquals(expected.getInhomX(), actual.getInhomX(), 0.0);
+        assertEquals(expected.getInhomY(), actual.getInhomY(), 0.0);
+    }
+
+    @Test
+    void copyFrom_whenSameClass_wrapsCopyOfOtherWrappedDistortion() {
+        final var previous = new BrownConradyDistortion(K, 0.0, 0.0, 0.0, 0.0);
+        final var destination = new InverseDistortion(previous);
+        final var otherWrapped = new DivisionDistortion(-0.2);
+        final var other = new InverseDistortion(otherWrapped);
+
+        destination.copyFrom(other);
+
+        assertNotSame(otherWrapped, destination.getDistortion());
+        assertEquals(DivisionDistortion.class, destination.getDistortion().getClass());
+        assertArrayEquals(new double[]{-0.2}, destination.getParameters(), 0.0);
+        assertArrayEquals(new double[]{K, 0.0, 0.0, 0.0, 0.0}, previous.getParameters(), 0.0);
+    }
+
+    @Test
+    void copyFrom_whenDifferentClass_throwsIllegalArgumentExceptionAndKeepsState() {
+        final var wrapped = new DivisionDistortion(-0.2);
+        final var destination = new InverseDistortion(wrapped);
+
+        assertThrows(IllegalArgumentException.class, () -> destination.copyFrom(new DivisionDistortion()));
+
+        assertSame(wrapped, destination.getDistortion());
+    }
+
+    @Test
+    void copyFrom_whenNull_throwsNullPointerException() {
+        final var destination = new InverseDistortion(new DivisionDistortion(-0.2));
+
+        assertThrows(NullPointerException.class, () -> destination.copyFrom(null));
+    }
+
+    @Test
+    void copyFrom_whenCopyingIntoItself_keepsEquivalentState() {
+        final var destination = new InverseDistortion(new DivisionDistortion(-0.2));
+
+        destination.copyFrom(destination);
+
+        assertArrayEquals(new double[]{-0.2}, destination.getParameters(), 0.0);
+    }
+
+    @Test
+    void copyTo_whenSameClass_copiesStateIntoResult() {
+        final var source = new InverseDistortion(new DivisionDistortion(-0.2));
+        final var result = new InverseDistortion(new DivisionDistortion(0.1));
+
+        source.copyTo(result);
+
+        assertArrayEquals(new double[]{-0.2}, result.getParameters(), 0.0);
+        assertNotSame(source.getDistortion(), result.getDistortion());
+    }
+
+    @Test
+    void copyTo_whenNull_throwsNullPointerException() {
+        final var source = new InverseDistortion(new DivisionDistortion(-0.2));
+
+        assertThrows(NullPointerException.class, () -> source.copyTo(null));
+    }
 }

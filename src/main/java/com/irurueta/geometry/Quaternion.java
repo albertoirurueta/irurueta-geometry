@@ -170,6 +170,36 @@ public class Quaternion extends Rotation3D implements Serializable, Cloneable {
     }
 
     /**
+     * Creates a deep copy of this instance.
+     *
+     * @return a new {@link Quaternion} with the same state.
+     */
+    @Override
+    public Quaternion copy() {
+        return new Quaternion(this);
+    }
+
+    /**
+     * Replaces the state of this instance with a copy of the state of provided instance.
+     *
+     * @param other instance to copy from.
+     * @throws NullPointerException     if {@code other} is {@code null}.
+     * @throws IllegalArgumentException if {@code other} is not of the same concrete class as this instance.
+     */
+    @Override
+    public void copyFrom(final Rotation3D other) {
+        if (other.getClass() != getClass()) {
+            throw new IllegalArgumentException("Instances must be of the same class");
+        }
+        final var rot = (Quaternion) other;
+        a = rot.a;
+        b = rot.b;
+        c = rot.c;
+        d = rot.d;
+        normalized = rot.normalized;
+    }
+
+    /**
      * Gets value corresponding to real numbers basis.
      *
      * @return value corresponding to real numbers basis.

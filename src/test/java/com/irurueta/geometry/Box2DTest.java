@@ -317,4 +317,133 @@ class Box2DTest {
         assertEquals(box1.getHi(), box2.getHi());
         assertNotSame(box1.getHi(), box2.getHi());
     }
+
+    /**
+     * Checks that {@code copy()} returns an equal, independent box of the same class.
+     */
+    @Test
+    void copy_whenCalled_returnsIndependentEqualBox() {
+        final var box = new Box2D(new InhomogeneousPoint2D(1.0, 2.0), new InhomogeneousPoint2D(3.0, 4.0));
+
+        final var result = box.copy();
+
+        assertNotSame(box, result);
+        assertSame(Box2D.class, result.getClass());
+        assertEquals(box.getLo(), result.getLo());
+        assertEquals(box.getHi(), result.getHi());
+        assertNotSame(box.getLo(), result.getLo());
+        assertNotSame(box.getHi(), result.getHi());
+
+        // independence in both directions
+        result.getLo().setInhomogeneousCoordinate(0, 1234.5);
+        assertNotEquals(1234.5, box.getLo().getInhomogeneousCoordinate(0));
+        box.getHi().setInhomogeneousCoordinate(0, -4321.5);
+        assertNotEquals(-4321.5, result.getHi().getInhomogeneousCoordinate(0));
+    }
+
+    /**
+     * Checks that the copy constructor gives the same result as {@code copy()}.
+     */
+    @Test
+    void constructor_whenCopyingBox_copiesCorners() {
+        final var box = new Box2D(new InhomogeneousPoint2D(1.0, 2.0), new InhomogeneousPoint2D(3.0, 4.0));
+
+        final var result = new Box2D(box);
+
+        assertEquals(box.getLo(), result.getLo());
+        assertEquals(box.getHi(), result.getHi());
+        assertNotSame(box.getLo(), result.getLo());
+        assertNotSame(box.getHi(), result.getHi());
+        assertThrows(NullPointerException.class, () -> new Box2D((Box2D) null));
+    }
+
+    /**
+     * Checks that {@code copyFrom} and {@code copyTo} replace the corners without modifying the previous ones.
+     */
+    @Test
+    void copyFromAndCopyTo_whenSameClass_replaceCornersWithoutModifyingPreviousOnes() {
+        final var source = new Box2D(new InhomogeneousPoint2D(1.0, 2.0), new InhomogeneousPoint2D(3.0, 4.0));
+        final var destination = new Box2D(new InhomogeneousPoint2D(-5.0, -6.0), new InhomogeneousPoint2D(7.0, 8.0));
+        final var previousLo = destination.getLo();
+        final var previousHi = destination.getHi();
+        final var previousLoCopy = previousLo.copy();
+        final var previousHiCopy = previousHi.copy();
+
+        destination.copyFrom(source);
+
+        assertEquals(source.getLo(), destination.getLo());
+        assertEquals(source.getHi(), destination.getHi());
+        assertNotSame(source.getLo(), destination.getLo());
+        assertNotSame(source.getHi(), destination.getHi());
+        assertEquals(previousLoCopy, previousLo);
+        assertEquals(previousHiCopy, previousHi);
+
+        final var other = new Box2D(new InhomogeneousPoint2D(-5.0, -6.0), new InhomogeneousPoint2D(7.0, 8.0));
+        source.copyTo(other);
+
+        assertEquals(source.getLo(), other.getLo());
+        assertEquals(source.getHi(), other.getHi());
+        assertNotSame(source.getLo(), other.getLo());
+        assertNotSame(source.getHi(), other.getHi());
+    }
+
+    /**
+     * Checks that {@code null} corners are kept as {@code null}.
+     */
+    @Test
+    void copy_whenNullCorners_keepsNullCorners() {
+        final var box = new Box2D(new InhomogeneousPoint2D(1.0, 2.0), new InhomogeneousPoint2D(3.0, 4.0));
+        box.lo = null;
+        box.hi = null;
+
+        final var result = box.copy();
+        final var constructed = new Box2D(box);
+
+        assertNull(result.getLo());
+        assertNull(result.getHi());
+        assertNull(constructed.getLo());
+        assertNull(constructed.getHi());
+
+        final var destination = new Box2D(new InhomogeneousPoint2D(-5.0, -6.0), new InhomogeneousPoint2D(7.0, 8.0));
+        destination.copyFrom(box);
+        assertNull(destination.getLo());
+        assertNull(destination.getHi());
+    }
+
+    /**
+     * Checks that copying a box of another concrete class fails and leaves the destination unmodified.
+     */
+    @Test
+    void copyFromAndCopyTo_whenDifferentClass_throwsIllegalArgumentException() {
+        final var box = new Box2D(new InhomogeneousPoint2D(1.0, 2.0), new InhomogeneousPoint2D(3.0, 4.0));
+        final var expectedLo = box.getLo().copy();
+        final var expectedHi = box.getHi().copy();
+        final Box<Point2D> subclass = new Box2D() {};
+
+        assertThrows(IllegalArgumentException.class, () -> box.copyFrom(subclass));
+        assertThrows(IllegalArgumentException.class, () -> subclass.copyTo(box));
+        assertThrows(IllegalArgumentException.class, () -> box.copyTo(subclass));
+
+        assertEquals(expectedLo, box.getLo());
+        assertEquals(expectedHi, box.getHi());
+    }
+
+    /**
+     * Checks that {@code null} arguments throw and that copying a box into itself has no effect.
+     */
+    @Test
+    void copyFromAndCopyTo_whenNullOrSelf_throwsNullPointerExceptionOrKeepsState() {
+        final var box = new Box2D(new InhomogeneousPoint2D(1.0, 2.0), new InhomogeneousPoint2D(3.0, 4.0));
+        final var expectedLo = box.getLo().copy();
+        final var expectedHi = box.getHi().copy();
+
+        assertThrows(NullPointerException.class, () -> box.copyFrom(null));
+        assertThrows(NullPointerException.class, () -> box.copyTo(null));
+
+        box.copyFrom(box);
+        box.copyTo(box);
+
+        assertEquals(expectedLo, box.getLo());
+        assertEquals(expectedHi, box.getHi());
+    }
 }

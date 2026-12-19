@@ -38,6 +38,9 @@ Some of the classes a newcomer is most likely to start with:
 |`Point2D` / `Point3D`
 |Points in 2D/3D space, represented in homogeneous or inhomogeneous coordinates.
 
+|`Copyable`
+|Deep copies of every entity: `copy()`, `copyFrom()`, `copyTo()` and copy constructors.
+
 |`Line2D` / `Line3D`, `Plane`
 |Basic linear geometric loci.
 
@@ -113,6 +116,8 @@ flowchart LR
   xref:distortion-division.adoc[division].
 * xref:boxes-kdtrees.adoc[] -- `Box2D`/`3D` and the `KDTree` spatial index built on top of them, plus the
   dimension-independent `BoxND` and `KDTreeND`.
+* xref:copying-entities.adoc[] -- `Copyable`: `copy()`, `copyFrom()`, `copyTo()` and copy constructors of every entity,
+  keeping the concrete type, and how to implement it in your own subclasses.
 
 == Estimators in depth
 

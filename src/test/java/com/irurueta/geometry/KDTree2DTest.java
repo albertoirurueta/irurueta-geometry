@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -973,6 +974,86 @@ class KDTree2DTest {
             }
             assertEquals(expected, found);
         }
+    }
+
+    /**
+     * Checks that a box node copy keeps its five indices and has independent corners, through {@code copy()}, the
+     * copy constructor, {@code copyFrom} and {@code copyTo}, also through a reference of the base type.
+     */
+    @Test
+    void boxNodeCopy_whenCopied_keepsIndicesAndCopiesCorners() {
+        final var node = new KDTree.BoxNode<Point2D>(new InhomogeneousPoint2D(1.0, 2.0),
+                new InhomogeneousPoint2D(3.0, 4.0), 1, 2, 3, 4, 5);
+
+        final var copy = node.copy();
+        final var constructed = new KDTree.BoxNode<>(node);
+        final Box<Point2D> base = node;
+        final var viaBase = base.copy();
+
+        for (final Box<Point2D> result : List.of(copy, constructed, viaBase)) {
+            assertNotSame(node, result);
+            assertSame(KDTree.BoxNode.class, result.getClass());
+            assertEquals(node.getLo(), result.getLo());
+            assertEquals(node.getHi(), result.getHi());
+            assertNotSame(node.getLo(), result.getLo());
+            assertNotSame(node.getHi(), result.getHi());
+            final var resultNode = (KDTree.BoxNode<Point2D>) result;
+            assertEquals(1, resultNode.getMom());
+            assertEquals(2, resultNode.getDau1());
+            assertEquals(3, resultNode.getDau2());
+            assertEquals(4, resultNode.getPtLo());
+            assertEquals(5, resultNode.getPtHi());
+        }
+
+        // independence
+        copy.getLo().setInhomogeneousCoordinate(0, 100.0);
+        assertEquals(1.0, node.getLo().getInhomogeneousCoordinate(0), 0.0);
+
+        // copyFrom and copyTo replace corners and indices without modifying previous corners
+        final var previousLo = new InhomogeneousPoint2D(-1.0, -2.0);
+        final var previousHi = new InhomogeneousPoint2D(-3.0, -4.0);
+        final var destination = new KDTree.BoxNode<Point2D>(previousLo, previousHi, 6, 7, 8, 9, 10);
+        destination.copyFrom(node);
+
+        assertEquals(node.getLo(), destination.getLo());
+        assertNotSame(node.getLo(), destination.getLo());
+        assertEquals(1, destination.getMom());
+        assertEquals(2, destination.getDau1());
+        assertEquals(3, destination.getDau2());
+        assertEquals(4, destination.getPtLo());
+        assertEquals(5, destination.getPtHi());
+        assertEquals(new InhomogeneousPoint2D(-1.0, -2.0), previousLo);
+        assertEquals(new InhomogeneousPoint2D(-3.0, -4.0), previousHi);
+
+        final var other = new KDTree.BoxNode<Point2D>(previousLo, previousHi, 6, 7, 8, 9, 10);
+        node.copyTo(other);
+        assertEquals(5, other.getPtHi());
+        assertEquals(node.getHi(), other.getHi());
+
+        // self copy
+        node.copyFrom(node);
+        assertEquals(1, node.getMom());
+        assertEquals(new InhomogeneousPoint2D(1.0, 2.0), node.getLo());
+    }
+
+    /**
+     * Checks that copying a box node validates its arguments and leaves the destination unmodified on failure.
+     */
+    @Test
+    void boxNodeCopy_whenInvalidArguments_throwsExceptionsAndKeepsDestination() {
+        final var node = new KDTree.BoxNode<Point2D>(new InhomogeneousPoint2D(1.0, 2.0),
+                new InhomogeneousPoint2D(3.0, 4.0), 1, 2, 3, 4, 5);
+        final Box<Point2D> plainBox = new Box2D();
+
+        assertThrows(NullPointerException.class, () -> node.copyFrom(null));
+        assertThrows(NullPointerException.class, () -> node.copyTo(null));
+        assertThrows(NullPointerException.class, () -> new KDTree.BoxNode<>((KDTree.BoxNode<Point2D>) null));
+        assertThrows(IllegalArgumentException.class, () -> node.copyFrom(plainBox));
+        assertThrows(IllegalArgumentException.class, () -> plainBox.copyFrom(node));
+        assertThrows(IllegalArgumentException.class, () -> node.copyTo(plainBox));
+
+        assertEquals(new InhomogeneousPoint2D(1.0, 2.0), node.getLo());
+        assertEquals(5, node.getPtHi());
     }
 
     /**

@@ -89,6 +89,36 @@ public abstract class NormalizedDistortion extends Distortion {
     }
 
     /**
+     * Creates a deep copy of this instance. Concrete subclasses must override it to return an instance of their own
+     * class.
+     *
+     * @return a new instance of the same class with the same state.
+     */
+    @Override
+    public abstract NormalizedDistortion copy();
+
+    /**
+     * Replaces the whole state of this instance with the state of provided instance. Subclasses that cache values
+     * derived from the parameters must override it, call this method first and copy their cached values.
+     *
+     * @param other instance to copy from.
+     * @throws NullPointerException     if provided instance is {@code null}.
+     * @throws IllegalArgumentException if provided instance is not of the same concrete class as this instance or
+     *                                  has a different kind (this instance is left unmodified).
+     */
+    @Override
+    public void copyFrom(final Distortion other) {
+        if (other.getClass() != getClass()) {
+            throw new IllegalArgumentException("Instances must be of the same class");
+        }
+        final var source = (NormalizedDistortion) other;
+        if (source.kind != kind) {
+            throw new IllegalArgumentException("Instances must be of the same kind");
+        }
+        parameters = source.parameters.clone();
+    }
+
+    /**
      * Distorts provided 2D point and stores result into provided distorted point.
      * Both points may be the same instance.
      *

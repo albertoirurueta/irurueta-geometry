@@ -26,5 +26,8 @@
  * Finally, it contains axis-aligned boxes (hyper-rectangles) of any number of dimensions and k-D trees of points
  * of any number of dimensions, used for point location and nearest point searches.
  * </p>
+ * <p>
+ * Entities that can be deep copied implement the {@link com.irurueta.geometry.Copyable} interface.
+ * </p>
  */
 package com.irurueta.geometry;

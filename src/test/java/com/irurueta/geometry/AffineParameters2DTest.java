@@ -293,4 +293,115 @@ class AffineParameters2DTest {
         assertEquals(params1.getScaleY(), params2.getScaleY(), 0.0);
         assertEquals(params1.getSkewness(), params2.getSkewness(), 0.0);
     }
+
+    @Test
+    void copy_whenSourceIsModified_returnsEqualIndependentInstance() {
+        final var source = new AffineParameters2D(1.0, 2.0, 3.0);
+        final var copy = source.copy();
+
+        assertNotSame(source, copy);
+        assertSame(AffineParameters2D.class, copy.getClass());
+        assertEquals(source.getScaleX(), copy.getScaleX(), 0.0);
+        assertEquals(source.getScaleY(), copy.getScaleY(), 0.0);
+        assertEquals(source.getSkewness(), copy.getSkewness(), 0.0);
+
+        final var expected = new AffineParameters2D(1.0, 2.0, 3.0);
+        source.setScaleX(source.getScaleX() + 1.0);
+
+        assertEquals(expected.getScaleX(), copy.getScaleX(), 0.0);
+        assertEquals(expected.getScaleY(), copy.getScaleY(), 0.0);
+        assertEquals(expected.getSkewness(), copy.getSkewness(), 0.0);
+        copy.setScaleX(copy.getScaleX() + 1.0);
+        assertNotEquals(expected.getScaleX(), copy.getScaleX());
+    }
+
+    @Test
+    void constructor_whenCopyingInstance_returnsEqualIndependentInstance() {
+        final var source = new AffineParameters2D(1.0, 2.0, 3.0);
+        final var copy = new AffineParameters2D(source);
+
+        assertNotSame(source, copy);
+        assertEquals(source.getScaleX(), copy.getScaleX(), 0.0);
+        assertEquals(source.getScaleY(), copy.getScaleY(), 0.0);
+        assertEquals(source.getSkewness(), copy.getSkewness(), 0.0);
+
+        source.setScaleX(source.getScaleX() + 1.0);
+        assertNotEquals(source.getScaleX(), copy.getScaleX());
+    }
+
+    @Test
+    void constructor_whenCopiedInstanceIsNull_throwsNullPointerException() {
+        assertThrows(NullPointerException.class, () -> new AffineParameters2D((AffineParameters2D) null));
+    }
+
+    @Test
+    void copyFrom_whenSameClass_copiesState() {
+        final var source = new AffineParameters2D(1.0, 2.0, 3.0);
+        final var destination = new AffineParameters2D(4.0, 5.0, 6.0);
+
+        destination.copyFrom(source);
+
+        assertEquals(source.getScaleX(), destination.getScaleX(), 0.0);
+        assertEquals(source.getScaleY(), destination.getScaleY(), 0.0);
+        assertEquals(source.getSkewness(), destination.getSkewness(), 0.0);
+    }
+
+    @Test
+    void copyFrom_whenDifferentClass_throwsIllegalArgumentExceptionAndLeavesDestinationUnmodified() {
+        final var destination = new AffineParameters2D(4.0, 5.0, 6.0);
+        final var expected = new AffineParameters2D(4.0, 5.0, 6.0);
+        final var other = new AffineParameters2D() {
+        };
+
+        assertThrows(IllegalArgumentException.class, () -> destination.copyFrom(other));
+
+        assertEquals(expected.getScaleX(), destination.getScaleX(), 0.0);
+    }
+
+    @Test
+    void copyFrom_whenNull_throwsNullPointerException() {
+        final var destination = new AffineParameters2D(1.0, 2.0, 3.0);
+
+        assertThrows(NullPointerException.class, () -> destination.copyFrom(null));
+    }
+
+    @Test
+    void copyFrom_whenCopyingIntoItself_hasNoEffect() {
+        final var instance = new AffineParameters2D(1.0, 2.0, 3.0);
+        final var expected = instance.copy();
+
+        instance.copyFrom(instance);
+
+        assertEquals(expected.getScaleX(), instance.getScaleX(), 0.0);
+        assertEquals(expected.getScaleY(), instance.getScaleY(), 0.0);
+        assertEquals(expected.getSkewness(), instance.getSkewness(), 0.0);
+    }
+
+    @Test
+    void copyTo_whenSameClass_copiesState() {
+        final var source = new AffineParameters2D(1.0, 2.0, 3.0);
+        final var result = new AffineParameters2D(4.0, 5.0, 6.0);
+
+        source.copyTo(result);
+
+        assertEquals(source.getScaleX(), result.getScaleX(), 0.0);
+        assertEquals(source.getScaleY(), result.getScaleY(), 0.0);
+        assertEquals(source.getSkewness(), result.getSkewness(), 0.0);
+    }
+
+    @Test
+    void copyTo_whenDifferentClass_throwsIllegalArgumentException() {
+        final var source = new AffineParameters2D(1.0, 2.0, 3.0);
+        final var result = new AffineParameters2D() {
+        };
+
+        assertThrows(IllegalArgumentException.class, () -> source.copyTo(result));
+    }
+
+    @Test
+    void copyTo_whenNull_throwsNullPointerException() {
+        final var source = new AffineParameters2D(1.0, 2.0, 3.0);
+
+        assertThrows(NullPointerException.class, () -> source.copyTo(null));
+    }
 }

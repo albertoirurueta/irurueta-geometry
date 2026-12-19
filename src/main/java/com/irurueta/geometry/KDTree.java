@@ -789,7 +789,7 @@ public abstract class KDTree<P extends Point<P>> {
         /**
          * Position of mother node in the list of nodes of a tree.
          */
-        private final int mom;
+        private int mom;
 
         /**
          * Position of 1st daughter node in the list of nodes of a tree.
@@ -805,13 +805,13 @@ public abstract class KDTree<P extends Point<P>> {
          * Low index of list of points inside this box.
          * ptLo and ptHi define the range of points inside the box.
          */
-        private final int ptLo;
+        private int ptLo;
 
         /**
          * High index of list of points inside this box.
          * ptLo and ptHi define the range of points inside the box.
          */
-        private final int ptHi;
+        private int ptHi;
 
         /**
          * Constructor.
@@ -832,6 +832,47 @@ public abstract class KDTree<P extends Point<P>> {
             dau2 = d2;
             this.ptLo = ptLo;
             this.ptHi = ptHi;
+        }
+
+        /**
+         * Copy constructor.
+         *
+         * @param other node to copy from.
+         * @throws NullPointerException if {@code other} is {@code null}.
+         */
+        public BoxNode(final BoxNode<P> other) {
+            super();
+            copyFrom(other);
+        }
+
+        /**
+         * Creates a deep copy of this node. Corners are copied and indices are kept.
+         *
+         * @return a new node with the same corners and indices as this node.
+         */
+        @Override
+        public BoxNode<P> copy() {
+            return new BoxNode<>(this);
+        }
+
+        /**
+         * Replaces the corners and the five indices (mother, daughters and range of points) of this node with the ones
+         * of provided node. Corners are copied.
+         *
+         * @param other node to copy from.
+         * @throws NullPointerException     if {@code other} is {@code null}.
+         * @throws IllegalArgumentException if {@code other} is not of the same concrete class as this node (this node
+         *                                  is left unmodified).
+         */
+        @Override
+        public void copyFrom(final Box<P> other) {
+            super.copyFrom(other);
+            final var node = (BoxNode<P>) other;
+            mom = node.mom;
+            dau1 = node.dau1;
+            dau2 = node.dau2;
+            ptLo = node.ptLo;
+            ptHi = node.ptHi;
         }
 
         /**

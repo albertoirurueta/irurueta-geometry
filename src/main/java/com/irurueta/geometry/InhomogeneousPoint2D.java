@@ -97,6 +97,47 @@ public class InhomogeneousPoint2D extends Point2D implements Serializable {
     }
 
     /**
+     * Copy constructor. Unlike the constructor receiving a {@link Point2D}, this one makes an exact copy of
+     * provided point.
+     *
+     * @param point point to copy from.
+     * @throws NullPointerException if provided point is {@code null}.
+     */
+    public InhomogeneousPoint2D(final InhomogeneousPoint2D point) {
+        super();
+        copyFrom(point);
+    }
+
+    /**
+     * Creates a deep copy of this point.
+     *
+     * @return a new point of the same class with the same state.
+     */
+    @Override
+    public InhomogeneousPoint2D copy() {
+        return new InhomogeneousPoint2D(this);
+    }
+
+    /**
+     * Replaces the state of this point with an exact copy of the state of provided point, without normalizing
+     * or converting it.
+     *
+     * @param other point to copy from.
+     * @throws NullPointerException     if provided point is {@code null}.
+     * @throws IllegalArgumentException if provided point is not an instance of InhomogeneousPoint2D (this point is left
+     *                                  unmodified).
+     */
+    @Override
+    public void copyFrom(final Point2D other) {
+        if (other.getClass() != getClass()) {
+            throw new IllegalArgumentException("other must be of the same class as this point");
+        }
+        final var point = (InhomogeneousPoint2D) other;
+        x = point.x;
+        y = point.y;
+    }
+
+    /**
      * Returns the X coordinate of the given homogeneous 2D point instance.
      *
      * @return X coordinate.

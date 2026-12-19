@@ -135,6 +135,27 @@ public class ThinPrismFisheyeDistortion extends NormalizedDistortion {
     }
 
     /**
+     * Copy constructor.
+     *
+     * @param other instance to copy from.
+     * @throws NullPointerException if provided instance is {@code null}.
+     */
+    public ThinPrismFisheyeDistortion(final ThinPrismFisheyeDistortion other) {
+        this();
+        copyFrom(other);
+    }
+
+    /**
+     * Creates a deep copy of this instance.
+     *
+     * @return a new instance of the same class with the same state.
+     */
+    @Override
+    public ThinPrismFisheyeDistortion copy() {
+        return new ThinPrismFisheyeDistortion(this);
+    }
+
+    /**
      * Gets the first radial coefficient {@code k1}.
      *
      * @return {@code k1}.
