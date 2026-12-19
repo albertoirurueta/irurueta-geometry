@@ -62,7 +62,8 @@ class LMedSRadialDistortionRobustEstimatorTest implements RadialDistortionRobust
 
     private static final double COEFFICIENT_ERROR = 1e-6;
 
-    private static final int NOISY_RUNS = 20;
+    // with fewer runs, a single inaccurate estimation can dominate the accumulated error
+    private static final int NOISY_RUNS = 100;
 
     private int estimateStart;
     private int estimateEnd;
