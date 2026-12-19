@@ -124,7 +124,7 @@ so the map has no fold and is a bijection between stem:[r \in [0, \infty)] and s
 Consequences:
 
 * `distort` never fails for a finite point. If the radius is not finite (a `NaN` or infinite coordinate, or an
-  overflow) it throws `DistortionException`. Points at any distance are squeezed below stem:[\pi/(2\omega)]:
+  overflow) or the result is not finite it throws `DistortionException`, and the output point is not modified. Points at any distance are squeezed below stem:[\pi/(2\omega)]:
   with stem:[\omega = 0.9], stem:[r = 1000] gives stem:[r_d = 1.74418], stem:[r = 10^6] gives stem:[1.74533], and the
   limit is stem:[1.74533].
 * `undistort` needs stem:[r_d\,\omega < \pi/2], because the tangent diverges at stem:[\pi/2]; a distorted radius that

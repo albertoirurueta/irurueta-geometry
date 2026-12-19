@@ -170,16 +170,19 @@ thinPrism.distort(q);      // (0.564827917, -0.403448512)
   for the angle between its viewing ray and the optical axis. The origin always maps to the origin.
 * *Zero parameters.* All zeros means no distortion, except for `KannalaBrandtDistortion` and
   `ThinPrismFisheyeDistortion`, whose zero value is the equidistant fisheye projection stem:[\theta_d = \theta].
-* *Failures.* `undistort` of a new model throws `DistortionException` when it detects that a point cannot be mapped
-  (beyond the fold of the model, outside its field of view, or without convergence), and never returns a point of
-  another branch of the map (see <<fold>>). `RadialDistortion` is the exception: it keeps returning its last estimate,
-  and `isUndistortedPointValid` tells whether it is right. `distort` is a closed form and only
-  throws it when the formula is not defined:
-  a denominator that is not positive (`RationalDistortion`), a radicand that is negative (`DivisionDistortion`) or a
-  non finite point (`FieldOfViewDistortion`, `KannalaBrandtDistortion`). `BrownConradyDistortion`,
-  `ThinPrismFisheyeDistortion` and `RadialDistortion` do not check the input of `distort`: a non finite point gives
-  `NaN` coordinates. The models other than `RadialDistortion` throw `IllegalArgumentException` for a non finite
-  parameter or an array of the wrong length.
+* *Failures.* `distort` and `undistort` of every model, `RadialDistortion` included, throw `DistortionException` when
+  a coordinate of the point is not finite (a `NaN` or infinite coordinate, or a point at infinity) and when a
+  coordinate of the result is not finite (an overflow of a finite but huge point), and then the output point is not
+  modified. `undistort` also throws it when it detects that a point cannot be mapped (beyond the fold of the model,
+  outside its field of view, or without convergence), and never returns a point of another branch of the map (see
+  <<fold>>). `RadialDistortion` is the exception to the last rule: it keeps returning its last finite estimate, and
+  `isUndistortedPointValid` tells whether it is right. `distort` is a closed form and also throws it when the formula is
+  not defined: a denominator that is not positive (`RationalDistortion`) or a radicand that is negative
+  (`DivisionDistortion`). Every model rejects a `NaN` tolerance with `IllegalArgumentException`. The models other than
+  `RadialDistortion` throw `IllegalArgumentException` for a non finite parameter or an array of the wrong length;
+  `RadialDistortion` rejects non finite intrinsic parameters (`RadialDistortionException`, or
+  `IllegalArgumentException` in the constructors, `setCenter` and `setSkew`, which declare no checked exception) and
+  keeps its previous values when a setter throws.
 
 The figure shows the two directions of one model and of its `InverseDistortion` wrapper (<<inverse>>), which swaps them:
 the point stem:[p_u = (0.6, 0.5)] of the ideal plane is mapped by `distort` to stem:[p_d = (0.5197, 0.4331)] of the
@@ -295,8 +298,7 @@ All the `NormalizedDistortion` models (every model but `RadialDistortion`) have 
 `undistort(distorted, undistorted)` with `DEFAULT_MAX_ITERS = 50` and `DEFAULT_TOLERANCE = 1e-12`, and
 `undistort(distorted, undistorted, maxIters, tolerance)`, which throws `IllegalArgumentException` if `maxIters` is not
 positive or `tolerance` is not positive (or is NaN). `RadialDistortion` has its own defaults, `DEFAULT_MAX_ITERS = 20`
-and `DEFAULT_TOLERANCE = 1e-5`, with the same two overloads and the same checks, except that a NaN tolerance is not
-rejected.
+and `DEFAULT_TOLERANCE = 1e-5`, with the same two overloads and the same checks, so a NaN tolerance is rejected too.
 
 [#fixed-point]
 === Fixed point iteration (`RadialDistortion`)
@@ -317,8 +319,9 @@ stem:[|2r^2 S'(r^2)/(1+S)| < 1], with stem:[S] the radial sum and stem:[S'] its 
 (see
 xref:distortion-radial.adoc[]). That value is also the factor by which the error shrinks per iteration, and the stopping
 test, which looks at stem:[s] and not at the position, stops early. There is no
-safeguard of any kind: no Jacobian is checked, no exception is thrown (the signature declares none, and adding one
-would stop the callers of irurueta-ar from compiling) and the last iterate is returned whatever it is. What the class
+safeguard against a fold or a divergence: no Jacobian is checked, no exception is thrown because of the model and
+the last finite iterate is returned whatever it is. The only exception is a `DistortionException` when the point or
+the result is not finite (the signature declares it since #130, which is a source incompatible change for callers). What the class
 offers instead is `isUndistortedPointValid`, described below.
 
 The following run (`RadialDistortion` with stem:[k = (-0.28, 0.09, -0.012)], un-distorting the image of

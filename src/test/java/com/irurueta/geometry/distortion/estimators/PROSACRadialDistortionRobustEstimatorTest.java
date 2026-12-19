@@ -955,7 +955,8 @@ class PROSACRadialDistortionRobustEstimatorTest implements RadialDistortionRobus
     }
 
     @Test
-    void estimate_whenOutliersArePresent_returnsAccurateEstimate() throws NotSupportedException, LockedException, NotReadyException, RobustEstimatorException,
+    void estimate_whenOutliersArePresent_returnsAccurateEstimate()
+            throws NotSupportedException, LockedException, NotReadyException, RobustEstimatorException,
             DistortionException {
         final var randomizer = new UniformRandomizer();
 
@@ -1068,7 +1069,7 @@ class PROSACRadialDistortionRobustEstimatorTest implements RadialDistortionRobus
 
     @Test
     void estimate_whenNoCenter_recoversCoefficients() throws LockedException, NotReadyException,
-            RobustEstimatorException, RadialDistortionException {
+            RobustEstimatorException, RadialDistortionException, DistortionException {
         final var data = generateData(new double[]{-0.2, 0.05}, null, 1.0, 1.0, 0.0, -1.0, 1.0, -1.0, 1.0, 20.0, 0.0);
         final var estimator = createEstimator(data, 2);
 
@@ -1082,7 +1083,7 @@ class PROSACRadialDistortionRobustEstimatorTest implements RadialDistortionRobus
 
     @Test
     void estimate_whenCenterIsProvided_recoversCoefficients() throws LockedException, NotReadyException,
-            RobustEstimatorException, RadialDistortionException {
+            RobustEstimatorException, RadialDistortionException, DistortionException {
         final var center = new InhomogeneousPoint2D(0.1, -0.05);
         final var data = generateData(new double[]{-0.2, 0.05}, center, 1.0, 1.0, 0.0, -1.0, 1.0, -1.0, 1.0, 20.0,
                 0.0);
@@ -1098,7 +1099,7 @@ class PROSACRadialDistortionRobustEstimatorTest implements RadialDistortionRobus
 
     @Test
     void estimate_whenCenterAndIntrinsicInPixels_recoversCoefficients() throws LockedException, NotReadyException,
-            RobustEstimatorException, RadialDistortionException {
+            RobustEstimatorException, RadialDistortionException, DistortionException {
         final var center = new InhomogeneousPoint2D(320.0, 240.0);
         final var data = generateData(new double[]{-0.2, 0.05}, center, 800.0, 820.0, 0.5, 0.0, 640.0, 0.0, 480.0,
                 20.0, 0.0);
@@ -1117,7 +1118,7 @@ class PROSACRadialDistortionRobustEstimatorTest implements RadialDistortionRobus
 
     @Test
     void estimate_whenOneCoefficient_returnsOneCoefficient() throws LockedException, NotReadyException,
-            RobustEstimatorException, RadialDistortionException {
+            RobustEstimatorException, RadialDistortionException, DistortionException {
         final var data = generateData(new double[]{-0.2}, null, 1.0, 1.0, 0.0, -1.0, 1.0, -1.0, 1.0, 20.0, 0.0);
         final var estimator = createEstimator(data, 1);
 
@@ -1129,7 +1130,7 @@ class PROSACRadialDistortionRobustEstimatorTest implements RadialDistortionRobus
 
     @Test
     void estimate_whenThreeCoefficients_returnsThreeCoefficients() throws LockedException, NotReadyException,
-            RobustEstimatorException, RadialDistortionException {
+            RobustEstimatorException, RadialDistortionException, DistortionException {
         final var data = generateData(new double[]{-0.2, 0.05, -0.01}, null, 1.0, 1.0, 0.0, -1.0, 1.0, -1.0, 1.0,
                 20.0, 0.0);
         final var estimator = createEstimator(data, 3);
@@ -1141,7 +1142,8 @@ class PROSACRadialDistortionRobustEstimatorTest implements RadialDistortionRobus
     }
 
     @Test
-    void isReady_whenFewerPointsThanCoefficients_returnsFalse() throws LockedException, RadialDistortionException {
+    void isReady_whenFewerPointsThanCoefficients_returnsFalse()
+            throws LockedException, RadialDistortionException, DistortionException {
         final var data = generateData(new double[]{-0.2, 0.05, -0.01}, null, 1.0, 1.0, 0.0, -1.0, 1.0, -1.0, 1.0,
                 0.0, 0.0);
         final var distortedPoints = new ArrayList<>(data.measuredPoints().subList(0, 2));
@@ -1163,7 +1165,7 @@ class PROSACRadialDistortionRobustEstimatorTest implements RadialDistortionRobus
 
     @Test
     void estimate_whenIntrinsicIsInvalid_throwsRobustEstimatorExceptionAndStaysUnlocked() throws LockedException,
-            RadialDistortionException {
+            RadialDistortionException, DistortionException {
         final var data = generateData(new double[]{-0.2, 0.05}, null, 1.0, 1.0, 0.0, -1.0, 1.0, -1.0, 1.0, 20.0,
                 0.0);
         final var estimator = createEstimator(data, 2);
@@ -1180,7 +1182,7 @@ class PROSACRadialDistortionRobustEstimatorTest implements RadialDistortionRobus
 
     @Test
     void estimate_whenRefinementIsDisabled_returnsAccurateEstimateWithoutCovariance() throws LockedException,
-            NotReadyException, RobustEstimatorException, RadialDistortionException {
+            NotReadyException, RobustEstimatorException, RadialDistortionException, DistortionException {
         final var data = generateData(new double[]{-0.2, 0.05}, null, 1.0, 1.0, 0.0, -1.0, 1.0, -1.0, 1.0, 20.0,
                 0.0);
         final var estimator = createEstimator(data, 2);
@@ -1197,7 +1199,7 @@ class PROSACRadialDistortionRobustEstimatorTest implements RadialDistortionRobus
 
     @Test
     void estimate_whenCovarianceIsKept_returnsCovarianceOfCoefficients() throws LockedException, NotReadyException,
-            RobustEstimatorException, RadialDistortionException {
+            RobustEstimatorException, RadialDistortionException, DistortionException {
         final var data = generateData(new double[]{-0.2, 0.05}, null, 1.0, 1.0, 0.0, -1.0, 1.0, -1.0, 1.0, 20.0,
                 1e-4);
         final var estimator = createEstimator(data, 2);
@@ -1224,7 +1226,7 @@ class PROSACRadialDistortionRobustEstimatorTest implements RadialDistortionRobus
 
     @Test
     void estimate_whenNoisyPoints_refinementReducesAccumulatedError() throws LockedException, NotReadyException,
-            RobustEstimatorException, RadialDistortionException {
+            RobustEstimatorException, RadialDistortionException, DistortionException {
         var refinedError = 0.0;
         var notRefinedError = 0.0;
         for (var i = 0; i < NOISY_RUNS; i++) {
@@ -1272,7 +1274,7 @@ class PROSACRadialDistortionRobustEstimatorTest implements RadialDistortionRobus
 
     @Test
     void estimate_whenInliersAreKeptWithoutRefinement_returnsInliersData() throws LockedException,
-            NotReadyException, RobustEstimatorException, RadialDistortionException {
+            NotReadyException, RobustEstimatorException, RadialDistortionException, DistortionException {
         final var data = generateData(new double[]{-0.2, 0.05}, null, 1.0, 1.0, 0.0, -1.0, 1.0, -1.0, 1.0, 20.0, 0.0);
         final var estimator = createEstimator(data, 2);
         estimator.setResultRefined(false);
@@ -1309,14 +1311,14 @@ class PROSACRadialDistortionRobustEstimatorTest implements RadialDistortionRobus
     private static RadialDistortionTestData generateData(
             final double[] kParams, final Point2D center, final double fx, final double fy, final double skew,
             final double minX, final double maxX, final double minY, final double maxY, final double outlierStd,
-            final double noiseStd) throws RadialDistortionException {
+            final double noiseStd) throws RadialDistortionException, DistortionException {
         return generateData(kParams, center, fx, fy, skew, minX, maxX, minY, maxY, outlierStd, noiseStd, SEED);
     }
 
     private static RadialDistortionTestData generateData(
             final double[] kParams, final Point2D center, final double fx, final double fy, final double skew,
             final double minX, final double maxX, final double minY, final double maxY, final double outlierStd,
-            final double noiseStd, final long seed) throws RadialDistortionException {
+            final double noiseStd, final long seed) throws RadialDistortionException, DistortionException {
         final var distortion = RadialDistortionTestData.createDistortion(kParams, center, fx, fy, skew);
         return RadialDistortionTestData.generate(new Random(seed), distortion, minX, maxX, minY, maxY, NUM_POINTS,
                 PERCENTAGE_OUTLIER, noiseStd, outlierStd);

@@ -383,7 +383,7 @@ public abstract class RadialDistortionEstimator {
      * @param horizontalFocalLength horizontal focal length expressed in pixels.
      * @throws LockedException           if estimator is locked.
      * @throws RadialDistortionException if provided value is degenerate (i.e.
-     *                                   zero).
+     *                                   zero). In this case the previous values are kept.
      */
     public void setHorizontalFocalLength(final double horizontalFocalLength) throws LockedException,
             RadialDistortionException {
@@ -409,7 +409,7 @@ public abstract class RadialDistortionEstimator {
      * @param verticalFocalLength vertical focal length expressed in pixels.
      * @throws LockedException           if estimator is locked.
      * @throws RadialDistortionException if provided value is degenerate (i.e.
-     *                                   zero).
+     *                                   zero). In this case the previous values are kept.
      */
     public void setVerticalFocalLength(final double verticalFocalLength) throws LockedException,
             RadialDistortionException {
@@ -456,7 +456,7 @@ public abstract class RadialDistortionEstimator {
      * @param skew                  skew expressed in pixels.
      * @throws LockedException           if estimator is locked.
      * @throws RadialDistortionException if focal length is degenerate (i.e.
-     *                                   zero).
+     *                                   zero). In this case the previous values are kept.
      */
     public final void setIntrinsic(
             final Point2D distortionCenter, final double horizontalFocalLength, final double verticalFocalLength,
@@ -722,6 +722,7 @@ public abstract class RadialDistortionEstimator {
     /**
      * Internally sets intrinsic parameters.
      * This method does not check whether estimator is locked.
+     * If it throws, the previous values are kept.
      *
      * @param distortionCenter      radial distortion center.
      * @param horizontalFocalLength horizontal focal length expressed in pixels.
@@ -734,16 +735,7 @@ public abstract class RadialDistortionEstimator {
     private void setInternalIntrinsic(
             final Point2D distortionCenter, final double horizontalFocalLength, final double verticalFocalLength,
             final double skew) throws RadialDistortionException {
-        this.distortionCenter = distortionCenter;
-        this.horizontalFocalLength = horizontalFocalLength;
-        this.verticalFocalLength = verticalFocalLength;
-        this.skew = skew;
-
         try {
-            if (kInv == null) {
-                kInv = new Matrix(3, 3);
-            }
-
             // initially matrix is zero
             final var k = new Matrix(3, 3);
 
@@ -751,14 +743,21 @@ public abstract class RadialDistortionEstimator {
             k.setElementAt(1, 1, verticalFocalLength);
             k.setElementAt(0, 1, skew);
             // if center is not provided, values below are zero
-            if (this.distortionCenter != null) {
-                k.setElementAt(0, 2, this.distortionCenter.getInhomX());
-                k.setElementAt(1, 2, this.distortionCenter.getInhomY());
+            if (distortionCenter != null) {
+                k.setElementAt(0, 2, distortionCenter.getInhomX());
+                k.setElementAt(1, 2, distortionCenter.getInhomY());
             }
             k.setElementAt(2, 2, 1.0);
 
-            Utils.inverse(k, kInv);
-        } catch (AlgebraException e) {
+            // the inverse is computed into a new matrix so that nothing changes if it fails
+            final var inverse = Utils.inverse(k);
+
+            this.distortionCenter = distortionCenter;
+            this.horizontalFocalLength = horizontalFocalLength;
+            this.verticalFocalLength = verticalFocalLength;
+            this.skew = skew;
+            this.kInv = inverse;
+        } catch (final AlgebraException e) {
             throw new RadialDistortionException(e);
         }
     }

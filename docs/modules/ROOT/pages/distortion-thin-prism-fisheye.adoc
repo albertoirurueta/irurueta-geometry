@@ -222,8 +222,11 @@ enough for the usual coefficients, but the library does not count them nor repor
 stem:[t = \theta].
 The origin maps to the origin.
 
-|`undistort` of a point that is not finite
-|`DistortionException` (message "Non finite input").
+|`distort` or `undistort` of a point that is not finite
+|`DistortionException` (message "Non finite input"); the output point is not modified.
+
+|`distort` of a finite point whose result is not finite (overflow, for instance stem:[(10^{200}, 0)])
+|`DistortionException` (message "Non finite result"); it no longer returns a wrong `(0, 0)`.
 
 |Point beyond the fold (the solution of the branch of the origin cannot be reached without stem:[\det\mathbf{J} \le 0])
 |`DistortionException` ("Point is beyond the fold of the distortion model"). Example: stem:[k_1 = -2] and everything

@@ -28,6 +28,10 @@ import java.util.Arrays;
  * {@link #undistort(double, double, int, double, double[])}. Points are converted using their inhomogeneous
  * coordinates.
  * <p>
+ * If a coordinate of a point to be mapped is not finite (including points at infinity), or a coordinate of the
+ * result is not finite (e.g. because of an overflow), a {@link DistortionException} is raised and the output point is
+ * not modified.
+ * <p>
  * Instances of this class are not thread-safe: they are meant to be configured and used from a single thread for
  * performance reasons.
  * <p>
@@ -50,6 +54,16 @@ public abstract class NormalizedDistortion extends Distortion {
      * Serialization version.
      */
     private static final long serialVersionUID = 1L;
+
+    /**
+     * Message of the exception raised when a coordinate of the input point is not finite.
+     */
+    private static final String NON_FINITE_INPUT = "Non finite input";
+
+    /**
+     * Message of the exception raised when a coordinate of the result is not finite.
+     */
+    private static final String NON_FINITE_RESULT = "Non finite result";
 
     /**
      * Kind of this distortion.
@@ -81,13 +95,18 @@ public abstract class NormalizedDistortion extends Distortion {
      * @param undistortedPoint undistorted point to be distorted.
      * @param distortedPoint   distorted point where result is stored.
      * @throws NotSupportedException never raised by this implementation.
-     * @throws DistortionException   raised if distortion computation failed.
+     * @throws DistortionException   raised if distortion computation failed, or if a coordinate of the point or of
+     *                               the result is not finite (the distorted point is not modified).
      */
     @Override
     public void distort(final Point2D undistortedPoint, final Point2D distortedPoint)
             throws NotSupportedException, DistortionException {
+        final var x = undistortedPoint.getInhomX();
+        final var y = undistortedPoint.getInhomY();
+        checkFinite(x, y, NON_FINITE_INPUT);
         final var result = new double[2];
-        distort(undistortedPoint.getInhomX(), undistortedPoint.getInhomY(), result);
+        distort(x, y, result);
+        checkFinite(result[0], result[1], NON_FINITE_RESULT);
         distortedPoint.setInhomogeneousCoordinates(result[0], result[1]);
     }
 
@@ -99,7 +118,8 @@ public abstract class NormalizedDistortion extends Distortion {
      * @param distortedPoint   distorted point to be undistorted.
      * @param undistortedPoint undistorted point where result is stored.
      * @throws NotSupportedException never raised by this implementation.
-     * @throws DistortionException   raised if un-distortion computation failed.
+     * @throws DistortionException   raised if un-distortion computation failed, or if a coordinate of the point or
+     *                               of the result is not finite (the undistorted point is not modified).
      */
     @Override
     public void undistort(final Point2D distortedPoint, final Point2D undistortedPoint)
@@ -117,15 +137,20 @@ public abstract class NormalizedDistortion extends Distortion {
      * @param tolerance        tolerance of the residual in normalised coordinates. Must be positive.
      * @throws IllegalArgumentException if maxIters or tolerance are not positive.
      * @throws NotSupportedException    never raised by this implementation.
-     * @throws DistortionException      raised if un-distortion computation failed.
+     * @throws DistortionException      raised if un-distortion computation failed, or if a coordinate of the point
+     *                                  or of the result is not finite (the undistorted point is not modified).
      */
     public void undistort(final Point2D distortedPoint, final Point2D undistortedPoint, final int maxIters,
                           final double tolerance) throws NotSupportedException, DistortionException {
         if (maxIters <= 0 || Double.isNaN(tolerance) || tolerance <= 0.0) {
             throw new IllegalArgumentException();
         }
+        final var x = distortedPoint.getInhomX();
+        final var y = distortedPoint.getInhomY();
+        checkFinite(x, y, NON_FINITE_INPUT);
         final var result = new double[2];
-        undistort(distortedPoint.getInhomX(), distortedPoint.getInhomY(), maxIters, tolerance, result);
+        undistort(x, y, maxIters, tolerance, result);
+        checkFinite(result[0], result[1], NON_FINITE_RESULT);
         undistortedPoint.setInhomogeneousCoordinates(result[0], result[1]);
     }
 
@@ -224,5 +249,20 @@ public abstract class NormalizedDistortion extends Distortion {
      */
     double[] getInternalParameters() {
         return parameters;
+    }
+
+    /**
+     * Checks that provided coordinates are finite.
+     *
+     * @param x       x coordinate.
+     * @param y       y coordinate.
+     * @param message message of the exception to be raised.
+     * @throws DistortionException if any coordinate is not finite.
+     */
+    private static void checkFinite(final double x, final double y, final String message)
+            throws DistortionException {
+        if (!Double.isFinite(x) || !Double.isFinite(y)) {
+            throw new DistortionException(message);
+        }
     }
 }

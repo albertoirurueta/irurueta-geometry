@@ -15,8 +15,14 @@
  */
 package com.irurueta.geometry.distortion.estimators;
 
+import com.irurueta.geometry.InhomogeneousPoint2D;
+import com.irurueta.geometry.NotSupportedException;
 import com.irurueta.geometry.Point2D;
+import com.irurueta.geometry.distortion.DistortionException;
+import com.irurueta.geometry.distortion.RadialDistortion;
+import com.irurueta.geometry.distortion.RadialDistortionException;
 import com.irurueta.geometry.estimators.LockedException;
+import com.irurueta.geometry.estimators.NotReadyException;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -125,5 +131,36 @@ class RadialDistortionEstimatorTest {
         assertFalse(estimator.areValidPoints(distortedPoints, emptyPoints));
         assertFalse(estimator.areValidPoints(null, undistortedPoints));
         assertFalse(estimator.areValidPoints(distortedPoints, null));
+    }
+
+    @Test
+    void setIntrinsic_whenFocalLengthIsZero_throwsRadialDistortionExceptionAndKeepsValues() throws LockedException,
+            RadialDistortionException, NotReadyException, RadialDistortionEstimatorException, DistortionException, NotSupportedException {
+        final var center = new InhomogeneousPoint2D(0.1, -0.2);
+        final var distortion = new RadialDistortion(-0.2, 0.05, center, 2.0, 3.0, 0.5);
+        final var distortedPoints = new ArrayList<Point2D>();
+        final var undistortedPoints = new ArrayList<Point2D>();
+        for (var i = 0; i < 10; i++) {
+            final var undistorted = new InhomogeneousPoint2D(0.1 * i - 0.4, 0.05 * i + 0.1 * (i % 3) - 0.3);
+            undistortedPoints.add(undistorted);
+            distortedPoints.add(distortion.distort(undistorted));
+        }
+        final var estimator = RadialDistortionEstimator.create();
+        estimator.setPoints(distortedPoints, undistortedPoints);
+        estimator.setIntrinsic(center, 2.0, 3.0, 0.5);
+        final var expected = estimator.estimate();
+
+        assertThrows(RadialDistortionException.class, () -> estimator.setIntrinsic(
+                new InhomogeneousPoint2D(5.0, 6.0), 0.0, 4.0, 1.0));
+        assertThrows(RadialDistortionException.class, () -> estimator.setHorizontalFocalLength(0.0));
+        assertThrows(RadialDistortionException.class, () -> estimator.setVerticalFocalLength(0.0));
+
+        assertSame(center, estimator.getDistortionCenter());
+        assertEquals(2.0, estimator.getHorizontalFocalLength(), 0.0);
+        assertEquals(3.0, estimator.getVerticalFocalLength(), 0.0);
+        assertEquals(0.5, estimator.getSkew(), 0.0);
+        final var result = estimator.estimate();
+        assertArrayEquals(expected.getKParams(), result.getKParams(), 0.0);
+        assertEquals(expected.getCenter(), result.getCenter());
     }
 }

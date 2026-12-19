@@ -66,11 +66,15 @@ import java.util.ArrayList;
  * {@link #undistort(Point2D, Point2D, int, double)} with more iterations and a smaller tolerance (e.g. 200
  * iterations and 1e-14).
  * <p>
- * Wrong points: for compatibility with existing callers, {@code undistort} declares no checked exception and never
- * throws because of the model. As a consequence, it may silently return a wrong point when the distorted point is
- * beyond the fold of the model (where the distorted radius stops growing, e.g. {@code k1 = -0.3} at a radius of
- * 0.8, which returns -0.194), or when the fixed point iteration diverges (strong pincushion, e.g. {@code k1 = 0.5}
- * and the image of 1.5, which returns 2.36). Use
+ * Non finite points: {@code distort} and both {@code undistort} throw a {@link DistortionException} if a
+ * coordinate of the point is not finite (including a point at infinity) or the result is not finite (e.g. because of
+ * an overflow, or {@code 1 + s = 0} in {@code undistort}), as the other distortion models do, and then the output
+ * point is not modified.
+ * <p>
+ * Wrong points: no exception is raised because of the model itself, so {@code undistort} may silently return a wrong
+ * but finite point when the distorted point is beyond the fold of the model (where the distorted radius stops
+ * growing, e.g. {@code k1 = -0.3} at a radius of 0.8, which returns -0.194), or when the fixed point iteration
+ * diverges (strong pincushion, e.g. {@code k1 = 0.5} and the image of 1.5, which returns 2.36). Use
  * {@link #isUndistortedPointValid(Point2D, Point2D, double)} to detect it, or use
  * {@link BrownConradyDistortion} with {@code p1 = p2 = 0}, which is the same radial model and throws a
  * {@link DistortionException} instead.
@@ -104,6 +108,16 @@ public class RadialDistortion extends Distortion implements Serializable {
      * Default tolerance to consider point convergence when un-distorting a point.
      */
     public static final double DEFAULT_TOLERANCE = 1e-5;
+
+    /**
+     * Message of the exception raised when a coordinate of the input point is not finite.
+     */
+    private static final String NON_FINITE_INPUT = "Non finite input";
+
+    /**
+     * Message of the exception raised when a coordinate of the result is not finite.
+     */
+    private static final String NON_FINITE_RESULT = "Non finite result";
 
     /**
      * Radial distortion center.
@@ -188,14 +202,11 @@ public class RadialDistortion extends Distortion implements Serializable {
      * @param k2     second degree distortion parameter.
      * @param center center of radial distortion. If null it is assumed to be
      *               at the origin of coordinates (0, 0), which is the typical value.
+     * @throws IllegalArgumentException if the center is not finite.
      */
     public RadialDistortion(final double k1, final double k2, final Point2D center) {
         this(k1, k2);
-        try {
-            setIntrinsic(center, DEFAULT_FOCAL_LENGTH, DEFAULT_FOCAL_LENGTH, DEFAULT_SKEW);
-        } catch (final RadialDistortionException ignore) {
-            // never happens
-        }
+        setIntrinsicUnchecked(center, DEFAULT_FOCAL_LENGTH, DEFAULT_FOCAL_LENGTH, DEFAULT_SKEW);
     }
 
     /**
@@ -204,15 +215,11 @@ public class RadialDistortion extends Distortion implements Serializable {
      * @param kParams radial distortion parameters of any length.
      * @param center  center of radial distortion. If null it is assumed to be
      *                at the origin of coordinates (0, 0), which is the typical value.
-     * @throws IllegalArgumentException if radial distortion parameters is null.
+     * @throws IllegalArgumentException if radial distortion parameters is null or the center is not finite.
      */
     public RadialDistortion(final double[] kParams, final Point2D center) {
         this(kParams);
-        try {
-            setIntrinsic(center, DEFAULT_FOCAL_LENGTH, DEFAULT_FOCAL_LENGTH, DEFAULT_SKEW);
-        } catch (final RadialDistortionException ignore) {
-            // never happens
-        }
+        setIntrinsicUnchecked(center, DEFAULT_FOCAL_LENGTH, DEFAULT_FOCAL_LENGTH, DEFAULT_SKEW);
     }
 
     /**
@@ -286,7 +293,8 @@ public class RadialDistortion extends Distortion implements Serializable {
      * @param undistortedPoint2 2nd undistorted point (i.e. undistorted).
      * @param distortionCenter  distortion center or null if center is at origin
      *                          of coordinates (which is the typical value).
-     * @throws RadialDistortionException if distortion could not be estimated.
+     * @throws RadialDistortionException if distortion could not be estimated. In this case this instance is not
+     *                                   modified.
      */
     public final void setFromPointsAndCenter(
             final Point2D distortedPoint1, final Point2D distortedPoint2,
@@ -309,8 +317,8 @@ public class RadialDistortion extends Distortion implements Serializable {
             estimator.setLMSESolutionAllowed(false);
             final var distortion = estimator.estimate();
 
-            kParams = distortion.kParams;
             setIntrinsic(distortionCenter, horizontalFocalLength, verticalFocalLength, skew);
+            kParams = distortion.kParams;
         } catch (final GeometryException e) {
             throw new RadialDistortionException(e);
         }
@@ -329,13 +337,10 @@ public class RadialDistortion extends Distortion implements Serializable {
      * Sets radial distortion center.
      *
      * @param center radial distortion center to be set.
+     * @throws IllegalArgumentException if the center is not finite (the previous values are kept).
      */
     public void setCenter(final Point2D center) {
-        try {
-            setIntrinsic(center, horizontalFocalLength, verticalFocalLength, skew);
-        } catch (final RadialDistortionException ignore) {
-            // never happens
-        }
+        setIntrinsicUnchecked(center, horizontalFocalLength, verticalFocalLength, skew);
     }
 
     /**
@@ -352,7 +357,7 @@ public class RadialDistortion extends Distortion implements Serializable {
      *
      * @param horizontalFocalLength horizontal focal length expressed in pixels.
      * @throws RadialDistortionException if provided value is degenerate (i.e.
-     *                                   zero).
+     *                                   zero) or not finite. In this case the previous values are kept.
      */
     public void setHorizontalFocalLength(final double horizontalFocalLength) throws RadialDistortionException {
         setIntrinsic(center, horizontalFocalLength, verticalFocalLength, skew);
@@ -372,7 +377,7 @@ public class RadialDistortion extends Distortion implements Serializable {
      *
      * @param verticalFocalLength vertical focal length expressed in pixels.
      * @throws RadialDistortionException if provided value is degenerate (i.e.
-     *                                   zero).
+     *                                   zero) or not finite. In this case the previous values are kept.
      */
     public void setVerticalFocalLength(final double verticalFocalLength) throws RadialDistortionException {
         setIntrinsic(center, horizontalFocalLength, verticalFocalLength, skew);
@@ -391,13 +396,10 @@ public class RadialDistortion extends Distortion implements Serializable {
      * Sets skew expressed in pixels.
      *
      * @param skew skew expressed in pixels.
+     * @throws IllegalArgumentException if the skew is not finite (the previous values are kept).
      */
     public void setSkew(final double skew) {
-        try {
-            setIntrinsic(center, horizontalFocalLength, verticalFocalLength, skew);
-        } catch (final RadialDistortionException ignore) {
-            // never happens
-        }
+        setIntrinsicUnchecked(center, horizontalFocalLength, verticalFocalLength, skew);
     }
 
     /**
@@ -418,7 +420,8 @@ public class RadialDistortion extends Distortion implements Serializable {
      *
      * @param intrinsic intrinsic parameters to be set.
      * @throws RadialDistortionException if focal length is degenerate (i.e.
-     *                                   zero).
+     *                                   zero) or any value is not finite. In this case the previous values are
+     *                                   kept.
      */
     public void setIntrinsic(final PinholeCameraIntrinsicParameters intrinsic) throws RadialDistortionException {
         setIntrinsic(new InhomogeneousPoint2D(
@@ -436,35 +439,43 @@ public class RadialDistortion extends Distortion implements Serializable {
      * @param verticalFocalLength   vertical focal length expressed in pixels.
      * @param skew                  skew expressed in pixels.
      * @throws RadialDistortionException if focal length is degenerate (i.e.
-     *                                   zero).
+     *                                   zero), any value is not finite or the intrinsic matrix cannot be
+     *                                   inverted. In this case the previous values are kept.
      */
     public final void setIntrinsic(
             final Point2D center, final double horizontalFocalLength, final double verticalFocalLength,
             final double skew) throws RadialDistortionException {
-        this.center = center;
-        this.horizontalFocalLength = horizontalFocalLength;
-        this.verticalFocalLength = verticalFocalLength;
-        this.skew = skew;
+        if (!Double.isFinite(horizontalFocalLength) || !Double.isFinite(verticalFocalLength)
+                || !Double.isFinite(skew)
+                || center != null && (!Double.isFinite(center.getInhomX()) || !Double.isFinite(center.getInhomY()))) {
+            throw new RadialDistortionException("Non finite intrinsic parameters");
+        }
 
         try {
-            if (kInv == null) {
-                kInv = new Matrix(3, 3);
-            }
-
             // initially matrix is zero
             final var k = new Matrix(3, 3);
 
             k.setElementAt(0, 0, horizontalFocalLength);
             k.setElementAt(1, 1, verticalFocalLength);
             k.setElementAt(0, 1, skew);
-            if (this.center != null) {
+            if (center != null) {
                 // if center is not provided, values are zero
-                k.setElementAt(0, 2, this.center.getInhomX());
-                k.setElementAt(1, 2, this.center.getInhomY());
+                k.setElementAt(0, 2, center.getInhomX());
+                k.setElementAt(1, 2, center.getInhomY());
             }
             k.setElementAt(2, 2, 1.0);
 
-            Utils.inverse(k, kInv);
+            // the inverse is computed into a new matrix so that nothing changes if it fails
+            final var inverse = Utils.inverse(k);
+            if (!isFinite(inverse)) {
+                throw new RadialDistortionException("Non finite inverse of intrinsic parameters");
+            }
+
+            this.center = center;
+            this.horizontalFocalLength = horizontalFocalLength;
+            this.verticalFocalLength = verticalFocalLength;
+            this.skew = skew;
+            this.kInv = inverse;
         } catch (final AlgebraException e) {
             throw new RadialDistortionException(e);
         }
@@ -540,9 +551,16 @@ public class RadialDistortion extends Distortion implements Serializable {
      *
      * @param undistortedPoint undistorted point to be undistorted.
      * @param distortedPoint   distorted point where result is stored.
+     * @throws DistortionException raised if a coordinate of the undistorted point is not finite (e.g. a point at
+     *                             infinity), or the result is not finite (e.g. because of an overflow). In this
+     *                             case the distorted point is not modified.
      */
     @Override
-    public void distort(final Point2D undistortedPoint, final Point2D distortedPoint) {
+    public void distort(final Point2D undistortedPoint, final Point2D distortedPoint) throws DistortionException {
+
+        if (!Double.isFinite(undistortedPoint.getInhomX()) || !Double.isFinite(undistortedPoint.getInhomY())) {
+            throw new DistortionException(NON_FINITE_INPUT);
+        }
 
         undistortedPoint.normalize();
 
@@ -589,6 +607,10 @@ public class RadialDistortion extends Distortion implements Serializable {
         final var dInhomX = uInhomX + (uInhomX - centerX) * sum;
         final var dInhomY = uInhomY + (uInhomY - centerY) * sum;
 
+        if (!Double.isFinite(dInhomX) || !Double.isFinite(dInhomY)) {
+            throw new DistortionException(NON_FINITE_RESULT);
+        }
+
         distortedPoint.setInhomogeneousCoordinates(dInhomX, dInhomY);
     }
 
@@ -596,9 +618,10 @@ public class RadialDistortion extends Distortion implements Serializable {
      * Un-distorts provided 2D point and stores result into provided undistorted
      * point.
      * <p>
-     * No exception is thrown for compatibility, so a wrong point may be returned when the distorted point is
-     * beyond the fold of the model or when the fixed point iteration diverges (strong pincushion). Check the result
-     * with {@link #isUndistortedPointValid(Point2D, Point2D, double)}:
+     * A {@link DistortionException} is raised if a coordinate of the distorted point is not finite, or the result
+     * is not finite, and then the undistorted point is not modified. No other exception is raised because of the
+     * model, so a wrong but finite point may be returned when the distorted point is beyond the fold of the model
+     * or when the fixed point iteration diverges (strong pincushion). Check the result with {@link #isUndistortedPointValid(Point2D, Point2D, double)}:
      * <pre>{@code
      * distortion.undistort(distorted, undistorted);
      * if (!distortion.isUndistortedPointValid(distorted, undistorted, 1e-3)) {
@@ -609,9 +632,11 @@ public class RadialDistortion extends Distortion implements Serializable {
      *
      * @param distortedPoint   distorted point to be undistorted
      * @param undistortedPoint undistorted point where result is stored
+     * @throws DistortionException raised if a coordinate of the distorted point or of the result is not finite.
      */
     @Override
-    public void undistort(final Point2D distortedPoint, final Point2D undistortedPoint) {
+    public void undistort(final Point2D distortedPoint, final Point2D undistortedPoint)
+            throws DistortionException {
         undistort(distortedPoint, undistortedPoint, DEFAULT_MAX_ITERS, DEFAULT_TOLERANCE);
     }
 
@@ -619,9 +644,10 @@ public class RadialDistortion extends Distortion implements Serializable {
      * Un-distorts provided 2D point and stores result into provided undistorted
      * point.
      * <p>
-     * No exception is thrown for compatibility, so a wrong point may be returned when the distorted point is
-     * beyond the fold of the model or when the fixed point iteration diverges (strong pincushion). Check the result
-     * with {@link #isUndistortedPointValid(Point2D, Point2D, double)}:
+     * A {@link DistortionException} is raised if a coordinate of the distorted point is not finite, or the result
+     * is not finite, and then the undistorted point is not modified. No other exception is raised because of the
+     * model, so a wrong but finite point may be returned when the distorted point is beyond the fold of the model
+     * or when the fixed point iteration diverges (strong pincushion). Check the result with {@link #isUndistortedPointValid(Point2D, Point2D, double)}:
      * <pre>{@code
      * distortion.undistort(distorted, undistorted);
      * if (!distortion.isUndistortedPointValid(distorted, undistorted, 1e-3)) {
@@ -635,14 +661,21 @@ public class RadialDistortion extends Distortion implements Serializable {
      * @param maxIters         maximum number of iterations to un-distort a point in case
      *                         that convergence is not reached.
      * @param tolerance        tolerance to indicate that convergence has been reached.
+     * @throws IllegalArgumentException if maxIters is not positive or tolerance is not positive (or is NaN).
+     * @throws DistortionException      raised if a coordinate of the distorted point or of the result is not
+     *                                  finite. In this case the undistorted point is not modified.
      */
     public void undistort(final Point2D distortedPoint, final Point2D undistortedPoint, final int maxIters,
-                          final double tolerance) {
+                          final double tolerance) throws DistortionException {
         if (maxIters <= 0) {
             throw new IllegalArgumentException();
         }
-        if (tolerance <= 0.0) {
+        if (Double.isNaN(tolerance) || tolerance <= 0.0) {
             throw new IllegalArgumentException();
+        }
+
+        if (!Double.isFinite(distortedPoint.getInhomX()) || !Double.isFinite(distortedPoint.getInhomY())) {
+            throw new DistortionException(NON_FINITE_INPUT);
         }
 
         distortedPoint.normalize();
@@ -651,12 +684,10 @@ public class RadialDistortion extends Distortion implements Serializable {
         final var dHomY = distortedPoint.getHomY();
         final var dHomW = distortedPoint.getHomW();
 
-        // initial estimate of undistorted point
-        undistortedPoint.setHomogeneousCoordinates(dHomX, dHomY, dHomW);
-
-        final var uHomX = undistortedPoint.getHomX();
-        final var uHomY = undistortedPoint.getHomY();
-        final var uHomW = undistortedPoint.getHomW();
+        // initial estimate of undistorted point is the distorted one
+        final var uHomX = dHomX;
+        final var uHomY = dHomY;
+        final var uHomW = dHomW;
 
         // multiply mKinv with homogeneous undistorted point coordinates
         final var uHomXDenorm = kInv.getElementAt(0, 0) * uHomX
@@ -713,6 +744,10 @@ public class RadialDistortion extends Distortion implements Serializable {
         uInhomX = (dInhomX + centerX * sum) / (1.0 + sum);
         uInhomY = (dInhomY + centerY * sum) / (1.0 + sum);
 
+        if (!Double.isFinite(uInhomX) || !Double.isFinite(uInhomY)) {
+            throw new DistortionException(NON_FINITE_RESULT);
+        }
+
         undistortedPoint.setInhomogeneousCoordinates(uInhomX, uInhomY);
     }
 
@@ -751,7 +786,11 @@ public class RadialDistortion extends Distortion implements Serializable {
 
         // distortion of the un-distorted point must be the distorted one
         final var redistorted = new InhomogeneousPoint2D();
-        distort(new InhomogeneousPoint2D(ux, uy), redistorted);
+        try {
+            distort(new InhomogeneousPoint2D(ux, uy), redistorted);
+        } catch (final DistortionException e) {
+            return false;
+        }
         final var distance = Math.hypot(redistorted.getInhomX() - dx, redistorted.getInhomY() - dy);
         if (Double.isNaN(distance) || distance > tolerance) {
             return false;
@@ -869,5 +908,41 @@ public class RadialDistortion extends Distortion implements Serializable {
         result[3] = 2.0 * derivative * x * y;
         result[4] = result[3];
         result[5] = scale + 2.0 * derivative * y * y;
+    }
+
+    /**
+     * Sets intrinsic parameters for members that declare no checked exception.
+     *
+     * @param center                radial distortion center.
+     * @param horizontalFocalLength horizontal focal length expressed in pixels.
+     * @param verticalFocalLength   vertical focal length expressed in pixels.
+     * @param skew                  skew expressed in pixels.
+     * @throws IllegalArgumentException if the values are not valid. The cause is the
+     *                                  {@link RadialDistortionException} raised by
+     *                                  {@link #setIntrinsic(Point2D, double, double, double)}.
+     */
+    private void setIntrinsicUnchecked(
+            final Point2D center, final double horizontalFocalLength, final double verticalFocalLength,
+            final double skew) {
+        try {
+            setIntrinsic(center, horizontalFocalLength, verticalFocalLength, skew);
+        } catch (final RadialDistortionException e) {
+            throw new IllegalArgumentException(e);
+        }
+    }
+
+    /**
+     * Indicates whether all the elements of a matrix are finite.
+     *
+     * @param matrix matrix to be checked.
+     * @return true if all elements are finite, false otherwise.
+     */
+    private static boolean isFinite(final Matrix matrix) {
+        for (final var value : matrix.getBuffer()) {
+            if (!Double.isFinite(value)) {
+                return false;
+            }
+        }
+        return true;
     }
 }

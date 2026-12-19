@@ -96,6 +96,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- **Breaking (source compatibility):** `RadialDistortion.distort(Point2D, Point2D)` and both `undistort` now declare
+  `throws DistortionException`, which they raise when a coordinate of the point or of the result is not finite
+  (before they returned `(NaN, NaN)`). The change is binary compatible, and callers (for example irurueta-ar) must
+  catch or declare the exception. `RadialDistortion.setCenter`, `setSkew` and the constructors `(k1, k2, center)` and
+  `(kParams, center)` throw `IllegalArgumentException` for non finite values (#130).
 - Reworked the Checkstyle, PMD and SpotBugs configuration (`checkstyle.xml`, `pmd-ruleset.xml`,
   `spotbugs-exclude.xml`, `suppressions.xml`) so that all three tools report no findings (#37).
 - Refactored duplicated code (CPD) into shared package-private helpers (`TransformationMatrixHelper`,
@@ -111,6 +116,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- The lens distortion models handle invalid arguments in the same way: `distort` and `undistort` of the seven models
+  throw `DistortionException` for a point with a `NaN` or infinite coordinate and for a result that is not finite
+  (`ThinPrismFisheyeDistortion` and `DivisionDistortion` returned a wrong `(0, 0)` for a huge point), leaving the output
+  point unmodified; `RadialDistortion` rejects a `NaN` tolerance and non finite intrinsic parameters, and
+  `setIntrinsic` keeps the previous values when it throws, as the setters of `RadialDistortionEstimator`. The residual
+  of the radial robust estimators is `Double.MAX_VALUE` when a point cannot be distorted (#130).
 - Fixed `DelaunayTriangulator2D` returning fewer triangles than needed, or an empty list without an exception, for very
   thin clouds and convex polygons (e.g. the pentagon `(0,0),(1,0),(2,0.01),(3,0.03),(4,0.06)` gave no triangles). The
   triangles now always cover the convex hull of the distinct points: the result of the engine is accepted only if it

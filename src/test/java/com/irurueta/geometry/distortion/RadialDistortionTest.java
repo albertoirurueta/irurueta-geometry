@@ -15,8 +15,10 @@
  */
 package com.irurueta.geometry.distortion;
 
+import com.irurueta.geometry.HomogeneousPoint2D;
 import com.irurueta.geometry.InhomogeneousPoint2D;
 import com.irurueta.geometry.NotSupportedException;
+import com.irurueta.geometry.PinholeCameraIntrinsicParameters;
 import com.irurueta.geometry.Point2D;
 import com.irurueta.geometry.SerializationHelper;
 import com.irurueta.statistics.UniformRandomizer;
@@ -243,7 +245,7 @@ class RadialDistortionTest {
 
         final var point = new InhomogeneousPoint2D(-0.45, 0.35);
         final var expected = original.distort(point);
-        final var result = distortion.distort(point);
+        final var result = distort(distortion, point);
         assertEquals(expected.getInhomX(), result.getInhomX(), ERROR);
         assertEquals(expected.getInhomY(), result.getInhomY(), ERROR);
     }
@@ -306,7 +308,7 @@ class RadialDistortionTest {
         // the inverse intrinsic matrix follows the new center: distortion matches the original one
         final var point = new InhomogeneousPoint2D(0.3, 0.4);
         final var expected = original.distort(point);
-        final var result = distortion.distort(point);
+        final var result = distort(distortion, point);
         assertEquals(expected.getInhomX(), result.getInhomX(), ERROR);
         assertEquals(expected.getInhomY(), result.getInhomY(), ERROR);
     }
@@ -720,7 +722,8 @@ class RadialDistortionTest {
     }
 
     @Test
-    void serializeDeserialize_whenRadialDistortion_preservesValues() throws DistortionException, IOException, ClassNotFoundException {
+    void serializeDeserialize_whenRadialDistortion_preservesValues()
+            throws DistortionException, IOException, ClassNotFoundException {
         final var distortion1 = new RadialDistortion();
 
         // set new values
@@ -754,7 +757,7 @@ class RadialDistortionTest {
     }
 
     @Test
-    void isUndistortedPointValid_whenDistortedPointIsBeyondFold_returnsFalse() {
+    void isUndistortedPointValid_whenDistortedPointIsBeyondFold_returnsFalse() throws DistortionException {
         final var distortion = new RadialDistortion(new double[]{-0.3});
         final var distorted = new InhomogeneousPoint2D(0.8, 0.0);
         final var undistorted = new InhomogeneousPoint2D();
@@ -766,7 +769,8 @@ class RadialDistortionTest {
     }
 
     @Test
-    void isUndistortedPointValid_whenPointIsBeyondFoldAndMapsToSameDistortedPoint_returnsFalse() {
+    void isUndistortedPointValid_whenPointIsBeyondFoldAndMapsToSameDistortedPoint_returnsFalse()
+            throws DistortionException {
         final var distortion = new RadialDistortion(new double[]{-0.3});
         final var outer = new InhomogeneousPoint2D(1.5, 0.0);
         final var distorted = distort(distortion, outer);
@@ -783,7 +787,7 @@ class RadialDistortionTest {
     }
 
     @Test
-    void isUndistortedPointValid_whenFixedPointIterationDiverges_returnsFalse() {
+    void isUndistortedPointValid_whenFixedPointIterationDiverges_returnsFalse() throws DistortionException {
         final var distortion = new RadialDistortion(new double[]{0.5});
         final var distorted = distort(distortion, new InhomogeneousPoint2D(1.5, 0.0));
         final var undistorted = new InhomogeneousPoint2D();
@@ -794,7 +798,7 @@ class RadialDistortionTest {
     }
 
     @Test
-    void isUndistortedPointValid_whenPointIsRight_returnsTrue() {
+    void isUndistortedPointValid_whenPointIsRight_returnsTrue() throws DistortionException {
         final var distortion = new RadialDistortion(K1, K2);
         final var undistorted = new InhomogeneousPoint2D(0.3, -0.2);
         final var distorted = distort(distortion, undistorted);
@@ -810,7 +814,7 @@ class RadialDistortionTest {
     }
 
     @Test
-    void isUndistortedPointValid_whenPixelsAndDefaultIntrinsics_returnsExpectedResult() {
+    void isUndistortedPointValid_whenPixelsAndDefaultIntrinsics_returnsExpectedResult() throws DistortionException {
         // focal length is 1, so the normalised radius is the one in pixels. The fold is at 1 / sqrt(3e-7) = 1826
         final var distortion = new RadialDistortion(-1e-7, 0.0);
 
@@ -826,7 +830,7 @@ class RadialDistortionTest {
 
     @Test
     void isUndistortedPointValid_whenIntrinsicsCenterAndSkewAreSet_returnsExpectedResult()
-            throws RadialDistortionException {
+            throws RadialDistortionException, DistortionException {
         final var center = new InhomogeneousPoint2D(320.0, 240.0);
         final var distortion = new RadialDistortion(new double[]{-0.1, 0.02}, center, 800.0, 820.0, 2.0);
         final var undistorted = new InhomogeneousPoint2D(420.0, 310.0);
@@ -875,6 +879,258 @@ class RadialDistortionTest {
                 () -> distortion.isUndistortedPointValid(point, point, Double.NaN));
     }
 
+    @Test
+    void distort_whenPointIsNotFinite_throwsDistortionExceptionAndKeepsOutput() {
+        final var distortion = new RadialDistortion(K1, K2);
+        final var values = new double[]{Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY};
+        for (final var value : values) {
+            for (final var point : new Point2D[]{
+                    new InhomogeneousPoint2D(value, 0.5), new InhomogeneousPoint2D(0.5, value)}) {
+                final var output = new InhomogeneousPoint2D(1.0, 2.0);
+
+                assertThrows(DistortionException.class, () -> distortion.distort(point, output));
+
+                assertEquals(1.0, output.getInhomX(), 0.0);
+                assertEquals(2.0, output.getInhomY(), 0.0);
+            }
+        }
+    }
+
+    @Test
+    void undistort_whenPointIsNotFinite_throwsDistortionExceptionAndKeepsOutput() {
+        final var distortion = new RadialDistortion(K1, K2);
+        final var values = new double[]{Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY};
+        for (final var value : values) {
+            for (final var point : new Point2D[]{
+                    new InhomogeneousPoint2D(value, 0.5), new InhomogeneousPoint2D(0.5, value)}) {
+                final var output = new InhomogeneousPoint2D(1.0, 2.0);
+
+                assertThrows(DistortionException.class, () -> distortion.undistort(point, output));
+                assertThrows(DistortionException.class, () -> distortion.undistort(point, output, 10, 1e-6));
+
+                assertEquals(1.0, output.getInhomX(), 0.0);
+                assertEquals(2.0, output.getInhomY(), 0.0);
+            }
+        }
+    }
+
+    @Test
+    void distortAndUndistort_whenPointIsAtInfinity_throwsDistortionException() {
+        final var distortion = new RadialDistortion(K1, K2);
+        final var point = new HomogeneousPoint2D(1.0, 0.0, 0.0);
+        final var output = new InhomogeneousPoint2D(1.0, 2.0);
+
+        assertThrows(DistortionException.class, () -> distortion.distort(point, output));
+        assertThrows(DistortionException.class, () -> distortion.undistort(point, output));
+
+        assertEquals(1.0, output.getInhomX(), 0.0);
+        assertEquals(2.0, output.getInhomY(), 0.0);
+    }
+
+    @Test
+    void distort_whenResultOverflows_throwsDistortionExceptionAndKeepsOutput() {
+        final var distortion = new RadialDistortion(K1, K2);
+        final var point = new InhomogeneousPoint2D(1e200, 0.0);
+        final var output = new InhomogeneousPoint2D(1.0, 2.0);
+
+        assertThrows(DistortionException.class, () -> distortion.distort(point, output));
+
+        assertEquals(1.0, output.getInhomX(), 0.0);
+        assertEquals(2.0, output.getInhomY(), 0.0);
+    }
+
+    @Test
+    void undistort_whenResultOverflows_throwsDistortionExceptionAndKeepsOutput() {
+        final var distortion = new RadialDistortion(K1, K2);
+        final var point = new InhomogeneousPoint2D(1e200, 0.0);
+        final var output = new InhomogeneousPoint2D(1.0, 2.0);
+
+        assertThrows(DistortionException.class, () -> distortion.undistort(point, output));
+
+        assertEquals(1.0, output.getInhomX(), 0.0);
+        assertEquals(2.0, output.getInhomY(), 0.0);
+    }
+
+    @Test
+    void undistort_whenOnePlusDistortionIsZero_throwsDistortionExceptionAndKeepsOutput() {
+        final var distortion = new RadialDistortion(-1.0, 0.0);
+        final var point = new InhomogeneousPoint2D(1.0, 0.0);
+        final var output = new InhomogeneousPoint2D(3.0, 4.0);
+
+        assertThrows(DistortionException.class, () -> distortion.undistort(point, output));
+
+        assertEquals(3.0, output.getInhomX(), 0.0);
+        assertEquals(4.0, output.getInhomY(), 0.0);
+    }
+
+    @Test
+    void undistort_whenInputAndOutputAreTheSamePoint_returnsSameResultAsDifferentPoints()
+            throws DistortionException {
+        final var distortion = new RadialDistortion(K1, K2);
+        final var point = new InhomogeneousPoint2D(0.3, -0.2);
+        final var expected = new InhomogeneousPoint2D();
+        distortion.undistort(point, expected);
+
+        distortion.undistort(point, point);
+
+        assertEquals(expected.getInhomX(), point.getInhomX(), 0.0);
+        assertEquals(expected.getInhomY(), point.getInhomY(), 0.0);
+    }
+
+    @Test
+    void undistort_whenToleranceIsNaN_throwsIllegalArgumentException() {
+        final var distortion = new RadialDistortion(K1, K2);
+        final var point = new InhomogeneousPoint2D(0.3, -0.2);
+
+        assertThrows(IllegalArgumentException.class, () -> distortion.undistort(point, point, 10, Double.NaN));
+        assertThrows(IllegalArgumentException.class, () -> distortion.undistort(point, point, 10, 0.0));
+        assertThrows(IllegalArgumentException.class, () -> distortion.undistort(point, point, 0, 1e-6));
+    }
+
+    @Test
+    void setIntrinsic_whenInvalidValues_throwsRadialDistortionExceptionAndKeepsValues()
+            throws RadialDistortionException, DistortionException {
+        final var center = new InhomogeneousPoint2D(0.1, -0.2);
+        final var distortion = new RadialDistortion(K1, K2, center, 2.0, 3.0, 0.5);
+        final var point = new InhomogeneousPoint2D(0.4, 0.3);
+        final var expected = distort(distortion, point);
+
+        final var invalid = new double[]{0.0, Double.NaN, Double.POSITIVE_INFINITY, 1e-320};
+        for (final var value : invalid) {
+            assertThrows(RadialDistortionException.class,
+                    () -> distortion.setIntrinsic(new InhomogeneousPoint2D(0.7, 0.8), value, 3.0, 0.0));
+            assertThrows(RadialDistortionException.class,
+                    () -> distortion.setIntrinsic(new InhomogeneousPoint2D(0.7, 0.8), 2.0, value, 0.0));
+            assertSame(center, distortion.getCenter());
+            assertEquals(2.0, distortion.getHorizontalFocalLength(), 0.0);
+            assertEquals(3.0, distortion.getVerticalFocalLength(), 0.0);
+            assertEquals(0.5, distortion.getSkew(), 0.0);
+            final var result = distort(distortion, point);
+            assertEquals(expected.getInhomX(), result.getInhomX(), 0.0);
+            assertEquals(expected.getInhomY(), result.getInhomY(), 0.0);
+        }
+
+        final var nonFinite = new double[]{Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY};
+        for (final var value : nonFinite) {
+            assertThrows(RadialDistortionException.class,
+                    () -> distortion.setIntrinsic(new InhomogeneousPoint2D(0.7, 0.8), 2.0, 3.0, value));
+            assertThrows(RadialDistortionException.class,
+                    () -> distortion.setIntrinsic(new InhomogeneousPoint2D(value, 0.8), 2.0, 3.0, 0.0));
+            assertThrows(RadialDistortionException.class,
+                    () -> distortion.setIntrinsic(new InhomogeneousPoint2D(0.7, value), 2.0, 3.0, 0.0));
+
+            assertSame(center, distortion.getCenter());
+            assertEquals(2.0, distortion.getHorizontalFocalLength(), 0.0);
+            assertEquals(3.0, distortion.getVerticalFocalLength(), 0.0);
+            assertEquals(0.5, distortion.getSkew(), 0.0);
+            final var result = distort(distortion, point);
+            assertEquals(expected.getInhomX(), result.getInhomX(), 0.0);
+            assertEquals(expected.getInhomY(), result.getInhomY(), 0.0);
+        }
+    }
+
+    @Test
+    void setFocalLengths_whenInvalidValues_throwRadialDistortionExceptionAndKeepValues()
+            throws RadialDistortionException, DistortionException {
+        final var center = new InhomogeneousPoint2D(0.1, -0.2);
+        final var distortion = new RadialDistortion(K1, K2, center, 2.0, 3.0, 0.5);
+        final var point = new InhomogeneousPoint2D(0.4, 0.3);
+        final var expected = distort(distortion, point);
+
+        final var invalid = new double[]{0.0, Double.NaN, Double.POSITIVE_INFINITY, 1e-320};
+        for (final var value : invalid) {
+            assertThrows(RadialDistortionException.class, () -> distortion.setHorizontalFocalLength(value));
+            assertThrows(RadialDistortionException.class, () -> distortion.setVerticalFocalLength(value));
+
+            assertSame(center, distortion.getCenter());
+            assertEquals(2.0, distortion.getHorizontalFocalLength(), 0.0);
+            assertEquals(3.0, distortion.getVerticalFocalLength(), 0.0);
+            assertEquals(0.5, distortion.getSkew(), 0.0);
+            final var result = distort(distortion, point);
+            assertEquals(expected.getInhomX(), result.getInhomX(), 0.0);
+            assertEquals(expected.getInhomY(), result.getInhomY(), 0.0);
+        }
+    }
+
+    @Test
+    void setIntrinsic_whenPinholeCameraIntrinsicIsNotFinite_throwsRadialDistortionExceptionAndKeepsValues()
+            throws RadialDistortionException {
+        final var distortion = new RadialDistortion(K1, K2);
+        final var intrinsic = new PinholeCameraIntrinsicParameters(Double.NaN, 1.0, 0.0, 0.0, 0.0);
+
+        assertThrows(RadialDistortionException.class, () -> distortion.setIntrinsic(intrinsic));
+
+        assertNull(distortion.getCenter());
+        assertEquals(1.0, distortion.getHorizontalFocalLength(), 0.0);
+    }
+
+    @Test
+    void setCenter_whenNotFinite_throwsIllegalArgumentExceptionAndKeepsValues() {
+        final var center = new InhomogeneousPoint2D(0.1, -0.2);
+        final var distortion = new RadialDistortion(K1, K2, center);
+
+        final var nanCenter = new InhomogeneousPoint2D(Double.NaN, 0.0);
+        final var infiniteCenter = new InhomogeneousPoint2D(0.0, Double.POSITIVE_INFINITY);
+        final var e1 = assertThrows(IllegalArgumentException.class, () -> distortion.setCenter(nanCenter));
+        assertThrows(IllegalArgumentException.class, () -> distortion.setCenter(infiniteCenter));
+
+        assertInstanceOf(RadialDistortionException.class, e1.getCause());
+        assertSame(center, distortion.getCenter());
+    }
+
+    @Test
+    void setSkew_whenNotFinite_throwsIllegalArgumentExceptionAndKeepsValues() {
+        final var distortion = new RadialDistortion(K1, K2);
+        distortion.setSkew(0.5);
+
+        final var e = assertThrows(IllegalArgumentException.class, () -> distortion.setSkew(Double.NaN));
+        assertThrows(IllegalArgumentException.class, () -> distortion.setSkew(Double.POSITIVE_INFINITY));
+
+        assertInstanceOf(RadialDistortionException.class, e.getCause());
+        assertEquals(0.5, distortion.getSkew(), 0.0);
+    }
+
+    @Test
+    void constructor_whenCenterIsNotFinite_throwsIllegalArgumentException() {
+        final var center = new InhomogeneousPoint2D(Double.NaN, 0.0);
+        final var kParams = new double[]{K1, K2};
+
+        assertThrows(IllegalArgumentException.class, () -> new RadialDistortion(K1, K2, center));
+        assertThrows(IllegalArgumentException.class, () -> new RadialDistortion(kParams, center));
+    }
+
+    @Test
+    void setFromPointsAndCenter_whenCenterIsNotFinite_throwsRadialDistortionExceptionAndKeepsValues()
+            throws RadialDistortionException {
+        final var center = new InhomogeneousPoint2D(0.1, -0.2);
+        final var distortion = new RadialDistortion(K1, K2, center, 2.0, 3.0, 0.5);
+        final var kParams = distortion.getKParams();
+        final var nanCenter = new InhomogeneousPoint2D(Double.NaN, 0.0);
+        final var distorted1 = new InhomogeneousPoint2D(0.1, 0.2);
+        final var distorted2 = new InhomogeneousPoint2D(0.3, 0.4);
+        final var undistorted1 = new InhomogeneousPoint2D(0.11, 0.21);
+        final var undistorted2 = new InhomogeneousPoint2D(0.31, 0.41);
+
+        assertThrows(RadialDistortionException.class, () -> distortion.setFromPointsAndCenter(
+                distorted1, distorted2, undistorted1, undistorted2, nanCenter));
+
+        assertSame(kParams, distortion.getKParams());
+        assertArrayEquals(new double[]{K1, K2}, distortion.getKParams(), 0.0);
+        assertSame(center, distortion.getCenter());
+        assertEquals(2.0, distortion.getHorizontalFocalLength(), 0.0);
+        assertEquals(3.0, distortion.getVerticalFocalLength(), 0.0);
+        assertEquals(0.5, distortion.getSkew(), 0.0);
+    }
+
+    @Test
+    void isUndistortedPointValid_whenDistortOverflows_returnsFalse() {
+        final var distortion = new RadialDistortion(K1, K2);
+        final var distorted = new InhomogeneousPoint2D(0.5, 0.0);
+        final var undistorted = new InhomogeneousPoint2D(1e200, 0.0);
+
+        assertFalse(distortion.isUndistortedPointValid(distorted, undistorted, 1e-3));
+    }
+
     private static void assertDefaultIntrinsic(final RadialDistortion distortion) {
         assertNull(distortion.getCenter());
         assertEquals(RadialDistortion.DEFAULT_FOCAL_LENGTH, distortion.getHorizontalFocalLength(), 0.0);
@@ -889,7 +1145,8 @@ class RadialDistortionTest {
         assertEquals(RadialDistortion.DEFAULT_SKEW, distortion.getIntrinsic().getSkewness(), 0.0);
     }
 
-    private static Point2D distort(final RadialDistortion distortion, final Point2D undistorted) {
+    private static Point2D distort(final RadialDistortion distortion, final Point2D undistorted)
+            throws DistortionException {
         final var distorted = new InhomogeneousPoint2D();
         distortion.distort(undistorted, distorted);
         return distorted;

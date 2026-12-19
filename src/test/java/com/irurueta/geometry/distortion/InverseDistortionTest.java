@@ -48,6 +48,26 @@ class InverseDistortionTest {
     }
 
     @Test
+    void distortAndUndistort_whenPointIsNotFinite_throwDistortionException() {
+        final var wrapped = new Distortion[]{
+                new BrownConradyDistortion(K, 0.0, 0.0, 0.0, 0.0), new RadialDistortion(K, 0.0)};
+        final var values = new double[]{Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY};
+        for (final var distortion : wrapped) {
+            final var inverse = new InverseDistortion(distortion);
+            for (final var value : values) {
+                final var point = new InhomogeneousPoint2D(value, 0.5);
+                final var output = new InhomogeneousPoint2D(1.0, 2.0);
+
+                assertThrows(DistortionException.class, () -> inverse.distort(point, output));
+                assertThrows(DistortionException.class, () -> inverse.undistort(point, output));
+
+                assertEquals(1.0, output.getInhomX(), 0.0);
+                assertEquals(2.0, output.getInhomY(), 0.0);
+            }
+        }
+    }
+
+    @Test
     void undistort_whenNvmConvention_matchesClosedFormula() throws NotSupportedException, DistortionException {
         final var inverse = new InverseDistortion(new BrownConradyDistortion(K, 0.0, 0.0, 0.0, 0.0));
 

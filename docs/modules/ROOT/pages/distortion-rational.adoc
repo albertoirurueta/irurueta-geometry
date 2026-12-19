@@ -177,16 +177,12 @@ See xref:lens-distortion.adoc#fold[the overview page] for the fold in general.
 |`distort` with a denominator that is zero, negative or NaN
 |`DistortionException`
 
-|`distort` with a NaN coordinate, or an infinite one with a denominator that is not positive
-|`DistortionException`, through the denominator
+|`distort` or `undistort` with a non finite point (`NaN`, infinite)
+|`DistortionException` ("Non finite input"), also when the denominator would evaluate to infinity (for instance with
+`k4`, `k5` and `k6` all positive); the output point is not modified
 
-|`distort` with an infinite coordinate and a denominator that evaluates to infinity (for instance with `k4`, `k5` and
-`k6` all positive)
-|No exception: the result is `(NaN, NaN)`. `distort` does not check that the point is finite, unlike
-`KannalaBrandtDistortion`
-
-|`undistort` with a non finite point
-|`DistortionException` ("Non finite input")
+|`distort` or `undistort` of a finite point whose result is not finite (overflow)
+|`DistortionException` ("Non finite result"); the output point is not modified
 
 |`undistort` of a distorted point at which the denominator is not positive
 |No exception: the solver does not need the denominator to be positive at the distorted point. With

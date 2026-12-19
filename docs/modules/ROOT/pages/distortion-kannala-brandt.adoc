@@ -288,8 +288,8 @@ xref:distorted-pinhole-camera.adoc[].
 |Origin, in both directions
 |Origin
 
-|`distort` or `undistort` with a non finite point
-|`DistortionException`
+|`distort` or `undistort` with a non finite point, or a finite one whose result is not finite
+|`DistortionException`; the output point is not modified
 
 |`distort` of any finite point, including beyond stem:[\theta_{\max}]
 |Distorted point (no range check): the map is not invertible beyond the fold, and `undistort` of its image returns

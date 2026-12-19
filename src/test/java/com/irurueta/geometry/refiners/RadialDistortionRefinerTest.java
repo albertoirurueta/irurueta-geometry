@@ -21,6 +21,7 @@ import com.irurueta.algebra.Utils;
 import com.irurueta.geometry.HomogeneousPoint2D;
 import com.irurueta.geometry.InhomogeneousPoint2D;
 import com.irurueta.geometry.Point2D;
+import com.irurueta.geometry.distortion.DistortionException;
 import com.irurueta.geometry.distortion.RadialDistortion;
 import com.irurueta.geometry.distortion.RadialDistortionException;
 import com.irurueta.geometry.estimators.LockedException;
@@ -118,7 +119,7 @@ class RadialDistortionRefinerTest implements RefinerListener<RadialDistortion> {
      * @throws RadialDistortionException never happens.
      */
     @Test
-    void constructor_whenEachOverloadIsUsed_setsExpectedValues() throws RadialDistortionException {
+    void constructor_whenEachOverloadIsUsed_setsExpectedValues() throws RadialDistortionException, DistortionException {
         final var data = generate(new double[]{0.1, -0.05}, false, 0.0, new Random(1));
         final var initial = new RadialDistortion(0.0, 0.0);
         final var inliers = allInliers(data.undistorted.size());
@@ -556,7 +557,7 @@ class RadialDistortionRefinerTest implements RefinerListener<RadialDistortion> {
      */
     private static RadialDistortionRefiner createRefiner(
             final double[] kParams, final double noise, final Config config, final boolean keepCovariance)
-            throws RadialDistortionException {
+            throws RadialDistortionException, DistortionException {
         final var data = generate(kParams, config, noise, new Random(11));
         final var perturbed = new double[kParams.length];
         for (var i = 0; i < kParams.length; i++) {
@@ -582,7 +583,7 @@ class RadialDistortionRefinerTest implements RefinerListener<RadialDistortion> {
      */
     private static Data generate(
             final double[] kParams, final boolean pixels, final double noise, final Random random)
-            throws RadialDistortionException {
+            throws RadialDistortionException, DistortionException {
         return generate(kParams, pixels ? Config.PIXELS_CENTER : Config.NORMALIZED, noise, random);
     }
 
@@ -598,7 +599,7 @@ class RadialDistortionRefinerTest implements RefinerListener<RadialDistortion> {
      */
     private static Data generate(
             final double[] kParams, final Config config, final double noise, final Random random)
-            throws RadialDistortionException {
+            throws RadialDistortionException, DistortionException {
         final RadialDistortion distortion;
         switch (config) {
             case PIXELS_NO_CENTER:
@@ -700,7 +701,7 @@ class RadialDistortionRefinerTest implements RefinerListener<RadialDistortion> {
      */
     private static double totalResidual(
             final RadialDistortion distortion, final List<Point2D> samples1, final List<Point2D> samples2,
-            final BitSet inliers) {
+            final BitSet inliers) throws DistortionException {
         var result = 0.0;
         final var predicted = new InhomogeneousPoint2D();
         for (var i = inliers.nextSetBit(0); i >= 0; i = inliers.nextSetBit(i + 1)) {

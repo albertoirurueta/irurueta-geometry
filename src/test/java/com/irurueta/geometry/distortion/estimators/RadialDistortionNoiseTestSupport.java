@@ -118,7 +118,7 @@ final class RadialDistortionNoiseTestSupport {
      * @return generated data.
      */
     public static RadialDistortionTestData generate(final Scenario scenario, final Random random, final int numPoints,
-                                             final double noiseStd) {
+                                             final double noiseStd) throws DistortionException {
         return RadialDistortionTestData.generate(random, scenario.distortion(), scenario.minX(), scenario.maxX(),
                 scenario.minY(), scenario.maxY(), numPoints, 0, noiseStd, 0.0);
     }
