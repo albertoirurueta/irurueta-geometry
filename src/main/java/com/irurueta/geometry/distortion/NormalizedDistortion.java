@@ -51,6 +51,11 @@ public abstract class NormalizedDistortion extends Distortion {
     public static final double DEFAULT_TOLERANCE = 1e-12;
 
     /**
+     * Message of the exception raised when a coordinate of the result is not finite.
+     */
+    static final String NON_FINITE_RESULT = "Non finite result";
+
+    /**
      * Serialization version.
      */
     private static final long serialVersionUID = 1L;
@@ -59,11 +64,6 @@ public abstract class NormalizedDistortion extends Distortion {
      * Message of the exception raised when a coordinate of the input point is not finite.
      */
     private static final String NON_FINITE_INPUT = "Non finite input";
-
-    /**
-     * Message of the exception raised when a coordinate of the result is not finite.
-     */
-    private static final String NON_FINITE_RESULT = "Non finite result";
 
     /**
      * Kind of this distortion.

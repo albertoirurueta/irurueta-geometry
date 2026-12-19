@@ -316,13 +316,13 @@ test against the COLMAP 3.13.0 reference values does).
 |`IllegalArgumentException`.
 
 |Zero focal length (or any singular stem:[\mathbf{K}])
-|`RadialDistortionException`, thrown by `setIntrinsic` and the setters of the focal lengths. The previous values are
-kept. The constructors `(k1, k2, center)` and `(kParams, center)`, `setCenter` and `setSkew` declare no checked
-exception and throw `IllegalArgumentException` (with the `RadialDistortionException` as its cause) instead.
+|`RadialDistortionException`, thrown by the constructors that take focal lengths, by `setIntrinsic` and by the setters of
+the focal lengths. The setters keep the previous values.
 
 |Non finite center, focal length or skew
-|Rejected like a singular matrix (`RadialDistortionException`, or `IllegalArgumentException` in the members without a
-checked exception) and the previous values are kept.
+|`RadialDistortionException` from the same members. The constructors `(k1, k2, center)` and `(kParams, center)`,
+`setCenter` and `setSkew` declare no checked exception, so they throw `IllegalArgumentException` (with the
+`RadialDistortionException` as its cause) instead. The setters keep the previous values.
 
 |`maxIters <= 0`, `tolerance <= 0`, `NaN` tolerance
 |`IllegalArgumentException`, as in the other models.

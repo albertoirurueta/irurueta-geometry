@@ -684,21 +684,17 @@ public class RadialDistortion extends Distortion implements Serializable {
         final var dHomY = distortedPoint.getHomY();
         final var dHomW = distortedPoint.getHomW();
 
-        // initial estimate of undistorted point is the distorted one
-        final var uHomX = dHomX;
-        final var uHomY = dHomY;
-        final var uHomW = dHomW;
-
-        // multiply mKinv with homogeneous undistorted point coordinates
-        final var uHomXDenorm = kInv.getElementAt(0, 0) * uHomX
-                + kInv.getElementAt(0, 1) * uHomY
-                + kInv.getElementAt(0, 2) * uHomW;
-        final double uHomYDenorm = kInv.getElementAt(1, 0) * uHomX
-                + kInv.getElementAt(1, 1) * uHomY
-                + kInv.getElementAt(1, 2) * uHomW;
-        final double uHomWDenorm = kInv.getElementAt(2, 0) * uHomX
-                + kInv.getElementAt(2, 1) * uHomY
-                + kInv.getElementAt(2, 2) * uHomW;
+        // the initial estimate of the undistorted point is the distorted one: multiply kInv with its homogeneous
+        // coordinates
+        final var uHomXDenorm = kInv.getElementAt(0, 0) * dHomX
+                + kInv.getElementAt(0, 1) * dHomY
+                + kInv.getElementAt(0, 2) * dHomW;
+        final var uHomYDenorm = kInv.getElementAt(1, 0) * dHomX
+                + kInv.getElementAt(1, 1) * dHomY
+                + kInv.getElementAt(1, 2) * dHomW;
+        final var uHomWDenorm = kInv.getElementAt(2, 0) * dHomX
+                + kInv.getElementAt(2, 1) * dHomY
+                + kInv.getElementAt(2, 2) * dHomW;
 
         final var origX = uHomXDenorm / uHomWDenorm;
         final var origY = uHomYDenorm / uHomWDenorm;

@@ -234,7 +234,8 @@ distorted radius is 0.5443.
 |`DistortionException`, "Non finite input"; the output point is not modified.
 
 |Finite point whose result overflows (for instance stem:[(10^{200}, 0)])
-|`DistortionException`, "Non finite result", in both directions; the output point is not modified.
+|`DistortionException`: "Non finite result" from `distort`, and "Point is beyond the fold of the distortion model" from
+`undistort`. The output point is not modified.
 
 |Iteration limit
 |`DistortionException`.

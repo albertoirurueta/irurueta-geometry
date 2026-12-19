@@ -319,7 +319,7 @@ public class ThinPrismFisheyeDistortion extends NormalizedDistortion {
         // Math.hypot is not used because it is slower in this hot path.
         final var r = Math.sqrt(x * x + y * y);
         if (!Double.isFinite(r)) {
-            throw new DistortionException();
+            throw new DistortionException(NON_FINITE_RESULT);
         }
         if (r == 0.0) {
             result[0] = 0.0;

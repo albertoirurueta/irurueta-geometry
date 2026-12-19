@@ -25,7 +25,7 @@ NOTE: This documentation was generated with the assistance of AI. Please report 
   fold, is un-distorted to 0.5993. See xref:lens-distortion.adoc#fold[the fold]
   (https://github.com/albertoirurueta/irurueta-geometry/issues/129[#129]).
 * ✨ `RadialDistortion.isUndistortedPointValid(distortedPoint, undistortedPoint, tolerance)` tells whether the result
-  of `undistort`, which declares no exception for compatibility, is the right point: with `k1 = -0.3` the radius 0.8
+  of `undistort`, which does not throw beyond the fold for compatibility, is the right point: with `k1 = -0.3` the radius 0.8
   returns -0.194 and `k1 = 0.5` with the image of 1.5 returns 2.36, and both are reported as not valid. See
   xref:distortion-radial.adoc#validity-check[Detecting a wrong point]
   (https://github.com/albertoirurueta/irurueta-geometry/issues/129[#129]).

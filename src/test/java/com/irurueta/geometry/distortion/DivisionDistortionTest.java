@@ -377,8 +377,9 @@ class DivisionDistortionTest {
         final var point = new InhomogeneousPoint2D(1e200, 0.0);
         final var result = new InhomogeneousPoint2D(1.0, 2.0);
 
-        assertThrows(DistortionException.class, () -> distortion.distort(point, result));
+        final var e = assertThrows(DistortionException.class, () -> distortion.distort(point, result));
 
+        assertEquals("Non finite result", e.getMessage());
         assertEquals(1.0, result.getInhomX(), 0.0);
         assertEquals(2.0, result.getInhomY(), 0.0);
     }

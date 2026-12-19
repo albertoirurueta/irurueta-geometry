@@ -181,8 +181,10 @@ See xref:lens-distortion.adoc#fold[the overview page] for the fold in general.
 |`DistortionException` ("Non finite input"), also when the denominator would evaluate to infinity (for instance with
 `k4`, `k5` and `k6` all positive); the output point is not modified
 
-|`distort` or `undistort` of a finite point whose result is not finite (overflow)
-|`DistortionException` ("Non finite result"); the output point is not modified
+|`distort` of a finite point whose result is not finite (overflow, for instance stem:[(10^{200}, 0)] with `k4`, `k5` and
+`k6` all positive)
+|`DistortionException` ("Non finite result"); the output point is not modified. `undistort` of such a point throws
+"Point is beyond the fold of the distortion model"
 
 |`undistort` of a distorted point at which the denominator is not positive
 |No exception: the solver does not need the denominator to be positive at the distorted point. With

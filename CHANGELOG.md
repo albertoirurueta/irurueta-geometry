@@ -90,8 +90,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   `LineCorrespondenceMetricTransformation2DRobustEstimator` and `PlaneCorrespondenceMetricTransformation3DRobustEstimator`
   families with RANSAC, LMedS, MSAC, PROSAC and PROMedS implementations (#74).
 - Added `RadialDistortion.isUndistortedPointValid(distortedPoint, undistortedPoint, tolerance)`, which tells whether the
-  result of `undistort` is the point of the branch of the origin of the model: `undistort` declares no checked exception,
-  so it can silently return a wrong point beyond the fold of the model (`k1 = -0.3` at the radius 0.8 returns -0.194) or
+  result of `undistort` is the point of the branch of the origin of the model: `undistort` does not throw because of the
+  model, so it can silently return a wrong point beyond the fold of the model (`k1 = -0.3` at the radius 0.8 returns -0.194) or
   when the fixed point iteration diverges (`k1 = 0.5` and the image of 1.5 returns 2.36). Its results are not changed (#129).
 
 ### Changed

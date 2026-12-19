@@ -440,8 +440,9 @@ class ThinPrismFisheyeDistortionTest {
             final var point = new InhomogeneousPoint2D(1e200, 0.0);
             final var output = new InhomogeneousPoint2D(1.0, 2.0);
 
-            assertThrows(DistortionException.class, () -> distortion.distort(point, output));
+            final var e = assertThrows(DistortionException.class, () -> distortion.distort(point, output));
 
+            assertEquals("Non finite result", e.getMessage());
             assertEquals(1.0, output.getInhomX(), 0.0);
             assertEquals(2.0, output.getInhomY(), 0.0);
         }
