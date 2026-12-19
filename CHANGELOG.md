@@ -14,7 +14,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   parameters, transformations, accuracies, `PinholeCamera`, `PinholeCameraIntrinsicParameters`, lens distortions and
   `DistortedPinholeCamera`, and a public copy constructor in every concrete class (except `InverseDistortion`, whose
   `new InverseDistortion(distortion)` still wraps its argument; use `copy()`). Copies are deep and exact, keep the concrete
-  type and throw `IllegalArgumentException` for a different concrete class (#36).
+  type and throw `IllegalArgumentException` for a different concrete class. Nodes of a KD tree (`KDTree.BoxNode`) are
+  read-only: they can be copied, but not be the destination of a copy (#36).
 - Compatibility of `Copyable`: classes outside the library that extend `Point`, `Point2D`, `Point3D`, `PointND`,
   `BaseConic`, `BaseQuadric`, `Box`, `Camera`, `Rotation3D`, `Transformation2D`, `Transformation3D`, `Accuracy`,
   `Distortion` or `NormalizedDistortion` must implement the new methods. A call with a literal `null` can be ambiguous in

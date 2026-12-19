@@ -123,8 +123,11 @@ public class DistortedPinholeCamera implements Serializable, Copyable<DistortedP
         if (other.getClass() != getClass()) {
             throw new IllegalArgumentException("Instances must be of the same class");
         }
-        camera = new PinholeCamera(other.camera);
-        distortion = other.distortion.copy();
+        // build all copies first, so that this instance is not modified if any of them fails
+        final var cameraCopy = other.camera.copy();
+        final var distortionCopy = other.distortion.copy();
+        camera = cameraCopy;
+        distortion = distortionCopy;
     }
 
     /**

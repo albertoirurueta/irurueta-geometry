@@ -388,6 +388,18 @@ class InhomogeneousPoint3DTest {
     }
 
     @Test
+    void constructor_whenSubclassProvided_copiesStateOfPoint() {
+        final InhomogeneousPoint3D source = new InhomogeneousPoint3D(1.5, 2.5, 3.5) {
+        };
+
+        final var copy = new InhomogeneousPoint3D(source);
+
+        assertSame(InhomogeneousPoint3D.class, copy.getClass());
+        assertArrayEquals(source.asArray(), copy.asArray(), 0.0);
+        assertEquals(source.isNormalized(), copy.isNormalized());
+    }
+
+    @Test
     void constructor_whenSameClassIsNull_throwsNullPointerException() {
         assertThrows(NullPointerException.class, () -> new InhomogeneousPoint3D((InhomogeneousPoint3D) null));
     }

@@ -39,6 +39,9 @@ public interface Copyable<T extends Copyable<T>> {
   directions), and leave the destination unmodified.
 * A `null` argument throws `NullPointerException`. Copying an instance into itself has no effect.
 
+The only exception is `KDTree.BoxNode`, whose instances are read-only because they belong to a tree: `copy()` and its copy
+constructor work, but `copyFrom` always throws `IllegalArgumentException`.
+
 [#copy-constructors]
 == Copy constructors
 

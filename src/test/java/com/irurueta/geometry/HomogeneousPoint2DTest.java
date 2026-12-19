@@ -421,6 +421,19 @@ class HomogeneousPoint2DTest {
     }
 
     @Test
+    void constructor_whenSubclassProvided_copiesStateOfPoint() {
+        final HomogeneousPoint2D source = new HomogeneousPoint2D(1.5, 2.5, 3.5) {
+        };
+        source.normalize();
+
+        final var copy = new HomogeneousPoint2D(source);
+
+        assertSame(HomogeneousPoint2D.class, copy.getClass());
+        assertArrayEquals(source.asArray(), copy.asArray(), 0.0);
+        assertEquals(source.isNormalized(), copy.isNormalized());
+    }
+
+    @Test
     void constructor_whenSameClassIsNull_throwsNullPointerException() {
         assertThrows(NullPointerException.class, () -> new HomogeneousPoint2D((HomogeneousPoint2D) null));
     }

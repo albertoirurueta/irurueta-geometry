@@ -120,8 +120,11 @@ public class Rectangle implements Serializable, Copyable<Rectangle> {
         if (other.getClass() != getClass()) {
             throw new IllegalArgumentException("Instances must be of the same class");
         }
-        topLeft = other.topLeft != null ? other.topLeft.copy() : null;
-        bottomRight = other.bottomRight != null ? other.bottomRight.copy() : null;
+        // build all copies first, so that this instance is not modified if any of them fails
+        final var topLeftCopy = other.topLeft != null ? other.topLeft.copy() : null;
+        final var bottomRightCopy = other.bottomRight != null ? other.bottomRight.copy() : null;
+        topLeft = topLeftCopy;
+        bottomRight = bottomRightCopy;
     }
 
     /**

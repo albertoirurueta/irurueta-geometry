@@ -127,7 +127,11 @@ public class HomogeneousPoint2D extends Point2D implements Serializable {
      */
     public HomogeneousPoint2D(final HomogeneousPoint2D point) {
         super();
-        copyFrom(point);
+        // fields are assigned directly instead of calling copyFrom, so that instances of subclasses are accepted
+        x = point.x;
+        y = point.y;
+        w = point.w;
+        normalized = point.normalized;
     }
 
     /**

@@ -105,7 +105,9 @@ public class InhomogeneousPoint2D extends Point2D implements Serializable {
      */
     public InhomogeneousPoint2D(final InhomogeneousPoint2D point) {
         super();
-        copyFrom(point);
+        // fields are assigned directly instead of calling copyFrom, so that instances of subclasses are accepted
+        x = point.x;
+        y = point.y;
     }
 
     /**

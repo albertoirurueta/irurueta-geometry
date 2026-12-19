@@ -408,6 +408,36 @@ class DistortedPinholeCameraTest {
     }
 
     @Test
+    void copy_whenCameraIsSubclass_keepsConcreteCameraClass() {
+        final var source = new DistortedPinholeCamera(new CustomPinholeCamera(), new DivisionDistortion(-0.2));
+
+        final var copy = source.copy();
+
+        assertSame(CustomPinholeCamera.class, copy.getCamera().getClass());
+        assertNotSame(source.getCamera(), copy.getCamera());
+        assertEquals(source.getCamera().getInternalMatrix(), copy.getCamera().getInternalMatrix());
+    }
+
+    @Test
+    void copyFrom_whenDistortionCopyFails_leavesDestinationUnmodified() {
+        final var failing = new DivisionDistortion(-0.2) {
+            @Override
+            public DivisionDistortion copy() {
+                throw new IllegalStateException();
+            }
+        };
+        final var source = new DistortedPinholeCamera(PinholeCamera.createCanonicalCamera(), failing);
+        final var camera = PinholeCamera.createCanonicalCamera();
+        final var distortion = new DivisionDistortion(-0.4);
+        final var destination = new DistortedPinholeCamera(camera, distortion);
+
+        assertThrows(IllegalStateException.class, () -> destination.copyFrom(source));
+
+        assertSame(camera, destination.getCamera());
+        assertSame(distortion, destination.getDistortion());
+    }
+
+    @Test
     void copyFrom_whenSelf_hasNoEffect() throws CameraException, NotSupportedException, DistortionException {
         final var source = new DistortedPinholeCamera(createCamera(), new DivisionDistortion(-0.2));
         final var reference = source.copy();
@@ -465,5 +495,22 @@ class DistortedPinholeCameraTest {
                 new InhomogeneousPoint3D(0.0, 0.0, 0.0));
         camera.decompose(true, false);
         return camera;
+    }
+
+    private static final class CustomPinholeCamera extends PinholeCamera {
+
+        private CustomPinholeCamera() {
+            super();
+        }
+
+        private CustomPinholeCamera(final CustomPinholeCamera other) {
+            super();
+            copyFrom(other);
+        }
+
+        @Override
+        public CustomPinholeCamera copy() {
+            return new CustomPinholeCamera(this);
+        }
     }
 }

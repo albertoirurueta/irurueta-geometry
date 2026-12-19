@@ -399,6 +399,26 @@ class EllipsoidTest {
     }
 
     @Test
+    void copyFrom_whenRotationCopyFails_leavesDestinationUnmodified() {
+        final var failing = new Quaternion() {
+            @Override
+            public Quaternion copy() {
+                throw new IllegalStateException();
+            }
+        };
+        final var source = new Ellipsoid(new InhomogeneousPoint3D(1.0, 2.0, 3.0), new double[]{3.0, 2.0, 1.0}, failing);
+        final var center = new InhomogeneousPoint3D(4.0, 5.0, 6.0);
+        final var rotation = new Quaternion();
+        final var destination = new Ellipsoid(center, new double[]{6.0, 5.0, 4.0}, rotation);
+
+        assertThrows(IllegalStateException.class, () -> destination.copyFrom(source));
+
+        assertSame(center, destination.getCenter());
+        assertArrayEquals(new double[]{6.0, 5.0, 4.0}, destination.getSemiAxesLengths(), 0.0);
+        assertSame(rotation, destination.getRotation());
+    }
+
+    @Test
     void copyTo_whenNull_throwsNullPointerException() {
         final var source = new Ellipsoid(new InhomogeneousPoint3D(1.0, 2.0, 3.0), new double[]{3.0, 2.0, 1.0}, new Quaternion(0.1, 0.2, 0.3));
 

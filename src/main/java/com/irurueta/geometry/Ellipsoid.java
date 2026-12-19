@@ -113,9 +113,12 @@ public class Ellipsoid implements Serializable, Copyable<Ellipsoid> {
         if (other.getClass() != getClass()) {
             throw new IllegalArgumentException("Instances must be of the same class");
         }
-        center = other.center != null ? other.center.copy() : null;
+        // build all copies first, so that this instance is not modified if any of them fails
+        final var centerCopy = other.center != null ? other.center.copy() : null;
+        final var rotationCopy = other.rotation != null ? other.rotation.copy() : null;
+        center = centerCopy;
         semiAxesLengths = other.semiAxesLengths != null ? other.semiAxesLengths.clone() : null;
-        rotation = other.rotation != null ? other.rotation.copy() : null;
+        rotation = rotationCopy;
     }
 
     /**

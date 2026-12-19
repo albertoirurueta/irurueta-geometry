@@ -457,6 +457,19 @@ class HomogeneousPoint3DTest {
     }
 
     @Test
+    void constructor_whenSubclassProvided_copiesStateOfPoint() {
+        final HomogeneousPoint3D source = new HomogeneousPoint3D(1.5, 2.5, 3.5, 4.5) {
+        };
+        source.normalize();
+
+        final var copy = new HomogeneousPoint3D(source);
+
+        assertSame(HomogeneousPoint3D.class, copy.getClass());
+        assertArrayEquals(source.asArray(), copy.asArray(), 0.0);
+        assertEquals(source.isNormalized(), copy.isNormalized());
+    }
+
+    @Test
     void constructor_whenSameClassIsNull_throwsNullPointerException() {
         assertThrows(NullPointerException.class, () -> new HomogeneousPoint3D((HomogeneousPoint3D) null));
     }

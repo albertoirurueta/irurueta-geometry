@@ -7751,6 +7751,25 @@ class RectangleTest {
     }
 
     @Test
+    void copyFrom_whenNestedCopyFails_leavesDestinationUnmodified() {
+        final var failing = new InhomogeneousPoint2D(1.0, 0.0) {
+            @Override
+            public InhomogeneousPoint2D copy() {
+                throw new IllegalStateException();
+            }
+        };
+        final var source = new Rectangle(new InhomogeneousPoint2D(0.0, 1.0), failing);
+        final var topLeft = new InhomogeneousPoint2D(5.0, 8.0);
+        final var bottomRight = new InhomogeneousPoint2D(7.0, 6.0);
+        final var destination = new Rectangle(topLeft, bottomRight);
+
+        assertThrows(IllegalStateException.class, () -> destination.copyFrom(source));
+
+        assertSame(topLeft, destination.getTopLeft());
+        assertSame(bottomRight, destination.getBottomRight());
+    }
+
+    @Test
     void copyTo_whenNull_throwsNullPointerException() {
         final var source = new Rectangle(new InhomogeneousPoint2D(1.0, 2.0), new InhomogeneousPoint2D(6.0, 7.0));
 

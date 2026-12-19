@@ -428,6 +428,25 @@ class Box2DTest {
         assertEquals(expectedHi, box.getHi());
     }
 
+    @Test
+    void copyFrom_whenCornerCopyFails_leavesDestinationUnmodified() {
+        final var failing = new InhomogeneousPoint2D(1.0, 0.0) {
+            @Override
+            public InhomogeneousPoint2D copy() {
+                throw new IllegalStateException();
+            }
+        };
+        final var source = new Box2D(new InhomogeneousPoint2D(0.0, -1.0), failing);
+        final var lo = new InhomogeneousPoint2D(5.0, 6.0);
+        final var hi = new InhomogeneousPoint2D(7.0, 8.0);
+        final var destination = new Box2D(lo, hi);
+
+        assertThrows(IllegalStateException.class, () -> destination.copyFrom(source));
+
+        assertSame(lo, destination.getLo());
+        assertSame(hi, destination.getHi());
+    }
+
     /**
      * Checks that {@code null} arguments throw and that copying a box into itself has no effect.
      */

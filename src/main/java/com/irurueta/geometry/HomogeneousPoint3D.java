@@ -134,7 +134,12 @@ public class HomogeneousPoint3D extends Point3D implements Serializable {
      */
     public HomogeneousPoint3D(final HomogeneousPoint3D point) {
         super();
-        copyFrom(point);
+        // fields are assigned directly instead of calling copyFrom, so that instances of subclasses are accepted
+        x = point.x;
+        y = point.y;
+        z = point.z;
+        w = point.w;
+        normalized = point.normalized;
     }
 
     /**

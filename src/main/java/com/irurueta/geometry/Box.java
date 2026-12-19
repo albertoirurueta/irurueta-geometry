@@ -121,8 +121,11 @@ public abstract class Box<P extends Point<P>> implements Serializable, Copyable<
         }
         final var otherLo = other.lo;
         final var otherHi = other.hi;
-        lo = otherLo != null ? otherLo.copy() : null;
-        hi = otherHi != null ? otherHi.copy() : null;
+        // build all copies first, so that this box is not modified if any of them fails
+        final var loCopy = otherLo != null ? otherLo.copy() : null;
+        final var hiCopy = otherHi != null ? otherHi.copy() : null;
+        lo = loCopy;
+        hi = hiCopy;
     }
 
     /**

@@ -59,7 +59,7 @@ rectangle's bottom `y` and `hi` its top `y`.
 created and copied) stores the whole tree as a *flat array of nodes* (`BoxNode<P>[] boxes`). Each node *is
 itself a `Box<P>`*: `KDTree.BoxNode` extends `Box<P>`, adding the indices of its mother and daughters (`mom`,
 `dau1`, `dau2`) and the range `ptLo..ptHi` of the entries of an internal permutation of the points (`ptIndx`)
-that fall inside it. The corners of a `BoxNode` are read-only: `setLo`, `setHi` and `setBounds` throw
+that fall inside it. The corners of a `BoxNode` are read-only: `setLo`, `setHi`, `setBounds` and `copyFrom` throw
 `IllegalArgumentException`.
 
 The implementation is a port of the k-d tree of xref:reference.adoc#bib-numerical-recipes[Numerical Recipes]
@@ -415,7 +415,7 @@ public class KdNdExample {
 [#copying]
 == Copying
 
-`Box2D`, `Box3D`, `BoxND` and `KDTree.BoxNode` implement `Copyable` through `Box<P>`; their corners are copied, and can be `null`. `BoxNode` also copies its indices. `KDTree` itself is not copyable. See xref:copying-entities.adoc[].
+`Box2D`, `Box3D`, `BoxND` and `KDTree.BoxNode` implement `Copyable` through `Box<P>`; their corners are copied, and can be `null`. `BoxNode` also copies its indices, with `copy()` or its copy constructor only: nodes are read-only, so `copyFrom` (and `copyTo` into a node) throws `IllegalArgumentException`. `KDTree` itself is not copyable. See xref:copying-entities.adoc[].
 
 == Related pages
 

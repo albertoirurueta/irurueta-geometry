@@ -350,6 +350,18 @@ class InhomogeneousPoint2DTest {
     }
 
     @Test
+    void constructor_whenSubclassProvided_copiesStateOfPoint() {
+        final InhomogeneousPoint2D source = new InhomogeneousPoint2D(1.5, 2.5) {
+        };
+
+        final var copy = new InhomogeneousPoint2D(source);
+
+        assertSame(InhomogeneousPoint2D.class, copy.getClass());
+        assertArrayEquals(source.asArray(), copy.asArray(), 0.0);
+        assertEquals(source.isNormalized(), copy.isNormalized());
+    }
+
+    @Test
     void constructor_whenSameClassIsNull_throwsNullPointerException() {
         assertThrows(NullPointerException.class, () -> new InhomogeneousPoint2D((InhomogeneousPoint2D) null));
     }

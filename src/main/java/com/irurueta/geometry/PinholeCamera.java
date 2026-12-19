@@ -358,12 +358,16 @@ public class PinholeCamera extends Camera implements Serializable {
             throw new IllegalArgumentException("Instances must be of the same class");
         }
         final var camera = (PinholeCamera) other;
+        // build all copies first, so that this instance is not modified if any of them fails
+        final var intrinsicCopy = camera.intrinsicParameters != null ? camera.intrinsicParameters.copy() : null;
+        final var rotationCopy = camera.cameraRotation != null ? camera.cameraRotation.copy() : null;
+        final var centerCopy = camera.cameraCenter != null ? camera.cameraCenter.copy() : null;
         internalMatrix = new Matrix(camera.internalMatrix);
         normalized = camera.normalized;
         cameraSignFixed = camera.cameraSignFixed;
-        intrinsicParameters = camera.intrinsicParameters != null ? camera.intrinsicParameters.copy() : null;
-        cameraRotation = camera.cameraRotation != null ? camera.cameraRotation.copy() : null;
-        cameraCenter = camera.cameraCenter != null ? camera.cameraCenter.copy() : null;
+        intrinsicParameters = intrinsicCopy;
+        cameraRotation = rotationCopy;
+        cameraCenter = centerCopy;
     }
 
     /**

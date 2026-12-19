@@ -112,7 +112,10 @@ public class InhomogeneousPoint3D extends Point3D implements Serializable {
      */
     public InhomogeneousPoint3D(final InhomogeneousPoint3D point) {
         super();
-        copyFrom(point);
+        // fields are assigned directly instead of calling copyFrom, so that instances of subclasses are accepted
+        x = point.x;
+        y = point.y;
+        z = point.z;
     }
 
     /**

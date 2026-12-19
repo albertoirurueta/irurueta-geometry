@@ -789,7 +789,7 @@ public abstract class KDTree<P extends Point<P>> {
         /**
          * Position of mother node in the list of nodes of a tree.
          */
-        private int mom;
+        private final int mom;
 
         /**
          * Position of 1st daughter node in the list of nodes of a tree.
@@ -805,13 +805,13 @@ public abstract class KDTree<P extends Point<P>> {
          * Low index of list of points inside this box.
          * ptLo and ptHi define the range of points inside the box.
          */
-        private int ptLo;
+        private final int ptLo;
 
         /**
          * High index of list of points inside this box.
          * ptLo and ptHi define the range of points inside the box.
          */
-        private int ptHi;
+        private final int ptHi;
 
         /**
          * Constructor.
@@ -841,8 +841,12 @@ public abstract class KDTree<P extends Point<P>> {
          * @throws NullPointerException if {@code other} is {@code null}.
          */
         public BoxNode(final BoxNode<P> other) {
-            super();
-            copyFrom(other);
+            super(other.lo != null ? other.lo.copy() : null, other.hi != null ? other.hi.copy() : null);
+            mom = other.mom;
+            dau1 = other.dau1;
+            dau2 = other.dau2;
+            ptLo = other.ptLo;
+            ptHi = other.ptHi;
         }
 
         /**
@@ -856,23 +860,16 @@ public abstract class KDTree<P extends Point<P>> {
         }
 
         /**
-         * Replaces the corners and the five indices (mother, daughters and range of points) of this node with the ones
-         * of provided node. Corners are copied.
+         * Not supported. Nodes are read-only, because the ones returned by {@link KDTree#locateBox(Point)} belong to
+         * the tree and modifying them would corrupt it. Use {@link #copy()} or the copy constructor instead.
+         * Consequently, {@link #copyTo(Box)} is not supported either when the result is a node.
          *
          * @param other node to copy from.
-         * @throws NullPointerException     if {@code other} is {@code null}.
-         * @throws IllegalArgumentException if {@code other} is not of the same concrete class as this node (this node
-         *                                  is left unmodified).
+         * @throws IllegalArgumentException always thrown.
          */
         @Override
         public void copyFrom(final Box<P> other) {
-            super.copyFrom(other);
-            final var node = (BoxNode<P>) other;
-            mom = node.mom;
-            dau1 = node.dau1;
-            dau2 = node.dau2;
-            ptLo = node.ptLo;
-            ptHi = node.ptHi;
+            throw new IllegalArgumentException("nodes of a KD tree are read-only");
         }
 
         /**
