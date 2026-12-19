@@ -37,8 +37,10 @@ import java.util.Arrays;
  * determinant of the Jacobian of the distortion stops being positive; beyond it a {@link DistortionException} is
  * raised.
  * <p>
- * Distortion is computed in closed form. Un-distortion is iterative (damped Newton iterations using the analytic
- * Jacobian), starting at the distorted point, and it takes the maximum number of iterations and the tolerance
+ * Distortion is computed in closed form. Un-distortion is iterative (Newton iterations using the analytic
+ * Jacobian, started at the distorted point and, when that start is not on the branch of the origin, a continuation
+ * from the origin). Only the point of the branch connected to the origin is returned, and a
+ * {@link DistortionException} is thrown when the distorted point is beyond the fold or the pole of the model. It takes the maximum number of iterations and the tolerance
  * of the residual in normalised coordinates, by default {@link #DEFAULT_MAX_ITERS} and
  * {@link #DEFAULT_TOLERANCE}.
  * <p>
@@ -349,7 +351,8 @@ public final class RationalDistortion extends NormalizedDistortion {
     }
 
     /**
-     * Un-distorts a point in normalised coordinates using damped Newton iterations.
+     * Un-distorts a point in normalised coordinates using Newton iterations with a continuation
+     * from the origin when needed.
      *
      * @param x         x coordinate of the distorted point.
      * @param y         y coordinate of the distorted point.

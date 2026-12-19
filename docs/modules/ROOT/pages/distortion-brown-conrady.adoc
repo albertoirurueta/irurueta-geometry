@@ -1,5 +1,5 @@
 = Lens distortion: Brown-Conrady model
-:description: Brown-Conrady lens distortion (BrownConradyDistortion): radial and tangential terms, lens decentering, Jacobian and damped Newton un-distortion, and its equivalence with OpenCV and COLMAP.
+:description: Brown-Conrady lens distortion (BrownConradyDistortion): radial and tangential terms, lens decentering, Jacobian and Newton un-distortion with a continuation from the origin, and its equivalence with OpenCV and COLMAP.
 :keywords: BrownConradyDistortion, tangential distortion, decentering, Brown-Conrady, OpenCV, COLMAP OPENCV, Jacobian, fold
 :stem: latexmath
 
@@ -11,7 +11,7 @@ and
 two tangential ones, and it works in normalised image coordinates (principal point at the origin, focal length one), so
 it
 is combined with a pinhole camera by xref:distorted-pinhole-camera.adoc[]. This page derives the formula, explains the
-decentering terms and the Jacobian, and describes the damped Newton method that un-distorts a point and when it fails.
+decentering terms and the Jacobian, and describes the Newton method that un-distorts a point and when it fails.
 The overview of all the models is xref:lens-distortion.adoc[].
 
 [#problem]
@@ -146,9 +146,10 @@ magnification and of the derivative of the radial map.
 The map is invertible locally while stem:[\det\mathbf{J} > 0]. Where the determinant reaches zero the map *folds*:
 points
 on both sides of a curve map to the same neighbourhood, so the inverse is not unique beyond it and un-distortion
-normally
-fails with `DistortionException`. Near or beyond the fold it can also reject a valid point or return a wrong one (the
-general discussion is in xref:lens-distortion.adoc#fold[the fold]). The Javadoc says
+fails with `DistortionException` for a distorted point beyond it. It never returns the point of the outer branch: the
+result is the point of the branch connected to the origin, or an exception (the general discussion is in
+xref:lens-distortion.adoc#fold[the fold]). With strong tangential terms a valid point can still be rejected, because
+the path that is checked is a straight segment. The Javadoc says
 that it holds over the usual field of view, "roughly stem:[r \le 1] for moderate coefficients". Some values computed
 with
 the library: for the coefficients stem:[k_1 = -0.2, p_1 = 0.04, p_2 = -0.03] of the figure the first zero of
@@ -159,30 +160,27 @@ tests it is at about stem:[r = 1.86] on the three directions that were scanned; 
 stem:[r = 0.8165], the same stem:[r_{max}] as the radial model.
 
 [#undistortion]
-== Un-distortion: damped Newton method
+== Un-distortion: Newton method with a continuation
 
-For every point `undistort` solves stem:[F(\mathbf{x}) = \mathbf{x}_d] with `DistortionNewtonSolver`, a damped Newton
+For every point `undistort` solves stem:[F(\mathbf{x}) = \mathbf{x}_d] with `DistortionNewtonSolver`, a Newton
 method
 written in the library because irurueta-numerical has only single variable root finders (its Javadoc suggests that a
-multidimensional Newton-Raphson root finder belongs there). The algorithm as implemented:
+multidimensional Newton-Raphson root finder belongs there). It returns only the point of the branch of the origin. The
+algorithm as implemented (the details and the constants are in
+xref:lens-distortion.adoc#newton[the overview page]):
 
 [mermaid]
 ....
 flowchart TD
-    A["start at the distorted point, evaluate F and the Jacobian"] --> B{"input finite?"}
-    B -- no --> X["DistortionException"]
-    B -- yes --> C{"residual at most tolerance?"}
+    A["fast path: Newton with full steps from the distorted point"] --> B{"converged, determinants valid?"}
+    B -- "iteration limit" --> X["DistortionException"]
+    B -- yes --> C{"det J positive along the segment from the origin?"}
     C -- yes --> R["return the point"]
-    C -- no --> D{"iterations left?"}
-    D -- no --> X
-    D -- yes --> E{"det J positive and finite?"}
-    E -- no --> X
-    E -- yes --> F["solve J delta = minus residual (Cramer), step = 1"]
-    F --> G{"residual of x + step delta smaller?"}
-    G -- yes --> H["accept the point"] --> C
-    G -- no --> I["step = step / 2"] --> J{"step at least 1e-6?"}
-    J -- yes --> G
-    J -- no --> X
+    B -- no --> D["continuation from the origin"]
+    C -- no --> D
+    D --> E{"reached the distorted point?"}
+    E -- yes --> R
+    E -- "increment below 1e-12" --> Y["DistortionException: beyond the fold"]
 ....
 
 * The residual is the norm of stem:[F(\mathbf{x}) - \mathbf{x}_d] in normalised coordinates. The tolerance is raised to
@@ -190,16 +188,22 @@ flowchart TD
   reachable.
 * The 2x2 system is solved with Cramer's rule instead of `Utils.solve` of irurueta-algebra, which would allocate
   matrices for every point.
-* A step that does not reduce the residual is halved down to 1e-6 of the step; a point where the determinant is not
-  positive is rejected before a step is taken.
+* The fast path takes full steps (there is no damping any more): if a step does not reduce the residual, or the
+  determinant is not positive and finite, it is abandoned without an exception, because the start was not in the
+  neighbourhood of the solution of the branch of the origin.
+* Its result is accepted only if stem:[\det\mathbf{J}] stays positive along the segment from the origin to it, sampled
+  every 0.25 and refined where the determinant dips. Otherwise the solution of
+  stem:[F(\mathbf{x}) = F(0) + s\,(\mathbf{x}_d - F(0))] is followed from stem:[s = 0] to stem:[s = 1] with an adaptive
+  increment (it starts at 0.25), a step that fails being retried with half the increment. This is what solves the
+  distorted points that are beyond the fold of their own start (with stem:[k_1 = 0.5], stem:[k_2 = -0.3], the image of
+  the radius 1.1 is un-distorted to 1.1) and what rejects the points of the outer branch.
 * `undistort(distorted, undistorted)` uses `NormalizedDistortion.DEFAULT_MAX_ITERS = 50` and
-  `DEFAULT_TOLERANCE = 1e-12`.
+  `DEFAULT_TOLERANCE = 1e-12`; `maxIters` applies to the fast path and to each step of the continuation.
   The overload with `(maxIters, tolerance)` throws `IllegalArgumentException` if `maxIters` or the tolerance is not
   positive, or the tolerance is `NaN`.
-* `DistortionException` is raised if the input is not finite, if the determinant is not positive and finite, if the
-  iterations stall and if the iteration limit is reached. The messages are "Non finite input", "Point is beyond the fold
-  of
-  the distortion model", "Newton iterations stalled" and "Newton iterations did not converge".
+* `DistortionException` is raised if the input is not finite, if the iteration limit is reached and if the point is
+  beyond the fold. The messages are "Non finite input", "Newton iterations did not converge" and "Point is beyond the
+  fold of the distortion model".
 
 Convergence is quadratic near the solution because the method is Newton's. For the distorted images of a grid of ideal
 points
@@ -229,7 +233,7 @@ distorted radius is 0.5443.
 |Non finite point
 |`DistortionException`, "Non finite input" (`distort` simply returns non finite coordinates).
 
-|Iteration limit or stall
+|Iteration limit
 |`DistortionException`.
 
 |Origin
@@ -244,7 +248,9 @@ distorted radius is 0.5443.
 
 `distort` costs a constant number of operations (Horner evaluation of stem:[f] in stem:[r^2]), and `undistort` costs
 that
-times the number of iterations (plus halvings), with one small array allocation per point. The tolerance is an absolute
+times the number of iterations (measured on the development machine: about 0.12 microseconds per point with the OpenCV coefficients of the examples,
+and about 0.37 for the points that need the continuation, such as the image of the radius 1.1 with
+stem:[k_1 = 0.5], stem:[k_2 = -0.3]), with one small array allocation per point. The tolerance is an absolute
 one in normalised coordinates, which is appropriate because the points are of order one. Using the model on pixels
 (without normalising) breaks this: use xref:distorted-pinhole-camera.adoc[]. Instances are not thread-safe.
 
@@ -333,7 +339,7 @@ final var observed = distortion.distort(ideal);
 // (0.09851835, -0.1970567)
 
 final var recovered = distortion.undistort(observed);
-// (0.1, -0.2) within 1e-11, damped Newton with 50 iterations and 1e-12 as limits
+// (0.1, -0.2) within 1e-11, Newton with 50 iterations and 1e-12 as limits
 ----
 
 Four OpenCV coefficients (so stem:[k_3 = 0]), from an array, as read from a file:

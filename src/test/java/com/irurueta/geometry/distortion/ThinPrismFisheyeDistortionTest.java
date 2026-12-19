@@ -323,6 +323,24 @@ class ThinPrismFisheyeDistortionTest {
     }
 
     /**
+     * Checks that the image of a point of the outer branch (beyond the fold of the fisheye plane) is un-distorted
+     * to a point of the branch of the origin, never to the original point of the outer branch.
+     */
+    @Test
+    void undistort_whenPointIsOnOuterBranch_doesNotReturnOuterBranchPoint() throws Exception {
+        // t_d = t (1 - 0.3 t^2) has its fold at t = 1.054; t = 1.5 (outer branch) and t = 0.55 share the image
+        final var distortion = new ThinPrismFisheyeDistortion(-0.3, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+        final var outer = new InhomogeneousPoint2D(Math.tan(1.5), 0.0);
+
+        final var distorted = distortion.distort(outer);
+        final var undistorted = distortion.undistort(distorted);
+
+        assertTrue(undistorted.getInhomX() < Math.tan(1.054));
+        final var redistorted = distortion.distort(undistorted);
+        assertEquals(distorted.getInhomX(), redistorted.getInhomX(), 1e-9);
+    }
+
+    /**
      * Checks that a too small number of iterations or a non-positive tolerance are rejected.
      */
     @Test

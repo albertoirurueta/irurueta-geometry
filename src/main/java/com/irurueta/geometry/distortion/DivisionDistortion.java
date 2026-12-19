@@ -35,9 +35,11 @@ package com.irurueta.geometry.distortion;
  * Parameters (see {@link DistortionKind#DIVISION_DISTORTION}): {@code lambda}. A zero value means no distortion;
  * negative values produce barrel distortion and positive values pincushion distortion.
  * <p>
- * Validity range: un-distortion requires {@code 1 + lambda r_d^2 > 0} and distortion requires
- * {@code 1 - 4 lambda r_u^2 >= 0}. Otherwise a {@link DistortionException} is raised. The latter only restricts
- * points when {@code lambda > 0}.
+ * Validity range: un-distortion requires {@code 1 + lambda r_d^2 > 0} and {@code lambda r_d^2 <= 1}, and distortion
+ * requires {@code 1 - 4 lambda r_u^2 >= 0}. Otherwise a {@link DistortionException} is raised. The latter two only
+ * restrict points when {@code lambda > 0}. The condition {@code lambda r_d^2 <= 1} is the fold of the model: the
+ * distorted radius is largest at {@code lambda r_d^2 = 1}, and beyond it the closed form of un-distortion would
+ * return a point that does not distort back to the given one, so the point is rejected instead.
  * <p>
  * This model is not available in OpenCV. COLMAP provides it since version 4.0.0 ({@code SIMPLE_DIVISION} and
  * {@code DIVISION}). It is also used by tools that estimate lens distortion linearly together with multi-view geometry,
@@ -55,6 +57,12 @@ public class DivisionDistortion extends NormalizedDistortion {
      * Serialization version.
      */
     private static final long serialVersionUID = 1L;
+
+    /**
+     * Margin allowed above the fold ({@code lambda r_d^2 = 1}), because the distorted image of the fold itself can
+     * exceed it by rounding.
+     */
+    private static final double FOLD_MARGIN = 8.0 * Math.ulp(1.0);
 
     /**
      * Constructor. All parameters are zero, which means no distortion.
@@ -150,15 +158,21 @@ public class DivisionDistortion extends NormalizedDistortion {
      * @param maxIters  ignored.
      * @param tolerance ignored.
      * @param result    array of at least 2 elements where the undistorted coordinates are stored.
-     * @throws DistortionException if {@code 1 + lambda r^2} is not positive.
+     * @throws DistortionException if {@code 1 + lambda r^2} is not positive, or if the point is beyond the fold of
+     *                             the model ({@code lambda r^2} is greater than 1, with a small tolerance for
+     *                             rounding).
      */
     @Override
     protected void undistort(final double x, final double y, final int maxIters, final double tolerance,
                              final double[] result) throws DistortionException {
         final var lambda = getInternalParameters()[0];
-        final var denominator = 1.0 + lambda * (x * x + y * y);
+        final var scaledRadius = lambda * (x * x + y * y);
+        final var denominator = 1.0 + scaledRadius;
         if (Double.isNaN(denominator) || denominator <= 0.0) {
             throw new DistortionException();
+        }
+        if (scaledRadius > 1.0 + FOLD_MARGIN) {
+            throw new DistortionException("Point is beyond the fold of the distortion model");
         }
         result[0] = x / denominator;
         result[1] = y / denominator;

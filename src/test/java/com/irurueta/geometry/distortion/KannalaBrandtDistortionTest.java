@@ -397,6 +397,30 @@ class KannalaBrandtDistortionTest {
     }
 
     /**
+     * Checks that the image of a point beyond the fold is un-distorted to the inner point with the same image,
+     * and that distorted radii above the maximum of the distorted angle are rejected.
+     */
+    @Test
+    void undistort_whenPointBeyondFold_returnsInnerPointWithSameImage() throws NotSupportedException,
+            DistortionException {
+        final var distortion = new KannalaBrandtDistortion(-0.9, 0.0, 0.0, 0.0);
+
+        final var beyondFold = new InhomogeneousPoint2D(0.8, 0.0);
+        final var distorted = distortion.distort(beyondFold);
+        final var result = distortion.undistort(distorted);
+
+        assertEquals(0.5993, result.getInhomX(), 1e-4);
+        assertEquals(0.0, result.getInhomY(), ABSOLUTE_ERROR);
+
+        final var distortedAgain = distortion.distort(result);
+        assertEquals(distorted.getInhomX(), distortedAgain.getInhomX(), ABSOLUTE_ERROR);
+        assertEquals(distorted.getInhomY(), distortedAgain.getInhomY(), ABSOLUTE_ERROR);
+
+        final var aboveMaximum = new InhomogeneousPoint2D(0.5, 0.0);
+        assertThrows(DistortionException.class, () -> distortion.undistort(aboveMaximum));
+    }
+
+    /**
      * Checks that non finite points are rejected in both directions.
      */
     @Test

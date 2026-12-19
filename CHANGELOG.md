@@ -89,6 +89,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   `LineCorrespondenceMetricTransformation2DRefiner` and `PlaneCorrespondenceMetricTransformation3DRefiner`, and the
   `LineCorrespondenceMetricTransformation2DRobustEstimator` and `PlaneCorrespondenceMetricTransformation3DRobustEstimator`
   families with RANSAC, LMedS, MSAC, PROSAC and PROMedS implementations (#74).
+- Added `RadialDistortion.isUndistortedPointValid(distortedPoint, undistortedPoint, tolerance)`, which tells whether the
+  result of `undistort` is the point of the branch of the origin of the model: `undistort` declares no checked exception,
+  so it can silently return a wrong point beyond the fold of the model (`k1 = -0.3` at the radius 0.8 returns -0.194) or
+  when the fixed point iteration diverges (`k1 = 0.5` and the image of 1.5 returns 2.36). Its results are not changed (#129).
 
 ### Changed
 
@@ -211,6 +215,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `EuclideanTransformation2DRefiner` no longer returns a wrong translation on colinear data: it now fits the signed
   coordinate residuals (x and y), which are smooth at the solution, instead of the unsigned point distance, and uses a
   tighter fitter tolerance, so Levenberg-Marquardt no longer stops early (#75).
+- Fixed the `undistort` of the lens distortion models returning a wrong point, without an exception, beyond the fold of
+  the model, and rejecting valid points. `BrownConradyDistortion`, `RationalDistortion` and `ThinPrismFisheyeDistortion`
+  now return the point of the branch connected to the origin or throw `DistortionException`: `DistortionNewtonSolver`
+  validates the result of the Newton iteration and, when it fails, follows the solution from the origin. The point of
+  the outer branch is no longer returned (`k1 = -1`, `k2 = 0.4` at the distorted radius 0.6 gave 1.307), and a distorted
+  point beyond the fold or the pole of its own start is now solved (`k1 = 0.5`, `k2 = -0.3` at the image of 1.1 threw,
+  and rational `k4 = -1` at (1, 0) threw "Non finite residual"). `DivisionDistortion.undistort` throws
+  `DistortionException` when `lambda r_d^2 > 1` (`lambda = 1` at (2, 0) returned 0.4). The cost of `undistort` of the
+  Newton models rises from about 0.055 to 0.12 microseconds per point, and to about 0.37 for the points that need the
+  continuation. `KannalaBrandtDistortion` keeps its behaviour, now documented: the image of a point beyond its fold
+  can also be the image of a point inside it (`k1 = -0.9`: the image of 0.8 is un-distorted to 0.5993) (#129).
 
 ### Documentation
 
