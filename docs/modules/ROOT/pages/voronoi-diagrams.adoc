@@ -317,7 +317,8 @@ circumsphere is empty, until every boundary face is on the hull. It needs no sup
 in-sphere tests are exact (`RobustPredicates`). Cospherical points are decided with a consistent tie rule, a symbolic
 perturbation that raises the lift of the point with the lowest index first, so that every decision refers to the same
 perturbed point set and neighbouring tetrahedra never overlap. Its cost is the number of tetrahedra times the number of
-points, stem:[O(Tn)], so it is used only when the engine returns nothing; the result is never empty, and a
+points, stem:[O(Tn)], so it is used only when the engine returns nothing or rounding errors prevent the repair from
+ending (more than 20 steps per point); signs that `double` arithmetic can certify are obtained with a fast filter; the result is never empty, and a
 `TriangulatorException` is thrown if the points enclose no volume or the wrapping does not end. For cospherical points, which admit several Delaunay tetrahedralizations, one of
 them is returned; degenerate (zero-volume) tetrahedra that fuzzing can create are discarded. The 2D case
 (`DelaunayTriangulator2D`) is different: it checks the area and the points used by its triangles and rebuilds the

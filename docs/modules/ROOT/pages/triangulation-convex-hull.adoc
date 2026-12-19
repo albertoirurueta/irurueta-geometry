@@ -285,9 +285,10 @@ random clouds of 30 points checked by unit tests): the result has 6 triangles fo
 and for stem:[h=10^{-12}], stem:[10^{-13}] and stem:[10^{-14}] the points are classified as coplanar (stem:[h] is below
 the tolerance of the previous section) and the flat fallback returns 4 triangles. The volume of the
 hull of the pyramid is stem:[h/3], and the surface is closed with the Euler count of the section above. The flat fallback is thus used only when the points are within the tolerance, and an application no longer needs
-to check `triangles.isEmpty()` (it is never empty for valid input). In some dense and very flat clouds the engine fails instead of losing all the
-tetrahedra, and a `TriangulatorException` is thrown (9 of 60 random clouds of 100 points in a box of
-stem:[1\times1\times10^{-8}]). The triangles of such a hull are very thin, so
+to check `triangles.isEmpty()` (it is never empty for valid input). In dense and very flat clouds the engine can keep a few tetrahedra and rounding
+errors then prevent the hull repair from ending: gift wrapping is used in that case too. Its time grows with the number
+of tetrahedra times the number of points: about 2 s for 1000 random points, 4 s for 3000 and 17 s for 10000 in a rotated
+box with a thickness between stem:[10^{-11}] and stem:[10^{-9}]. The triangles of such a hull are very thin, so
 quantities computed from them (normals of the faces, for instance) are as ill-conditioned as the data.
 
 === Complexity

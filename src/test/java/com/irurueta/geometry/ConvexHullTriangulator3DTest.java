@@ -364,6 +364,29 @@ class ConvexHullTriangulator3DTest {
     }
 
     /**
+     * In dense, nearly flat clouds the engine keeps some tetrahedra, but the repair of the hull does not end because
+     * of rounding errors: the hull must be found anyway.
+     */
+    @Test
+    void triangulate_whenDenseNearlyFlatCloud_returnsClosedSurface() throws Exception {
+        final var height = 1e-9;
+        final var random = new Random(1L);
+        final var vertices = new ArrayList<Point3D>();
+        for (var i = 0; i < 1000; i++) {
+            vertices.add(new InhomogeneousPoint3D(random.nextDouble(), random.nextDouble(),
+                    height * random.nextDouble()));
+        }
+
+        final var indices = new ArrayList<int[]>();
+        final var triangles = new ConvexHullTriangulator3D().triangulate(vertices, indices);
+
+        assertClosedSurface(indices);
+        assertEuler(indices);
+        assertTrue(signedVolume(triangles) > 0.0);
+        assertNoPointInFrontOfFaces(vertices, triangles, 1e-3 * height);
+    }
+
+    /**
      * Random clouds of 30 points with a tiny height give closed surfaces with a positive volume.
      */
     @Test
@@ -539,7 +562,6 @@ class ConvexHullTriangulator3DTest {
         }
         assertEquals(Math.abs(polygon.getArea()), area, 1e-6);
     }
-
     private static List<Point3D> issuePoints(final double h) {
         return List.of(new InhomogeneousPoint3D(0, 0, 0), new InhomogeneousPoint3D(1, 0, h),
                 new InhomogeneousPoint3D(1, 1, 0), new InhomogeneousPoint3D(0, 1, h),

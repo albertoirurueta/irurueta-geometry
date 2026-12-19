@@ -8,7 +8,7 @@ NOTE: This documentation was generated with the assistance of AI. Please report 
 
 * 🐛 `ConvexHullTriangulator3D` no longer returns an empty list, without an exception, for nearly coplanar points (for
   example the points of the issue with a height of 1e-4 to 1e-12): the hull is a closed, very thin surface. When the
-  Bowyer-Watson engine loses every tetrahedron, `DelaunayTetrahedralizer3D` computes the tetrahedralization by gift
+  Bowyer-Watson engine loses every tetrahedron, or its result cannot be repaired, `DelaunayTetrahedralizer3D` computes the tetrahedralization by gift
   wrapping with exact predicates, so it is never empty. `AlphaShapeTriangulator3D` with an infinite alpha, which threw,
   and `VoronoiDiagram3D` are fixed too; `CoconeTriangulator3D` and the automatic alpha throw a `TriangulatorException`
   that explains why no surface can be reconstructed. Points within the coplanarity tolerance still use the flat

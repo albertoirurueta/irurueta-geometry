@@ -125,6 +125,20 @@ class DelaunayGiftWrapper3DTest {
     }
 
     /**
+     * Coordinates so small or large that the products of the fast filters underflow or overflow need exact signs.
+     */
+    @Test
+    void tetrahedralize_whenExtremeScales_returnsDelaunayTetrahedralization() throws GeometryException {
+        for (final var scale : new double[]{1e-60, 1e-45, 1e45}) {
+            final var points = new ArrayList<double[]>();
+            for (final var p : randomCloud(1L, 20, 1e-5)) {
+                points.add(new double[]{scale * p[0], scale * p[1], scale * p[2]});
+            }
+            assertTetrahedralization(points);
+        }
+    }
+
+    /**
      * Four points give a single tetrahedron.
      */
     @Test

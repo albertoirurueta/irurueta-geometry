@@ -36,10 +36,10 @@ import java.util.Queue;
  * circumsphere would contain a super-tetrahedron vertex) can be missing. This class restores them: every face of
  * the boundary of the computed region that is not a face of the convex hull is completed with the Delaunay
  * tetrahedron on its outer side (gift wrapping: the outer point whose circumsphere with the face is empty), until
- * the boundary is exactly the convex hull. If the engine loses every tetrahedron (nearly coplanar points), there is
- * nothing to repair and the tetrahedralization is computed again by gift wrapping with exact predicates (see
- * {@code DelaunayGiftWrapper3D}). The result is never empty: it is the tetrahedralization or an exception. Hence the union of the tetrahedra always equals the convex hull and the
- * Delaunay property holds (for cospherical points, which have several valid tetrahedralizations, one of them is
+ * the boundary is exactly the convex hull. If the engine loses every tetrahedron or the repair does not end because of
+ * rounding errors (nearly coplanar points), the tetrahedralization is computed again by gift wrapping with exact
+ * predicates (see {@code DelaunayGiftWrapper3D}). The result is never empty: it is the tetrahedralization or an
+ * exception. Hence the union of the tetrahedra always equals the convex hull and the Delaunay property holds (for cospherical points, which have several valid tetrahedralizations, one of them is
  * returned).
  * <p>
  * Additionally:
@@ -80,9 +80,11 @@ public class DelaunayTetrahedralizer3D {
     static final double RELATIVE_TOLERANCE = 1e-12;
 
     /**
-     * Maximum number of hull repair steps per point before giving up.
+     * Maximum number of hull repair steps per point before giving up and using {@code DelaunayGiftWrapper3D}. Usual
+     * tetrahedralizations have less than 10 tetrahedra per point, so a larger number of steps means that rounding
+     * errors prevent the repair from ending.
      */
-    static final int MAX_REPAIR_STEPS_PER_POINT = 1000;
+    private static final int MAX_REPAIR_STEPS_PER_POINT = 20;
 
     /**
      * Number of vertices (and faces) of a tetrahedron.
@@ -118,7 +120,9 @@ public class DelaunayTetrahedralizer3D {
      * Duplicated points are merged (tetrahedra refer to the first occurrence of each point), degenerate
      * tetrahedra are discarded and the thin tetrahedra along the convex hull that the finite super-tetrahedron of
      * the algorithm can miss are restored, so the whole convex hull is always covered. If all of them are missing
-     * (nearly coplanar points), they are computed by gift wrapping, so the result is never empty.
+     * (nearly coplanar points), or they cannot be restored because of rounding errors, the tetrahedralization is
+     * computed by gift wrapping, so the result is never empty. Gift wrapping takes a time proportional to the number of
+     * tetrahedra times the number of points, so it is slow for large clouds of nearly coplanar points.
      *
      * @param points  points to be tetrahedralized.
      * @param indices list where the indices of the points of each tetrahedron will be stored (cleared first),
@@ -177,10 +181,10 @@ public class DelaunayTetrahedralizer3D {
             }
         }
 
-        repairHull(tetrahedra, ux, uy, uz, tolerance);
-        if (tetrahedra.isEmpty()) {
-            // nearly coplanar points: every tetrahedron was lost to the super-tetrahedron, so there was nothing to
-            // repair
+        if (!repairHull(tetrahedra, ux, uy, uz, tolerance) || tetrahedra.isEmpty()) {
+            // nearly coplanar points: the repair did not end because of rounding errors, or every tetrahedron was
+            // lost to the super-tetrahedron and there was nothing to repair
+            tetrahedra.clear();
             tetrahedra.addAll(new DelaunayGiftWrapper3D(ux, uy, uz).tetrahedralize());
         }
 
@@ -410,10 +414,10 @@ public class DelaunayTetrahedralizer3D {
      * @param y           Y coordinates.
      * @param z           Z coordinates.
      * @param tolerance   tolerance of the orientation determinant.
-     * @throws TriangulatorException if the hull cannot be repaired.
+     * @return true if the hull has been repaired, false if the repair does not end because of rounding errors.
      */
-    private static void repairHull(final List<int[]> tetrahedra, final double[] x, final double[] y,
-                                   final double[] z, final double tolerance) throws TriangulatorException {
+    private static boolean repairHull(final List<int[]> tetrahedra, final double[] x, final double[] y,
+                                   final double[] z, final double tolerance) {
         final var boundary = new HashMap<FaceKey, int[]>();
         final var pending = new ArrayDeque<FaceKey>();
         for (var t = 0; t < tetrahedra.size(); t++) {
@@ -466,12 +470,13 @@ public class DelaunayTetrahedralizer3D {
             }
             steps++;
             if (steps > maxSteps) {
-                throw new TriangulatorException("convex hull cannot be restored");
+                return false;
             }
             final var created = bestOrientation > 0.0 ? new int[]{a, b, c, best} : new int[]{b, a, c, best};
             tetrahedra.add(created);
             toggleFaces(created, tetrahedra.size() - 1, boundary, pending);
         }
+        return true;
     }
 
     /**

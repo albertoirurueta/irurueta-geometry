@@ -39,7 +39,10 @@ import java.util.List;
  * (and hence non-degenerate) point set.
  * <p>
  * The cost is the number of tetrahedra times the number of points, so it is only meant as a fallback for the cases
- * the engine cannot solve.
+ * the engine cannot solve. As every test runs on all the points, the signs that plain {@code double} arithmetic can
+ * certify are obtained without calling {@link RobustPredicates}, whose own filter is valid for any number of
+ * dimensions, but is much slower and certifies fewer signs because it works with the raw coordinates instead of their
+ * differences.
  * <p>
  * Instances of this class are not thread-safe: they are meant to be configured and executed from a single thread
  * for performance reasons.
@@ -61,6 +64,34 @@ final class DelaunayGiftWrapper3D {
      * Number of vertices (and faces) of a tetrahedron.
      */
     private static final int N = 4;
+
+    /**
+     * Maximum number of tetrahedra per point before giving up.
+     */
+    private static final int MAX_STEPS_PER_POINT = 1000;
+
+    /**
+     * Unit roundoff of {@code double} arithmetic.
+     */
+    private static final double ROUNDOFF = 0x1p-53;
+
+    /**
+     * Error bound of the orientation determinant, relative to its permanent. Shewchuk (<i>Adaptive Precision
+     * Floating-Point Arithmetic and Fast Robust Geometric Predicates</i>, 1997) proves slightly more than 7 times the
+     * roundoff, which is doubled here for safety.
+     */
+    private static final double ORIENT_BOUND = 14.0 * ROUNDOFF;
+
+    /**
+     * Error bound of the in-sphere determinant, relative to its permanent. Shewchuk proves slightly more than 16
+     * times the roundoff, which is doubled here for safety.
+     */
+    private static final double IN_SPHERE_BOUND = 32.0 * ROUNDOFF;
+
+    /**
+     * Smallest permanent accepted by the filters, as the error bounds are not valid if products underflow.
+     */
+    private static final double MIN_PERMANENT = 1e-200;
 
     /**
      * X coordinates of the points.
@@ -121,7 +152,7 @@ final class DelaunayGiftWrapper3D {
         DelaunayTetrahedralizer3D.toggleFaces(tetrahedra.get(0), 0, boundary, pending);
 
         var steps = 0L;
-        final var maxSteps = (long) DelaunayTetrahedralizer3D.MAX_REPAIR_STEPS_PER_POINT * x.length;
+        final var maxSteps = (long) MAX_STEPS_PER_POINT * x.length;
         while (!pending.isEmpty()) {
             final var key = pending.poll();
             final var owner = boundary.get(key);
@@ -256,6 +287,24 @@ final class DelaunayGiftWrapper3D {
      * @return positive if (a, b, c, d) is positively oriented, negative if negatively oriented, zero if coplanar.
      */
     private int orientSign(final int a, final int b, final int c, final int d) {
+        final var adx = x[a] - x[d];
+        final var ady = y[a] - y[d];
+        final var adz = z[a] - z[d];
+        final var bdx = x[b] - x[d];
+        final var bdy = y[b] - y[d];
+        final var bdz = z[b] - z[d];
+        final var cdx = x[c] - x[d];
+        final var cdy = y[c] - y[d];
+        final var cdz = z[c] - z[d];
+        final var determinant = adx * (bdy * cdz - bdz * cdy) + ady * (bdz * cdx - bdx * cdz)
+                + adz * (bdx * cdy - bdy * cdx);
+        final var permanent = Math.abs(adx) * (Math.abs(bdy * cdz) + Math.abs(bdz * cdy))
+                + Math.abs(ady) * (Math.abs(bdz * cdx) + Math.abs(bdx * cdz))
+                + Math.abs(adz) * (Math.abs(bdx * cdy) + Math.abs(bdy * cdx));
+        if (isCertain(determinant, permanent, ORIENT_BOUND)) {
+            return determinant > 0.0 ? 1 : -1;
+        }
+
         fill(orientBuffer, a, b, c, d);
         return RobustPredicates.orientSign(orientBuffer, DIM);
     }
@@ -274,9 +323,14 @@ final class DelaunayGiftWrapper3D {
      * @param d           fourth vertex.
      * @param orientation sign of the orientation of (a, b, c, d).
      * @param p           point to test.
-     * @return positive if inside, negative if outside. Zero only if the points are exactly equal.
+     * @return positive if inside, negative if outside. It is never zero.
      */
     private int isInside(final int a, final int b, final int c, final int d, final int orientation, final int p) {
+        final var fast = filteredInSphereSign(a, b, c, d, p);
+        if (fast != 0) {
+            return orientation * fast;
+        }
+
         fill(sphereBuffer, a, b, c, d);
         queryBuffer[0] = x[p];
         queryBuffer[1] = y[p];
@@ -309,6 +363,62 @@ final class DelaunayGiftWrapper3D {
             }
         }
         return -1;
+    }
+
+    /**
+     * Sign of the in-sphere determinant if {@code double} arithmetic is enough to certify it.
+     *
+     * @param a first vertex.
+     * @param b second vertex.
+     * @param c third vertex.
+     * @param d fourth vertex.
+     * @param e point to test.
+     * @return sign of {@link DelaunayEngine3D#inSphere}, or zero if it is not certain.
+     */
+    private int filteredInSphereSign(final int a, final int b, final int c, final int d, final int e) {
+        final var determinant = DelaunayEngine3D.inSphere(x[a], y[a], z[a], x[b], y[b], z[b], x[c], y[c], z[c],
+                x[d], y[d], z[d], x[e], y[e], z[e]);
+
+        // permanent of the determinant: the same expansion with the absolute value of every term
+        final var ax = Math.abs(x[a] - x[e]);
+        final var ay = Math.abs(y[a] - y[e]);
+        final var az = Math.abs(z[a] - z[e]);
+        final var bx = Math.abs(x[b] - x[e]);
+        final var by = Math.abs(y[b] - y[e]);
+        final var bz = Math.abs(z[b] - z[e]);
+        final var cx = Math.abs(x[c] - x[e]);
+        final var cy = Math.abs(y[c] - y[e]);
+        final var cz = Math.abs(z[c] - z[e]);
+        final var dx = Math.abs(x[d] - x[e]);
+        final var dy = Math.abs(y[d] - y[e]);
+        final var dz = Math.abs(z[d] - z[e]);
+        final var ab = ax * by + bx * ay;
+        final var bc = bx * cy + cx * by;
+        final var cd = cx * dy + dx * cy;
+        final var da = dx * ay + ax * dy;
+        final var ac = ax * cy + cx * ay;
+        final var bd = bx * dy + dx * by;
+        final var permanent = (dx * dx + dy * dy + dz * dz) * (az * bc + bz * ac + cz * ab)
+                + (cx * cx + cy * cy + cz * cz) * (dz * ab + az * bd + bz * da)
+                + (bx * bx + by * by + bz * bz) * (cz * da + dz * ac + az * cd)
+                + (ax * ax + ay * ay + az * az) * (bz * cd + cz * bd + dz * bc);
+        if (isCertain(determinant, permanent, IN_SPHERE_BOUND)) {
+            return determinant > 0.0 ? 1 : -1;
+        }
+        return 0;
+    }
+
+    /**
+     * Checks whether the sign of a determinant computed with {@code double} arithmetic is certain.
+     *
+     * @param determinant computed determinant.
+     * @param permanent   sum of the absolute values of the terms of the determinant.
+     * @param bound       error bound relative to the permanent.
+     * @return true if the sign is certain, false otherwise (also if there has been any overflow or underflow).
+     */
+    private static boolean isCertain(final double determinant, final double permanent, final double bound) {
+        return permanent > MIN_PERMANENT && permanent < Double.POSITIVE_INFINITY
+                && Math.abs(determinant) > bound * permanent;
     }
 
     /**
