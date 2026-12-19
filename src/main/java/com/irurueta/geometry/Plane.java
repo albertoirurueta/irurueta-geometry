@@ -37,7 +37,7 @@ import java.util.Objects;
  * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-hartley-zisserman">bib-hartley-zisserman</a>).
  */
 @SuppressWarnings("DuplicatedCode")
-public class Plane implements Serializable {
+public class Plane implements Serializable, Copyable<Plane> {
 
     /**
      * Constant defining the size of the vector that contains plane parameters.
@@ -177,6 +177,60 @@ public class Plane implements Serializable {
      */
     public Plane(final Point3D point, final double[] vector) {
         setParametersFromPointAndDirectorVector(point, vector);
+    }
+
+
+    /**
+     * Copy constructor.
+     *
+     * @param other instance to copy from.
+     * @throws NullPointerException if provided instance is {@code null}.
+     */
+    public Plane(final Plane other) {
+        copyFrom(other);
+    }
+
+    /**
+     * Creates a deep copy of this instance.
+     *
+     * @return a new instance of the same class with the same state.
+     */
+    @Override
+    public Plane copy() {
+        return new Plane(this);
+    }
+
+    /**
+     * Replaces the whole state of this instance with the state of provided instance.
+     *
+     * @param other instance to copy from.
+     * @throws NullPointerException     if provided instance is {@code null}.
+     * @throws IllegalArgumentException if provided instance is not of the same concrete class as this instance (this
+     *                                  instance is left unmodified).
+     */
+    @Override
+    public void copyFrom(final Plane other) {
+        if (other.getClass() != getClass()) {
+            throw new IllegalArgumentException("Instances must be of the same class");
+        }
+        a = other.a;
+        b = other.b;
+        c = other.c;
+        d = other.d;
+        normalized = other.normalized;
+    }
+
+    /**
+     * Copies the state of this instance into provided instance.
+     *
+     * @param result instance where the copy is stored.
+     * @throws NullPointerException     if provided instance is {@code null}.
+     * @throws IllegalArgumentException if provided instance is not of the same concrete class as this instance
+     *                                  (provided instance is left unmodified).
+     */
+    @Override
+    public void copyTo(final Plane result) {
+        result.copyFrom(this);
     }
 
     /**

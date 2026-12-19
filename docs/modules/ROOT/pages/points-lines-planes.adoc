@@ -572,6 +572,11 @@ and point/plane duality concretely through `DualConic`/`DualQuadric`.
   its null-space/range interpretation, the general numerical technique behind every join/meet computation on
   this page.
 
+[#copying]
+== Copying
+
+`Point2D`, `Point3D`, `PointND`, `Line2D`, `Line3D` and `Plane` implement `Copyable`. `copy()` through a `Point2D` keeps the concrete type (homogeneous or inhomogeneous), and the copy constructor of the same class (`HomogeneousPoint2D(HomogeneousPoint2D)`) is exact, keeping the `normalized` flag, unlike the conversion constructors. `Line3D` copies both planes without checking their coincidence. See xref:copying-entities.adoc[].
+
 [#key-classes]
 == Key classes
 
@@ -616,3 +621,4 @@ NOTE: The examples also use `com.irurueta.algebra.Matrix`, from the sibling http
   including the absolute conic that lives on the plane at infinity.
 * xref:triangles-polygons.adoc[] -- composite entities built from points.
 * xref:pinhole-camera.adoc[] -- projecting 3D points/lines/planes into a 2D image.
+* xref:copying-entities.adoc[] -- copying these entities with `Copyable`: `copy()`, `copyFrom()`, `copyTo()` and copy constructors.

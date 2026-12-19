@@ -78,6 +78,17 @@ public class DualQuadric extends BaseQuadric implements Serializable {
     }
 
     /**
+     * Copy constructor. Creates a copy of provided dual quadric, including its normalization flag.
+     *
+     * @param other dual quadric to copy from.
+     * @throws NullPointerException if {@code other} is {@code null}.
+     */
+    public DualQuadric(final DualQuadric other) {
+        super();
+        copyFrom(other);
+    }
+
+    /**
      * Creates a dual matrix where provided planes are its locus, or in other
      * words, provided planes are tangent to the quadric corresponding to the
      * created dual quadric.
@@ -100,6 +111,16 @@ public class DualQuadric extends BaseQuadric implements Serializable {
             final Plane plane6, final Plane plane7, final Plane plane8, final Plane plane9)
             throws CoincidentPlanesException {
         setParametersFromPlanes(plane1, plane2, plane3, plane4, plane5, plane6, plane7, plane8, plane9);
+    }
+
+    /**
+     * Creates a copy of this dual quadric.
+     *
+     * @return a new dual quadric with the same state.
+     */
+    @Override
+    public DualQuadric copy() {
+        return new DualQuadric(this);
     }
 
     /**

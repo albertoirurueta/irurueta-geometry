@@ -90,6 +90,27 @@ public class FieldOfViewDistortion extends NormalizedDistortion {
     }
 
     /**
+     * Copy constructor.
+     *
+     * @param other instance to copy from.
+     * @throws NullPointerException if provided instance is {@code null}.
+     */
+    public FieldOfViewDistortion(final FieldOfViewDistortion other) {
+        this();
+        copyFrom(other);
+    }
+
+    /**
+     * Creates a deep copy of this instance.
+     *
+     * @return a new instance of the same class with the same state.
+     */
+    @Override
+    public FieldOfViewDistortion copy() {
+        return new FieldOfViewDistortion(this);
+    }
+
+    /**
      * Gets the field of view of the ideal fisheye lens.
      *
      * @return omega, in radians.

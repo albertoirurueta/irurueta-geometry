@@ -27,7 +27,7 @@ import java.io.Serializable;
  * <a href="https://en.wikipedia.org/wiki/Ellipse">https://en.wikipedia.org/wiki/Ellipse</a>
  */
 @SuppressWarnings("DuplicatedCode")
-public class Ellipse implements Serializable {
+public class Ellipse implements Serializable, Copyable<Ellipse> {
 
     /**
      * Constant defining default threshold value used when none is provided.
@@ -203,6 +203,57 @@ public class Ellipse implements Serializable {
         setFromCircle(circle);
     }
 
+    /**
+     * Copy constructor.
+     *
+     * @param other instance to copy from.
+     * @throws NullPointerException if provided instance is {@code null}.
+     */
+    public Ellipse(final Ellipse other) {
+        copyFrom(other);
+    }
+
+    /**
+     * Creates a deep copy of this instance.
+     *
+     * @return a new instance of the same class with the same state.
+     */
+    @Override
+    public Ellipse copy() {
+        return new Ellipse(this);
+    }
+
+    /**
+     * Replaces the whole state of this instance with a deep copy of the state of provided instance.
+     *
+     * @param other instance to copy from.
+     * @throws NullPointerException     if provided instance is {@code null}.
+     * @throws IllegalArgumentException if provided instance is not of the same concrete class as this instance (this
+     *                                  instance is left unmodified).
+     */
+    @Override
+    public void copyFrom(final Ellipse other) {
+        if (other.getClass() != getClass()) {
+            throw new IllegalArgumentException("Instances must be of the same class");
+        }
+        center = other.center != null ? other.center.copy() : null;
+        semiMajorAxis = other.semiMajorAxis;
+        semiMinorAxis = other.semiMinorAxis;
+        rotationAngle = other.rotationAngle;
+    }
+
+    /**
+     * Copies the state of this instance into provided instance.
+     *
+     * @param result instance where the copy is stored.
+     * @throws NullPointerException     if provided instance is {@code null}.
+     * @throws IllegalArgumentException if provided instance is not of the same concrete class as this instance
+     *                                  (provided instance is left unmodified).
+     */
+    @Override
+    public void copyTo(final Ellipse result) {
+        result.copyFrom(this);
+    }
 
     /**
      * Returns center of ellipse.

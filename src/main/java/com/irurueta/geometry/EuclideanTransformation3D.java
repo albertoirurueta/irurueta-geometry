@@ -191,12 +191,51 @@ public class EuclideanTransformation3D extends Transformation3D implements Seria
     }
 
     /**
+     * Copy constructor. Makes an independent deep copy of provided transformation.
+     *
+     * @param other transformation to copy from.
+     * @throws NullPointerException if provided transformation is {@code null}.
+     */
+    public EuclideanTransformation3D(final EuclideanTransformation3D other) {
+        super();
+        copyFrom(other);
+    }
+
+    /**
      * Returns 3D rotation assigned to this transformation.
      *
      * @return 3D rotation.
      */
     public Rotation3D getRotation() {
         return rotation;
+    }
+
+    /**
+     * Creates a deep copy of this transformation.
+     *
+     * @return a new transformation of the same class with the same state.
+     */
+    @Override
+    public EuclideanTransformation3D copy() {
+        return new EuclideanTransformation3D(this);
+    }
+
+    /**
+     * Replaces the state of this transformation with a deep copy of the state of provided transformation.
+     *
+     * @param other transformation to copy from.
+     * @throws NullPointerException     if provided transformation is {@code null}.
+     * @throws IllegalArgumentException if provided transformation is not of the same concrete class as this
+     *                                  transformation (this transformation is left unmodified).
+     */
+    @Override
+    public void copyFrom(final Transformation3D other) {
+        if (other.getClass() != getClass()) {
+            throw new IllegalArgumentException("other must be of the same class as this transformation");
+        }
+        final var source = (EuclideanTransformation3D) other;
+        rotation = source.rotation != null ? source.rotation.copy() : null;
+        translation = source.translation != null ? source.translation.clone() : null;
     }
 
     /**
@@ -1001,6 +1040,6 @@ public class EuclideanTransformation3D extends Transformation3D implements Seria
      * @return copy of the rotation.
      */
     private Rotation3D copyRotation() {
-        return rotation.combineAndReturnNew(Rotation3D.create());
+        return rotation.copy();
     }
 }

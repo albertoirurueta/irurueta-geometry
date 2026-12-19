@@ -49,12 +49,26 @@ import java.util.List;
  * Downward conversions fail with {@link InvalidTransformationMatrixException} when the internal state does not
  * match the simpler transformation.
  */
-public abstract class Transformation3D {
+public abstract class Transformation3D implements Copyable<Transformation3D> {
 
     /**
      * Empty constructor.
      */
     protected Transformation3D() {
+    }
+
+    /**
+     * Copies the state of this transformation into provided transformation. It is equivalent to
+     * {@code result.copyFrom(this)}.
+     *
+     * @param result transformation where the copy is stored.
+     * @throws NullPointerException     if {@code result} is {@code null}.
+     * @throws IllegalArgumentException if {@code result} is not of the same concrete class as this
+     *                                  transformation ({@code result} is left unmodified).
+     */
+    @Override
+    public void copyTo(final Transformation3D result) {
+        result.copyFrom(this);
     }
 
     /**

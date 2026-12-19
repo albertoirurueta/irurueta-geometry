@@ -16,6 +16,7 @@
 package com.irurueta.geometry.distortion;
 
 import com.irurueta.geometry.CameraException;
+import com.irurueta.geometry.Copyable;
 import com.irurueta.geometry.InhomogeneousPoint2D;
 import com.irurueta.geometry.NotAvailableException;
 import com.irurueta.geometry.NotSupportedException;
@@ -55,7 +56,7 @@ import java.util.List;
  * See the documentation page
  * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/distorted-pinhole-camera.html">Camera with lens distortion: DistortedPinholeCamera</a>.
  */
-public class DistortedPinholeCamera implements Serializable {
+public class DistortedPinholeCamera implements Serializable, Copyable<DistortedPinholeCamera> {
 
     /**
      * Serialization version.
@@ -85,6 +86,61 @@ public class DistortedPinholeCamera implements Serializable {
         }
         this.camera = camera;
         this.distortion = distortion;
+    }
+
+    /**
+     * Copy constructor. Creates a deep copy of provided instance: the camera and the distortion are copied too,
+     * so no state is shared with the source.
+     *
+     * @param other instance to copy from.
+     * @throws NullPointerException if provided instance is null.
+     */
+    public DistortedPinholeCamera(final DistortedPinholeCamera other) {
+        copyFrom(other);
+    }
+
+    /**
+     * Creates a deep copy of this instance.
+     *
+     * @return a new instance with the same state.
+     */
+    @Override
+    public DistortedPinholeCamera copy() {
+        return new DistortedPinholeCamera(this);
+    }
+
+    /**
+     * Replaces the whole state of this instance with a deep copy of the state of provided instance. The camera
+     * and distortion are replaced by new copies, not overwritten.
+     *
+     * @param other instance to copy from.
+     * @throws NullPointerException     if provided instance is null.
+     * @throws IllegalArgumentException if provided instance is not of the same concrete class as this instance
+     *                                  (this instance is left unmodified).
+     */
+    @Override
+    public void copyFrom(final DistortedPinholeCamera other) {
+        if (other.getClass() != getClass()) {
+            throw new IllegalArgumentException("Instances must be of the same class");
+        }
+        // build all copies first, so that this instance is not modified if any of them fails
+        final var cameraCopy = other.camera.copy();
+        final var distortionCopy = other.distortion.copy();
+        camera = cameraCopy;
+        distortion = distortionCopy;
+    }
+
+    /**
+     * Copies the state of this instance into provided instance. Equivalent to {@code result.copyFrom(this)}.
+     *
+     * @param result instance where the copy is stored.
+     * @throws NullPointerException     if provided instance is null.
+     * @throws IllegalArgumentException if provided instance is not of the same concrete class as this instance
+     *                                  (provided instance is left unmodified).
+     */
+    @Override
+    public void copyTo(final DistortedPinholeCamera result) {
+        result.copyFrom(this);
     }
 
     /**

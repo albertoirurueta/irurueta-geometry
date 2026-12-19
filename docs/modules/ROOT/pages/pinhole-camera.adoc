@@ -1192,6 +1192,11 @@ which confirms that the camera center is the vertex of the cone.
   PnP Problem" -- cited directly in `EPnPPointCorrespondencePinholeCameraEstimator` javadoc (the `estimators`
   package), used internally by some pinhole camera estimators.
 
+[#copying]
+== Copying
+
+`PinholeCamera`, `PinholeCameraIntrinsicParameters` and `Accuracy2D`/`3D` implement `Copyable`. A camera copy keeps the matrix, its flags and the cached decomposition (intrinsic parameters, rotation and center) without decomposing again. See xref:copying-entities.adoc[].
+
 [#key-classes]
 == Key classes
 
@@ -1263,3 +1268,4 @@ NOTE: The examples also use `com.irurueta.algebra.RQDecomposer`, `SingularValueD
 * xref:distorted-pinhole-camera.adoc[] -- `DistortedPinholeCamera`: the linear camera of this page followed by a lens
   distortion, with its projection and back-projection step by step.
 * xref:lens-distortion.adoc[] -- the `Distortion` models, their conventions and un-distortion.
+* xref:copying-entities.adoc[] -- copying these entities with `Copyable`: `copy()`, `copyFrom()`, `copyTo()` and copy constructors.

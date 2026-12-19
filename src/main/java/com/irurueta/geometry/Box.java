@@ -26,9 +26,12 @@ import java.io.Serializable;
  * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/boxes-kdtrees.html">Boxes
  * and KD-Trees</a>.
  *
+ * Copying a box (see {@link Copyable}) assigns copies of its corners, so the copy does not share points with the
+ * source. {@code null} corners are kept as {@code null}.
+ *
  * @param <P> a point implementation.
  */
-public abstract class Box<P extends Point<P>> implements Serializable {
+public abstract class Box<P extends Point<P>> implements Serializable, Copyable<Box<P>> {
 
     /**
      * Low coordinate values.
@@ -100,6 +103,42 @@ public abstract class Box<P extends Point<P>> implements Serializable {
      */
     public void setBounds(final P lo, final P hi) {
         internalSetBounds(lo, hi);
+    }
+
+    /**
+     * Replaces the corners of this box with copies of the corners of provided box. Corners are assigned directly,
+     * without any validation, and {@code null} corners are kept as {@code null}.
+     *
+     * @param other box to copy from.
+     * @throws NullPointerException     if {@code other} is {@code null}.
+     * @throws IllegalArgumentException if {@code other} is not of the same concrete class as this box (this box is
+     *                                  left unmodified).
+     */
+    @Override
+    public void copyFrom(final Box<P> other) {
+        if (other.getClass() != getClass()) {
+            throw new IllegalArgumentException("other must be of the same class as this box");
+        }
+        final var otherLo = other.lo;
+        final var otherHi = other.hi;
+        // build all copies first, so that this box is not modified if any of them fails
+        final var loCopy = otherLo != null ? otherLo.copy() : null;
+        final var hiCopy = otherHi != null ? otherHi.copy() : null;
+        lo = loCopy;
+        hi = hiCopy;
+    }
+
+    /**
+     * Copies the state of this box into provided box. It is equivalent to {@code result.copyFrom(this)}.
+     *
+     * @param result box where the copy is stored.
+     * @throws NullPointerException     if {@code result} is {@code null}.
+     * @throws IllegalArgumentException if {@code result} is not of the same concrete class as this box
+     *                                  ({@code result} is left unmodified).
+     */
+    @Override
+    public void copyTo(final Box<P> result) {
+        result.copyFrom(this);
     }
 
     /**

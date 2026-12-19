@@ -113,6 +113,27 @@ public class BrownConradyDistortion extends NormalizedDistortion {
     }
 
     /**
+     * Copy constructor.
+     *
+     * @param other instance to copy from.
+     * @throws NullPointerException if provided instance is {@code null}.
+     */
+    public BrownConradyDistortion(final BrownConradyDistortion other) {
+        this();
+        copyFrom(other);
+    }
+
+    /**
+     * Creates a deep copy of this instance.
+     *
+     * @return a new instance of the same class with the same state.
+     */
+    @Override
+    public BrownConradyDistortion copy() {
+        return new BrownConradyDistortion(this);
+    }
+
+    /**
      * Gets the first radial coefficient.
      *
      * @return first radial coefficient.

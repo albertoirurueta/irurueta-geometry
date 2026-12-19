@@ -37,7 +37,8 @@ import java.io.Serializable;
  * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/pinhole-camera.html">Pinhole
  * Camera</a>.
  */
-public class PinholeCameraIntrinsicParameters implements Serializable, Cloneable {
+public class PinholeCameraIntrinsicParameters
+        implements Serializable, Cloneable, Copyable<PinholeCameraIntrinsicParameters> {
 
     /**
      * Constant defining the required number of rows of an intrinsic parameters
@@ -566,6 +567,46 @@ public class PinholeCameraIntrinsicParameters implements Serializable, Cloneable
 
         // check that provided matrix is upper triangular and that lower right element is within threshold of 1.0
         return Utils.isUpperTriangular(m, threshold) && Math.abs(m.getElementAt(2, 2) - 1.0) <= threshold;
+    }
+
+    /**
+     * Creates a deep copy of this instance.
+     *
+     * @return a new instance of the same class with the same intrinsic parameters.
+     */
+    @Override
+    public PinholeCameraIntrinsicParameters copy() {
+        return new PinholeCameraIntrinsicParameters(this);
+    }
+
+    /**
+     * Copies the state of provided instance into this instance. The internal matrix is replaced by a copy of the
+     * one of provided instance, without validating or normalizing it.
+     *
+     * @param other instance to copy from.
+     * @throws NullPointerException     if provided instance is null.
+     * @throws IllegalArgumentException if provided instance is not of the same concrete class as this instance
+     *                                  (this instance is left unmodified).
+     */
+    @Override
+    public void copyFrom(final PinholeCameraIntrinsicParameters other) {
+        if (other.getClass() != getClass()) {
+            throw new IllegalArgumentException("Instances must be of the same class");
+        }
+        internalMatrix = new Matrix(other.internalMatrix);
+    }
+
+    /**
+     * Copies the state of this instance into provided instance.
+     *
+     * @param result instance where the state is copied to.
+     * @throws NullPointerException     if provided instance is null.
+     * @throws IllegalArgumentException if provided instance is not of the same concrete class as this instance
+     *                                  (provided instance is left unmodified).
+     */
+    @Override
+    public void copyTo(final PinholeCameraIntrinsicParameters result) {
+        result.copyFrom(this);
     }
 
     /**

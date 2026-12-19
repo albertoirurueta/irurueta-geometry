@@ -267,4 +267,201 @@ class EllipsoidTest {
         assertArrayEquals(ellipsoid1.getSemiAxesLengths(), ellipsoid2.getSemiAxesLengths(), 0.0);
         assertEquals(ellipsoid1.getRotation(), ellipsoid2.getRotation());
     }
+
+    @Test
+    void constructor_whenCopyingInstance_copiesState() {
+        for (final var center : new Point3D[]{new HomogeneousPoint3D(1.0, 2.0, 3.0, 0.5), new InhomogeneousPoint3D(1.0, 2.0, 3.0)}) {
+            final var source = new Ellipsoid(center, new double[]{3.0, 2.0, 1.0}, new Quaternion(0.1, 0.2, 0.3));
+
+            final var copy = new Ellipsoid(source);
+
+            assertNotSame(source, copy);
+            assertSameState(source, copy);
+        }
+    }
+
+    @Test
+    void constructor_whenCopyingNullInstance_throwsNullPointerException() {
+        assertThrows(NullPointerException.class, () -> new Ellipsoid((Ellipsoid) null));
+    }
+
+    @Test
+    void copy_whenCalled_returnsEqualIndependentInstance() {
+        for (final var center : new Point3D[]{new HomogeneousPoint3D(1.0, 2.0, 3.0, 0.5), new InhomogeneousPoint3D(1.0, 2.0, 3.0)}) {
+            final var source = new Ellipsoid(center, new double[]{3.0, 2.0, 1.0}, new Quaternion(0.1, 0.2, 0.3));
+
+            final var copy = source.copy();
+
+            assertSame(Ellipsoid.class, copy.getClass());
+            assertNotSame(source, copy);
+            assertSameState(source, copy);
+        }
+    }
+
+    @Test
+    void copyFrom_whenValidInstance_copiesState() {
+        for (final var center : new Point3D[]{new HomogeneousPoint3D(1.0, 2.0, 3.0, 0.5), new InhomogeneousPoint3D(1.0, 2.0, 3.0)}) {
+            final var source = new Ellipsoid(center, new double[]{3.0, 2.0, 1.0}, new Quaternion(0.1, 0.2, 0.3));
+            final var destination = new Ellipsoid(new InhomogeneousPoint3D(8.0, 9.0, 10.0), new double[]{4.0, 2.0, 1.0}, new Quaternion(0.1, 0.2, 0.3));
+
+            destination.copyFrom(source);
+
+            assertSameState(source, destination);
+        }
+    }
+
+    @Test
+    void copyFrom_whenCopied_isIndependentInBothDirections() {
+        final var source = new Ellipsoid(new HomogeneousPoint3D(1.0, 2.0, 3.0, 0.5), new double[]{3.0, 2.0, 1.0}, new Quaternion(0.1, 0.2, 0.3));
+        final var copy = source.copy();
+        final var original = source.copy();
+
+        mutate(copy);
+        assertSameState(original, source);
+        assertNotEquals(source.getSemiAxesLengths()[0], copy.getSemiAxesLengths()[0], 0.0);
+
+        final var copy2 = source.copy();
+        mutate(source);
+        assertSameState(original, copy2);
+        assertNotEquals(source.getSemiAxesLengths()[0], copy2.getSemiAxesLengths()[0], 0.0);
+    }
+
+    @Test
+    void copyFrom_whenDestinationHasNestedObjects_doesNotModifyPreviousNestedObjects() {
+        final var source = new Ellipsoid(new HomogeneousPoint3D(1.0, 2.0, 3.0, 0.5), new double[]{3.0, 2.0, 1.0}, new Quaternion(0.1, 0.2, 0.3));
+        final var destination = new Ellipsoid(new InhomogeneousPoint3D(8.0, 9.0, 10.0), new double[]{4.0, 2.0, 1.0}, new Quaternion(0.1, 0.2, 0.3));
+        final var previous = nested(destination);
+        final var snapshots = new Point3D[previous.length];
+        for (var i = 0; i < previous.length; i++) {
+            snapshots[i] = previous[i].copy();
+        }
+
+        destination.copyFrom(source);
+
+        final var current = nested(destination);
+        for (var i = 0; i < previous.length; i++) {
+            assertEquals(snapshots[i], previous[i]);
+            assertNotSame(previous[i], current[i]);
+            assertNotSame(nested(source)[i], current[i]);
+        }
+    }
+
+    @Test
+    void copyFrom_whenDifferentConcreteClass_throwsIllegalArgumentExceptionAndLeavesDestinationUnmodified() {
+        final var source = new Ellipsoid() {
+        };
+        final var destination = new Ellipsoid(new InhomogeneousPoint3D(1.0, 2.0, 3.0), new double[]{3.0, 2.0, 1.0}, new Quaternion(0.1, 0.2, 0.3));
+        final var expected = destination.copy();
+
+        assertThrows(IllegalArgumentException.class, () -> destination.copyFrom(source));
+
+        assertSameState(expected, destination);
+    }
+
+    @Test
+    void copyFrom_whenNull_throwsNullPointerException() {
+        final var destination = new Ellipsoid(new InhomogeneousPoint3D(1.0, 2.0, 3.0), new double[]{3.0, 2.0, 1.0}, new Quaternion(0.1, 0.2, 0.3));
+
+        assertThrows(NullPointerException.class, () -> destination.copyFrom(null));
+    }
+
+    @Test
+    void copyFrom_whenCopyingIntoItself_hasNoEffect() {
+        final var instance = new Ellipsoid(new HomogeneousPoint3D(1.0, 2.0, 3.0, 0.5), new double[]{3.0, 2.0, 1.0}, new Quaternion(0.1, 0.2, 0.3));
+        final var expected = instance.copy();
+
+        instance.copyFrom(instance);
+
+        assertSameState(expected, instance);
+    }
+
+    @Test
+    void copyTo_whenValidInstance_copiesState() {
+        final var source = new Ellipsoid(new HomogeneousPoint3D(1.0, 2.0, 3.0, 0.5), new double[]{3.0, 2.0, 1.0}, new Quaternion(0.1, 0.2, 0.3));
+        final var result = new Ellipsoid(new InhomogeneousPoint3D(8.0, 9.0, 10.0), new double[]{4.0, 2.0, 1.0}, new Quaternion(0.1, 0.2, 0.3));
+
+        source.copyTo(result);
+
+        assertSameState(source, result);
+        assertNotSame(source, result);
+    }
+
+    @Test
+    void copyTo_whenDifferentConcreteClass_throwsIllegalArgumentExceptionAndLeavesResultUnmodified() {
+        final var source = new Ellipsoid(new InhomogeneousPoint3D(1.0, 2.0, 3.0), new double[]{3.0, 2.0, 1.0}, new Quaternion(0.1, 0.2, 0.3));
+        final var result = new Ellipsoid() {
+        };
+        final var expected = new Ellipsoid();
+
+        assertThrows(IllegalArgumentException.class, () -> source.copyTo(result));
+
+        assertSameState(expected, result);
+    }
+
+    @Test
+    void copyFrom_whenRotationCopyFails_leavesDestinationUnmodified() {
+        final var failing = new Quaternion() {
+            @Override
+            public Quaternion copy() {
+                throw new IllegalStateException();
+            }
+        };
+        final var source = new Ellipsoid(new InhomogeneousPoint3D(1.0, 2.0, 3.0), new double[]{3.0, 2.0, 1.0}, failing);
+        final var center = new InhomogeneousPoint3D(4.0, 5.0, 6.0);
+        final var rotation = new Quaternion();
+        final var destination = new Ellipsoid(center, new double[]{6.0, 5.0, 4.0}, rotation);
+
+        assertThrows(IllegalStateException.class, () -> destination.copyFrom(source));
+
+        assertSame(center, destination.getCenter());
+        assertArrayEquals(new double[]{6.0, 5.0, 4.0}, destination.getSemiAxesLengths(), 0.0);
+        assertSame(rotation, destination.getRotation());
+    }
+
+    @Test
+    void copyTo_whenNull_throwsNullPointerException() {
+        final var source = new Ellipsoid(new InhomogeneousPoint3D(1.0, 2.0, 3.0), new double[]{3.0, 2.0, 1.0}, new Quaternion(0.1, 0.2, 0.3));
+
+        assertThrows(NullPointerException.class, () -> source.copyTo(null));
+    }
+
+    @Test
+    void copy_whenAnyRotationType_keepsConcreteRotationType() {
+        final var rotations = new Rotation3D[]{new Quaternion(0.1, 0.2, 0.3), new AxisRotation3D(0.0, 0.0, 1.0, 0.5),
+                new MatrixRotation3D(0.1, 0.2, 0.3)};
+        for (final var rotation : rotations) {
+            final var source = new Ellipsoid(new InhomogeneousPoint3D(1.0, 2.0, 3.0), new double[]{3.0, 2.0, 1.0},
+                    rotation);
+
+            final var copy = source.copy();
+
+            assertSame(rotation.getClass(), copy.getRotation().getClass());
+            assertNotSame(rotation, copy.getRotation());
+            assertEquals(rotation, copy.getRotation());
+        }
+    }
+
+    private static Point3D[] nested(final Ellipsoid x) {
+        return new Point3D[]{x.getCenter()};
+    }
+
+    private static void mutate(final Ellipsoid x) {
+        x.getSemiAxesLengths()[0] += 1.0;
+        for (final var p : nested(x)) {
+            p.setInhomogeneousCoordinates(p.getInhomX() + 10.0, p.getInhomY() + 10.0, p.getInhomZ() + 10.0);
+        }
+    }
+
+    private static void assertSameState(final Ellipsoid a, final Ellipsoid b) {
+        final var pa = nested(a);
+        final var pb = nested(b);
+        assertEquals(pa.length, pb.length);
+        for (var i = 0; i < pa.length; i++) {
+            assertEquals(pa[i], pb[i]);
+            assertSame(pa[i].getClass(), pb[i].getClass());
+        }
+        assertArrayEquals(a.getSemiAxesLengths(), b.getSemiAxesLengths(), 0.0);
+        assertEquals(a.getRotation(), b.getRotation());
+        assertEquals(a.getRotation().getClass(), b.getRotation().getClass());
+    }
 }

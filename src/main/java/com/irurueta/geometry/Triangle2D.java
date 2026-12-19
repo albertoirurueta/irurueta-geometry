@@ -23,7 +23,7 @@ import java.util.List;
  * This class defines a triangle in the 2D space.
  */
 @SuppressWarnings("DuplicatedCode")
-public class Triangle2D implements Serializable {
+public class Triangle2D implements Serializable, Copyable<Triangle2D> {
 
     /**
      * Default threshold value. Thresholds are used to determine whether a point
@@ -66,6 +66,61 @@ public class Triangle2D implements Serializable {
      */
     public Triangle2D(final Point2D vertex1, final Point2D vertex2, final Point2D vertex3) {
         setVertices(vertex1, vertex2, vertex3);
+    }
+
+    /**
+     * Copy constructor. Vertices are deep copied.
+     *
+     * @param other instance to copy from.
+     * @throws NullPointerException if provided instance is {@code null}.
+     */
+    public Triangle2D(final Triangle2D other) {
+        copyFrom(other);
+    }
+
+    /**
+     * Creates a deep copy of this instance.
+     *
+     * @return a new instance of the same class with copies of the vertices.
+     */
+    @Override
+    public Triangle2D copy() {
+        return new Triangle2D(this);
+    }
+
+    /**
+     * Replaces the whole state of this instance with deep copies of the vertices of provided instance.
+     * Vertices previously held by this instance are replaced, not modified.
+     *
+     * @param other instance to copy from.
+     * @throws NullPointerException     if provided instance is {@code null}.
+     * @throws IllegalArgumentException if provided instance is not of the same concrete class as this instance (this
+     *                                  instance is left unmodified).
+     */
+    @Override
+    public void copyFrom(final Triangle2D other) {
+        if (other.getClass() != getClass()) {
+            throw new IllegalArgumentException("Instances must be of the same class");
+        }
+        final var copy1 = other.vertex1.copy();
+        final var copy2 = other.vertex2.copy();
+        final var copy3 = other.vertex3.copy();
+        vertex1 = copy1;
+        vertex2 = copy2;
+        vertex3 = copy3;
+    }
+
+    /**
+     * Copies the state of this instance into provided instance.
+     *
+     * @param result instance where the copy is stored.
+     * @throws NullPointerException     if provided instance is {@code null}.
+     * @throws IllegalArgumentException if provided instance is not of the same concrete class as this instance
+     *                                  (provided instance is left unmodified).
+     */
+    @Override
+    public void copyTo(final Triangle2D result) {
+        result.copyFrom(this);
     }
 
     /**

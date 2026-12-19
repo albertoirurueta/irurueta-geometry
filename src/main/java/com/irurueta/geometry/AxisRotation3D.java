@@ -115,6 +115,35 @@ public class AxisRotation3D extends Rotation3D implements Serializable {
     }
 
     /**
+     * Creates a deep copy of this instance.
+     *
+     * @return a new {@link AxisRotation3D} with the same state.
+     */
+    @Override
+    public AxisRotation3D copy() {
+        return new AxisRotation3D(this);
+    }
+
+    /**
+     * Replaces the state of this instance with a copy of the state of provided instance.
+     *
+     * @param other instance to copy from.
+     * @throws NullPointerException     if {@code other} is {@code null}.
+     * @throws IllegalArgumentException if {@code other} is not of the same concrete class as this instance.
+     */
+    @Override
+    public void copyFrom(final Rotation3D other) {
+        if (other.getClass() != getClass()) {
+            throw new IllegalArgumentException("Instances must be of the same class");
+        }
+        final var rot = (AxisRotation3D) other;
+        axisX = rot.axisX;
+        axisY = rot.axisY;
+        axisZ = rot.axisZ;
+        theta = rot.theta;
+    }
+
+    /**
      * Returns type of this rotation.
      *
      * @return Type of this rotation.

@@ -218,6 +218,58 @@ class NormalizedDistortionTest {
         assertTrue(distortion.isUndistortClosedForm());
     }
 
+    @Test
+    void copy_whenScaleDistortion_returnsIndependentCopyWithClonedParameters() {
+        final var source = new ScaleDistortion(new double[]{0.5});
+
+        final var copy = source.copy();
+
+        assertNotSame(source, copy);
+        assertEquals(ScaleDistortion.class, copy.getClass());
+        assertArrayEquals(new double[]{0.5}, copy.getParameters(), 0.0);
+        copy.setParameters(new double[]{0.25});
+        assertArrayEquals(new double[]{0.5}, source.getParameters(), 0.0);
+    }
+
+    @Test
+    void copyFrom_whenSameClass_copiesParameters() {
+        final var destination = new VariableDistortion(new double[]{1.0});
+        final var source = new VariableDistortion(new double[]{1.0, 2.0, 3.0});
+
+        destination.copyFrom(source);
+
+        assertArrayEquals(new double[]{1.0, 2.0, 3.0}, destination.getParameters(), 0.0);
+        source.setParameters(new double[]{4.0});
+        assertArrayEquals(new double[]{1.0, 2.0, 3.0}, destination.getParameters(), 0.0);
+    }
+
+    @Test
+    void copyFrom_whenDifferentClass_throwsIllegalArgumentExceptionAndKeepsParameters() {
+        final var destination = new ScaleDistortion(new double[]{0.5});
+
+        assertThrows(IllegalArgumentException.class,
+                () -> destination.copyFrom(new VariableDistortion(new double[]{1.0})));
+
+        assertArrayEquals(new double[]{0.5}, destination.getParameters(), 0.0);
+    }
+
+    @Test
+    void copyFrom_whenNull_throwsNullPointerException() {
+        final var destination = new ScaleDistortion(new double[]{0.5});
+
+        assertThrows(NullPointerException.class, () -> destination.copyFrom(null));
+    }
+
+    @Test
+    void copyTo_whenSameClass_copiesParametersIntoResult() {
+        final var source = new ScaleDistortion(new double[]{0.5});
+        final var result = new ScaleDistortion(new double[]{0.1});
+
+        source.copyTo(result);
+
+        assertArrayEquals(new double[]{0.5}, result.getParameters(), 0.0);
+    }
+
     private static class ScaleDistortion extends NormalizedDistortion {
 
         private static final long serialVersionUID = 1L;
@@ -228,6 +280,11 @@ class NormalizedDistortionTest {
 
         ScaleDistortion(final double[] parameters) {
             super(DistortionKind.DIVISION_DISTORTION, parameters);
+        }
+
+        @Override
+        public ScaleDistortion copy() {
+            return new ScaleDistortion(getParameters());
         }
 
         @Override
@@ -264,6 +321,11 @@ class NormalizedDistortionTest {
 
         VariableDistortion(final double[] parameters) {
             super(DistortionKind.BROWN_RADIAL_DISTORTION, parameters);
+        }
+
+        @Override
+        public VariableDistortion copy() {
+            return new VariableDistortion(getParameters());
         }
 
         @Override

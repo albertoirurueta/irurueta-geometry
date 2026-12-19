@@ -186,6 +186,41 @@ public class MetricTransformation3D extends EuclideanTransformation3D implements
     }
 
     /**
+     * Copy constructor. Makes an independent deep copy of provided transformation.
+     *
+     * @param other transformation to copy from.
+     * @throws NullPointerException if provided transformation is {@code null}.
+     */
+    public MetricTransformation3D(final MetricTransformation3D other) {
+        super();
+        copyFrom(other);
+    }
+
+    /**
+     * Creates a deep copy of this transformation.
+     *
+     * @return a new transformation of the same class with the same state.
+     */
+    @Override
+    public MetricTransformation3D copy() {
+        return new MetricTransformation3D(this);
+    }
+
+    /**
+     * Replaces the state of this transformation with a deep copy of the state of provided transformation.
+     *
+     * @param other transformation to copy from.
+     * @throws NullPointerException     if provided transformation is {@code null}.
+     * @throws IllegalArgumentException if provided transformation is not of the same concrete class as this
+     *                                  transformation (this transformation is left unmodified).
+     */
+    @Override
+    public void copyFrom(final Transformation3D other) {
+        super.copyFrom(other);
+        scale = ((MetricTransformation3D) other).scale;
+    }
+
+    /**
      * Returns scale of this transformation.
      * A value between 0.0 and 1.0 indicates that objects will be reduced,
      * a value greater than 1.0 indicates that objects will be enlarged, and a

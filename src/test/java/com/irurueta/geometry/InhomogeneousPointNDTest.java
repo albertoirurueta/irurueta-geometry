@@ -32,6 +32,108 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class InhomogeneousPointNDTest {
 
+    @Test
+    void copy_whenCalled_returnsEqualIndependentInstance() {
+        final var source = new InhomogeneousPointND(randomCoordinates(DIMENSIONS));
+
+        final var copy = source.copy();
+
+        assertNotSame(source, copy);
+        assertEquals(InhomogeneousPointND.class, copy.getClass());
+        assertArrayEquals(source.asArray(), copy.asArray(), 0.0);
+        source.setInhomogeneousCoordinate(0, 1000.0);
+        assertNotEquals(1000.0, copy.getInhomogeneousCoordinate(0), 0.0);
+        copy.setInhomogeneousCoordinate(1, 2000.0);
+        assertNotEquals(2000.0, source.getInhomogeneousCoordinate(1), 0.0);
+    }
+
+    @Test
+    void constructor_whenSameClassProvided_createsIndependentExactCopy() {
+        final var source = new InhomogeneousPointND(randomCoordinates(DIMENSIONS));
+
+        final var copy = new InhomogeneousPointND(source);
+
+        assertNotSame(source, copy);
+        assertArrayEquals(source.asArray(), copy.asArray(), 0.0);
+        source.setInhomogeneousCoordinate(0, 1000.0);
+        assertNotEquals(1000.0, copy.getInhomogeneousCoordinate(0), 0.0);
+    }
+
+    @Test
+    void constructor_whenSameClassIsNull_throwsNullPointerException() {
+        assertThrows(NullPointerException.class, () -> new InhomogeneousPointND((InhomogeneousPointND) null));
+    }
+
+    @Test
+    void copyFrom_whenSameDimensions_replacesCoordinatesWithoutSharingArray() {
+        final var source = new InhomogeneousPointND(randomCoordinates(DIMENSIONS));
+        final var destination = new InhomogeneousPointND(randomCoordinates(DIMENSIONS));
+
+        destination.copyFrom(source);
+
+        assertArrayEquals(source.asArray(), destination.asArray(), 0.0);
+        source.setInhomogeneousCoordinate(0, 1000.0);
+        assertNotEquals(1000.0, destination.getInhomogeneousCoordinate(0), 0.0);
+    }
+
+    @Test
+    void copyFrom_whenDifferentDimensions_throwsIllegalArgumentExceptionAndKeepsDestination() {
+        final var destination = new InhomogeneousPointND(randomCoordinates(DIMENSIONS));
+        final var expected = destination.asArray();
+        final var other = new InhomogeneousPointND(randomCoordinates(OTHER_DIMENSIONS));
+
+        assertThrows(IllegalArgumentException.class, () -> destination.copyFrom(other));
+
+        assertArrayEquals(expected, destination.asArray(), 0.0);
+    }
+
+    @Test
+    void copyFrom_whenDifferentConcreteClass_throwsIllegalArgumentException() {
+        final var destination = new InhomogeneousPointND(randomCoordinates(DIMENSIONS));
+        final var other = new InhomogeneousPointND(randomCoordinates(DIMENSIONS)) {
+        };
+
+        assertThrows(IllegalArgumentException.class, () -> destination.copyFrom(other));
+    }
+
+    @Test
+    void copyFrom_whenNull_throwsNullPointerException() {
+        final var destination = new InhomogeneousPointND(randomCoordinates(DIMENSIONS));
+
+        assertThrows(NullPointerException.class, () -> destination.copyFrom(null));
+    }
+
+    @Test
+    void copyFrom_whenCopiedIntoItself_hasNoEffect() {
+        final var point = new InhomogeneousPointND(randomCoordinates(DIMENSIONS));
+        final var expected = point.asArray();
+
+        point.copyFrom(point);
+
+        assertArrayEquals(expected, point.asArray(), 0.0);
+    }
+
+    @Test
+    void copyTo_whenThroughPointNDReferences_keepsConcreteType() {
+        final PointND source = new InhomogeneousPointND(randomCoordinates(DIMENSIONS));
+        final PointND result = new InhomogeneousPointND(randomCoordinates(DIMENSIONS));
+
+        source.copyTo(result);
+        final var copy = source.copy();
+
+        assertEquals(InhomogeneousPointND.class, result.getClass());
+        assertEquals(InhomogeneousPointND.class, copy.getClass());
+        assertArrayEquals(source.asArray(), result.asArray(), 0.0);
+        assertArrayEquals(source.asArray(), copy.asArray(), 0.0);
+    }
+
+    @Test
+    void copyTo_whenNull_throwsNullPointerException() {
+        final var source = new InhomogeneousPointND(randomCoordinates(DIMENSIONS));
+
+        assertThrows(NullPointerException.class, () -> source.copyTo(null));
+    }
+
     /**
      * Absolute error used when comparing computed values.
      */

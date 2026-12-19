@@ -92,6 +92,27 @@ public class DivisionDistortion extends NormalizedDistortion {
     }
 
     /**
+     * Copy constructor.
+     *
+     * @param other instance to copy from.
+     * @throws NullPointerException if provided instance is {@code null}.
+     */
+    public DivisionDistortion(final DivisionDistortion other) {
+        this();
+        copyFrom(other);
+    }
+
+    /**
+     * Creates a deep copy of this instance.
+     *
+     * @return a new instance of the same class with the same state.
+     */
+    @Override
+    public DivisionDistortion copy() {
+        return new DivisionDistortion(this);
+    }
+
+    /**
      * Gets the division coefficient.
      *
      * @return division coefficient.

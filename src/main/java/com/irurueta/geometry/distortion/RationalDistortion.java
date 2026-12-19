@@ -138,6 +138,49 @@ public final class RationalDistortion extends NormalizedDistortion {
     }
 
     /**
+     * Copy constructor.
+     *
+     * @param other instance to copy from.
+     * @throws NullPointerException if provided instance is {@code null}.
+     */
+    public RationalDistortion(final RationalDistortion other) {
+        this();
+        copyFrom(other);
+    }
+
+    /**
+     * Creates a deep copy of this instance.
+     *
+     * @return a new instance of the same class with the same state.
+     */
+    @Override
+    public RationalDistortion copy() {
+        return new RationalDistortion(this);
+    }
+
+    /**
+     * Replaces the whole state of this instance with the state of provided instance, cached values included.
+     *
+     * @param other instance to copy from.
+     * @throws NullPointerException     if provided instance is {@code null}.
+     * @throws IllegalArgumentException if provided instance is not of the same concrete class as this instance
+     *                                  (this instance is left unmodified).
+     */
+    @Override
+    public void copyFrom(final Distortion other) {
+        super.copyFrom(other);
+        final var source = (RationalDistortion) other;
+        k1 = source.k1;
+        k2 = source.k2;
+        p1 = source.p1;
+        p2 = source.p2;
+        k3 = source.k3;
+        k4 = source.k4;
+        k5 = source.k5;
+        k6 = source.k6;
+    }
+
+    /**
      * Gets the radial coefficient of the numerator of the order 2.
      *
      * @return k1.

@@ -368,6 +368,45 @@ public class AffineTransformation2D extends Transformation2D implements Serializ
     }
 
     /**
+     * Copy constructor. Makes an independent deep copy of provided transformation.
+     *
+     * @param other transformation to copy from.
+     * @throws NullPointerException if provided transformation is {@code null}.
+     */
+    public AffineTransformation2D(final AffineTransformation2D other) {
+        super();
+        copyFrom(other);
+    }
+
+    /**
+     * Creates a deep copy of this transformation.
+     *
+     * @return a new transformation of the same class with the same state.
+     */
+    @Override
+    public AffineTransformation2D copy() {
+        return new AffineTransformation2D(this);
+    }
+
+    /**
+     * Replaces the state of this transformation with a deep copy of the state of provided transformation.
+     *
+     * @param other transformation to copy from.
+     * @throws NullPointerException     if provided transformation is {@code null}.
+     * @throws IllegalArgumentException if provided transformation is not of the same concrete class as this
+     *                                  transformation (this transformation is left unmodified).
+     */
+    @Override
+    public void copyFrom(final Transformation2D other) {
+        if (other.getClass() != getClass()) {
+            throw new IllegalArgumentException("other must be of the same class as this transformation");
+        }
+        final var source = (AffineTransformation2D) other;
+        a = source.a != null ? new Matrix(source.a) : null;
+        translation = source.translation != null ? source.translation.clone() : null;
+    }
+
+    /**
      * Returns linear mapping matrix to perform affine transformation.
      * Point transformation is computed as a * x + t, where x is a point and t
      * is the amount of translation.

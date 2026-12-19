@@ -1302,4 +1302,165 @@ class EllipseTest {
         assertEquals(ellipse1.getSemiMinorAxis(), ellipse2.getSemiMinorAxis(), 0.0);
         assertEquals(ellipse1.getRotationAngle(), ellipse2.getRotationAngle(), 0.0);
     }
+
+    @Test
+    void constructor_whenCopyingInstance_copiesState() {
+        for (final var center : new Point2D[]{new HomogeneousPoint2D(1.0, 2.0, 0.5), new InhomogeneousPoint2D(1.0, 2.0)}) {
+            final var source = new Ellipse(center, 3.0, 2.0, 0.5);
+
+            final var copy = new Ellipse(source);
+
+            assertNotSame(source, copy);
+            assertSameState(source, copy);
+        }
+    }
+
+    @Test
+    void constructor_whenCopyingNullInstance_throwsNullPointerException() {
+        assertThrows(NullPointerException.class, () -> new Ellipse((Ellipse) null));
+    }
+
+    @Test
+    void copy_whenCalled_returnsEqualIndependentInstance() {
+        for (final var center : new Point2D[]{new HomogeneousPoint2D(1.0, 2.0, 0.5), new InhomogeneousPoint2D(1.0, 2.0)}) {
+            final var source = new Ellipse(center, 3.0, 2.0, 0.5);
+
+            final var copy = source.copy();
+
+            assertSame(Ellipse.class, copy.getClass());
+            assertNotSame(source, copy);
+            assertSameState(source, copy);
+        }
+    }
+
+    @Test
+    void copyFrom_whenValidInstance_copiesState() {
+        for (final var center : new Point2D[]{new HomogeneousPoint2D(1.0, 2.0, 0.5), new InhomogeneousPoint2D(1.0, 2.0)}) {
+            final var source = new Ellipse(center, 3.0, 2.0, 0.5);
+            final var destination = new Ellipse(new InhomogeneousPoint2D(8.0, 9.0), 4.0, 2.0, 1.5);
+
+            destination.copyFrom(source);
+
+            assertSameState(source, destination);
+        }
+    }
+
+    @Test
+    void copyFrom_whenCopied_isIndependentInBothDirections() {
+        final var source = new Ellipse(new HomogeneousPoint2D(1.0, 2.0, 0.5), 3.0, 2.0, 0.5);
+        final var copy = source.copy();
+        final var original = source.copy();
+
+        mutate(copy);
+        assertSameState(original, source);
+        assertNotEquals(source.getRotationAngle(), copy.getRotationAngle(), 0.0);
+
+        final var copy2 = source.copy();
+        mutate(source);
+        assertSameState(original, copy2);
+        assertNotEquals(source.getRotationAngle(), copy2.getRotationAngle(), 0.0);
+    }
+
+    @Test
+    void copyFrom_whenDestinationHasNestedObjects_doesNotModifyPreviousNestedObjects() {
+        final var source = new Ellipse(new HomogeneousPoint2D(1.0, 2.0, 0.5), 3.0, 2.0, 0.5);
+        final var destination = new Ellipse(new InhomogeneousPoint2D(8.0, 9.0), 4.0, 2.0, 1.5);
+        final var previous = nested(destination);
+        final var snapshots = new Point2D[previous.length];
+        for (var i = 0; i < previous.length; i++) {
+            snapshots[i] = previous[i].copy();
+        }
+
+        destination.copyFrom(source);
+
+        final var current = nested(destination);
+        for (var i = 0; i < previous.length; i++) {
+            assertEquals(snapshots[i], previous[i]);
+            assertNotSame(previous[i], current[i]);
+            assertNotSame(nested(source)[i], current[i]);
+        }
+    }
+
+    @Test
+    void copyFrom_whenDifferentConcreteClass_throwsIllegalArgumentExceptionAndLeavesDestinationUnmodified() {
+        final var source = new Ellipse() {
+        };
+        final var destination = new Ellipse(new InhomogeneousPoint2D(1.0, 2.0), 3.0, 2.0, 0.5);
+        final var expected = destination.copy();
+
+        assertThrows(IllegalArgumentException.class, () -> destination.copyFrom(source));
+
+        assertSameState(expected, destination);
+    }
+
+    @Test
+    void copyFrom_whenNull_throwsNullPointerException() {
+        final var destination = new Ellipse(new InhomogeneousPoint2D(1.0, 2.0), 3.0, 2.0, 0.5);
+
+        assertThrows(NullPointerException.class, () -> destination.copyFrom(null));
+    }
+
+    @Test
+    void copyFrom_whenCopyingIntoItself_hasNoEffect() {
+        final var instance = new Ellipse(new HomogeneousPoint2D(1.0, 2.0, 0.5), 3.0, 2.0, 0.5);
+        final var expected = instance.copy();
+
+        instance.copyFrom(instance);
+
+        assertSameState(expected, instance);
+    }
+
+    @Test
+    void copyTo_whenValidInstance_copiesState() {
+        final var source = new Ellipse(new HomogeneousPoint2D(1.0, 2.0, 0.5), 3.0, 2.0, 0.5);
+        final var result = new Ellipse(new InhomogeneousPoint2D(8.0, 9.0), 4.0, 2.0, 1.5);
+
+        source.copyTo(result);
+
+        assertSameState(source, result);
+        assertNotSame(source, result);
+    }
+
+    @Test
+    void copyTo_whenDifferentConcreteClass_throwsIllegalArgumentExceptionAndLeavesResultUnmodified() {
+        final var source = new Ellipse(new InhomogeneousPoint2D(1.0, 2.0), 3.0, 2.0, 0.5);
+        final var result = new Ellipse() {
+        };
+        final var expected = new Ellipse();
+
+        assertThrows(IllegalArgumentException.class, () -> source.copyTo(result));
+
+        assertSameState(expected, result);
+    }
+
+    @Test
+    void copyTo_whenNull_throwsNullPointerException() {
+        final var source = new Ellipse(new InhomogeneousPoint2D(1.0, 2.0), 3.0, 2.0, 0.5);
+
+        assertThrows(NullPointerException.class, () -> source.copyTo(null));
+    }
+
+    private static Point2D[] nested(final Ellipse x) {
+        return new Point2D[]{x.getCenter()};
+    }
+
+    private static void mutate(final Ellipse x) {
+        x.setRotationAngle(x.getRotationAngle() + 0.1);
+        for (final var p : nested(x)) {
+            p.setInhomogeneousCoordinates(p.getInhomX() + 10.0, p.getInhomY() + 10.0);
+        }
+    }
+
+    private static void assertSameState(final Ellipse a, final Ellipse b) {
+        final var pa = nested(a);
+        final var pb = nested(b);
+        assertEquals(pa.length, pb.length);
+        for (var i = 0; i < pa.length; i++) {
+            assertEquals(pa[i], pb[i]);
+            assertSame(pa[i].getClass(), pb[i].getClass());
+        }
+        assertEquals(a.getSemiMajorAxis(), b.getSemiMajorAxis(), 0.0);
+        assertEquals(a.getSemiMinorAxis(), b.getSemiMinorAxis(), 0.0);
+        assertEquals(a.getRotationAngle(), b.getRotationAngle(), 0.0);
+    }
 }

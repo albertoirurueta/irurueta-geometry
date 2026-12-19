@@ -6,6 +6,19 @@ NOTE: This documentation was generated with the assistance of AI. Please report 
 
 == Unreleased
 
+* ✨ New `Copyable` interface, implemented by every entity (points, lines, planes, conics, quadrics, circles, ellipses,
+  spheres, ellipsoids, rectangles, triangles, polygons, boxes, rotations, affine parameters, transformations, accuracies,
+  cameras, intrinsic parameters, lens distortions and `DistortedPinholeCamera`) with `copy()`, `copyFrom()`, `copyTo()` and a
+  public copy constructor in each concrete class. Copies are deep and exact (flags and cached values included), keep the
+  concrete type when made through a base type, and `copyFrom` throws `IllegalArgumentException` for a different concrete
+  class. `InverseDistortion` has no copy constructor (use `copy()`). See xref:copying-entities.adoc[]
+  (https://github.com/albertoirurueta/irurueta-geometry/issues/36[#36]).
+* ⚠️ *Compatibility* of `Copyable`: classes outside the library that extend `Point`, `Point2D`, `Point3D`, `PointND`,
+  `BaseConic`, `BaseQuadric`, `Box`, `Camera`, `Rotation3D`, `Transformation2D`, `Transformation3D`, `Accuracy`,
+  `Distortion` or `NormalizedDistortion` must implement `copy()` and `copyFrom()` (source and binary incompatible). A call
+  with a literal `null` can become ambiguous in one-argument constructors (for example `new RadialDistortion(null)` or
+  `new Circle(null)`): add a cast. Most entities declare no `serialVersionUID`, so instances serialized with a previous
+  version cannot be read. See xref:copying-entities.adoc#compatibility[Compatibility].
 * 🐛 The lens distortion models handle invalid arguments in the same way: `distort` and `undistort` of the seven models
   throw `DistortionException` for a point with a `NaN` or infinite coordinate and for a result that is not finite
   (a huge point gave a wrong `(0, 0)` in `ThinPrismFisheyeDistortion` and `DivisionDistortion`), and do not modify the

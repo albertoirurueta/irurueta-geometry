@@ -16,6 +16,7 @@
 package com.irurueta.geometry.distortion;
 
 import com.irurueta.algebra.Matrix;
+import com.irurueta.algebra.WrongSizeException;
 import com.irurueta.geometry.CameraException;
 import com.irurueta.geometry.HomogeneousPoint3D;
 import com.irurueta.geometry.InhomogeneousPoint2D;
@@ -35,6 +36,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -322,6 +324,154 @@ class DistortedPinholeCameraTest {
         assertEquals(expected.getInhomY(), result.getInhomY(), 0.0);
     }
 
+    @Test
+    void constructor_whenCopy_copiesCameraAndDistortion() throws CameraException, NotSupportedException,
+            DistortionException {
+        final var source = new DistortedPinholeCamera(createCamera(), new BrownConradyDistortion(BROWN_CONRADY_PARAMETERS));
+
+        final var copy = new DistortedPinholeCamera(source);
+
+        assertSameState(source, copy);
+    }
+
+    @Test
+    void constructor_whenCopyOfNull_throwsNullPointerException() {
+        assertThrows(NullPointerException.class, () -> new DistortedPinholeCamera((DistortedPinholeCamera) null));
+    }
+
+    @Test
+    void copy_whenWrappedInverseDistortion_copiesWrappedDistortion() throws CameraException, NotSupportedException,
+            DistortionException {
+        final var inverse = new InverseDistortion(new DivisionDistortion(-0.2));
+        final var source = new DistortedPinholeCamera(createCamera(), inverse);
+
+        final var copy = source.copy();
+
+        assertNotSame(source, copy);
+        assertInstanceOf(InverseDistortion.class, copy.getDistortion());
+        assertNotSame(inverse, copy.getDistortion());
+        assertNotSame(inverse.getDistortion(), ((InverseDistortion) copy.getDistortion()).getDistortion());
+        assertSameState(source, copy);
+    }
+
+    @Test
+    void copy_whenModifiedAfterwards_isIndependent() throws CameraException, WrongSizeException {
+        final var source = new DistortedPinholeCamera(createCamera(), new DivisionDistortion(-0.2));
+        final var copy = source.copy();
+        final var matrix = new Matrix(source.getCamera().getInternalMatrix());
+
+        copy.getCamera().setInternalMatrix(PinholeCamera.createCanonicalCamera().getInternalMatrix());
+        ((DivisionDistortion) copy.getDistortion()).setParameters(new double[]{-0.5});
+
+        assertEquals(matrix, source.getCamera().getInternalMatrix());
+        assertEquals(-0.2, ((DivisionDistortion) source.getDistortion()).getParameters()[0], 0.0);
+        assertNotSame(source.getCamera(), copy.getCamera());
+        assertNotSame(source.getDistortion(), copy.getDistortion());
+    }
+
+    @Test
+    void copyFrom_whenValid_replacesCameraAndDistortion() throws CameraException, NotSupportedException,
+            DistortionException {
+        final var source = new DistortedPinholeCamera(createCamera(), new FieldOfViewDistortion(0.9));
+        final var camera = PinholeCamera.createCanonicalCamera();
+        final var distortion = new DivisionDistortion(-0.2);
+        final var destination = new DistortedPinholeCamera(camera, distortion);
+
+        destination.copyFrom(source);
+
+        assertSameState(source, destination);
+        assertNotSame(camera, destination.getCamera());
+        assertNotSame(distortion, destination.getDistortion());
+        assertEquals(-0.2, distortion.getParameters()[0], 0.0);
+    }
+
+    @Test
+    void copyFrom_whenNull_throwsNullPointerException() {
+        final var camera = new DistortedPinholeCamera(PinholeCamera.createCanonicalCamera(),
+                new DivisionDistortion(-0.2));
+
+        assertThrows(NullPointerException.class, () -> camera.copyFrom(null));
+    }
+
+    @Test
+    void copyFrom_whenSubclass_throwsIllegalArgumentException() {
+        final var source = new DistortedPinholeCamera(PinholeCamera.createCanonicalCamera(),
+                new DivisionDistortion(-0.2));
+        final var camera = PinholeCamera.createCanonicalCamera();
+        final var distortion = new DivisionDistortion(-0.4);
+        final var destination = new DistortedPinholeCamera(camera, distortion) {
+        };
+
+        assertThrows(IllegalArgumentException.class, () -> destination.copyFrom(source));
+        assertSame(camera, destination.getCamera());
+        assertSame(distortion, destination.getDistortion());
+    }
+
+    @Test
+    void copy_whenCameraIsSubclass_keepsConcreteCameraClass() {
+        final var source = new DistortedPinholeCamera(new CustomPinholeCamera(), new DivisionDistortion(-0.2));
+
+        final var copy = source.copy();
+
+        assertSame(CustomPinholeCamera.class, copy.getCamera().getClass());
+        assertNotSame(source.getCamera(), copy.getCamera());
+        assertEquals(source.getCamera().getInternalMatrix(), copy.getCamera().getInternalMatrix());
+    }
+
+    @Test
+    void copyFrom_whenDistortionCopyFails_leavesDestinationUnmodified() {
+        final var failing = new DivisionDistortion(-0.2) {
+            @Override
+            public DivisionDistortion copy() {
+                throw new IllegalStateException();
+            }
+        };
+        final var source = new DistortedPinholeCamera(PinholeCamera.createCanonicalCamera(), failing);
+        final var camera = PinholeCamera.createCanonicalCamera();
+        final var distortion = new DivisionDistortion(-0.4);
+        final var destination = new DistortedPinholeCamera(camera, distortion);
+
+        assertThrows(IllegalStateException.class, () -> destination.copyFrom(source));
+
+        assertSame(camera, destination.getCamera());
+        assertSame(distortion, destination.getDistortion());
+    }
+
+    @Test
+    void copyFrom_whenSelf_hasNoEffect() throws CameraException, NotSupportedException, DistortionException {
+        final var source = new DistortedPinholeCamera(createCamera(), new DivisionDistortion(-0.2));
+        final var reference = source.copy();
+
+        source.copyFrom(source);
+
+        assertSameState(reference, source);
+    }
+
+    @Test
+    void copyTo_whenValid_copiesState() throws CameraException, NotSupportedException, DistortionException {
+        final var source = new DistortedPinholeCamera(createCamera(), new RationalDistortion());
+        final var destination = new DistortedPinholeCamera(PinholeCamera.createCanonicalCamera(),
+                new DivisionDistortion(-0.2));
+
+        source.copyTo(destination);
+
+        assertSameState(source, destination);
+        assertThrows(NullPointerException.class, () -> source.copyTo(null));
+    }
+
+    private static void assertSameState(final DistortedPinholeCamera expected, final DistortedPinholeCamera actual)
+            throws CameraException, NotSupportedException, DistortionException {
+        assertNotSame(expected.getCamera(), actual.getCamera());
+        assertNotSame(expected.getDistortion(), actual.getDistortion());
+        assertEquals(expected.getDistortion().getClass(), actual.getDistortion().getClass());
+        assertEquals(expected.getCamera().getInternalMatrix(), actual.getCamera().getInternalMatrix());
+        final var point = new InhomogeneousPoint3D(0.3, 0.25, 1.0);
+        final var expectedPixel = expected.project(point);
+        final var actualPixel = actual.project(point);
+        assertEquals(expectedPixel.getInhomX(), actualPixel.getInhomX(), 0.0);
+        assertEquals(expectedPixel.getInhomY(), actualPixel.getInhomY(), 0.0);
+    }
+
     private static void assertMatchesReference(final Distortion distortion, final double[][] distortedPoints)
             throws CameraException, NotSupportedException, DistortionException {
         final var distorted = new DistortedPinholeCamera(createCamera(), distortion);
@@ -345,5 +495,22 @@ class DistortedPinholeCameraTest {
                 new InhomogeneousPoint3D(0.0, 0.0, 0.0));
         camera.decompose(true, false);
         return camera;
+    }
+
+    private static final class CustomPinholeCamera extends PinholeCamera {
+
+        private CustomPinholeCamera() {
+            super();
+        }
+
+        private CustomPinholeCamera(final CustomPinholeCamera other) {
+            super();
+            copyFrom(other);
+        }
+
+        @Override
+        public CustomPinholeCamera copy() {
+            return new CustomPinholeCamera(this);
+        }
     }
 }

@@ -28,6 +28,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class MetricTransformation3DTest {
 
+    private static final double COPY_TOLERANCE = 1e-12;
+
     private static final int PINHOLE_CAMERA_ROWS = 3;
     private static final int PINHOLE_CAMERA_COLS = 4;
 
@@ -2836,6 +2838,213 @@ class MetricTransformation3DTest {
         assertTrue(other.asMatrix().equals(transformation.asMatrix(), ABSOLUTE_ERROR));
     }
 
+    /**
+     * Checks that the copy constructor makes an independent deep copy.
+     */
+    @Test
+    void constructor_whenCopying_makesIndependentCopy() {
+        final var source = sampleA();
+        final var expected = sampleA();
+
+        final var copy = new MetricTransformation3D(source);
+
+        assertSameState(expected, copy);
+        mutate(source);
+        assertSameState(expected, copy);
+        final var expectedSource = sampleA();
+        final var source2 = sampleA();
+        final var copy2 = new MetricTransformation3D(source2);
+        mutate(copy2);
+        assertSameState(expectedSource, source2);
+        assertNotSame(source, copy);
+    }
+
+    /**
+     * Checks that the copy constructor rejects a {@code null} argument.
+     */
+    @Test
+    void constructor_whenCopyingNull_throwsNullPointerException() {
+        assertThrows(NullPointerException.class, () -> new MetricTransformation3D((MetricTransformation3D) null));
+    }
+
+    /**
+     * Checks that {@code copy()} returns an equal and independent instance of the same class, also when it
+     * is called through a reference of the base type.
+     */
+    @Test
+    void copy_whenCalled_returnsIndependentInstanceOfSameClass() {
+        final var source = sampleA();
+        final var expected = sampleA();
+
+        final var copy = source.copy();
+        final Transformation3D base = source;
+        final var baseCopy = base.copy();
+
+        assertSameState(expected, copy);
+        assertEquals(MetricTransformation3D.class, baseCopy.getClass());
+        assertSameState(expected, (MetricTransformation3D) baseCopy);
+        mutate(source);
+        assertSameState(expected, copy);
+        assertSameState(expected, (MetricTransformation3D) baseCopy);
+        final var source2 = sampleA();
+        final var copy2 = source2.copy();
+        mutate(copy2);
+        assertSameState(expected, source2);
+        assertNotSame(source, copy);
+    }
+
+    /**
+     * Checks that {@code copyFrom} copies the state, keeps both instances independent in both directions and
+     * does not modify the objects previously held by the destination.
+     */
+    @Test
+    void copyFrom_whenSameClass_copiesStateAndKeepsInstancesIndependent() {
+        final var source = sampleA();
+        final var expected = sampleA();
+        final var destination = sampleB();
+        final var previous = nested(destination);
+        final var previousContents = contents(previous);
+
+        destination.copyFrom(source);
+
+        assertSameState(expected, destination);
+        assertArrayEquals(previousContents, contents(previous));
+        mutate(source);
+        assertSameState(expected, destination);
+        final var source2 = sampleA();
+        final var destination2 = sampleB();
+        destination2.copyFrom(source2);
+        mutate(destination2);
+        assertSameState(expected, source2);
+    }
+
+    /**
+     * Checks that {@code copyFrom} rejects an instance of a different concrete class and leaves the
+     * destination unmodified.
+     */
+    @Test
+    void copyFrom_whenDifferentClass_throwsIllegalArgumentExceptionAndKeepsDestination() {
+        final var destination = sampleA();
+        final var expected = sampleA();
+        final var different = new EuclideanTransformation3D();
+
+        assertThrows(IllegalArgumentException.class, () -> destination.copyFrom(different));
+
+        assertSameState(expected, destination);
+    }
+
+    /**
+     * Checks that {@code copyFrom} rejects a {@code null} argument.
+     */
+    @Test
+    void copyFrom_whenNull_throwsNullPointerException() {
+        final var destination = sampleA();
+        final var expected = sampleA();
+
+        assertThrows(NullPointerException.class, () -> destination.copyFrom(null));
+
+        assertSameState(expected, destination);
+    }
+
+    /**
+     * Checks that copying an instance into itself has no effect.
+     */
+    @Test
+    void copyFrom_whenSelf_hasNoEffect() {
+        final var transformation = sampleA();
+        final var expected = sampleA();
+
+        transformation.copyFrom(transformation);
+
+        assertSameState(expected, transformation);
+    }
+
+    /**
+     * Checks that {@code copyTo} copies the state into an independent destination.
+     */
+    @Test
+    void copyTo_whenSameClass_copiesStateIntoIndependentDestination() {
+        final var source = sampleA();
+        final var expected = sampleA();
+        final var destination = sampleB();
+
+        source.copyTo(destination);
+
+        assertSameState(expected, destination);
+        mutate(source);
+        assertSameState(expected, destination);
+    }
+
+    /**
+     * Checks that {@code copyTo} rejects a destination of a different concrete class and leaves it unmodified.
+     */
+    @Test
+    void copyTo_whenDifferentClass_throwsIllegalArgumentExceptionAndKeepsDestination() {
+        final var source = sampleA();
+        final var destination = new EuclideanTransformation3D();
+        final var expected = new EuclideanTransformation3D();
+
+        assertThrows(IllegalArgumentException.class, () -> source.copyTo(destination));
+
+        assertEquals(expected.getClass(), destination.getClass());
+        assertTrue(expected.asMatrix().equals(destination.asMatrix(), COPY_TOLERANCE));
+    }
+
+    /**
+     * Checks that {@code copyTo} rejects a {@code null} destination.
+     */
+    @Test
+    void copyTo_whenNull_throwsNullPointerException() {
+        final var source = sampleA();
+
+        assertThrows(NullPointerException.class, () -> source.copyTo(null));
+    }
+
+    /**
+     * Checks that the copy constructor keeps the scale of the source.
+     */
+    @Test
+    void constructor_whenCopyingMetricTransformation_keepsScale() {
+        final var source = sampleA();
+        source.setScale(3.25);
+
+        final var copy = new MetricTransformation3D(source);
+
+        assertEquals(3.25, copy.getScale(), 0.0);
+        assertEquals(MetricTransformation3D.class, copy.getClass());
+    }
+
+    /**
+     * Checks that a metric transformation can be copied into an Euclidean one only when both are metric, and
+     * that an Euclidean transformation is rejected by a metric one.
+     */
+    @Test
+    void copyFrom_whenSourceIsEuclidean_throwsIllegalArgumentException() {
+        final var destination = sampleA();
+        final var euclidean = new EuclideanTransformation3D();
+
+        assertThrows(IllegalArgumentException.class, () -> destination.copyFrom(euclidean));
+        assertThrows(IllegalArgumentException.class, () -> euclidean.copyFrom(destination));
+        assertEquals(2.5, destination.getScale(), 0.0);
+    }
+
+    /**
+     * Checks that the type of the rotation is kept by the copy.
+     */
+    @Test
+    void copy_whenRotationHasAnyType_keepsRotationType() {
+        for (final var type : Rotation3DType.values()) {
+            final var source = new MetricTransformation3D(Rotation3D.create(
+                    new double[]{0.6, 0.0, -0.8}, 0.7, type), translation(0.0), 2.5);
+
+            final var copy = source.copy();
+
+            assertEquals(type, copy.getRotation().getType());
+            assertArrayEquals(contents(source.getRotation()), contents(copy.getRotation()));
+            assertNotSame(source.getRotation(), copy.getRotation());
+        }
+    }
+
     private static void transformPoint(
             final Point3D inputPoint, final Point3D outputPoint, final Rotation3D rotation, final double[] translation,
             final double scale) {
@@ -2990,5 +3199,57 @@ class MetricTransformation3DTest {
         assertTrue(expectedRotation.equals(actualRotation, PLANES_ABSOLUTE_ERROR));
         assertArrayEquals(expected.getTranslation(), actual.getTranslation(), PLANES_ABSOLUTE_ERROR);
         assertEquals(expected.getScale(), actual.getScale(), PLANES_ABSOLUTE_ERROR);
+    }
+
+    private static MetricTransformation3D sampleA() {
+        return new MetricTransformation3D(Rotation3D.create(new double[]{0.6, 0.0, -0.8}, 0.7, Rotation3DType.MATRIX_ROTATION3D), translation(0.0), 2.5);
+    }
+
+    private static MetricTransformation3D sampleB() {
+        return new MetricTransformation3D(Rotation3D.create(new double[]{0.0, 1.0, 0.0}, -0.3, Rotation3DType.QUATERNION), translation(5.0), 0.5);
+    }
+
+    private static Object[] nested(final MetricTransformation3D x) {
+        return new Object[]{x.getRotation(), x.getTranslation()};
+    }
+
+    private static void mutate(final MetricTransformation3D x) {
+        x.getRotation().combine(Rotation3D.create(new double[]{0.0, 0.0, 1.0}, 0.3));
+        x.getTranslation()[0] += 1.0;
+        x.setScale(x.getScale() + 1.0);
+    }
+
+    private static void assertSameState(final MetricTransformation3D expected, final MetricTransformation3D actual) {
+        assertArrayEquals(contents(expected.getRotation()), contents(actual.getRotation()));
+        assertNotSame(expected.getRotation(), actual.getRotation());
+        assertArrayEquals(expected.getTranslation(), actual.getTranslation(), COPY_TOLERANCE);
+        assertNotSame(expected.getTranslation(), actual.getTranslation());
+        assertEquals(expected.getRotation().getType(), actual.getRotation().getType());
+        assertEquals(expected.getScale(), actual.getScale(), 0.0);
+    }
+
+    private static double[][] contents(final Object... references) {
+        final var result = new double[references.length][];
+        for (var i = 0; i < references.length; i++) {
+            final var reference = references[i];
+            if (reference instanceof Matrix matrix) {
+                result[i] = matrix.getBuffer().clone();
+            } else if (reference instanceof double[] array) {
+                result[i] = array.clone();
+            } else if (reference instanceof Rotation2D rotation) {
+                result[i] = rotation.asInhomogeneousMatrix().getBuffer().clone();
+            } else if (reference instanceof Rotation3D rotation) {
+                result[i] = rotation.asInhomogeneousMatrix().getBuffer().clone();
+            }
+        }
+        return result;
+    }
+
+    private static double[] translation(final double seed) {
+        final var result = new double[3];
+        for (var i = 0; i < result.length; i++) {
+            result[i] = seed + i + 1.0;
+        }
+        return result;
     }
 }
