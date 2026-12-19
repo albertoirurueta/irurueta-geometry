@@ -35,7 +35,9 @@ package com.irurueta.geometry.distortion;
  * unique.
  * <p>
  * Distortion has a closed form expression. Un-distortion is iterative: a Newton solver is run in the
- * {@code (u, v)} plane with the analytic Jacobian, and then {@code x = tan(t) u / t}.
+ * {@code (u, v)} plane with the analytic Jacobian (started at the distorted point and, when that start is not on the
+ * branch of the origin, followed by a continuation from the origin), and then {@code x = tan(t) u / t}. Only the
+ * point of the branch connected to the origin is returned; a {@link DistortionException} is thrown otherwise.
  * <p>
  * Instances of this class are not thread-safe: they are meant to be configured and used from a single thread for
  * performance reasons.

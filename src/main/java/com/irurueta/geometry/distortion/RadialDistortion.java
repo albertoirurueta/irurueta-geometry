@@ -66,6 +66,15 @@ import java.util.ArrayList;
  * {@link #undistort(Point2D, Point2D, int, double)} with more iterations and a smaller tolerance (e.g. 200
  * iterations and 1e-14).
  * <p>
+ * Wrong points: for compatibility with existing callers, {@code undistort} declares no checked exception and never
+ * throws because of the model. As a consequence, it may silently return a wrong point when the distorted point is
+ * beyond the fold of the model (where the distorted radius stops growing, e.g. {@code k1 = -0.3} at a radius of
+ * 0.8, which returns -0.194), or when the fixed point iteration diverges (strong pincushion, e.g. {@code k1 = 0.5}
+ * and the image of 1.5, which returns 2.36). Use
+ * {@link #isUndistortedPointValid(Point2D, Point2D, double)} to detect it, or use
+ * {@link BrownConradyDistortion} with {@code p1 = p2 = 0}, which is the same radial model and throws a
+ * {@link DistortionException} instead.
+ * <p>
  * Instances of this class are not thread-safe: they are meant to be configured and used from a single thread
  * for performance reasons.
  * <p>
@@ -586,6 +595,17 @@ public class RadialDistortion extends Distortion implements Serializable {
     /**
      * Un-distorts provided 2D point and stores result into provided undistorted
      * point.
+     * <p>
+     * No exception is thrown for compatibility, so a wrong point may be returned when the distorted point is
+     * beyond the fold of the model or when the fixed point iteration diverges (strong pincushion). Check the result
+     * with {@link #isUndistortedPointValid(Point2D, Point2D, double)}:
+     * <pre>{@code
+     * distortion.undistort(distorted, undistorted);
+     * if (!distortion.isUndistortedPointValid(distorted, undistorted, 1e-3)) {
+     *     // the point is beyond the fold or the iteration diverged
+     * }
+     * }</pre>
+     * {@link BrownConradyDistortion} with {@code p1 = p2 = 0} throws a {@link DistortionException} instead.
      *
      * @param distortedPoint   distorted point to be undistorted
      * @param undistortedPoint undistorted point where result is stored
@@ -598,6 +618,17 @@ public class RadialDistortion extends Distortion implements Serializable {
     /**
      * Un-distorts provided 2D point and stores result into provided undistorted
      * point.
+     * <p>
+     * No exception is thrown for compatibility, so a wrong point may be returned when the distorted point is
+     * beyond the fold of the model or when the fixed point iteration diverges (strong pincushion). Check the result
+     * with {@link #isUndistortedPointValid(Point2D, Point2D, double)}:
+     * <pre>{@code
+     * distortion.undistort(distorted, undistorted);
+     * if (!distortion.isUndistortedPointValid(distorted, undistorted, 1e-3)) {
+     *     // the point is beyond the fold or the iteration diverged
+     * }
+     * }</pre>
+     * {@link BrownConradyDistortion} with {@code p1 = p2 = 0} throws a {@link DistortionException} instead.
      *
      * @param distortedPoint   distorted point to be undistorted.
      * @param undistortedPoint undistorted point where result is stored.
@@ -686,6 +717,54 @@ public class RadialDistortion extends Distortion implements Serializable {
     }
 
     /**
+     * Checks whether a point is the right un-distorted point of a distorted one, that is, the point that distorts
+     * to it before the fold of the model.
+     * <p>
+     * It returns true only if distorting {@code undistortedPoint} gives {@code distortedPoint} within
+     * {@code tolerance}, and the segment from the center to {@code undistortedPoint}, normalised with the
+     * intrinsic parameters, does not cross the fold of the model (where the distorted radius stops growing).
+     * The check is sampled, so a fold narrower than the sampling resolution might be missed.
+     * <p>
+     * This method does not modify the results of either {@code undistort}, which return wrong points without an
+     * exception beyond the fold or when their iteration diverges. Use it to detect them.
+     *
+     * @param distortedPoint   distorted point.
+     * @param undistortedPoint un-distorted point to be checked (e.g. the result of {@code undistort}).
+     * @param tolerance        maximum distance, in the units of the points (i.e. pixels), between the distorted
+     *                         point and the distortion of the un-distorted one.
+     * @return true if the un-distorted point is valid, false otherwise (also if any value is not finite).
+     * @throws IllegalArgumentException if tolerance is not positive.
+     */
+    public boolean isUndistortedPointValid(final Point2D distortedPoint, final Point2D undistortedPoint,
+                                           final double tolerance) {
+        if (Double.isNaN(tolerance) || tolerance <= 0.0) {
+            throw new IllegalArgumentException();
+        }
+
+        final var dx = distortedPoint.getInhomX();
+        final var dy = distortedPoint.getInhomY();
+        final var ux = undistortedPoint.getInhomX();
+        final var uy = undistortedPoint.getInhomY();
+        if (!Double.isFinite(dx) || !Double.isFinite(dy) || !Double.isFinite(ux) || !Double.isFinite(uy)) {
+            return false;
+        }
+
+        // distortion of the un-distorted point must be the distorted one
+        final var redistorted = new InhomogeneousPoint2D();
+        distort(new InhomogeneousPoint2D(ux, uy), redistorted);
+        final var distance = Math.hypot(redistorted.getInhomX() - dx, redistorted.getInhomY() - dy);
+        if (Double.isNaN(distance) || distance > tolerance) {
+            return false;
+        }
+
+        // once normalised, the model is purely radial around the center, so the fold is checked along the
+        // segment from the origin
+        final var nx = kInv.getElementAt(0, 0) * ux + kInv.getElementAt(0, 1) * uy + kInv.getElementAt(0, 2);
+        final var ny = kInv.getElementAt(1, 0) * ux + kInv.getElementAt(1, 1) * uy + kInv.getElementAt(1, 2);
+        return DistortionNewtonSolver.isConnected(this::evaluateNormalized, 0.0, 0.0, nx, ny);
+    }
+
+    /**
      * Indicates whether this instance can distort points.
      * This implementation always returns true.
      *
@@ -760,5 +839,35 @@ public class RadialDistortion extends Distortion implements Serializable {
     @Override
     public boolean isUndistortClosedForm() {
         return false;
+    }
+
+    /**
+     * Evaluates the distortion and its Jacobian in normalised coordinates, where it is
+     * {@code (xd, yd) = (x, y) * (1 + s(r2))} with {@code s(r2) = k1 r2 + k2 r2^2 + ...}.
+     *
+     * @param x      x coordinate of the normalised un-distorted point.
+     * @param y      y coordinate of the normalised un-distorted point.
+     * @param result array of at least 6 elements where {@code {xd, yd, dxd/dx, dxd/dy, dyd/dx, dyd/dy}} is
+     *               stored.
+     */
+    private void evaluateNormalized(final double x, final double y, final double[] result) {
+        final var r2 = x * x + y * y;
+        var sum = 0.0;
+        var derivative = 0.0;
+        if (kParams != null) {
+            var power = 1.0;
+            for (var i = 0; i < kParams.length; i++) {
+                derivative += (i + 1) * kParams[i] * power;
+                power *= r2;
+                sum += kParams[i] * power;
+            }
+        }
+        final var scale = 1.0 + sum;
+        result[0] = x * scale;
+        result[1] = y * scale;
+        result[2] = scale + 2.0 * derivative * x * x;
+        result[3] = 2.0 * derivative * x * y;
+        result[4] = result[3];
+        result[5] = scale + 2.0 * derivative * y * y;
     }
 }

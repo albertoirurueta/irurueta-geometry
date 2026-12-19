@@ -45,6 +45,13 @@ import com.irurueta.numerical.roots.SafeNewtonRaphsonSingleRootEstimator;
  * distorted radii above that maximum raise a {@link DistortionException}, and the rest are un-distorted to the
  * smallest angle that produces them.
  * <p>
+ * Limitation beyond the fold: the image of a point beyond the maximum of {@code theta_d} may also be the image of
+ * a point inside it, and nothing in the distorted point tells them apart, so the inner one is returned. For
+ * instance, with {@code k1 = -0.9} and the rest of the parameters zero, the point {@code (0.8, 0)} is beyond the
+ * fold and is distorted to {@code (0.39827, 0)}, which is also the image of {@code (0.5993, 0)}: un-distorting it
+ * returns {@code 0.5993}. Hence {@code undistort(distort(p))} is not {@code p} for points beyond the fold. This is
+ * intentional and the behaviour is not changed.
+ * <p>
  * Distortion is computed in closed form. Un-distortion is iterative: {@code theta} is the root in
  * {@code [0, theta_max]} (the increasing range described above) of {@code theta (1 + k1 theta^2 + ...) - theta_d}, found with a
  * {@link SafeNewtonRaphsonSingleRootEstimator} that uses the analytic derivative, and then
@@ -297,6 +304,11 @@ public class KannalaBrandtDistortion extends NormalizedDistortion {
 
     /**
      * Un-distorts a point in normalised coordinates.
+     * <p>
+     * If the distorted point is the image of several points (the undistorted point is beyond the fold of the
+     * model), the point with the smallest angle is returned, so {@code undistort(distort(p))} is not {@code p} for
+     * such points. For example, with {@code k1 = -0.9} the image {@code 0.39827} of {@code 0.8} is un-distorted to
+     * {@code 0.5993}. Radii above the maximum of the distorted angle throw a {@link DistortionException}.
      *
      * @param x         x coordinate of the distorted point.
      * @param y         y coordinate of the distorted point.

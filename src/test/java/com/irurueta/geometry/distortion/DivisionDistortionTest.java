@@ -237,6 +237,46 @@ class DivisionDistortionTest {
     }
 
     @Test
+    void undistort_whenPointIsBeyondFold_throwsDistortionException() {
+        final var distortion = new DivisionDistortion(1.0);
+
+        final var exception = assertThrows(DistortionException.class,
+                () -> distortion.undistort(new InhomogeneousPoint2D(2.0, 0.0)));
+        assertEquals("Point is beyond the fold of the distortion model", exception.getMessage());
+        assertThrows(DistortionException.class, () -> distortion.undistort(new InhomogeneousPoint2D(1.0, 1.0)));
+    }
+
+    @Test
+    void undistort_whenPointIsTheFold_returnsPointOnInnerBranch() throws Exception {
+        final var lambdas = new double[]{0.1, 0.5, 1.0, 3.0, 7.7};
+        final var angles = new double[]{0.0, 0.3, 1.0, 2.5, -1.2};
+        for (final var lambda : lambdas) {
+            final var distortion = new DivisionDistortion(lambda);
+            // the fold is at r_d = 1 / sqrt(lambda), where lambda r_d^2 is 1 up to rounding, and it is the image of
+            // r_u = r_d / 2
+            final var radius = 1.0 / Math.sqrt(lambda);
+            for (final var angle : angles) {
+                final var distorted = new InhomogeneousPoint2D(radius * Math.cos(angle), radius * Math.sin(angle));
+
+                final var undistorted = distortion.undistort(distorted);
+
+                assertEquals(0.5 * distorted.getInhomX(), undistorted.getInhomX(), ABSOLUTE_ERROR);
+                assertEquals(0.5 * distorted.getInhomY(), undistorted.getInhomY(), ABSOLUTE_ERROR);
+            }
+        }
+    }
+
+    @Test
+    void undistort_whenNegativeLambdaAndLargeRadius_isNotRestrictedByFold() throws Exception {
+        final var distortion = new DivisionDistortion(-0.2);
+
+        final var undistorted = distortion.undistort(new InhomogeneousPoint2D(2.0, 0.0));
+
+        assertEquals(2.0 / (1.0 - 0.2 * 4.0), undistorted.getInhomX(), ABSOLUTE_ERROR);
+        assertEquals(0.0, undistorted.getInhomY(), ABSOLUTE_ERROR);
+    }
+
+    @Test
     void serialize_whenRoundTrip_preservesState() throws IOException, ClassNotFoundException {
         final var distortion1 = new DivisionDistortion(LAMBDA);
 

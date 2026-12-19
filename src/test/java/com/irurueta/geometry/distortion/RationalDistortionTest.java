@@ -232,13 +232,18 @@ class RationalDistortionTest {
         assertThrows(DistortionException.class, () -> distortion.distort(point, result));
     }
 
-    @Test
-    void undistort_whenDenominatorIsNotPositive_throwsDistortionException() {
+    void undistort_whenDistortedPointIsBeyondPole_returnsPointBeforePole()
+            throws NotSupportedException, DistortionException {
+        // the distorted radius is r / (1 - r^2) = 1 for r = (sqrt(5) - 1) / 2, which is before the pole at r = 1,
+        // although the distorted point itself is the start of the iterations beyond the pole
         final var distortion = new RationalDistortion(0, 0, 0, 0, 0, -1.0, 0, 0);
         final var point = new InhomogeneousPoint2D(1.0, 0.0);
         final var result = new InhomogeneousPoint2D();
 
-        assertThrows(DistortionException.class, () -> distortion.undistort(point, result));
+        distortion.undistort(point, result);
+
+        assertEquals((Math.sqrt(5.0) - 1.0) / 2.0, result.getInhomX(), ABSOLUTE_ERROR);
+        assertEquals(0.0, result.getInhomY(), ABSOLUTE_ERROR);
     }
 
     @Test

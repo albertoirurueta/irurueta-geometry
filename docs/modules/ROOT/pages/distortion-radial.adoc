@@ -192,10 +192,44 @@ stem:[\tfrac{2}{3} r_{max}]. For stem:[k_1 = -0.5] that is stem:[r_{max} = 0.816
 curve of the figure
 <<figure,below>>). The class does not check any of this: `distort` always returns a point, and beyond stem:[r_{max}] it
 returns a point that the model cannot invert (the checks that the newer models do through the Jacobian are described in
-xref:lens-distortion.adoc#fold[the fold]). For the coefficients of COLMAP
+xref:lens-distortion.adoc#fold[the fold]). `undistort` does not throw either, so it may return a wrong point; use
+<<validity-check,`isUndistortedPointValid`>> to detect it. For the coefficients of COLMAP
 `RADIAL` used in the figure, stem:[k_1 = -0.25] and stem:[k_2 = 0.08], the derivative stem:[1 - 0.75 r^2 + 0.4 r^4] has
 no
 real root, so the map is monotonic for every radius, although the fixed point iteration has its own limit (below).
+
+[#validity-check]
+=== Detecting a wrong point
+
+`undistort` declares no checked exception, so it cannot throw a `DistortionException` without stopping the callers that
+exist (for example irurueta-ar) from compiling. It may therefore return a wrong point when the distorted point is beyond
+the fold of the model, or when the fixed point iteration diverges (strong pincushion). With stem:[k_1 = -0.3] the
+distorted point stem:[(0.8, 0)], which no ideal point maps to with a positive radial factor, is un-distorted to
+stem:[-0.1936], and with stem:[k_1 = 0.5] the image of 1.5, stem:[3.1875], is un-distorted to 2.36.
+
+`isUndistortedPointValid(distorted, undistorted, tolerance)` tells whether `undistorted` is the right answer. It returns
+`true` only if `distort(undistorted)` is within `tolerance` of `distorted` (a distance in the units of the points, so
+pixels when the intrinsic parameters are set) and stem:[\det\mathbf{J}] stays positive along the segment from the center
+to `undistorted`, normalised with the intrinsic parameters, that is, if it is the point of the branch of the origin.
+The check is sampled, so a fold narrower than the sampling resolution (a quarter of a unit in normalised coordinates,
+or a tenth of the radius beyond 2.5 units, refined where the determinant dips) might be missed. It returns `false` for a non finite value and throws
+`IllegalArgumentException` if the tolerance is not positive. It never changes the results of either `undistort`:
+
+[source,java]
+----
+final var radial = new RadialDistortion(new double[]{-0.3});
+final var distorted = new InhomogeneousPoint2D(0.8, 0.0);
+final var undistorted = new InhomogeneousPoint2D();
+radial.undistort(distorted, undistorted);                          // x = -0.193590524
+if (!radial.isUndistortedPointValid(distorted, undistorted, 1e-3)) {  // false
+    // the point is beyond the fold, or the iteration diverged
+}
+----
+
+With stem:[k_1 = -0.3], a distortion center of (320, 240) and focal lengths of 500 pixels, the pixel (620, 240)
+distorts to (587.6, 240), which is un-distorted to 619.9997 and is valid, while the distorted pixel (720, 240) (the
+normalised radius 0.8) is un-distorted to 223.20 and is not. `BrownConradyDistortion` with stem:[p_1 = p_2 = 0] is the same radial model, and throws
+a `DistortionException` instead.
 
 [#undistortion]
 == Un-distortion: fixed point iteration
@@ -287,7 +321,7 @@ the iterations; the other models reject it.
 
 |Radius beyond the monotonic range, or beyond the limit of the iteration
 |No exception. `distort` returns the point of the formula; `undistort` returns the last estimate, which may be wrong
-(see the example).
+(see the example). `isUndistortedPointValid` detects it (<<validity-check>>).
 
 |stem:[1 + s = 0] during the iteration
 |Division by zero: the result has infinite or `NaN` coordinates, without any exception.
@@ -305,7 +339,7 @@ for a
 
 `distort` costs stem:[O(n)] for stem:[n] coefficients (the powers of stem:[r^2] are accumulated). `undistort` costs
 stem:[O(m\,n)] for stem:[m \le] `maxIters` iterations, with no allocation except the points. The linear convergence
-and the dependence on the radius are the reason for the low default accuracy; a damped Newton method with the
+and the dependence on the radius are the reason for the low default accuracy; a Newton method with the
 Jacobian, as in xref:distortion-brown-conrady.adoc#undistortion[Brown-Conrady], converges quadratically and raises an
 exception
 when it cannot, but `RadialDistortion` keeps its behaviour for compatibility. Instances are not thread-safe.
@@ -454,6 +488,6 @@ iterations returns stem:[(1.878, 1.252)] instead of stem:[(1.5, 1.0)].
 == Related pages
 
 * xref:lens-distortion.adoc[] -- overview, conventions, un-distortion methods and mapping from other tools.
-* xref:distortion-brown-conrady.adoc[] -- adds the tangential terms; damped Newton un-distortion.
+* xref:distortion-brown-conrady.adoc[] -- adds the tangential terms; Newton un-distortion with a continuation from the origin, which throws beyond the fold.
 * xref:distorted-pinhole-camera.adoc[] -- applies a distortion to a pinhole camera.
 * xref:distortion-estimators-radial.adoc[] -- estimation of the coefficients from point correspondences.

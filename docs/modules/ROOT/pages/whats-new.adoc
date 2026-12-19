@@ -6,6 +6,20 @@ NOTE: This documentation was generated with the assistance of AI. Please report 
 
 == Unreleased
 
+* 🐛 `undistort` of the lens distortion models no longer returns a wrong point, without an exception, beyond the fold of
+  the model, and no longer rejects some valid points. `BrownConradyDistortion`, `RationalDistortion` and
+  `ThinPrismFisheyeDistortion` return the point of the branch connected to the origin or throw `DistortionException`
+  (the outer branch is never returned, and a distorted point that is beyond the fold or the pole of its own start is now
+  solved), at a cost of about 0.12 microseconds per point instead of 0.055 (0.37 for the points that need a continuation
+  from the origin). `DivisionDistortion` throws `DistortionException` when `lambda r_d^2 > 1`.
+  `KannalaBrandtDistortion` keeps its behaviour, which is now documented: with `k1 = -0.9` the image of 0.8, beyond the
+  fold, is un-distorted to 0.5993. See xref:lens-distortion.adoc#fold[the fold]
+  (https://github.com/albertoirurueta/irurueta-geometry/issues/129[#129]).
+* ✨ `RadialDistortion.isUndistortedPointValid(distortedPoint, undistortedPoint, tolerance)` tells whether the result
+  of `undistort`, which declares no exception for compatibility, is the right point: with `k1 = -0.3` the radius 0.8
+  returns -0.194 and `k1 = 0.5` with the image of 1.5 returns 2.36, and both are reported as not valid. See
+  xref:distortion-radial.adoc#validity-check[Detecting a wrong point]
+  (https://github.com/albertoirurueta/irurueta-geometry/issues/129[#129]).
 * 🐛 `ConvexHullTriangulator3D` no longer returns an empty list, without an exception, for nearly coplanar points (for
   example the points of the issue with a height of 1e-4 to 1e-12): the hull is a closed, very thin surface. When the
   Bowyer-Watson engine loses every tetrahedron, or its result cannot be repaired, `DelaunayTetrahedralizer3D` computes the tetrahedralization by gift

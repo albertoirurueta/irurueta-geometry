@@ -334,6 +334,34 @@ class BrownConradyDistortionTest {
     }
 
     /**
+     * Checks that a distorted point that is not the image of any point of the branch of the origin cannot be
+     * un-distorted: the image of the fold is 0.424, so 0.6 is only the image of a point of the outer branch.
+     */
+    @Test
+    void undistort_whenPointIsImageOfOuterBranchOnly_throwsDistortionException() {
+        final var distortion = new BrownConradyDistortion(-1.0, 0.4, 0.0, 0.0, 0.0);
+        final var point = new InhomogeneousPoint2D(0.6, 0.0);
+
+        assertThrows(DistortionException.class, () -> distortion.undistort(point));
+    }
+
+    /**
+     * Checks that a point inside the fold whose distorted point is beyond the fold is un-distorted.
+     */
+    @Test
+    void undistort_whenDistortedPointIsBeyondFold_returnsOriginalPoint()
+            throws NotSupportedException, DistortionException {
+        final var distortion = new BrownConradyDistortion(0.5, -0.3, 0.0, 0.0, 0.0);
+        final var point = new InhomogeneousPoint2D(1.1, 0.0);
+
+        final var distorted = distortion.distort(point);
+        final var undistorted = distortion.undistort(distorted);
+
+        assertEquals(1.1, undistorted.getInhomX(), 1e-9);
+        assertEquals(0.0, undistorted.getInhomY(), 1e-9);
+    }
+
+    /**
      * Checks that a point beyond the fold of the model cannot be un-distorted.
      */
     @Test

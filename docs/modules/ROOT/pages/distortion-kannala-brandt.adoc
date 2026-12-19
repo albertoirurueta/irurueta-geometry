@@ -253,6 +253,17 @@ not check the range and, beyond the fold, the map is not invertible. With the eq
 stem:[\theta_{\max} = \pi/2], `undistort` of the radius `1.5` gives stem:[r = 14.10] (85.94 degrees), of `1.5707` gives
 stem:[r = 10381] and of stem:[\pi/2] (or any larger value) throws.
 
+*Beyond the fold (an intentional limitation, documented in the Javadoc).* The image of a point beyond the maximum of
+stem:[\theta_d] may also be the image of a point inside it, and nothing in the distorted point tells them apart, so
+`undistort` returns the inner one: it never returns a point beyond the fold, and it does not throw for the image of one
+that is shadowed by a point before it. With stem:[k_1 = -0.9] and the other coefficients zero, stem:[\theta_d] is largest
+at stem:[\theta = 1/\sqrt{2.7} = 0.6086] rad, that is at stem:[r = \tan\theta = 0.6968], where stem:[\theta_d = 0.4057].
+The point stem:[(0.8, 0)] is beyond it, and is distorted to stem:[(0.398267, 0)], which is also the image of
+stem:[(0.599333, 0)]: `undistort` of that distorted point returns 0.599333, not 0.8, and distorting 0.599333 gives
+the same distorted point again. A distorted radius above 0.4057 throws. This behaviour is kept on purpose, because the inner
+point is the right answer for the distorted point. Keep the points of interest inside the fold (compare the fold of the
+model with the corners of the image, as in xref:lens-distortion.adoc#fold[the fold]).
+
 *Limitation of the sampling* (read from the code, not tested): a dip of stem:[\theta_d'] below zero that is narrower
 than the sampling step stem:[\pi/512 = 0.35] degrees and does not fall on a sample is not seen, so stem:[\theta_{\max}]
 would be overestimated and the bracket could contain more than one root. Coefficients of real lenses do not produce such
@@ -281,7 +292,8 @@ xref:distorted-pinhole-camera.adoc[].
 |`DistortionException`
 
 |`distort` of any finite point, including beyond stem:[\theta_{\max}]
-|Distorted point (no range check): the map is not invertible beyond the fold
+|Distorted point (no range check): the map is not invertible beyond the fold, and `undistort` of its image returns
+the point inside the fold with the same image (for stem:[k_1 = -0.9], 0.8 gives 0.599333)
 
 |`undistort` with stem:[d] above the maximum of stem:[\theta_d] on stem:[[0, \theta_{\max}]]
 |`DistortionException` (root not bracketed)

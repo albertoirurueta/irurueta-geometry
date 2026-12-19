@@ -189,8 +189,10 @@ See xref:lens-distortion.adoc#fold[the overview page] for the fold in general.
 |`DistortionException` ("Non finite input")
 
 |`undistort` of a distorted point at which the denominator is not positive
-|`DistortionException` ("Non finite residual"), because the iteration starts at the distorted point. Later trial points
-with a non positive denominator are rejected by the step halving
+|No exception: the solver does not need the denominator to be positive at the distorted point. With
+`RationalDistortion(0, 0, 0, 0, 0, -1.0, 0, 0)` (stem:[D = 1 - r^2]), `undistort` of stem:[(1, 0)], where stem:[D] is
+zero, returns stem:[((\sqrt5 - 1)/2, 0) = (0.618034, 0)], whose image is stem:[(1, 0)] (it used to throw "Non finite
+residual"), and stem:[(2, 0)] gives 0.780776. Only the points of the branch of the origin, before the pole, are returned.
 
 |`undistort` beyond the fold, or when the iteration stalls or does not converge in `maxIters`
 |`DistortionException`
@@ -219,9 +221,11 @@ flowchart TD
 == Un-distortion
 
 There is no closed form for the inverse: `isDistortClosedForm()` is `true` and `isUndistortClosedForm()` is `false`.
-`undistort` runs the damped Newton solver that every `NormalizedDistortion` model shares (described in
-xref:lens-distortion.adoc#undistortion[the overview page]): it starts at the distorted point and, at each iteration,
-solves the stem:[2 \times 2] system with the Jacobian of the map, halving the step while the residual does not decrease.
+`undistort` runs the Newton solver that every `NormalizedDistortion` model shares (described in
+xref:lens-distortion.adoc#newton[the overview page]): it starts at the distorted point and, at each iteration,
+solves the stem:[2 \times 2] system with the Jacobian of the map. If that start is not on the branch of the origin
+(for example, a distorted point beyond the pole of the denominator), the solution is followed from the origin to the
+distorted point instead, and only the point of the branch of the origin is returned.
 The Jacobian of this model is analytic. With stem:[N' = k_1 + 2 k_2 s + 3 k_3 s^2],
 stem:[D' = k_4 + 2 k_5 s + 3 k_6 s^2] and
 stem:[f_s = (N' D - N D')/D^2] (the derivative of stem:[f] with respect to stem:[s]),
@@ -237,7 +241,7 @@ f + 2 x^2 f_s + 2 p_1 y + 6 p_2 x & 2 x y f_s + 2 p_1 x + 2 p_2 y \\
 which is what `RationalDistortion.evaluate` computes (it was derived again here from the two equations of the formula
 and compared with the code). The defaults are `DEFAULT_MAX_ITERS = 50` and `DEFAULT_TOLERANCE = 1e-12` (residual in
 normalised coordinates, raised to 8 ulps of the target when it is smaller). Each iteration costs a constant number of
-floating point operations (at most about twenty halvings of the step), so `distort` is constant per point and
+floating point operations, so `distort` is constant per point and
 `undistort` takes at most `maxIters` such iterations per point.
 
 [#rational-non-unique]
@@ -338,6 +342,7 @@ try {
 } catch (final DistortionException e) {
     // "Denominator of rational distortion is not positive"
 }
+pole.undistort(new InhomogeneousPoint2D(1.0, 0.0));   // (0.618034, 0): the image of 0.618034, before the pole
 
 final var ratio = new RationalDistortion(0, 0, 0, 0, 0, 0.4, 0, 0);
 final var polynomial = new BrownConradyDistortion(-0.4, 0.16, 0.0, 0.0, -0.064);
@@ -349,7 +354,7 @@ polynomial.distort(x).getInhomX();  // 0.2715
 ratio.undistort(new InhomogeneousPoint2D(0.9, 0.0));
 ----
 
-The program prints the message of the first exception, `0.7895` and `0.2715` (rounded), and the last line throws
+The program prints the message of the first exception, `0.618034` for the un-distortion beyond the pole, `0.7895` and `0.2715` (rounded), and the last line throws
 `DistortionException` ("Point is beyond the fold of the distortion model").
 
 Two sets of coefficients that give the same distorted points (<<rational-non-unique>>):
@@ -398,7 +403,7 @@ It uses 316 points and prints the coefficients of the table above (`k1 = -0.2499
 
 * `RationalDistortion` (`com.irurueta.geometry.distortion`), a `NormalizedDistortion` with `DistortionKind`
   `RATIONAL_DISTORTION`.
-* `DistortionNewtonSolver` (package private), the damped Newton solver of `undistort`.
+* `DistortionNewtonSolver` (package private), the Newton solver with a continuation of `undistort`.
 * `LMSEDistortionEstimator` and `DistortionEstimator` (`com.irurueta.geometry.distortion.estimators`), the estimators
   of its coefficients.
 * `DistortionException`, thrown when a point cannot be mapped.

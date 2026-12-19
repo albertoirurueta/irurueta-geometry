@@ -164,16 +164,20 @@ The radial symmetry is broken by the tangential and thin prism terms, so the one
 is not available and the problem is the two dimensional system stem:[F(u, v) = (x_d, y_d)]. It is solved in the fisheye
 plane, where the map is polynomial, rather than in the image plane, and the tangent is applied at the end:
 
-. Start at stem:[(u, v) = (x_d, y_d)], the distorted point itself. The map is close to the identity for the usual
-  coefficients, so the start is close to the solution (with all parameters zero it is the solution).
+. Solve stem:[F(u, v) = (x_d, y_d)] with `DistortionNewtonSolver`, which returns only the point of the branch of the
+  origin. It starts at stem:[(u, v) = (x_d, y_d)], the distorted point itself. The map is close to the identity for the
+  usual coefficients, so the start is close to the solution (with all parameters zero it is the solution).
 . Evaluate the map and its Jacobian, and the residual stem:[\mathbf{r} = F(u, v) - (x_d, y_d)]. Stop when its
   norm is not above the tolerance.
-. Fail if stem:[\det\mathbf{J}] is not positive and finite: the point is beyond the fold of the model.
 . Solve stem:[\mathbf{J}\,\boldsymbol{\delta} = -\mathbf{r}] by Cramer's rule (a closed form for the stem:[2\times 2]
   system, instead of a general solver that allocates matrices for each call, which would be too slow to un-distort
-  every pixel of an image).
-. Damping: try stem:[(u, v) + \boldsymbol\delta]; while the residual does not decrease, halve the step, giving up below
-  stem:[10^{-6}] of the full step.
+  every pixel of an image) and take the full step. If stem:[\det\mathbf{J}] is not positive and finite, or the step
+  does not decrease the residual, this fast path is abandoned: the start is not on the branch of the origin.
+. Accept the point of the fast path only if stem:[\det\mathbf{J}] is positive along the straight segment from the origin
+  to it. Otherwise follow the solution of stem:[F(u, v) = F(0) + s\,((x_d, y_d) - F(0))] from stem:[s = 0] to
+  stem:[s = 1] (the continuation), and throw if the point cannot be reached without crossing the fold of the model
+  ("Point is beyond the fold of the distortion model"). The details and the constants are in
+  xref:lens-distortion.adoc#newton[the overview page].
 . After the iterations compute stem:[t = \sqrt{u^2 + v^2}]; if stem:[t \ge \pi/2] fail, otherwise return
   stem:[(x, y) = \tan(t)\,(u, v)/t] (the point stem:[t = 0] is returned as it is).
 
@@ -182,19 +186,16 @@ plane, where the map is polynomial, rather than in the image plane, and the tang
 flowchart TD
     A[distorted point xd, yd] --> B{finite?}
     B -- no --> X1[DistortionException]
-    B -- yes --> C[u, v = xd, yd]
-    C --> D[evaluate the map, its Jacobian and the residual]
-    D --> E{residual within tolerance?}
+    B -- yes --> C[fast path: Newton with full steps from u, v = xd, yd]
+    C --> D{converged with valid determinants?}
+    D -- "iteration limit" --> X2[DistortionException]
+    D -- yes --> E{"det J positive from the origin to u, v?"}
+    D -- no --> F[continuation from the origin]
+    E -- no --> F
+    F --> G{reached the distorted point?}
+    G -- no --> X3[DistortionException: beyond the fold]
     E -- yes --> L[t = norm of u, v]
-    E -- no --> F{iterations used up?}
-    F -- yes --> X2[DistortionException]
-    F -- no --> G{determinant of the Jacobian positive?}
-    G -- no --> X3[DistortionException]
-    G -- yes --> H[Newton step by Cramer rule]
-    H --> I[halve the step until the residual decreases]
-    I --> J{step still above 1e-6?}
-    J -- no --> X4[DistortionException]
-    J -- yes --> D
+    G -- yes --> L
     L --> M{t below pi over 2?}
     M -- no --> X5[DistortionException]
     M -- yes --> N[x, y = tan t over t times u, v]
@@ -224,12 +225,12 @@ The origin maps to the origin.
 |`undistort` of a point that is not finite
 |`DistortionException` (message "Non finite input").
 
-|Point beyond the fold (stem:[\det\mathbf{J} \le 0] at an iterate)
+|Point beyond the fold (the solution of the branch of the origin cannot be reached without stem:[\det\mathbf{J} \le 0])
 |`DistortionException` ("Point is beyond the fold of the distortion model"). Example: stem:[k_1 = -2] and everything
 else zero, point stem:[(0.9, 0)].
 
-|Newton does not converge, or the damped step stalls
-|`DistortionException` ("Newton iterations did not converge" or "Newton iterations stalled").
+|Newton does not converge in `maxIters` iterations
+|`DistortionException` ("Newton iterations did not converge").
 
 |Solution with stem:[t \ge \pi/2]
 |`DistortionException` ("Point is outside of the field of view"): the point would be at 90 degrees or more from the
@@ -241,8 +242,11 @@ point.
 |===
 
 The valid range is then the images of the points with stem:[\theta < \pi/2] in the region where the map is invertible.
-The solver only checks the determinant at the points it visits and returns the solution that the iteration reaches
-from the distorted point, so the uniqueness of the inverse is not verified beyond the exceptions above.
+The solver returns the solution of the branch connected to the origin (a point of the outer branch, beyond the fold of
+the fisheye plane, is never returned: with stem:[k_1 = -0.3] the image of the point stem:[t = 1.5] of the outer branch
+is 0.4875, which is un-distorted to the point of the branch of the origin, stem:[x = 0.5898] and not 14.1014). The check
+is sampled and follows straight segments, so with strong tangential or thin prism terms a valid point can be rejected
+with an exception, but not replaced by a wrong one.
 
 [#kannala-brandt]
 == Relation with Kannala-Brandt
@@ -259,7 +263,7 @@ snippet below reproduces to the last digit).
 
 The classes differ in how they invert: `KannalaBrandtDistortion` finds the angle as the one dimensional root of the
 increasing range of stem:[\theta_d(\theta)] (a safe Newton-Raphson iteration, with the increasing range located
-with 256 samples and a Brent root estimator) and ignores `maxIters`, while this class runs the two dimensional damped
+with 256 samples and a Brent root estimator) and ignores `maxIters`, while this class runs the two dimensional
 Newton of
 the previous section and honours `maxIters` and the tolerance. See xref:distortion-kannala-brandt.adoc[] for the
 one dimensional method and for the equidistant projection.
@@ -373,7 +377,7 @@ xref:distortion-estimators-linear.adoc[].
 * `com.irurueta.geometry.distortion.KannalaBrandtDistortion`: the model that it contains.
 * `com.irurueta.geometry.distortion.NormalizedDistortion` and `Distortion`: the base classes (`create`, point and list
   overloads, `DEFAULT_MAX_ITERS`, `DEFAULT_TOLERANCE`).
-* `com.irurueta.geometry.distortion.DistortionNewtonSolver` (package private): the damped Newton iteration.
+* `com.irurueta.geometry.distortion.DistortionNewtonSolver` (package private): the Newton iteration with a continuation from the origin.
 * `com.irurueta.geometry.distortion.DistortionException`: raised for points that cannot be mapped.
 
 == Related pages

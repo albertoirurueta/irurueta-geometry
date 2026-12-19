@@ -45,7 +45,8 @@ x_u = \frac{x_d}{1 + \lambda r_d^2}, \qquad y_u = \frac{y_d}{1 + \lambda r_d^2}
 
 and `undistort` evaluates exactly this: the denominator is computed once and every coordinate is divided by it. It
 needs the denominator to be positive; otherwise it throws `DistortionException` (a zero or negative denominator would
-flip the point through the origin or send it to infinity).
+flip the point through the origin or send it to infinity). It also throws when
+stem:[\lambda r_d^2 > 1] (beyond the fold, see below), where the formula would return a point that does not distort back.
 
 The units of stem:[\lambda] are the inverse of a squared length. In normalised coordinates, where a length is the
 pixel distance divided by the focal length stem:[f], a coefficient stem:[\lambda_\text{px}] expressed in pixels
@@ -133,7 +134,8 @@ stem:[\lambda]:
 |`undistort` (needs stem:[1 + \lambda r_d^2 > 0])
 |only for stem:[r_d < 1/\sqrt{-\lambda}]; at that radius the denominator is zero and the point is at infinity.
 Radii at or beyond it throw `DistortionException`.
-|always defined.
+|only for stem:[r_d \le 1/\sqrt\lambda] (the fold; a small margin of 8 ulps of one in stem:[\lambda r_d^2] is allowed for
+rounding); beyond it `undistort` throws `DistortionException`, as the other branch is not the inverse of `distort`.
 
 |range of the map stem:[r_u(r_d)]
 |increasing, from 0 to infinity on stem:[[0, 1/\sqrt{-\lambda})]: a bijection, the "horizon" of the lens is
@@ -161,13 +163,15 @@ three undistorted radii):
 The sign of stem:[\lambda] gives the usual names: a negative value shrinks the radius (barrel) and a positive one
 increases it (pincushion).
 
-*A pitfall for stem:[\lambda > 0].* `undistort` does not check that the distorted radius is on the increasing branch:
-for stem:[r_d > 1/\sqrt\lambda] it succeeds and returns a point on the decreasing branch, and `distort` of that point
-returns the other root, not the input. With stem:[\lambda = 1], `undistort` of stem:[(2, 0)] gives stem:[(0.4, 0)] and
-`distort` of stem:[(0.4, 0)] gives stem:[(0.5, 0)], not stem:[(2, 0)]. So the round trip
-stem:[\text{distort}\circ\text{undistort}] only reproduces the point for stem:[r_d \le 1/\sqrt\lambda] (the source
-documents `undistort` as failing only on a non positive denominator). The round trip in the other order,
-stem:[\text{undistort}\circ\text{distort}], is always exact where `distort` is defined.
+*The fold for stem:[\lambda > 0].* The closed form of `undistort` is also defined for stem:[r_d > 1/\sqrt\lambda], but
+there it gives a point on the decreasing branch, and `distort` of that point returns the other root, not the input.
+Earlier versions returned it: with stem:[\lambda = 1], `undistort` of stem:[(2, 0)] gave stem:[(0.4, 0)] and `distort` of
+stem:[(0.4, 0)] gives stem:[(0.5, 0)], not stem:[(2, 0)]. Now `undistort` throws `DistortionException` ("Point is beyond the
+fold of the distortion model") when stem:[\lambda r_d^2 > 1 + 8\,\operatorname{ulp}(1)]. The margin is needed because the
+image of the fold itself (the `distort` of stem:[r_u = 1/(2\sqrt\lambda)]) can exceed 1 by rounding, and that point is
+valid: with stem:[\lambda = 1] `undistort` of stem:[(1, 0)] gives stem:[(0.5, 0)]. So
+stem:[\text{distort}\circ\text{undistort}] reproduces the point for every point that `undistort` accepts, and the round
+trip in the other order, stem:[\text{undistort}\circ\text{distort}], is exact where `distort` is defined.
 
 Flow of `distort`:
 
@@ -189,7 +193,9 @@ flowchart TD
     F[undistort xd, yd] --> G[denominator = 1 + lambda rd squared]
     G --> H{denominator is NaN or not positive?}
     H -- yes --> X[DistortionException]
-    H -- no --> I[x, y = xd, yd over denominator]
+    H -- no --> J{lambda times rd squared above 1 plus 8 ulp?}
+    J -- yes --> Y[DistortionException: beyond the fold]
+    J -- no --> I[x, y = xd, yd over denominator]
 ....
 
 [#figures]
@@ -205,9 +211,9 @@ image::distortion-division-curves.svg["Distorted against undistorted radius for 
 Both figures were computed with the library. The grid has lines every 0.25 for stem:[|x|, |y| \le 1]. In the first
 one, the amber circle for stem:[\lambda = 0.5] is the image
 of the red one, the last undistorted radius that `distort` accepts (the corners of the grid are beyond it, so the
-lines stop there). In the second one the dashed branches are the rejected root; they use the property that `undistort`
-accepts every distorted
-radius: for stem:[r_d > 1/\sqrt\lambda] it traces the decreasing branch, which is exactly the rejected root.
+lines stop there). In the second one the dashed branches are the rejected root, the decreasing branch of the formula of
+`undistort` for stem:[r_d > 1/\sqrt\lambda]; the library no longer returns it (it throws `DistortionException`), and it
+is drawn only to show where the fold is.
 
 [#brown]
 == Relation with the radial model of Brown
@@ -286,13 +292,17 @@ try {
     // 1 - 4 * 1 * 0.36 is negative
 }
 
-// the pitfall: a distorted radius above 1 / sqrt(lambda) is accepted by undistort
-final var other = pincushion.undistort(new InhomogeneousPoint2D(2.0, 0.0)); // (0.4, 0.0)
-final var again = pincushion.distort(other);                                // (0.5, 0.0), not (2.0, 0.0)
+// the fold: the distorted radius 1 / sqrt(lambda) = 1 is still un-distorted, above it undistort throws
+final var atFold = pincushion.undistort(new InhomogeneousPoint2D(1.0, 0.0)); // (0.5, 0.0)
+try {
+    pincushion.undistort(new InhomogeneousPoint2D(2.0, 0.0));   // it used to return (0.4, 0.0), a wrong point
+} catch (final DistortionException e) {
+    // "Point is beyond the fold of the distortion model"
+}
 ----
 
 The snippet was compiled and run against the library; it prints `0.09901951359278482, -0.19803902718556965` for
-`observed`, `0.1, -0.2` for `recovered`, `1.0` for the x coordinate of `edge`, `0.4` for `other` and `0.5` for `again`.
+`observed`, `0.1, -0.2` for `recovered`, `1.0` for the x coordinate of `edge` and `0.5` for `atFold`, and the last `undistort` throws.
 The unit tests check `distort` and `undistort` against values computed with 40 digit arithmetic from the formula, as
 there is no other software to compare with.
 

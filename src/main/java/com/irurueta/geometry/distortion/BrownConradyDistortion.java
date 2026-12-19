@@ -36,7 +36,10 @@ package com.irurueta.geometry.distortion;
  * cameras with {@code k3 = 0}, {@code RADIAL} when {@code p1 = p2 = 0}), Bundler, NVM and Meshroom
  * radial models.
  * <p>
- * Distortion is closed form. Un-distortion is iterative: a damped Newton method with the analytic Jacobian.
+ * Distortion is closed form. Un-distortion is iterative: a Newton method with the analytic Jacobian, started at the distorted point and, when
+ * that start is not on the branch of the origin, followed by a continuation from the origin. Only the point of the
+ * branch connected to the origin is returned; a {@link DistortionException} is thrown when the distorted point is
+ * beyond the fold of the model.
  * <p>
  * Instances of this class are not thread-safe: they are meant to be configured and used from a single thread for
  * performance reasons.
@@ -237,7 +240,8 @@ public class BrownConradyDistortion extends NormalizedDistortion {
     }
 
     /**
-     * Un-distorts a point in normalised coordinates using a damped Newton method with the analytic Jacobian.
+     * Un-distorts a point in normalised coordinates using a Newton method with the analytic Jacobian
+     * and a continuation from the origin when needed.
      *
      * @param x         x coordinate of the distorted point.
      * @param y         y coordinate of the distorted point.

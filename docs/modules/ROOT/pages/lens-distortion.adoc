@@ -1,6 +1,6 @@
 = Lens Distortion
-:description: Lens distortion models of irurueta-geometry (Brown radial, Brown-Conrady, rational, Kannala-Brandt, field of view, thin prism fisheye and division): barrel, pincushion and mustache distortion, how to choose a model, which models contain others, how every model is un-distorted (closed form, fixed point, damped Newton, one dimensional root), the fold where the inverse stops being unique and the resulting DistortionException, a summary of the formulas with links to the page of each model, parameter order and validity, how COLMAP, OpenCV, Bundler, Meshroom and NVM cameras map onto them, the inverse convention, short examples, and the link to DistortedPinholeCamera.
-:keywords: lens distortion, barrel distortion, pincushion distortion, mustache distortion, radial distortion, Brown-Conrady, tangential distortion, rational model, Kannala-Brandt, fisheye, field of view, division model, undistortion, fixed point iteration, damped Newton, Jacobian, fold, DistortionException, COLMAP, OpenCV, Bundler, Meshroom, NVM, DistortedPinholeCamera, InverseDistortion
+:description: Lens distortion models of irurueta-geometry (Brown radial, Brown-Conrady, rational, Kannala-Brandt, field of view, thin prism fisheye and division): barrel, pincushion and mustache distortion, how to choose a model, which models contain others, how every model is un-distorted (closed form, fixed point, Newton with a continuation from the origin, one dimensional root), the fold where the inverse stops being unique and the resulting DistortionException, a summary of the formulas with links to the page of each model, parameter order and validity, how COLMAP, OpenCV, Bundler, Meshroom and NVM cameras map onto them, the inverse convention, short examples, and the link to DistortedPinholeCamera.
+:keywords: lens distortion, barrel distortion, pincushion distortion, mustache distortion, radial distortion, Brown-Conrady, tangential distortion, rational model, Kannala-Brandt, fisheye, field of view, division model, undistortion, fixed point iteration, Newton, continuation, Jacobian, fold, DistortionException, COLMAP, OpenCV, Bundler, Meshroom, NVM, DistortedPinholeCamera, InverseDistortion
 :stem: latexmath
 :shapes-alt: Three square grids distorted by barrel, pincushion and mustache distortion. The barrel grid shrinks \
 towards its edges, the pincushion grid expands with its edges bowing inwards, and the mustache grid \
@@ -171,8 +171,9 @@ thinPrism.distort(q);      // (0.564827917, -0.403448512)
 * *Zero parameters.* All zeros means no distortion, except for `KannalaBrandtDistortion` and
   `ThinPrismFisheyeDistortion`, whose zero value is the equidistant fisheye projection stem:[\theta_d = \theta].
 * *Failures.* `undistort` of a new model throws `DistortionException` when it detects that a point cannot be mapped
-  (beyond the fold of the model, outside its field of view, or without convergence). Some points beyond a fold are not
-  detected (see <<fold>>), and `RadialDistortion` keeps returning its last estimate. `distort` is a closed form and only
+  (beyond the fold of the model, outside its field of view, or without convergence), and never returns a point of
+  another branch of the map (see <<fold>>). `RadialDistortion` is the exception: it keeps returning its last estimate,
+  and `isUndistortedPointValid` tells whether it is right. `distort` is a closed form and only
   throws it when the formula is not defined:
   a denominator that is not positive (`RationalDistortion`), a radicand that is negative (`DivisionDistortion`) or a
   non finite point (`FieldOfViewDistortion`, `KannalaBrandtDistortion`). `BrownConradyDistortion`,
@@ -243,8 +244,9 @@ Each class name links to the page of its model, with the derivation, the figures
 |stem:[1 + \lambda r_d^2 > 0] to un-distort, stem:[1 - 4\lambda r_u^2 \ge 0] to distort
 |===
 
-Iterative un-distortion of the `NormalizedDistortion` models (all but `RadialDistortion`) uses damped Newton steps with
-the analytic Jacobian, starting at the distorted point, with defaults `DEFAULT_MAX_ITERS = 50` and `DEFAULT_TOLERANCE =
+Iterative un-distortion of the `NormalizedDistortion` models (all but `RadialDistortion`) uses Newton steps with
+the analytic Jacobian, started at the distorted point and, when that does not give a point of the branch of the origin,
+followed from the origin (see <<newton>>), with defaults `DEFAULT_MAX_ITERS = 50` and `DEFAULT_TOLERANCE =
 1e-12` (residual in normalised coordinates). They are passed to `undistort(distorted, undistorted, maxIters,
 tolerance)`. `KannalaBrandtDistortion` solves one root of the angle instead and ignores `maxIters`; see <<undistortion>>
 for the details of each method. `Distortion.create(kind, parameters)` builds any model from its kind and a copy of the
@@ -266,20 +268,20 @@ and how it does so depends on the model:
 |`FieldOfViewDistortion`, `DivisionDistortion`
 |closed form (`isUndistortClosedForm()` is `true`)
 |exact up to rounding
-|`DistortionException` outside the validity range of the formula
+|`DistortionException` outside the validity range of the formula (`DivisionDistortion` also beyond its fold)
 
 |`RadialDistortion`
 |fixed point iteration, <<fixed-point,below>>
 |20 iterations, tolerance `1e-5`, which leaves an error of the order of `1e-6`
-|none: the last estimate is returned
+|none: the last estimate is returned (check it with `isUndistortedPointValid`)
 
 |`BrownConradyDistortion`, `RationalDistortion`
-|damped Newton with the analytic Jacobian, <<newton,below>>
+|Newton with the analytic Jacobian and a continuation from the origin, <<newton,below>>
 |50 iterations, residual `1e-12`
 |`DistortionException`
 
 |`ThinPrismFisheyeDistortion`
-|the same Newton solver in the fisheye plane, then stem:[x = \tan(t)\,u/t]
+|the same solver in the fisheye plane, then stem:[x = \tan(t)\,u/t]
 |50 iterations, residual `1e-12`
 |`DistortionException`, also if stem:[t \ge \pi/2]
 
@@ -315,7 +317,9 @@ stem:[|2r^2 S'(r^2)/(1+S)| < 1], with stem:[S] the radial sum and stem:[S'] its 
 (see
 xref:distortion-radial.adoc[]). That value is also the factor by which the error shrinks per iteration, and the stopping
 test, which looks at stem:[s] and not at the position, stops early. There is no
-safeguard of any kind: no Jacobian is checked, no exception is thrown and the last iterate is returned whatever it is.
+safeguard of any kind: no Jacobian is checked, no exception is thrown (the signature declares none, and adding one
+would stop the callers of irurueta-ar from compiling) and the last iterate is returned whatever it is. What the class
+offers instead is `isUndistortedPointValid`, described below.
 
 The following run (`RadialDistortion` with stem:[k = (-0.28, 0.09, -0.012)], un-distorting the image of
 stem:[(0.6, -0.4)], which is stem:[(0.526229222, -0.350819482)]) shows the linear convergence and the accuracy of the
@@ -337,10 +341,35 @@ The error of the x coordinate is about 0.016, 0.00005 and 3e-8 after 1, 5 and 10
 iteration), and the defaults stop with an error of 6e-7. A point beyond the fold (see <<fold>>) is not detected: with the single coefficient
 stem:[k_1 = -0.3] a distorted point at radius 0.8, which no ideal point maps to with a positive
 radial factor, is returned as stem:[x = -0.19] after
-the default 20 iterations (and as -0.18 after 1000).
+the default 20 iterations (and as -0.18 after 1000). The iteration can also diverge with strong pincushion: with
+stem:[k_1 = 0.5] the image of the radius 1.5 is 3.1875, and `undistort` returns 2.36 instead of 1.5.
+
+*Detecting a wrong point.* `isUndistortedPointValid(distorted, undistorted, tolerance)` returns `true` only if
+`distort(undistorted)` is within `tolerance` of `distorted` (a distance in the units of the points, pixels when the
+intrinsic parameters are set) and the determinant of the Jacobian of the map stays positive along the segment from the
+center to `undistorted` (normalised with the intrinsic parameters), that is, if the point is on the branch of the
+origin. It returns `false` for non finite values and throws `IllegalArgumentException` if the tolerance is not positive.
+It does not change the results of `undistort`:
+
+[source,java]
+----
+final var radial = new RadialDistortion(new double[]{-0.3});
+final var distorted = new InhomogeneousPoint2D(0.8, 0.0);
+final var undistorted = new InhomogeneousPoint2D();
+radial.undistort(distorted, undistorted);                                     // (-0.193590524, 0)
+radial.isUndistortedPointValid(distorted, undistorted, 1e-3);                 // false
+
+final var observed = radial.distort(new InhomogeneousPoint2D(0.6, 0.0));      // (0.5352, 0)
+radial.undistort(observed, undistorted);                                      // (0.599999309, 0)
+radial.isUndistortedPointValid(observed, undistorted, 1e-3);                  // true
+----
+
+The point 1.368, which is beyond the fold of this model, distorts to the same 0.59997 as 0.7052 and is not valid
+(`false`), while 0.7052, on the branch of the origin, is (`true`). `BrownConradyDistortion` with `p1 = p2 = 0` is the
+same radial model and throws a `DistortionException` instead.
 
 [#newton]
-=== Damped Newton with the analytic Jacobian (`DistortionNewtonSolver`)
+=== Newton with the analytic Jacobian and a continuation (`DistortionNewtonSolver`)
 
 `BrownConradyDistortion`, `RationalDistortion` and `ThinPrismFisheyeDistortion` (in its fisheye plane) are inverted by
 the package-private class `DistortionNewtonSolver`. irurueta-numerical has no multidimensional root finder, so it is
@@ -375,43 +404,75 @@ Each iteration solves stem:[J\,\delta = -(F(p) - t)] with Cramer's rule (a close
 e = F(p) - t
 ++++
 
-and moves to stem:[p + \alpha\delta], where the step stem:[\alpha] starts at 1 and is halved until the residual
-stem:[\lVert F(p + \alpha\delta) - t\rVert] is strictly smaller than the current one. The damping makes the iteration
-descend even when the full Newton step overshoots, at the price of at most 20 evaluations per iteration. The constants
-of the code are:
+and moves to stem:[p + \delta]. The solver returns the point of the branch of the origin (see <<fold>>), or throws, and it
+does so in three stages:
 
-* the start is the distorted point itself, stem:[p_0 = t];
+. *Fast path.* Newton steps from the distorted point, as in any Newton method, with the full step. It is abandoned,
+  without an exception, when the image or the determinant stem:[\det J] is not finite and positive, or when a full step
+  does not decrease the residual (needing a damped step is the sign of a start in the wrong place; the damping that
+  earlier versions applied is gone). If it does not converge in `maxIters` steps, it throws "Newton iterations did not
+  converge".
+. *Validation.* The point of the fast path is accepted only if stem:[\det J] is finite and positive along the straight
+  segment from the origin to it (see below). Otherwise the fast path found a point of another branch, and the next
+  stage runs.
+. *Continuation.* The solution of stem:[F(p) = F(0) + s\,(t - F(0))] is followed from stem:[s = 0], where it is the
+  origin, to stem:[s = 1]. Each step runs undamped Newton from the last accepted point, and is rejected, and retried
+  with half the increment of stem:[s], if a determinant is not valid, if the length of the Newton step of the iteration
+  stem:[i] is larger than stem:[0.5^i] times the first one, if `maxIters` is reached, or if the last and the new points
+  are not connected. When the increment falls below stem:[10^{-12}] the point is declared beyond the fold and
+  "Point is beyond the fold of the distortion model" is thrown.
+
+The constants of the code are:
+
 * the tolerance is raised to stem:[8\,\operatorname{ulp}(\max(1, |t_x|, |t_y|))] (about stem:[1.8\cdot10^{-15}] for
   coordinates up to one) when the requested one is smaller, because a smaller residual may not be reachable in floating
   point;
-* `MIN_STEP_FRACTION = 1e-6`: halving stops when stem:[\alpha < 10^{-6}], so the steps tried are
-  stem:[1, 1/2, \dots, 2^{-19}], at most 20 trials;
-* at most `maxIters` accepted steps are taken (`maxIters` counts steps, not evaluations).
+* the segments are checked at samples at most `SAMPLE_LENGTH = 0.25` apart (a quarter of a unit resolves the folds of
+  the models in normalised coordinates), or a tenth of the distance to the origin when it is larger
+  (`RELATIVE_SAMPLE_LENGTH = 0.1`), so the number of samples only grows with the logarithm of the radius of far points.
+  There are at least 2 intervals after the fast path and 1 in each step of the continuation;
+* in each interval, with stem:[d_a], stem:[d_m] and stem:[d_b] the determinants at its ends and at its midpoint, it must
+  hold that stem:[|d_m - (d_a + d_b)/2| \le 0.5\,\min(d_a, d_m, d_b)] (`DIP_TOLERANCE = 0.5`); if not, a dip between
+  the samples is suspected and the interval is split in two, up to `MAX_REFINEMENT_DEPTH = 24` times, and then it is
+  not connected;
+* the continuation starts with an increment of `INITIAL_CONTINUATION_STEP = 0.25`, which doubles after each accepted
+  step, and gives up below `MIN_CONTINUATION_STEP = 1e-12`;
+* a step of the continuation also converges when a Newton step (not the first) is shorter than
+  `CONVERGENCE_ULPS = 4` units in the last place of the largest coordinate, because next to a pole the residual cannot
+  reach the tolerance because of rounding;
+* `maxIters` counts Newton steps, in the fast path and in each step of the continuation.
 
 The loop, with the exceptions it can raise:
 
 [mermaid]
 ....
 flowchart TD
-    A["p = t (distorted point)"] --> B["Evaluate F and J at p, e = F(p) - t"]
-    B --> D{"norm of e at most tolerance?"}
-    D -- yes --> R["Return p"]
-    D -- no --> E{"maxIters steps taken?"}
-    E -- yes --> X["DistortionException"]
-    E -- no --> F{"det J finite and positive?"}
-    F -- no --> X
-    F -- yes --> G["Newton step delta, alpha = 1"]
-    G --> I{"F at p + alpha delta has a smaller residual?"}
-    I -- yes --> J["p = p + alpha delta"] --> B
-    I -- no --> K["alpha = alpha / 2"]
-    K --> L{"alpha at least 1e-6?"}
-    L -- yes --> I
-    L -- no --> X
+    A["Fast path: p = t, Newton with full steps"] --> B{"converged with valid determinants?"}
+    B -- "maxIters reached" --> X["DistortionException: did not converge"]
+    B -- yes --> C{"det J positive along the segment from the origin to p?"}
+    C -- yes --> R["Return p"]
+    B -- no --> D["Continuation: p = origin, s = 0, increment 0.25"]
+    C -- no --> D
+    D --> E["Undamped Newton for s + increment, from the last point"]
+    E --> F{"accepted: valid, shrinking steps, connected?"}
+    F -- yes --> G{"s = 1?"}
+    G -- yes --> R
+    G -- no --> H["Double the increment"] --> E
+    F -- no --> I["Halve the increment"] --> J{"increment at least 1e-12?"}
+    J -- yes --> E
+    J -- no --> Y["DistortionException: beyond the fold"]
 ....
 
-The exception is raised in four cases: a non finite input or residual, no convergence after `maxIters` steps ("Newton
-iterations did not converge"), a Jacobian determinant that is not finite and positive ("Point is beyond the fold of the
-distortion model", see <<fold>>) and a step that cannot decrease the residual ("Newton iterations stalled").
+The exception is raised in three cases: a non finite input ("Non finite input"), no convergence of the fast path after
+`maxIters` steps ("Newton iterations did not converge") and a point that the continuation cannot reach without crossing
+the fold ("Point is beyond the fold of the distortion model", see <<fold>>).
+
+*Limits.* The determinant is only sampled, so a dip below zero between samples that the refinement cannot resolve
+might be missed. And both checks follow straight segments (the validation, from the origin to the point; the continuation, from the
+image of the origin to the target), so with strong tangential terms the path may cross the fold even though the
+solution is valid: such a valid point is then rejected with an exception, but never replaced by a wrong one. The test
+`DistortionFoldTest` scans a grid of coefficients and directions of every model, with moderate tangential terms, and
+checks that no wrong point is returned without an exception.
 
 Newton's method converges quadratically near the solution, which is where the distorted point is for moderate
 distortion: with the `BrownConradyDistortion` of the example of this page (stem:[k_1 = -0.28], stem:[k_2 = 0.09],
@@ -427,8 +488,12 @@ distortion.undistort(observed, undistorted, 3, 1e-12);   // DistortionException:
 ----
 
 The residual is measured in normalised coordinates, so a tolerance of `1e-12` is far below a pixel for any focal length
-used in practice. The cost is a handful of evaluations of the model and one 2x2 solve per iteration, independent of the
-number of points.
+used in practice. *Cost:* the fast path and the validation cost a handful of evaluations of the model per point and one
+2x2 solve per iteration, independent of the number of points. Measured on the development machine with the
+`BrownConradyDistortion` above and 1000 points up to radius 1, `undistort` takes about 0.12 microseconds per point,
+against 0.055 with the previous version, which had no validation; the points that need the continuation (the image of the
+radius 1.1 with stem:[k_1 = 0.5], stem:[k_2 = -0.3], whose distorted point is beyond the fold) take about 0.37
+microseconds. The figures are indicative: they depend on the machine and on the model.
 
 [#one-dimensional-root]
 === One dimensional root (`KannalaBrandtDistortion`)
@@ -507,28 +572,44 @@ the part beyond it (amber) falls back inside that same disc. A distorted point i
 candidate ideal points; one outside has none with a positive radial factor. The valid solution is the one
 connected to the origin, where stem:[\det J = 1], without crossing the fold. The library never searches for the others.
 
-*Newton normally reaches the valid solution, but this is not guaranteed*, because the determinant is only checked at the
-points visited, starting at the distorted point:
+*What the library does.* The models that are inverted with `DistortionNewtonSolver` (`BrownConradyDistortion`,
+`RationalDistortion` and `ThinPrismFisheyeDistortion`) return only the point of the branch of the origin, or throw
+`DistortionException("Point is beyond the fold of the distortion model")`. The solver does not trust the first point
+that Newton finds: it checks that stem:[\det J] is finite and positive all along the segment from the origin to it, and
+if it is not (the start was beyond the fold, on the other branch), or if the iteration was not well behaved, it
+follows the solution from the origin to the distorted point (<<newton>>). This fixes two failures that earlier versions
+had, because they only checked the determinant at the iterates, starting at the distorted point:
 
-* if the distortion moves points outwards, the distorted point can itself lie beyond the fold, and an invertible point
-  close to the fold is then rejected. With stem:[k_1 = 0.5], stem:[k_2 = -0.3] the fold is at stem:[r = 1.207], but
-  un-distorting the image of the radius 1.1 throws "Point is beyond the fold";
-* if stem:[\det J] becomes positive again beyond the fold, a point of that outer branch can be returned without an
-  exception. With stem:[k_1 = -1], stem:[k_2 = 0.4] the fold is at stem:[r = 0.707] (stem:[r_d = 0.424]), and the
-  distorted
-  radius 0.6 returns 1.307.
+* a distorted point beyond the fold of the ideal plane could be valid but was rejected: with stem:[k_1 = 0.5],
+  stem:[k_2 = -0.3] the fold is at stem:[r = 1.207] (stem:[r_d = 1.318]), and the image of the radius 1.1, which is
+  1.2823, is beyond the fold of its own start. It used to throw "Point is beyond the fold" and now returns 1.1. In the
+  same way a distorted point beyond the pole of the rational model is solved: with stem:[D = 1 - r^2] the image of
+  stem:[r = 0.618], stem:[r_d = 1], is un-distorted to 0.618034 (it used to throw "Non finite residual");
+* a point of the outer branch could be returned without an exception: with stem:[k_1 = -1], stem:[k_2 = 0.4] the fold is
+  at stem:[r = 0.707] (stem:[r_d = 0.424]), and the distorted radius 0.6 used to return 1.307. It now throws, as does
+  every radius above 0.424, while 0.42 returns 0.6329.
 
-*What the library does.* `DistortionNewtonSolver` checks stem:[\det J] at every iterate before taking a step, and stops
-with `DistortionException("Point is beyond the fold of the distortion model")` as soon as it is not finite and positive.
-The check is local: a trial point that lands beyond the fold is accepted if its residual decreases, and the next
-iteration then raises the exception. The other models fail for other reasons: a pole (the rational denominator is not
-positive), no
+The other models fail for other reasons: a pole (the rational denominator is not positive in `distort`), no
 angle below stem:[\pi/2] (Kannala-Brandt), or a point at infinity (stem:[r_d\omega \ge \pi/2] for the field of view
-model,
-stem:[1 + \lambda r_d^2 \le 0] for the division model with negative stem:[\lambda]). `DivisionDistortion` with positive
-stem:[\lambda] does not detect its fold when un-distorting: for stem:[r_d > 1/\sqrt{\lambda}] it returns a point of the
-other branch (stem:[\lambda = 1] un-distorts the radius 2 to 0.4).
-`RadialDistortion` has no check and returns its last iterate (see <<fixed-point>>).
+model, stem:[1 + \lambda r_d^2 \le 0] for the division model with negative stem:[\lambda]). Three of them deal with the
+fold in their own way:
+
+* `DivisionDistortion` has a closed form, so it only compares the radius: its fold is where
+  stem:[\lambda r_d^2 = 1], and `undistort` throws "Point is beyond the fold of the distortion model" when
+  stem:[\lambda r_d^2 > 1 + 8\,\operatorname{ulp}(1)] (the margin is needed because the image of the fold itself can
+  exceed 1 by rounding). The fold itself, stem:[r_d = 1/\sqrt\lambda], is still un-distorted: with
+  stem:[\lambda = 1] the radius 1 gives 0.5. Earlier versions returned a point of the other branch (stem:[\lambda = 1]
+  un-distorted the radius 2 to 0.4); now it throws. Negative stem:[\lambda] does not change.
+* `KannalaBrandtDistortion` *keeps its behaviour on purpose*. It only searches up to its fold (the first angle where
+  stem:[\theta_d] stops growing), so it never returns a point beyond it, but a point beyond the fold may have the same
+  image as a point inside it, and nothing in the distorted point tells them apart. With stem:[k_1 = -0.9] and the other
+  coefficients zero the fold is at stem:[r = 0.6968] (stem:[\theta = 0.6086] rad, stem:[\theta_d = 0.4057]), so
+  stem:[(0.8, 0)] is beyond it; its image, 0.398267, is also the image of 0.599333, and that is what `undistort` returns.
+  So `undistort(distort(p))` is not `p` for the points beyond the fold, and this is documented, not changed. A distorted
+  radius above the maximum (0.4057) throws.
+* `RadialDistortion` has no check in `undistort`, which cannot throw a checked exception without breaking its callers,
+  and returns its last iterate (see <<fixed-point>>). `isUndistortedPointValid` tells whether that result is the point
+  of the branch of the origin.
 
 A real example, with `BrownConradyDistortion(-0.3, 0, 0, 0, 0)` (results printed by the library):
 
@@ -542,6 +623,26 @@ barrel.distort(new InhomogeneousPoint2D(1.0541, 0.0));   // (0.702728369, 0): th
 barrel.undistort(new InhomogeneousPoint2D(0.6, 0.0));    // (0.705218605, 0): the branch of the origin
 barrel.undistort(new InhomogeneousPoint2D(0.7, 0.0));    // (1.000000000, 0)
 barrel.undistort(new InhomogeneousPoint2D(0.71, 0.0));   // DistortionException: Point is beyond the fold ...
+----
+
+The cases that used to fail (results printed by the library):
+
+[source,java]
+----
+final var pincushion = new BrownConradyDistortion(0.5, -0.3, 0.0, 0.0, 0.0);
+final var image = pincushion.distort(new InhomogeneousPoint2D(1.1, 0.0));   // (1.282347, 0), beyond the fold of its start
+pincushion.undistort(image);                                                // (1.100000000, 0), it used to throw
+
+final var strong = new BrownConradyDistortion(-1.0, 0.4, 0.0, 0.0, 0.0);
+strong.undistort(new InhomogeneousPoint2D(0.6, 0.0));                       // DistortionException, it used to return 1.307
+
+final var division = new DivisionDistortion(1.0);
+division.undistort(new InhomogeneousPoint2D(1.0, 0.0));                     // (0.5, 0): the fold itself
+division.undistort(new InhomogeneousPoint2D(2.0, 0.0));                     // DistortionException, it used to return 0.4
+
+final var fisheye = new KannalaBrandtDistortion(-0.9, 0.0, 0.0, 0.0);
+final var beyond = fisheye.distort(new InhomogeneousPoint2D(0.8, 0.0));     // (0.398267322, 0): 0.8 is beyond the fold 0.6968
+fisheye.undistort(beyond);                                                  // (0.599333305, 0): kept on purpose
 ----
 
 *Numerical consequences.* Near the fold stem:[\mathrm{d}r/\mathrm{d}r_d = 1/(\mathrm{d}r_d/\mathrm{d}r)] grows without
