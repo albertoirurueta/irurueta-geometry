@@ -44,7 +44,7 @@ import java.io.Serializable;
  * Instances of this class are not thread-safe: they are meant to be configured and used from a single thread
  * for performance reasons.
  */
-public abstract class Accuracy implements Serializable {
+public abstract class Accuracy implements Serializable, Copyable<Accuracy> {
 
     /**
      * Default standard deviation factor to account for a given accuracy confidence.
@@ -339,6 +339,50 @@ public abstract class Accuracy implements Serializable {
      * @return number of dimensions.
      */
     public abstract int getNumberOfDimensions();
+
+    /**
+     * Copies the state of provided instance into this instance: factor, confidence, covariance matrix, singular
+     * values, matrix {@code u} and minimum, maximum and average values. Nothing is recomputed (the SVD is not run
+     * again) and no exception is thrown for non-positive definite matrices. Instances without covariance matrix
+     * keep it as {@code null}.
+     *
+     * @param other instance to copy from.
+     * @throws NullPointerException     if provided instance is null.
+     * @throws IllegalArgumentException if provided instance is not of the same concrete class as this instance
+     *                                  (this instance is left unmodified).
+     */
+    @Override
+    public void copyFrom(final Accuracy other) {
+        if (other.getClass() != getClass()) {
+            throw new IllegalArgumentException("Instances must be of the same class");
+        }
+        // build everything first so that copying into itself has no effect
+        final var covariance = other.covarianceMatrix != null ? new Matrix(other.covarianceMatrix) : null;
+        final var sqrtValues = other.sqrtSingularValues != null ? other.sqrtSingularValues.clone() : null;
+        final var uCopy = other.u != null ? new Matrix(other.u) : null;
+
+        standardDeviationFactor = other.standardDeviationFactor;
+        confidence = other.confidence;
+        sqrtSingularValues = sqrtValues;
+        u = uCopy;
+        covarianceMatrix = covariance;
+        minSqrtSingularValue = other.minSqrtSingularValue;
+        maxSqrtSingularValue = other.maxSqrtSingularValue;
+        avgSqrtSingularValue = other.avgSqrtSingularValue;
+    }
+
+    /**
+     * Copies the state of this instance into provided instance.
+     *
+     * @param result instance where the state is copied to.
+     * @throws NullPointerException     if provided instance is null.
+     * @throws IllegalArgumentException if provided instance is not of the same concrete class as this instance
+     *                                  (provided instance is left unmodified).
+     */
+    @Override
+    public void copyTo(final Accuracy result) {
+        result.copyFrom(this);
+    }
 
     /**
      * Converts a standard deviation factor into a confidence using the chi-square distribution

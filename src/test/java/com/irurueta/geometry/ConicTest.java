@@ -2578,6 +2578,208 @@ class ConicTest {
         }
     }
 
+    /**
+     * Checks that the copy constructor creates an equal and independent conic, keeping the normalization flag.
+     */
+    @Test
+    void constructor_whenCopy_createsEqualIndependentInstance() {
+        final var randomizer = new UniformRandomizer();
+        final var a = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var b = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var c = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var d = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var e = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var f = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var source = new Conic(a, b, c, d, e, f);
+        source.normalize();
+
+        final var copy = new Conic(source);
+
+        assertNotSame(source, copy);
+        assertSameState(source, copy);
+        assertTrue(copy.isNormalized());
+
+        copy.setA(copy.getA() + MAX_RANDOM_VALUE);
+        assertNotEquals(source.getA(), copy.getA());
+    }
+
+    /**
+     * Checks that the copy constructor throws for a {@code null} argument.
+     */
+    @Test
+    void constructor_whenCopyOfNull_throwsNullPointerException() {
+        assertThrows(NullPointerException.class, () -> new Conic((Conic) null));
+    }
+
+    /**
+     * Checks that copy returns a new instance of the same class with the same state.
+     */
+    @Test
+    void copy_whenNotNormalized_returnsEqualInstanceOfSameClass() {
+        final var randomizer = new UniformRandomizer();
+        final var a = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var b = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var c = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var d = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var e = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var f = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var source = new Conic(a, b, c, d, e, f);
+
+        final var copy = source.copy();
+
+        assertNotSame(source, copy);
+        assertEquals(Conic.class, copy.getClass());
+        assertSameState(source, copy);
+        assertFalse(copy.isNormalized());
+    }
+
+    /**
+     * Checks that copy through the base type keeps the concrete class and the normalization flag.
+     */
+    @Test
+    void copy_whenCalledThroughBaseType_keepsConcreteClassAndNormalization() {
+        final var randomizer = new UniformRandomizer();
+        final var a = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var b = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var c = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var d = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var e = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var f = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var source = new Conic(a, b, c, d, e, f);
+        source.normalize();
+        final Copyable<BaseConic> base = source;
+
+        final var copy = base.copy();
+
+        assertEquals(Conic.class, copy.getClass());
+        assertSameState(source, copy);
+        assertTrue(copy.isNormalized());
+    }
+
+    /**
+     * Checks that copyFrom replaces the whole state, including the normalization flag.
+     */
+    @Test
+    void copyFrom_whenSameClass_replacesState() {
+        final var randomizer = new UniformRandomizer();
+        final var a = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var b = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var c = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var d = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var e = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var f = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var source = new Conic(a, b, c, d, e, f);
+        source.normalize();
+        final var destination = new Conic();
+
+        destination.copyFrom(source);
+
+        assertSameState(source, destination);
+        assertTrue(destination.isNormalized());
+
+        destination.setA(destination.getA() + MAX_RANDOM_VALUE);
+        assertNotEquals(source.getA(), destination.getA());
+    }
+
+    /**
+     * Checks that copyFrom rejects an instance of another concrete class and leaves the destination unmodified.
+     */
+    @Test
+    void copyFrom_whenDifferentClass_throwsIllegalArgumentExceptionAndKeepsState() {
+        final var randomizer = new UniformRandomizer();
+        final var a = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var b = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var c = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var d = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var e = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var f = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var destination = new Conic(a, b, c, d, e, f);
+        final var other = new DualConic(a, b, c, d, e, f);
+
+        assertThrows(IllegalArgumentException.class, () -> destination.copyFrom(other));
+
+        final var expected = new Conic(a, b, c, d, e, f);
+        assertSameState(expected, destination);
+        assertFalse(destination.isNormalized());
+    }
+
+    /**
+     * Checks that copyFrom throws for a {@code null} argument.
+     */
+    @Test
+    void copyFrom_whenNull_throwsNullPointerException() {
+        final var destination = new Conic();
+
+        assertThrows(NullPointerException.class, () -> destination.copyFrom(null));
+    }
+
+    /**
+     * Checks that copying an instance into itself has no effect.
+     */
+    @Test
+    void copyFrom_whenSelf_keepsState() {
+        final var randomizer = new UniformRandomizer();
+        final var a = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var b = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var c = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var d = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var e = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var f = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var instance = new Conic(a, b, c, d, e, f);
+        instance.normalize();
+        final var expected = instance.copy();
+
+        instance.copyFrom(instance);
+
+        assertSameState(expected, instance);
+        assertTrue(instance.isNormalized());
+    }
+
+    /**
+     * Checks that copyTo stores the state in the provided instance.
+     */
+    @Test
+    void copyTo_whenSameClass_copiesStateIntoResult() {
+        final var randomizer = new UniformRandomizer();
+        final var a = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var b = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var c = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var d = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var e = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var f = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var source = new Conic(a, b, c, d, e, f);
+        source.normalize();
+        final var result = new Conic();
+
+        source.copyTo(result);
+
+        assertSameState(source, result);
+        assertTrue(result.isNormalized());
+    }
+
+    /**
+     * Checks that copyTo rejects an instance of another concrete class and leaves it unmodified.
+     */
+    @Test
+    void copyTo_whenDifferentClass_throwsIllegalArgumentException() {
+        final var source = new Conic();
+        final var result = new DualConic();
+
+        assertThrows(IllegalArgumentException.class, () -> source.copyTo(result));
+
+        assertSameState(new DualConic(), result);
+    }
+
+    /**
+     * Checks that copyTo throws for a {@code null} argument.
+     */
+    @Test
+    void copyTo_whenNull_throwsNullPointerException() {
+        final var source = new Conic();
+
+        assertThrows(NullPointerException.class, () -> source.copyTo(null));
+    }
+
     private static void assertClosestPointOnEllipse(
             final double cx, final double cy, final double ra, final double rb, final double theta,
             final double u, final double v) throws DegenerateConicException {
@@ -2847,5 +3049,20 @@ class ConicTest {
                 - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
                 + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0])) / (normM * normM * normM);
         assertEquals(0.0, det, 1e-9);
+    }
+
+    /**
+     * Checks that two instances have the same parameters.
+     *
+     * @param expected expected instance.
+     * @param actual   actual instance.
+     */
+    private static void assertSameState(final BaseConic expected, final BaseConic actual) {
+        assertEquals(expected.getA(), actual.getA(), 0.0);
+        assertEquals(expected.getB(), actual.getB(), 0.0);
+        assertEquals(expected.getC(), actual.getC(), 0.0);
+        assertEquals(expected.getD(), actual.getD(), 0.0);
+        assertEquals(expected.getE(), actual.getE(), 0.0);
+        assertEquals(expected.getF(), actual.getF(), 0.0);
     }
 }

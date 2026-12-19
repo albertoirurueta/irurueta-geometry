@@ -31,7 +31,7 @@ import java.util.Objects;
  * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/rotations.html">Rotations</a>.
  */
 @SuppressWarnings("DuplicatedCode")
-public class Rotation2D implements Serializable {
+public class Rotation2D implements Serializable, Copyable<Rotation2D> {
 
     /**
      * Constant defining the number of rows on a 2D rotation matrix expressed
@@ -146,6 +146,43 @@ public class Rotation2D implements Serializable {
      */
     public Rotation2D(final double theta) {
         this.theta = theta;
+    }
+
+    /**
+     * Creates a deep copy of this instance.
+     *
+     * @return a new {@link Rotation2D} with the same state.
+     */
+    @Override
+    public Rotation2D copy() {
+        return new Rotation2D(this);
+    }
+
+    /**
+     * Replaces the state of this instance with a copy of the state of provided instance.
+     *
+     * @param other instance to copy from.
+     * @throws NullPointerException     if {@code other} is {@code null}.
+     * @throws IllegalArgumentException if {@code other} is not of the same concrete class as this instance.
+     */
+    @Override
+    public void copyFrom(final Rotation2D other) {
+        if (other.getClass() != getClass()) {
+            throw new IllegalArgumentException("Instances must be of the same class");
+        }
+        theta = other.theta;
+    }
+
+    /**
+     * Copies the state of this instance into provided instance.
+     *
+     * @param result instance where the copy is stored.
+     * @throws NullPointerException     if {@code result} is {@code null}.
+     * @throws IllegalArgumentException if {@code result} is not of the same concrete class as this instance.
+     */
+    @Override
+    public void copyTo(final Rotation2D result) {
+        result.copyFrom(this);
     }
 
     /**

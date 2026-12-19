@@ -1228,6 +1228,126 @@ class Triangle2DTest {
         assertEquals(Math.sqrt(10.0), single.getClosestPoint(point).distanceTo(point), DISTANCE_ERROR);
     }
 
+    @Test
+    void constructor_whenTriangle_copiesVertices() {
+        final var triangle = createTriangle();
+
+        final var copy = new Triangle2D(triangle);
+
+        assertNotSame(triangle, copy);
+        assertSameValuesDifferentInstances(triangle, copy);
+    }
+
+    @Test
+    void constructor_whenNull_throwsNullPointerException() {
+        assertThrows(NullPointerException.class, () -> new Triangle2D(null));
+    }
+
+    @Test
+    void copy_whenTriangle_returnsDeepCopyOfSameClass() {
+        final var triangle = createTriangle();
+
+        final var copy = triangle.copy();
+
+        assertSame(Triangle2D.class, copy.getClass());
+        assertSameValuesDifferentInstances(triangle, copy);
+
+        // independence in both directions
+        copy.getVertex1().setInhomogeneousCoordinates(9.0, 9.0);
+        assertEquals(new InhomogeneousPoint2D(1.0, 2.0), triangle.getVertex1());
+        triangle.getVertex2().setInhomogeneousCoordinates(9.0, 9.0);
+        assertEquals(new InhomogeneousPoint2D(4.0, -1.0), copy.getVertex2());
+    }
+
+    @Test
+    void copyFrom_whenTriangle_replacesVerticesWithoutModifyingPreviousOnes() {
+        final var source = createTriangle();
+        final var previous1 = new InhomogeneousPoint2D(10.0, 10.0);
+        final var previous2 = new InhomogeneousPoint2D(20.0, 20.0);
+        final var previous3 = new InhomogeneousPoint2D(30.0, 30.0);
+        final var destination = new Triangle2D(previous1, previous2, previous3);
+
+        destination.copyFrom(source);
+
+        assertSameValuesDifferentInstances(source, destination);
+        assertNotSame(previous1, destination.getVertex1());
+        assertEquals(new InhomogeneousPoint2D(10.0, 10.0), previous1);
+        assertEquals(new InhomogeneousPoint2D(20.0, 20.0), previous2);
+        assertEquals(new InhomogeneousPoint2D(30.0, 30.0), previous3);
+    }
+
+    @Test
+    void copyFrom_whenSubclass_throwsIllegalArgumentExceptionAndLeavesDestinationUnmodified() {
+        final var source = new Triangle2D(new InhomogeneousPoint2D(1.0, 2.0), new InhomogeneousPoint2D(4.0, -1.0), new InhomogeneousPoint2D(-2.0, 5.0)) {
+        };
+        final var destination = createTriangle();
+        final var vertex1 = destination.getVertex1();
+
+        assertThrows(IllegalArgumentException.class, () -> destination.copyFrom(source));
+
+        assertSame(vertex1, destination.getVertex1());
+        assertEquals(new InhomogeneousPoint2D(1.0, 2.0), destination.getVertex1());
+    }
+
+    @Test
+    void copyFrom_whenNull_throwsNullPointerException() {
+        final var triangle = createTriangle();
+
+        assertThrows(NullPointerException.class, () -> triangle.copyFrom(null));
+    }
+
+    @Test
+    void copyFrom_whenItself_hasNoEffect() {
+        final var triangle = createTriangle();
+
+        triangle.copyFrom(triangle);
+
+        assertEquals(new InhomogeneousPoint2D(1.0, 2.0), triangle.getVertex1());
+        assertEquals(new InhomogeneousPoint2D(4.0, -1.0), triangle.getVertex2());
+        assertEquals(new InhomogeneousPoint2D(-2.0, 5.0), triangle.getVertex3());
+    }
+
+    @Test
+    void copyTo_whenTriangle_copiesIntoResult() {
+        final var triangle = createTriangle();
+        final var result = new Triangle2D(new InhomogeneousPoint2D(10.0, 10.0), new InhomogeneousPoint2D(20.0, 20.0), new InhomogeneousPoint2D(30.0, 30.0));
+
+        triangle.copyTo(result);
+
+        assertSameValuesDifferentInstances(triangle, result);
+    }
+
+    @Test
+    void copyTo_whenSubclass_throwsIllegalArgumentExceptionAndLeavesResultUnmodified() {
+        final var triangle = createTriangle();
+        final var result = new Triangle2D(new InhomogeneousPoint2D(10.0, 10.0), new InhomogeneousPoint2D(20.0, 20.0), new InhomogeneousPoint2D(30.0, 30.0)) {
+        };
+
+        assertThrows(IllegalArgumentException.class, () -> triangle.copyTo(result));
+
+        assertEquals(new InhomogeneousPoint2D(10.0, 10.0), result.getVertex1());
+    }
+
+    @Test
+    void copyTo_whenNull_throwsNullPointerException() {
+        final var triangle = createTriangle();
+
+        assertThrows(NullPointerException.class, () -> triangle.copyTo(null));
+    }
+
+    private static Triangle2D createTriangle() {
+        return new Triangle2D(new InhomogeneousPoint2D(1.0, 2.0), new InhomogeneousPoint2D(4.0, -1.0), new InhomogeneousPoint2D(-2.0, 5.0));
+    }
+
+    private static void assertSameValuesDifferentInstances(final Triangle2D expected, final Triangle2D actual) {
+        assertEquals(expected.getVertex1(), actual.getVertex1());
+        assertEquals(expected.getVertex2(), actual.getVertex2());
+        assertEquals(expected.getVertex3(), actual.getVertex3());
+        assertNotSame(expected.getVertex1(), actual.getVertex1());
+        assertNotSame(expected.getVertex2(), actual.getVertex2());
+        assertNotSame(expected.getVertex3(), actual.getVertex3());
+    }
+
     private static Triangle2D randomTriangle(final UniformRandomizer randomizer) {
         while (true) {
             final var triangle = new Triangle2D(

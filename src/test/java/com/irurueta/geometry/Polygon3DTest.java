@@ -908,6 +908,187 @@ class Polygon3DTest {
         assertEquals(new InhomogeneousPoint3D(10.0, 0.0, 0.0), polygon.getClosestPoint(point));
     }
 
+    @Test
+    void constructor_whenPolygon_copiesVerticesAndTriangulatorMethod() throws Exception {
+        final var polygon = new Polygon3D(createVertices());
+        polygon.setTriangulatorMethod(TriangulatorMethod.CONVEX_HULL_TRIANGULATOR);
+
+        final var copy = new Polygon3D(polygon);
+
+        assertNotSame(polygon, copy);
+        assertNotSame(polygon.getVertices(), copy.getVertices());
+        assertEquals(polygon.getVertices(), copy.getVertices());
+        for (var i = 0; i < polygon.getVertices().size(); i++) {
+            assertNotSame(polygon.getVertices().get(i), copy.getVertices().get(i));
+        }
+        assertFalse(copy.isTriangulated());
+        assertEquals(TriangulatorMethod.CONVEX_HULL_TRIANGULATOR, copy.getTriangulatorMethod());
+    }
+
+    @Test
+    void constructor_whenNull_throwsNullPointerException() {
+        assertThrows(NullPointerException.class, () -> new Polygon3D((Polygon3D) null));
+    }
+
+    @Test
+    void copy_whenNotTriangulated_returnsNotTriangulatedCopy() throws Exception {
+        final var polygon = new Polygon3D(createVertices());
+
+        final var copy = polygon.copy();
+
+        assertSame(Polygon3D.class, copy.getClass());
+        assertFalse(copy.isTriangulated());
+        assertEquals(polygon.getVertices(), copy.getVertices());
+
+        // independence in both directions
+        copy.getVertices().get(0).setInhomogeneousCoordinates(99.0, 99.0, 99.0);
+        assertNotEquals(polygon.getVertices().get(0), copy.getVertices().get(0));
+        polygon.getVertices().remove(polygon.getVertices().size() - 1);
+        assertEquals(polygon.getVertices().size() + 1, copy.getVertices().size());
+    }
+
+    @Test
+    void copy_whenTriangulated_buildsTrianglesWithCopiedVertices() throws Exception {
+        final var polygon = new Polygon3D(createVertices());
+        final var triangles = polygon.getTriangles();
+
+        final var copy = polygon.copy();
+
+        assertTrue(copy.isTriangulated());
+        final var copyTriangles = copy.getTriangles();
+        assertNotSame(triangles, copyTriangles);
+        assertEquals(triangles.size(), copyTriangles.size());
+        for (var i = 0; i < triangles.size(); i++) {
+            final var triangle = triangles.get(i);
+            final var copyTriangle = copyTriangles.get(i);
+            assertNotSame(triangle, copyTriangle);
+            for (var j = 0; j < 3; j++) {
+                final var vertex = vertexOf(triangle, j);
+                final var copyVertex = vertexOf(copyTriangle, j);
+                assertEquals(vertex, copyVertex);
+                assertTrue(containsInstance(copy.getVertices(), copyVertex));
+                assertFalse(containsInstance(polygon.getVertices(), copyVertex));
+            }
+        }
+    }
+
+    @Test
+    void copy_whenTriangleVertexIsNotInVertices_copiesItOnce() throws Exception {
+        final var polygon = new Polygon3D(createVertices());
+        polygon.triangulate();
+        final var extra = new InhomogeneousPoint3D(50.0, 50.0, 50.0);
+        final var source = polygon.getTriangles().get(0);
+        source.setVertex1(extra);
+        polygon.getTriangles().get(1).setVertex2(extra);
+
+        final var copy = polygon.copy();
+
+        final var copyExtra = copy.getTriangles().get(0).getVertex1();
+        assertEquals(extra, copyExtra);
+        assertNotSame(extra, copyExtra);
+        assertSame(copyExtra, copy.getTriangles().get(1).getVertex2());
+        assertFalse(containsInstance(copy.getVertices(), copyExtra));
+    }
+
+    @Test
+    void copyFrom_whenTriangulatorMethodSet_keepsTriangulatorMethod() throws Exception {
+        final var polygon = new Polygon3D(createVertices());
+        polygon.setTriangulatorMethod(TriangulatorMethod.DELAUNAY_TRIANGULATOR);
+        final var destination = new Polygon3D(createVertices());
+        destination.triangulate();
+
+        destination.copyFrom(polygon);
+
+        assertEquals(TriangulatorMethod.DELAUNAY_TRIANGULATOR, destination.getTriangulatorMethod());
+        assertFalse(destination.isTriangulated());
+    }
+
+    @Test
+    void copyFrom_whenSubclass_throwsIllegalArgumentExceptionAndLeavesDestinationUnmodified() throws Exception {
+        final var source = new Polygon3D(createVertices()) {
+        };
+        final var destination = new Polygon3D(createVertices());
+        final var vertices = destination.getVertices();
+        final var first = vertices.get(0);
+
+        assertThrows(IllegalArgumentException.class, () -> destination.copyFrom(source));
+
+        assertSame(vertices, destination.getVertices());
+        assertSame(first, destination.getVertices().get(0));
+    }
+
+    @Test
+    void copyFrom_whenNull_throwsNullPointerException() throws Exception {
+        final var polygon = new Polygon3D(createVertices());
+
+        assertThrows(NullPointerException.class, () -> polygon.copyFrom(null));
+    }
+
+    @Test
+    void copyFrom_whenItselfAndTriangulated_hasNoEffect() throws Exception {
+        final var polygon = new Polygon3D(createVertices());
+        final var expectedVertices = new ArrayList<>(polygon.getVertices());
+        final var triangles = polygon.getTriangles();
+        final var expectedSize = triangles.size();
+
+        polygon.copyFrom(polygon);
+
+        assertEquals(expectedVertices, polygon.getVertices());
+        assertTrue(polygon.isTriangulated());
+        assertEquals(expectedSize, polygon.getTriangles().size());
+        for (final var triangle : polygon.getTriangles()) {
+            for (var j = 0; j < 3; j++) {
+                assertTrue(containsInstance(polygon.getVertices(), vertexOf(triangle, j)));
+            }
+        }
+    }
+
+    @Test
+    void copyTo_whenTriangulated_copiesIntoResult() throws Exception {
+        final var polygon = new Polygon3D(createVertices());
+        polygon.triangulate();
+        final var result = new Polygon3D(createVertices());
+        final var previousVertices = result.getVertices();
+        final var previousFirst = previousVertices.get(0);
+        final var previousFirstCopy = previousFirst.copy();
+
+        polygon.copyTo(result);
+
+        assertTrue(result.isTriangulated());
+        assertEquals(polygon.getVertices(), result.getVertices());
+        assertNotSame(previousVertices, result.getVertices());
+        assertEquals(previousFirstCopy, previousFirst);
+        assertEquals(polygon.getTriangles().size(), result.getTriangles().size());
+    }
+
+    @Test
+    void copyTo_whenNull_throwsNullPointerException() throws Exception {
+        final var polygon = new Polygon3D(createVertices());
+
+        assertThrows(NullPointerException.class, () -> polygon.copyTo(null));
+    }
+
+    private static List<Point3D> createVertices() {
+        return new ArrayList<>(buildPolygonVertices(8, 5.0, 0.3));
+    }
+
+    private static Point3D vertexOf(final Triangle3D triangle, final int index) {
+        return switch (index) {
+            case 0 -> triangle.getVertex1();
+            case 1 -> triangle.getVertex2();
+            default -> triangle.getVertex3();
+        };
+    }
+
+    private static boolean containsInstance(final List<Point3D> points, final Point3D point) {
+        for (final var candidate : points) {
+            if (candidate == point) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static List<Point3D> buildPolygonVertices(
             final int sides, final double radius, final double theta) {
         final var vertices = new ArrayList<Point3D>(sides);

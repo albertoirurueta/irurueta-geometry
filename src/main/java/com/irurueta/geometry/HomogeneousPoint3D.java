@@ -126,6 +126,55 @@ public class HomogeneousPoint3D extends Point3D implements Serializable {
     }
 
     /**
+     * Copy constructor. Unlike the constructor receiving a {@link Point3D}, this one makes an exact copy of
+     * provided point, including its normalization flag.
+     *
+     * @param point point to copy from.
+     * @throws NullPointerException if provided point is {@code null}.
+     */
+    public HomogeneousPoint3D(final HomogeneousPoint3D point) {
+        super();
+        // fields are assigned directly instead of calling copyFrom, so that instances of subclasses are accepted
+        x = point.x;
+        y = point.y;
+        z = point.z;
+        w = point.w;
+        normalized = point.normalized;
+    }
+
+    /**
+     * Creates a deep copy of this point.
+     *
+     * @return a new point of the same class with the same state.
+     */
+    @Override
+    public HomogeneousPoint3D copy() {
+        return new HomogeneousPoint3D(this);
+    }
+
+    /**
+     * Replaces the state of this point with an exact copy of the state of provided point, without normalizing
+     * or converting it.
+     *
+     * @param other point to copy from.
+     * @throws NullPointerException     if provided point is {@code null}.
+     * @throws IllegalArgumentException if provided point is not an instance of HomogeneousPoint3D (this point is left
+     *                                  unmodified).
+     */
+    @Override
+    public void copyFrom(final Point3D other) {
+        if (other.getClass() != getClass()) {
+            throw new IllegalArgumentException("other must be of the same class as this point");
+        }
+        final var point = (HomogeneousPoint3D) other;
+        x = point.x;
+        y = point.y;
+        z = point.z;
+        w = point.w;
+        normalized = point.normalized;
+    }
+
+    /**
      * Returns the X coordinate of the given homogeneous 3D point instance.
      *
      * @return X coordinate.

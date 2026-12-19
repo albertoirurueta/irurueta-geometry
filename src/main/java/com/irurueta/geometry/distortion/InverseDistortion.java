@@ -35,6 +35,11 @@ import com.irurueta.geometry.Point2D;
  * <b>wrapped</b> distortion, so the direction of the distortion is not part of the kind and must be stored
  * separately by callers that need to persist and re-create this instance.
  * <p>
+ * This class has no copy constructor on purpose: {@code new InverseDistortion(inverseDistortion)} already exists
+ * (through the constructor taking a {@link Distortion}) and wraps its argument, so that the result inverts twice.
+ * Adding a constructor taking an {@code InverseDistortion} would silently change that behavior. Use
+ * {@link #copy()} to obtain a deep copy: it wraps a deep copy of the wrapped distortion.
+ * <p>
  * Instances of this class are not thread-safe: they are meant to be configured and used from a single thread
  * for performance reasons.
  * <p>
@@ -46,7 +51,7 @@ public class InverseDistortion extends Distortion {
     /**
      * Wrapped distortion whose direction is inverted.
      */
-    private final Distortion distortion;
+    private Distortion distortion;
 
     /**
      * Constructor.
@@ -59,6 +64,33 @@ public class InverseDistortion extends Distortion {
             throw new IllegalArgumentException("distortion must not be null");
         }
         this.distortion = distortion;
+    }
+
+    /**
+     * Creates a deep copy of this instance, which wraps a deep copy of the wrapped distortion.
+     *
+     * @return a new instance of the same class with the same state.
+     */
+    @Override
+    public InverseDistortion copy() {
+        return new InverseDistortion(distortion.copy());
+    }
+
+    /**
+     * Replaces the whole state of this instance with the state of provided instance: this instance will wrap a
+     * deep copy of the distortion wrapped by provided instance.
+     *
+     * @param other instance to copy from.
+     * @throws NullPointerException     if provided instance is {@code null}.
+     * @throws IllegalArgumentException if provided instance is not of the same concrete class as this instance
+     *                                  (this instance is left unmodified).
+     */
+    @Override
+    public void copyFrom(final Distortion other) {
+        if (other.getClass() != getClass()) {
+            throw new IllegalArgumentException("Instances must be of the same class");
+        }
+        distortion = ((InverseDistortion) other).distortion.copy();
     }
 
     /**

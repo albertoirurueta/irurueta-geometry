@@ -119,6 +119,53 @@ public class HomogeneousPoint2D extends Point2D implements Serializable {
     }
 
     /**
+     * Copy constructor. Unlike the constructor receiving a {@link Point2D}, this one makes an exact copy of
+     * provided point, including its normalization flag.
+     *
+     * @param point point to copy from.
+     * @throws NullPointerException if provided point is {@code null}.
+     */
+    public HomogeneousPoint2D(final HomogeneousPoint2D point) {
+        super();
+        // fields are assigned directly instead of calling copyFrom, so that instances of subclasses are accepted
+        x = point.x;
+        y = point.y;
+        w = point.w;
+        normalized = point.normalized;
+    }
+
+    /**
+     * Creates a deep copy of this point.
+     *
+     * @return a new point of the same class with the same state.
+     */
+    @Override
+    public HomogeneousPoint2D copy() {
+        return new HomogeneousPoint2D(this);
+    }
+
+    /**
+     * Replaces the state of this point with an exact copy of the state of provided point, without normalizing
+     * or converting it.
+     *
+     * @param other point to copy from.
+     * @throws NullPointerException     if provided point is {@code null}.
+     * @throws IllegalArgumentException if provided point is not an instance of HomogeneousPoint2D (this point is left
+     *                                  unmodified).
+     */
+    @Override
+    public void copyFrom(final Point2D other) {
+        if (other.getClass() != getClass()) {
+            throw new IllegalArgumentException("other must be of the same class as this point");
+        }
+        final var point = (HomogeneousPoint2D) other;
+        x = point.x;
+        y = point.y;
+        w = point.w;
+        normalized = point.normalized;
+    }
+
+    /**
      * Returns the X coordinate of the given homogeneous 2D point instance.
      *
      * @return X coordinate.

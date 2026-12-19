@@ -17,6 +17,7 @@ package com.irurueta.geometry;
 
 import java.io.Serializable;
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
 
 /**
@@ -31,7 +32,7 @@ import java.util.List;
  * Springer, chapter 3.
  */
 @SuppressWarnings("DuplicatedCode")
-public class Polygon2D implements Serializable {
+public class Polygon2D implements Serializable, Copyable<Polygon2D> {
 
     /**
      * Default threshold value. Thresholds are used to determine whether a point
@@ -86,6 +87,86 @@ public class Polygon2D implements Serializable {
     public Polygon2D(final List<Point2D> vertices) throws NotEnoughVerticesException {
         setVertices(vertices);
         triangulatorMethod = DEFAULT_TRIANGULATOR_METHOD;
+    }
+
+    /**
+     * Copy constructor. Vertices and cached triangles are deep copied.
+     *
+     * @param other instance to copy from.
+     * @throws NullPointerException if provided instance is {@code null}.
+     */
+    public Polygon2D(final Polygon2D other) {
+        copyFrom(other);
+    }
+
+    /**
+     * Creates a deep copy of this instance.
+     *
+     * @return a new instance of the same class with the same state.
+     */
+    @Override
+    public Polygon2D copy() {
+        return new Polygon2D(this);
+    }
+
+    /**
+     * Replaces the whole state of this instance with a deep copy of the state of provided instance.
+     * Vertices are copied into a new list, and cached triangles (if provided instance has been triangulated)
+     * are rebuilt using the copied vertices, so that triangles of this instance share vertices with this
+     * instance and none with provided instance. Triangle vertices that are not in the list of vertices are
+     * copied once.
+     *
+     * @param other instance to copy from.
+     * @throws NullPointerException     if provided instance is {@code null}.
+     * @throws IllegalArgumentException if provided instance is not of the same concrete class as this instance (this
+     *                                  instance is left unmodified).
+     */
+    @Override
+    public void copyFrom(final Polygon2D other) {
+        if (other.getClass() != getClass()) {
+            throw new IllegalArgumentException("Instances must be of the same class");
+        }
+
+        // everything is built in local variables first so that copying into itself works
+        final var mapping = new IdentityHashMap<Point2D, Point2D>();
+        final var verticesCopy = new ArrayList<Point2D>(other.vertices.size());
+        for (final var vertex : other.vertices) {
+            final var vertexCopy = vertex.copy();
+            mapping.put(vertex, vertexCopy);
+            verticesCopy.add(vertexCopy);
+        }
+
+        List<Triangle2D> trianglesCopy = null;
+        if (other.triangles != null) {
+            trianglesCopy = new ArrayList<>(other.triangles.size());
+            for (final var triangle : other.triangles) {
+                trianglesCopy.add(new Triangle2D(
+                        mapping.computeIfAbsent(triangle.getVertex1(), Point2D::copy),
+                        mapping.computeIfAbsent(triangle.getVertex2(), Point2D::copy),
+                        mapping.computeIfAbsent(triangle.getVertex3(), Point2D::copy)));
+            }
+        }
+
+        final var triangulatedCopy = other.triangulated;
+        final var methodCopy = other.triangulatorMethod;
+
+        vertices = verticesCopy;
+        triangles = trianglesCopy;
+        triangulated = triangulatedCopy;
+        triangulatorMethod = methodCopy;
+    }
+
+    /**
+     * Copies the state of this instance into provided instance.
+     *
+     * @param result instance where the copy is stored.
+     * @throws NullPointerException     if provided instance is {@code null}.
+     * @throws IllegalArgumentException if provided instance is not of the same concrete class as this instance
+     *                                  (provided instance is left unmodified).
+     */
+    @Override
+    public void copyTo(final Polygon2D result) {
+        result.copyFrom(this);
     }
 
     /**

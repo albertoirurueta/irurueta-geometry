@@ -355,4 +355,146 @@ class InhomogeneousPoint3DTest {
         assertEquals(iPoint1, iPoint2);
         assertNotSame(iPoint1, iPoint2);
     }
+
+    @Test
+    void copy_whenCalled_returnsEqualIndependentInstance() {
+        final var source = new InhomogeneousPoint3D(1.5, 2.5, 3.5);
+        
+
+        final var copy = source.copy();
+
+        assertNotSame(source, copy);
+        assertEquals(InhomogeneousPoint3D.class, copy.getClass());
+        assertArrayEquals(source.asArray(), copy.asArray(), 0.0);
+        assertEquals(source.isNormalized(), copy.isNormalized());
+        source.setX(100.0);
+        assertNotEquals(100.0, copy.getX(), 0.0);
+        copy.setY(200.0);
+        assertNotEquals(200.0, source.getY(), 0.0);
+    }
+
+    @Test
+    void constructor_whenSameClassProvided_createsExactCopy() {
+        final var source = new InhomogeneousPoint3D(1.5, 2.5, 3.5);
+        
+
+        final var copy = new InhomogeneousPoint3D(source);
+
+        assertNotSame(source, copy);
+        assertArrayEquals(source.asArray(), copy.asArray(), 0.0);
+        assertEquals(source.isNormalized(), copy.isNormalized());
+        source.setX(100.0);
+        assertNotEquals(100.0, copy.getX(), 0.0);
+    }
+
+    @Test
+    void constructor_whenSubclassProvided_copiesStateOfPoint() {
+        final InhomogeneousPoint3D source = new InhomogeneousPoint3D(1.5, 2.5, 3.5) {
+        };
+
+        final var copy = new InhomogeneousPoint3D(source);
+
+        assertSame(InhomogeneousPoint3D.class, copy.getClass());
+        assertArrayEquals(source.asArray(), copy.asArray(), 0.0);
+        assertEquals(source.isNormalized(), copy.isNormalized());
+    }
+
+    @Test
+    void constructor_whenSameClassIsNull_throwsNullPointerException() {
+        assertThrows(NullPointerException.class, () -> new InhomogeneousPoint3D((InhomogeneousPoint3D) null));
+    }
+
+    @Test
+    void constructor_whenOtherPointTypeProvided_stillConverts() {
+        final var source = new HomogeneousPoint3D(1.5, 2.5, 3.5, 1.0);
+        final Point3D reference = source;
+
+        final var point = new InhomogeneousPoint3D(reference);
+
+        assertTrue(point.isNormalized());
+        assertEquals(source.getInhomX(), point.getInhomX(), 1e-9);
+        assertEquals(source.getInhomY(), point.getInhomY(), 1e-9);
+    }
+
+    @Test
+    void copyFrom_whenSameClass_replacesStateAndKeepsSourceUnmodified() {
+        final var source = new InhomogeneousPoint3D(1.5, 2.5, 3.5);
+        
+        final var destination = new InhomogeneousPoint3D(10.5, 11.5, 12.5);
+        final var expected = source.asArray();
+
+        destination.copyFrom(source);
+
+        assertArrayEquals(expected, destination.asArray(), 0.0);
+        assertEquals(source.isNormalized(), destination.isNormalized());
+        assertArrayEquals(expected, source.asArray(), 0.0);
+    }
+
+    @Test
+    void copyFrom_whenDifferentClass_throwsIllegalArgumentExceptionAndKeepsDestination() {
+        final var destination = new InhomogeneousPoint3D(1.5, 2.5, 3.5);
+        final var expected = destination.asArray();
+        final Point3D other = new HomogeneousPoint3D(10.5, 11.5, 12.5, 1.0);
+
+        assertThrows(IllegalArgumentException.class, () -> destination.copyFrom(other));
+
+        assertArrayEquals(expected, destination.asArray(), 0.0);
+    }
+
+    @Test
+    void copyFrom_whenNull_throwsNullPointerException() {
+        final var destination = new InhomogeneousPoint3D(1.5, 2.5, 3.5);
+
+        assertThrows(NullPointerException.class, () -> destination.copyFrom(null));
+    }
+
+    @Test
+    void copyFrom_whenCopiedIntoItself_hasNoEffect() {
+        final var point = new InhomogeneousPoint3D(1.5, 2.5, 3.5);
+        
+        final var expected = point.asArray();
+        final var normalized = point.isNormalized();
+
+        point.copyFrom(point);
+
+        assertArrayEquals(expected, point.asArray(), 0.0);
+        assertEquals(normalized, point.isNormalized());
+    }
+
+    @Test
+    void copyTo_whenSameClass_copiesStateIntoResult() {
+        final var source = new InhomogeneousPoint3D(1.5, 2.5, 3.5);
+        
+        final var result = new InhomogeneousPoint3D(10.5, 11.5, 12.5);
+
+        source.copyTo(result);
+
+        assertArrayEquals(source.asArray(), result.asArray(), 0.0);
+        assertEquals(source.isNormalized(), result.isNormalized());
+    }
+
+    @Test
+    void copyTo_whenThroughBaseReferences_keepsConcreteType() {
+        final Point3D source = new InhomogeneousPoint3D(1.5, 2.5, 3.5);
+        final Point3D result = new InhomogeneousPoint3D(10.5, 11.5, 12.5);
+
+        source.copyTo(result);
+        final var copy = source.copy();
+
+        assertEquals(InhomogeneousPoint3D.class, result.getClass());
+        assertEquals(InhomogeneousPoint3D.class, copy.getClass());
+        assertArrayEquals(source.asArray(), result.asArray(), 0.0);
+        assertArrayEquals(source.asArray(), copy.asArray(), 0.0);
+    }
+
+    @Test
+    void copyTo_whenDifferentClassOrNull_throwsExpectedException() {
+        final var source = new InhomogeneousPoint3D(1.5, 2.5, 3.5);
+        final Point3D other = new HomogeneousPoint3D(10.5, 11.5, 12.5, 1.0);
+        final var expected = other.asArray();
+
+        assertThrows(IllegalArgumentException.class, () -> source.copyTo(other));
+        assertArrayEquals(expected, other.asArray(), 0.0);
+        assertThrows(NullPointerException.class, () -> source.copyTo(null));
+    }
 }

@@ -33,7 +33,7 @@ import java.io.Serializable;
  * Lines and Planes</a> (see also the bibliography entry
  * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-hartley-zisserman">bib-hartley-zisserman</a>).
  */
-public class Line3D implements Serializable {
+public class Line3D implements Serializable, Copyable<Line3D> {
 
     /**
      * Positive threshold determine whether points lay inside (is locus) of a
@@ -86,6 +86,60 @@ public class Line3D implements Serializable {
      */
     public Line3D(final Point3D point1, final Point3D point2) throws CoincidentPointsException {
         setPlanesFromPoints(point1, point2);
+    }
+
+    /**
+     * Copy constructor.
+     * Both planes are deep copied without any validation.
+     *
+     * @param other instance to copy from.
+     * @throws NullPointerException if provided instance is {@code null}.
+     */
+    public Line3D(final Line3D other) {
+        copyFrom(other);
+    }
+
+    /**
+     * Creates a deep copy of this instance.
+     *
+     * @return a new instance of the same class with the same state.
+     */
+    @Override
+    public Line3D copy() {
+        return new Line3D(this);
+    }
+
+    /**
+     * Replaces the whole state of this instance with the state of provided instance.
+     * Planes are deep copied directly, without validating them or recomputing anything.
+     *
+     * @param other instance to copy from.
+     * @throws NullPointerException     if provided instance is {@code null}.
+     * @throws IllegalArgumentException if provided instance is not of the same concrete class as this instance (this
+     *                                  instance is left unmodified).
+     */
+    @Override
+    public void copyFrom(final Line3D other) {
+        if (other.getClass() != getClass()) {
+            throw new IllegalArgumentException("Instances must be of the same class");
+        }
+        final var copiedPlane1 = other.plane1 != null ? other.plane1.copy() : null;
+        final var copiedPlane2 = other.plane2 != null ? other.plane2.copy() : null;
+        plane1 = copiedPlane1;
+        plane2 = copiedPlane2;
+    }
+
+    /**
+     * Copies the state of this instance into provided instance.
+     *
+     * @param result instance where the copy is stored.
+     * @throws NullPointerException     if provided instance is {@code null}.
+     * @throws IllegalArgumentException if provided instance is not of the same concrete class as this instance
+     *                                  (provided instance is left unmodified).
+     */
+    @Override
+    public void copyTo(final Line3D result) {
+        result.copyFrom(this);
     }
 
     /**

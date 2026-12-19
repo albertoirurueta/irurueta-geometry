@@ -2474,4 +2474,80 @@ class QuaternionTest {
         assertEquals(q1, q2);
         assertNotSame(q1, q2);
     }
+
+    @Test
+    void copy_whenCalledThroughBaseType_returnsEqualIndependentQuaternion() {
+        final Rotation3D rotation = new Quaternion(1.0, 2.0, 3.0, 4.0);
+
+        final var copy = rotation.copy();
+
+        assertNotSame(rotation, copy);
+        assertInstanceOf(Quaternion.class, copy);
+        assertArrayEquals(new double[]{1.0, 2.0, 3.0, 4.0}, ((Quaternion) copy).getValues(), 0.0);
+
+        ((Quaternion) rotation).setA(10.0);
+        assertEquals(1.0, ((Quaternion) copy).getA(), 0.0);
+    }
+
+    @Test
+    void copyFrom_whenNormalizedSource_copiesNormalizedFlag() {
+        final var source = new Quaternion(1.0, 2.0, 3.0, 4.0);
+        source.normalize();
+        final var destination = new Quaternion();
+
+        destination.copyFrom(source);
+
+        assertTrue(destination.isNormalized());
+        assertArrayEquals(source.getValues(), destination.getValues(), 0.0);
+
+        final var notNormalized = new Quaternion(1.0, 2.0, 3.0, 4.0);
+        destination.copyFrom(notNormalized);
+        assertFalse(destination.isNormalized());
+    }
+
+    @Test
+    void copyFrom_whenDifferentRotationType_throwsIllegalArgumentExceptionAndLeavesDestinationUnmodified() {
+        final var destination = new Quaternion(1.0, 2.0, 3.0, 4.0);
+
+        assertThrows(IllegalArgumentException.class, () -> destination.copyFrom(new AxisRotation3D()));
+        assertThrows(IllegalArgumentException.class, () -> destination.copyFrom(new MatrixRotation3D()));
+        assertArrayEquals(new double[]{1.0, 2.0, 3.0, 4.0}, destination.getValues(), 0.0);
+    }
+
+    @Test
+    void copyFrom_whenNullOrSelf_throwsNullPointerExceptionOrHasNoEffect() {
+        final var q = new Quaternion(1.0, 2.0, 3.0, 4.0);
+
+        assertThrows(NullPointerException.class, () -> q.copyFrom(null));
+        q.copyFrom(q);
+
+        assertArrayEquals(new double[]{1.0, 2.0, 3.0, 4.0}, q.getValues(), 0.0);
+    }
+
+    @Test
+    void copyTo_whenQuaternionAndRotation3DOverloads_giveSameResult() {
+        final var source = new Quaternion(1.0, 2.0, 3.0, 4.0);
+        source.normalize();
+        final var viaQuaternion = new Quaternion();
+        final var viaRotation3D = new Quaternion();
+
+        source.copyTo(viaQuaternion);
+        source.copyTo((Rotation3D) viaRotation3D);
+
+        assertArrayEquals(viaQuaternion.getValues(), viaRotation3D.getValues(), 0.0);
+        assertEquals(viaQuaternion.isNormalized(), viaRotation3D.isNormalized());
+        assertThrows(NullPointerException.class, () -> source.copyTo((Rotation3D) null));
+        assertThrows(IllegalArgumentException.class, () -> source.copyTo((Rotation3D) new AxisRotation3D()));
+    }
+
+    @Test
+    void constructor_whenConversionFromRotation3D_stillWorks() {
+        final var axis = new AxisRotation3D(0.0, 0.0, 1.0, 0.5);
+
+        final var q = new Quaternion(axis);
+        final var copy = new Quaternion(q);
+
+        assertEquals(0.5, q.getRotationAngle(), ABSOLUTE_ERROR);
+        assertArrayEquals(q.getValues(), copy.getValues(), 0.0);
+    }
 }

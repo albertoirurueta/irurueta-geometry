@@ -1062,4 +1062,85 @@ class AxisRotation3DTest {
         assertArrayEquals(vAxis, rotation1.getRotationAxis(), 0.0);
         assertEquals(theta, rotation1.getRotationAngle(), 0.0);
     }
+
+    @Test
+    void copy_whenCalledThroughBaseType_returnsEqualIndependentAxisRotation() {
+        final Rotation3D rotation = new AxisRotation3D(1.0, 2.0, 3.0, 0.5);
+
+        final var copy = rotation.copy();
+
+        assertNotSame(rotation, copy);
+        assertInstanceOf(AxisRotation3D.class, copy);
+        final var axisCopy = (AxisRotation3D) copy;
+        assertEquals(1.0, axisCopy.getAxisX(), 0.0);
+        assertEquals(2.0, axisCopy.getAxisY(), 0.0);
+        assertEquals(3.0, axisCopy.getAxisZ(), 0.0);
+        assertEquals(0.5, axisCopy.getRotationAngle(), 0.0);
+
+        ((AxisRotation3D) rotation).setAxisAndRotation(9.0, 2.0, 3.0, 0.5);
+        assertEquals(1.0, axisCopy.getAxisX(), 0.0);
+    }
+
+    @Test
+    void copyFrom_whenValid_copiesAllFields() {
+        final var source = new AxisRotation3D(1.0, 2.0, 3.0, 0.5);
+        final var destination = new AxisRotation3D();
+
+        destination.copyFrom(source);
+
+        assertEquals(1.0, destination.getAxisX(), 0.0);
+        assertEquals(2.0, destination.getAxisY(), 0.0);
+        assertEquals(3.0, destination.getAxisZ(), 0.0);
+        assertEquals(0.5, destination.getRotationAngle(), 0.0);
+    }
+
+    @Test
+    void copyFrom_whenDifferentRotationType_throwsIllegalArgumentExceptionAndLeavesDestinationUnmodified() {
+        final var destination = new AxisRotation3D(1.0, 2.0, 3.0, 0.5);
+
+        assertThrows(IllegalArgumentException.class, () -> destination.copyFrom(new Quaternion()));
+        assertThrows(IllegalArgumentException.class, () -> destination.copyFrom(new MatrixRotation3D()));
+        assertEquals(1.0, destination.getAxisX(), 0.0);
+        assertEquals(0.5, destination.getRotationAngle(), 0.0);
+    }
+
+    @Test
+    void copyFrom_whenNullOrSelf_throwsNullPointerExceptionOrHasNoEffect() {
+        final var rotation = new AxisRotation3D(1.0, 2.0, 3.0, 0.5);
+
+        assertThrows(NullPointerException.class, () -> rotation.copyFrom(null));
+        rotation.copyFrom(rotation);
+
+        assertEquals(1.0, rotation.getAxisX(), 0.0);
+        assertEquals(0.5, rotation.getRotationAngle(), 0.0);
+    }
+
+    @Test
+    void copyTo_whenValid_copiesAllFields() {
+        final var source = new AxisRotation3D(1.0, 2.0, 3.0, 0.5);
+        final var destination = new AxisRotation3D();
+
+        source.copyTo(destination);
+
+        assertEquals(3.0, destination.getAxisZ(), 0.0);
+        assertEquals(0.5, destination.getRotationAngle(), 0.0);
+        assertThrows(NullPointerException.class, () -> source.copyTo(null));
+        assertThrows(IllegalArgumentException.class, () -> source.copyTo(new Quaternion()));
+    }
+
+    @Test
+    void constructor_whenCopyConstructors_keepBehavior() {
+        final var rotation = new AxisRotation3D(1.0, 2.0, 3.0, 0.5);
+
+        final var copy = new AxisRotation3D(rotation);
+        final var identity = new AxisRotation3D((AxisRotation3D) null);
+        final var converted = new AxisRotation3D((Rotation3D) new Quaternion(new double[]{0.0, 0.0, 1.0}, 0.5));
+
+        assertEquals(1.0, copy.getAxisX(), 0.0);
+        assertEquals(0.5, copy.getRotationAngle(), 0.0);
+        assertEquals(0.0, identity.getAxisX(), 0.0);
+        assertEquals(1.0, identity.getAxisZ(), 0.0);
+        assertEquals(0.0, identity.getRotationAngle(), 0.0);
+        assertEquals(0.5, converted.getRotationAngle(), ABSOLUTE_ERROR);
+    }
 }

@@ -185,12 +185,51 @@ public class EuclideanTransformation2D extends Transformation2D implements Seria
     }
 
     /**
+     * Copy constructor. Makes an independent deep copy of provided transformation.
+     *
+     * @param other transformation to copy from.
+     * @throws NullPointerException if provided transformation is {@code null}.
+     */
+    public EuclideanTransformation2D(final EuclideanTransformation2D other) {
+        super();
+        copyFrom(other);
+    }
+
+    /**
      * Returns 2D rotation assigned to this transformation.
      *
      * @return 2D rotation.
      */
     public Rotation2D getRotation() {
         return rotation;
+    }
+
+    /**
+     * Creates a deep copy of this transformation.
+     *
+     * @return a new transformation of the same class with the same state.
+     */
+    @Override
+    public EuclideanTransformation2D copy() {
+        return new EuclideanTransformation2D(this);
+    }
+
+    /**
+     * Replaces the state of this transformation with a deep copy of the state of provided transformation.
+     *
+     * @param other transformation to copy from.
+     * @throws NullPointerException     if provided transformation is {@code null}.
+     * @throws IllegalArgumentException if provided transformation is not of the same concrete class as this
+     *                                  transformation (this transformation is left unmodified).
+     */
+    @Override
+    public void copyFrom(final Transformation2D other) {
+        if (other.getClass() != getClass()) {
+            throw new IllegalArgumentException("other must be of the same class as this transformation");
+        }
+        final var source = (EuclideanTransformation2D) other;
+        rotation = source.rotation != null ? source.rotation.copy() : null;
+        translation = source.translation != null ? source.translation.clone() : null;
     }
 
     /**

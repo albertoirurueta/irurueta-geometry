@@ -1,0 +1,192 @@
+= Copying Entities
+:description: How to copy geometric entities in irurueta-geometry with the Copyable interface: copy(), copyFrom(), copyTo(), copy constructors, deep and exact copy semantics, copies through a base type, the difference with converting between representations and how external subclasses implement the interface.
+:keywords: Copyable, copy, copyFrom, copyTo, copy constructor, deep copy, clone, irurueta-geometry
+
+NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
+
+Every entity of the library (a mutable object that holds geometric data) implements `com.irurueta.geometry.Copyable`:
+points, lines, planes, conics, quadrics, circles, ellipses, spheres, ellipsoids, rectangles, triangles, polygons, boxes,
+rotations, affine parameters, transformations, accuracies, cameras, intrinsic parameters, lens distortions and
+`DistortedPinholeCamera`. Before this interface there was no uniform way to copy them: only `Quaternion` and
+`PinholeCameraIntrinsicParameters` had `clone()`, and many entities keep references to the mutable objects given to their
+setters, so rebuilding an entity from its getters gives a shallow copy.
+
+[#contract]
+== The contract
+
+[source,java]
+----
+public interface Copyable<T extends Copyable<T>> {
+    T copy();
+    void copyFrom(T other);
+    void copyTo(T result);
+}
+----
+
+* `copy()` returns a new instance of the same concrete class, with the same state.
+* `copyFrom(other)` replaces the whole state of the instance with a deep copy of the state of `other`.
+* `copyTo(result)` is equivalent to `result.copyFrom(this)`.
+* *Deep copy.* The source and the copy share no mutable state (matrices, arrays, lists, other entities). Immutable values
+  and enums can be shared.
+* *Exact copy.* Fields are copied directly, including flags and cached values (the `normalized` flag of a point, the
+  decomposed parameters of a camera, the singular values of an accuracy, the triangles of a triangulated polygon...).
+  Nothing is normalized, decomposed, validated or recomputed, so there is no loss of precision, extra cost or checked
+  exception, and a field that is `null` stays `null`.
+* *Nested objects are replaced, not overwritten.* `copyFrom` assigns new copies of the nested mutable objects instead of
+  writing into the ones the destination already held, because those may be shared with the caller or with other entities.
+* *Same concrete class.* `copyFrom` and `copyTo` throw `IllegalArgumentException` when the source and the destination are
+  not of the same concrete class (for example an `EuclideanTransformation2D` and a `MetricTransformation2D`, in both
+  directions), and leave the destination unmodified.
+* A `null` argument throws `NullPointerException`. Copying an instance into itself has no effect.
+
+The only exception is `KDTree.BoxNode`, whose instances are read-only because they belong to a tree: `copy()` and its copy
+constructor work, but `copyFrom` always throws `IllegalArgumentException`.
+
+[#copy-constructors]
+== Copy constructors
+
+Every concrete class has a public copy constructor that receives its own class, with the same contract. It is what `copy()`
+uses, and it relies on `copyFrom`:
+
+[source,java]
+----
+final var circle = new Circle(new HomogeneousPoint2D(1.0, 2.0, 1.0), 3.0);
+
+final var copy1 = circle.copy();        // Circle
+final var copy2 = new Circle(circle);   // same result
+final var other = new Circle(new InhomogeneousPoint2D(), 1.0);
+circle.copyTo(other);                   // other.copyFrom(circle)
+----
+
+* Abstract classes have no copy constructor: use `copy()` when only the base type is known.
+* The copy constructors that already existed (`Rotation2D`, `AxisRotation3D`, `MatrixRotation3D`, `Quaternion` and
+  `PinholeCameraIntrinsicParameters`) keep their behavior, including `AxisRotation3D`, which creates an identity rotation
+  for `null`.
+* `Quaternion.copyTo(Quaternion)` and the `clone()` methods of `Quaternion` and `PinholeCameraIntrinsicParameters` are kept.
+* `new InverseDistortion(distortion)` has no copy constructor on purpose: it wraps its argument, inverting it, and an
+  `InverseDistortion(InverseDistortion)` overload would silently return a different distortion. Use `copy()`, which copies
+  the wrapped distortion.
+
+[#base-type]
+== Copying through a base type
+
+`Copyable` is implemented once at the root of each hierarchy (`Point<P>`, `Rotation3D`, `Transformation2D`,
+`Transformation3D`, `Camera`, `BaseConic`, `BaseQuadric`, `Box<P>`, `Accuracy`, `Distortion`...), and concrete classes
+override `copy()` with a covariant return type. A copy through a reference of the base type keeps the concrete type, also
+for nested entities:
+
+[source,java]
+----
+final Transformation3D transformation = new EuclideanTransformation3D(
+        new Quaternion(0.0, 0.0, 1.0, 0.5), new double[] {1.0, 2.0, 3.0});
+
+final Transformation3D copy = transformation.copy();     // EuclideanTransformation3D, rotation is a Quaternion
+
+final Distortion distortion = new DivisionDistortion(0.1);
+final Distortion distortionCopy = distortion.copy();     // DivisionDistortion
+----
+
+[#conversion]
+== Copying is not converting
+
+A copy keeps the representation. Converting between representations is still done with the existing methods
+(`setCoordinates`, `fromRotation`, `toMetric`...), and `copyFrom` throws `IllegalArgumentException` instead of converting:
+
+[cols="1,2,2",options="header"]
+|===
+|
+|Copy
+|Conversion
+
+|Result
+|Same concrete class, exact state (flags and caches included).
+|Another representation of the same geometric object, state recomputed.
+
+|Example
+|`new HomogeneousPoint2D(homogeneousPoint)`
+|`new HomogeneousPoint2D(inhomogeneousPoint)`
+
+|Cost and errors
+|No computation, no checked exception.
+|Computation, can lose precision or throw.
+|===
+
+The conversion constructors of points keep working: a call whose argument has the concrete static type
+(`HomogeneousPoint2D(HomogeneousPoint2D)`) now resolves to the copy constructor, which keeps the `normalized` flag, while
+the conversion resets it.
+
+[#external-subclasses]
+== Implementing it in your own subclasses
+
+`Copyable` adds abstract methods to `Point`, `Point2D`, `Point3D`, `PointND`, `BaseConic`, `BaseQuadric`, `Box`, `Camera`,
+`Rotation3D`, `Transformation2D`, `Transformation3D`, `Accuracy`, `Distortion` and `NormalizedDistortion`. A class outside
+the library that extends one of them has to implement `copy()` and `copyFrom(...)` (`copyTo` is already implemented by the
+root). Follow the conventions of the library:
+
+[source,java]
+----
+public class MyTransformation extends Transformation2D {
+    private double gain;
+
+    public MyTransformation(final MyTransformation other) {
+        super();                 // not super(other): copyFrom is overridable
+        copyFrom(other);
+    }
+
+    @Override
+    public MyTransformation copy() {
+        return new MyTransformation(this);
+    }
+
+    @Override
+    public void copyFrom(final Transformation2D other) {
+        if (other.getClass() != getClass()) {
+            throw new IllegalArgumentException("Instances must be of the same class");
+        }
+        gain = ((MyTransformation) other).gain; // new copies of nested mutable objects
+    }
+    // ... rest of the abstract methods
+}
+----
+
+A subclass that extends a concrete class and adds state (as `MetricTransformation2D` and `MetricTransformation3D` do with
+the scale) must override both `copy()` and `copyFrom()`, and its copy constructor calls `super()` and then `copyFrom(other)`.
+
+[#compatibility]
+== Compatibility
+
+* Existing classes, constructors and methods do not change.
+* A new copy constructor can make a call with a literal `null` ambiguous for the compiler where another one-argument
+  constructor with a reference type exists, such as `new RadialDistortion(null)` or `new Circle(null)`. Add a cast. Binary
+  compatibility is not affected.
+* External subclasses of the classes listed in <<external-subclasses>> must implement the new methods.
+* Most entities are `Serializable` without a declared `serialVersionUID`, so adding methods changes the default value and
+  instances serialized with a previous version can no longer be read.
+
+[#key-classes]
+== Key classes
+
+[cols="1,2",options="header"]
+|===
+|Class
+|Role
+
+|`Copyable<T>`
+|The interface: `copy()`, `copyFrom(T)` and `copyTo(T)`.
+
+|`Point<P>`, `Box<P>`
+|Generic roots: a box copies its corners without knowing their type.
+
+|`Rotation3D`, `Transformation2D`, `Transformation3D`, `Camera`, `Distortion`
+|Roots whose concrete type is kept by `copy()`.
+|===
+
+[#related-pages]
+== Related pages
+
+* xref:points-lines-planes.adoc#copying[Points, lines and planes], xref:conics-quadrics.adoc#copying[conics and quadrics],
+  xref:triangles-polygons.adoc#copying[triangles and polygons], xref:boxes-kdtrees.adoc#copying[boxes],
+  xref:rotations.adoc#copying[rotations], xref:transformations.adoc#copying[transformations],
+  xref:pinhole-camera.adoc#copying[cameras], xref:distorted-pinhole-camera.adoc#copying[distorted cameras] and
+  xref:lens-distortion.adoc#copying[lens distortions]: what each family copies.
+* xref:whats-new.adoc[] -- release notes.

@@ -835,6 +835,44 @@ public abstract class KDTree<P extends Point<P>> {
         }
 
         /**
+         * Copy constructor.
+         *
+         * @param other node to copy from.
+         * @throws NullPointerException if {@code other} is {@code null}.
+         */
+        public BoxNode(final BoxNode<P> other) {
+            super(other.lo != null ? other.lo.copy() : null, other.hi != null ? other.hi.copy() : null);
+            mom = other.mom;
+            dau1 = other.dau1;
+            dau2 = other.dau2;
+            ptLo = other.ptLo;
+            ptHi = other.ptHi;
+        }
+
+        /**
+         * Creates a deep copy of this node. Corners are copied and indices are kept.
+         *
+         * @return a new node with the same corners and indices as this node.
+         */
+        @Override
+        public BoxNode<P> copy() {
+            return new BoxNode<>(this);
+        }
+
+        /**
+         * Not supported. Nodes are read-only, because the ones returned by {@link KDTree#locateBox(Point)} belong to
+         * the tree and modifying them would corrupt it. Use {@link #copy()} or the copy constructor instead.
+         * Consequently, {@link #copyTo(Box)} is not supported either when the result is a node.
+         *
+         * @param other node to copy from.
+         * @throws IllegalArgumentException always thrown.
+         */
+        @Override
+        public void copyFrom(final Box<P> other) {
+            throw new IllegalArgumentException("nodes of a KD tree are read-only");
+        }
+
+        /**
          * Gets position of mother node in the list of nodes of a tree.
          *
          * @return position of mother node in the list of nodes of a tree.

@@ -1017,6 +1017,11 @@ Full citations are in the xref:reference.adoc#bibliography[bibliography]; in det
   where a line meets a conic); chapter 3, &#167;3.2.3-3.2.4 and &#167;&#167;3.6-3.7, pp. 73-83, for quadrics,
   dual quadrics, and the absolute conic/absolute dual quadric.
 
+[#copying]
+== Copying
+
+`Conic`, `DualConic`, `Quadric`, `DualQuadric`, `Circle`, `Ellipse`, `Sphere` and `Ellipsoid` implement `Copyable` and have a copy constructor. The center of a circle, ellipse or sphere is copied keeping its representation (homogeneous or inhomogeneous). See xref:copying-entities.adoc[].
+
 [#key-classes]
 == Key classes
 
@@ -1063,3 +1068,4 @@ https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/iruruet
   design matrix and its null space).
 * xref:notation.adoc[] -- symbols and conventions used in the derivations.
 * xref:pinhole-camera.adoc[] -- the absolute conic and camera self-calibration.
+* xref:copying-entities.adoc[] -- copying these entities with `Copyable`: `copy()`, `copyFrom()`, `copyTo()` and copy constructors.

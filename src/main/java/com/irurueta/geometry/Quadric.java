@@ -218,6 +218,17 @@ public class Quadric extends BaseQuadric implements Serializable {
     }
 
     /**
+     * Copy constructor. Creates a copy of provided quadric, including its normalization flag.
+     *
+     * @param other quadric to copy from.
+     * @throws NullPointerException if {@code other} is {@code null}.
+     */
+    public Quadric(final Quadric other) {
+        super();
+        copyFrom(other);
+    }
+
+    /**
      * Creates quadric where provided points are contained (are locus).
      *
      * @param point1 1st point.
@@ -236,6 +247,16 @@ public class Quadric extends BaseQuadric implements Serializable {
                    final Point3D point5, final Point3D point6, final Point3D point7, final Point3D point8,
                    final Point3D point9) throws CoincidentPointsException {
         setParametersFromPoints(point1, point2, point3, point4, point5, point6, point7, point8, point9);
+    }
+
+    /**
+     * Creates a copy of this quadric.
+     *
+     * @return a new quadric with the same state.
+     */
+    @Override
+    public Quadric copy() {
+        return new Quadric(this);
     }
 
     /**

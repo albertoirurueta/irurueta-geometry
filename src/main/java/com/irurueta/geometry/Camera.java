@@ -27,7 +27,7 @@ import java.util.List;
  * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/pinhole-camera.html">Pinhole
  * Camera</a>.
  */
-public abstract class Camera {
+public abstract class Camera implements Copyable<Camera> {
 
     /**
      * Constant defining default camera type.
@@ -39,6 +39,18 @@ public abstract class Camera {
      */
     public Camera() {
         // no action needed
+    }
+
+    /**
+     * Copies the state of this instance into provided instance.
+     *
+     * @param result instance where the copy is stored.
+     * @throws NullPointerException     if {@code result} is {@code null}.
+     * @throws IllegalArgumentException if {@code result} is not of the same concrete class as this instance.
+     */
+    @Override
+    public void copyTo(final Camera result) {
+        result.copyFrom(this);
     }
 
     /**

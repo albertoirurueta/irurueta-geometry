@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -972,6 +973,87 @@ class KDTree2DTest {
                 found.add(list[i]);
             }
             assertEquals(expected, found);
+        }
+    }
+
+    /**
+     * Checks that a box node copy keeps its five indices and has independent corners, through {@code copy()} and the
+     * copy constructor, also through a reference of the base type.
+     */
+    @Test
+    void boxNodeCopy_whenCopied_keepsIndicesAndCopiesCorners() {
+        final var node = new KDTree.BoxNode<Point2D>(new InhomogeneousPoint2D(1.0, 2.0),
+                new InhomogeneousPoint2D(3.0, 4.0), 1, 2, 3, 4, 5);
+
+        final var copy = node.copy();
+        final var constructed = new KDTree.BoxNode<>(node);
+        final Box<Point2D> base = node;
+        final var viaBase = base.copy();
+
+        for (final Box<Point2D> result : List.of(copy, constructed, viaBase)) {
+            assertNotSame(node, result);
+            assertSame(KDTree.BoxNode.class, result.getClass());
+            assertEquals(node.getLo(), result.getLo());
+            assertEquals(node.getHi(), result.getHi());
+            assertNotSame(node.getLo(), result.getLo());
+            assertNotSame(node.getHi(), result.getHi());
+            final var resultNode = (KDTree.BoxNode<Point2D>) result;
+            assertEquals(1, resultNode.getMom());
+            assertEquals(2, resultNode.getDau1());
+            assertEquals(3, resultNode.getDau2());
+            assertEquals(4, resultNode.getPtLo());
+            assertEquals(5, resultNode.getPtHi());
+        }
+
+        // independence
+        copy.getLo().setInhomogeneousCoordinate(0, 100.0);
+        assertEquals(1.0, node.getLo().getInhomogeneousCoordinate(0), 0.0);
+    }
+
+    /**
+     * Checks that a box node cannot be the destination of a copy, and that null corners are kept.
+     */
+    @Test
+    void boxNodeCopy_whenNodeIsDestination_throwsIllegalArgumentExceptionAndKeepsNode() {
+        final var node = new KDTree.BoxNode<Point2D>(new InhomogeneousPoint2D(1.0, 2.0),
+                new InhomogeneousPoint2D(3.0, 4.0), 1, 2, 3, 4, 5);
+        final var other = new KDTree.BoxNode<Point2D>(null, null, 6, 7, 8, 9, 10);
+        final Box<Point2D> plainBox = new Box2D();
+
+        assertThrows(IllegalArgumentException.class, () -> node.copyFrom(other));
+        assertThrows(IllegalArgumentException.class, () -> other.copyTo(node));
+        assertThrows(IllegalArgumentException.class, () -> node.copyFrom(plainBox));
+        assertThrows(IllegalArgumentException.class, () -> node.copyTo(plainBox));
+        assertThrows(NullPointerException.class, () -> new KDTree.BoxNode<>((KDTree.BoxNode<Point2D>) null));
+
+        assertEquals(new InhomogeneousPoint2D(1.0, 2.0), node.getLo());
+        assertEquals(1, node.getMom());
+        assertEquals(5, node.getPtHi());
+
+        final var copy = other.copy();
+        assertNull(copy.getLo());
+        assertNull(copy.getHi());
+        assertEquals(10, copy.getPtHi());
+    }
+
+    /**
+     * Checks that a tree cannot be corrupted by copying into the nodes it returns.
+     */
+    @Test
+    void locateBox_whenCopyingIntoReturnedNode_throwsIllegalArgumentExceptionAndKeepsTree() {
+        final var points = new ArrayList<Point2D>();
+        for (var i = 0; i < 100; i++) {
+            points.add(new InhomogeneousPoint2D(i % 10, i / 10));
+        }
+        final var tree = new KDTree2D(points);
+        final var node1 = tree.locateBox(points.get(0));
+        final var node2 = tree.locateBox(points.get(99));
+
+        assertThrows(IllegalArgumentException.class, () -> node1.copyFrom(node2));
+        assertThrows(IllegalArgumentException.class, () -> node2.copyTo(node1));
+
+        for (var i = 0; i < points.size(); i++) {
+            assertEquals(i, tree.nearestIndex(points.get(i)));
         }
     }
 

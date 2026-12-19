@@ -817,6 +817,11 @@ bibliography] for full citations):
   with Givens rotations, and appendix A4.3 (pp.583-585) for the rotation representations used by the Euclidean and metric
   classes (see xref:rotations.adoc[]). The composition and inverse formulas of <<composition-inverse>> are derived here from the block form of the matrices.
 
+[#copying]
+== Copying
+
+The Euclidean, metric, affine and projective transformations (2D and 3D) and `AffineParameters2D`/`3D` implement `Copyable`. A copy keeps the concrete type, including the concrete type of the rotation, and the scale of the metric ones. `copyFrom` between an Euclidean and a metric transformation throws `IllegalArgumentException`: use `toMetric` to convert. See xref:copying-entities.adoc[].
+
 [#key-classes]
 == Key classes
 
@@ -883,3 +888,4 @@ https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/iruruet
   transformations.
 * xref:notation.adoc[] -- symbols and the section template used on this page.
 * xref:transformation-estimators.adoc[] -- how these transformations are estimated from correspondences.
+* xref:copying-entities.adoc[] -- copying these entities with `Copyable`: `copy()`, `copyFrom()`, `copyTo()` and copy constructors.

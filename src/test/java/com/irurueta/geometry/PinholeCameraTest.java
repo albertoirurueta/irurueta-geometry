@@ -3435,6 +3435,159 @@ class PinholeCameraTest {
         assertCenterAndProjection(camera);
     }
 
+    @Test
+    void copy_whenNoDecomposition_returnsEqualDifferentInstance() throws WrongSizeException {
+        final var camera = new PinholeCamera(fixedCamera().getInternalMatrix());
+        assertFalse(camera.areIntrinsicParametersAvailable());
+
+        assertCopyEqual(camera, camera.copy());
+        assertCopyEqual(camera, new PinholeCamera(camera));
+        final var other = new PinholeCamera();
+        camera.copyTo(other);
+        assertCopyEqual(camera, other);
+        final Camera base = camera;
+        assertInstanceOf(PinholeCamera.class, base.copy());
+    }
+
+    @Test
+    void copy_whenDecomposed_returnsEqualDifferentInstance() throws CameraException, NotAvailableException {
+        final var camera = fixedCamera();
+        camera.decompose();
+        assertTrue(camera.areIntrinsicParametersAvailable());
+
+        final var copy = camera.copy();
+        assertCopyEqual(camera, copy);
+        assertNotSame(camera.getIntrinsicParameters(), copy.getIntrinsicParameters());
+        assertNotSame(camera.getCameraRotation(), copy.getCameraRotation());
+        assertNotSame(camera.getCameraCenter(), copy.getCameraCenter());
+        assertCopyEqual(camera, new PinholeCamera(camera));
+    }
+
+    @Test
+    void copy_whenNormalizedAndSignFixed_keepsFlags() throws CameraException {
+        final var camera = negativeFixedCamera();
+        camera.normalize();
+        camera.fixCameraSign();
+        assertTrue(camera.isNormalized());
+        assertTrue(camera.isCameraSignFixed());
+
+        final var copy = camera.copy();
+
+        assertTrue(copy.isNormalized());
+        assertTrue(copy.isCameraSignFixed());
+        assertCopyEqual(camera, copy);
+    }
+
+    @Test
+    void copy_whenModifyingSourceOrCopy_doesNotAffectOther() throws WrongSizeException {
+        final var camera = fixedCamera();
+        final var copy = camera.copy();
+        final var expected = new Matrix(copy.getInternalMatrix());
+
+        final var matrix = new Matrix(camera.getInternalMatrix());
+        matrix.multiplyByScalar(2.0);
+        camera.setInternalMatrix(matrix);
+        assertEquals(expected, copy.getInternalMatrix());
+
+        final var camera2 = fixedCamera();
+        final var copy2 = camera2.copy();
+        final var expected2 = new Matrix(camera2.getInternalMatrix());
+        final var matrix2 = new Matrix(copy2.getInternalMatrix());
+        matrix2.multiplyByScalar(3.0);
+        copy2.setInternalMatrix(matrix2);
+        assertEquals(expected2, camera2.getInternalMatrix());
+    }
+
+    @Test
+    void copyFrom_whenValid_replacesNestedObjectsWithoutModifyingPreviousOnes() throws CameraException, NotAvailableException {
+        final var source = fixedCamera();
+        final var destination = fixedCamera();
+        final var previousIntrinsic = destination.getIntrinsicParameters();
+        final var previousRotation = destination.getCameraRotation();
+        final var previousCenter = destination.getCameraCenter();
+        final var previousCenterCoords = previousCenter.asArray();
+        final var previousMatrix = destination.getInternalMatrix();
+        final var previousIntrinsicMatrix = previousIntrinsic.getInternalMatrix();
+
+        destination.copyFrom(source);
+
+        assertCopyEqual(source, destination);
+        assertNotSame(previousIntrinsic, destination.getIntrinsicParameters());
+        assertNotSame(previousRotation, destination.getCameraRotation());
+        assertNotSame(previousCenter, destination.getCameraCenter());
+        assertArrayEquals(previousCenterCoords, previousCenter.asArray(), 0.0);
+        assertEquals(previousIntrinsicMatrix, previousIntrinsic.getInternalMatrix());
+        assertNotNull(previousMatrix);
+    }
+
+    @Test
+    void copyFrom_whenSourceWithoutDecomposition_setsCachedValuesToNull() throws WrongSizeException {
+        final var source = new PinholeCamera(fixedCamera().getInternalMatrix());
+        final var destination = fixedCamera();
+        assertTrue(destination.areIntrinsicParametersAvailable());
+
+        destination.copyFrom(source);
+
+        assertFalse(destination.areIntrinsicParametersAvailable());
+        assertFalse(destination.isCameraRotationAvailable());
+        assertFalse(destination.isCameraCenterAvailable());
+        assertCopyEqual(source, destination);
+    }
+
+    @Test
+    void copyFrom_whenDifferentConcreteClass_throwsIllegalArgumentExceptionAndLeavesDestinationUnmodified() {
+        final var destination = fixedCamera();
+        final var expected = fixedCamera();
+        final var other = new PinholeCamera() { };
+
+        assertThrows(IllegalArgumentException.class, () -> destination.copyFrom(other));
+        assertThrows(IllegalArgumentException.class, () -> other.copyTo(destination));
+
+        assertCopyEqual(expected, destination);
+    }
+
+    @Test
+    void copyFrom_whenNullOrSelf_throwsNullPointerExceptionOrHasNoEffect() {
+        final var camera = fixedCamera();
+        final var expected = fixedCamera();
+
+        assertThrows(NullPointerException.class, () -> camera.copyFrom(null));
+        assertThrows(NullPointerException.class, () -> camera.copyTo(null));
+        assertThrows(NullPointerException.class, () -> new PinholeCamera((PinholeCamera) null));
+
+        camera.copyFrom(camera);
+        camera.copyTo(camera);
+
+        assertCopyEqual(expected, camera);
+    }
+
+    private static void assertCopyEqual(final PinholeCamera expected, final PinholeCamera actual) {
+        assertNotSame(expected, actual);
+        assertEquals(expected.getInternalMatrix(), actual.getInternalMatrix());
+        assertNotSame(expected.getInternalMatrix(), actual.getInternalMatrix());
+        assertEquals(expected.isNormalized(), actual.isNormalized());
+        assertEquals(expected.isCameraSignFixed(), actual.isCameraSignFixed());
+        assertEquals(expected.areIntrinsicParametersAvailable(), actual.areIntrinsicParametersAvailable());
+        assertEquals(expected.isCameraRotationAvailable(), actual.isCameraRotationAvailable());
+        assertEquals(expected.isCameraCenterAvailable(), actual.isCameraCenterAvailable());
+        try {
+            if (expected.areIntrinsicParametersAvailable()) {
+                assertEquals(expected.getIntrinsicParameters().getInternalMatrix(),
+                        actual.getIntrinsicParameters().getInternalMatrix());
+            }
+            if (expected.isCameraRotationAvailable()) {
+                assertEquals(expected.getCameraRotation().asInhomogeneousMatrix(),
+                        actual.getCameraRotation().asInhomogeneousMatrix());
+                assertEquals(expected.getCameraRotation().getClass(), actual.getCameraRotation().getClass());
+            }
+            if (expected.isCameraCenterAvailable()) {
+                assertArrayEquals(expected.getCameraCenter().asArray(), actual.getCameraCenter().asArray(), 0.0);
+            }
+        } catch (final NotAvailableException e) {
+            fail(e);
+        }
+    }
+
     private static void assertPointsAt(
             final PinholeCamera camera, final double x, final double y, final double z) throws CameraException,
             NotAvailableException, AlgebraException {

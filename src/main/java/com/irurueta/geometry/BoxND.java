@@ -80,6 +80,27 @@ public class BoxND extends Box<PointND> {
     }
 
     /**
+     * Copy constructor.
+     *
+     * @param other box to copy from.
+     * @throws NullPointerException if {@code other} is {@code null}.
+     */
+    public BoxND(final BoxND other) {
+        super();
+        copyFrom(other);
+    }
+
+    /**
+     * Creates a deep copy of this box.
+     *
+     * @return a new box with copies of the corners of this box.
+     */
+    @Override
+    public BoxND copy() {
+        return new BoxND(this);
+    }
+
+    /**
      * Returns the number of dimensions of this box.
      *
      * @return number of dimensions.

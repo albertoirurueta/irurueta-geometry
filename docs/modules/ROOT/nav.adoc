@@ -10,6 +10,7 @@
 ** xref:triangles-polygons.adoc[]
 ** xref:voronoi-diagrams.adoc[]
 ** xref:boxes-kdtrees.adoc[]
+** xref:copying-entities.adoc[]
 * Triangulation
 ** xref:triangulation.adoc[]
 ** xref:triangulation-ear-clipping.adoc[]

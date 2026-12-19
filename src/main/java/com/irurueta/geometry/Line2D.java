@@ -40,7 +40,7 @@ import java.util.Objects;
  * Lines and Planes</a> (see also the bibliography entry
  * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-hartley-zisserman">bib-hartley-zisserman</a>).
  */
-public class Line2D implements Serializable {
+public class Line2D implements Serializable, Copyable<Line2D> {
 
     /**
      * Number of line parameters.
@@ -159,6 +159,59 @@ public class Line2D implements Serializable {
      */
     public Line2D(final Point2D point, final double[] vector) {
         setParametersFromPointAndDirectorVector(point, vector);
+    }
+
+
+    /**
+     * Copy constructor.
+     *
+     * @param other instance to copy from.
+     * @throws NullPointerException if provided instance is {@code null}.
+     */
+    public Line2D(final Line2D other) {
+        copyFrom(other);
+    }
+
+    /**
+     * Creates a deep copy of this instance.
+     *
+     * @return a new instance of the same class with the same state.
+     */
+    @Override
+    public Line2D copy() {
+        return new Line2D(this);
+    }
+
+    /**
+     * Replaces the whole state of this instance with the state of provided instance.
+     *
+     * @param other instance to copy from.
+     * @throws NullPointerException     if provided instance is {@code null}.
+     * @throws IllegalArgumentException if provided instance is not of the same concrete class as this instance (this
+     *                                  instance is left unmodified).
+     */
+    @Override
+    public void copyFrom(final Line2D other) {
+        if (other.getClass() != getClass()) {
+            throw new IllegalArgumentException("Instances must be of the same class");
+        }
+        a = other.a;
+        b = other.b;
+        c = other.c;
+        normalized = other.normalized;
+    }
+
+    /**
+     * Copies the state of this instance into provided instance.
+     *
+     * @param result instance where the copy is stored.
+     * @throws NullPointerException     if provided instance is {@code null}.
+     * @throws IllegalArgumentException if provided instance is not of the same concrete class as this instance
+     *                                  (provided instance is left unmodified).
+     */
+    @Override
+    public void copyTo(final Line2D result) {
+        result.copyFrom(this);
     }
 
     /**

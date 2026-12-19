@@ -27,6 +27,7 @@ import java.io.IOException;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -465,5 +466,128 @@ class BrownConradyDistortionTest {
             assertEquals(1.0, output.getInhomX(), 0.0);
             assertEquals(2.0, output.getInhomY(), 0.0);
         }
+    }
+
+    @Test
+    void copy_whenCalled_returnsEqualIndependentInstance() throws NotSupportedException, DistortionException {
+        final var source = new BrownConradyDistortion(new double[]{0.1, -0.02, 0.001, 0.002, 0.003});
+        final Distortion reference = source;
+
+        final var copy = reference.copy();
+
+        assertNotSame(source, copy);
+        assertEquals(BrownConradyDistortion.class, copy.getClass());
+        assertEquals(source.getKind(), copy.getKind());
+        assertArrayEquals(source.getParameters(), copy.getParameters(), 0.0);
+        assertSameMapping(source, copy);
+
+        // independence in both directions
+        final var sourceParameters = source.getParameters();
+        final var copyParameters = copy.getParameters();
+        copy.setParameters(new double[]{0.2, 0.01, -0.001, 0.003, 0.0});
+        assertArrayEquals(sourceParameters, source.getParameters(), 0.0);
+        source.setParameters(new double[]{0.2, 0.01, -0.001, 0.003, 0.0});
+        copy.setParameters(copyParameters);
+        assertArrayEquals(copyParameters, copy.getParameters(), 0.0);
+    }
+
+    @Test
+    void constructor_whenCopyingInstance_copiesState() throws NotSupportedException, DistortionException {
+        final var source = new BrownConradyDistortion(new double[]{0.1, -0.02, 0.001, 0.002, 0.003});
+
+        final var copy = new BrownConradyDistortion(source);
+
+        assertArrayEquals(source.getParameters(), copy.getParameters(), 0.0);
+        assertSameMapping(source, copy);
+    }
+
+    @Test
+    void constructor_whenCopyingNull_throwsNullPointerException() {
+        assertThrows(NullPointerException.class, () -> new BrownConradyDistortion((BrownConradyDistortion) null));
+    }
+
+    @Test
+    void copyFrom_whenSameClass_copiesStateAndCachedValues() throws NotSupportedException, DistortionException {
+        final var source = new BrownConradyDistortion(new double[]{0.1, -0.02, 0.001, 0.002, 0.003});
+        final var other = new BrownConradyDistortion(new double[]{0.2, 0.01, -0.001, 0.003, 0.0});
+
+        source.copyFrom(other);
+
+        assertArrayEquals(other.getParameters(), source.getParameters(), 0.0);
+        assertSameMapping(source, other);
+    }
+
+    @Test
+    void copyFrom_whenDifferentClass_throwsIllegalArgumentExceptionAndKeepsState()
+            throws NotSupportedException, DistortionException {
+        final var source = new BrownConradyDistortion(new double[]{0.1, -0.02, 0.001, 0.002, 0.003});
+        final var expected = new BrownConradyDistortion(new double[]{0.1, -0.02, 0.001, 0.002, 0.003});
+        final Distortion different = new DivisionDistortion();
+
+        assertThrows(IllegalArgumentException.class, () -> source.copyFrom(different));
+
+        assertArrayEquals(expected.getParameters(), source.getParameters(), 0.0);
+        assertSameMapping(expected, source);
+    }
+
+    @Test
+    void copyFrom_whenNull_throwsNullPointerException() {
+        final var source = new BrownConradyDistortion(new double[]{0.1, -0.02, 0.001, 0.002, 0.003});
+
+        assertThrows(NullPointerException.class, () -> source.copyFrom(null));
+    }
+
+    @Test
+    void copyFrom_whenCopyingIntoItself_hasNoEffect() throws NotSupportedException, DistortionException {
+        final var source = new BrownConradyDistortion(new double[]{0.1, -0.02, 0.001, 0.002, 0.003});
+        final var expected = new BrownConradyDistortion(new double[]{0.1, -0.02, 0.001, 0.002, 0.003});
+
+        source.copyFrom(source);
+
+        assertArrayEquals(expected.getParameters(), source.getParameters(), 0.0);
+        assertSameMapping(expected, source);
+    }
+
+    @Test
+    void copyTo_whenSameClass_copiesStateIntoResult() throws NotSupportedException, DistortionException {
+        final var source = new BrownConradyDistortion(new double[]{0.1, -0.02, 0.001, 0.002, 0.003});
+        final var result = new BrownConradyDistortion(new double[]{0.2, 0.01, -0.001, 0.003, 0.0});
+
+        source.copyTo(result);
+
+        assertArrayEquals(source.getParameters(), result.getParameters(), 0.0);
+        assertSameMapping(source, result);
+    }
+
+    @Test
+    void copyTo_whenDifferentClass_throwsIllegalArgumentExceptionAndKeepsResult() {
+        final var source = new BrownConradyDistortion(new double[]{0.1, -0.02, 0.001, 0.002, 0.003});
+        final Distortion result = new DivisionDistortion();
+        final var expected = result.getParameters();
+
+        assertThrows(IllegalArgumentException.class, () -> source.copyTo(result));
+
+        assertArrayEquals(expected, result.getParameters(), 0.0);
+    }
+
+    @Test
+    void copyTo_whenNull_throwsNullPointerException() {
+        final var source = new BrownConradyDistortion(new double[]{0.1, -0.02, 0.001, 0.002, 0.003});
+
+        assertThrows(NullPointerException.class, () -> source.copyTo(null));
+    }
+
+    private static void assertSameMapping(final Distortion expected, final Distortion actual)
+            throws NotSupportedException, DistortionException {
+        final var point = new InhomogeneousPoint2D(0.3, -0.2);
+        final var expectedDistorted = expected.distort(point);
+        final var actualDistorted = actual.distort(point);
+        assertEquals(expectedDistorted.getInhomX(), actualDistorted.getInhomX(), 0.0);
+        assertEquals(expectedDistorted.getInhomY(), actualDistorted.getInhomY(), 0.0);
+
+        final var expectedUndistorted = expected.undistort(expectedDistorted);
+        final var actualUndistorted = actual.undistort(actualDistorted);
+        assertEquals(expectedUndistorted.getInhomX(), actualUndistorted.getInhomX(), 0.0);
+        assertEquals(expectedUndistorted.getInhomY(), actualUndistorted.getInhomY(), 0.0);
     }
 }

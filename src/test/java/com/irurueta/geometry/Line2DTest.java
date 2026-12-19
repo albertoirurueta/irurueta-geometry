@@ -806,4 +806,126 @@ class Line2DTest {
         assertEquals(line1, line2);
         assertNotSame(line1, line2);
     }
+
+    @Test
+    void copy_whenSourceIsModified_returnsEqualIndependentInstance() {
+        final var source = new Line2D(1.0, 2.0, 3.0);
+        source.normalize();
+        final var copy = source.copy();
+
+        assertNotSame(source, copy);
+        assertSame(Line2D.class, copy.getClass());
+        assertEquals(source.getA(), copy.getA(), 0.0);
+        assertEquals(source.getB(), copy.getB(), 0.0);
+        assertEquals(source.getC(), copy.getC(), 0.0);
+        assertEquals(source.isNormalized(), copy.isNormalized());
+
+        final var expected = new Line2D(1.0, 2.0, 3.0);
+        expected.normalize();
+        source.setParameters(source.getA() + 1.0, source.getB(), source.getC());
+
+        assertEquals(expected.getA(), copy.getA(), 0.0);
+        assertEquals(expected.getB(), copy.getB(), 0.0);
+        assertEquals(expected.getC(), copy.getC(), 0.0);
+        copy.setParameters(copy.getA() + 1.0, copy.getB(), copy.getC());
+        assertNotEquals(expected.getA(), copy.getA());
+    }
+
+    @Test
+    void constructor_whenCopyingInstance_returnsEqualIndependentInstance() {
+        final var source = new Line2D(1.0, 2.0, 3.0);
+        source.normalize();
+        final var copy = new Line2D(source);
+
+        assertNotSame(source, copy);
+        assertEquals(source.getA(), copy.getA(), 0.0);
+        assertEquals(source.getB(), copy.getB(), 0.0);
+        assertEquals(source.getC(), copy.getC(), 0.0);
+        assertEquals(source.isNormalized(), copy.isNormalized());
+
+        source.setParameters(source.getA() + 1.0, source.getB(), source.getC());
+        assertNotEquals(source.getA(), copy.getA());
+    }
+
+    @Test
+    void constructor_whenCopiedInstanceIsNull_throwsNullPointerException() {
+        assertThrows(NullPointerException.class, () -> new Line2D((Line2D) null));
+    }
+
+    @Test
+    void copyFrom_whenSameClass_copiesState() {
+        final var source = new Line2D(1.0, 2.0, 3.0);
+        source.normalize();
+        final var destination = new Line2D(4.0, 5.0, 6.0);
+
+        destination.copyFrom(source);
+
+        assertEquals(source.getA(), destination.getA(), 0.0);
+        assertEquals(source.getB(), destination.getB(), 0.0);
+        assertEquals(source.getC(), destination.getC(), 0.0);
+        assertEquals(source.isNormalized(), destination.isNormalized());
+    }
+
+    @Test
+    void copyFrom_whenDifferentClass_throwsIllegalArgumentExceptionAndLeavesDestinationUnmodified() {
+        final var destination = new Line2D(4.0, 5.0, 6.0);
+        final var expected = new Line2D(4.0, 5.0, 6.0);
+        final var other = new Line2D() {
+        };
+
+        assertThrows(IllegalArgumentException.class, () -> destination.copyFrom(other));
+
+        assertEquals(expected.getA(), destination.getA(), 0.0);
+    }
+
+    @Test
+    void copyFrom_whenNull_throwsNullPointerException() {
+        final var destination = new Line2D(1.0, 2.0, 3.0);
+
+        assertThrows(NullPointerException.class, () -> destination.copyFrom(null));
+    }
+
+    @Test
+    void copyFrom_whenCopyingIntoItself_hasNoEffect() {
+        final var instance = new Line2D(1.0, 2.0, 3.0);
+        instance.normalize();
+        final var expected = instance.copy();
+
+        instance.copyFrom(instance);
+
+        assertEquals(expected.getA(), instance.getA(), 0.0);
+        assertEquals(expected.getB(), instance.getB(), 0.0);
+        assertEquals(expected.getC(), instance.getC(), 0.0);
+        assertEquals(expected.isNormalized(), instance.isNormalized());
+    }
+
+    @Test
+    void copyTo_whenSameClass_copiesState() {
+        final var source = new Line2D(1.0, 2.0, 3.0);
+        source.normalize();
+        final var result = new Line2D(4.0, 5.0, 6.0);
+
+        source.copyTo(result);
+
+        assertEquals(source.getA(), result.getA(), 0.0);
+        assertEquals(source.getB(), result.getB(), 0.0);
+        assertEquals(source.getC(), result.getC(), 0.0);
+        assertEquals(source.isNormalized(), result.isNormalized());
+    }
+
+    @Test
+    void copyTo_whenDifferentClass_throwsIllegalArgumentException() {
+        final var source = new Line2D(1.0, 2.0, 3.0);
+        final var result = new Line2D() {
+        };
+
+        assertThrows(IllegalArgumentException.class, () -> source.copyTo(result));
+    }
+
+    @Test
+    void copyTo_whenNull_throwsNullPointerException() {
+        final var source = new Line2D(1.0, 2.0, 3.0);
+
+        assertThrows(NullPointerException.class, () -> source.copyTo(null));
+    }
 }

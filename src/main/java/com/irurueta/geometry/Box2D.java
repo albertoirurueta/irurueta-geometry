@@ -59,6 +59,27 @@ public class Box2D extends Box<Point2D> {
     }
 
     /**
+     * Copy constructor.
+     *
+     * @param other box to copy from.
+     * @throws NullPointerException if {@code other} is {@code null}.
+     */
+    public Box2D(final Box2D other) {
+        super();
+        copyFrom(other);
+    }
+
+    /**
+     * Creates a deep copy of this box.
+     *
+     * @return a new box with copies of the corners of this box.
+     */
+    @Override
+    public Box2D copy() {
+        return new Box2D(this);
+    }
+
+    /**
      * Sets boundaries.
      *
      * @param loX horizontal low coordinate.

@@ -183,6 +183,32 @@ public class MatrixRotation3D extends Rotation3D implements Serializable {
     }
 
     /**
+     * Creates a deep copy of this instance.
+     *
+     * @return a new {@link MatrixRotation3D} with the same state.
+     */
+    @Override
+    public MatrixRotation3D copy() {
+        return new MatrixRotation3D(this);
+    }
+
+    /**
+     * Replaces the state of this instance with a copy of the state of provided instance.
+     *
+     * @param other instance to copy from.
+     * @throws NullPointerException     if {@code other} is {@code null}.
+     * @throws IllegalArgumentException if {@code other} is not of the same concrete class as this instance.
+     */
+    @Override
+    public void copyFrom(final Rotation3D other) {
+        if (other.getClass() != getClass()) {
+            throw new IllegalArgumentException("Instances must be of the same class");
+        }
+        final var rot = (MatrixRotation3D) other;
+        internalMatrix = new Matrix(rot.internalMatrix);
+    }
+
+    /**
      * Returns type of this rotation.
      *
      * @return Type of this rotation.

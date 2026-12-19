@@ -101,7 +101,7 @@ class RadialDistortionTest {
 
     @Test
     void constructor_whenParametersArrayIsNull_throwsIllegalArgumentException() {
-        assertThrows(IllegalArgumentException.class, () -> new RadialDistortion(null));
+        assertThrows(IllegalArgumentException.class, () -> new RadialDistortion((double[]) null));
     }
 
     @Test
@@ -1131,6 +1131,172 @@ class RadialDistortionTest {
         assertFalse(distortion.isUndistortedPointValid(distorted, undistorted, 1e-3));
     }
 
+    @Test
+    void copy_whenCenterAndIntrinsic_returnsEqualIndependentInstance() throws RadialDistortionException,
+            DistortionException {
+        final var center = new InhomogeneousPoint2D(0.1, -0.2);
+        final var source = new RadialDistortion(new double[]{K1, K2, 0.01}, center, 2.0, 3.0, 0.5);
+        final Distortion reference = source;
+
+        final var copy = reference.copy();
+
+        assertNotSame(source, copy);
+        assertEquals(RadialDistortion.class, copy.getClass());
+        final var radialCopy = (RadialDistortion) copy;
+        assertNotSame(source.getCenter(), radialCopy.getCenter());
+        assertEquals(0.1, radialCopy.getCenter().getInhomX(), 0.0);
+        assertEquals(-0.2, radialCopy.getCenter().getInhomY(), 0.0);
+        assertNotSame(source.getKParams(), radialCopy.getKParams());
+        assertArrayEquals(source.getKParams(), radialCopy.getKParams(), 0.0);
+        assertEquals(2.0, radialCopy.getHorizontalFocalLength(), 0.0);
+        assertEquals(3.0, radialCopy.getVerticalFocalLength(), 0.0);
+        assertEquals(0.5, radialCopy.getSkew(), 0.0);
+        final var point = new InhomogeneousPoint2D(0.3, 0.2);
+        final var distortedSource = distort(source, point);
+        final var distortedCopy = distort(radialCopy, point);
+        assertEquals(distortedSource.getInhomX(), distortedCopy.getInhomX(), 0.0);
+        assertEquals(distortedSource.getInhomY(), distortedCopy.getInhomY(), 0.0);
+
+        // independence in both directions
+        center.setInhomogeneousCoordinates(5.0, 6.0);
+        source.getKParams()[0] = 100.0;
+        assertEquals(0.1, radialCopy.getCenter().getInhomX(), 0.0);
+        assertEquals(K1, radialCopy.getKParams()[0], 0.0);
+        radialCopy.getCenter().setInhomogeneousCoordinates(7.0, 8.0);
+        radialCopy.getKParams()[1] = 200.0;
+        assertEquals(5.0, source.getCenter().getInhomX(), 0.0);
+        assertEquals(K2, source.getKParams()[1], 0.0);
+    }
+
+    @Test
+    void copy_whenNoParametersNorCenter_keepsThemNull() {
+        final var source = new RadialDistortion();
+
+        final var copy = source.copy();
+
+        assertNull(source.getKParams());
+        assertNull(copy.getKParams());
+        assertNull(copy.getCenter());
+        assertDefaultIntrinsic(copy);
+        assertEquals(0, copy.getParameters().length);
+    }
+
+    @Test
+    void constructor_whenCopyingInstance_copiesState() throws RadialDistortionException {
+        final var source = new RadialDistortion(new double[]{K1, K2}, new InhomogeneousPoint2D(0.1, 0.2), 2.0,
+                3.0, 0.5);
+
+        final var copy = new RadialDistortion(source);
+
+        assertNotSame(source.getCenter(), copy.getCenter());
+        assertEquals(0.1, copy.getCenter().getInhomX(), 0.0);
+        assertEquals(0.2, copy.getCenter().getInhomY(), 0.0);
+        assertArrayEquals(source.getKParams(), copy.getKParams(), 0.0);
+        assertEquals(2.0, copy.getHorizontalFocalLength(), 0.0);
+        assertEquals(3.0, copy.getVerticalFocalLength(), 0.0);
+        assertEquals(0.5, copy.getSkew(), 0.0);
+    }
+
+    @Test
+    void constructor_whenCopyingNull_throwsNullPointerException() {
+        assertThrows(NullPointerException.class, () -> new RadialDistortion((RadialDistortion) null));
+    }
+
+    @Test
+    void copyFrom_whenSameClass_copiesInverseIntrinsicAndKeepsPreviousCenterUnmodified()
+            throws RadialDistortionException, DistortionException, NotSupportedException {
+        final var previousCenter = new InhomogeneousPoint2D(9.0, 9.0);
+        final var destination = new RadialDistortion(new double[]{0.5}, previousCenter, 1.5, 1.5, 0.0);
+        final var source = new RadialDistortion(new double[]{K1, K2}, new InhomogeneousPoint2D(0.1, 0.2), 2.0, 3.0,
+                0.5);
+
+        destination.copyFrom(source);
+
+        assertEquals(9.0, previousCenter.getInhomX(), 0.0);
+        assertEquals(9.0, previousCenter.getInhomY(), 0.0);
+        assertNotSame(previousCenter, destination.getCenter());
+        assertArrayEquals(source.getKParams(), destination.getKParams(), 0.0);
+        final var point = new InhomogeneousPoint2D(0.3, 0.2);
+        final var expected = distort(source, point);
+        final var actual = distort(destination, point);
+        assertEquals(expected.getInhomX(), actual.getInhomX(), 0.0);
+        assertEquals(expected.getInhomY(), actual.getInhomY(), 0.0);
+        final var undistortedExpected = source.undistort(expected);
+        final var undistortedActual = destination.undistort(actual);
+        assertEquals(undistortedExpected.getInhomX(), undistortedActual.getInhomX(), 0.0);
+        assertEquals(undistortedExpected.getInhomY(), undistortedActual.getInhomY(), 0.0);
+    }
+
+    @Test
+    void copyFrom_whenSourceHasNoParametersNorCenter_clearsThem() throws RadialDistortionException {
+        final var destination = new RadialDistortion(new double[]{K1}, new InhomogeneousPoint2D(0.1, 0.2), 2.0,
+                3.0, 0.5);
+
+        destination.copyFrom(new RadialDistortion());
+
+        assertNull(destination.getKParams());
+        assertNull(destination.getCenter());
+        assertDefaultIntrinsic(destination);
+    }
+
+    @Test
+    void copyFrom_whenDifferentClass_throwsIllegalArgumentExceptionAndKeepsState() {
+        final var destination = new RadialDistortion(K1, K2);
+
+        assertThrows(IllegalArgumentException.class, () -> destination.copyFrom(new BrownConradyDistortion()));
+        assertThrows(IllegalArgumentException.class, () -> destination.copyFrom(new RadialSubclass()));
+
+        assertArrayEquals(new double[]{K1, K2}, destination.getKParams(), 0.0);
+        assertDefaultIntrinsic(destination);
+    }
+
+    @Test
+    void copyFrom_whenNull_throwsNullPointerException() {
+        final var destination = new RadialDistortion(K1, K2);
+
+        assertThrows(NullPointerException.class, () -> destination.copyFrom(null));
+    }
+
+    @Test
+    void copyFrom_whenCopyingIntoItself_hasNoEffect() throws RadialDistortionException {
+        final var distortion = new RadialDistortion(new double[]{K1, K2}, new InhomogeneousPoint2D(0.1, 0.2), 2.0,
+                3.0, 0.5);
+
+        distortion.copyFrom(distortion);
+
+        assertEquals(0.1, distortion.getCenter().getInhomX(), 0.0);
+        assertEquals(0.2, distortion.getCenter().getInhomY(), 0.0);
+        assertArrayEquals(new double[]{K1, K2}, distortion.getKParams(), 0.0);
+        assertEquals(2.0, distortion.getHorizontalFocalLength(), 0.0);
+    }
+
+    @Test
+    void copyTo_whenSameClass_copiesStateIntoResult() {
+        final var source = new RadialDistortion(new double[]{K1, K2}, new InhomogeneousPoint2D(0.1, 0.2));
+        final var result = new RadialDistortion();
+
+        source.copyTo(result);
+
+        assertArrayEquals(source.getKParams(), result.getKParams(), 0.0);
+        assertNotSame(source.getCenter(), result.getCenter());
+        assertEquals(0.1, result.getCenter().getInhomX(), 0.0);
+    }
+
+    @Test
+    void copyTo_whenDifferentClass_throwsIllegalArgumentException() {
+        final var source = new RadialDistortion(K1, K2);
+        final var result = new BrownConradyDistortion();
+
+        assertThrows(IllegalArgumentException.class, () -> source.copyTo(result));
+    }
+
+    @Test
+    void copyTo_whenNull_throwsNullPointerException() {
+        final var source = new RadialDistortion(K1, K2);
+
+        assertThrows(NullPointerException.class, () -> source.copyTo(null));
+    }
+
     private static void assertDefaultIntrinsic(final RadialDistortion distortion) {
         assertNull(distortion.getCenter());
         assertEquals(RadialDistortion.DEFAULT_FOCAL_LENGTH, distortion.getHorizontalFocalLength(), 0.0);
@@ -1170,5 +1336,10 @@ class RadialDistortionTest {
             sum += dx * dx + dy * dy;
         }
         return sum;
+    }
+
+    private static class RadialSubclass extends RadialDistortion {
+
+        private static final long serialVersionUID = 1L;
     }
 }

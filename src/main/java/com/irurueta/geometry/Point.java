@@ -23,7 +23,7 @@ import java.io.Serializable;
  *
  * @param <P> type of point.
  */
-public interface Point<P extends Point<P>> extends Serializable {
+public interface Point<P extends Point<P>> extends Serializable, Copyable<P> {
 
     /**
      * Returns number of dimensions of this point implementation.

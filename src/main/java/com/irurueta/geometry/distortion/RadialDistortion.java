@@ -284,6 +284,50 @@ public class RadialDistortion extends Distortion implements Serializable {
     }
 
     /**
+     * Copy constructor.
+     *
+     * @param other instance to copy from.
+     * @throws NullPointerException if provided instance is {@code null}.
+     */
+    public RadialDistortion(final RadialDistortion other) {
+        this();
+        copyFrom(other);
+    }
+
+    /**
+     * Creates a deep copy of this instance.
+     *
+     * @return a new instance of the same class with the same state.
+     */
+    @Override
+    public RadialDistortion copy() {
+        return new RadialDistortion(this);
+    }
+
+    /**
+     * Replaces the whole state of this instance with the state of provided instance: center, distortion
+     * parameters (which might be null), focal lengths, skew and inverse of the intrinsic matrix.
+     *
+     * @param other instance to copy from.
+     * @throws NullPointerException     if provided instance is {@code null}.
+     * @throws IllegalArgumentException if provided instance is not of the same concrete class as this instance
+     *                                  (this instance is left unmodified).
+     */
+    @Override
+    public void copyFrom(final Distortion other) {
+        if (other.getClass() != getClass()) {
+            throw new IllegalArgumentException("Instances must be of the same class");
+        }
+        final var source = (RadialDistortion) other;
+        center = source.center != null ? source.center.copy() : null;
+        kParams = source.kParams != null ? source.kParams.clone() : null;
+        horizontalFocalLength = source.horizontalFocalLength;
+        verticalFocalLength = source.verticalFocalLength;
+        skew = source.skew;
+        kInv = source.kInv != null ? new Matrix(source.kInv) : null;
+    }
+
+    /**
      * Estimates this radial distortion from points and distortion center.
      * The current focal lengths and skew of this instance are used, together with the provided center.
      *

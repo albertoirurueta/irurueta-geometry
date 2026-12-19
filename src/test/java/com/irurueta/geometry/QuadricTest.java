@@ -2757,6 +2757,236 @@ class QuadricTest {
     }
 
     /**
+     * Checks that the copy constructor creates an equal and independent quadric, keeping the normalization flag.
+     */
+    @Test
+    void constructor_whenCopy_createsEqualIndependentInstance() {
+        final var randomizer = new UniformRandomizer();
+        final var a = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var b = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var c = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var d = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var e = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var f = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var g = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var h = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var i = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var j = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var source = new Quadric(a, b, c, d, e, f, g, h, i, j);
+        source.normalize();
+
+        final var copy = new Quadric(source);
+
+        assertNotSame(source, copy);
+        assertSameState(source, copy);
+        assertTrue(copy.isNormalized());
+
+        copy.setA(copy.getA() + MAX_RANDOM_VALUE);
+        assertNotEquals(source.getA(), copy.getA());
+    }
+
+    /**
+     * Checks that the copy constructor throws for a {@code null} argument.
+     */
+    @Test
+    void constructor_whenCopyOfNull_throwsNullPointerException() {
+        assertThrows(NullPointerException.class, () -> new Quadric((Quadric) null));
+    }
+
+    /**
+     * Checks that copy returns a new instance of the same class with the same state.
+     */
+    @Test
+    void copy_whenNotNormalized_returnsEqualInstanceOfSameClass() {
+        final var randomizer = new UniformRandomizer();
+        final var a = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var b = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var c = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var d = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var e = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var f = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var g = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var h = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var i = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var j = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var source = new Quadric(a, b, c, d, e, f, g, h, i, j);
+
+        final var copy = source.copy();
+
+        assertNotSame(source, copy);
+        assertEquals(Quadric.class, copy.getClass());
+        assertSameState(source, copy);
+        assertFalse(copy.isNormalized());
+    }
+
+    /**
+     * Checks that copy through the base type keeps the concrete class and the normalization flag.
+     */
+    @Test
+    void copy_whenCalledThroughBaseType_keepsConcreteClassAndNormalization() {
+        final var randomizer = new UniformRandomizer();
+        final var a = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var b = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var c = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var d = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var e = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var f = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var g = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var h = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var i = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var j = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var source = new Quadric(a, b, c, d, e, f, g, h, i, j);
+        source.normalize();
+        final Copyable<BaseQuadric> base = source;
+
+        final var copy = base.copy();
+
+        assertEquals(Quadric.class, copy.getClass());
+        assertSameState(source, copy);
+        assertTrue(copy.isNormalized());
+    }
+
+    /**
+     * Checks that copyFrom replaces the whole state, including the normalization flag.
+     */
+    @Test
+    void copyFrom_whenSameClass_replacesState() {
+        final var randomizer = new UniformRandomizer();
+        final var a = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var b = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var c = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var d = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var e = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var f = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var g = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var h = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var i = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var j = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var source = new Quadric(a, b, c, d, e, f, g, h, i, j);
+        source.normalize();
+        final var destination = new Quadric();
+
+        destination.copyFrom(source);
+
+        assertSameState(source, destination);
+        assertTrue(destination.isNormalized());
+
+        destination.setA(destination.getA() + MAX_RANDOM_VALUE);
+        assertNotEquals(source.getA(), destination.getA());
+    }
+
+    /**
+     * Checks that copyFrom rejects an instance of another concrete class and leaves the destination unmodified.
+     */
+    @Test
+    void copyFrom_whenDifferentClass_throwsIllegalArgumentExceptionAndKeepsState() {
+        final var randomizer = new UniformRandomizer();
+        final var a = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var b = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var c = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var d = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var e = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var f = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var g = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var h = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var i = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var j = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var destination = new Quadric(a, b, c, d, e, f, g, h, i, j);
+        final var other = new DualQuadric(a, b, c, d, e, f, g, h, i, j);
+
+        assertThrows(IllegalArgumentException.class, () -> destination.copyFrom(other));
+
+        final var expected = new Quadric(a, b, c, d, e, f, g, h, i, j);
+        assertSameState(expected, destination);
+        assertFalse(destination.isNormalized());
+    }
+
+    /**
+     * Checks that copyFrom throws for a {@code null} argument.
+     */
+    @Test
+    void copyFrom_whenNull_throwsNullPointerException() {
+        final var destination = new Quadric();
+
+        assertThrows(NullPointerException.class, () -> destination.copyFrom(null));
+    }
+
+    /**
+     * Checks that copying an instance into itself has no effect.
+     */
+    @Test
+    void copyFrom_whenSelf_keepsState() {
+        final var randomizer = new UniformRandomizer();
+        final var a = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var b = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var c = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var d = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var e = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var f = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var g = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var h = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var i = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var j = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var instance = new Quadric(a, b, c, d, e, f, g, h, i, j);
+        instance.normalize();
+        final var expected = instance.copy();
+
+        instance.copyFrom(instance);
+
+        assertSameState(expected, instance);
+        assertTrue(instance.isNormalized());
+    }
+
+    /**
+     * Checks that copyTo stores the state in the provided instance.
+     */
+    @Test
+    void copyTo_whenSameClass_copiesStateIntoResult() {
+        final var randomizer = new UniformRandomizer();
+        final var a = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var b = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var c = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var d = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var e = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var f = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var g = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var h = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var i = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var j = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var source = new Quadric(a, b, c, d, e, f, g, h, i, j);
+        source.normalize();
+        final var result = new Quadric();
+
+        source.copyTo(result);
+
+        assertSameState(source, result);
+        assertTrue(result.isNormalized());
+    }
+
+    /**
+     * Checks that copyTo rejects an instance of another concrete class and leaves it unmodified.
+     */
+    @Test
+    void copyTo_whenDifferentClass_throwsIllegalArgumentException() {
+        final var source = new Quadric();
+        final var result = new DualQuadric();
+
+        assertThrows(IllegalArgumentException.class, () -> source.copyTo(result));
+
+        assertSameState(new DualQuadric(), result);
+    }
+
+    /**
+     * Checks that copyTo throws for a {@code null} argument.
+     */
+    @Test
+    void copyTo_whenNull_throwsNullPointerException() {
+        final var source = new Quadric();
+
+        assertThrows(NullPointerException.class, () -> source.copyTo(null));
+    }
+
+    /**
      * Asserts that a point has the expected inhomogeneous coordinates within
      * {@link #CLOSEST_POINT_ERROR}.
      *
@@ -3094,5 +3324,24 @@ class QuadricTest {
                 params[0] * v[0] + params[3] * v[1] + params[5] * v[2],
                 params[3] * v[0] + params[1] * v[1] + params[4] * v[2],
                 params[5] * v[0] + params[4] * v[1] + params[2] * v[2]};
+    }
+
+    /**
+     * Checks that two instances have the same parameters.
+     *
+     * @param expected expected instance.
+     * @param actual   actual instance.
+     */
+    private static void assertSameState(final BaseQuadric expected, final BaseQuadric actual) {
+        assertEquals(expected.getA(), actual.getA(), 0.0);
+        assertEquals(expected.getB(), actual.getB(), 0.0);
+        assertEquals(expected.getC(), actual.getC(), 0.0);
+        assertEquals(expected.getD(), actual.getD(), 0.0);
+        assertEquals(expected.getE(), actual.getE(), 0.0);
+        assertEquals(expected.getF(), actual.getF(), 0.0);
+        assertEquals(expected.getG(), actual.getG(), 0.0);
+        assertEquals(expected.getH(), actual.getH(), 0.0);
+        assertEquals(expected.getI(), actual.getI(), 0.0);
+        assertEquals(expected.getJ(), actual.getJ(), 0.0);
     }
 }

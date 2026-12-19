@@ -582,6 +582,104 @@ class Accuracy3DTest {
         assertEquals(accuracy1.getConfidence(), accuracy2.getConfidence(), 0.0);
     }
 
+    /**
+     * Checks that copy, copyFrom, copyTo and the copy constructor give equal and independent instances.
+     */
+    @Test
+    void copy_whenCovarianceIsSet_returnsEqualIndependentInstances() throws AlgebraException {
+        final var source = new Accuracy3D(covarianceOf(new double[][]{{1.0, 0.2, 0.1}, {0.0, 2.0, 0.3}, {0.0, 0.0, 3.0}}), 0.7);
+
+        final var viaCopy = source.copy();
+        final var viaConstructor = new Accuracy3D(source);
+        final var viaCopyFrom = new Accuracy3D();
+        viaCopyFrom.copyFrom(source);
+        final var viaCopyTo = new Accuracy3D();
+        source.copyTo(viaCopyTo);
+
+        for (final var other : new Accuracy3D[]{viaCopy, viaConstructor, viaCopyFrom, viaCopyTo}) {
+            assertNotSame(source, other);
+            assertEquals(source.getCovarianceMatrix(), other.getCovarianceMatrix());
+            assertNotSame(source.getCovarianceMatrix(), other.getCovarianceMatrix());
+            assertEquals(source.getStandardDeviationFactor(), other.getStandardDeviationFactor(), 0.0);
+            assertEquals(source.getConfidence(), other.getConfidence(), 0.0);
+            assertEquals(source.getSmallestAccuracy(), other.getSmallestAccuracy(), 0.0);
+            assertEquals(source.getLargestAccuracy(), other.getLargestAccuracy(), 0.0);
+            assertEquals(source.getAverageAccuracy(), other.getAverageAccuracy(), 0.0);
+            assertNotSame(source.sqrtSingularValues, other.sqrtSingularValues);
+            assertArrayEquals(source.sqrtSingularValues, other.sqrtSingularValues, 0.0);
+            assertNotSame(source.u, other.u);
+            assertEquals(source.u, other.u);
+        }
+
+        // independence in both directions
+        source.setConfidence(0.5);
+        assertEquals(0.7, viaCopy.getConfidence(), 1e-9);
+        viaCopy.getCovarianceMatrix().setElementAt(0, 0, 100.0);
+        assertNotEquals(100.0, source.getCovarianceMatrix().getElementAt(0, 0));
+    }
+
+    /**
+     * Checks that instances without covariance are copied, keeping it null, and replace previous state.
+     */
+    @Test
+    void copyFrom_whenSourceHasNoCovariance_keepsCovarianceNull() throws AlgebraException {
+        final var source = new Accuracy3D(0.6);
+        final var destination = new Accuracy3D(covarianceOf(new double[][]{{1.0, 0.2, 0.1}, {0.0, 2.0, 0.3}, {0.0, 0.0, 3.0}}));
+        final var previousCovariance = destination.getCovarianceMatrix();
+        final var previousCopy = new Matrix(previousCovariance);
+
+        destination.copyFrom(source);
+
+        assertNull(destination.getCovarianceMatrix());
+        assertNull(destination.sqrtSingularValues);
+        assertNull(destination.u);
+        assertEquals(source.getConfidence(), destination.getConfidence(), 0.0);
+        assertEquals(source.getStandardDeviationFactor(), destination.getStandardDeviationFactor(), 0.0);
+        assertEquals(source.getSmallestAccuracy(), destination.getSmallestAccuracy(), 0.0);
+        assertEquals(previousCopy, previousCovariance);
+
+        final var copy = source.copy();
+        assertNull(copy.getCovarianceMatrix());
+        assertEquals(source.getConfidence(), copy.getConfidence(), 0.0);
+    }
+
+    /**
+     * Checks that copying an instance of a different concrete class fails leaving the destination unmodified.
+     */
+    @Test
+    void copyFrom_whenDifferentConcreteClass_throwsIllegalArgumentException() throws AlgebraException {
+        final var destination = new Accuracy3D(covarianceOf(new double[][]{{1.0, 0.2, 0.1}, {0.0, 2.0, 0.3}, {0.0, 0.0, 3.0}}), 0.7);
+        final var other = new Accuracy2D(Matrix.diagonal(new double[]{1.0, 2.0}), 0.3);
+        final var expected = new Matrix(destination.getCovarianceMatrix());
+
+        assertThrows(IllegalArgumentException.class, () -> destination.copyFrom(other));
+        assertThrows(IllegalArgumentException.class, () -> other.copyTo(destination));
+
+        assertEquals(expected, destination.getCovarianceMatrix());
+        assertEquals(0.7, destination.getConfidence(), 0.0);
+    }
+
+    /**
+     * Checks that null arguments throw and that copying into itself has no effect.
+     */
+    @Test
+    void copyFrom_whenNullOrSelf_throwsNullPointerExceptionOrKeepsState() throws AlgebraException {
+        final var accuracy = new Accuracy3D(covarianceOf(new double[][]{{1.0, 0.2, 0.1}, {0.0, 2.0, 0.3}, {0.0, 0.0, 3.0}}), 0.7);
+        final var expected = new Matrix(accuracy.getCovarianceMatrix());
+        final var expectedValues = accuracy.sqrtSingularValues.clone();
+
+        assertThrows(NullPointerException.class, () -> accuracy.copyFrom(null));
+        assertThrows(NullPointerException.class, () -> accuracy.copyTo(null));
+        assertThrows(NullPointerException.class, () -> new Accuracy3D((Accuracy3D) null));
+
+        accuracy.copyFrom(accuracy);
+        accuracy.copyTo(accuracy);
+
+        assertEquals(expected, accuracy.getCovarianceMatrix());
+        assertArrayEquals(expectedValues, accuracy.sqrtSingularValues, 0.0);
+        assertEquals(0.7, accuracy.getConfidence(), 0.0);
+    }
+
     private static double[][] randomFactor(final Random random) {
         final var a = new double[3][3];
         for (var i = 0; i < 3; i++) {
