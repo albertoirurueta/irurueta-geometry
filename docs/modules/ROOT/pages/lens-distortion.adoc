@@ -428,9 +428,9 @@ The constants of the code are:
   coordinates up to one) when the requested one is smaller, because a smaller residual may not be reachable in floating
   point;
 * the segments are checked at samples at most `SAMPLE_LENGTH = 0.25` apart (a quarter of a unit resolves the folds of
-  the models in normalised coordinates), with at least 2 intervals after the fast path and 1 in each step of the
-  continuation, and at most `MAX_INTERVALS = 1024` of them (a longer segment is far outside any usable model, and is
-  not connected);
+  the models in normalised coordinates), or a tenth of the distance to the origin when it is larger
+  (`RELATIVE_SAMPLE_LENGTH = 0.1`), so the number of samples only grows with the logarithm of the radius of far points.
+  There are at least 2 intervals after the fast path and 1 in each step of the continuation;
 * in each interval, with stem:[d_a], stem:[d_m] and stem:[d_b] the determinants at its ends and at its midpoint, it must
   hold that stem:[|d_m - (d_a + d_b)/2| \le 0.5\,\min(d_a, d_m, d_b)] (`DIP_TOLERANCE = 0.5`); if not, a dip between
   the samples is suspected and the interval is split in two, up to `MAX_REFINEMENT_DEPTH = 24` times, and then it is

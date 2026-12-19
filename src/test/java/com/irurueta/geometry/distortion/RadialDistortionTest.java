@@ -810,6 +810,21 @@ class RadialDistortionTest {
     }
 
     @Test
+    void isUndistortedPointValid_whenPixelsAndDefaultIntrinsics_returnsExpectedResult() {
+        // focal length is 1, so the normalised radius is the one in pixels. The fold is at 1 / sqrt(3e-7) = 1826
+        final var distortion = new RadialDistortion(-1e-7, 0.0);
+
+        for (final var x : new double[]{200.0, 300.0, 1000.0, 1800.0}) {
+            final var undistorted = new InhomogeneousPoint2D(x, 0.0);
+            assertTrue(distortion.isUndistortedPointValid(distort(distortion, undistorted), undistorted, 1e-6));
+        }
+        for (final var x : new double[]{1850.0, 2500.0}) {
+            final var undistorted = new InhomogeneousPoint2D(x, 0.0);
+            assertFalse(distortion.isUndistortedPointValid(distort(distortion, undistorted), undistorted, 1e-6));
+        }
+    }
+
+    @Test
     void isUndistortedPointValid_whenIntrinsicsCenterAndSkewAreSet_returnsExpectedResult()
             throws RadialDistortionException {
         final var center = new InhomogeneousPoint2D(320.0, 240.0);

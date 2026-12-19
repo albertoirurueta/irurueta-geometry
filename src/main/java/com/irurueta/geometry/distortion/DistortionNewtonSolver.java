@@ -69,16 +69,17 @@ final class DistortionNewtonSolver {
     private static final int EVALUATION_LENGTH = 6;
 
     /**
-     * Maximum distance between consecutive samples of the determinant along a segment. The determinant of the
+     * Maximum distance between consecutive samples of the determinant along a segment, near the origin. The determinant of the
      * models varies smoothly at the scale of normalised coordinates, so a quarter of a unit resolves their folds.
      */
     private static final double SAMPLE_LENGTH = 0.25;
 
     /**
-     * Maximum number of intervals of a segment. Longer segments are far outside any usable model and would be
-     * too expensive to check.
+     * Maximum distance between consecutive samples, as a fraction of the distance to the origin, when it is larger than
+     * {@link #SAMPLE_LENGTH}. Far from the origin the models vary at the scale of the radius, so the number of samples
+     * only grows with its logarithm.
      */
-    private static final int MAX_INTERVALS = 1024;
+    private static final double RELATIVE_SAMPLE_LENGTH = 0.1;
 
     /**
      * Maximum number of times an interval is split in two when the determinant does not behave linearly (2^24
@@ -173,8 +174,9 @@ final class DistortionNewtonSolver {
      * Checks whether the determinant of the Jacobian of a map is valid (finite and positive) along the segment
      * from point {@code a} to point {@code b}.
      * <p>
-     * The segment is split in {@code max(2, ceil(length / 0.25))} intervals, and the determinant is evaluated at
-     * the midpoint of each one, which is accepted when it is close to the average of the determinants at its ends.
+     * The segment is split in at least 2 intervals, each not longer than the largest of 0.25 and a tenth of the
+     * distance from its start to the origin, so that far points are also checked with few evaluations. The
+     * determinant is evaluated at the midpoint of each one, which is accepted when it is close to the average of the determinants at its ends.
      * Otherwise, the interval is split in two and the test is repeated, up to a maximum depth.
      *
      * @param map map being checked.
@@ -183,7 +185,7 @@ final class DistortionNewtonSolver {
      * @param bx  x coordinate of the second point.
      * @param by  y coordinate of the second point.
      * @return true if the determinant stays valid along the segment, false otherwise (also if the segment is not
-     * finite or too long).
+     * finite).
      */
     static boolean isConnected(final PlaneMap map, final double ax, final double ay, final double bx,
                                final double by) {
@@ -372,10 +374,12 @@ final class DistortionNewtonSolver {
     private static boolean isConnected(final PlaneMap map, final double ax, final double ay, final double bx,
                                        final double by, final int minIntervals, final double[] buffer) {
         final var length = Math.hypot(bx - ax, by - ay);
-        if (!Double.isFinite(length) || length / SAMPLE_LENGTH > MAX_INTERVALS) {
+        if (!Double.isFinite(length)) {
             return false;
         }
-        final var intervals = Math.max(minIntervals, (int) Math.ceil(length / SAMPLE_LENGTH));
+        final var maxStep = length / minIntervals;
+        // a shorter step would be lost by rounding when it is added to the distance, and the loop would not advance
+        final var minStep = Math.max(SAMPLE_LENGTH, Math.ulp(length));
 
         map.evaluate(ax, ay, buffer);
         if (!isValid(buffer)) {
@@ -384,8 +388,11 @@ final class DistortionNewtonSolver {
         var previousX = ax;
         var previousY = ay;
         var previousDet = determinant(buffer);
-        for (var i = 1; i <= intervals; i++) {
-            final var t = (double) i / intervals;
+        var distance = 0.0;
+        while (distance < length) {
+            final var sampleLength = Math.max(minStep, RELATIVE_SAMPLE_LENGTH * Math.hypot(previousX, previousY));
+            distance = Math.min(length, distance + Math.min(maxStep, sampleLength));
+            final var t = distance / length;
             final var nextX = ax + t * (bx - ax);
             final var nextY = ay + t * (by - ay);
             map.evaluate(nextX, nextY, buffer);

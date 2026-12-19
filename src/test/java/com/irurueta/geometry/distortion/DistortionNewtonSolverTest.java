@@ -335,8 +335,44 @@ class DistortionNewtonSolverTest {
     }
 
     @Test
-    void isConnected_whenSegmentIsTooLong_returnsFalse() {
-        assertFalse(DistortionNewtonSolver.isConnected(identityMap(), 0.0, 0.0, 1000.0, 0.0));
+    void solve_whenPointIsFar_returnsPreimageWithFewEvaluations() throws DistortionException {
+        final var identity = identityMap();
+        for (final var radius : new double[]{300.0, 1e3, 1e6, 1e9, 1e12}) {
+            final var evaluations = new int[1];
+            final DistortionNewtonSolver.PlaneMap map = (x, y, values) -> {
+                evaluations[0]++;
+                identity.evaluate(x, y, values);
+            };
+            final var result = new double[2];
+
+            DistortionNewtonSolver.solve(map, radius, -radius, 50, 1e-12, result);
+
+            assertEquals(radius, result[0], 0.0);
+            assertEquals(-radius, result[1], 0.0);
+            // the number of samples grows with the logarithm of the radius
+            assertTrue(evaluations[0] < 1000, "radius " + radius + " evaluations " + evaluations[0]);
+        }
+    }
+
+    @Test
+    void isConnected_whenSegmentIsLong_returnsTrueOnlyWithoutFold() {
+        assertTrue(DistortionNewtonSolver.isConnected(identityMap(), 0.0, 0.0, 1000.0, 0.0));
+        assertTrue(DistortionNewtonSolver.isConnected(identityMap(), 0.0, 0.0, -1e12, 1e12));
+        // towards the origin, where the sample length is below the resolution of the distance
+        assertTrue(DistortionNewtonSolver.isConnected(identityMap(), 1e18, 0.0, 0.0, 0.0));
+
+        // the determinant is only negative between radii 1 and 1.4, close to the origin of a long segment
+        final DistortionNewtonSolver.PlaneMap map = (x, y, result) -> {
+            final var r2 = x * x + y * y;
+            result[0] = x;
+            result[1] = y;
+            result[2] = 1.0;
+            result[3] = 0.0;
+            result[4] = 0.0;
+            result[5] = (r2 - 1.0) * (r2 - 2.0);
+        };
+        assertFalse(DistortionNewtonSolver.isConnected(map, 0.0, 0.0, 1e6, 0.0));
+        assertFalse(DistortionNewtonSolver.isConnected(map, 1e6, 0.0, 0.0, 0.0));
     }
 
     @Test

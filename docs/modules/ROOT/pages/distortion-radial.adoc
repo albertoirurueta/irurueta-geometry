@@ -212,7 +212,7 @@ stem:[-0.1936], and with stem:[k_1 = 0.5] the image of 1.5, stem:[3.1875], is un
 pixels when the intrinsic parameters are set) and stem:[\det\mathbf{J}] stays positive along the segment from the center
 to `undistorted`, normalised with the intrinsic parameters, that is, if it is the point of the branch of the origin.
 The check is sampled, so a fold narrower than the sampling resolution (a quarter of a unit in normalised coordinates,
-refined where the determinant dips) might be missed. It returns `false` for a non finite value and throws
+or a tenth of the radius beyond 2.5 units, refined where the determinant dips) might be missed. It returns `false` for a non finite value and throws
 `IllegalArgumentException` if the tolerance is not positive. It never changes the results of either `undistort`:
 
 [source,java]
