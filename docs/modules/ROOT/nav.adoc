@@ -8,6 +8,7 @@
 ** xref:points-lines-planes.adoc[]
 ** xref:conics-quadrics.adoc[]
 ** xref:triangles-polygons.adoc[]
+** xref:meshes.adoc[]
 ** xref:voronoi-diagrams.adoc[]
 ** xref:boxes-kdtrees.adoc[]
 ** xref:copying-entities.adoc[]

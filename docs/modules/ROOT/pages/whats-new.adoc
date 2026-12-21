@@ -6,6 +6,13 @@ NOTE: This documentation was generated with the assistance of AI. Please report 
 
 == Unreleased
 
+* ✨ New package `com.irurueta.geometry.mesh` with `TriangleMesh3D`, an indexed triangle mesh stored in primitive arrays
+  (coordinates and triangle indices) with optional per-vertex normals, colours and two sets of texture coordinates. It
+  validates its data, converts from and to `List<Triangle3D>` (`fromTriangles`, `toTriangles`, merging vertices with an
+  optional tolerance), computes area, bounding box, triangle and vertex normals, answers adjacency queries (edges,
+  triangles and neighbours of a vertex, boundary edges, manifold, closed and connected components, built lazily and
+  cached) and is `Serializable` and `Copyable`. See xref:meshes.adoc[]
+  (https://github.com/albertoirurueta/irurueta-geometry/issues/141[#141]).
 * ✨ New `Copyable` interface, implemented by every entity (points, lines, planes, conics, quadrics, circles, ellipses,
   spheres, ellipsoids, rectangles, triangles, polygons, boxes, rotations, affine parameters, transformations, accuracies,
   cameras, intrinsic parameters, lens distortions and `DistortedPinholeCamera`) with `copy()`, `copyFrom()`, `copyTo()` and a

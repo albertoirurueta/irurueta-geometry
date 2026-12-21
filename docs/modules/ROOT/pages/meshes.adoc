@@ -1,0 +1,276 @@
+= Triangle Meshes
+:description: TriangleMesh3D, the indexed triangle mesh of irurueta-geometry: array layout, per-vertex attributes, validation, conversion from and to Triangle3D lists, adjacency queries (edges, boundary, manifold, closed, connected components), measurements and copying.
+:keywords: TriangleMesh3D, indexed triangle mesh, shared vertices, adjacency, edge table, manifold, boundary edges, connected components, vertex normals, Triangle3D conversion, irurueta-geometry
+
+NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
+
+`TriangleMesh3D` (package `com.irurueta.geometry.mesh`) is an indexed triangle mesh: vertices are stored once and the
+triangles refer to them by index. The triangulators of the library return a `List<Triangle3D>`, where every triangle owns
+three `Point3D` objects, so nothing tells which triangles share a vertex or an edge and there is no place for per-vertex
+data. The mesh adds shared vertices, optional per-vertex attributes, validation, adjacency queries and measurements.
+Instances are not thread-safe: they are meant to be used from a single thread. See xref:triangles-polygons.adoc[] for
+`Triangle3D` and xref:copying-entities.adoc[] for `Copyable`.
+
+== Data model
+
+All the data live in primitive arrays, indexed as shown below. `V` is the number of vertices and `T` the number of
+triangles.
+
+[cols="2,2,3",options="header"]
+|===
+|Array |Length |Content
+
+|`coordinates` (`double[]`)
+|`3 V`
+|`x, y, z` of each vertex.
+
+|`indices` (`int[]`)
+|`3 T`
+|Vertex indices of each triangle, in winding order. Every index is between `0` and `V - 1`.
+
+|`normals` (`double[]`, optional)
+|`3 V`
+|Normal of each vertex.
+
+|`colors` (`float[]`, optional)
+|`colorComponents * V`
+|Colour of each vertex, with 1 to 4 components (grey, grey and alpha, RGB or RGBA). Components are between `0.0f` and
+`1.0f` by convention, which is not validated.
+
+|`textureCoordinates`, `textureCoordinates2` (`float[]`, optional)
+|`2 V`
+|Two sets of texture coordinates (`u, v`) of each vertex.
+|===
+
+An absent attribute is `null`: the whole-array getters return `null` and `areNormalsAvailable()`, `areColorsAvailable()`,
+`areTextureCoordinatesAvailable()` and `areTextureCoordinates2Available()` tell whether it exists. Normals are `double`
+because they are geometry; colours and texture coordinates are rendering data and are `float`.
+
+The mesh never hands out its internal arrays: constructors and setters copy their input, and getters return copies. That is
+what lets the mesh know when its cached adjacency is stale.
+
+=== Validation
+
+The constructors and setters throw `IllegalArgumentException`, leaving the mesh unchanged, when the length of
+`coordinates` or `indices` is not a multiple of 3, an index is negative or not lower than `V`, the length of an attribute
+does not match `V`, or colours are given with a number of components outside `1..4`. `null` coordinates or indices throw
+`NullPointerException`.
+
+=== Adjacency data
+
+Adjacency is built lazily by the first adjacency query, from the triangle indices only, and is kept in package-private
+arrays. Half-edge `h = 3 t + k` is the side of triangle `t` that goes from `indices[h]` to `indices[3 t + (k + 1) mod 3]`.
+Every distinct edge is stored once with the list of all its triangles, so an edge shared by three or more triangles is
+answered completely.
+
+[cols="2,2,3",options="header"]
+|===
+|Array |Length |Content
+
+|`edgeVertices`
+|`2 E`
+|`(lower, higher)` vertex of each edge, sorted by lower and then higher vertex.
+
+|`edgeOffsets`, `edgeHalfEdges`
+|`E + 1`, one per valid half-edge
+|Half-edges of each edge; the triangle of half-edge `h` is `h / 3`.
+
+|`halfEdgeEdges`
+|`3 T`
+|Edge of each half-edge, `-1` for skipped triangles.
+
+|`vertexOffsets`, `vertexTriangles`
+|`V + 1`, one per valid corner
+|Triangles around each vertex.
+
+|`triangleComponents`
+|`T`
+|Connected component of each triangle, `-1` for skipped triangles.
+|===
+
+Building it is linear except for one sort of the half-edges, and takes about 0.14 s for a grid of 200 000 triangles.
+
+== Class diagram
+
+[mermaid]
+....
+classDiagram
+    class Copyable~T~ {
+        &lt;&lt;interface&gt;&gt;
+        +copy() T
+        +copyFrom(T other)
+        +copyTo(T result)
+    }
+    class TriangleMesh3D {
+        -double[] coordinates
+        -int[] indices
+        -double[] normals
+        -float[] colors
+        -int colorComponents
+        -float[] textureCoordinates
+        -float[] textureCoordinates2
+        +fromTriangles(List~Triangle3D~ triangles, double tolerance) TriangleMesh3D
+        +toTriangles() List~Triangle3D~
+        +getArea() double
+        +getBoundingBox() Box3D
+        +computeVertexNormals() double[]
+        +getNumberOfEdges() int
+        +isManifold() boolean
+        +isClosed() boolean
+        +getNumberOfConnectedComponents() int
+    }
+    class TriangleMeshAdjacency {
+        edge table, vertex fans, components
+    }
+    class Triangle3D
+    class Box3D
+    Copyable~T~ &lt;|.. TriangleMesh3D
+    TriangleMesh3D ..> Triangle3D : converts from and to
+    TriangleMesh3D ..> Box3D : bounding box
+    TriangleMesh3D --> "0..1" TriangleMeshAdjacency : cached
+....
+
+`TriangleMeshAdjacency` is package-private: it is reached only through the adjacency methods of `TriangleMesh3D`.
+
+== API
+
+=== Construction and attributes
+
+[source,java]
+----
+// A triangle (0, 1, 2) with one colour per vertex
+final var coordinates = new double[]{0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0};
+final var indices = new int[]{0, 1, 2};
+final var colors = new float[]{1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f};
+
+final var mesh = new TriangleMesh3D(coordinates, indices, null, colors, 3, null, null);
+mesh.getNumberOfVertices();   // 3
+mesh.areColorsAvailable();    // true
+mesh.areNormalsAvailable();   // false
+
+mesh.setColors(null, 0);      // removes the colours
+mesh.setTriangle(0, 0, 2, 1); // flips the winding
+mesh.setVertex(2, 0.0, 2.0, 0.0);
+----
+
+Per-element access uses `getVertex(vertex)`, `vertex(vertex, result)`, `getTriangle(triangle)` and
+`triangle(triangle, result)`; whole arrays use `setMesh`, `setCoordinates`, `setIndices` and the attribute setters.
+
+=== Conversion from and to triangles
+
+[source,java]
+----
+final List<Triangle3D> soup = ...;
+
+// Exact merge: only points with the same coordinates share a vertex (-0.0 and 0.0 are the same)
+final var mesh = TriangleMesh3D.fromTriangles(soup);
+// Merge points closer than 1e-6
+final var merged = TriangleMesh3D.fromTriangles(soup, 1e-6);
+
+final List<Triangle3D> triangles = mesh.toTriangles(); // same order and winding, no shared points
+----
+
+With a positive tolerance the merge is greedy: points are visited in input order and every later point within the
+tolerance of a kept vertex takes its index. The kept coordinates are those of the first point (they are not averaged), and
+triangles that collapse are kept, so the mesh always has as many triangles as the input. Vertex attributes are not
+converted. A negative or `NaN` tolerance throws `IllegalArgumentException`.
+
+=== Measurements
+
+[source,java]
+----
+final var area = mesh.getArea();
+final var box = mesh.getBoundingBox();          // NotAvailableException when there are no vertices
+final var triangleNormals = mesh.getTriangleNormals();   // 3 values per triangle
+final var vertexNormals = mesh.computeVertexNormals();   // 3 values per vertex
+----
+
+Measurements are computed from the arrays on every call. The area of a triangle is `0.5 |(b - a) x (c - a)|`. The normal of
+a triangle is the unit vector of that cross product, or the zero vector when the triangle is
+xref:#degenerate[degenerate]. A vertex normal adds the
+unnormalised cross product of every triangle around the vertex (so larger triangles weigh more) and normalises the sum;
+a vertex that no triangle uses gets the zero vector. `computeVertexNormals()` does not modify the stored normals. The
+bounding box covers every vertex, used by a triangle or not.
+
+=== Adjacency queries
+
+[source,java]
+----
+mesh.getNumberOfEdges();
+mesh.getEdges();                       // (lower, higher) per edge
+mesh.getVertexTriangles(4);            // triangles around vertex 4
+mesh.getVertexNeighbors(4);            // vertices joined to vertex 4
+mesh.getEdgeTriangles(0, 2);           // empty array if 0 and 2 are not joined
+mesh.getBoundaryEdges();
+mesh.isManifold();
+mesh.isClosed();
+mesh.getNumberOfConnectedComponents();
+mesh.getTriangleComponents();          // component of each triangle
+mesh.isAdjacencyAvailable();           // true once built
+----
+
+The adjacency is discarded when the triangle indices change (`setMesh`, `setIndices`, `setTriangle`) and rebuilt by the
+next query. Changing coordinates or attributes keeps it, because it depends on the indices and on the number of
+vertices only. A vertex out of range throws `IllegalArgumentException`.
+
+=== Copying and serialization
+
+`TriangleMesh3D` is `Serializable` and `Copyable<TriangleMesh3D>`: `copy()`, `copyFrom()`, `copyTo()` and the copy
+constructor make deep, exact copies that share no array with the source and include the cached adjacency, if any. See
+xref:copying-entities.adoc[].
+
+== Definitions
+
+[cols="1,3",options="header"]
+|===
+|Term |Definition
+
+|Edge
+|Unordered pair of vertices that are consecutive in at least one triangle.
+
+|Boundary edge
+|Edge that belongs to exactly one triangle.
+
+|Manifold
+|No edge belongs to more than two triangles, and the triangles around every vertex form one fan (they are connected
+through the edges that contain the vertex). Winding consistency is not checked. A mesh without triangles is manifold.
+
+|Closed
+|At least one edge and no boundary edge.
+
+|Connected component
+|Group of triangles linked through shared edges. Two parts that touch only at one vertex are two components, and the mesh
+is not manifold.
+|===
+
+image::mesh-edge-cases.svg[Interior edge with two triangles, boundary edge with one triangle and non-manifold edge with three triangles]
+
+image::mesh-vertex-cases.svg[Closed fan, open fan and two fans that touch at one vertex]
+
+For example, the unit cube (8 vertices, 12 triangles) has 18 edges, no boundary edge, one component, and is manifold and
+closed; a flat grid of 2x2 quads (9 vertices, 8 triangles) is manifold, not closed, and has 8 boundary edges.
+
+[#degenerate]
+=== Degenerate triangles
+
+Degenerate triangles are accepted and ignored, not rejected; removing them is left to mesh cleaning.
+
+* A triangle that repeats a vertex index has no edges, is not listed around its vertices and has component `-1`.
+* A zero-area triangle with three different indices takes part in the adjacency as any other.
+* A triangle has zero area when its vertices are collinear up to the rounding error of their coordinates: the norm of the
+  cross product is not above `8 ulp(1) m (|b - a| + |c - a|)`, where `m` is the largest absolute coordinate of the triangle.
+* Both add nothing to the area or to the vertex normals, and the normal of such a triangle is the zero vector.
+
+== Key classes
+
+* `TriangleMesh3D`
+* `Triangle3D`, `Box3D`, `Copyable` (see xref:triangles-polygons.adoc[], xref:boxes-kdtrees.adoc[] and
+  xref:copying-entities.adoc[])
+* `TriangleMeshAdjacency` (package-private helper)
+
+== Related pages
+
+* xref:triangles-polygons.adoc[] -- `Triangle3D`, the soup representation the mesh converts from and to.
+* xref:triangulation.adoc[] -- the triangulators, which return triangle lists that `fromTriangles` can index.
+* xref:boxes-kdtrees.adoc[] -- `Box3D` and `KDTree3D`, used for the bounding box and the merge with a tolerance.
+* xref:copying-entities.adoc[] -- the `Copyable` contract.
