@@ -749,6 +749,19 @@ class TriangleMesh3DTest {
     }
 
     @Test
+    void getSignedVolume_whenSmallCubeIsFarFromOrigin_returnsPositiveVolume() {
+        final var side = 0.125;
+        final var coordinates = MeshTestData.cubeCoordinates();
+        final var offset = new double[]{4194304.0, 524288.0, 128.0};
+        for (var i = 0; i < coordinates.length; i++) {
+            coordinates[i] = offset[i % 3] + side * coordinates[i];
+        }
+        final var mesh = new TriangleMesh3D(coordinates, MeshTestData.cubeIndices());
+
+        assertEquals(side * side * side, mesh.getSignedVolume(), ABSOLUTE_ERROR);
+    }
+
+    @Test
     void getSignedVolume_whenEmpty_returnsZero() {
         assertEquals(0.0, new TriangleMesh3D().getSignedVolume(), 0.0);
     }

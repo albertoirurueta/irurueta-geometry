@@ -451,6 +451,31 @@ class MeshCleanerTest {
     }
 
     @Test
+    void orientConsistently_whenSmallCubeIsFarFromOrigin_pointsOutwards() {
+        final var side = 0.125;
+        final var offset = new double[]{4194304.0, 524288.0, 128.0};
+        final var cube = MeshTestData.cubeCoordinates();
+        final var all = new int[12];
+        for (var t = 0; t < 12; t++) {
+            all[t] = t;
+        }
+        // several placements, because rounding makes the sign of an origin based volume random
+        for (var step = 0; step < 50; step++) {
+            final var coordinates = new double[cube.length];
+            for (var i = 0; i < cube.length; i++) {
+                coordinates[i] = offset[i % 3] + step * 1234.5678 + side * cube[i];
+            }
+            final var outwards = new TriangleMesh3D(coordinates, MeshTestData.cubeIndices());
+            final var inwards = new TriangleMesh3D(coordinates, flip(MeshTestData.cubeIndices(), all));
+
+            assertEquals(0, MeshCleaner.orientConsistently(outwards).changedTriangles());
+            final var result = MeshCleaner.orientConsistently(inwards);
+            assertEquals(12, result.changedTriangles());
+            assertArrayEquals(MeshTestData.cubeIndices(), result.mesh().getIndices());
+        }
+    }
+
+    @Test
     void orientConsistently_whenCubeIsConsistent_flipsNone() {
         final var result = MeshCleaner.orientConsistently(cube());
 

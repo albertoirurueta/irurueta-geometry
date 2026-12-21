@@ -450,6 +450,13 @@ public final class MeshCleaner {
      */
     private static double signedVolume(final double[] coordinates, final int[] indices, final boolean[] flip,
                                        final List<Integer> members) {
+        // vertices are taken relative to a vertex of the component, so that the sign is reliable when the mesh is
+        // far from the origin compared with its size
+        final var reference = indices[members.get(0) * TriangleMesh3D.VERTICES_PER_TRIANGLE]
+                * TriangleMesh3D.COORDINATES_PER_VERTEX;
+        final var refX = coordinates[reference];
+        final var refY = coordinates[reference + 1];
+        final var refZ = coordinates[reference + 2];
         var sum = 0.0;
         for (final int t : members) {
             final var offset = t * TriangleMesh3D.VERTICES_PER_TRIANGLE;
@@ -458,10 +465,7 @@ public final class MeshCleaner {
                     * TriangleMesh3D.COORDINATES_PER_VERTEX;
             final var c = (flip[t] ? indices[offset + 1] : indices[offset + 2])
                     * TriangleMesh3D.COORDINATES_PER_VERTEX;
-            final var x = coordinates[b + 1] * coordinates[c + 2] - coordinates[b + 2] * coordinates[c + 1];
-            final var y = coordinates[b + 2] * coordinates[c] - coordinates[b] * coordinates[c + 2];
-            final var z = coordinates[b] * coordinates[c + 1] - coordinates[b + 1] * coordinates[c];
-            sum += coordinates[a] * x + coordinates[a + 1] * y + coordinates[a + 2] * z;
+            sum += TriangleMesh3D.tripleProduct(coordinates, a, b, c, refX, refY, refZ);
         }
         return sum;
     }
