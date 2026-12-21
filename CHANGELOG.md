@@ -9,6 +9,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Added `getSeed()`/`setSeed(Long)` to every robust estimator (RANSAC, LMedS, MSAC, PROSAC and PROMedS of transformations,
+  rotations, points, lines, planes, conics, quadrics, circles, spheres, pinhole cameras and lens distortions). A non-null
+  seed is passed to the inner `irurueta-numerical` estimator and re-applied on every `estimate()`, so the same seed and
+  data give the same result; `null` (the default) keeps the previous unseeded behaviour. Requires `irurueta-numerical`
+  1.8.0 (#139).
 - Added the `Copyable` interface (`copy()`, `copyFrom()`, `copyTo()`), implemented by every entity: points, lines, planes,
   conics, quadrics, circles, ellipses, spheres, ellipsoids, rectangles, triangles, polygons, boxes, rotations, affine
   parameters, transformations, accuracies, `PinholeCamera`, `PinholeCameraIntrinsicParameters`, lens distortions and

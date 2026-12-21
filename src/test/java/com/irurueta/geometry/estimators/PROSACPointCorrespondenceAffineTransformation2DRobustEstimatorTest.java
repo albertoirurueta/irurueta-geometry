@@ -29,11 +29,17 @@ import com.irurueta.statistics.UniformRandomizer;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class PROSACPointCorrespondenceAffineTransformation2DRobustEstimatorTest
         implements AffineTransformation2DRobustEstimatorListener {
+
+    private static final long SEED = 1234L;
+
+    // last-ulp differences between interpreted and JIT compiled floating point code
+    private static final double SEED_TOLERANCE = 1e-12;
 
     private static final double MIN_RANDOM_VALUE = -1000.0;
     private static final double MAX_RANDOM_VALUE = 1000.0;
@@ -113,6 +119,7 @@ class PROSACPointCorrespondenceAffineTransformation2DRobustEstimatorTest
                 estimator.getThreshold(), 0.0);
         assertEquals(PROSACPointCorrespondenceAffineTransformation2DRobustEstimator.DEFAULT_CONFIDENCE,
                 estimator.getConfidence(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(PROSACPointCorrespondenceAffineTransformation2DRobustEstimator.DEFAULT_MAX_ITERATIONS,
                 estimator.getMaxIterations());
         assertEquals(RobustEstimatorMethod.PROSAC, estimator.getMethod());
@@ -419,6 +426,74 @@ class PROSACPointCorrespondenceAffineTransformation2DRobustEstimatorTest
         // Force IllegalArgumentException
         final var qualityScores2 = new double[1];
         assertThrows(IllegalArgumentException.class, () -> estimator.setQualityScores(qualityScores2));
+    }
+
+    @Test
+    void setSeed_whenValueProvided_updatesValue() throws LockedException {
+        final var estimator = new PROSACPointCorrespondenceAffineTransformation2DRobustEstimator();
+
+        // check default value
+        assertNull(estimator.getSeed());
+
+        // set new value
+        estimator.setSeed(1234L);
+
+        // check correctness
+        assertEquals(1234L, estimator.getSeed());
+
+        // disable seeding
+        estimator.setSeed(null);
+
+        assertNull(estimator.getSeed());
+    }
+
+    @Test
+    void estimate_whenSeeded_returnsSameResult() throws LockedException, NotReadyException, WrongSizeException,
+            RobustEstimatorException {
+        final var randomizer = new UniformRandomizer(new Random(SEED));
+        final var a = new Matrix(AffineTransformation2D.INHOM_COORDS, AffineTransformation2D.INHOM_COORDS);
+        a.setElementAt(0, 0, 1.1);
+        a.setElementAt(0, 1, 0.2);
+        a.setElementAt(1, 0, -0.1);
+        a.setElementAt(1, 1, 0.9);
+        final var transformation = new AffineTransformation2D(a, new double[]{0.5, -0.3});
+
+        final var n = 100;
+        final var qualityScores = new double[n];
+        final var inputItems = new ArrayList<Point2D>();
+        final var outputItems = new ArrayList<Point2D>();
+        for (var i = 0; i < n; i++) {
+            final var input = new InhomogeneousPoint2D(
+                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
+            final var output = transformation.transformAndReturnNew(input);
+            if (i % 5 == 0) {
+                // outlier
+                outputItems.add(new InhomogeneousPoint2D(output.getInhomX() + 50.0, output.getInhomY() - 30.0));
+            } else {
+                outputItems.add(output);
+            }
+            inputItems.add(input);
+            qualityScores[i] = i % 5 == 0 ? 0.1 : 1.0;
+        }
+
+        final var estimator1 = new PROSACPointCorrespondenceAffineTransformation2DRobustEstimator(this,
+                inputItems, outputItems, qualityScores);
+        estimator1.setThreshold(THRESHOLD);
+        estimator1.setSeed(SEED);
+
+        final var result1 = estimator1.estimate();
+        final var result2 = estimator1.estimate();
+
+        final var estimator2 = new PROSACPointCorrespondenceAffineTransformation2DRobustEstimator(this,
+                inputItems, outputItems, qualityScores);
+        estimator2.setThreshold(THRESHOLD);
+        estimator2.setSeed(SEED);
+
+        final var result3 = estimator2.estimate();
+
+        assertArrayEquals(result1.asMatrix().getBuffer(), result2.asMatrix().getBuffer(), SEED_TOLERANCE);
+        assertArrayEquals(result1.asMatrix().getBuffer(), result3.asMatrix().getBuffer(), SEED_TOLERANCE);
     }
 
     @Test
@@ -784,6 +859,7 @@ class PROSACPointCorrespondenceAffineTransformation2DRobustEstimatorTest
         final var qualityScores = new double[PointCorrespondenceAffineTransformation2DRobustEstimator.MINIMUM_SIZE];
         assertThrows(LockedException.class, () -> estimator.setQualityScores(qualityScores));
         assertThrows(LockedException.class, () -> estimator.setConfidence(0.5));
+        assertThrows(LockedException.class, () -> estimator.setSeed(1L));
         assertThrows(LockedException.class, () -> estimator.setMaxIterations(10));
         assertThrows(LockedException.class, estimator::estimate);
         assertTrue(estimator.isLocked());

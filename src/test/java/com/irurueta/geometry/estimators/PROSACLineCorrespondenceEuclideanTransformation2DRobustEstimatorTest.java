@@ -49,6 +49,14 @@ class PROSACLineCorrespondenceEuclideanTransformation2DRobustEstimatorTest imple
      */
     private static final long SEED = 7405L;
 
+    // last-ulp differences between interpreted and JIT compiled floating point code
+    private static final double SEED_TOLERANCE = 1e-12;
+
+    /**
+     * Seed of the estimators.
+     */
+    private static final long ESTIMATOR_SEED = 1234L;
+
     /**
      * Number of times randomized estimations are repeated.
      */
@@ -260,6 +268,7 @@ class PROSACLineCorrespondenceEuclideanTransformation2DRobustEstimatorTest imple
         assertEquals(LineCorrespondenceEuclideanTransformation2DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(LineCorrespondenceEuclideanTransformation2DRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertEquals(LineCorrespondenceEuclideanTransformation2DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0f);
+        assertNull(estimator.getSeed());
         assertEquals(RobustEstimatorMethod.PROSAC, estimator.getMethod());
         assertNull(estimator.getInputLines());
         assertNull(estimator.getOutputLines());
@@ -292,6 +301,7 @@ class PROSACLineCorrespondenceEuclideanTransformation2DRobustEstimatorTest imple
         assertEquals(LineCorrespondenceEuclideanTransformation2DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(LineCorrespondenceEuclideanTransformation2DRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertEquals(LineCorrespondenceEuclideanTransformation2DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0f);
+        assertNull(estimator.getSeed());
         assertEquals(RobustEstimatorMethod.PROSAC, estimator.getMethod());
         assertSame(inputLines, estimator.getInputLines());
         assertSame(outputLines, estimator.getOutputLines());
@@ -322,6 +332,7 @@ class PROSACLineCorrespondenceEuclideanTransformation2DRobustEstimatorTest imple
         assertEquals(LineCorrespondenceEuclideanTransformation2DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(LineCorrespondenceEuclideanTransformation2DRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertEquals(LineCorrespondenceEuclideanTransformation2DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0f);
+        assertNull(estimator.getSeed());
         assertEquals(RobustEstimatorMethod.PROSAC, estimator.getMethod());
         assertNull(estimator.getInputLines());
         assertNull(estimator.getOutputLines());
@@ -354,6 +365,7 @@ class PROSACLineCorrespondenceEuclideanTransformation2DRobustEstimatorTest imple
         assertEquals(LineCorrespondenceEuclideanTransformation2DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(LineCorrespondenceEuclideanTransformation2DRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertEquals(LineCorrespondenceEuclideanTransformation2DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0f);
+        assertNull(estimator.getSeed());
         assertEquals(RobustEstimatorMethod.PROSAC, estimator.getMethod());
         assertSame(inputLines, estimator.getInputLines());
         assertSame(outputLines, estimator.getOutputLines());
@@ -385,6 +397,7 @@ class PROSACLineCorrespondenceEuclideanTransformation2DRobustEstimatorTest imple
         assertEquals(LineCorrespondenceEuclideanTransformation2DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(LineCorrespondenceEuclideanTransformation2DRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertEquals(LineCorrespondenceEuclideanTransformation2DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0f);
+        assertNull(estimator.getSeed());
         assertEquals(RobustEstimatorMethod.PROSAC, estimator.getMethod());
         assertNull(estimator.getInputLines());
         assertNull(estimator.getOutputLines());
@@ -418,6 +431,7 @@ class PROSACLineCorrespondenceEuclideanTransformation2DRobustEstimatorTest imple
         assertEquals(LineCorrespondenceEuclideanTransformation2DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(LineCorrespondenceEuclideanTransformation2DRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertEquals(LineCorrespondenceEuclideanTransformation2DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0f);
+        assertNull(estimator.getSeed());
         assertEquals(RobustEstimatorMethod.PROSAC, estimator.getMethod());
         assertSame(inputLines, estimator.getInputLines());
         assertSame(outputLines, estimator.getOutputLines());
@@ -449,6 +463,7 @@ class PROSACLineCorrespondenceEuclideanTransformation2DRobustEstimatorTest imple
         assertEquals(LineCorrespondenceEuclideanTransformation2DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(LineCorrespondenceEuclideanTransformation2DRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertEquals(LineCorrespondenceEuclideanTransformation2DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0f);
+        assertNull(estimator.getSeed());
         assertEquals(RobustEstimatorMethod.PROSAC, estimator.getMethod());
         assertNull(estimator.getInputLines());
         assertNull(estimator.getOutputLines());
@@ -482,6 +497,7 @@ class PROSACLineCorrespondenceEuclideanTransformation2DRobustEstimatorTest imple
         assertEquals(LineCorrespondenceEuclideanTransformation2DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(LineCorrespondenceEuclideanTransformation2DRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertEquals(LineCorrespondenceEuclideanTransformation2DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0f);
+        assertNull(estimator.getSeed());
         assertEquals(RobustEstimatorMethod.PROSAC, estimator.getMethod());
         assertSame(inputLines, estimator.getInputLines());
         assertSame(outputLines, estimator.getOutputLines());
@@ -793,6 +809,24 @@ class PROSACLineCorrespondenceEuclideanTransformation2DRobustEstimatorTest imple
     }
 
     /**
+     * Checks that the seed is null by default and can be updated.
+     *
+     * @throws LockedException if estimator is locked.
+     */
+    @Test
+    void setSeed_whenValueProvided_updatesValue() throws LockedException {
+        final var estimator = new PROSACLineCorrespondenceEuclideanTransformation2DRobustEstimator();
+
+        assertNull(estimator.getSeed());
+
+        estimator.setSeed(ESTIMATOR_SEED);
+        assertEquals(ESTIMATOR_SEED, estimator.getSeed());
+
+        estimator.setSeed(null);
+        assertNull(estimator.getSeed());
+    }
+
+    /**
      * Checks that estimating without input data throws a NotReadyException.
      */
     @Test
@@ -936,6 +970,38 @@ class PROSACLineCorrespondenceEuclideanTransformation2DRobustEstimatorTest imple
     }
 
     /**
+     * Checks that seeded estimators return exactly the same result on repeated estimations and
+     * between instances configured with the same seed and data.
+     *
+     * @throws Exception if estimation fails.
+     */
+    @Test
+    void estimate_whenSeeded_returnsSameResult() throws Exception {
+        final var random = new Random(SEED);
+        final var data = generateData(random);
+        final var estimatorA = createEstimator(data);
+        estimatorA.setSeed(ESTIMATOR_SEED);
+        estimatorA.setComputeAndKeepInliersEnabled(true);
+        final var estimatorB = createEstimator(data);
+        estimatorB.setSeed(ESTIMATOR_SEED);
+        estimatorB.setComputeAndKeepInliersEnabled(true);
+
+        final var result1 = estimatorA.estimate();
+        final var inliers1 = estimatorA.getInliersData().getInliers();
+        final var result2 = estimatorA.estimate();
+        final var inliers2 = estimatorA.getInliersData().getInliers();
+        final var result3 = estimatorB.estimate();
+        final var inliers3 = estimatorB.getInliersData().getInliers();
+
+        assertEquals(result1.getRotation().getTheta(), result2.getRotation().getTheta(), SEED_TOLERANCE);
+        assertEquals(result1.getRotation().getTheta(), result3.getRotation().getTheta(), SEED_TOLERANCE);
+        assertArrayEquals(result1.getTranslation(), result2.getTranslation(), SEED_TOLERANCE);
+        assertArrayEquals(result1.getTranslation(), result3.getTranslation(), SEED_TOLERANCE);
+        assertEquals(inliers1, inliers2);
+        assertEquals(inliers1, inliers3);
+    }
+
+    /**
      * Resets counters of listener events.
      */
     private void reset() {
@@ -958,6 +1024,7 @@ class PROSACLineCorrespondenceEuclideanTransformation2DRobustEstimatorTest imple
         assertThrows(LockedException.class, () -> estimator.setListener(this));
         assertThrows(LockedException.class, () -> estimator.setProgressDelta(VALID_PROGRESS_DELTA));
         assertThrows(LockedException.class, () -> estimator.setConfidence(VALID_CONFIDENCE));
+        assertThrows(LockedException.class, () -> estimator.setSeed(1L));
         assertThrows(LockedException.class, () -> estimator.setMaxIterations(VALID_MAX_ITERATIONS));
         assertThrows(LockedException.class, () -> estimator.setLines(lines, lines));
         assertThrows(LockedException.class, () -> estimator.setResultRefined(true));

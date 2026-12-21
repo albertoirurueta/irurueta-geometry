@@ -30,6 +30,11 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class RANSACConicRobustEstimatorTest implements ConicRobustEstimatorListener {
 
+    private static final long SEED = 1234L;
+
+    // last-ulp differences between interpreted and JIT compiled floating point code
+    private static final double SEED_TOLERANCE = 1e-12;
+
     private static final int MIN_POINTS = 500;
     private static final int MAX_POINTS = 1000;
 
@@ -101,6 +106,7 @@ class RANSACConicRobustEstimatorTest implements ConicRobustEstimatorListener {
         assertFalse(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(ConicRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(ConicRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(ConicRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertNull(estimator.getPoints());
@@ -122,6 +128,7 @@ class RANSACConicRobustEstimatorTest implements ConicRobustEstimatorListener {
         assertFalse(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(ConicRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(ConicRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(ConicRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertSame(points, estimator.getPoints());
@@ -165,6 +172,7 @@ class RANSACConicRobustEstimatorTest implements ConicRobustEstimatorListener {
         assertTrue(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(ConicRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(ConicRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(ConicRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertNull(estimator.getPoints());
@@ -181,6 +189,7 @@ class RANSACConicRobustEstimatorTest implements ConicRobustEstimatorListener {
         assertTrue(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(ConicRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(ConicRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(ConicRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertSame(points, estimator.getPoints());
@@ -230,6 +239,7 @@ class RANSACConicRobustEstimatorTest implements ConicRobustEstimatorListener {
 
         // check default value
         assertEquals(ConicRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
 
         // set new value
         estimator.setProgressDelta(0.5f);
@@ -320,6 +330,25 @@ class RANSACConicRobustEstimatorTest implements ConicRobustEstimatorListener {
     }
 
     @Test
+    void setSeed_whenValueProvided_updatesValue() throws LockedException {
+        final var estimator = new RANSACConicRobustEstimator();
+
+        // check default value
+        assertNull(estimator.getSeed());
+
+        // set new value
+        estimator.setSeed(SEED);
+
+        // check correctness
+        assertEquals(SEED, estimator.getSeed());
+
+        // reset to no seed
+        estimator.setSeed(null);
+
+        assertNull(estimator.getSeed());
+    }
+
+    @Test
     void estimate_whenInputHasOutliers_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
         final var randomizer = new UniformRandomizer();
 
@@ -393,6 +422,75 @@ class RANSACConicRobustEstimatorTest implements ConicRobustEstimatorListener {
         }
     }
 
+    @Test
+    void estimate_whenSeeded_returnsSameResult() throws LockedException, NotReadyException, RobustEstimatorException {
+        final var randomizer = new UniformRandomizer();
+
+        for (var t = 0; t < TIMES; t++) {
+            // instantiate a random circle
+            final var center = new HomogeneousPoint2D(
+                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE), 1.0);
+            final var radius = Math.abs(randomizer.nextDouble(MAX_RANDOM_VALUE / 2.0, MAX_RANDOM_VALUE));
+
+            final var circle = new Circle(center, radius);
+            final var conic = circle.toConic();
+
+            // compute points in the conic (i.e. circle) locus
+            final var nPoints = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
+            final var theta = (double) nPoints / 360.0 * Math.PI / 180.0;
+            final var errorRandomizer = new GaussianRandomizer(0.0, STD_ERROR);
+            final var points = new ArrayList<Point2D>();
+            final var pointsWithError = new ArrayList<Point2D>();
+            for (var i = 0; i < nPoints; i++) {
+                final var angle = theta * (double) i;
+                final var point = new HomogeneousPoint2D(
+                        center.getInhomX() + radius * Math.cos(angle),
+                        center.getInhomY() + radius * Math.sin(angle), 1.0);
+
+                Point2D pointWithError;
+                if (randomizer.nextInt(0, 100) < PERCENTAGE_OUTLIER) {
+                    // point is outlier
+                    final var errorX = errorRandomizer.nextDouble();
+                    final var errorY = errorRandomizer.nextDouble();
+                    pointWithError = new HomogeneousPoint2D(
+                            point.getInhomX() + errorX,
+                            point.getInhomY() + errorY, 1.0);
+                } else {
+                    // inlier point
+                    pointWithError = point;
+                }
+
+                points.add(point);
+                pointsWithError.add(pointWithError);
+
+                // check that point without error is within conic locus
+                assertTrue(circle.isLocus(point, ABSOLUTE_ERROR));
+                assertTrue(conic.isLocus(point, ABSOLUTE_ERROR));
+            }
+
+            final var estimator1 = new RANSACConicRobustEstimator(this, pointsWithError);
+            estimator1.setThreshold(THRESHOLD);
+            estimator1.setSeed(SEED);
+
+            final var estimator2 = new RANSACConicRobustEstimator(this, pointsWithError);
+            estimator2.setThreshold(THRESHOLD);
+            estimator2.setSeed(SEED);
+
+            assertEquals(SEED, estimator1.getSeed());
+            assertEquals(SEED, estimator2.getSeed());
+
+            final var result1 = estimator1.estimate();
+            final var result2 = estimator1.estimate();
+            final var result3 = estimator2.estimate();
+
+            assertArrayEquals(result1.asMatrix().getBuffer(),
+                    result2.asMatrix().getBuffer(), SEED_TOLERANCE);
+            assertArrayEquals(result1.asMatrix().getBuffer(),
+                    result3.asMatrix().getBuffer(), SEED_TOLERANCE);
+        }
+    }
+
     private void reset() {
         estimateStart = estimateEnd = estimateNextIteration = estimateProgressChange = 0;
     }
@@ -401,6 +499,7 @@ class RANSACConicRobustEstimatorTest implements ConicRobustEstimatorListener {
         assertThrows(LockedException.class, () -> estimator.setThreshold(0.5));
         assertThrows(LockedException.class, () -> estimator.setListener(null));
         assertThrows(LockedException.class, () -> estimator.setProgressDelta(0.5f));
+        assertThrows(LockedException.class, () -> estimator.setSeed(1L));
         assertThrows(LockedException.class, () -> estimator.setConfidence(0.5));
         assertThrows(LockedException.class, () -> estimator.setMaxIterations(5));
         assertThrows(LockedException.class, () -> estimator.setPoints(null));

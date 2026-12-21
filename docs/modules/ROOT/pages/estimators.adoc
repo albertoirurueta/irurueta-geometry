@@ -289,6 +289,15 @@ correspondence, and the number of inliers of the best model. `LMedS`, `MSAC` and
 `RANSAC` and `PROSAC` keep it only if `setComputeAndKeepInliersEnabled`/`setComputeAndKeepResidualsEnabled` are
 `true` (default `false`), and the geometry wrappers switch them on automatically when result refinement is on.
 
+[#reproducible-estimations]
+=== Reproducible estimations
+
+Every robust estimator exposes `getSeed()` and `setSeed(Long)`. The default is `null`: the random subsets are drawn
+without a fixed seed, so two runs over the same data can differ. A non-null seed is passed to the inner
+`irurueta-numerical` estimator and is re-applied on every call to `estimate()`, so the same seed and the same data
+always give the same result, even when `estimate()` is called several times on one instance. `setSeed` throws a
+`LockedException` while an estimation is running. It is typically used in tests and benchmarks.
+
 [#refinement]
 === Refinement over the inliers
 
@@ -371,6 +380,7 @@ for (var i = 0; i < 10; i++) {
 final var ransac = new RANSACLine2DRobustEstimator(points);
 ransac.setThreshold(0.05);
 ransac.setConfidence(0.99);
+ransac.setSeed(42L); // optional: makes the estimation reproducible
 final var line1 = ransac.estimate();
 
 // LMedS: no inlier threshold, it is derived from the median of the residuals

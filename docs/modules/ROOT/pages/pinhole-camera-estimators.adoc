@@ -490,6 +490,8 @@ System.out.println("estimated focal length: " + upnpCamera.getIntrinsicParameter
 [#robust-camera]
 == Robust camera estimation
 
+See xref:estimators.adoc#reproducible-estimations[] to make a robust estimation reproducible with `setSeed`.
+
 All four robust families (`DLTPointCorrespondence...`, `DLTLinePlaneCorrespondence...`, `EPnPPointCorrespondence...`,
 `UPnPPointCorrespondence...`, each with the `RANSAC`, `LMedS`, `MSAC`, `PROSAC` and `PROMedS` prefixes, 20 classes) wrap the
 non-robust estimator inside the algorithms of `irurueta-numerical` described in xref:estimators.adoc[]: each

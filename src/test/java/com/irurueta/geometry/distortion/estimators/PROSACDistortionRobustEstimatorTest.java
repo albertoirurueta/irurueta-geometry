@@ -19,6 +19,7 @@ import com.irurueta.geometry.InhomogeneousPoint2D;
 import com.irurueta.geometry.Point2D;
 import com.irurueta.geometry.distortion.DistortionException;
 import com.irurueta.geometry.distortion.DistortionKind;
+import com.irurueta.geometry.distortion.NormalizedDistortion;
 import com.irurueta.geometry.estimators.LockedException;
 import com.irurueta.geometry.estimators.NotReadyException;
 import com.irurueta.numerical.robust.RobustEstimatorException;
@@ -31,6 +32,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import java.util.ArrayList;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -40,6 +42,12 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PROSACDistortionRobustEstimatorTest implements DistortionRobustEstimatorListener {
+
+    // seed used to make the sampling of the estimators reproducible
+    private static final long ESTIMATOR_SEED = 1234L;
+
+    // last-ulp differences between interpreted and JIT compiled floating point code
+    private static final double SEED_TOLERANCE = 1e-12;
 
     private static final DistortionKind KIND = DistortionKind.BROWN_CONRADY_DISTORTION;
 
@@ -96,6 +104,7 @@ class PROSACDistortionRobustEstimatorTest implements DistortionRobustEstimatorLi
         assertFalse(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(DistortionRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(DistortionRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(DistortionRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertEquals(DistortionEstimator.getMinNumberOfPoints(KIND) + DistortionRobustEstimator.DEFAULT_EXTRA_SUBSET_POINTS,
@@ -345,6 +354,75 @@ class PROSACDistortionRobustEstimatorTest implements DistortionRobustEstimatorLi
         assertThrows(NotReadyException.class, estimator::estimate);
     }
 
+    @Test
+    void setSeed_whenValueProvided_updatesValue() throws LockedException {
+        final var estimator = new PROSACDistortionRobustEstimator(KIND);
+
+        // check default value
+        assertNull(estimator.getSeed());
+
+        // set new value
+        estimator.setSeed(ESTIMATOR_SEED);
+
+        // check correctness
+        assertEquals(Long.valueOf(ESTIMATOR_SEED), estimator.getSeed());
+
+        // reset to no seed
+        estimator.setSeed(null);
+
+        assertNull(estimator.getSeed());
+    }
+
+    @ParameterizedTest
+    @MethodSource("kinds")
+    void estimate_whenSeeded_returnsSameResult(final DistortionKind kind) throws DistortionException,
+            LockedException, NotReadyException {
+        var compared = 0;
+        for (var i = 0; i < NUM_RUNS; i++) {
+            final var data = DistortionRobustTestSupport.generate(
+                    kind, DistortionRobustTestSupport.NUM_POINTS, DistortionRobustTestSupport.NOISE, SEED + i);
+
+            final var estimator1 = new PROSACDistortionRobustEstimator(kind, data.distortedPoints(), data.undistortedPoints(), data.qualityScores());
+            estimator1.setComputeAndKeepInliersEnabled(true);
+            estimator1.setSeed(ESTIMATOR_SEED);
+
+            final var estimator2 = new PROSACDistortionRobustEstimator(kind, data.distortedPoints(), data.undistortedPoints(), data.qualityScores());
+            estimator2.setComputeAndKeepInliersEnabled(true);
+            estimator2.setSeed(ESTIMATOR_SEED);
+
+            assertEquals(Long.valueOf(ESTIMATOR_SEED), estimator1.getSeed());
+            assertEquals(Long.valueOf(ESTIMATOR_SEED), estimator2.getSeed());
+
+            final NormalizedDistortion result1;
+            try {
+                result1 = estimator1.estimate();
+            } catch (final RobustEstimatorException e) {
+                continue;
+            }
+            final var numInliers1 = estimator1.getInliersData().getNumInliers();
+
+            // the seed is applied again at the start of each estimation
+            final NormalizedDistortion result2;
+            final NormalizedDistortion result3;
+            try {
+                result2 = estimator1.estimate();
+                result3 = estimator2.estimate();
+            } catch (final RobustEstimatorException e) {
+                throw new AssertionError("Seeded estimation must be reproducible", e);
+            }
+
+            assertEquals(kind, result1.getKind());
+            assertEquals(kind, result2.getKind());
+            assertEquals(kind, result3.getKind());
+            assertArrayEquals(result1.getParameters(), result2.getParameters(), SEED_TOLERANCE);
+            assertArrayEquals(result1.getParameters(), result3.getParameters(), SEED_TOLERANCE);
+            assertEquals(numInliers1, estimator1.getInliersData().getNumInliers());
+            assertEquals(numInliers1, estimator2.getInliersData().getNumInliers());
+            compared++;
+        }
+        assertTrue(compared > 0);
+    }
+
     private static DistortionKind[] kinds() {
         return DistortionTestData.kinds();
     }
@@ -355,6 +433,7 @@ class PROSACDistortionRobustEstimatorTest implements DistortionRobustEstimatorLi
         assertThrows(LockedException.class, () -> estimator.setMaxIterations(10));
         assertThrows(LockedException.class, () -> estimator.setPoints(null, null));
         assertThrows(LockedException.class, () -> estimator.setProgressDelta(0.5f));
+        assertThrows(LockedException.class, () -> estimator.setSeed(1L));
         assertThrows(LockedException.class, () -> estimator.setThreshold(0.5));
         assertThrows(LockedException.class, () -> estimator.setKind(KIND));
         assertThrows(LockedException.class, () -> estimator.setPreliminarySubsetSize(10));

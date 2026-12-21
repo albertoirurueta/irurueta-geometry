@@ -16,6 +16,7 @@
 package com.irurueta.geometry.estimators;
 
 import com.irurueta.algebra.DecomposerException;
+import com.irurueta.algebra.AlgebraException;
 import com.irurueta.algebra.Matrix;
 import com.irurueta.algebra.Utils;
 import com.irurueta.algebra.WrongSizeException;
@@ -56,6 +57,11 @@ class PROMedSPointCorrespondenceAffineTransformation3DRobustEstimatorTest
     private static final int PERCENTAGE_OUTLIER = 20;
 
     private static final int TIMES = 10;
+
+    private static final long SEED = 1234L;
+
+    // last-ulp differences between interpreted and JIT compiled floating point code
+    private static final double SEED_TOLERANCE = 1e-12;
 
     private int estimateStart;
 
@@ -131,6 +137,7 @@ class PROMedSPointCorrespondenceAffineTransformation3DRobustEstimatorTest
         assertFalse(estimator.isLocked());
         assertEquals(AffineTransformation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
         assertNull(estimator.getInliersData());
         assertEquals(AffineTransformation2DRobustEstimator.DEFAULT_REFINE_RESULT, estimator.isResultRefined());
         assertFalse(estimator.isCovarianceKept());
@@ -162,6 +169,7 @@ class PROMedSPointCorrespondenceAffineTransformation3DRobustEstimatorTest
         assertFalse(estimator.isLocked());
         assertEquals(AffineTransformation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
         assertNull(estimator.getInliersData());
         assertEquals(AffineTransformation2DRobustEstimator.DEFAULT_REFINE_RESULT, estimator.isResultRefined());
         assertFalse(estimator.isCovarianceKept());
@@ -195,6 +203,7 @@ class PROMedSPointCorrespondenceAffineTransformation3DRobustEstimatorTest
         assertFalse(estimator.isLocked());
         assertEquals(AffineTransformation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
         assertNull(estimator.getInliersData());
         assertEquals(AffineTransformation2DRobustEstimator.DEFAULT_REFINE_RESULT, estimator.isResultRefined());
         assertFalse(estimator.isCovarianceKept());
@@ -220,6 +229,7 @@ class PROMedSPointCorrespondenceAffineTransformation3DRobustEstimatorTest
         assertFalse(estimator.isLocked());
         assertEquals(AffineTransformation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
         assertNull(estimator.getInliersData());
         assertEquals(AffineTransformation2DRobustEstimator.DEFAULT_REFINE_RESULT, estimator.isResultRefined());
         assertFalse(estimator.isCovarianceKept());
@@ -257,6 +267,7 @@ class PROMedSPointCorrespondenceAffineTransformation3DRobustEstimatorTest
         assertFalse(estimator.isLocked());
         assertEquals(AffineTransformation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
         assertNull(estimator.getInliersData());
         assertEquals(AffineTransformation2DRobustEstimator.DEFAULT_REFINE_RESULT, estimator.isResultRefined());
         assertFalse(estimator.isCovarianceKept());
@@ -286,6 +297,7 @@ class PROMedSPointCorrespondenceAffineTransformation3DRobustEstimatorTest
         assertFalse(estimator.isLocked());
         assertEquals(AffineTransformation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
         assertNull(estimator.getInliersData());
         assertEquals(AffineTransformation2DRobustEstimator.DEFAULT_REFINE_RESULT, estimator.isResultRefined());
         assertFalse(estimator.isCovarianceKept());
@@ -324,6 +336,7 @@ class PROMedSPointCorrespondenceAffineTransformation3DRobustEstimatorTest
         assertFalse(estimator.isLocked());
         assertEquals(AffineTransformation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
         assertNull(estimator.getInliersData());
         assertEquals(AffineTransformation2DRobustEstimator.DEFAULT_REFINE_RESULT, estimator.isResultRefined());
         assertFalse(estimator.isCovarianceKept());
@@ -354,6 +367,7 @@ class PROMedSPointCorrespondenceAffineTransformation3DRobustEstimatorTest
         assertFalse(estimator.isLocked());
         assertEquals(AffineTransformation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
         assertNull(estimator.getInliersData());
         assertEquals(AffineTransformation2DRobustEstimator.DEFAULT_REFINE_RESULT, estimator.isResultRefined());
         assertFalse(estimator.isCovarianceKept());
@@ -510,6 +524,7 @@ class PROMedSPointCorrespondenceAffineTransformation3DRobustEstimatorTest
         // check default value
         assertEquals(AffineTransformation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
 
         // set new value
         estimator.setProgressDelta(0.5f);
@@ -761,6 +776,87 @@ class PROMedSPointCorrespondenceAffineTransformation3DRobustEstimatorTest
         assertTrue(numValid > 0);
     }
 
+    @Test
+    void setSeed_whenValueProvided_updatesValue() throws LockedException {
+        final var estimator = new PROMedSPointCorrespondenceAffineTransformation3DRobustEstimator();
+
+        // check default value
+        assertNull(estimator.getSeed());
+
+        // set new value
+        estimator.setSeed(1234L);
+
+        // check correctness
+        assertEquals(1234L, estimator.getSeed());
+
+        // restore unseeded sampling
+        estimator.setSeed(null);
+
+        assertNull(estimator.getSeed());
+    }
+
+    @Test
+    void estimate_whenSeeded_returnsSameResult() throws AlgebraException, LockedException, NotReadyException,
+            RobustEstimatorException {
+        Matrix a;
+        do {
+            // ensure A matrix is invertible
+            a = Matrix.createWithUniformRandomValues(AffineTransformation3D.INHOM_COORDS,
+                    AffineTransformation3D.INHOM_COORDS, -1.0, 1.0);
+            final var norm = Utils.normF(a);
+            // normalize T to increase accuracy
+            a.multiplyByScalar(1.0 / norm);
+        } while (Utils.rank(a) < AffineTransformation3D.INHOM_COORDS);
+
+        final var translation = new double[AffineTransformation3D.INHOM_COORDS];
+        final var randomizer = new UniformRandomizer();
+        randomizer.fill(translation, -1.0, 1.0);
+
+        final var transformation = new AffineTransformation3D(a, translation);
+
+        final var n = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
+        final var inputItems = new ArrayList<Point3D>();
+        final var outputItems = new ArrayList<Point3D>();
+        final var qualityScores = new double[n];
+        final var errorRandomizer = new GaussianRandomizer(0.0, STD_ERROR);
+        for (var i = 0; i < n; i++) {
+            final var inputItem = new InhomogeneousPoint3D(
+                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
+            final var outputItem = transformation.transformAndReturnNew(inputItem);
+            qualityScores[i] = 1.0 + randomizer.nextDouble(MIN_SCORE_ERROR, MAX_SCORE_ERROR);
+            if (randomizer.nextInt(0, 100) < PERCENTAGE_OUTLIER) {
+                outputItems.add(new InhomogeneousPoint3D(
+                        outputItem.getInhomX() + errorRandomizer.nextDouble(),
+                        outputItem.getInhomY() + errorRandomizer.nextDouble(),
+                        outputItem.getInhomZ() + errorRandomizer.nextDouble()));
+            } else {
+                outputItems.add(outputItem);
+            }
+            inputItems.add(inputItem);
+        }
+
+        final var estimator1 = new PROMedSPointCorrespondenceAffineTransformation3DRobustEstimator(this,
+                inputItems, outputItems, qualityScores);
+        estimator1.setStopThreshold(THRESHOLD);
+        estimator1.setSeed(SEED);
+
+        final var estimator2 = new PROMedSPointCorrespondenceAffineTransformation3DRobustEstimator(this,
+                inputItems, outputItems, qualityScores);
+        estimator2.setStopThreshold(THRESHOLD);
+        estimator2.setSeed(SEED);
+
+        assertEquals(SEED, estimator1.getSeed());
+
+        final var result1 = estimator1.estimate();
+        final var result2 = estimator1.estimate();
+        final var result3 = estimator2.estimate();
+
+        assertArrayEquals(result1.asMatrix().getBuffer(), result2.asMatrix().getBuffer(), SEED_TOLERANCE);
+        assertArrayEquals(result1.asMatrix().getBuffer(), result3.asMatrix().getBuffer(), SEED_TOLERANCE);
+    }
+
     private void reset() {
         estimateStart = estimateEnd = estimateNextIteration = estimateProgressChange = 0;
     }
@@ -770,6 +866,7 @@ class PROMedSPointCorrespondenceAffineTransformation3DRobustEstimatorTest
         assertThrows(LockedException.class, () -> estimator.setPoints(points, points));
         assertThrows(LockedException.class, () -> estimator.setListener(null));
         assertThrows(LockedException.class, () -> estimator.setProgressDelta(0.01f));
+        assertThrows(LockedException.class, () -> estimator.setSeed(1L));
         assertThrows(LockedException.class, () -> estimator.setStopThreshold(0.5));
         final var qualityScores = new double[PointCorrespondenceAffineTransformation2DRobustEstimator.MINIMUM_SIZE];
         assertThrows(LockedException.class, () -> estimator.setQualityScores(qualityScores));

@@ -121,6 +121,12 @@ public abstract class Rotation2DRobustEstimator {
     protected double confidence;
 
     /**
+     * Seed used to initialize the random sampling of subsets of samples of the inner robust estimator.
+     * A null value means that sampling is not seeded and is not reproducible.
+     */
+    protected Long seed;
+
+    /**
      * Maximum allowed number of iterations. When the maximum number of
      * iterations is exceeded, result will not be available, however an
      * approximate result will be available for retrieval.
@@ -265,6 +271,30 @@ public abstract class Rotation2DRobustEstimator {
      */
     public double getConfidence() {
         return confidence;
+    }
+
+    /**
+     * Gets the seed used for random sampling of subsets of samples.
+     *
+     * @return seed, or null if sampling is not seeded.
+     */
+    public Long getSeed() {
+        return seed;
+    }
+
+    /**
+     * Sets the seed used for random sampling of subsets of samples.
+     * A non-null seed is applied again at the start of each estimation, so the same seed and the same
+     * data always give the same result. A null value (the default) restores unseeded, non-reproducible sampling.
+     *
+     * @param seed seed to be set, or null to disable seeding.
+     * @throws LockedException if this estimator is locked because an estimation is being computed.
+     */
+    public void setSeed(final Long seed) throws LockedException {
+        if (isLocked()) {
+            throw new LockedException();
+        }
+        this.seed = seed;
     }
 
     /**

@@ -30,6 +30,11 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class RANSACCircleRobustEstimatorTest implements CircleRobustEstimatorListener {
 
+    private static final long SEED = 1234L;
+
+    // last-ulp differences between interpreted and JIT compiled floating point code
+    private static final double SEED_TOLERANCE = 1e-12;
+
     private static final double MIN_RANDOM_VALUE = -1000.0;
     private static final double MAX_RANDOM_VALUE = 1000.0;
 
@@ -103,6 +108,7 @@ class RANSACCircleRobustEstimatorTest implements CircleRobustEstimatorListener {
         assertFalse(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(CircleRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(CircleRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(CircleRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertNull(estimator.getPoints());
@@ -124,6 +130,7 @@ class RANSACCircleRobustEstimatorTest implements CircleRobustEstimatorListener {
         assertFalse(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(CircleRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(CircleRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(CircleRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertSame(points, estimator.getPoints());
@@ -167,6 +174,7 @@ class RANSACCircleRobustEstimatorTest implements CircleRobustEstimatorListener {
         assertTrue(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(CircleRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(CircleRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(CircleRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertNull(estimator.getPoints());
@@ -183,6 +191,7 @@ class RANSACCircleRobustEstimatorTest implements CircleRobustEstimatorListener {
         assertTrue(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(CircleRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(CircleRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(CircleRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertSame(points, estimator.getPoints());
@@ -232,6 +241,7 @@ class RANSACCircleRobustEstimatorTest implements CircleRobustEstimatorListener {
 
         // check default value
         assertEquals(CircleRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
 
         // set new value
         estimator.setProgressDelta(0.5f);
@@ -322,6 +332,25 @@ class RANSACCircleRobustEstimatorTest implements CircleRobustEstimatorListener {
     }
 
     @Test
+    void setSeed_whenValueProvided_updatesValue() throws LockedException {
+        final var estimator = new RANSACCircleRobustEstimator();
+
+        // check default value
+        assertNull(estimator.getSeed());
+
+        // set new value
+        estimator.setSeed(SEED);
+
+        // check correctness
+        assertEquals(SEED, estimator.getSeed());
+
+        // reset to no seed
+        estimator.setSeed(null);
+
+        assertNull(estimator.getSeed());
+    }
+
+    @Test
     void estimate_whenInputHasOutliers_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
 
         final var randomizer = new UniformRandomizer();
@@ -398,6 +427,74 @@ class RANSACCircleRobustEstimatorTest implements CircleRobustEstimatorListener {
         }
     }
 
+    @Test
+    void estimate_whenSeeded_returnsSameResult() throws LockedException, NotReadyException, RobustEstimatorException {
+
+        final var randomizer = new UniformRandomizer();
+
+        for (var t = 0; t < TIMES; t++) {
+            // instantiate a random circle
+            final var center = new HomogeneousPoint2D(
+                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE), 1.0);
+            final var radius = Math.abs(randomizer.nextDouble(MAX_RANDOM_VALUE / 2.0, MAX_RANDOM_VALUE));
+
+            final var circle = new Circle(center, radius);
+
+            // compute points in the circle locus
+            final var nPoints = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
+            final var theta = (double) nPoints / 360.0 * Math.PI / 180.0;
+            final var errorRandomizer = new GaussianRandomizer(0.0, STD_ERROR);
+            final var points = new ArrayList<Point2D>();
+            final var pointsWithError = new ArrayList<Point2D>();
+            for (var i = 0; i < nPoints; i++) {
+                final var angle = theta * (double) i;
+                final var point = new HomogeneousPoint2D(
+                        center.getInhomX() + radius * Math.cos(angle),
+                        center.getInhomY() + radius * Math.sin(angle), 1.0);
+
+                Point2D pointWithError;
+                if (randomizer.nextInt(0, 100) < PERCENTAGE_OUTLIER) {
+                    // point is outlier
+                    final var errorX = errorRandomizer.nextDouble();
+                    final var errorY = errorRandomizer.nextDouble();
+                    pointWithError = new HomogeneousPoint2D(
+                            point.getInhomX() + errorX,
+                            point.getInhomY() + errorY, 1.0);
+                } else {
+                    // inlier point
+                    pointWithError = point;
+                }
+
+                points.add(point);
+                pointsWithError.add(pointWithError);
+
+                // check that point without error is within circle locus
+                assertTrue(circle.isLocus(point, ABSOLUTE_ERROR));
+            }
+
+            final var estimator1 = new RANSACCircleRobustEstimator(this, pointsWithError);
+            estimator1.setThreshold(THRESHOLD);
+            estimator1.setSeed(SEED);
+
+            final var estimator2 = new RANSACCircleRobustEstimator(this, pointsWithError);
+            estimator2.setThreshold(THRESHOLD);
+            estimator2.setSeed(SEED);
+
+            assertEquals(SEED, estimator1.getSeed());
+            assertEquals(SEED, estimator2.getSeed());
+
+            final var result1 = estimator1.estimate();
+            final var result2 = estimator1.estimate();
+            final var result3 = estimator2.estimate();
+
+            assertArrayEquals(new double[]{result1.getCenter().getHomX(), result1.getCenter().getHomY(), result1.getCenter().getHomW(), result1.getRadius()},
+                    new double[]{result2.getCenter().getHomX(), result2.getCenter().getHomY(), result2.getCenter().getHomW(), result2.getRadius()}, SEED_TOLERANCE);
+            assertArrayEquals(new double[]{result1.getCenter().getHomX(), result1.getCenter().getHomY(), result1.getCenter().getHomW(), result1.getRadius()},
+                    new double[]{result3.getCenter().getHomX(), result3.getCenter().getHomY(), result3.getCenter().getHomW(), result3.getRadius()}, SEED_TOLERANCE);
+        }
+    }
+
     private void reset() {
         estimateStart = estimateEnd = estimateNextIteration = estimateProgressChange = 0;
     }
@@ -406,6 +503,7 @@ class RANSACCircleRobustEstimatorTest implements CircleRobustEstimatorListener {
         assertThrows(LockedException.class, () -> estimator.setThreshold(0.5));
         assertThrows(LockedException.class, () -> estimator.setListener(null));
         assertThrows(LockedException.class, () -> estimator.setProgressDelta(0.5f));
+        assertThrows(LockedException.class, () -> estimator.setSeed(1L));
         assertThrows(LockedException.class, () -> estimator.setConfidence(0.5));
         assertThrows(LockedException.class, () -> estimator.setMaxIterations(5));
         assertThrows(LockedException.class, () -> estimator.setPoints(null));

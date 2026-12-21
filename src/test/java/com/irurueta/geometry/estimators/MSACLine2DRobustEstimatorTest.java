@@ -31,6 +31,11 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class MSACLine2DRobustEstimatorTest implements Line2DRobustEstimatorListener {
 
+    private static final long SEED = 1234L;
+
+    // last-ulp differences between interpreted and JIT compiled floating point code
+    private static final double SEED_TOLERANCE = 1e-12;
+
     private static final double MIN_RANDOM_VALUE = -1.0;
 
     private static final double MAX_RANDOM_VALUE = 1.0;
@@ -101,6 +106,7 @@ class MSACLine2DRobustEstimatorTest implements Line2DRobustEstimatorListener {
         assertFalse(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(Line2DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(Line2DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(Line2DRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertNull(estimator.getPoints());
@@ -122,6 +128,7 @@ class MSACLine2DRobustEstimatorTest implements Line2DRobustEstimatorListener {
         assertFalse(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(Line2DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(Line2DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(Line2DRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertSame(points, estimator.getPoints());
@@ -165,6 +172,7 @@ class MSACLine2DRobustEstimatorTest implements Line2DRobustEstimatorListener {
         assertTrue(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(Line2DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(Line2DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(Line2DRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertNull(estimator.getPoints());
@@ -181,6 +189,7 @@ class MSACLine2DRobustEstimatorTest implements Line2DRobustEstimatorListener {
         assertTrue(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(Line2DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(Line2DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(Line2DRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertSame(points, estimator.getPoints());
@@ -229,6 +238,7 @@ class MSACLine2DRobustEstimatorTest implements Line2DRobustEstimatorListener {
 
         // check default value
         assertEquals(Line2DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
 
         // set new value
         estimator.setProgressDelta(0.5f);
@@ -319,6 +329,25 @@ class MSACLine2DRobustEstimatorTest implements Line2DRobustEstimatorListener {
     }
 
     @Test
+    void setSeed_whenValueProvided_updatesValue() throws LockedException {
+        final var estimator = new MSACLine2DRobustEstimator();
+
+        // check default value
+        assertNull(estimator.getSeed());
+
+        // set new value
+        estimator.setSeed(SEED);
+
+        // check correctness
+        assertEquals(SEED, estimator.getSeed());
+
+        // reset to no seed
+        estimator.setSeed(null);
+
+        assertNull(estimator.getSeed());
+    }
+
+    @Test
     void estimate_whenValidData_returnsExpectedEstimate()
             throws LockedException, NotReadyException, RobustEstimatorException {
 
@@ -406,6 +435,83 @@ class MSACLine2DRobustEstimatorTest implements Line2DRobustEstimatorListener {
         }
     }
 
+    @Test
+    void estimate_whenSeeded_returnsSameResult()
+            throws LockedException, NotReadyException, RobustEstimatorException {
+
+        final var randomizer = new UniformRandomizer();
+
+        for (var t = 0; t < TIMES; t++) {
+            final var a = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+            final var b = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+            final var c = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+            final var line = new Line2D(a, b, c);
+
+            // compute random points passing through the line
+            final var nPoints = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
+            final var errorRandomizer = new GaussianRandomizer(0.0, STD_ERROR);
+            final var points = new ArrayList<Point2D>();
+            final var pointsWithError = new ArrayList<Point2D>();
+            Point2D point, pointWithError;
+            for (int i = 0; i < nPoints; i++) {
+                // get a random point belonging to the line (a*x + b*y + c*w = 0)
+                // y = -(a*x + c*w)/b or x = -(b*y - c*w)/a
+                final double homX;
+                final double homY;
+                final var homW = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+                if (Math.abs(b) > ABSOLUTE_ERROR) {
+                    homX = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+                    homY = -(a * homX + c * homW) / b;
+                } else {
+                    homY = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+                    homX = -(b * homY + c * homW) / a;
+                }
+                point = new HomogeneousPoint2D(homX, homY, homW);
+
+                if (randomizer.nextInt(0, 100) < PERCENTAGE_OUTLIER) {
+                    // point is outlier
+                    final var errorX = errorRandomizer.nextDouble();
+                    final var errorY = errorRandomizer.nextDouble();
+                    pointWithError = new HomogeneousPoint2D(
+                            point.getHomX() + errorX * point.getHomW(),
+                            point.getHomY() + errorY * point.getHomW(),
+                            point.getHomW());
+                } else {
+                    // inlier point
+                    pointWithError = point;
+                }
+
+                points.add(point);
+                pointsWithError.add(pointWithError);
+
+                // check that point without error is locus of line
+                assertTrue(line.isLocus(point, ABSOLUTE_ERROR));
+            }
+
+            final var estimator1 = new MSACLine2DRobustEstimator(this, pointsWithError);
+            estimator1.setThreshold(THRESHOLD);
+            estimator1.setConfidence(CONFIDENCE);
+            estimator1.setSeed(SEED);
+
+            final var estimator2 = new MSACLine2DRobustEstimator(this, pointsWithError);
+            estimator2.setThreshold(THRESHOLD);
+            estimator2.setConfidence(CONFIDENCE);
+            estimator2.setSeed(SEED);
+
+            assertEquals(SEED, estimator1.getSeed());
+            assertEquals(SEED, estimator2.getSeed());
+
+            final var result1 = estimator1.estimate();
+            final var result2 = estimator1.estimate();
+            final var result3 = estimator2.estimate();
+
+            assertArrayEquals(new double[]{result1.getA(), result1.getB(), result1.getC()},
+                    new double[]{result2.getA(), result2.getB(), result2.getC()}, SEED_TOLERANCE);
+            assertArrayEquals(new double[]{result1.getA(), result1.getB(), result1.getC()},
+                    new double[]{result3.getA(), result3.getB(), result3.getC()}, SEED_TOLERANCE);
+        }
+    }
+
     private void reset() {
         estimateStart = estimateEnd = estimateNextIteration = estimateProgressChange = 0;
     }
@@ -414,6 +520,7 @@ class MSACLine2DRobustEstimatorTest implements Line2DRobustEstimatorListener {
         assertThrows(LockedException.class, () -> estimator.setThreshold(0.5));
         assertThrows(LockedException.class, () -> estimator.setListener(null));
         assertThrows(LockedException.class, () -> estimator.setProgressDelta(0.5f));
+        assertThrows(LockedException.class, () -> estimator.setSeed(1L));
         assertThrows(LockedException.class, () -> estimator.setConfidence(0.5));
         assertThrows(LockedException.class, () -> estimator.setMaxIterations(5));
         assertThrows(LockedException.class, () -> estimator.setPoints(null));

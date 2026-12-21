@@ -35,6 +35,11 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
 
     private static final double VERY_LARGE_ABSOLUTE_ERROR = 1.0;
 
+    private static final long SEED = 1234L;
+
+    // last-ulp differences between interpreted and JIT compiled floating point code
+    private static final double SEED_TOLERANCE = 1e-12;
+
     private static final double MIN_RANDOM_VALUE = 0.0;
 
     private static final double MAX_RANDOM_VALUE = 1.0;
@@ -158,6 +163,7 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
         assertFalse(estimator.isLocked());
         assertEquals(LinePlaneCorrespondencePinholeCameraRobustEstimator.DEFAULT_PROGRESS_DELTA,
                 estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertNull(estimator.getInliersData());
         assertEquals(PinholeCameraRobustEstimator.DEFAULT_REFINE_RESULT, estimator.isResultRefined());
         assertEquals(PinholeCameraRobustEstimator.DEFAULT_KEEP_COVARIANCE, estimator.isCovarianceKept());
@@ -213,6 +219,7 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
         assertFalse(estimator.isLocked());
         assertEquals(LinePlaneCorrespondencePinholeCameraRobustEstimator.DEFAULT_PROGRESS_DELTA,
                 estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertNull(estimator.getInliersData());
         assertEquals(PinholeCameraRobustEstimator.DEFAULT_REFINE_RESULT, estimator.isResultRefined());
         assertEquals(PinholeCameraRobustEstimator.DEFAULT_KEEP_COVARIANCE, estimator.isCovarianceKept());
@@ -270,6 +277,7 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
         assertFalse(estimator.isLocked());
         assertEquals(LinePlaneCorrespondencePinholeCameraRobustEstimator.DEFAULT_PROGRESS_DELTA,
                 estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertNull(estimator.getInliersData());
         assertEquals(PinholeCameraRobustEstimator.DEFAULT_REFINE_RESULT, estimator.isResultRefined());
         assertEquals(PinholeCameraRobustEstimator.DEFAULT_KEEP_COVARIANCE, estimator.isCovarianceKept());
@@ -318,6 +326,7 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
         assertFalse(estimator.isLocked());
         assertEquals(LinePlaneCorrespondencePinholeCameraRobustEstimator.DEFAULT_PROGRESS_DELTA,
                 estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertNull(estimator.getInliersData());
         assertEquals(PinholeCameraRobustEstimator.DEFAULT_REFINE_RESULT, estimator.isResultRefined());
         assertEquals(PinholeCameraRobustEstimator.DEFAULT_KEEP_COVARIANCE, estimator.isCovarianceKept());
@@ -379,6 +388,7 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
         assertFalse(estimator.isLocked());
         assertEquals(LinePlaneCorrespondencePinholeCameraRobustEstimator.DEFAULT_PROGRESS_DELTA,
                 estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertNull(estimator.getInliersData());
         assertEquals(PinholeCameraRobustEstimator.DEFAULT_REFINE_RESULT, estimator.isResultRefined());
         assertEquals(PinholeCameraRobustEstimator.DEFAULT_KEEP_COVARIANCE, estimator.isCovarianceKept());
@@ -430,6 +440,7 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
         assertFalse(estimator.isLocked());
         assertEquals(LinePlaneCorrespondencePinholeCameraRobustEstimator.DEFAULT_PROGRESS_DELTA,
                 estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertNull(estimator.getInliersData());
         assertEquals(PinholeCameraRobustEstimator.DEFAULT_REFINE_RESULT, estimator.isResultRefined());
         assertEquals(PinholeCameraRobustEstimator.DEFAULT_KEEP_COVARIANCE, estimator.isCovarianceKept());
@@ -491,6 +502,7 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
         assertFalse(estimator.isLocked());
         assertEquals(LinePlaneCorrespondencePinholeCameraRobustEstimator.DEFAULT_PROGRESS_DELTA,
                 estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertNull(estimator.getInliersData());
         assertEquals(PinholeCameraRobustEstimator.DEFAULT_REFINE_RESULT, estimator.isResultRefined());
         assertEquals(PinholeCameraRobustEstimator.DEFAULT_KEEP_COVARIANCE, estimator.isCovarianceKept());
@@ -544,6 +556,7 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
         assertFalse(estimator.isLocked());
         assertEquals(LinePlaneCorrespondencePinholeCameraRobustEstimator.DEFAULT_PROGRESS_DELTA,
                 estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertNull(estimator.getInliersData());
         assertEquals(PinholeCameraRobustEstimator.DEFAULT_REFINE_RESULT, estimator.isResultRefined());
         assertEquals(PinholeCameraRobustEstimator.DEFAULT_KEEP_COVARIANCE, estimator.isCovarianceKept());
@@ -993,6 +1006,7 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
 
         // check default value
         assertEquals(PinholeCameraRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
 
         // set new value
         estimator.setProgressDelta(0.5f);
@@ -1003,6 +1017,25 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
         // Force IllegalArgumentException
         assertThrows(IllegalArgumentException.class, () -> estimator.setProgressDelta(-1.0f));
         assertThrows(IllegalArgumentException.class, () -> estimator.setProgressDelta(2.0f));
+    }
+
+    @Test
+    void setSeed_whenValueProvided_updatesValue() throws LockedException {
+        final var estimator = new PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator();
+
+        // check default value
+        assertNull(estimator.getSeed());
+
+        // set new value
+        estimator.setSeed(SEED);
+
+        // check correctness
+        assertEquals(SEED, estimator.getSeed());
+
+        // reset to no seed
+        estimator.setSeed(null);
+
+        assertNull(estimator.getSeed());
     }
 
     @Test
@@ -5299,6 +5332,123 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
         assertTrue(numValid > 0);
     }
 
+    @Test
+    void estimate_whenSeeded_returnsSameResult() throws IllegalArgumentException, LockedException, NotReadyException,
+            RobustEstimatorException, CameraException, NotAvailableException {
+        var numValid = 0;
+        for (var t = 0; t < TIMES; t++) {
+            final var randomizer = new UniformRandomizer();
+            final var horizontalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
+            final var verticalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
+            final var skewness = randomizer.nextDouble(MIN_SKEWNESS, MAX_SKEWNESS);
+            final var horizontalPrincipalPoint = randomizer.nextDouble(MIN_PRINCIPAL_POINT, MAX_PRINCIPAL_POINT);
+            final var verticalPrincipalPoint = randomizer.nextDouble(MIN_PRINCIPAL_POINT, MAX_PRINCIPAL_POINT);
+
+            final var intrinsic = new PinholeCameraIntrinsicParameters(horizontalFocalLength, verticalFocalLength,
+                    horizontalPrincipalPoint, verticalPrincipalPoint, skewness);
+
+            // create rotation parameters
+            final var alphaEuler = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
+            final var betaEuler = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
+            final var gammaEuler = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
+
+            final var rotation = new MatrixRotation3D(alphaEuler, betaEuler, gammaEuler);
+
+            // create camera center
+            final var cameraCenterArray = new double[INHOM_3D_COORDS];
+            randomizer.fill(cameraCenterArray, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+            final var cameraCenter = new InhomogeneousPoint3D(cameraCenterArray);
+
+            // instantiate camera
+            final var camera = new PinholeCamera(intrinsic, rotation, cameraCenter);
+
+            // normalize the camera to improve accuracy
+            camera.normalize();
+
+            final var nSamples = randomizer.nextInt(MIN_SAMPLES, MAX_SAMPLES);
+            final var lines = new ArrayList<Line2D>(nSamples);
+            for (var i = 0; i < nSamples; i++) {
+                final var line = new Line2D(
+                        randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                        randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                        randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
+                lines.add(line);
+            }
+
+            final var planes = camera.backProjectLines(lines);
+
+            // create outliers
+            final var planesWithError = new ArrayList<Plane>();
+            final var errorRandomizer = new GaussianRandomizer(0.0, STD_ERROR);
+            final var qualityScores = new double[nSamples];
+            var j = 0;
+            for (final var plane : planes) {
+                final var scoreError = randomizer.nextDouble(MIN_SCORE_ERROR, MAX_SCORE_ERROR);
+                qualityScores[j] = 1.0 + scoreError;
+                Plane planeWithError;
+                if (randomizer.nextInt(0, 100) < PERCENTAGE_OUTLIER) {
+                    // plane is outlier
+                    final var errorA = errorRandomizer.nextDouble();
+                    final var errorB = errorRandomizer.nextDouble();
+                    final var errorC = errorRandomizer.nextDouble();
+                    final var errorD = errorRandomizer.nextDouble();
+                    planeWithError = new Plane(plane.getA() + errorA, plane.getB() + errorB,
+                            plane.getC() + errorC, plane.getD() + errorD);
+
+                    final var error = Math.sqrt(errorA * errorA + errorB * errorB + errorC * errorC + errorD * errorD);
+                    qualityScores[j] = 1.0 / (1.0 + error) + scoreError;
+                } else {
+                    // inlier plane (without error)
+                    planeWithError = plane;
+                }
+
+                planesWithError.add(planeWithError);
+                j++;
+            }
+
+            final var estimator1 = new PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator(this,
+                    planesWithError, lines, qualityScores);
+
+            estimator1.setStopThreshold(THRESHOLD);
+            estimator1.setResultRefined(false);
+            estimator1.setCovarianceKept(false);
+            estimator1.setSeed(SEED);
+
+            final var estimator2 = new PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator(this,
+                    planesWithError, lines, qualityScores);
+
+            estimator2.setStopThreshold(THRESHOLD);
+            estimator2.setResultRefined(false);
+            estimator2.setCovarianceKept(false);
+            estimator2.setSeed(SEED);
+
+            assertEquals(SEED, estimator1.getSeed());
+            assertEquals(SEED, estimator2.getSeed());
+
+            final PinholeCamera result1;
+            try {
+                result1 = estimator1.estimate();
+            } catch (final RobustEstimatorException ignore) {
+                // estimation failed for this random dataset (a seeded estimator would fail again)
+                continue;
+            }
+
+            final var result2 = estimator1.estimate();
+            final var result3 = estimator2.estimate();
+
+            final var buffer1 = result1.getInternalMatrix().getBuffer();
+            final var buffer2 = result2.getInternalMatrix().getBuffer();
+            final var buffer3 = result3.getInternalMatrix().getBuffer();
+
+            assertArrayEquals(buffer1, buffer2, SEED_TOLERANCE);
+            assertArrayEquals(buffer1, buffer3, SEED_TOLERANCE);
+
+            numValid++;
+        }
+
+        assertTrue(numValid > 0);
+    }
+
     private void reset() {
         estimateStart = estimateEnd = estimateNextIteration = estimateProgressChange = 0;
     }
@@ -5310,6 +5460,7 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
         assertThrows(LockedException.class, () -> estimator.setQualityScores(null));
         assertThrows(LockedException.class, () -> estimator.setListener(null));
         assertThrows(LockedException.class, () -> estimator.setProgressDelta(0.01f));
+        assertThrows(LockedException.class, () -> estimator.setSeed(1L));
         assertThrows(LockedException.class, () -> estimator.setStopThreshold(0.5));
         assertThrows(LockedException.class, () -> estimator.setConfidence(0.5));
         assertThrows(LockedException.class, () -> estimator.setMaxIterations(10));

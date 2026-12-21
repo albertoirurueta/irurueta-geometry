@@ -30,6 +30,11 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class PROSACPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
 
+    private static final long SEED = 1234L;
+
+    // last-ulp differences between interpreted and JIT compiled floating point code
+    private static final double SEED_TOLERANCE = 1e-12;
+
     private static final double MIN_RANDOM_VALUE = -1.0;
     private static final double MAX_RANDOM_VALUE = 1.0;
 
@@ -106,6 +111,7 @@ class PROSACPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
         assertFalse(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(PlaneRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(PlaneRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(PlaneRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertNull(estimator.getPoints());
@@ -127,6 +133,7 @@ class PROSACPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
         assertFalse(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(PlaneRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(PlaneRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(PlaneRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertSame(points, estimator.getPoints());
@@ -170,6 +177,7 @@ class PROSACPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
         assertTrue(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(PlaneRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(PlaneRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(PlaneRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertNull(estimator.getPoints());
@@ -186,6 +194,7 @@ class PROSACPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
         assertTrue(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(PlaneRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(PlaneRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(PlaneRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertSame(points, estimator.getPoints());
@@ -206,6 +215,7 @@ class PROSACPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
         assertFalse(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(PlaneRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(PlaneRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(PlaneRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertNull(estimator.getPoints());
@@ -226,6 +236,7 @@ class PROSACPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
         assertFalse(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(PlaneRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(PlaneRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(PlaneRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertSame(points, estimator.getPoints());
@@ -246,6 +257,7 @@ class PROSACPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
         assertTrue(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(PlaneRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(PlaneRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(PlaneRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertNull(estimator.getPoints());
@@ -265,6 +277,7 @@ class PROSACPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
         assertTrue(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(PlaneRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(PlaneRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(PlaneRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertSame(points, estimator.getPoints());
@@ -316,6 +329,7 @@ class PROSACPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
 
         // check default value
         assertEquals(PlaneRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
 
         // set new value
         estimator.setProgressDelta(0.5f);
@@ -416,6 +430,25 @@ class PROSACPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
     }
 
     @Test
+    void setSeed_whenValueProvided_updatesValue() throws LockedException {
+        final var estimator = new PROSACPlaneRobustEstimator();
+
+        // check default value
+        assertNull(estimator.getSeed());
+
+        // set new value
+        estimator.setSeed(SEED);
+
+        // check correctness
+        assertEquals(SEED, estimator.getSeed());
+
+        // reset to no seed
+        estimator.setSeed(null);
+
+        assertNull(estimator.getSeed());
+    }
+
+    @Test
     void estimate_whenInputHasOutliers_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
 
         final var randomizer = new UniformRandomizer();
@@ -511,6 +544,92 @@ class PROSACPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
         }
     }
 
+    @Test
+    void estimate_whenSeeded_returnsSameResult() throws LockedException, NotReadyException, RobustEstimatorException {
+
+        final var randomizer = new UniformRandomizer();
+
+        for (var t = 0; t < TIMES; t++) {
+            final var a = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+            final var b = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+            final var c = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+            final var d = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+            final var plane = new Plane(a, b, c, d);
+
+            // compute random points passing through the plane
+            final var nPoints = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
+            final var qualityScores = new double[nPoints];
+            final var errorRandomizer = new GaussianRandomizer(0.0, STD_ERROR);
+            final var points = new ArrayList<Point3D>();
+            final var pointsWithError = new ArrayList<Point3D>();
+            for (var i = 0; i < nPoints; i++) {
+                final var scoreError = randomizer.nextDouble(MIN_SCORE_ERROR, MAX_SCORE_ERROR);
+                qualityScores[i] = 1.0 + scoreError;
+
+                // get a random point belonging to the plane
+                // (a*x + b*y + c*z + d*w = 0)
+                // y = -(a*x + c*z + d*w)/b or x = -(b*y + c*z + d*w)/a
+                final double homX;
+                final double homY;
+                final var homW = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+                final var homZ = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+                if (Math.abs(b) > ABSOLUTE_ERROR) {
+                    homX = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+                    homY = -(a * homX + c * homZ + d * homW) / b;
+                } else {
+                    homY = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+                    homX = -(b * homY + c * homZ + d * homW) / a;
+                }
+                final var point = new HomogeneousPoint3D(homX, homY, homZ, homW);
+
+                Point3D pointWithError;
+                if (randomizer.nextInt(0, 100) < PERCENTAGE_OUTLIER) {
+                    // point is outlier
+                    final var errorX = errorRandomizer.nextDouble();
+                    final var errorY = errorRandomizer.nextDouble();
+                    final var errorZ = errorRandomizer.nextDouble();
+                    pointWithError = new HomogeneousPoint3D(
+                            point.getHomX() + errorX * point.getHomW(),
+                            point.getHomY() + errorY * point.getHomW(),
+                            point.getHomZ() + errorZ * point.getHomW(),
+                            point.getHomW());
+
+                    final var error = Math.sqrt(errorX * errorX + errorY * errorY);
+                    qualityScores[i] = 1.0 / (1.0 + error) + scoreError;
+                } else {
+                    // inlier point
+                    pointWithError = point;
+                }
+
+                points.add(point);
+                pointsWithError.add(pointWithError);
+
+                // check that point without error is locus of line
+                assertTrue(plane.isLocus(point, ABSOLUTE_ERROR));
+            }
+
+            final var estimator1 = new PROSACPlaneRobustEstimator(this, pointsWithError, qualityScores);
+            estimator1.setThreshold(THRESHOLD);
+            estimator1.setSeed(SEED);
+
+            final var estimator2 = new PROSACPlaneRobustEstimator(this, pointsWithError, qualityScores);
+            estimator2.setThreshold(THRESHOLD);
+            estimator2.setSeed(SEED);
+
+            assertEquals(SEED, estimator1.getSeed());
+            assertEquals(SEED, estimator2.getSeed());
+
+            final var result1 = estimator1.estimate();
+            final var result2 = estimator1.estimate();
+            final var result3 = estimator2.estimate();
+
+            assertArrayEquals(new double[]{result1.getA(), result1.getB(), result1.getC(), result1.getD()},
+                    new double[]{result2.getA(), result2.getB(), result2.getC(), result2.getD()}, SEED_TOLERANCE);
+            assertArrayEquals(new double[]{result1.getA(), result1.getB(), result1.getC(), result1.getD()},
+                    new double[]{result3.getA(), result3.getB(), result3.getC(), result3.getD()}, SEED_TOLERANCE);
+        }
+    }
+
     private void reset() {
         estimateStart = estimateEnd = estimateNextIteration = estimateProgressChange = 0;
     }
@@ -519,6 +638,7 @@ class PROSACPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
         assertThrows(LockedException.class, () -> estimator.setThreshold(0.5));
         assertThrows(LockedException.class, () -> estimator.setListener(null));
         assertThrows(LockedException.class, () -> estimator.setProgressDelta(0.5f));
+        assertThrows(LockedException.class, () -> estimator.setSeed(1L));
         assertThrows(LockedException.class, () -> estimator.setConfidence(0.5));
         assertThrows(LockedException.class, () -> estimator.setMaxIterations(5));
         assertThrows(LockedException.class, () -> estimator.setPoints(null));

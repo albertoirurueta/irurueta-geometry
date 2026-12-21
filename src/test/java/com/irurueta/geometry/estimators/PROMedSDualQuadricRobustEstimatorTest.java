@@ -28,6 +28,11 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class PROMedSDualQuadricRobustEstimatorTest implements DualQuadricRobustEstimatorListener {
 
+    private static final long SEED = 1234L;
+
+    // last-ulp differences between interpreted and JIT compiled floating point code
+    private static final double SEED_TOLERANCE = 1e-12;
+
     private static final int MIN_PLANES = 500;
 
     private static final int MAX_PLANES = 1000;
@@ -110,6 +115,7 @@ class PROMedSDualQuadricRobustEstimatorTest implements DualQuadricRobustEstimato
         assertFalse(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(DualQuadricRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(DualQuadricRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(DualQuadricRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertNull(estimator.getPlanes());
@@ -131,6 +137,7 @@ class PROMedSDualQuadricRobustEstimatorTest implements DualQuadricRobustEstimato
         assertFalse(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(DualQuadricRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(DualQuadricRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(DualQuadricRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertSame(planes, estimator.getPlanes());
@@ -173,6 +180,7 @@ class PROMedSDualQuadricRobustEstimatorTest implements DualQuadricRobustEstimato
         assertTrue(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(DualQuadricRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(DualQuadricRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(DualQuadricRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertNull(estimator.getPlanes());
@@ -189,6 +197,7 @@ class PROMedSDualQuadricRobustEstimatorTest implements DualQuadricRobustEstimato
         assertTrue(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(DualQuadricRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(DualQuadricRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(DualQuadricRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertSame(planes, estimator.getPlanes());
@@ -210,6 +219,7 @@ class PROMedSDualQuadricRobustEstimatorTest implements DualQuadricRobustEstimato
         assertFalse(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(DualQuadricRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(DualQuadricRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(DualQuadricRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertNull(estimator.getPlanes());
@@ -230,6 +240,7 @@ class PROMedSDualQuadricRobustEstimatorTest implements DualQuadricRobustEstimato
         assertFalse(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(PROMedSDualQuadricRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(PROMedSDualQuadricRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(PROMedSDualQuadricRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertSame(planes, estimator.getPlanes());
@@ -251,6 +262,7 @@ class PROMedSDualQuadricRobustEstimatorTest implements DualQuadricRobustEstimato
         assertTrue(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(DualQuadricRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(DualQuadricRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(DualQuadricRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertNull(estimator.getPlanes());
@@ -271,6 +283,7 @@ class PROMedSDualQuadricRobustEstimatorTest implements DualQuadricRobustEstimato
         assertTrue(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(DualQuadricRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(DualQuadricRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(DualQuadricRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertSame(planes, estimator.getPlanes());
@@ -323,6 +336,7 @@ class PROMedSDualQuadricRobustEstimatorTest implements DualQuadricRobustEstimato
 
         // check default value
         assertEquals(DualQuadricRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
 
         // set new value
         estimator.setProgressDelta(0.5f);
@@ -420,6 +434,25 @@ class PROMedSDualQuadricRobustEstimatorTest implements DualQuadricRobustEstimato
         // Force IllegalArgumentException
         final var qualityScores2 = new double[1];
         assertThrows(IllegalArgumentException.class, () -> estimator.setQualityScores(qualityScores2));
+    }
+
+    @Test
+    void setSeed_whenValueProvided_updatesValue() throws LockedException {
+        final var estimator = new PROMedSDualQuadricRobustEstimator();
+
+        // check default value
+        assertNull(estimator.getSeed());
+
+        // set new value
+        estimator.setSeed(SEED);
+
+        // check correctness
+        assertEquals(SEED, estimator.getSeed());
+
+        // reset to no seed
+        estimator.setSeed(null);
+
+        assertNull(estimator.getSeed());
     }
 
     @Test
@@ -522,6 +555,101 @@ class PROMedSDualQuadricRobustEstimatorTest implements DualQuadricRobustEstimato
         }
     }
 
+    @Test
+    void estimate_whenSeeded_returnsSameResult()
+            throws LockedException, NotReadyException, RobustEstimatorException,
+            DualQuadricNotAvailableException {
+
+        final var randomizer = new UniformRandomizer();
+
+        for (var t = 0; t < TIMES; t++) {
+            // instantiate a random circle
+            final var center = new HomogeneousPoint3D(
+                    randomizer.nextDouble(MIN_RANDOM_POINT_VALUE, MAX_RANDOM_POINT_VALUE),
+                    randomizer.nextDouble(MIN_RANDOM_POINT_VALUE, MAX_RANDOM_POINT_VALUE),
+                    randomizer.nextDouble(MIN_RANDOM_POINT_VALUE, MAX_RANDOM_POINT_VALUE), 1.0);
+            final var radius = Math.abs(randomizer.nextDouble(MAX_RANDOM_POINT_VALUE / 2.0, MAX_RANDOM_POINT_VALUE));
+
+            final var sphere = new Sphere(center, radius);
+            final var quadric = sphere.toQuadric();
+            final var dualQuadric = quadric.getDualQuadric();
+
+            // compute planes in the dual quadric locus
+            final var nPlanes = randomizer.nextInt(MIN_PLANES, MAX_PLANES);
+            final var halfPoints = (int) Math.ceil((double) nPlanes / 2.0);
+            final var theta = (double) nPlanes / 360.0 * Math.PI / 180.0;
+            final var qualityScores = new double[nPlanes];
+            final var errorRandomizer = new GaussianRandomizer(0.0, STD_ERROR);
+            final var planes = new ArrayList<Plane>();
+            final var planesWithError = new ArrayList<Plane>();
+            final var directorVector = new double[Point3D.POINT3D_INHOMOGENEOUS_COORDINATES_LENGTH];
+            for (var i = 0; i < nPlanes; i++) {
+                var angle1 = 0.0;
+                var angle2 = 0.0;
+                if (i < halfPoints) {
+                    angle1 = theta * (double) i;
+                } else {
+                    angle2 = theta * (double) (i - halfPoints);
+                }
+                final var point = new HomogeneousPoint3D(
+                        center.getInhomX() + radius * Math.cos(angle1) * Math.cos(angle2),
+                        center.getInhomY() + radius * Math.sin(angle1) * Math.cos(angle2),
+                        center.getInhomZ() + radius * Math.sin(angle2),
+                        1.0);
+                directorVector[0] = point.getInhomX() - center.getInhomX();
+                directorVector[1] = point.getInhomY() - center.getInhomY();
+                directorVector[2] = point.getInhomZ() - center.getInhomZ();
+
+                final var plane = new Plane(point, directorVector);
+                final var scoreError = randomizer.nextDouble(MIN_SCORE_ERROR, MAX_SCORE_ERROR);
+                qualityScores[i] = 1.0 + scoreError;
+                Plane planeWithError;
+                if (randomizer.nextInt(0, 100) < PERCENTAGE_OUTLIER) {
+                    // point is outlier
+                    final var errorA = errorRandomizer.nextDouble();
+                    final var errorB = errorRandomizer.nextDouble();
+                    final var errorC = errorRandomizer.nextDouble();
+                    planeWithError = new Plane(plane.getA() + errorA, plane.getB() + errorB,
+                            plane.getC() + errorC, plane.getD());
+
+                    final var error = Math.sqrt(errorA * errorA + errorB * errorB + errorC * errorC);
+                    qualityScores[i] = 1.0 / (1.0 + error) + scoreError;
+                } else {
+                    // inlier plane
+                    planeWithError = plane;
+                }
+
+                planes.add(plane);
+                planesWithError.add(planeWithError);
+
+                // check that point without error is within quadric locus
+                assertTrue(sphere.isLocus(point, ABSOLUTE_ERROR));
+                assertTrue(quadric.isLocus(point, ABSOLUTE_ERROR));
+                assertTrue(dualQuadric.isLocus(plane, ABSOLUTE_ERROR));
+            }
+
+            final var estimator1 = new PROMedSDualQuadricRobustEstimator(this, planesWithError, qualityScores);
+            estimator1.setStopThreshold(THRESHOLD);
+            estimator1.setSeed(SEED);
+
+            final var estimator2 = new PROMedSDualQuadricRobustEstimator(this, planesWithError, qualityScores);
+            estimator2.setStopThreshold(THRESHOLD);
+            estimator2.setSeed(SEED);
+
+            assertEquals(SEED, estimator1.getSeed());
+            assertEquals(SEED, estimator2.getSeed());
+
+            final var result1 = estimator1.estimate();
+            final var result2 = estimator1.estimate();
+            final var result3 = estimator2.estimate();
+
+            assertArrayEquals(result1.asMatrix().getBuffer(),
+                    result2.asMatrix().getBuffer(), SEED_TOLERANCE);
+            assertArrayEquals(result1.asMatrix().getBuffer(),
+                    result3.asMatrix().getBuffer(), SEED_TOLERANCE);
+        }
+    }
+
     private void reset() {
         estimateStart = estimateEnd = estimateNextIteration = estimateProgressChange = 0;
     }
@@ -530,6 +658,7 @@ class PROMedSDualQuadricRobustEstimatorTest implements DualQuadricRobustEstimato
         assertThrows(LockedException.class, () -> estimator.setStopThreshold(0.5));
         assertThrows(LockedException.class, () -> estimator.setListener(null));
         assertThrows(LockedException.class, () -> estimator.setProgressDelta(0.5f));
+        assertThrows(LockedException.class, () -> estimator.setSeed(1L));
         assertThrows(LockedException.class, () -> estimator.setConfidence(0.5));
         assertThrows(LockedException.class, () -> estimator.setMaxIterations(5));
         assertThrows(LockedException.class, () -> estimator.setPlanes(null));

@@ -388,6 +388,7 @@ public class PROSACDistortionRobustEstimator extends DistortionRobustEstimator {
             innerEstimator.setConfidence(confidence);
             innerEstimator.setMaxIterations(maxIterations);
             innerEstimator.setProgressDelta(progressDelta);
+            innerEstimator.setSeed(seed);
 
             final var distortion = innerEstimator.estimate();
             inliersData = innerEstimator.getInliersData();

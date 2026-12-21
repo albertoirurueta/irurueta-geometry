@@ -265,6 +265,7 @@ public class LMedSRadialDistortionRobustEstimator extends RadialDistortionRobust
             innerEstimator.setConfidence(confidence);
             innerEstimator.setMaxIterations(maxIterations);
             innerEstimator.setProgressDelta(progressDelta);
+            innerEstimator.setSeed(seed);
             innerEstimator.setStopThreshold(stopThreshold);
 
             final var distortion = innerEstimator.estimate();

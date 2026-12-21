@@ -246,6 +246,8 @@ Note that the axis passed to `MatrixRotation3D(axisX, axisY, axisZ, theta)` must
 
 === Robust wrappers
 
+See xref:estimators.adoc#reproducible-estimations[] to make a robust estimation reproducible with `setSeed`.
+
 Because the non-robust estimator is a real, reusable class, the robust wrapper reimplements nothing: it constructs
 one private estimator per `RobustListener` and delegates each minimal sample to it. The constants are forwarded,
 

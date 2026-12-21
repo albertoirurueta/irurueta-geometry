@@ -40,6 +40,14 @@ class LMedSPlaneCorrespondenceMetricTransformation3DRobustEstimatorTest
         implements PlaneCorrespondenceMetricTransformation3DRobustEstimatorListener {
 
     /**
+     * Seed used to make the sampling of estimators deterministic.
+     */
+    private static final long ESTIMATOR_SEED = 1234L;
+
+    // last-ulp differences between interpreted and JIT compiled floating point code
+    private static final double SEED_TOLERANCE = 1e-12;
+
+    /**
      * Seed used to generate deterministic random data.
      */
     private static final long SEED = 7408L;
@@ -447,6 +455,61 @@ class LMedSPlaneCorrespondenceMetricTransformation3DRobustEstimatorTest
     }
 
     /**
+     * Checks that the seed can be set and cleared.
+     *
+     * @throws LockedException never happens.
+     */
+    @Test
+    void setSeed_whenValueProvided_updatesValue() throws LockedException {
+        final var estimator = new LMedSPlaneCorrespondenceMetricTransformation3DRobustEstimator();
+
+        // check default value
+        assertNull(estimator.getSeed());
+
+        // set new value
+        estimator.setSeed(1234L);
+
+        assertEquals(1234L, estimator.getSeed());
+
+        // restore unseeded sampling
+        estimator.setSeed(null);
+
+        assertNull(estimator.getSeed());
+    }
+
+    /**
+     * Checks that seeded estimators return exactly the same result when the same data is estimated several times.
+     *
+     * @throws LockedException          never happens.
+     * @throws NotReadyException        never happens.
+     * @throws RobustEstimatorException if estimation fails.
+     */
+    @Test
+    void estimate_whenSeeded_returnsSameResult() throws LockedException, NotReadyException,
+            RobustEstimatorException {
+        final var data = createData(SEED);
+
+        final var estimator1 = new LMedSPlaneCorrespondenceMetricTransformation3DRobustEstimator(this,
+                data.inputPlanes(), data.outputPlanesWithError());
+        estimator1.setStopThreshold(THRESHOLD);
+        estimator1.setSeed(ESTIMATOR_SEED);
+
+        final var estimator2 = new LMedSPlaneCorrespondenceMetricTransformation3DRobustEstimator(this,
+                data.inputPlanes(), data.outputPlanesWithError());
+        estimator2.setStopThreshold(THRESHOLD);
+        estimator2.setSeed(ESTIMATOR_SEED);
+
+        assertEquals(ESTIMATOR_SEED, estimator1.getSeed());
+
+        final var result1 = estimator1.estimate();
+        final var result2 = estimator1.estimate();
+        final var result3 = estimator2.estimate();
+
+        assertArrayEquals(result1.asMatrix().getBuffer(), result2.asMatrix().getBuffer(), SEED_TOLERANCE);
+        assertArrayEquals(result1.asMatrix().getBuffer(), result3.asMatrix().getBuffer(), SEED_TOLERANCE);
+    }
+
+    /**
      * Checks that estimation fails when no planes have been provided.
      */
     @Test
@@ -575,6 +638,7 @@ class LMedSPlaneCorrespondenceMetricTransformation3DRobustEstimatorTest
                 estimator.getProgressDelta(), 0.0f);
         assertEquals(RobustEstimatorMethod.LMEDS, estimator.getMethod());
         assertFalse(estimator.isLocked());
+        assertNull(estimator.getSeed());
         assertNull(estimator.getInliersData());
         assertTrue(estimator.isResultRefined());
         assertFalse(estimator.isCovarianceKept());
@@ -804,6 +868,7 @@ class LMedSPlaneCorrespondenceMetricTransformation3DRobustEstimatorTest
         assertThrows(LockedException.class, () -> estimator.setPlanes(planes, planes));
         assertThrows(LockedException.class, () -> estimator.setListener(null));
         assertThrows(LockedException.class, () -> estimator.setProgressDelta((float) VALUE));
+        assertThrows(LockedException.class, () -> estimator.setSeed(1L));
         assertThrows(LockedException.class, () -> estimator.setStopThreshold(VALUE));
         assertThrows(LockedException.class, () -> estimator.setConfidence(VALUE));
         assertThrows(LockedException.class, () -> estimator.setMaxIterations(ITERATIONS));

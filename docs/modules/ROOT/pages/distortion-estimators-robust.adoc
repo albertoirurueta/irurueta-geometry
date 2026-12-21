@@ -89,6 +89,7 @@ They are used like the other robust estimators of xref:estimators.adoc[]:
   `setStopThreshold` (default 1e-3 for LMedS and 0.5 for PROMedS, also greater than 0). `setConfidence` (default 0.99), `setMaxIterations`
   (default 5000) and `setProgressDelta` (default 0.05) are common. RANSAC and PROSAC can also keep inliers and residuals
   (`setComputeAndKeepInliersEnabled`, `setComputeAndKeepResidualsEnabled`, disabled by default).
+* Seed: `setSeed(Long)` makes the estimation reproducible, see xref:estimators.adoc#reproducible-estimations[].
 * Subset size: each minimal sample has `numKParams` points, because each coefficient needs one correspondence
   (`setNumKParams`, default 2, minimum 1), and the estimator is ready only with at least that many points (and
   never with fewer than 2). The intrinsic parameters must be valid (for example, a focal length of zero), otherwise

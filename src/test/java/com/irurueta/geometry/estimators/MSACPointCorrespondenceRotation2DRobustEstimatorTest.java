@@ -50,6 +50,17 @@ class MSACPointCorrespondenceRotation2DRobustEstimatorTest implements Rotation2D
     private static final long SEED = 7405L;
 
     /**
+     * Seed set to estimators to make estimations reproducible.
+     */
+    private static final long ESTIMATOR_SEED = 1234L;
+
+    /**
+     * Tolerance used to compare seeded results, which only differ by round-off, since estimations
+     * normalize the provided points in place.
+     */
+    private static final double SEEDED_TOLERANCE = 1e-12;
+
+    /**
      * Number of times randomized estimations are repeated.
      */
     private static final int TIMES = 10;
@@ -222,6 +233,7 @@ class MSACPointCorrespondenceRotation2DRobustEstimatorTest implements Rotation2D
         assertEquals(PointCorrespondenceRotation2DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(PointCorrespondenceRotation2DRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertEquals(PointCorrespondenceRotation2DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0f);
+        assertNull(estimator.getSeed());
         assertEquals(RobustEstimatorMethod.MSAC, estimator.getMethod());
         assertNull(estimator.getInputPoints());
         assertNull(estimator.getOutputPoints());
@@ -252,6 +264,7 @@ class MSACPointCorrespondenceRotation2DRobustEstimatorTest implements Rotation2D
         assertEquals(PointCorrespondenceRotation2DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(PointCorrespondenceRotation2DRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertEquals(PointCorrespondenceRotation2DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0f);
+        assertNull(estimator.getSeed());
         assertEquals(RobustEstimatorMethod.MSAC, estimator.getMethod());
         assertSame(inputPoints, estimator.getInputPoints());
         assertSame(outputPoints, estimator.getOutputPoints());
@@ -280,6 +293,7 @@ class MSACPointCorrespondenceRotation2DRobustEstimatorTest implements Rotation2D
         assertEquals(PointCorrespondenceRotation2DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(PointCorrespondenceRotation2DRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertEquals(PointCorrespondenceRotation2DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0f);
+        assertNull(estimator.getSeed());
         assertEquals(RobustEstimatorMethod.MSAC, estimator.getMethod());
         assertNull(estimator.getInputPoints());
         assertNull(estimator.getOutputPoints());
@@ -310,6 +324,7 @@ class MSACPointCorrespondenceRotation2DRobustEstimatorTest implements Rotation2D
         assertEquals(PointCorrespondenceRotation2DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(PointCorrespondenceRotation2DRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertEquals(PointCorrespondenceRotation2DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0f);
+        assertNull(estimator.getSeed());
         assertEquals(RobustEstimatorMethod.MSAC, estimator.getMethod());
         assertSame(inputPoints, estimator.getInputPoints());
         assertSame(outputPoints, estimator.getOutputPoints());
@@ -532,6 +547,55 @@ class MSACPointCorrespondenceRotation2DRobustEstimatorTest implements Rotation2D
     }
 
     /**
+     * Checks that seed is null by default and can be updated.
+     *
+     * @throws LockedException if estimator is locked.
+     */
+    @Test
+    void setSeed_whenValueProvided_updatesValue() throws LockedException {
+        final var estimator = new MSACPointCorrespondenceRotation2DRobustEstimator();
+
+        assertNull(estimator.getSeed());
+
+        estimator.setSeed(ESTIMATOR_SEED);
+        assertEquals(ESTIMATOR_SEED, estimator.getSeed());
+
+        estimator.setSeed(null);
+        assertNull(estimator.getSeed());
+    }
+
+    /**
+     * Checks that estimators configured with the same seed return the same result for the same data (up to round-off),
+     * both when estimating repeatedly and when using different instances.
+     *
+     * @throws Exception if estimation fails.
+     */
+    @Test
+    void estimate_whenSeeded_returnsSameResult() throws Exception {
+        final var random = new Random(SEED);
+        for (var t = 0; t < TIMES; t++) {
+            // estimation may modify provided data, so each estimator gets its own identical copy
+            final var dataSeed = random.nextLong();
+            final var dataA = generateData(new Random(dataSeed));
+            final var dataB = generateData(new Random(dataSeed));
+
+            final var estimatorA = createEstimator(dataA);
+            estimatorA.setSeed(ESTIMATOR_SEED);
+            estimatorA.setResultRefined(false);
+            final var result1 = estimatorA.estimate();
+            final var result2 = estimatorA.estimate();
+
+            final var estimatorB = createEstimator(dataB);
+            estimatorB.setSeed(ESTIMATOR_SEED);
+            estimatorB.setResultRefined(false);
+            final var result3 = estimatorB.estimate();
+
+            assertEquals(result1.getTheta(), result2.getTheta(), SEEDED_TOLERANCE);
+            assertEquals(result1.getTheta(), result3.getTheta(), SEEDED_TOLERANCE);
+        }
+    }
+
+    /**
      * Checks that estimating without input data throws a NotReadyException.
      */
     @Test
@@ -695,6 +759,7 @@ class MSACPointCorrespondenceRotation2DRobustEstimatorTest implements Rotation2D
         assertThrows(LockedException.class, () -> estimator.setListener(this));
         assertThrows(LockedException.class, () -> estimator.setProgressDelta(VALID_PROGRESS_DELTA));
         assertThrows(LockedException.class, () -> estimator.setConfidence(VALID_CONFIDENCE));
+        assertThrows(LockedException.class, () -> estimator.setSeed(ESTIMATOR_SEED));
         assertThrows(LockedException.class, () -> estimator.setMaxIterations(VALID_MAX_ITERATIONS));
         assertThrows(LockedException.class, () -> estimator.setPoints(points, points));
         assertThrows(LockedException.class, () -> estimator.setResultRefined(true));

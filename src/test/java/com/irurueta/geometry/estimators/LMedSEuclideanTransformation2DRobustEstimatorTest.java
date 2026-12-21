@@ -29,6 +29,7 @@ import com.irurueta.statistics.UniformRandomizer;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -55,6 +56,17 @@ class LMedSEuclideanTransformation2DRobustEstimatorTest implements EuclideanTran
     private static final int MAX_POINTS = 1000;
 
     private static final int PERCENTAGE_OUTLIER = 20;
+
+    private static final long SEED = 1234L;
+
+    // last-ulp differences between interpreted and JIT compiled floating point code
+    private static final double SEED_TOLERANCE = 1e-12;
+
+    private static final long DATA_SEED = 98765L;
+
+    private static final int SEEDED_POINTS = 200;
+
+    private static final double SEEDED_THRESHOLD = 1.0;
 
     private int estimateStart;
     private int estimateEnd;
@@ -104,6 +116,7 @@ class LMedSEuclideanTransformation2DRobustEstimatorTest implements EuclideanTran
                 0.0);
         assertEquals(LMedSEuclideanTransformation2DRobustEstimator.DEFAULT_MAX_ITERATIONS,
                 estimator.getMaxIterations());
+        assertNull(estimator.getSeed());
         assertEquals(RobustEstimatorMethod.LMEDS, estimator.getMethod());
         assertNull(estimator.getInputPoints());
         assertNull(estimator.getOutputPoints());
@@ -959,6 +972,63 @@ class LMedSEuclideanTransformation2DRobustEstimatorTest implements EuclideanTran
         assertTrue(numValid > 0);
     }
 
+    @Test
+    void setSeed_whenValueProvided_updatesValue() throws LockedException {
+        final var estimator = new LMedSEuclideanTransformation2DRobustEstimator();
+
+        // check default value
+        assertNull(estimator.getSeed());
+
+        // set new value
+        estimator.setSeed(1234L);
+
+        // check correctness
+        assertEquals(1234L, estimator.getSeed());
+
+        // restore unseeded sampling
+        estimator.setSeed(null);
+
+        assertNull(estimator.getSeed());
+    }
+
+    @Test
+    void estimate_whenSeeded_returnsSameResult() throws LockedException, NotReadyException, RobustEstimatorException {
+        final var random = new Random(DATA_SEED);
+        final var transformation = new EuclideanTransformation2D(new Rotation2D(0.3), new double[]{5.0, -3.0});
+        final var inputPoints = new ArrayList<Point2D>();
+        final var outputPoints = new ArrayList<Point2D>();
+        for (var i = 0; i < SEEDED_POINTS; i++) {
+            final var inputPoint = new InhomogeneousPoint2D(random.nextDouble() * 200.0 - 100.0,
+                    random.nextDouble() * 200.0 - 100.0);
+            final var outputPoint = transformation.transformAndReturnNew(inputPoint);
+            final var outlier = i % 5 == 0;
+            if (outlier) {
+                outputPoints.add(new InhomogeneousPoint2D(outputPoint.getInhomX() + 50.0 + random.nextDouble() * 50.0,
+                        outputPoint.getInhomY() - 50.0 - random.nextDouble() * 50.0));
+            } else {
+                outputPoints.add(outputPoint);
+            }
+            inputPoints.add(inputPoint);
+        }
+
+        final var estimator1 = new LMedSEuclideanTransformation2DRobustEstimator(inputPoints, outputPoints);
+        estimator1.setStopThreshold(SEEDED_THRESHOLD);
+        estimator1.setResultRefined(false);
+        estimator1.setSeed(SEED);
+        final var result1 = estimator1.estimate();
+        final var result2 = estimator1.estimate();
+
+        final var estimator2 = new LMedSEuclideanTransformation2DRobustEstimator(inputPoints, outputPoints);
+        estimator2.setStopThreshold(SEEDED_THRESHOLD);
+        estimator2.setResultRefined(false);
+        estimator2.setSeed(SEED);
+        final var result3 = estimator2.estimate();
+
+        final var buffer1 = result1.asMatrix().getBuffer();
+        assertArrayEquals(buffer1, result2.asMatrix().getBuffer(), SEED_TOLERANCE);
+        assertArrayEquals(buffer1, result3.asMatrix().getBuffer(), SEED_TOLERANCE);
+    }
+
     private void reset() {
         estimateStart = estimateEnd = estimateNextIteration = estimateProgressChange = 0;
     }
@@ -970,6 +1040,7 @@ class LMedSEuclideanTransformation2DRobustEstimatorTest implements EuclideanTran
         assertThrows(LockedException.class, () -> estimator.setProgressDelta(0.01f));
         assertThrows(LockedException.class, () -> estimator.setStopThreshold(0.5));
         assertThrows(LockedException.class, () -> estimator.setConfidence(0.5));
+        assertThrows(LockedException.class, () -> estimator.setSeed(1L));
         assertThrows(LockedException.class, () -> estimator.setMaxIterations(10));
         assertThrows(LockedException.class, estimator::estimate);
         assertThrows(LockedException.class, () -> estimator.setWeakMinimumSizeAllowed(true));

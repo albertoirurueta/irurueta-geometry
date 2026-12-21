@@ -37,6 +37,12 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class PROSACRadialDistortionRobustEstimatorTest implements RadialDistortionRobustEstimatorListener {
 
+    // seed used to make the sampling of the estimators reproducible
+    private static final long ESTIMATOR_SEED = 1234L;
+
+    // last-ulp differences between interpreted and JIT compiled floating point code
+    private static final double SEED_TOLERANCE = 1e-12;
+
     private static final double MIN_POINT_VALUE = -1.0;
     private static final double MAX_POINT_VALUE = 1.0;
 
@@ -64,6 +70,8 @@ class PROSACRadialDistortionRobustEstimatorTest implements RadialDistortionRobus
     private static final long SEED = 12345L;
 
     private static final double COEFFICIENT_ERROR = 1e-6;
+
+    private static final int SEEDED_RUNS = 3;
 
     private static final int NOISY_RUNS = 20;
 
@@ -108,6 +116,7 @@ class PROSACRadialDistortionRobustEstimatorTest implements RadialDistortionRobus
         assertFalse(estimator.isLocked());
         assertEquals(PROSACRadialDistortionRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(PROSACRadialDistortionRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(PROSACRadialDistortionRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertNull(estimator.getDistortedPoints());
@@ -142,6 +151,7 @@ class PROSACRadialDistortionRobustEstimatorTest implements RadialDistortionRobus
         assertFalse(estimator.isLocked());
         assertEquals(PROSACRadialDistortionRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(PROSACRadialDistortionRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(PROSACRadialDistortionRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertNull(estimator.getDistortedPoints());
@@ -184,6 +194,7 @@ class PROSACRadialDistortionRobustEstimatorTest implements RadialDistortionRobus
         assertFalse(estimator.isLocked());
         assertEquals(PROSACRadialDistortionRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(PROSACRadialDistortionRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(PROSACRadialDistortionRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertSame(distortedPoints, estimator.getDistortedPoints());
@@ -236,6 +247,7 @@ class PROSACRadialDistortionRobustEstimatorTest implements RadialDistortionRobus
         assertFalse(estimator.isLocked());
         assertEquals(PROSACRadialDistortionRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(PROSACRadialDistortionRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(PROSACRadialDistortionRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertSame(distortedPoints, estimator.getDistortedPoints());
@@ -289,6 +301,7 @@ class PROSACRadialDistortionRobustEstimatorTest implements RadialDistortionRobus
         assertFalse(estimator.isLocked());
         assertEquals(PROSACRadialDistortionRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(PROSACRadialDistortionRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(PROSACRadialDistortionRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertSame(distortedPoints, estimator.getDistortedPoints());
@@ -342,6 +355,7 @@ class PROSACRadialDistortionRobustEstimatorTest implements RadialDistortionRobus
         assertFalse(estimator.isLocked());
         assertEquals(PROSACRadialDistortionRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(PROSACRadialDistortionRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(PROSACRadialDistortionRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertSame(distortedPoints, estimator.getDistortedPoints());
@@ -390,6 +404,7 @@ class PROSACRadialDistortionRobustEstimatorTest implements RadialDistortionRobus
         assertFalse(estimator.isLocked());
         assertEquals(PROSACRadialDistortionRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(PROSACRadialDistortionRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(PROSACRadialDistortionRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertNull(estimator.getDistortedPoints());
@@ -431,6 +446,7 @@ class PROSACRadialDistortionRobustEstimatorTest implements RadialDistortionRobus
         assertFalse(estimator.isLocked());
         assertEquals(PROSACRadialDistortionRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(PROSACRadialDistortionRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(PROSACRadialDistortionRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertNull(estimator.getDistortedPoints());
@@ -480,6 +496,7 @@ class PROSACRadialDistortionRobustEstimatorTest implements RadialDistortionRobus
         assertFalse(estimator.isLocked());
         assertEquals(PROSACRadialDistortionRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(PROSACRadialDistortionRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(PROSACRadialDistortionRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertSame(distortedPoints, estimator.getDistortedPoints());
@@ -538,6 +555,7 @@ class PROSACRadialDistortionRobustEstimatorTest implements RadialDistortionRobus
         assertFalse(estimator.isLocked());
         assertEquals(PROSACRadialDistortionRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(PROSACRadialDistortionRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(PROSACRadialDistortionRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertSame(distortedPoints, estimator.getDistortedPoints());
@@ -597,6 +615,7 @@ class PROSACRadialDistortionRobustEstimatorTest implements RadialDistortionRobus
         assertFalse(estimator.isLocked());
         assertEquals(PROSACRadialDistortionRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(PROSACRadialDistortionRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(PROSACRadialDistortionRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertSame(distortedPoints, estimator.getDistortedPoints());
@@ -656,6 +675,7 @@ class PROSACRadialDistortionRobustEstimatorTest implements RadialDistortionRobus
         assertFalse(estimator.isLocked());
         assertEquals(PROSACRadialDistortionRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(PROSACRadialDistortionRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(PROSACRadialDistortionRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertSame(distortedPoints, estimator.getDistortedPoints());
@@ -750,6 +770,7 @@ class PROSACRadialDistortionRobustEstimatorTest implements RadialDistortionRobus
         // check default value
         assertEquals(PROSACRadialDistortionRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
 
         // set new value
         estimator.setProgressDelta(0.5f);
@@ -1288,6 +1309,74 @@ class PROSACRadialDistortionRobustEstimatorTest implements RadialDistortionRobus
         assertNotNull(estimator.getInliersData().getResiduals());
     }
 
+    @Test
+    void setSeed_whenValueProvided_updatesValue() throws LockedException {
+        final var estimator = new PROSACRadialDistortionRobustEstimator();
+
+        // check default value
+        assertNull(estimator.getSeed());
+
+        // set new value
+        estimator.setSeed(ESTIMATOR_SEED);
+
+        // check correctness
+        assertEquals(Long.valueOf(ESTIMATOR_SEED), estimator.getSeed());
+
+        // reset to no seed
+        estimator.setSeed(null);
+
+        assertNull(estimator.getSeed());
+    }
+
+    @Test
+    void estimate_whenSeeded_returnsSameResult() throws LockedException, NotReadyException,
+            RadialDistortionException, DistortionException {
+        var compared = 0;
+        for (var i = 0; i < SEEDED_RUNS; i++) {
+            final var data = generateData(new double[]{-0.2, 0.05}, null, 1.0, 1.0, 0.0, -1.0, 1.0, -1.0, 1.0,
+                    20.0, 0.0, SEED + i);
+
+            final var estimator1 = createEstimator(data, 2);
+            estimator1.setComputeAndKeepInliersEnabled(true);
+            estimator1.setSeed(ESTIMATOR_SEED);
+
+            final var estimator2 = createEstimator(data, 2);
+            estimator2.setComputeAndKeepInliersEnabled(true);
+            estimator2.setSeed(ESTIMATOR_SEED);
+
+            assertEquals(Long.valueOf(ESTIMATOR_SEED), estimator1.getSeed());
+            assertEquals(Long.valueOf(ESTIMATOR_SEED), estimator2.getSeed());
+
+            final RadialDistortion result1;
+            try {
+                result1 = estimator1.estimate();
+            } catch (final RobustEstimatorException e) {
+                continue;
+            }
+            final var numInliers1 = estimator1.getInliersData() != null
+                    ? estimator1.getInliersData().getNumInliers() : -1;
+
+            // the seed is applied again at the start of each estimation
+            final RadialDistortion result2;
+            final RadialDistortion result3;
+            try {
+                result2 = estimator1.estimate();
+                result3 = estimator2.estimate();
+            } catch (final RobustEstimatorException e) {
+                throw new AssertionError("Seeded estimation must be reproducible", e);
+            }
+
+            assertArrayEquals(result1.getKParams(), result2.getKParams(), SEED_TOLERANCE);
+            assertArrayEquals(result1.getKParams(), result3.getKParams(), SEED_TOLERANCE);
+            assertEquals(numInliers1, estimator1.getInliersData() != null
+                    ? estimator1.getInliersData().getNumInliers() : -1);
+            assertEquals(numInliers1, estimator2.getInliersData() != null
+                    ? estimator2.getInliersData().getNumInliers() : -1);
+            compared++;
+        }
+        assertTrue(compared > 0);
+    }
+
     private void reset() {
         estimateStart = estimateEnd = estimateNextIteration = estimateProgressChange = 0;
     }
@@ -1299,6 +1388,7 @@ class PROSACRadialDistortionRobustEstimatorTest implements RadialDistortionRobus
         assertThrows(LockedException.class, () -> estimator.setMaxIterations(10));
         assertThrows(LockedException.class, () -> estimator.setPoints(null, null));
         assertThrows(LockedException.class, () -> estimator.setProgressDelta(0.5f));
+        assertThrows(LockedException.class, () -> estimator.setSeed(1L));
         assertThrows(LockedException.class, () -> estimator.setThreshold(0.5));
         assertThrows(LockedException.class, () -> estimator.setQualityScores(null));
         assertThrows(LockedException.class, () -> estimator.setNumKParams(3));

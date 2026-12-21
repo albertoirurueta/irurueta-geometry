@@ -28,6 +28,11 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class PROSACPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener {
 
+    private static final long SEED = 1234L;
+
+    // last-ulp differences between interpreted and JIT compiled floating point code
+    private static final double SEED_TOLERANCE = 1e-12;
+
     private static final double MIN_RANDOM_VALUE = -100.0;
     private static final double MAX_RANDOM_VALUE = 100.0;
 
@@ -108,6 +113,7 @@ class PROSACPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener
         assertFalse(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(Point3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(Point3DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(Point3DRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertNull(estimator.getPlanes());
@@ -136,6 +142,7 @@ class PROSACPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener
         assertFalse(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(Point3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(Point3DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(Point3DRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertSame(planes, estimator.getPlanes());
@@ -186,6 +193,7 @@ class PROSACPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener
         assertTrue(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(Point3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(Point3DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(Point3DRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertNull(estimator.getPlanes());
@@ -209,6 +217,7 @@ class PROSACPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener
         assertTrue(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(Point3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(Point3DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(Point3DRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertSame(planes, estimator.getPlanes());
@@ -236,6 +245,7 @@ class PROSACPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener
         assertFalse(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(Point3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(Point3DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(Point3DRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertNull(estimator.getPlanes());
@@ -263,6 +273,7 @@ class PROSACPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener
         assertFalse(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(Point3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(Point3DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(Point3DRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertSame(planes, estimator.getPlanes());
@@ -291,6 +302,7 @@ class PROSACPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener
         assertTrue(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(Point3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(Point3DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(Point3DRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertNull(estimator.getPlanes());
@@ -317,6 +329,7 @@ class PROSACPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener
         assertTrue(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(Point3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(Point3DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(Point3DRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertSame(planes, estimator.getPlanes());
@@ -375,6 +388,7 @@ class PROSACPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener
 
         // check default value
         assertEquals(Point3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
 
         // set new value
         estimator.setProgressDelta(0.5f);
@@ -537,6 +551,25 @@ class PROSACPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener
 
         // check correctness
         assertTrue(estimator.isComputeAndKeepResidualsEnabled());
+    }
+
+    @Test
+    void setSeed_whenValueProvided_updatesValue() throws LockedException {
+        final var estimator = new PROSACPoint3DRobustEstimator();
+
+        // check default value
+        assertNull(estimator.getSeed());
+
+        // set new value
+        estimator.setSeed(SEED);
+
+        // check correctness
+        assertEquals(SEED, estimator.getSeed());
+
+        // reset to no seed
+        estimator.setSeed(null);
+
+        assertNull(estimator.getSeed());
     }
 
     @Test
@@ -902,6 +935,100 @@ class PROSACPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener
         assertTrue(numValid > 0);
     }
 
+    @Test
+    void estimate_whenSeeded_returnsSameResult() throws LockedException, NotReadyException, RobustEstimatorException,
+            ColinearPointsException {
+
+        final var randomizer = new UniformRandomizer();
+
+        var numValid = 0;
+        for (var t = 0; t < TIMES; t++) {
+            final var point = new HomogeneousPoint3D(
+                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                    1.0);
+
+            // compute random lines passing through the point
+            final var nPlanes = randomizer.nextInt(MIN_LINES, MAX_LINES);
+            final var qualityScores = new double[nPlanes];
+            final var errorRandomizer = new GaussianRandomizer(0.0, STD_ERROR);
+            final var planes = new ArrayList<Plane>();
+            final var planesWithError = new ArrayList<Plane>();
+            for (var i = 0; i < nPlanes; i++) {
+                final var scoreError = randomizer.nextDouble(MIN_SCORE_ERROR, MAX_SCORE_ERROR);
+                qualityScores[i] = 1.0 + scoreError;
+
+                // get two more points(far enough to compute a plane)
+                Point3D point2;
+                Point3D point3;
+                do {
+                    point2 = new HomogeneousPoint3D(
+                            randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                            randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                            randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                            1.0);
+                } while (point2.distanceTo(point) < STD_ERROR);
+                do {
+                    point3 = new HomogeneousPoint3D(
+                            randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                            randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                            randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                            1.0);
+                } while (point3.distanceTo(point) < STD_ERROR || point3.distanceTo(point2) < STD_ERROR);
+
+                final var plane = new Plane(point, point2, point3);
+
+                Plane planeWithError;
+                if (randomizer.nextInt(0, 100) < PERCENTAGE_OUTLIER) {
+                    // line is outlier
+                    final var errorA = errorRandomizer.nextDouble();
+                    final var errorB = errorRandomizer.nextDouble();
+                    final var errorC = errorRandomizer.nextDouble();
+                    final var errorD = errorRandomizer.nextDouble();
+                    planeWithError = new Plane(plane.getA() + errorA, plane.getB() + errorB,
+                            plane.getC() + errorC, plane.getD() + errorD);
+
+                    final var error = Math.sqrt(errorA * errorA + errorB * errorB + errorC * errorC);
+                    qualityScores[i] = 1.0 / (1.0 + error) + scoreError;
+                } else {
+                    // inlier plane
+                    planeWithError = plane;
+                }
+
+                planes.add(plane);
+                planesWithError.add(planeWithError);
+
+                // check that point is locus of plane without error
+                assertTrue(plane.isLocus(point, ABSOLUTE_ERROR));
+            }
+
+            final var estimator1 = new PROSACPoint3DRobustEstimator(this, planesWithError, qualityScores);
+            estimator1.setThreshold(THRESHOLD);
+            estimator1.setResultRefined(false);
+            estimator1.setCovarianceKept(false);
+            estimator1.setSeed(SEED);
+
+            final var estimator2 = new PROSACPoint3DRobustEstimator(this, planesWithError, qualityScores);
+            estimator2.setThreshold(THRESHOLD);
+            estimator2.setResultRefined(false);
+            estimator2.setCovarianceKept(false);
+            estimator2.setSeed(SEED);
+
+            assertEquals(SEED, estimator1.getSeed());
+            assertEquals(SEED, estimator2.getSeed());
+
+            final var result1 = estimator1.estimate();
+            final var result2 = estimator1.estimate();
+            final var result3 = estimator2.estimate();
+
+            assertArrayEquals(new double[]{result1.getHomX(), result1.getHomY(), result1.getHomZ(), result1.getHomW()},
+                    new double[]{result2.getHomX(), result2.getHomY(), result2.getHomZ(), result2.getHomW()}, SEED_TOLERANCE);
+            assertArrayEquals(new double[]{result1.getHomX(), result1.getHomY(), result1.getHomZ(), result1.getHomW()},
+                    new double[]{result3.getHomX(), result3.getHomY(), result3.getHomZ(), result3.getHomW()}, SEED_TOLERANCE);
+        }
+    }
+
     private void reset() {
         estimateStart = estimateEnd = estimateNextIteration = estimateProgressChange = 0;
     }
@@ -910,6 +1037,7 @@ class PROSACPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener
         assertThrows(LockedException.class, () -> estimator.setThreshold(0.5));
         assertThrows(LockedException.class, () -> estimator.setListener(null));
         assertThrows(LockedException.class, () -> estimator.setProgressDelta(0.5f));
+        assertThrows(LockedException.class, () -> estimator.setSeed(1L));
         assertThrows(LockedException.class, () -> estimator.setConfidence(0.5));
         assertThrows(LockedException.class, () -> estimator.setMaxIterations(5));
         assertThrows(LockedException.class, () -> estimator.setPlanes(null));

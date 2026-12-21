@@ -16,6 +16,8 @@ standalone, public non-robust `XxxEstimator` class: the minimal-sample closed fo
 (`CircleRobustEstimator`, `ConicRobustEstimator`, ...), shared by the five concrete subclasses, and calls straight into
 a constructor already documented in xref:conics-quadrics.adoc[] (`new Circle(p1,p2,p3)`, `new Conic(p1..p5)`, etc.).
 
+See xref:estimators.adoc#reproducible-estimations[] to make a robust estimation reproducible with `setSeed`.
+
 What is specific to these four hierarchies, and the subject of this page, is **why** the minimal sample has the size it
 does, **how** the closed-form construction solves for the entity's parameters (and why that solution is the right one),
 **when** it fails, and **what** residual each robust estimator uses to score a candidate. The six classes split into two

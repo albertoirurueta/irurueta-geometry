@@ -287,6 +287,7 @@ public class LMedSEuclideanTransformation3DRobustEstimator extends EuclideanTran
             innerEstimator.setConfidence(confidence);
             innerEstimator.setMaxIterations(maxIterations);
             innerEstimator.setProgressDelta(progressDelta);
+            innerEstimator.setSeed(seed);
             innerEstimator.setStopThreshold(stopThreshold);
             final var transformation = innerEstimator.estimate();
             inliersData = innerEstimator.getInliersData();

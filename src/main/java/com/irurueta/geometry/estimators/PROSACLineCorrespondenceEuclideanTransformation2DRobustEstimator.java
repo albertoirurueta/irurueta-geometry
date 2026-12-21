@@ -444,6 +444,7 @@ public class PROSACLineCorrespondenceEuclideanTransformation2DRobustEstimator
             innerEstimator.setConfidence(confidence);
             innerEstimator.setMaxIterations(maxIterations);
             innerEstimator.setProgressDelta(progressDelta);
+            innerEstimator.setSeed(seed);
             final var transformation = innerEstimator.estimate();
             inliersData = innerEstimator.getInliersData();
             return attemptRefine(transformation);

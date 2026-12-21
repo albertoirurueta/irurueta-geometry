@@ -169,6 +169,7 @@ public class MSACPoint2DRobustEstimator extends Point2DRobustEstimator {
             innerEstimator.setConfidence(confidence);
             innerEstimator.setMaxIterations(maxIterations);
             innerEstimator.setProgressDelta(progressDelta);
+            innerEstimator.setSeed(seed);
             final var result = innerEstimator.estimate();
             inliersData = innerEstimator.getInliersData();
             return attemptRefine(result);

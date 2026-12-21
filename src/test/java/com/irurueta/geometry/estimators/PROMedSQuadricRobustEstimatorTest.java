@@ -30,6 +30,11 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class PROMedSQuadricRobustEstimatorTest implements QuadricRobustEstimatorListener {
 
+    private static final long SEED = 1234L;
+
+    // last-ulp differences between interpreted and JIT compiled floating point code
+    private static final double SEED_TOLERANCE = 1e-12;
+
     private static final int MIN_POINTS = 500;
 
     private static final int MAX_POINTS = 1000;
@@ -112,6 +117,7 @@ class PROMedSQuadricRobustEstimatorTest implements QuadricRobustEstimatorListene
         assertFalse(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(QuadricRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(QuadricRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(QuadricRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertNull(estimator.getPoints());
@@ -133,6 +139,7 @@ class PROMedSQuadricRobustEstimatorTest implements QuadricRobustEstimatorListene
         assertFalse(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(QuadricRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(QuadricRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(QuadricRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertSame(points, estimator.getPoints());
@@ -176,6 +183,7 @@ class PROMedSQuadricRobustEstimatorTest implements QuadricRobustEstimatorListene
         assertTrue(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(QuadricRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(QuadricRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(QuadricRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertNull(estimator.getPoints());
@@ -192,6 +200,7 @@ class PROMedSQuadricRobustEstimatorTest implements QuadricRobustEstimatorListene
         assertTrue(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(QuadricRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(QuadricRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(QuadricRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertSame(points, estimator.getPoints());
@@ -212,6 +221,7 @@ class PROMedSQuadricRobustEstimatorTest implements QuadricRobustEstimatorListene
         assertFalse(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(QuadricRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(QuadricRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(QuadricRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertNull(estimator.getPoints());
@@ -232,6 +242,7 @@ class PROMedSQuadricRobustEstimatorTest implements QuadricRobustEstimatorListene
         assertFalse(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(QuadricRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(QuadricRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(QuadricRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertSame(points, estimator.getPoints());
@@ -253,6 +264,7 @@ class PROMedSQuadricRobustEstimatorTest implements QuadricRobustEstimatorListene
         assertTrue(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(QuadricRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(QuadricRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(QuadricRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertNull(estimator.getPoints());
@@ -272,6 +284,7 @@ class PROMedSQuadricRobustEstimatorTest implements QuadricRobustEstimatorListene
         assertTrue(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(QuadricRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(QuadricRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(QuadricRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertSame(points, estimator.getPoints());
@@ -425,6 +438,25 @@ class PROMedSQuadricRobustEstimatorTest implements QuadricRobustEstimatorListene
     }
 
     @Test
+    void setSeed_whenValueProvided_updatesValue() throws LockedException {
+        final var estimator = new PROMedSQuadricRobustEstimator();
+
+        // check default value
+        assertNull(estimator.getSeed());
+
+        // set new value
+        estimator.setSeed(SEED);
+
+        // check correctness
+        assertEquals(SEED, estimator.getSeed());
+
+        // reset to no seed
+        estimator.setSeed(null);
+
+        assertNull(estimator.getSeed());
+    }
+
+    @Test
     void estimate_whenValidData_returnsExpectedEstimate()
             throws LockedException, NotReadyException, RobustEstimatorException {
 
@@ -533,6 +565,95 @@ class PROMedSQuadricRobustEstimatorTest implements QuadricRobustEstimatorListene
         assertTrue(numValid > 0);
     }
 
+    @Test
+    void estimate_whenSeeded_returnsSameResult()
+            throws LockedException, NotReadyException, RobustEstimatorException {
+
+        final var randomizer = new UniformRandomizer();
+
+        var numValid = 0;
+        for (var t = 0; t < TIMES; t++) {
+            // instantiate a random circle
+            final var center = new HomogeneousPoint3D(
+                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE), 1.0);
+            final var radius = Math.abs(randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
+
+            final var sphere = new Sphere(center, radius);
+            final var quadric = sphere.toQuadric();
+
+            // compute points in the quadric (i.e. sphere) locus
+            final var nPoints = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
+            final var halfPoints = (int) Math.ceil((double) nPoints / 2.0);
+            final var theta = (double) halfPoints / 360.0 * Math.PI / 180.0;
+            final var qualityScores = new double[nPoints];
+            final var errorRandomizer = new GaussianRandomizer(0.0, STD_ERROR);
+            final var points = new ArrayList<Point3D>();
+            final var pointsWithError = new ArrayList<Point3D>();
+            Point3D pointWithError;
+            for (var i = 0; i < nPoints; i++) {
+                var angle1 = 0.0;
+                var angle2 = 0.0;
+                if (i < halfPoints) {
+                    angle1 = theta * (double) i;
+                } else {
+                    angle2 = theta * (double) (i - halfPoints);
+                }
+                final var point = new HomogeneousPoint3D(
+                        center.getInhomX() + radius * Math.cos(angle1) * Math.cos(angle2),
+                        center.getInhomY() + radius * Math.sin(angle1) * Math.cos(angle2),
+                        center.getInhomZ() + radius * Math.sin(angle2),
+                        1.0);
+                final var scoreError = randomizer.nextDouble(MIN_SCORE_ERROR, MAX_SCORE_ERROR);
+                qualityScores[i] = 1.0 + scoreError;
+                if (randomizer.nextInt(0, 100) < PERCENTAGE_OUTLIER) {
+                    // point is outlier
+                    final var errorX = errorRandomizer.nextDouble();
+                    final var errorY = errorRandomizer.nextDouble();
+                    final var errorZ = errorRandomizer.nextDouble();
+                    pointWithError = new HomogeneousPoint3D(
+                            point.getInhomX() + errorX,
+                            point.getInhomY() + errorY,
+                            point.getInhomZ() + errorZ, 1.0);
+
+                    final var error = Math.sqrt(errorX * errorX + errorY * errorY + errorZ * errorZ);
+                    qualityScores[i] = 1.0 / (1.0 + error) + scoreError;
+                } else {
+                    // inlier point
+                    pointWithError = point;
+                }
+
+                points.add(point);
+                pointsWithError.add(pointWithError);
+
+                // check that point without error is within conic locus
+                assertTrue(sphere.isLocus(point, ABSOLUTE_ERROR));
+                assertTrue(quadric.isLocus(point, ABSOLUTE_ERROR));
+            }
+
+            final var estimator1 = new PROMedSQuadricRobustEstimator(this, pointsWithError, qualityScores);
+            estimator1.setStopThreshold(THRESHOLD);
+            estimator1.setSeed(SEED);
+
+            final var estimator2 = new PROMedSQuadricRobustEstimator(this, pointsWithError, qualityScores);
+            estimator2.setStopThreshold(THRESHOLD);
+            estimator2.setSeed(SEED);
+
+            assertEquals(SEED, estimator1.getSeed());
+            assertEquals(SEED, estimator2.getSeed());
+
+            final var result1 = estimator1.estimate();
+            final var result2 = estimator1.estimate();
+            final var result3 = estimator2.estimate();
+
+            assertArrayEquals(result1.asMatrix().getBuffer(),
+                    result2.asMatrix().getBuffer(), SEED_TOLERANCE);
+            assertArrayEquals(result1.asMatrix().getBuffer(),
+                    result3.asMatrix().getBuffer(), SEED_TOLERANCE);
+        }
+    }
+
     private void reset() {
         estimateStart = estimateEnd = estimateNextIteration = estimateProgressChange = 0;
     }
@@ -541,6 +662,7 @@ class PROMedSQuadricRobustEstimatorTest implements QuadricRobustEstimatorListene
         assertThrows(LockedException.class, () -> estimator.setStopThreshold(0.5));
         assertThrows(LockedException.class, () -> estimator.setListener(null));
         assertThrows(LockedException.class, () -> estimator.setProgressDelta(0.5f));
+        assertThrows(LockedException.class, () -> estimator.setSeed(1L));
         assertThrows(LockedException.class, () -> estimator.setConfidence(0.5));
         assertThrows(LockedException.class, () -> estimator.setMaxIterations(5));
         assertThrows(LockedException.class, () -> estimator.setPoints(null));

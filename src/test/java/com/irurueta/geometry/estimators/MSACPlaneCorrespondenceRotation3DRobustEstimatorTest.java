@@ -47,7 +47,21 @@ class MSACPlaneCorrespondenceRotation3DRobustEstimatorTest implements Rotation3D
     /**
      * Seed for the random generator used in randomized tests.
      */
+    /**
+     * Checks that every setter and the estimation method throw a
+     * LockedException while provided estimator is estimating.
+     *
+     * @param estimator estimator being checked.
+     */
     private static final long SEED = 7405L;
+
+    // last-ulp differences between interpreted and JIT compiled floating point code
+    private static final double SEED_TOLERANCE = 1e-12;
+
+    /**
+     * Seed provided to estimators to obtain reproducible results.
+     */
+    private static final long ROBUST_SEED = 1234L;
 
     /**
      * Number of times randomized estimations are repeated.
@@ -218,6 +232,7 @@ class MSACPlaneCorrespondenceRotation3DRobustEstimatorTest implements Rotation3D
         assertEquals(PlaneCorrespondenceRotation3DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(PlaneCorrespondenceRotation3DRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertEquals(PlaneCorrespondenceRotation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0f);
+        assertNull(estimator.getSeed());
         assertEquals(RobustEstimatorMethod.MSAC, estimator.getMethod());
         assertNull(estimator.getInputPlanes());
         assertNull(estimator.getOutputPlanes());
@@ -248,6 +263,7 @@ class MSACPlaneCorrespondenceRotation3DRobustEstimatorTest implements Rotation3D
         assertEquals(PlaneCorrespondenceRotation3DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(PlaneCorrespondenceRotation3DRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertEquals(PlaneCorrespondenceRotation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0f);
+        assertNull(estimator.getSeed());
         assertEquals(RobustEstimatorMethod.MSAC, estimator.getMethod());
         assertSame(inputPlanes, estimator.getInputPlanes());
         assertSame(outputPlanes, estimator.getOutputPlanes());
@@ -276,6 +292,7 @@ class MSACPlaneCorrespondenceRotation3DRobustEstimatorTest implements Rotation3D
         assertEquals(PlaneCorrespondenceRotation3DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(PlaneCorrespondenceRotation3DRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertEquals(PlaneCorrespondenceRotation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0f);
+        assertNull(estimator.getSeed());
         assertEquals(RobustEstimatorMethod.MSAC, estimator.getMethod());
         assertNull(estimator.getInputPlanes());
         assertNull(estimator.getOutputPlanes());
@@ -306,6 +323,7 @@ class MSACPlaneCorrespondenceRotation3DRobustEstimatorTest implements Rotation3D
         assertEquals(PlaneCorrespondenceRotation3DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(PlaneCorrespondenceRotation3DRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertEquals(PlaneCorrespondenceRotation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0f);
+        assertNull(estimator.getSeed());
         assertEquals(RobustEstimatorMethod.MSAC, estimator.getMethod());
         assertSame(inputPlanes, estimator.getInputPlanes());
         assertSame(outputPlanes, estimator.getOutputPlanes());
@@ -691,6 +709,47 @@ class MSACPlaneCorrespondenceRotation3DRobustEstimatorTest implements Rotation3D
     /**
      * Resets counters of listener events.
      */
+    @Test
+    void setSeed_whenValueProvided_updatesValue() throws LockedException {
+        final var estimator = new MSACPlaneCorrespondenceRotation3DRobustEstimator();
+
+        // check default value
+        assertNull(estimator.getSeed());
+
+        // set new value
+        estimator.setSeed(ROBUST_SEED);
+
+        assertEquals(ROBUST_SEED, estimator.getSeed());
+
+        // restore unseeded sampling
+        estimator.setSeed(null);
+
+        assertNull(estimator.getSeed());
+    }
+
+    /**
+     * Checks that two estimators with the same seed and data, and consecutive estimations of
+     * the same estimator, return exactly the same result.
+     *
+     * @throws Exception if estimation fails.
+     */
+    @Test
+    void estimate_whenSeeded_returnsSameResult() throws Exception {
+        final var estimator1 = createEstimator(generateData(new Random(SEED)));
+        estimator1.setSeed(ROBUST_SEED);
+        final var estimator2 = createEstimator(generateData(new Random(SEED)));
+        estimator2.setSeed(ROBUST_SEED);
+
+        assertEquals(ROBUST_SEED, estimator1.getSeed());
+
+        final var result1 = estimator1.estimate();
+        final var result2 = estimator1.estimate();
+        final var result3 = estimator2.estimate();
+
+        assertArrayEquals(result1.asInhomogeneousMatrix().getBuffer(), result2.asInhomogeneousMatrix().getBuffer(), SEED_TOLERANCE);
+        assertArrayEquals(result1.asInhomogeneousMatrix().getBuffer(), result3.asInhomogeneousMatrix().getBuffer(), SEED_TOLERANCE);
+    }
+
     private void reset() {
         estimateStart = 0;
         estimateEnd = 0;
@@ -699,10 +758,9 @@ class MSACPlaneCorrespondenceRotation3DRobustEstimatorTest implements Rotation3D
     }
 
     /**
-     * Checks that every setter and the estimation method throw a
-     * LockedException while provided estimator is estimating.
+     * Checks that the seed is null by default, can be set and can be restored to null.
      *
-     * @param estimator estimator being checked.
+     * @throws LockedException if estimator is locked.
      */
     private void checkLocked(final MSACPlaneCorrespondenceRotation3DRobustEstimator estimator) {
         assertTrue(estimator.isLocked());
@@ -710,6 +768,7 @@ class MSACPlaneCorrespondenceRotation3DRobustEstimatorTest implements Rotation3D
         assertThrows(LockedException.class, () -> estimator.setThreshold(VALID_THRESHOLD));
         assertThrows(LockedException.class, () -> estimator.setListener(this));
         assertThrows(LockedException.class, () -> estimator.setProgressDelta(VALID_PROGRESS_DELTA));
+        assertThrows(LockedException.class, () -> estimator.setSeed(1L));
         assertThrows(LockedException.class, () -> estimator.setConfidence(VALID_CONFIDENCE));
         assertThrows(LockedException.class, () -> estimator.setMaxIterations(VALID_MAX_ITERATIONS));
         assertThrows(LockedException.class, () -> estimator.setPlanes(planes, planes));

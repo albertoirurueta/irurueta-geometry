@@ -556,6 +556,7 @@ public class PROMedSEPnPPointCorrespondencePinholeCameraRobustEstimator extends
             innerEstimator.setConfidence(confidence);
             innerEstimator.setMaxIterations(maxIterations);
             innerEstimator.setProgressDelta(progressDelta);
+            innerEstimator.setSeed(seed);
             final var result = innerEstimator.estimate();
             inliersData = innerEstimator.getInliersData();
             return attemptRefine(result, nonRobustEstimator.getMaxSuggestionWeight());

@@ -15,6 +15,7 @@
  */
 package com.irurueta.geometry.estimators;
 
+import com.irurueta.algebra.AlgebraException;
 import com.irurueta.algebra.DecomposerException;
 import com.irurueta.algebra.Matrix;
 import com.irurueta.algebra.Utils;
@@ -50,6 +51,11 @@ class LMedSPointCorrespondenceProjectiveTransformation3DRobustEstimatorTest
     private static final int PERCENTAGE_OUTLIER = 20;
 
     private static final int TIMES = 10;
+
+    private static final long SEED = 1234L;
+
+    // last-ulp differences between interpreted and JIT compiled floating point code
+    private static final double SEED_TOLERANCE = 1e-12;
 
     private int estimateStart;
     private int estimateEnd;
@@ -110,6 +116,7 @@ class LMedSPointCorrespondenceProjectiveTransformation3DRobustEstimatorTest
         assertFalse(estimator.isLocked());
         assertEquals(ProjectiveTransformation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
         assertNull(estimator.getQualityScores());
         assertNull(estimator.getInliersData());
         assertEquals(ProjectiveTransformation3DRobustEstimator.DEFAULT_REFINE_RESULT, estimator.isResultRefined());
@@ -141,6 +148,7 @@ class LMedSPointCorrespondenceProjectiveTransformation3DRobustEstimatorTest
         assertFalse(estimator.isLocked());
         assertEquals(ProjectiveTransformation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
         assertNull(estimator.getQualityScores());
         assertNull(estimator.getInliersData());
         assertEquals(ProjectiveTransformation3DRobustEstimator.DEFAULT_REFINE_RESULT, estimator.isResultRefined());
@@ -174,6 +182,7 @@ class LMedSPointCorrespondenceProjectiveTransformation3DRobustEstimatorTest
         assertFalse(estimator.isLocked());
         assertEquals(ProjectiveTransformation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
         assertNull(estimator.getQualityScores());
         assertNull(estimator.getInliersData());
         assertEquals(ProjectiveTransformation3DRobustEstimator.DEFAULT_REFINE_RESULT, estimator.isResultRefined());
@@ -199,6 +208,7 @@ class LMedSPointCorrespondenceProjectiveTransformation3DRobustEstimatorTest
         assertFalse(estimator.isLocked());
         assertEquals(ProjectiveTransformation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
         assertNull(estimator.getQualityScores());
         assertNull(estimator.getInliersData());
         assertEquals(ProjectiveTransformation3DRobustEstimator.DEFAULT_REFINE_RESULT, estimator.isResultRefined());
@@ -326,6 +336,7 @@ class LMedSPointCorrespondenceProjectiveTransformation3DRobustEstimatorTest
         // check default value
         assertEquals(ProjectiveTransformation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
 
         // set new value
         estimator.setProgressDelta(0.5f);
@@ -562,6 +573,103 @@ class LMedSPointCorrespondenceProjectiveTransformation3DRobustEstimatorTest
         }
     }
 
+    @Test
+    void setSeed_whenValueProvided_updatesValue() throws LockedException {
+        final var estimator = new LMedSPointCorrespondenceProjectiveTransformation3DRobustEstimator();
+
+        // check default value
+        assertNull(estimator.getSeed());
+
+        // set new value
+        estimator.setSeed(1234L);
+
+        // check correctness
+        assertEquals(1234L, estimator.getSeed());
+
+        // restore unseeded sampling
+        estimator.setSeed(null);
+
+        assertNull(estimator.getSeed());
+    }
+
+    @Test
+    void estimate_whenSeeded_returnsSameResult() throws AlgebraException, LockedException, NotReadyException,
+            RobustEstimatorException {
+        // create an affine transformation
+        Matrix a;
+        do {
+            // ensure A matrix is invertible
+            a = Matrix.createWithUniformRandomValues(ProjectiveTransformation3D.INHOM_COORDS,
+                    ProjectiveTransformation3D.INHOM_COORDS, -1.0, 1.0);
+            final var norm = Utils.normF(a);
+            // normalize T to increase accuracy
+            a.multiplyByScalar(1.0 / norm);
+        } while (Utils.rank(a) < ProjectiveTransformation3D.INHOM_COORDS);
+
+        final var translation = new double[ProjectiveTransformation3D.INHOM_COORDS];
+        final var randomizer = new UniformRandomizer();
+        randomizer.fill(translation, -1.0, 1.0);
+
+        final var transformation1 = new ProjectiveTransformation3D(a, translation);
+
+        // generate random points
+        final var nPoints = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
+        final var inputPoints = new ArrayList<Point3D>();
+        final var outputPoints = new ArrayList<Point3D>();
+        final var outputPointsWithError = new ArrayList<Point3D>();
+        final var errorRandomizer = new GaussianRandomizer(0.0, STD_ERROR);
+        for (var i = 0; i < nPoints; i++) {
+            final var inputPoint = new InhomogeneousPoint3D(
+                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
+            final var outputPoint = transformation1.transformAndReturnNew(inputPoint);
+            final Point3D outputPointWithError;
+            if (randomizer.nextInt(0, 100) < PERCENTAGE_OUTLIER) {
+                // point is outlier
+                final var errorX = errorRandomizer.nextDouble();
+                final var errorY = errorRandomizer.nextDouble();
+                final var errorZ = errorRandomizer.nextDouble();
+                outputPointWithError = new InhomogeneousPoint3D(
+                        outputPoint.getInhomX() + errorX,
+                        outputPoint.getInhomY() + errorY,
+                        outputPoint.getInhomZ() + errorZ);
+            } else {
+                // inlier point (without error)
+                outputPointWithError = outputPoint;
+            }
+
+            inputPoints.add(inputPoint);
+            outputPoints.add(outputPoint);
+            outputPointsWithError.add(outputPointWithError);
+        }
+
+        final var estimator1 = new LMedSPointCorrespondenceProjectiveTransformation3DRobustEstimator(this,
+                inputPoints, outputPointsWithError);
+
+        estimator1.setStopThreshold(STOP_THRESHOLD);
+        estimator1.setResultRefined(false);
+        estimator1.setCovarianceKept(false);
+        estimator1.setSeed(SEED);
+
+        final var estimator2 = new LMedSPointCorrespondenceProjectiveTransformation3DRobustEstimator(this,
+                inputPoints, outputPointsWithError);
+
+        estimator2.setStopThreshold(STOP_THRESHOLD);
+        estimator2.setResultRefined(false);
+        estimator2.setCovarianceKept(false);
+        estimator2.setSeed(SEED);
+
+        assertEquals(SEED, estimator1.getSeed());
+
+        final var result1 = estimator1.estimate();
+        final var result2 = estimator1.estimate();
+        final var result3 = estimator2.estimate();
+
+        assertArrayEquals(result1.asMatrix().getBuffer(), result2.asMatrix().getBuffer(), SEED_TOLERANCE);
+        assertArrayEquals(result1.asMatrix().getBuffer(), result3.asMatrix().getBuffer(), SEED_TOLERANCE);
+    }
+
     private void reset() {
         estimateStart = estimateEnd = estimateNextIteration = estimateProgressChange = 0;
     }
@@ -571,6 +679,7 @@ class LMedSPointCorrespondenceProjectiveTransformation3DRobustEstimatorTest
         assertThrows(LockedException.class, () -> estimator.setPoints(points, points));
         assertThrows(LockedException.class, () -> estimator.setListener(null));
         assertThrows(LockedException.class, () -> estimator.setProgressDelta(0.01f));
+        assertThrows(LockedException.class, () -> estimator.setSeed(1L));
         assertThrows(LockedException.class, () -> estimator.setStopThreshold(0.5));
         assertThrows(LockedException.class, () -> estimator.setConfidence(0.5));
         assertThrows(LockedException.class, () -> estimator.setMaxIterations(10));

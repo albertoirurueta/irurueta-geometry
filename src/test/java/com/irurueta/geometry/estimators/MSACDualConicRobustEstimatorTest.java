@@ -32,6 +32,11 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class MSACDualConicRobustEstimatorTest implements DualConicRobustEstimatorListener {
 
+    private static final long SEED = 1234L;
+
+    // last-ulp differences between interpreted and JIT compiled floating point code
+    private static final double SEED_TOLERANCE = 1e-12;
+
     private static final int MIN_LINES = 500;
 
     private static final int MAX_LINES = 1000;
@@ -100,6 +105,7 @@ class MSACDualConicRobustEstimatorTest implements DualConicRobustEstimatorListen
         assertFalse(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(DualConicRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(DualConicRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(DualConicRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertNull(estimator.getLines());
@@ -121,6 +127,7 @@ class MSACDualConicRobustEstimatorTest implements DualConicRobustEstimatorListen
         assertFalse(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(DualConicRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(DualConicRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(DualConicRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertSame(lines, estimator.getLines());
@@ -163,6 +170,7 @@ class MSACDualConicRobustEstimatorTest implements DualConicRobustEstimatorListen
         assertTrue(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(DualConicRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(DualConicRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(DualConicRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertNull(estimator.getLines());
@@ -179,6 +187,7 @@ class MSACDualConicRobustEstimatorTest implements DualConicRobustEstimatorListen
         assertTrue(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(DualConicRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(DualConicRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(DualConicRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertSame(lines, estimator.getLines());
@@ -228,6 +237,7 @@ class MSACDualConicRobustEstimatorTest implements DualConicRobustEstimatorListen
 
         // check default value
         assertEquals(DualConicRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
 
         // set new value
         estimator.setProgressDelta(0.5f);
@@ -318,6 +328,25 @@ class MSACDualConicRobustEstimatorTest implements DualConicRobustEstimatorListen
     }
 
     @Test
+    void setSeed_whenValueProvided_updatesValue() throws LockedException {
+        final var estimator = new MSACDualConicRobustEstimator();
+
+        // check default value
+        assertNull(estimator.getSeed());
+
+        // set new value
+        estimator.setSeed(SEED);
+
+        // check correctness
+        assertEquals(SEED, estimator.getSeed());
+
+        // reset to no seed
+        estimator.setSeed(null);
+
+        assertNull(estimator.getSeed());
+    }
+
+    @Test
     void estimate_whenValidData_returnsExpectedEstimate()
             throws LockedException, NotReadyException, RobustEstimatorException,
             DualConicNotAvailableException {
@@ -401,6 +430,85 @@ class MSACDualConicRobustEstimatorTest implements DualConicRobustEstimatorListen
         }
     }
 
+    @Test
+    void estimate_whenSeeded_returnsSameResult()
+            throws LockedException, NotReadyException, RobustEstimatorException,
+            DualConicNotAvailableException {
+
+        final var randomizer = new UniformRandomizer();
+
+        for (var t = 0; t < TIMES; t++) {
+            // instantiate a random circle
+            final var center = new HomogeneousPoint2D(
+                    randomizer.nextDouble(MIN_RANDOM_POINT_VALUE, MAX_RANDOM_POINT_VALUE),
+                    randomizer.nextDouble(MIN_RANDOM_POINT_VALUE, MAX_RANDOM_POINT_VALUE), 1.0);
+            final var radius = Math.abs(randomizer.nextDouble(
+                    MAX_RANDOM_POINT_VALUE / 2.0, MAX_RANDOM_POINT_VALUE));
+
+            final var circle = new Circle(center, radius);
+            final var conic = circle.toConic();
+            final var dualConic = conic.getDualConic();
+
+            // compute lines in the dual conic locus
+            final var nLines = randomizer.nextInt(MIN_LINES, MAX_LINES);
+            final var theta = (double) nLines / 360.0 * Math.PI / 180.0;
+            final var errorRandomizer = new GaussianRandomizer(0.0, STD_ERROR);
+            final var lines = new ArrayList<Line2D>();
+            final var linesWithError = new ArrayList<Line2D>();
+            final var directorVector = new double[Point2D.POINT2D_INHOMOGENEOUS_COORDINATES_LENGTH];
+            for (var i = 0; i < nLines; i++) {
+                final var angle = theta * (double) i;
+                final var point = new HomogeneousPoint2D(
+                        center.getInhomX() + radius * Math.cos(angle),
+                        center.getInhomY() + radius * Math.sin(angle), 1.0);
+                directorVector[0] = point.getInhomX() - center.getInhomX();
+                directorVector[1] = point.getInhomY() - center.getInhomY();
+
+                final var line = new Line2D(point, directorVector);
+
+                Line2D lineWithError;
+                if (randomizer.nextInt(0, 100) < PERCENTAGE_OUTLIER) {
+                    // point is outlier
+                    final var errorA = errorRandomizer.nextDouble();
+                    final var errorB = errorRandomizer.nextDouble();
+                    lineWithError = new Line2D(line.getA() + errorA,
+                            line.getB() + errorB, line.getC());
+                } else {
+                    // inlier point
+                    lineWithError = line;
+                }
+
+                lines.add(line);
+                linesWithError.add(lineWithError);
+
+                // check that point without error is within conic locus
+                assertTrue(circle.isLocus(point, ABSOLUTE_ERROR));
+                assertTrue(conic.isLocus(point, ABSOLUTE_ERROR));
+                assertTrue(dualConic.isLocus(line, ABSOLUTE_ERROR));
+            }
+
+            final var estimator1 = new MSACDualConicRobustEstimator(this, linesWithError);
+            estimator1.setThreshold(THRESHOLD);
+            estimator1.setSeed(SEED);
+
+            final var estimator2 = new MSACDualConicRobustEstimator(this, linesWithError);
+            estimator2.setThreshold(THRESHOLD);
+            estimator2.setSeed(SEED);
+
+            assertEquals(SEED, estimator1.getSeed());
+            assertEquals(SEED, estimator2.getSeed());
+
+            final var result1 = estimator1.estimate();
+            final var result2 = estimator1.estimate();
+            final var result3 = estimator2.estimate();
+
+            assertArrayEquals(result1.asMatrix().getBuffer(),
+                    result2.asMatrix().getBuffer(), SEED_TOLERANCE);
+            assertArrayEquals(result1.asMatrix().getBuffer(),
+                    result3.asMatrix().getBuffer(), SEED_TOLERANCE);
+        }
+    }
+
     private void reset() {
         estimateStart = estimateEnd = estimateNextIteration = estimateProgressChange = 0;
     }
@@ -409,6 +517,7 @@ class MSACDualConicRobustEstimatorTest implements DualConicRobustEstimatorListen
         assertThrows(LockedException.class, () -> estimator.setThreshold(0.5));
         assertThrows(LockedException.class, () -> estimator.setListener(null));
         assertThrows(LockedException.class, () -> estimator.setProgressDelta(0.5f));
+        assertThrows(LockedException.class, () -> estimator.setSeed(1L));
         assertThrows(LockedException.class, () -> estimator.setConfidence(0.5));
         assertThrows(LockedException.class, () -> estimator.setMaxIterations(5));
         assertThrows(LockedException.class, () -> estimator.setLines(null));

@@ -29,6 +29,7 @@ import com.irurueta.statistics.UniformRandomizer;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -63,6 +64,11 @@ class MSACMetricTransformation2DRobustEstimatorTest implements MetricTransformat
     private static final int MAX_POINTS = 1000;
 
     private static final int PERCENTAGE_OUTLIER = 20;
+
+    private static final long SEED = 1234L;
+
+    // last-ulp differences between interpreted and JIT compiled floating point code
+    private static final double SEED_TOLERANCE = 1e-12;
 
     private int estimateStart;
 
@@ -106,6 +112,8 @@ class MSACMetricTransformation2DRobustEstimatorTest implements MetricTransformat
     void constructor_whenVariousArguments_createsEstimatorWithExpectedState() {
         // test constructor without arguments
         var estimator = new MSACMetricTransformation2DRobustEstimator();
+
+        assertNull(estimator.getSeed());
 
         assertEquals(MSACMetricTransformation2DRobustEstimator.DEFAULT_THRESHOLD, estimator.getThreshold(), 0.0);
         assertEquals(MSACMetricTransformation2DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
@@ -945,6 +953,65 @@ class MSACMetricTransformation2DRobustEstimatorTest implements MetricTransformat
         assertTrue(numValid > 0);
     }
 
+    @Test
+    void setSeed_whenValueProvided_updatesValue() throws LockedException {
+        final var estimator = new MSACMetricTransformation2DRobustEstimator();
+
+        assertNull(estimator.getSeed());
+
+        estimator.setSeed(1234L);
+        assertEquals(1234L, estimator.getSeed());
+
+        estimator.setSeed(null);
+        assertNull(estimator.getSeed());
+    }
+
+    @Test
+    void estimate_whenSeeded_returnsSameResult() throws LockedException, NotReadyException, RobustEstimatorException {
+        final var randomizer = new UniformRandomizer(new Random(SEED));
+        final var transformation = new MetricTransformation2D(new Rotation2D(0.3), new double[]{10.0, -5.0}, 1.2);
+        final var nPoints = 300;
+        final var inputPoints = new ArrayList<Point2D>();
+        final var outputPoints = new ArrayList<Point2D>();
+        for (var i = 0; i < nPoints; i++) {
+            final var inputPoint = new InhomogeneousPoint2D(
+                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
+            final var outputPoint = transformation.transformAndReturnNew(inputPoint);
+            final var inlier = randomizer.nextInt(0, 100) >= PERCENTAGE_OUTLIER;
+            inputPoints.add(inputPoint);
+            if (inlier) {
+                outputPoints.add(outputPoint);
+            } else {
+                outputPoints.add(new InhomogeneousPoint2D(
+                        outputPoint.getInhomX() + randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                        outputPoint.getInhomY() + randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE)));
+            }
+        }
+
+        final var estimator1 = new MSACMetricTransformation2DRobustEstimator(this, inputPoints, outputPoints);
+        estimator1.setThreshold(THRESHOLD);
+        estimator1.setSeed(SEED);
+        estimator1.setResultRefined(false);
+        estimator1.setCovarianceKept(false);
+        final var result1 = estimator1.estimate();
+        final var result2 = estimator1.estimate();
+
+        final var estimator2 = new MSACMetricTransformation2DRobustEstimator(this, inputPoints, outputPoints);
+        estimator2.setThreshold(THRESHOLD);
+        estimator2.setSeed(SEED);
+        estimator2.setResultRefined(false);
+        estimator2.setCovarianceKept(false);
+        final var result3 = estimator2.estimate();
+        reset();
+
+        assertArrayEquals(result1.asMatrix().getBuffer(), result2.asMatrix().getBuffer(), SEED_TOLERANCE);
+        assertArrayEquals(result1.asMatrix().getBuffer(), result3.asMatrix().getBuffer(), SEED_TOLERANCE);
+        if (estimator1.getInliersData() != null && estimator2.getInliersData() != null) {
+            assertEquals(estimator1.getInliersData().getInliers(), estimator2.getInliersData().getInliers());
+        }
+    }
+
     private void reset() {
         estimateStart = estimateEnd = estimateNextIteration = estimateProgressChange = 0;
     }
@@ -956,6 +1023,7 @@ class MSACMetricTransformation2DRobustEstimatorTest implements MetricTransformat
         assertThrows(LockedException.class, () -> estimator.setProgressDelta(0.01f));
         assertThrows(LockedException.class, () -> estimator.setThreshold(0.5));
         assertThrows(LockedException.class, () -> estimator.setConfidence(0.5));
+        assertThrows(LockedException.class, () -> estimator.setSeed(1L));
         assertThrows(LockedException.class, () -> estimator.setMaxIterations(10));
         assertThrows(LockedException.class, estimator::estimate);
         assertThrows(LockedException.class, () -> estimator.setWeakMinimumSizeAllowed(true));

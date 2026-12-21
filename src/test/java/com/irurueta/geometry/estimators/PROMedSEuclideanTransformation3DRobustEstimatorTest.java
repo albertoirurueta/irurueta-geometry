@@ -28,6 +28,11 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class PROMedSEuclideanTransformation3DRobustEstimatorTest implements EuclideanTransformation3DRobustEstimatorListener {
 
+    private static final long SEED = 1234L;
+
+    // last-ulp differences between interpreted and JIT compiled floating point code
+    private static final double SEED_TOLERANCE = 1e-12;
+
     private static final double MIN_RANDOM_VALUE = -100.0;
 
     private static final double MAX_RANDOM_VALUE = 100.0;
@@ -131,6 +136,7 @@ class PROMedSEuclideanTransformation3DRobustEstimatorTest implements EuclideanTr
         assertFalse(estimator.isLocked());
         assertEquals(EuclideanTransformation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
         assertFalse(estimator.isWeakMinimumSizeAllowed());
         assertEquals(EuclideanTransformation3DRobustEstimator.MINIMUM_SIZE, estimator.getMinimumPoints());
         assertNull(estimator.getInliersData());
@@ -164,6 +170,7 @@ class PROMedSEuclideanTransformation3DRobustEstimatorTest implements EuclideanTr
         assertFalse(estimator.isLocked());
         assertEquals(EuclideanTransformation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
         assertFalse(estimator.isWeakMinimumSizeAllowed());
         assertEquals(EuclideanTransformation3DRobustEstimator.MINIMUM_SIZE, estimator.getMinimumPoints());
         assertNull(estimator.getInliersData());
@@ -199,6 +206,7 @@ class PROMedSEuclideanTransformation3DRobustEstimatorTest implements EuclideanTr
         assertFalse(estimator.isLocked());
         assertEquals(EuclideanTransformation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
         assertFalse(estimator.isWeakMinimumSizeAllowed());
         assertEquals(EuclideanTransformation3DRobustEstimator.MINIMUM_SIZE, estimator.getMinimumPoints());
         assertNull(estimator.getInliersData());
@@ -225,6 +233,7 @@ class PROMedSEuclideanTransformation3DRobustEstimatorTest implements EuclideanTr
         assertFalse(estimator.isLocked());
         assertEquals(EuclideanTransformation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
         assertFalse(estimator.isWeakMinimumSizeAllowed());
         assertEquals(EuclideanTransformation3DRobustEstimator.MINIMUM_SIZE, estimator.getMinimumPoints());
         assertNull(estimator.getInliersData());
@@ -262,6 +271,7 @@ class PROMedSEuclideanTransformation3DRobustEstimatorTest implements EuclideanTr
         assertFalse(estimator.isLocked());
         assertEquals(EuclideanTransformation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
         assertFalse(estimator.isWeakMinimumSizeAllowed());
         assertEquals(EuclideanTransformation3DRobustEstimator.MINIMUM_SIZE, estimator.getMinimumPoints());
         assertNull(estimator.getInliersData());
@@ -292,6 +302,7 @@ class PROMedSEuclideanTransformation3DRobustEstimatorTest implements EuclideanTr
         assertFalse(estimator.isLocked());
         assertEquals(EuclideanTransformation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
         assertFalse(estimator.isWeakMinimumSizeAllowed());
         assertEquals(EuclideanTransformation3DRobustEstimator.MINIMUM_SIZE, estimator.getMinimumPoints());
         assertNull(estimator.getInliersData());
@@ -329,6 +340,7 @@ class PROMedSEuclideanTransformation3DRobustEstimatorTest implements EuclideanTr
         assertFalse(estimator.isLocked());
         assertEquals(EuclideanTransformation2DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
         assertFalse(estimator.isWeakMinimumSizeAllowed());
         assertEquals(EuclideanTransformation3DRobustEstimator.MINIMUM_SIZE, estimator.getMinimumPoints());
         assertNull(estimator.getInliersData());
@@ -360,6 +372,7 @@ class PROMedSEuclideanTransformation3DRobustEstimatorTest implements EuclideanTr
         assertFalse(estimator.isLocked());
         assertEquals(EuclideanTransformation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
         assertFalse(estimator.isWeakMinimumSizeAllowed());
         assertEquals(EuclideanTransformation3DRobustEstimator.MINIMUM_SIZE, estimator.getMinimumPoints());
         assertNull(estimator.getInliersData());
@@ -397,6 +410,7 @@ class PROMedSEuclideanTransformation3DRobustEstimatorTest implements EuclideanTr
         assertFalse(estimator.isLocked());
         assertEquals(EuclideanTransformation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
         assertTrue(estimator.isWeakMinimumSizeAllowed());
         assertEquals(EuclideanTransformation3DRobustEstimator.WEAK_MINIMUM_SIZE, estimator.getMinimumPoints());
         assertNull(estimator.getInliersData());
@@ -431,6 +445,7 @@ class PROMedSEuclideanTransformation3DRobustEstimatorTest implements EuclideanTr
         assertFalse(estimator.isLocked());
         assertEquals(EuclideanTransformation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
         assertTrue(estimator.isWeakMinimumSizeAllowed());
         assertEquals(EuclideanTransformation3DRobustEstimator.WEAK_MINIMUM_SIZE, estimator.getMinimumPoints());
         assertNull(estimator.getInliersData());
@@ -465,6 +480,7 @@ class PROMedSEuclideanTransformation3DRobustEstimatorTest implements EuclideanTr
         assertFalse(estimator.isLocked());
         assertEquals(EuclideanTransformation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
         assertTrue(estimator.isWeakMinimumSizeAllowed());
         assertEquals(EuclideanTransformation3DRobustEstimator.WEAK_MINIMUM_SIZE, estimator.getMinimumPoints());
         assertNull(estimator.getInliersData());
@@ -492,6 +508,7 @@ class PROMedSEuclideanTransformation3DRobustEstimatorTest implements EuclideanTr
         assertFalse(estimator.isLocked());
         assertEquals(EuclideanTransformation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
         assertTrue(estimator.isWeakMinimumSizeAllowed());
         assertEquals(EuclideanTransformation3DRobustEstimator.WEAK_MINIMUM_SIZE, estimator.getMinimumPoints());
         assertNull(estimator.getInliersData());
@@ -528,6 +545,7 @@ class PROMedSEuclideanTransformation3DRobustEstimatorTest implements EuclideanTr
         assertFalse(estimator.isLocked());
         assertEquals(EuclideanTransformation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
         assertTrue(estimator.isWeakMinimumSizeAllowed());
         assertEquals(EuclideanTransformation3DRobustEstimator.WEAK_MINIMUM_SIZE, estimator.getMinimumPoints());
         assertNull(estimator.getInliersData());
@@ -559,6 +577,7 @@ class PROMedSEuclideanTransformation3DRobustEstimatorTest implements EuclideanTr
         assertFalse(estimator.isLocked());
         assertEquals(EuclideanTransformation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
         assertTrue(estimator.isWeakMinimumSizeAllowed());
         assertEquals(EuclideanTransformation3DRobustEstimator.WEAK_MINIMUM_SIZE, estimator.getMinimumPoints());
         assertNull(estimator.getInliersData());
@@ -597,6 +616,7 @@ class PROMedSEuclideanTransformation3DRobustEstimatorTest implements EuclideanTr
         assertFalse(estimator.isLocked());
         assertEquals(EuclideanTransformation2DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
         assertTrue(estimator.isWeakMinimumSizeAllowed());
         assertEquals(EuclideanTransformation3DRobustEstimator.WEAK_MINIMUM_SIZE, estimator.getMinimumPoints());
         assertNull(estimator.getInliersData());
@@ -628,6 +648,7 @@ class PROMedSEuclideanTransformation3DRobustEstimatorTest implements EuclideanTr
         assertFalse(estimator.isLocked());
         assertEquals(EuclideanTransformation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
         assertTrue(estimator.isWeakMinimumSizeAllowed());
         assertEquals(EuclideanTransformation3DRobustEstimator.WEAK_MINIMUM_SIZE, estimator.getMinimumPoints());
         assertNull(estimator.getInliersData());
@@ -780,6 +801,7 @@ class PROMedSEuclideanTransformation3DRobustEstimatorTest implements EuclideanTr
         // check default value
         assertEquals(EuclideanTransformation2DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
 
         // set new value
         estimator.setProgressDelta(0.5f);
@@ -816,6 +838,25 @@ class PROMedSEuclideanTransformation3DRobustEstimatorTest implements EuclideanTr
 
         // check correctness
         assertTrue(estimator.isCovarianceKept());
+    }
+
+    @Test
+    void setSeed_whenValueProvided_updatesValue() throws LockedException {
+        final var estimator = new PROMedSEuclideanTransformation3DRobustEstimator();
+
+        // check default value
+        assertNull(estimator.getSeed());
+
+        // set new value
+        estimator.setSeed(SEED);
+
+        // check correctness
+        assertEquals(SEED, estimator.getSeed());
+
+        // reset to no seed
+        estimator.setSeed(null);
+
+        assertNull(estimator.getSeed());
     }
 
     @Test
@@ -1309,6 +1350,66 @@ class PROMedSEuclideanTransformation3DRobustEstimatorTest implements EuclideanTr
         assertTrue(numValid > 0);
     }
 
+    @Test
+    void estimate_whenSeeded_returnsSameResult() throws LockedException, NotReadyException, RobustEstimatorException {
+        final var randomizer = new UniformRandomizer();
+
+        final var roll = Utils.convertToRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
+        final var pitch = Utils.convertToRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
+        final var yaw = Utils.convertToRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
+
+        final var q = new Quaternion(roll, pitch, yaw);
+        q.normalize();
+
+        final var translation = new double[3];
+        randomizer.fill(translation, MIN_TRANSLATION, MAX_TRANSLATION);
+
+        final var transformation = new EuclideanTransformation3D(q, translation);
+
+        final var nPoints = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
+        final var inputPoints = new ArrayList<Point3D>();
+        final var outputPointsWithError = new ArrayList<Point3D>();
+        final var qualityScores = new double[nPoints];
+        final var errorRandomizer = new GaussianRandomizer(0.0, STD_ERROR);
+        for (var i = 0; i < nPoints; i++) {
+            final var inputPoint = new InhomogeneousPoint3D(
+                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
+            final var outputPoint = transformation.transformAndReturnNew(inputPoint);
+            if (randomizer.nextInt(0, 100) < PERCENTAGE_OUTLIER) {
+                // point is outlier
+                outputPointsWithError.add(new InhomogeneousPoint3D(
+                        outputPoint.getInhomX() + errorRandomizer.nextDouble(),
+                        outputPoint.getInhomY() + errorRandomizer.nextDouble(),
+                        outputPoint.getInhomZ() + errorRandomizer.nextDouble()));
+            } else {
+                // inlier point (without error)
+                outputPointsWithError.add(outputPoint);
+            }
+            inputPoints.add(inputPoint);
+            qualityScores[i] = randomizer.nextDouble(0.5, 1.5);
+        }
+
+        final var estimator1 = new PROMedSEuclideanTransformation3DRobustEstimator(inputPoints, outputPointsWithError, qualityScores);
+        estimator1.setStopThreshold(THRESHOLD);
+        estimator1.setSeed(SEED);
+
+        final var estimator2 = new PROMedSEuclideanTransformation3DRobustEstimator(inputPoints, outputPointsWithError, qualityScores);
+        estimator2.setStopThreshold(THRESHOLD);
+        estimator2.setSeed(SEED);
+
+        assertEquals(SEED, estimator1.getSeed());
+        assertEquals(SEED, estimator2.getSeed());
+
+        final var result1 = estimator1.estimate();
+        final var result2 = estimator1.estimate();
+        final var result3 = estimator2.estimate();
+
+        assertArrayEquals(result1.asMatrix().getBuffer(), result2.asMatrix().getBuffer(), SEED_TOLERANCE);
+        assertArrayEquals(result1.asMatrix().getBuffer(), result3.asMatrix().getBuffer(), SEED_TOLERANCE);
+    }
+
     private void reset() {
         estimateStart = estimateEnd = estimateNextIteration = estimateProgressChange = 0;
     }
@@ -1318,6 +1419,7 @@ class PROMedSEuclideanTransformation3DRobustEstimatorTest implements EuclideanTr
         assertThrows(LockedException.class, () -> estimator.setPoints(points, points));
         assertThrows(LockedException.class, () -> estimator.setListener(null));
         assertThrows(LockedException.class, () -> estimator.setProgressDelta(0.01f));
+        assertThrows(LockedException.class, () -> estimator.setSeed(1L));
         assertThrows(LockedException.class, () -> estimator.setStopThreshold(0.5));
         final var qualityScores = new double[EuclideanTransformation3DRobustEstimator.MINIMUM_SIZE];
         assertThrows(LockedException.class, () -> estimator.setQualityScores(qualityScores));

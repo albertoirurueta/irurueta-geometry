@@ -44,6 +44,14 @@ class MSACPlaneCorrespondenceEuclideanTransformation3DRobustEstimatorTest
      */
     private static final long SEED = 7407L;
 
+    // last-ulp differences between interpreted and JIT compiled floating point code
+    private static final double SEED_TOLERANCE = 1e-12;
+
+    /**
+     * Seed used to make the sampling of the robust estimators deterministic.
+     */
+    private static final long ESTIMATOR_SEED = 1234L;
+
     /**
      * Minimum number of plane correspondences required for estimation.
      */
@@ -404,6 +412,29 @@ class MSACPlaneCorrespondenceEuclideanTransformation3DRobustEstimatorTest
     }
 
     /**
+     * Checks that seed can be set and cleared.
+     *
+     * @throws LockedException never happens.
+     */
+    @Test
+    void setSeed_whenValueProvided_updatesValue() throws LockedException {
+        final var estimator = new MSACPlaneCorrespondenceEuclideanTransformation3DRobustEstimator();
+
+        // check default value
+        assertNull(estimator.getSeed());
+
+        // set new value
+        estimator.setSeed(1234L);
+
+        assertEquals(1234L, estimator.getSeed());
+
+        // restore unseeded sampling
+        estimator.setSeed(null);
+
+        assertNull(estimator.getSeed());
+    }
+
+    /**
      * Checks that result refinement flag can be set.
      *
      * @throws LockedException never happens.
@@ -558,6 +589,39 @@ class MSACPlaneCorrespondenceEuclideanTransformation3DRobustEstimatorTest
     }
 
     /**
+     * Checks that estimators using the same seed and data return exactly the same result, and that repeated
+     * estimations with the same estimator also do.
+     *
+     * @throws LockedException          never happens.
+     * @throws NotReadyException        never happens.
+     * @throws RobustEstimatorException if estimation fails.
+     */
+    @Test
+    void estimate_whenSeeded_returnsSameResult() throws LockedException, NotReadyException,
+            RobustEstimatorException {
+        final var data = createData(SEED);
+
+        final var estimator1 = new MSACPlaneCorrespondenceEuclideanTransformation3DRobustEstimator(this,
+                data.inputPlanes(), data.outputPlanesWithError());
+        estimator1.setThreshold(THRESHOLD);
+        estimator1.setSeed(ESTIMATOR_SEED);
+
+        final var estimator2 = new MSACPlaneCorrespondenceEuclideanTransformation3DRobustEstimator(this,
+                data.inputPlanes(), data.outputPlanesWithError());
+        estimator2.setThreshold(THRESHOLD);
+        estimator2.setSeed(ESTIMATOR_SEED);
+
+        assertEquals(ESTIMATOR_SEED, estimator1.getSeed());
+
+        final var result1 = estimator1.estimate();
+        final var result2 = estimator1.estimate();
+        final var result3 = estimator2.estimate();
+
+        assertArrayEquals(result1.asMatrix().getBuffer(), result2.asMatrix().getBuffer(), SEED_TOLERANCE);
+        assertArrayEquals(result1.asMatrix().getBuffer(), result3.asMatrix().getBuffer(), SEED_TOLERANCE);
+    }
+
+    /**
      * Checks that estimation of the 6 faces of a box (a symmetric configuration, since any sample of three mutually
      * orthogonal faces admits 4 transformations consistent with it, and each wrong one also fits the opposite face
      * of its unflipped axis) returns the transformation consistent with every face, discarding outliers.
@@ -645,6 +709,7 @@ class MSACPlaneCorrespondenceEuclideanTransformation3DRobustEstimatorTest
                 estimator.getMaxIterations());
         assertEquals(PlaneCorrespondenceEuclideanTransformation3DRobustEstimator.DEFAULT_PROGRESS_DELTA,
                 estimator.getProgressDelta(), 0.0f);
+        assertNull(estimator.getSeed());
         assertEquals(RobustEstimatorMethod.MSAC, estimator.getMethod());
         assertFalse(estimator.isLocked());
         assertNull(estimator.getInliersData());
@@ -866,6 +931,7 @@ class MSACPlaneCorrespondenceEuclideanTransformation3DRobustEstimatorTest
         assertThrows(LockedException.class, () -> estimator.setPlanes(planes, planes));
         assertThrows(LockedException.class, () -> estimator.setListener(null));
         assertThrows(LockedException.class, () -> estimator.setProgressDelta((float) VALUE));
+        assertThrows(LockedException.class, () -> estimator.setSeed(1L));
         assertThrows(LockedException.class, () -> estimator.setThreshold(VALUE));
         assertThrows(LockedException.class, () -> estimator.setConfidence(VALUE));
         assertThrows(LockedException.class, () -> estimator.setMaxIterations(ITERATIONS));
