@@ -9,6 +9,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Added the package `com.irurueta.geometry.mesh` with `TriangleMesh3D`, an indexed triangle mesh stored in primitive
+  arrays with optional per-vertex normals, colours and texture coordinates, validation, conversion from and to
+  `List<Triangle3D>` (with an optional merge tolerance), area, bounding box, triangle and vertex normals, cached
+  adjacency queries (edges, vertex triangles and neighbours, boundary edges, manifold, closed, connected components),
+  `Serializable` and `Copyable` support (#141).
 - Added `getSeed()`/`setSeed(Long)` to every robust estimator (RANSAC, LMedS, MSAC, PROSAC and PROMedS of transformations,
   rotations, points, lines, planes, conics, quadrics, circles, spheres, pinhole cameras and lens distortions). A non-null
   seed is passed to the inner `irurueta-numerical` estimator and re-applied on every `estimate()`, so the same seed and
