@@ -266,6 +266,7 @@ Degenerate triangles are accepted and ignored, not rejected; removing them is le
 * `TriangleMesh3D`
 * `Triangle3D`, `Box3D`, `Copyable` (see xref:triangles-polygons.adoc[], xref:boxes-kdtrees.adoc[] and
   xref:copying-entities.adoc[])
+* `MeshCleaner`, `MeshCleaningResult` (see xref:mesh-cleaning.adoc[])
 * `TriangleMeshAdjacency` (package-private helper)
 
 == Related pages
@@ -273,4 +274,5 @@ Degenerate triangles are accepted and ignored, not rejected; removing them is le
 * xref:triangles-polygons.adoc[] -- `Triangle3D`, the soup representation the mesh converts from and to.
 * xref:triangulation.adoc[] -- the triangulators, which return triangle lists that `fromTriangles` can index.
 * xref:boxes-kdtrees.adoc[] -- `Box3D` and `KDTree3D`, used for the bounding box and the merge with a tolerance.
+* xref:mesh-cleaning.adoc[] -- `MeshCleaner`, which welds vertices, removes degenerate and duplicated triangles and small components, and orients triangles consistently.
 * xref:copying-entities.adoc[] -- the `Copyable` contract.

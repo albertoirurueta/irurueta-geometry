@@ -1,0 +1,182 @@
+= Mesh Cleaning
+:description: MeshCleaner, the static helper of irurueta-geometry that cleans a TriangleMesh3D: weld vertices, remove degenerate and duplicated triangles, remove unreferenced vertices and small components, and orient triangles consistently, with the result record and the recommended order before simplifying.
+:keywords: MeshCleaner, MeshCleaningResult, mesh cleaning, weld vertices, degenerate triangles, duplicated triangles, small components, consistent orientation, signed volume, TriangleMesh3D, irurueta-geometry
+
+NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
+
+`MeshCleaner` (package `com.irurueta.geometry.mesh`) is a final class of static operations that repair a
+xref:meshes.adoc[`TriangleMesh3D`], typically one imported from a file or built from a triangle soup. No operation
+modifies its input: each one returns a `MeshCleaningResult`, a record with the new mesh and the counters
+`removedVertices`, `removedTriangles` and `changedTriangles` (triangles kept but changed, that is, flipped by the
+orientation or collapsed by a weld). Every method throws `NullPointerException` for a `null` mesh and
+`IllegalArgumentException` for a negative or `NaN` tolerance. The operations that remove triangles keep the vertices that
+are no longer used; call `removeUnreferencedVertices` to drop them. The class is stateless, so it has no thread-safety
+restrictions beyond those of the meshes passed in.
+
+Two helpers of `TriangleMesh3D` support the operations: `getTriangleArea(triangle)` returns the area of one triangle (zero
+for a degenerate one) and `getSignedVolume()` returns the sum of `a . (b x c) / 6` over all triangles, which is positive for
+a closed mesh whose triangles point outwards and negative when they point inwards (meaningless for open meshes).
+
+== Operations
+
+=== Weld vertices
+
+`weld(mesh, tolerance)` merges vertices closer than `tolerance`. The merge is greedy in index order: each vertex not yet
+merged keeps itself and absorbs the later vertices within the tolerance. The kept vertex is the first one with all its
+attributes (nothing is averaged) and the order of vertices is preserved. Vertices with different texture coordinates are
+not merged, so texture seams survive; the longer overload `weld(mesh, tolerance, textureTolerance, mergeAcrossTextureSeams)`
+sets the texture tolerance (default `MeshCleaner.DEFAULT_TEXTURE_TOLERANCE`, `1e-6`) or ignores texture coordinates.
+Normals and colours are not compared.
+
+image::mesh-cleaning-weld.svg[Two triangles with two nearly coincident vertices on the left, and the same triangles sharing a single vertex after the weld on the right]
+
+[source,java]
+----
+// Two triangles whose shared corner was duplicated with a tiny error
+final var coordinates = new double[]{
+        0.0, 0.0, 0.0,  1.0, 0.0, 0.0,  0.0, 1.0, 0.0,
+        1.0, 0.0000001, 0.0,  1.0, 1.0, 0.0,  0.0, 1.0, 0.0};
+final var indices = new int[]{0, 1, 2, 3, 4, 5};
+final var mesh = new TriangleMesh3D(coordinates, indices);
+
+final var result = MeshCleaner.weld(mesh, 1e-6);
+result.mesh().getNumberOfVertices(); // 4
+result.removedVertices();            // 2
+result.changedTriangles();           // 0 (no triangle collapsed)
+----
+
+=== Remove degenerate triangles
+
+`removeDegenerateTriangles(mesh)` removes the triangles that repeat a vertex index or have zero area (collinear vertices).
+The overload with `areaThreshold` also removes the triangles whose area is lower than or equal to the threshold. Vertices
+are not removed.
+
+[source,java]
+----
+// The second triangle has three collinear vertices
+final var coordinates = new double[]{
+        0.0, 0.0, 0.0,  1.0, 0.0, 0.0,  0.0, 1.0, 0.0,  2.0, 0.0, 0.0};
+final var mesh = new TriangleMesh3D(coordinates, new int[]{0, 1, 2, 0, 1, 3});
+
+final var result = MeshCleaner.removeDegenerateTriangles(mesh);
+result.removedTriangles();                 // 1
+result.mesh().getNumberOfTriangles();      // 1
+
+// Also removes slivers with an area up to 1e-6
+final var cleaned = MeshCleaner.removeDegenerateTriangles(mesh, 1e-6);
+----
+
+=== Remove duplicated triangles
+
+`removeDuplicatedTriangles(mesh)` removes triangles that use the same three vertex indices in any order, so a triangle and
+its flipped copy are duplicates. The first occurrence is kept.
+
+[source,java]
+----
+final var coordinates = new double[]{0.0, 0.0, 0.0,  1.0, 0.0, 0.0,  0.0, 1.0, 0.0};
+// Triangle 1 is triangle 0 with the opposite winding
+final var mesh = new TriangleMesh3D(coordinates, new int[]{0, 1, 2, 0, 2, 1});
+
+final var result = MeshCleaner.removeDuplicatedTriangles(mesh);
+result.removedTriangles(); // 1
+----
+
+=== Remove unreferenced vertices
+
+`removeUnreferencedVertices(mesh)` drops the vertices that no triangle uses, keeping the attributes of the remaining
+vertices aligned and their relative order. Use it after the operations that remove triangles.
+
+[source,java]
+----
+final var coordinates = new double[]{0.0, 0.0, 0.0,  1.0, 0.0, 0.0,  0.0, 1.0, 0.0,  5.0, 5.0, 5.0};
+final var mesh = new TriangleMesh3D(coordinates, new int[]{0, 1, 2});
+
+final var result = MeshCleaner.removeUnreferencedVertices(mesh);
+result.removedVertices();                 // 1
+result.mesh().getNumberOfVertices();      // 3
+----
+
+=== Remove small components
+
+`removeSmallComponents(mesh, minTriangles)` removes the connected components (groups of triangles joined by shared edges)
+with fewer than `minTriangles` triangles. The overload with `minAreaFraction` also removes the components whose area is
+lower than that fraction (between 0 and 1) of the total area of the mesh. Triangles that repeat a vertex index belong to no
+component and are kept, and vertices are not removed.
+
+image::mesh-cleaning-small-components.svg[A component of four triangles and an isolated triangle on the left, and only the four-triangle component on the right]
+
+[source,java]
+----
+// Drop floating specks: components with fewer than 10 triangles or less than 1% of the total area
+final var result = MeshCleaner.removeSmallComponents(mesh, 10, 0.01);
+result.removedTriangles();
+
+// Then drop the vertices only those specks used
+final var compact = MeshCleaner.removeUnreferencedVertices(result.mesh());
+----
+
+=== Orient consistently
+
+`orientConsistently(mesh)` makes the winding of the triangles consistent. Each connected component is traversed across the
+edges shared by exactly two triangles, flipping the triangles that traverse a shared edge in the same direction as their
+neighbour. Edges shared by three or more triangles are not crossed and contradictions in non-orientable parts (such as a
+Moebius strip) are ignored. Then a closed component is flipped as a whole if its signed volume is negative, so that its
+triangles point outwards; for an open component the choice that flips fewer triangles is taken. A flip swaps the second and
+third index of a triangle. Stored vertex normals are not modified. The number of flipped triangles is reported as
+`changedTriangles`.
+
+image::mesh-cleaning-orientation.svg[Two triangles that share an edge with the same direction on the left, and the second triangle flipped on the right]
+
+[source,java]
+----
+final var result = MeshCleaner.orientConsistently(mesh);
+result.changedTriangles();                 // number of flipped triangles
+result.mesh().getSignedVolume() > 0.0;     // true for a closed mesh, now pointing outwards
+----
+
+== Recommended order before simplifying
+
+Simplification (see https://github.com/albertoirurueta/irurueta-geometry/issues/143[#143]) assumes a mesh whose triangles
+share vertices, have no degenerate or repeated faces and are consistently oriented. Clean the mesh in this order, because
+each step relies on the previous ones:
+
+[mermaid]
+....
+flowchart TD
+    A[Imported mesh] --> B[weld]
+    B --> C[removeDegenerateTriangles]
+    C --> D[removeDuplicatedTriangles]
+    D --> E[removeSmallComponents]
+    E --> F[orientConsistently]
+    F --> G[removeUnreferencedVertices]
+    G --> H[Simplification]
+....
+
+* `weld` first, so coincident vertices become shared and the following steps see the real connectivity. It can collapse
+  triangles, which `removeDegenerateTriangles` then removes.
+* `removeDuplicatedTriangles` after welding, because welding is what makes two triangles use the same indices.
+* `removeSmallComponents` once the connectivity is final.
+* `orientConsistently` after the faces are final, so no removed triangle affects the traversal.
+* `removeUnreferencedVertices` last, to drop the vertices left unused by every previous step.
+
+[source,java]
+----
+var current = MeshCleaner.weld(mesh, 1e-6).mesh();
+current = MeshCleaner.removeDegenerateTriangles(current).mesh();
+current = MeshCleaner.removeDuplicatedTriangles(current).mesh();
+current = MeshCleaner.removeSmallComponents(current, 10).mesh();
+current = MeshCleaner.orientConsistently(current).mesh();
+current = MeshCleaner.removeUnreferencedVertices(current).mesh();
+----
+
+== Key classes
+
+* `MeshCleaner`
+* `MeshCleaningResult`
+* `TriangleMesh3D` (`getTriangleArea`, `getSignedVolume`)
+
+== Related pages
+
+* xref:meshes.adoc[] -- `TriangleMesh3D`, its data model, adjacency queries and measurements.
+* xref:triangles-polygons.adoc[] -- `Triangle3D`.
+* xref:boxes-kdtrees.adoc[] -- the k-d tree used by the weld.

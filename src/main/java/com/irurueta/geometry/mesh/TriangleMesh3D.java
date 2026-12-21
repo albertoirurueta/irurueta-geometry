@@ -684,6 +684,52 @@ public class TriangleMesh3D implements Serializable, Copyable<TriangleMesh3D> {
     }
 
     /**
+     * Computes the area of one triangle. Degenerate triangles (repeated indices or collinear vertices) have zero area.
+     *
+     * @param triangle index of the triangle.
+     * @return area of the triangle.
+     * @throws IllegalArgumentException if the triangle index is out of range.
+     */
+    public double getTriangleArea(final int triangle) {
+        checkTriangle(triangle);
+        final var cross = new double[NORMAL_COMPONENTS];
+        cross(triangle, cross);
+        return 0.5 * norm(cross[X], cross[Y], cross[Z]);
+    }
+
+    /**
+     * Computes the signed volume enclosed by the mesh, that is, the sum over all triangles of
+     * {@code a · (b × c) / 6}, where {@code a}, {@code b} and {@code c} are the triangle vertices. The result is
+     * positive when the mesh is closed and its triangles point outwards, and negative when they point inwards.
+     * The value is meaningless for open meshes. Triangles with repeated indices add zero. It is computed from the
+     * arrays on every call.
+     * <p>
+     * Vertices are taken relative to the first vertex of the first triangle, which does not change the volume of a
+     * closed mesh and keeps the result accurate when the mesh is far from the origin compared with its size.
+     *
+     * @return signed volume of the mesh.
+     */
+    public double getSignedVolume() {
+        final var numTriangles = getNumberOfTriangles();
+        if (numTriangles == 0) {
+            return 0.0;
+        }
+        final var reference = indices[0] * COORDINATES_PER_VERTEX;
+        final var refX = coordinates[reference + X];
+        final var refY = coordinates[reference + Y];
+        final var refZ = coordinates[reference + Z];
+        var sum = 0.0;
+        for (var t = 0; t < numTriangles; t++) {
+            final var offset = t * VERTICES_PER_TRIANGLE;
+            final var a = indices[offset] * COORDINATES_PER_VERTEX;
+            final var b = indices[offset + 1] * COORDINATES_PER_VERTEX;
+            final var c = indices[offset + 2] * COORDINATES_PER_VERTEX;
+            sum += tripleProduct(coordinates, a, b, c, refX, refY, refZ);
+        }
+        return sum / 6.0;
+    }
+
+    /**
      * Gets the axis aligned bounding box of all the vertices, whether they are used by a triangle or not.
      *
      * @return a new bounding box.
@@ -933,6 +979,33 @@ public class TriangleMesh3D implements Serializable, Copyable<TriangleMesh3D> {
      */
     public int[] getTriangleComponents() {
         return adjacency().getTriangleComponents();
+    }
+
+    /**
+     * Computes the triple product {@code a · (b × c)} of three vertices taken relative to a reference point.
+     * Subtracting a reference point close to the vertices avoids the cancellation of large terms.
+     *
+     * @param coordinates coordinates of the vertices.
+     * @param a           position of the first coordinate of the first vertex.
+     * @param b           position of the first coordinate of the second vertex.
+     * @param c           position of the first coordinate of the third vertex.
+     * @param refX        x coordinate of the reference point.
+     * @param refY        y coordinate of the reference point.
+     * @param refZ        z coordinate of the reference point.
+     * @return triple product.
+     */
+    static double tripleProduct(final double[] coordinates, final int a, final int b, final int c,
+                                final double refX, final double refY, final double refZ) {
+        final var aX = coordinates[a + X] - refX;
+        final var aY = coordinates[a + Y] - refY;
+        final var aZ = coordinates[a + Z] - refZ;
+        final var bX = coordinates[b + X] - refX;
+        final var bY = coordinates[b + Y] - refY;
+        final var bZ = coordinates[b + Z] - refZ;
+        final var cX = coordinates[c + X] - refX;
+        final var cY = coordinates[c + Y] - refY;
+        final var cZ = coordinates[c + Z] - refZ;
+        return aX * (bY * cZ - bZ * cY) + aY * (bZ * cX - bX * cZ) + aZ * (bX * cY - bY * cX);
     }
 
     /**
