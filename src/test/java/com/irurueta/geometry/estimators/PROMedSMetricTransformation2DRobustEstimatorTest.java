@@ -20,10 +20,16 @@ import com.irurueta.numerical.robust.RobustEstimatorException;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
 import com.irurueta.statistics.GaussianRandomizer;
 import com.irurueta.statistics.UniformRandomizer;
+import com.irurueta.geometry.Transformation2D;
+import com.irurueta.geometry.HomogeneousPoint2D;
+import com.irurueta.geometry.Point2D;
+import com.irurueta.geometry.MetricTransformation2D;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.Random;
+import java.util.Arrays;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -63,10 +69,18 @@ class PROMedSMetricTransformation2DRobustEstimatorTest implements MetricTransfor
 
     private static final int PERCENTAGE_OUTLIER = 20;
 
-    private static final long SEED = 1234L;
+    // seeded estimation checks
+    private static final long SEED_CHECK_DATA_SEED = 7405L;
 
-    // last-ulp differences between interpreted and JIT compiled floating point code
-    private static final double SEED_TOLERANCE = 1e-12;
+    private static final long SEED_CHECK_ESTIMATOR_SEED = 1234L;
+
+    private static final int SEED_CHECK_SAMPLES = 200;
+
+    private static final int SEED_CHECK_SENSITIVITY_RUNS = 5;
+
+    private static final double SEED_CHECK_NOISE_STD = 0.05;
+
+    private static final double SEED_CHECK_STOP_THRESHOLD = 1e-9;
 
     private int estimateStart;
 
@@ -1284,51 +1298,84 @@ class PROMedSMetricTransformation2DRobustEstimatorTest implements MetricTransfor
     }
 
     @Test
-    void estimate_whenSeeded_returnsSameResult() throws LockedException, NotReadyException, RobustEstimatorException {
-        final var randomizer = new UniformRandomizer(new Random(SEED));
+    void estimate_whenSeeded_returnsSameResult() throws Exception {
+        final var random = new Random(SEED_CHECK_DATA_SEED);
         final var transformation = new MetricTransformation2D(new Rotation2D(0.3), new double[]{10.0, -5.0}, 1.2);
-        final var nPoints = 300;
-        final var inputPoints = new ArrayList<Point2D>();
-        final var outputPoints = new ArrayList<Point2D>();
-        final var qualityScores = new double[nPoints];
-        for (var i = 0; i < nPoints; i++) {
-            final var inputPoint = new InhomogeneousPoint2D(
-                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
-                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
-            final var outputPoint = transformation.transformAndReturnNew(inputPoint);
-            final var inlier = randomizer.nextInt(0, 100) >= PERCENTAGE_OUTLIER;
-            inputPoints.add(inputPoint);
-            if (inlier) {
-                outputPoints.add(outputPoint);
-            } else {
-                outputPoints.add(new InhomogeneousPoint2D(
-                        outputPoint.getInhomX() + randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
-                        outputPoint.getInhomY() + randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE)));
+        final var inputItems = new ArrayList<Point2D>(SEED_CHECK_SAMPLES);
+        final var outputItems = new ArrayList<Point2D>(SEED_CHECK_SAMPLES);
+        final var qualityScores = new double[SEED_CHECK_SAMPLES];
+        for (var i = 0; i < SEED_CHECK_SAMPLES; i++) {
+            final var outlier = i % 5 == 0;
+            final var inputItem = new HomogeneousPoint2D(random.nextDouble() * 200.0 - 100.0,
+                    random.nextDouble() * 200.0 - 100.0, 1.0);
+            final var expected = transformation.transformAndReturnNew(inputItem);
+            final var errorX = outlier ? 50.0 + 50.0 * random.nextDouble()
+                    : SEED_CHECK_NOISE_STD * random.nextGaussian();
+            final var errorY = outlier ? -50.0 - 50.0 * random.nextDouble()
+                    : SEED_CHECK_NOISE_STD * random.nextGaussian();
+            inputItems.add(inputItem);
+            outputItems.add(new HomogeneousPoint2D(expected.getInhomX() + errorX,
+                    expected.getInhomY() + errorY, 1.0));
+            // noisy scores: top ranked samples include outliers, so the sampled subsets matter
+            qualityScores[i] = outlier ? 0.2 + 0.7 * random.nextDouble() : 0.5 + 0.5 * random.nextDouble();
+        }
+
+        // refinement normalizes provided samples in place, so they are normalized up front to make
+        // every estimation see exactly the same data
+        for (final var item : inputItems) {
+            item.normalize();
+        }
+        for (final var item : outputItems) {
+            item.normalize();
+        }
+
+        final var estimatorA = createSeededEstimator(
+                inputItems, outputItems, qualityScores, SEED_CHECK_ESTIMATOR_SEED, true);
+        final var result1 = toParams(estimatorA.estimate());
+        final var inliers1 = estimatorA.getInliersData().getInliers();
+        final var result2 = toParams(estimatorA.estimate());
+        final var inliers2 = estimatorA.getInliersData().getInliers();
+
+        final var estimatorB = createSeededEstimator(
+                inputItems, outputItems, qualityScores, SEED_CHECK_ESTIMATOR_SEED, true);
+        final var result3 = toParams(estimatorB.estimate());
+        final var inliers3 = estimatorB.getInliersData().getInliers();
+
+        assertArrayEquals(result1, result2, 0.0);
+        assertArrayEquals(result1, result3, 0.0);
+        assertEquals(inliers1, inliers2);
+        assertEquals(inliers1, inliers3);
+
+        // without refinement the result depends on the sampled subsets, so different seeds must
+        // (at least once) give a different result, proving that the seed reaches the sampler
+        final var unrefined = toParams(createSeededEstimator(inputItems, outputItems, qualityScores,
+                SEED_CHECK_ESTIMATOR_SEED, false).estimate());
+        var anyDifferent = false;
+        for (var k = 1; k <= SEED_CHECK_SENSITIVITY_RUNS; k++) {
+            final var other = toParams(createSeededEstimator(inputItems, outputItems, qualityScores,
+                    SEED_CHECK_ESTIMATOR_SEED + k, false).estimate());
+            if (!Arrays.equals(unrefined, other)) {
+                anyDifferent = true;
             }
-            qualityScores[i] = (inlier ? 1.0 : 0.1) + 1e-3 * randomizer.nextDouble();
         }
+        assertTrue(anyDifferent);
+    }
 
-        final var estimator1 = new PROMedSMetricTransformation2DRobustEstimator(this, inputPoints, outputPoints, qualityScores);
-        estimator1.setStopThreshold(THRESHOLD);
-        estimator1.setSeed(SEED);
-        estimator1.setResultRefined(false);
-        estimator1.setCovarianceKept(false);
-        final var result1 = estimator1.estimate();
-        final var result2 = estimator1.estimate();
+    private static PROMedSMetricTransformation2DRobustEstimator createSeededEstimator(
+            final List<Point2D> inputItems, final List<Point2D> outputItems,
+            final double[] qualityScores,
+            final long seed, final boolean refined) throws LockedException {
+        final var estimator = new PROMedSMetricTransformation2DRobustEstimator(
+                inputItems, outputItems, qualityScores);
+        // the default stop threshold is so large that the first subset would always be accepted
+        estimator.setStopThreshold(SEED_CHECK_STOP_THRESHOLD);
+        estimator.setSeed(seed);
+        estimator.setResultRefined(refined);
+        return estimator;
+    }
 
-        final var estimator2 = new PROMedSMetricTransformation2DRobustEstimator(this, inputPoints, outputPoints, qualityScores);
-        estimator2.setStopThreshold(THRESHOLD);
-        estimator2.setSeed(SEED);
-        estimator2.setResultRefined(false);
-        estimator2.setCovarianceKept(false);
-        final var result3 = estimator2.estimate();
-        reset();
-
-        assertArrayEquals(result1.asMatrix().getBuffer(), result2.asMatrix().getBuffer(), SEED_TOLERANCE);
-        assertArrayEquals(result1.asMatrix().getBuffer(), result3.asMatrix().getBuffer(), SEED_TOLERANCE);
-        if (estimator1.getInliersData() != null && estimator2.getInliersData() != null) {
-            assertEquals(estimator1.getInliersData().getInliers(), estimator2.getInliersData().getInliers());
-        }
+    private static double[] toParams(final Transformation2D result) {
+        return result.asMatrix().getBuffer();
     }
 
     private void reset() {

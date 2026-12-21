@@ -27,6 +27,10 @@ import com.irurueta.statistics.UniformRandomizer;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.BitSet;
+import java.util.List;
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -34,8 +38,10 @@ class LMedSPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener 
 
     private static final long SEED = 1234L;
 
-    // last-ulp differences between interpreted and JIT compiled floating point code
-    private static final double SEED_TOLERANCE = 1e-12;
+    private static final long DATA_SEED = 5678L;
+    private static final int SEEDED_SAMPLES = 300;
+    private static final int SEEDED_OUTLIER_PERCENTAGE = 20;
+    private static final int SEEDED_DIFFERENT_SEEDS = 10;
 
     private static final double MIN_RANDOM_VALUE = -100.0;
     private static final double MAX_RANDOM_VALUE = 100.0;
@@ -46,6 +52,7 @@ class LMedSPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener 
     private static final int MAX_LINES = 1000;
 
     private static final double STOP_THRESHOLD = 1e-3;
+    private static final double SEEDED_NOISE_STD = STOP_THRESHOLD / 10.0;
 
     private static final double STD_ERROR = 100.0;
 
@@ -401,7 +408,8 @@ class LMedSPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener 
     }
 
     @Test
-    void estimate_whenResultNotRefined_returnsEstimatedPoint() throws LockedException, NotReadyException, RobustEstimatorException,
+    void estimate_whenResultNotRefined_returnsEstimatedPoint() throws LockedException, NotReadyException,
+            RobustEstimatorException,
             ColinearPointsException {
 
         final var randomizer = new UniformRandomizer();
@@ -500,7 +508,8 @@ class LMedSPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener 
     }
 
     @Test
-    void estimate_whenInhomogeneousRefinement_returnsEstimatedPoint() throws LockedException, NotReadyException, RobustEstimatorException,
+    void estimate_whenInhomogeneousRefinement_returnsEstimatedPoint() throws LockedException, NotReadyException,
+            RobustEstimatorException,
             ColinearPointsException {
 
         final var randomizer = new UniformRandomizer();
@@ -599,7 +608,8 @@ class LMedSPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener 
     }
 
     @Test
-    void estimate_whenHomogeneousRefinement_returnsEstimatedPoint() throws LockedException, NotReadyException, RobustEstimatorException,
+    void estimate_whenHomogeneousRefinement_returnsEstimatedPoint() throws LockedException, NotReadyException,
+            RobustEstimatorException,
             ColinearPointsException {
 
         final var randomizer = new UniformRandomizer();
@@ -700,85 +710,81 @@ class LMedSPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener 
     void estimate_whenSeeded_returnsSameResult() throws LockedException, NotReadyException, RobustEstimatorException,
             ColinearPointsException {
 
-        final var randomizer = new UniformRandomizer();
+        final var random = new Random(DATA_SEED);
+        final var uniform = new UniformRandomizer(random);
+        final var noise = new GaussianRandomizer(random, 0.0, SEEDED_NOISE_STD);
+        final var error = new GaussianRandomizer(random, 0.0, STD_ERROR);
+        final var target = new HomogeneousPoint3D(
+                uniform.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE), uniform.nextDouble(MIN_RANDOM_VALUE,
+                        MAX_RANDOM_VALUE), uniform.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE), 1.0);
 
-        var numValid = 0;
-        for (var t = 0; t < TIMES; t++) {
-            final var point = new HomogeneousPoint3D(
-                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
-                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
-                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
-                    1.0);
-
-            // compute random planes passing through the point
-            final var nPlanes = randomizer.nextInt(MIN_LINES, MAX_LINES);
-            final var errorRandomizer = new GaussianRandomizer(0.0, STD_ERROR);
-            final var planes = new ArrayList<Plane>();
-            final var planesWithError = new ArrayList<Plane>();
-            for (var i = 0; i < nPlanes; i++) {
-                // get two more points(far enough to compute a plane)
-                Point3D point2, point3;
-                do {
-                    point2 = new HomogeneousPoint3D(
-                            randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
-                            randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
-                            randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE), 1.0);
-                } while (point2.distanceTo(point) < STD_ERROR);
-                do {
-                    point3 = new HomogeneousPoint3D(
-                            randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
-                            randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
-                            randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE), 1.0);
-                } while (point3.distanceTo(point) < STD_ERROR ||
-                        point3.distanceTo(point2) < STD_ERROR);
-
-                final var plane = new Plane(point, point2, point3);
-
-                Plane planeWithError;
-                if (randomizer.nextInt(0, 100) < PERCENTAGE_OUTLIER) {
-                    // line is outlier
-                    final var errorA = errorRandomizer.nextDouble();
-                    final var errorB = errorRandomizer.nextDouble();
-                    final var errorC = errorRandomizer.nextDouble();
-                    final var errorD = errorRandomizer.nextDouble();
-                    planeWithError = new Plane(plane.getA() + errorA, plane.getB() + errorB,
-                            plane.getC() + errorC, plane.getD() + errorD);
-                } else {
-                    // inlier plane
-                    planeWithError = plane;
-                }
-
-                planes.add(plane);
-                planesWithError.add(planeWithError);
-
-                // check that point is locus of plane without error
-                assertTrue(plane.isLocus(point, ABSOLUTE_ERROR));
-            }
-
-            final var estimator1 = new LMedSPoint3DRobustEstimator(this, planesWithError);
-            estimator1.setStopThreshold(STOP_THRESHOLD);
-            estimator1.setResultRefined(false);
-            estimator1.setCovarianceKept(false);
-            estimator1.setSeed(SEED);
-
-            final var estimator2 = new LMedSPoint3DRobustEstimator(this, planesWithError);
-            estimator2.setStopThreshold(STOP_THRESHOLD);
-            estimator2.setResultRefined(false);
-            estimator2.setCovarianceKept(false);
-            estimator2.setSeed(SEED);
-
-            assertEquals(SEED, estimator1.getSeed());
-            assertEquals(SEED, estimator2.getSeed());
-
-            final var result1 = estimator1.estimate();
-            final var result2 = estimator1.estimate();
-            final var result3 = estimator2.estimate();
-
-            assertArrayEquals(new double[]{result1.getHomX(), result1.getHomY(), result1.getHomZ(), result1.getHomW()},
-                    new double[]{result2.getHomX(), result2.getHomY(), result2.getHomZ(), result2.getHomW()}, SEED_TOLERANCE);
-            assertArrayEquals(new double[]{result1.getHomX(), result1.getHomY(), result1.getHomZ(), result1.getHomW()},
-                    new double[]{result3.getHomX(), result3.getHomY(), result3.getHomZ(), result3.getHomW()}, SEED_TOLERANCE);
+        final var samples = new ArrayList<Plane>();
+        for (var i = 0; i < SEEDED_SAMPLES; i++) {
+            final var outlier = uniform.nextInt(0, 100) < SEEDED_OUTLIER_PERCENTAGE;
+            final var gaussian = outlier ? error : noise;
+            Point3D other1;
+            Point3D other2;
+            do {
+                other1 = new HomogeneousPoint3D(uniform.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                        uniform.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE), uniform.nextDouble(MIN_RANDOM_VALUE,
+                                MAX_RANDOM_VALUE), 1.0);
+            } while (other1.distanceTo(target) < (MAX_RANDOM_VALUE - MIN_RANDOM_VALUE) / 10.0);
+            do {
+                other2 = new HomogeneousPoint3D(uniform.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                        uniform.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE), uniform.nextDouble(MIN_RANDOM_VALUE,
+                                MAX_RANDOM_VALUE), 1.0);
+            } while (other2.distanceTo(target) < (MAX_RANDOM_VALUE - MIN_RANDOM_VALUE) / 10.0
+                    || other2.distanceTo(other1) < (MAX_RANDOM_VALUE - MIN_RANDOM_VALUE) / 10.0);
+            final var plane = new Plane(target, other1, other2);
+            final var sample = new Plane(plane.getA() + gaussian.nextDouble(), plane.getB() + gaussian.nextDouble(),
+                    plane.getC() + gaussian.nextDouble(),
+                    plane.getD() + gaussian.nextDouble());
+            // samples are normalized beforehand because refiners normalize them in place, which would make the
+            // first estimation see differently scaled samples than the following ones
+            sample.normalize();
+            samples.add(sample);
         }
+
+        final var estimator1 = createSeededEstimator(samples, SEED, true);
+        final var estimator2 = createSeededEstimator(samples, SEED, true);
+
+        assertEquals(SEED, estimator1.getSeed());
+        assertEquals(SEED, estimator2.getSeed());
+
+        final var result1 = estimator1.estimate();
+        final var inliers1 = (BitSet) estimator1.getInliersData().getInliers().clone();
+        final var result2 = estimator1.estimate();
+        final var result3 = estimator2.estimate();
+
+        assertArrayEquals(toArray(result1), toArray(result2), 0.0);
+        assertArrayEquals(toArray(result1), toArray(result3), 0.0);
+        assertEquals(inliers1, estimator1.getInliersData().getInliers());
+        assertEquals(inliers1, estimator2.getInliersData().getInliers());
+
+        // the seed must reach the sampler: without refinement different seeds must give different results
+        final var reference = toArray(createSeededEstimator(samples, SEED, false).estimate());
+        assertArrayEquals(reference, toArray(createSeededEstimator(samples, SEED, false).estimate()), 0.0);
+        var anyDifferent = false;
+        for (var k = 1; k <= SEEDED_DIFFERENT_SEEDS && !anyDifferent; k++) {
+            final var other = toArray(createSeededEstimator(samples, SEED + k, false).estimate());
+            anyDifferent = !Arrays.equals(reference, other);
+        }
+        assertTrue(anyDifferent);
+    }
+
+    private LMedSPoint3DRobustEstimator createSeededEstimator(final List<Plane> samples, final long seed,
+            final boolean refined)
+            throws LockedException {
+        final var estimator = new LMedSPoint3DRobustEstimator(this, samples);
+        estimator.setStopThreshold(STOP_THRESHOLD);
+        estimator.setResultRefined(refined);
+        estimator.setCovarianceKept(false);
+        estimator.setSeed(seed);
+        return estimator;
+    }
+
+    private static double[] toArray(final Point3D r) {
+        return new double[]{r.getHomX(), r.getHomY(), r.getHomZ(), r.getHomW()};
     }
 
     private void reset() {

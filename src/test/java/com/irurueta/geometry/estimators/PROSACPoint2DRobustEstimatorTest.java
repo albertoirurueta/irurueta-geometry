@@ -26,6 +26,10 @@ import com.irurueta.statistics.UniformRandomizer;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.BitSet;
+import java.util.List;
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -33,8 +37,10 @@ class PROSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener
 
     private static final long SEED = 1234L;
 
-    // last-ulp differences between interpreted and JIT compiled floating point code
-    private static final double SEED_TOLERANCE = 1e-12;
+    private static final long DATA_SEED = 5678L;
+    private static final int SEEDED_SAMPLES = 300;
+    private static final int SEEDED_OUTLIER_PERCENTAGE = 20;
+    private static final int SEEDED_DIFFERENT_SEEDS = 10;
 
     private static final double MIN_RANDOM_VALUE = -100.0;
     private static final double MAX_RANDOM_VALUE = 100.0;
@@ -45,6 +51,7 @@ class PROSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener
     private static final int MAX_LINES = 1000;
 
     private static final double THRESHOLD = 1e-3;
+    private static final double SEEDED_NOISE_STD = THRESHOLD / 10.0;
 
     private static final double MIN_SCORE_ERROR = -0.3;
     private static final double MAX_SCORE_ERROR = 0.3;
@@ -573,7 +580,8 @@ class PROSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener
     }
 
     @Test
-    void estimate_whenRefinementIsDisabled_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenRefinementIsDisabled_returnsAccurateEstimate() throws LockedException, NotReadyException,
+            RobustEstimatorException {
 
         final var randomizer = new UniformRandomizer();
 
@@ -656,7 +664,8 @@ class PROSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener
     }
 
     @Test
-    void estimate_whenRefinementUsesInhomogeneousCoordinates_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenRefinementUsesInhomogeneousCoordinates_returnsAccurateEstimate() throws LockedException,
+            NotReadyException, RobustEstimatorException {
 
         final var randomizer = new UniformRandomizer();
 
@@ -752,7 +761,8 @@ class PROSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener
     }
 
     @Test
-    void estimate_whenRefinementUsesHomogeneousCoordinates_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenRefinementUsesHomogeneousCoordinates_returnsAccurateEstimate() throws LockedException,
+            NotReadyException, RobustEstimatorException {
 
         final var randomizer = new UniformRandomizer();
 
@@ -848,78 +858,75 @@ class PROSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener
     @Test
     void estimate_whenSeeded_returnsSameResult() throws LockedException, NotReadyException, RobustEstimatorException {
 
-        final var randomizer = new UniformRandomizer();
+        final var random = new Random(DATA_SEED);
+        final var uniform = new UniformRandomizer(random);
+        final var noise = new GaussianRandomizer(random, 0.0, SEEDED_NOISE_STD);
+        final var error = new GaussianRandomizer(random, 0.0, STD_ERROR);
+        final var target = new HomogeneousPoint2D(
+                uniform.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE), uniform.nextDouble(MIN_RANDOM_VALUE,
+                        MAX_RANDOM_VALUE), 1.0);
 
-        final var point = new HomogeneousPoint2D(
-                randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
-                randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
-                1.0);
-
-        // compute random lines passing through the point
-        final var nLines = randomizer.nextInt(MIN_LINES, MAX_LINES);
-        final var qualityScores = new double[nLines];
-        final var errorRandomizer = new GaussianRandomizer(0.0, STD_ERROR);
-        final var lines = new ArrayList<Line2D>();
-        final var linesWithError = new ArrayList<Line2D>();
-        for (var i = 0; i < nLines; i++) {
-            final var scoreError = randomizer.nextDouble(MIN_SCORE_ERROR, MAX_SCORE_ERROR);
-            qualityScores[i] = 1.0 + scoreError;
-
-            // get another point (far enough to compute a line)
-            Point2D anotherPoint;
+        final var samples = new ArrayList<Line2D>();
+        final var qualityScores = new double[SEEDED_SAMPLES];
+        for (var i = 0; i < SEEDED_SAMPLES; i++) {
+            final var outlier = uniform.nextInt(0, 100) < SEEDED_OUTLIER_PERCENTAGE;
+            final var gaussian = outlier ? error : noise;
+            Point2D other;
             do {
-                anotherPoint = new HomogeneousPoint2D(
-                        randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
-                        randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE), 1.0);
-            } while (anotherPoint.distanceTo(point) < STD_ERROR);
-
-            final var line = new Line2D(point, anotherPoint);
-
-            Line2D lineWithError;
-            if (randomizer.nextInt(0, 100) < PERCENTAGE_OUTLIER) {
-                // line is outlier
-                final var errorA = errorRandomizer.nextDouble();
-                final var errorB = errorRandomizer.nextDouble();
-                final var errorC = errorRandomizer.nextDouble();
-                lineWithError = new Line2D(line.getA() + errorA, line.getB() + errorB, line.getC() + errorC);
-
-                final var error = Math.sqrt(errorA * errorA + errorB * errorB + errorC * errorC);
-                qualityScores[i] = 1.0 / (1.0 + error) + scoreError;
-            } else {
-                // inlier line
-                lineWithError = line;
-            }
-
-            lines.add(line);
-            linesWithError.add(lineWithError);
-
-            // check that point is locus of line without error
-            assertTrue(line.isLocus(point, ABSOLUTE_ERROR));
+                other = new HomogeneousPoint2D(uniform.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                        uniform.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE), 1.0);
+            } while (other.distanceTo(target) < (MAX_RANDOM_VALUE - MIN_RANDOM_VALUE) / 10.0);
+            final var line = new Line2D(target, other);
+            final var sample = new Line2D(line.getA() + gaussian.nextDouble(), line.getB() + gaussian.nextDouble(),
+                    line.getC() + gaussian.nextDouble());
+            // samples are normalized beforehand because refiners normalize them in place, which would make the
+            // first estimation see differently scaled samples than the following ones
+            sample.normalize();
+            samples.add(sample);
+            qualityScores[i] = outlier ? uniform.nextDouble(0.0, 0.7) : uniform.nextDouble(0.3, 1.0);
         }
 
-        final var estimator1 = new PROSACPoint2DRobustEstimator(this, linesWithError, qualityScores);
-        estimator1.setThreshold(THRESHOLD);
-        estimator1.setResultRefined(false);
-        estimator1.setCovarianceKept(false);
-        estimator1.setSeed(SEED);
-
-        final var estimator2 = new PROSACPoint2DRobustEstimator(this, linesWithError, qualityScores);
-        estimator2.setThreshold(THRESHOLD);
-        estimator2.setResultRefined(false);
-        estimator2.setCovarianceKept(false);
-        estimator2.setSeed(SEED);
+        final var estimator1 = createSeededEstimator(samples, qualityScores, SEED, true);
+        final var estimator2 = createSeededEstimator(samples, qualityScores, SEED, true);
 
         assertEquals(SEED, estimator1.getSeed());
         assertEquals(SEED, estimator2.getSeed());
 
         final var result1 = estimator1.estimate();
+        final var inliers1 = (BitSet) estimator1.getInliersData().getInliers().clone();
         final var result2 = estimator1.estimate();
         final var result3 = estimator2.estimate();
 
-        assertArrayEquals(new double[]{result1.getHomX(), result1.getHomY(), result1.getHomW()},
-                new double[]{result2.getHomX(), result2.getHomY(), result2.getHomW()}, SEED_TOLERANCE);
-        assertArrayEquals(new double[]{result1.getHomX(), result1.getHomY(), result1.getHomW()},
-                new double[]{result3.getHomX(), result3.getHomY(), result3.getHomW()}, SEED_TOLERANCE);
+        assertArrayEquals(toArray(result1), toArray(result2), 0.0);
+        assertArrayEquals(toArray(result1), toArray(result3), 0.0);
+        assertEquals(inliers1, estimator1.getInliersData().getInliers());
+        assertEquals(inliers1, estimator2.getInliersData().getInliers());
+
+        // the seed must reach the sampler: without refinement different seeds must give different results
+        final var reference = toArray(createSeededEstimator(samples, qualityScores, SEED, false).estimate());
+        assertArrayEquals(reference, toArray(createSeededEstimator(samples, qualityScores, SEED, false).estimate()),
+                0.0);
+        var anyDifferent = false;
+        for (var k = 1; k <= SEEDED_DIFFERENT_SEEDS && !anyDifferent; k++) {
+            final var other = toArray(createSeededEstimator(samples, qualityScores, SEED + k, false).estimate());
+            anyDifferent = !Arrays.equals(reference, other);
+        }
+        assertTrue(anyDifferent);
+    }
+
+    private PROSACPoint2DRobustEstimator createSeededEstimator(final List<Line2D> samples,
+            final double[] qualityScores, final long seed, final boolean refined)
+            throws LockedException {
+        final var estimator = new PROSACPoint2DRobustEstimator(this, samples, qualityScores);
+        estimator.setThreshold(THRESHOLD);
+        estimator.setResultRefined(refined);
+        estimator.setCovarianceKept(false);
+        estimator.setSeed(seed);
+        return estimator;
+    }
+
+    private static double[] toArray(final Point2D r) {
+        return new double[]{r.getHomX(), r.getHomY(), r.getHomW()};
     }
 
     private void reset() {

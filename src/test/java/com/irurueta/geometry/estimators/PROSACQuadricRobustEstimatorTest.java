@@ -17,6 +17,7 @@ package com.irurueta.geometry.estimators;
 
 import com.irurueta.geometry.HomogeneousPoint3D;
 import com.irurueta.geometry.Point3D;
+import com.irurueta.geometry.Quadric;
 import com.irurueta.geometry.Sphere;
 import com.irurueta.numerical.robust.RobustEstimatorException;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
@@ -25,6 +26,9 @@ import com.irurueta.statistics.UniformRandomizer;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -32,8 +36,10 @@ class PROSACQuadricRobustEstimatorTest implements QuadricRobustEstimatorListener
 
     private static final long SEED = 1234L;
 
-    // last-ulp differences between interpreted and JIT compiled floating point code
-    private static final double SEED_TOLERANCE = 1e-12;
+    private static final long DATA_SEED = 5678L;
+    private static final int SEEDED_SAMPLES = 300;
+    private static final int SEEDED_OUTLIER_PERCENTAGE = 20;
+    private static final int SEEDED_DIFFERENT_SEEDS = 10;
 
     private static final int MIN_POINTS = 500;
     private static final int MAX_POINTS = 1000;
@@ -49,6 +55,7 @@ class PROSACQuadricRobustEstimatorTest implements QuadricRobustEstimatorListener
     private static final int PERCENTAGE_OUTLIER = 20;
 
     private static final double THRESHOLD = 1e-6;
+    private static final double SEEDED_NOISE_STD = THRESHOLD / 10.0;
     private static final double ABSOLUTE_ERROR = 1e-5;
 
     private static final int TIMES = 10;
@@ -450,7 +457,8 @@ class PROSACQuadricRobustEstimatorTest implements QuadricRobustEstimatorListener
     }
 
     @Test
-    void estimate_whenInputHasOutliers_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenInputHasOutliers_returnsAccurateEstimate() throws LockedException, NotReadyException,
+            RobustEstimatorException {
 
         final var randomizer = new UniformRandomizer();
 
@@ -544,88 +552,70 @@ class PROSACQuadricRobustEstimatorTest implements QuadricRobustEstimatorListener
     @Test
     void estimate_whenSeeded_returnsSameResult() throws LockedException, NotReadyException, RobustEstimatorException {
 
-        final var randomizer = new UniformRandomizer();
+        final var random = new Random(DATA_SEED);
+        final var uniform = new UniformRandomizer(random);
+        final var noise = new GaussianRandomizer(random, 0.0, SEEDED_NOISE_STD);
+        final var error = new GaussianRandomizer(random, 0.0, STD_ERROR);
+        final var center = new HomogeneousPoint3D(
+                uniform.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE), uniform.nextDouble(MIN_RANDOM_VALUE,
+                        MAX_RANDOM_VALUE), uniform.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE), 1.0);
+        final var radius = Math.abs(uniform.nextDouble(MAX_RANDOM_VALUE / 2.0, MAX_RANDOM_VALUE));
 
-        for (var t = 0; t < TIMES; t++) {
-            // instantiate a random circle
-            final var center = new HomogeneousPoint3D(
-                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
-                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
-                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE), 1.0);
-            final var radius = Math.abs(randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
-
-            final var sphere = new Sphere(center, radius);
-            final var quadric = sphere.toQuadric();
-
-            // compute points in the quadric (i.e. sphere) locus
-            final var nPoints = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
-            final var halfPoints = (int) Math.ceil((double) nPoints / 2.0);
-            final var theta = (double) halfPoints / 360.0 * Math.PI / 180.0;
-            final var qualityScores = new double[nPoints];
-            final var errorRandomizer = new GaussianRandomizer(0.0, STD_ERROR);
-            final var points = new ArrayList<Point3D>();
-            final var pointsWithError = new ArrayList<Point3D>();
-            for (var i = 0; i < nPoints; i++) {
-                var angle1 = 0.0;
-                var angle2 = 0.0;
-                if (i < halfPoints) {
-                    angle1 = theta * (double) i;
-                } else {
-                    angle2 = theta * (double) (i - halfPoints);
-                }
-                final var point = new HomogeneousPoint3D(
-                        center.getInhomX() + radius * Math.cos(angle1) * Math.cos(angle2),
-                        center.getInhomY() + radius * Math.sin(angle1) * Math.cos(angle2),
-                        center.getInhomZ() + radius * Math.sin(angle2),
-                        1.0);
-                final var scoreError = randomizer.nextDouble(MIN_SCORE_ERROR, MAX_SCORE_ERROR);
-                qualityScores[i] = 1.0 + scoreError;
-                Point3D pointWithError;
-                if (randomizer.nextInt(0, 100) < PERCENTAGE_OUTLIER) {
-                    // point is outlier
-                    final var errorX = errorRandomizer.nextDouble();
-                    final var errorY = errorRandomizer.nextDouble();
-                    final var errorZ = errorRandomizer.nextDouble();
-                    pointWithError = new HomogeneousPoint3D(
-                            point.getInhomX() + errorX,
-                            point.getInhomY() + errorY,
-                            point.getInhomZ() + errorZ, 1.0);
-
-                    final var error = Math.sqrt(errorX * errorX + errorY * errorY + errorZ * errorZ);
-                    qualityScores[i] = 1.0 / (1.0 + error) + scoreError;
-                } else {
-                    // inlier point
-                    pointWithError = point;
-                }
-
-                points.add(point);
-                pointsWithError.add(pointWithError);
-
-                // check that point without error is within conic locus
-                assertTrue(sphere.isLocus(point, ABSOLUTE_ERROR));
-                assertTrue(quadric.isLocus(point, ABSOLUTE_ERROR));
-            }
-
-            final var estimator1 = new PROSACQuadricRobustEstimator(this, pointsWithError, qualityScores);
-            estimator1.setThreshold(THRESHOLD);
-            estimator1.setSeed(SEED);
-
-            final var estimator2 = new PROSACQuadricRobustEstimator(this, pointsWithError, qualityScores);
-            estimator2.setThreshold(THRESHOLD);
-            estimator2.setSeed(SEED);
-
-            assertEquals(SEED, estimator1.getSeed());
-            assertEquals(SEED, estimator2.getSeed());
-
-            final var result1 = estimator1.estimate();
-            final var result2 = estimator1.estimate();
-            final var result3 = estimator2.estimate();
-
-            assertArrayEquals(result1.asMatrix().getBuffer(),
-                    result2.asMatrix().getBuffer(), SEED_TOLERANCE);
-            assertArrayEquals(result1.asMatrix().getBuffer(),
-                    result3.asMatrix().getBuffer(), SEED_TOLERANCE);
+        final var samples = new ArrayList<Point3D>();
+        final var qualityScores = new double[SEEDED_SAMPLES];
+        for (var i = 0; i < SEEDED_SAMPLES; i++) {
+            final var outlier = uniform.nextInt(0, 100) < SEEDED_OUTLIER_PERCENTAGE;
+            final var gaussian = outlier ? error : noise;
+            final var dirZ = uniform.nextDouble(-1.0, 1.0);
+            final var phi = uniform.nextDouble(0.0, 2.0 * Math.PI);
+            final var dirXY = Math.sqrt(1.0 - dirZ * dirZ);
+            final var dirX = dirXY * Math.cos(phi);
+            final var dirY = dirXY * Math.sin(phi);
+            final var sample = new HomogeneousPoint3D(
+                    center.getInhomX() + radius * dirX + gaussian.nextDouble(),
+                    center.getInhomY() + radius * dirY + gaussian.nextDouble(),
+                    center.getInhomZ() + radius * dirZ + gaussian.nextDouble(), 1.0);
+            // samples are normalized beforehand because refiners normalize them in place, which would make the
+            // first estimation see differently scaled samples than the following ones
+            sample.normalize();
+            samples.add(sample);
+            qualityScores[i] = outlier ? uniform.nextDouble(0.0, 0.7) : uniform.nextDouble(0.3, 1.0);
         }
+
+        final var estimator1 = createSeededEstimator(samples, qualityScores, SEED);
+        final var estimator2 = createSeededEstimator(samples, qualityScores, SEED);
+
+        assertEquals(SEED, estimator1.getSeed());
+        assertEquals(SEED, estimator2.getSeed());
+
+        final var result1 = estimator1.estimate();
+        final var result2 = estimator1.estimate();
+        final var result3 = estimator2.estimate();
+
+        assertArrayEquals(toArray(result1), toArray(result2), 0.0);
+        assertArrayEquals(toArray(result1), toArray(result3), 0.0);
+
+        // the seed must reach the sampler: without refinement different seeds must give different results
+        final var reference = toArray(createSeededEstimator(samples, qualityScores, SEED).estimate());
+        var anyDifferent = false;
+        for (var k = 1; k <= SEEDED_DIFFERENT_SEEDS && !anyDifferent; k++) {
+            final var other = toArray(createSeededEstimator(samples, qualityScores, SEED + k).estimate());
+            anyDifferent = !Arrays.equals(reference, other);
+        }
+        assertTrue(anyDifferent);
+    }
+
+    private PROSACQuadricRobustEstimator createSeededEstimator(final List<Point3D> samples,
+            final double[] qualityScores, final long seed)
+            throws LockedException {
+        final var estimator = new PROSACQuadricRobustEstimator(this, samples, qualityScores);
+        estimator.setThreshold(THRESHOLD);
+        estimator.setSeed(seed);
+        return estimator;
+    }
+
+    private static double[] toArray(final Quadric r) {
+        return r.asMatrix().getBuffer();
     }
 
     private void reset() {

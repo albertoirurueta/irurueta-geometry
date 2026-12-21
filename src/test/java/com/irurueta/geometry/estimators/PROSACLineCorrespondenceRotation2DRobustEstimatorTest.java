@@ -17,7 +17,6 @@ package com.irurueta.geometry.estimators;
 
 import com.irurueta.geometry.Line2D;
 import com.irurueta.geometry.Rotation2D;
-import com.irurueta.numerical.robust.RobustEstimatorException;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
 import org.junit.jupiter.api.Test;
 
@@ -52,12 +51,6 @@ class PROSACLineCorrespondenceRotation2DRobustEstimatorTest implements Rotation2
      * Seed set to estimators to make estimations reproducible.
      */
     private static final long ESTIMATOR_SEED = 1234L;
-
-    /**
-     * Tolerance used to compare seeded results, which only differ by round-off, since estimations
-     * normalize the provided points in place.
-     */
-    private static final double SEEDED_TOLERANCE = 1e-12;
 
     /**
      * Number of times randomized estimations are repeated.
@@ -131,6 +124,17 @@ class PROSACLineCorrespondenceRotation2DRobustEstimatorTest implements Rotation2
      * Valid maximum number of iterations to be set.
      */
     private static final int VALID_MAX_ITERATIONS = 10;
+
+    // seeded estimation checks
+    private static final long SEED_CHECK_DATA_SEED = 7405L;
+
+    private static final long SEED_CHECK_ESTIMATOR_SEED = 1234L;
+
+    private static final int SEED_CHECK_SAMPLES = 200;
+
+    private static final double SEED_CHECK_NOISE_STD = 1e-3;
+
+    private static final double SEED_CHECK_THRESHOLD = 3e-3;
 
     /**
      * Number of events notified to the listener when estimation starts.
@@ -802,29 +806,60 @@ class PROSACLineCorrespondenceRotation2DRobustEstimatorTest implements Rotation2
      */
     @Test
     void estimate_whenSeeded_returnsSameResult() throws Exception {
-        final var random = new Random(SEED);
-        for (var t = 0; t < TIMES; t++) {
-            // estimation may modify provided data, so each estimator gets its own identical copy
-            final var dataSeed = random.nextLong();
-            final var dataA = generateData(new Random(dataSeed));
-            final var dataB = generateData(new Random(dataSeed));
-
-            final var estimatorA = createEstimator(dataA);
-            estimatorA.setSeed(ESTIMATOR_SEED);
-            estimatorA.setResultRefined(false);
-            estimatorA.setComputeAndKeepInliersEnabled(true);
-            final var result1 = estimatorA.estimate();
-            final var result2 = estimatorA.estimate();
-
-            final var estimatorB = createEstimator(dataB);
-            estimatorB.setSeed(ESTIMATOR_SEED);
-            estimatorB.setResultRefined(false);
-            estimatorB.setComputeAndKeepInliersEnabled(true);
-            final var result3 = estimatorB.estimate();
-
-            assertEquals(result1.getTheta(), result2.getTheta(), SEEDED_TOLERANCE);
-            assertEquals(result1.getTheta(), result3.getTheta(), SEEDED_TOLERANCE);
+        final var random = new Random(SEED_CHECK_DATA_SEED);
+        final var transformation = new Rotation2D(0.3);
+        final var inputItems = new ArrayList<Line2D>(SEED_CHECK_SAMPLES);
+        final var outputItems = new ArrayList<Line2D>(SEED_CHECK_SAMPLES);
+        final var qualityScores = new double[SEED_CHECK_SAMPLES];
+        for (var i = 0; i < SEED_CHECK_SAMPLES; i++) {
+            final var outlier = i % 5 == 0;
+            final var phi = (2.0 * random.nextDouble() - 1.0) * Math.PI;
+            final var inputItem = new Line2D(Math.cos(phi), Math.sin(phi), random.nextDouble() * 10.0 - 5.0);
+            final var expected = new Line2D();
+            transformation.rotate(inputItem, expected);
+            expected.normalize();
+            final var errorA = outlier ? (0.5 + 0.5 * random.nextDouble())
+                    : SEED_CHECK_NOISE_STD * random.nextGaussian();
+            final var errorB = outlier ? -(0.5 + 0.5 * random.nextDouble())
+                    : SEED_CHECK_NOISE_STD * random.nextGaussian();
+            final var errorC = outlier ? (0.5 + 0.5 * random.nextDouble())
+                    : SEED_CHECK_NOISE_STD * random.nextGaussian();
+            inputItems.add(inputItem);
+            outputItems.add(new Line2D(expected.getA() + errorA, expected.getB() + errorB,
+                    expected.getC() + errorC));
+            // noisy scores: top ranked samples include outliers, so the sampled subsets matter
+            qualityScores[i] = outlier ? 0.2 + 0.7 * random.nextDouble() : 0.5 + 0.5 * random.nextDouble();
         }
+
+        // refinement normalizes provided samples in place, so they are normalized up front to make
+        // every estimation see exactly the same data
+        for (final var item : inputItems) {
+            item.normalize();
+        }
+        for (final var item : outputItems) {
+            item.normalize();
+        }
+
+        final var estimatorA = createSeededEstimator(
+                inputItems, outputItems, qualityScores, SEED_CHECK_ESTIMATOR_SEED, true);
+        final var result1 = toParams(estimatorA.estimate());
+        final var inliers1 = estimatorA.getInliersData().getInliers();
+        final var result2 = toParams(estimatorA.estimate());
+        final var inliers2 = estimatorA.getInliersData().getInliers();
+
+        final var estimatorB = createSeededEstimator(
+                inputItems, outputItems, qualityScores, SEED_CHECK_ESTIMATOR_SEED, true);
+        final var result3 = toParams(estimatorB.estimate());
+        final var inliers3 = estimatorB.getInliersData().getInliers();
+
+        assertArrayEquals(result1, result2, 0.0);
+        assertArrayEquals(result1, result3, 0.0);
+        assertEquals(inliers1, inliers2);
+        assertEquals(inliers1, inliers3);
+
+        // PROSAC / PROMedS pick a single sample per subset for rotations (the minimum size is 1) and
+        // that sample is the next one in quality order, so the sampled subsets (and hence the result)
+        // do not depend on the seed: seed sensitivity cannot be checked for this estimator
     }
 
     /**
@@ -968,6 +1003,23 @@ class PROSACLineCorrespondenceRotation2DRobustEstimatorTest implements Rotation2
         assertTrue(estimateNextIteration > 0);
         assertTrue(estimateProgressChange >= 0);
         assertFalse(estimator.isLocked());
+    }
+
+    private static PROSACLineCorrespondenceRotation2DRobustEstimator createSeededEstimator(
+            final List<Line2D> inputItems, final List<Line2D> outputItems,
+            final double[] qualityScores,
+            final long seed, final boolean refined) throws LockedException {
+        final var estimator = new PROSACLineCorrespondenceRotation2DRobustEstimator(
+                inputItems, outputItems, qualityScores);
+        estimator.setThreshold(SEED_CHECK_THRESHOLD);
+        estimator.setSeed(seed);
+        estimator.setResultRefined(refined);
+        estimator.setComputeAndKeepInliersEnabled(true);
+        return estimator;
+    }
+
+    private static double[] toParams(final Rotation2D result) {
+        return new double[]{result.getTheta()};
     }
 
     /**

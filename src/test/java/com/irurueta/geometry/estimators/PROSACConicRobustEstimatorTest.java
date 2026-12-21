@@ -16,6 +16,7 @@
 package com.irurueta.geometry.estimators;
 
 import com.irurueta.geometry.Circle;
+import com.irurueta.geometry.Conic;
 import com.irurueta.geometry.HomogeneousPoint2D;
 import com.irurueta.geometry.Point2D;
 import com.irurueta.numerical.robust.RobustEstimatorException;
@@ -25,6 +26,9 @@ import com.irurueta.statistics.UniformRandomizer;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -32,8 +36,10 @@ class PROSACConicRobustEstimatorTest implements ConicRobustEstimatorListener {
 
     private static final long SEED = 1234L;
 
-    // last-ulp differences between interpreted and JIT compiled floating point code
-    private static final double SEED_TOLERANCE = 1e-12;
+    private static final long DATA_SEED = 5678L;
+    private static final int SEEDED_SAMPLES = 300;
+    private static final int SEEDED_OUTLIER_PERCENTAGE = 20;
+    private static final int SEEDED_DIFFERENT_SEEDS = 10;
 
     private static final int MIN_POINTS = 500;
     private static final int MAX_POINTS = 1000;
@@ -49,6 +55,7 @@ class PROSACConicRobustEstimatorTest implements ConicRobustEstimatorListener {
     private static final int PERCENTAGE_OUTLIER = 20;
 
     private static final double THRESHOLD = 1e-6;
+    private static final double SEEDED_NOISE_STD = THRESHOLD / 10.0;
     private static final double ABSOLUTE_ERROR = 1e-6;
 
     private static final int TIMES = 100;
@@ -450,7 +457,8 @@ class PROSACConicRobustEstimatorTest implements ConicRobustEstimatorListener {
     }
 
     @Test
-    void estimate_whenInputHasOutliers_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenInputHasOutliers_returnsAccurateEstimate() throws LockedException, NotReadyException,
+            RobustEstimatorException {
         final var randomizer = new UniformRandomizer();
 
         for (var t = 0; t < TIMES; t++) {
@@ -530,76 +538,66 @@ class PROSACConicRobustEstimatorTest implements ConicRobustEstimatorListener {
 
     @Test
     void estimate_whenSeeded_returnsSameResult() throws LockedException, NotReadyException, RobustEstimatorException {
-        final var randomizer = new UniformRandomizer();
 
-        for (var t = 0; t < TIMES; t++) {
-            // instantiate a random circle
-            final var center = new HomogeneousPoint2D(
-                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
-                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE), 1.0);
-            final var radius = Math.abs(randomizer.nextDouble(MAX_RANDOM_VALUE / 2.0, MAX_RANDOM_VALUE));
+        final var random = new Random(DATA_SEED);
+        final var uniform = new UniformRandomizer(random);
+        final var noise = new GaussianRandomizer(random, 0.0, SEEDED_NOISE_STD);
+        final var error = new GaussianRandomizer(random, 0.0, STD_ERROR);
+        final var center = new HomogeneousPoint2D(
+                uniform.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE), uniform.nextDouble(MIN_RANDOM_VALUE,
+                        MAX_RANDOM_VALUE), 1.0);
+        final var radius = Math.abs(uniform.nextDouble(MAX_RANDOM_VALUE / 2.0, MAX_RANDOM_VALUE));
 
-            final var circle = new Circle(center, radius);
-            final var conic = circle.toConic();
-
-            // compute points in the conic (i.e. circle) locus
-            final var nPoints = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
-            final var theta = (double) nPoints / 360.0 * Math.PI / 180.0;
-            final var qualityScores = new double[nPoints];
-            final var errorRandomizer = new GaussianRandomizer(0.0, STD_ERROR);
-            final var points = new ArrayList<Point2D>();
-            final var pointsWithError = new ArrayList<Point2D>();
-            for (var i = 0; i < nPoints; i++) {
-                final var angle = theta * (double) i;
-                final var point = new HomogeneousPoint2D(
-                        center.getInhomX() + radius * Math.cos(angle),
-                        center.getInhomY() + radius * Math.sin(angle), 1.0);
-                final var scoreError = randomizer.nextDouble(MIN_SCORE_ERROR, MAX_SCORE_ERROR);
-                qualityScores[i] = 1.0 + scoreError;
-                Point2D pointWithError;
-                if (randomizer.nextInt(0, 100) < PERCENTAGE_OUTLIER) {
-                    // point is outlier
-                    final var errorX = errorRandomizer.nextDouble();
-                    final var errorY = errorRandomizer.nextDouble();
-                    pointWithError = new HomogeneousPoint2D(
-                            point.getInhomX() + errorX,
-                            point.getInhomY() + errorY, 1.0);
-
-                    final var error = Math.sqrt(errorX * errorX + errorY * errorY);
-                    qualityScores[i] = 1.0 / (1.0 + error) + scoreError;
-                } else {
-                    // inlier point
-                    pointWithError = point;
-                }
-
-                points.add(point);
-                pointsWithError.add(pointWithError);
-
-                // check that point without error is within conic locus
-                assertTrue(circle.isLocus(point, ABSOLUTE_ERROR));
-                assertTrue(conic.isLocus(point, ABSOLUTE_ERROR));
-            }
-
-            final var estimator1 = new PROSACConicRobustEstimator(this, pointsWithError, qualityScores);
-            estimator1.setThreshold(THRESHOLD);
-            estimator1.setSeed(SEED);
-
-            final var estimator2 = new PROSACConicRobustEstimator(this, pointsWithError, qualityScores);
-            estimator2.setThreshold(THRESHOLD);
-            estimator2.setSeed(SEED);
-
-            assertEquals(SEED, estimator1.getSeed());
-            assertEquals(SEED, estimator2.getSeed());
-
-            final var result1 = estimator1.estimate();
-            final var result2 = estimator1.estimate();
-            final var result3 = estimator2.estimate();
-
-            assertArrayEquals(result1.asMatrix().getBuffer(),
-                    result2.asMatrix().getBuffer(), SEED_TOLERANCE);
-            assertArrayEquals(result1.asMatrix().getBuffer(),
-                    result3.asMatrix().getBuffer(), SEED_TOLERANCE);
+        final var samples = new ArrayList<Point2D>();
+        final var qualityScores = new double[SEEDED_SAMPLES];
+        for (var i = 0; i < SEEDED_SAMPLES; i++) {
+            final var outlier = uniform.nextInt(0, 100) < SEEDED_OUTLIER_PERCENTAGE;
+            final var gaussian = outlier ? error : noise;
+            final var angle = uniform.nextDouble(0.0, 2.0 * Math.PI);
+            final var sample = new HomogeneousPoint2D(
+                    center.getInhomX() + radius * Math.cos(angle) + gaussian.nextDouble(),
+                    center.getInhomY() + radius * Math.sin(angle) + gaussian.nextDouble(), 1.0);
+            // samples are normalized beforehand because refiners normalize them in place, which would make the
+            // first estimation see differently scaled samples than the following ones
+            sample.normalize();
+            samples.add(sample);
+            qualityScores[i] = outlier ? uniform.nextDouble(0.0, 0.7) : uniform.nextDouble(0.3, 1.0);
         }
+
+        final var estimator1 = createSeededEstimator(samples, qualityScores, SEED);
+        final var estimator2 = createSeededEstimator(samples, qualityScores, SEED);
+
+        assertEquals(SEED, estimator1.getSeed());
+        assertEquals(SEED, estimator2.getSeed());
+
+        final var result1 = estimator1.estimate();
+        final var result2 = estimator1.estimate();
+        final var result3 = estimator2.estimate();
+
+        assertArrayEquals(toArray(result1), toArray(result2), 0.0);
+        assertArrayEquals(toArray(result1), toArray(result3), 0.0);
+
+        // the seed must reach the sampler: without refinement different seeds must give different results
+        final var reference = toArray(createSeededEstimator(samples, qualityScores, SEED).estimate());
+        var anyDifferent = false;
+        for (var k = 1; k <= SEEDED_DIFFERENT_SEEDS && !anyDifferent; k++) {
+            final var other = toArray(createSeededEstimator(samples, qualityScores, SEED + k).estimate());
+            anyDifferent = !Arrays.equals(reference, other);
+        }
+        assertTrue(anyDifferent);
+    }
+
+    private PROSACConicRobustEstimator createSeededEstimator(final List<Point2D> samples,
+            final double[] qualityScores, final long seed)
+            throws LockedException {
+        final var estimator = new PROSACConicRobustEstimator(this, samples, qualityScores);
+        estimator.setThreshold(THRESHOLD);
+        estimator.setSeed(seed);
+        return estimator;
+    }
+
+    private static double[] toArray(final Conic r) {
+        return r.asMatrix().getBuffer();
     }
 
     private void reset() {

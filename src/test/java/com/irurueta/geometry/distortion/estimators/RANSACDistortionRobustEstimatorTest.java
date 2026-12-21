@@ -30,6 +30,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -46,14 +47,13 @@ class RANSACDistortionRobustEstimatorTest implements DistortionRobustEstimatorLi
     // seed used to make the sampling of the estimators reproducible
     private static final long ESTIMATOR_SEED = 1234L;
 
-    // last-ulp differences between interpreted and JIT compiled floating point code
-    private static final double SEED_TOLERANCE = 1e-12;
-
     private static final DistortionKind KIND = DistortionKind.BROWN_CONRADY_DISTORTION;
 
     private static final long SEED = 13579L;
 
     private static final int NUM_RUNS = 3;
+
+    private static final int NUM_OTHER_SEEDS = 5;
 
     private static final double EXACT_ERROR = 1e-6;
 
@@ -327,55 +327,54 @@ class RANSACDistortionRobustEstimatorTest implements DistortionRobustEstimatorLi
     @ParameterizedTest
     @MethodSource("kinds")
     void estimate_whenSeeded_returnsSameResult(final DistortionKind kind) throws DistortionException,
-            LockedException, NotReadyException {
-        var compared = 0;
-        for (var i = 0; i < NUM_RUNS; i++) {
-            final var data = DistortionRobustTestSupport.generate(
-                    kind, DistortionRobustTestSupport.NUM_POINTS, DistortionRobustTestSupport.NOISE, SEED + i);
+            LockedException, NotReadyException, RobustEstimatorException {
+        final var data = DistortionRobustTestSupport.generate(
+                kind, DistortionRobustTestSupport.NUM_POINTS, DistortionRobustTestSupport.NOISE, SEED);
 
-            final var estimator1 = new RANSACDistortionRobustEstimator(kind, data.distortedPoints(), data.undistortedPoints());
-            estimator1.setComputeAndKeepInliersEnabled(true);
-            estimator1.setSeed(ESTIMATOR_SEED);
+        final var estimator1 = createSeededEstimator(kind, data, ESTIMATOR_SEED, true);
+        final var estimator2 = createSeededEstimator(kind, data, ESTIMATOR_SEED, true);
 
-            final var estimator2 = new RANSACDistortionRobustEstimator(kind, data.distortedPoints(), data.undistortedPoints());
-            estimator2.setComputeAndKeepInliersEnabled(true);
-            estimator2.setSeed(ESTIMATOR_SEED);
+        assertEquals(Long.valueOf(ESTIMATOR_SEED), estimator1.getSeed());
+        assertEquals(Long.valueOf(ESTIMATOR_SEED), estimator2.getSeed());
 
-            assertEquals(Long.valueOf(ESTIMATOR_SEED), estimator1.getSeed());
-            assertEquals(Long.valueOf(ESTIMATOR_SEED), estimator2.getSeed());
+        // the seed is applied again at the start of each estimation
+        final var result1 = estimator1.estimate();
+        final var inliers1 = estimator1.getInliersData().getInliers();
+        final var result2 = estimator1.estimate();
+        final var inliers2 = estimator1.getInliersData().getInliers();
+        final var result3 = estimator2.estimate();
+        final var inliers3 = estimator2.getInliersData().getInliers();
 
-            final NormalizedDistortion result1;
-            try {
-                result1 = estimator1.estimate();
-            } catch (final RobustEstimatorException e) {
-                continue;
-            }
-            final var numInliers1 = estimator1.getInliersData().getNumInliers();
+        assertEquals(kind, result1.getKind());
+        assertEquals(kind, result2.getKind());
+        assertEquals(kind, result3.getKind());
+        assertArrayEquals(result1.getParameters(), result2.getParameters(), 0.0);
+        assertArrayEquals(result1.getParameters(), result3.getParameters(), 0.0);
+        assertEquals(inliers1, inliers2);
+        assertEquals(inliers1, inliers3);
 
-            // the seed is applied again at the start of each estimation
-            final NormalizedDistortion result2;
-            final NormalizedDistortion result3;
-            try {
-                result2 = estimator1.estimate();
-                result3 = estimator2.estimate();
-            } catch (final RobustEstimatorException e) {
-                throw new AssertionError("Seeded estimation must be reproducible", e);
-            }
-
-            assertEquals(kind, result1.getKind());
-            assertEquals(kind, result2.getKind());
-            assertEquals(kind, result3.getKind());
-            assertArrayEquals(result1.getParameters(), result2.getParameters(), SEED_TOLERANCE);
-            assertArrayEquals(result1.getParameters(), result3.getParameters(), SEED_TOLERANCE);
-            assertEquals(numInliers1, estimator1.getInliersData().getNumInliers());
-            assertEquals(numInliers1, estimator2.getInliersData().getNumInliers());
-            compared++;
+        // without refinement, the result only depends on the subsets of samples picked by the seeded sampler
+        final var unrefined = createSeededEstimator(kind, data, ESTIMATOR_SEED, false).estimate();
+        var anyDifferent = false;
+        for (var i = 1; i <= NUM_OTHER_SEEDS && !anyDifferent; i++) {
+            final var other = createSeededEstimator(kind, data, ESTIMATOR_SEED + i, false).estimate();
+            anyDifferent = !Arrays.equals(unrefined.getParameters(), other.getParameters());
         }
-        assertTrue(compared > 0);
+        assertTrue(anyDifferent);
     }
 
     private static DistortionKind[] kinds() {
         return DistortionTestData.kinds();
+    }
+
+    private static RANSACDistortionRobustEstimator createSeededEstimator(final DistortionKind kind,
+            final DistortionRobustTestSupport.Data data, final long seed, final boolean refined)
+            throws LockedException {
+        final var estimator = new RANSACDistortionRobustEstimator(kind, data.distortedPoints(), data.undistortedPoints());;
+        estimator.setComputeAndKeepInliersEnabled(true);
+        estimator.setResultRefined(refined);
+        estimator.setSeed(seed);
+        return estimator;
     }
 
     private void checkLocked(final RANSACDistortionRobustEstimator estimator) {

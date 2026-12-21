@@ -27,6 +27,10 @@ import com.irurueta.statistics.UniformRandomizer;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.BitSet;
+import java.util.List;
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -54,8 +58,11 @@ class PROSACPlaneCorrespondenceProjectiveTransformation3DRobustEstimatorTest
 
     private static final long SEED = 1234L;
 
-    // last-ulp differences between interpreted and JIT compiled floating point code
-    private static final double SEED_TOLERANCE = 1e-12;
+    // seed of the random generator used to create deterministic data
+    private static final long DATA_SEED = 4321L;
+
+    // number of different seeds tried to check that the seed reaches the sampler
+    private static final int SEED_VARIATIONS = 5;
 
     private int estimateStart;
     private int estimateEnd;
@@ -869,19 +876,20 @@ class PROSACPlaneCorrespondenceProjectiveTransformation3DRobustEstimatorTest
     @Test
     void estimate_whenSeeded_returnsSameResult() throws AlgebraException, LockedException, NotReadyException,
             RobustEstimatorException {
+        final var dataRandom = new Random(DATA_SEED);
         // create an affine transformation
         Matrix a;
         do {
             // ensure A matrix is invertible
             a = Matrix.createWithUniformRandomValues(ProjectiveTransformation3D.INHOM_COORDS,
-                    ProjectiveTransformation3D.INHOM_COORDS, -1.0, 1.0);
+                    ProjectiveTransformation3D.INHOM_COORDS, -1.0, 1.0, dataRandom);
             final var norm = Utils.normF(a);
             // normalize T to increase accuracy
             a.multiplyByScalar(1.0 / norm);
         } while (Utils.rank(a) < ProjectiveTransformation3D.INHOM_COORDS);
 
         final var translation = new double[ProjectiveTransformation3D.INHOM_COORDS];
-        final var randomizer = new UniformRandomizer();
+        final var randomizer = new UniformRandomizer(dataRandom);
         randomizer.fill(translation, -1.0, 1.0);
 
         final var transformation1 = new ProjectiveTransformation3D(a, translation);
@@ -892,7 +900,7 @@ class PROSACPlaneCorrespondenceProjectiveTransformation3DRobustEstimatorTest
         final var outputPlanes = new ArrayList<Plane>();
         final var outputPlanesWithError = new ArrayList<Plane>();
         final var qualityScores = new double[nPlanes];
-        final var errorRandomizer = new GaussianRandomizer(0.0, STD_ERROR);
+        final var errorRandomizer = new GaussianRandomizer(dataRandom, 0.0, STD_ERROR);
         for (var i = 0; i < nPlanes; i++) {
             final var inputPlane = new Plane(
                     randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
@@ -926,30 +934,85 @@ class PROSACPlaneCorrespondenceProjectiveTransformation3DRobustEstimatorTest
             outputPlanesWithError.add(outputPlaneWithError);
         }
 
+        // inliers carry small noise so that different sample subsets give measurably different solutions, and
+        // samples are normalized because refiners normalize them in place
+        perturbAndNormalize(inputPlanes, outputPlanesWithError, THRESHOLD / 10.0, new Random(DATA_SEED + 1));
+
         final var estimator1 = new PROSACPlaneCorrespondenceProjectiveTransformation3DRobustEstimator(this,
                 inputPlanes, outputPlanesWithError, qualityScores);
-
         estimator1.setThreshold(THRESHOLD);
-        estimator1.setResultRefined(false);
-        estimator1.setCovarianceKept(false);
         estimator1.setSeed(SEED);
+        estimator1.setComputeAndKeepInliersEnabled(true);
 
         final var estimator2 = new PROSACPlaneCorrespondenceProjectiveTransformation3DRobustEstimator(this,
                 inputPlanes, outputPlanesWithError, qualityScores);
-
         estimator2.setThreshold(THRESHOLD);
-        estimator2.setResultRefined(false);
-        estimator2.setCovarianceKept(false);
         estimator2.setSeed(SEED);
+        estimator2.setComputeAndKeepInliersEnabled(true);
 
         assertEquals(SEED, estimator1.getSeed());
 
         final var result1 = estimator1.estimate();
+        final var inliers1 = (BitSet) estimator1.getInliersData().getInliers().clone();
         final var result2 = estimator1.estimate();
+        final var inliers2 = (BitSet) estimator1.getInliersData().getInliers().clone();
         final var result3 = estimator2.estimate();
+        final var inliers3 = (BitSet) estimator2.getInliersData().getInliers().clone();
 
-        assertArrayEquals(result1.asMatrix().getBuffer(), result2.asMatrix().getBuffer(), SEED_TOLERANCE);
-        assertArrayEquals(result1.asMatrix().getBuffer(), result3.asMatrix().getBuffer(), SEED_TOLERANCE);
+        final var buffer1 = result1.asMatrix().getBuffer();
+        assertArrayEquals(buffer1, result2.asMatrix().getBuffer(), 0.0);
+        assertArrayEquals(buffer1, result3.asMatrix().getBuffer(), 0.0);
+        assertEquals(inliers1, inliers2);
+        assertEquals(inliers1, inliers3);
+
+        // without refinement the result depends on the sampled subsets, so a seed that is not forwarded to the
+        // sampler would be detected
+        final var unrefinedEstimator = new PROSACPlaneCorrespondenceProjectiveTransformation3DRobustEstimator(this,
+                inputPlanes, outputPlanesWithError, qualityScores);
+        unrefinedEstimator.setThreshold(THRESHOLD);
+        unrefinedEstimator.setResultRefined(false);
+        unrefinedEstimator.setSeed(SEED);
+        final var unrefinedBuffer = unrefinedEstimator.estimate().asMatrix().getBuffer();
+
+        var anyDifferent = false;
+        for (var k = 1; k <= SEED_VARIATIONS; k++) {
+            final var otherEstimator = new PROSACPlaneCorrespondenceProjectiveTransformation3DRobustEstimator(this,
+                    inputPlanes, outputPlanesWithError, qualityScores);
+            otherEstimator.setThreshold(THRESHOLD);
+            otherEstimator.setResultRefined(false);
+            otherEstimator.setSeed(SEED + k);
+            if (!Arrays.equals(unrefinedBuffer, otherEstimator.estimate().asMatrix().getBuffer())) {
+                anyDifferent = true;
+                break;
+            }
+        }
+        assertTrue(anyDifferent);
+    }
+
+    /**
+     * Adds small Gaussian noise to the output planes (so inliers are not exact and different sample subsets give
+     * different solutions) and normalizes all planes, because refiners normalize samples in place and otherwise
+     * consecutive estimations would see differently scaled samples.
+     *
+     * @param inputs  input planes.
+     * @param outputs output planes.
+     * @param std     standard deviation of the noise.
+     * @param random  random generator used for the noise.
+     */
+    private static void perturbAndNormalize(final List<Plane> inputs, final List<Plane> outputs,
+                                            final double std, final Random random) {
+        final var noise = new GaussianRandomizer(random, 0.0, std);
+        for (var i = 0; i < outputs.size(); i++) {
+            final var plane = outputs.get(i);
+            outputs.set(i, new Plane(plane.getA() + noise.nextDouble(), plane.getB() + noise.nextDouble(),
+                    plane.getC() + noise.nextDouble(), plane.getD() + noise.nextDouble()));
+        }
+        for (final var plane : inputs) {
+            plane.normalize();
+        }
+        for (final var plane : outputs) {
+            plane.normalize();
+        }
     }
 
     private void reset() {

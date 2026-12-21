@@ -298,6 +298,11 @@ without a fixed seed, so two runs over the same data can differ. A non-null seed
 always give the same result, even when `estimate()` is called several times on one instance. `setSeed` throws a
 `LockedException` while an estimation is running. It is typically used in tests and benchmarks.
 
+NOTE: "The same data" includes the representation of homogeneous samples. With refinement enabled, the refiners
+normalize the homogeneous points, lines and planes given to the estimator in place, so samples that were not normalized
+are rescaled by the first `estimate()` and later calls can differ from it in the last digits. Normalize homogeneous
+samples before the first estimation (or use inhomogeneous points) to get bit-identical results from the first call.
+
 [#refinement]
 === Refinement over the inliers
 

@@ -27,6 +27,10 @@ import com.irurueta.statistics.UniformRandomizer;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.BitSet;
+import java.util.List;
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -49,8 +53,11 @@ class LMedSPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
 
     private static final long SEED = 1234L;
 
-    // last-ulp differences between interpreted and JIT compiled floating point code
-    private static final double SEED_TOLERANCE = 1e-12;
+    // seed of the random generator used to create deterministic data
+    private static final long DATA_SEED = 4321L;
+
+    // number of different seeds tried to check that the seed reaches the sampler
+    private static final int SEED_VARIATIONS = 5;
 
     private int estimateStart;
     private int estimateEnd;
@@ -586,18 +593,19 @@ class LMedSPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
     @Test
     void estimate_whenSeeded_returnsSameResult() throws AlgebraException, LockedException, NotReadyException,
             RobustEstimatorException {
+        final var dataRandom = new Random(DATA_SEED);
         Matrix a;
         do {
             // ensure A matrix is invertible
             a = Matrix.createWithUniformRandomValues(AffineTransformation3D.INHOM_COORDS,
-                    AffineTransformation3D.INHOM_COORDS, -1.0, 1.0);
+                    AffineTransformation3D.INHOM_COORDS, -1.0, 1.0, dataRandom);
             final var norm = Utils.normF(a);
             // normalize T to increase accuracy
             a.multiplyByScalar(1.0 / norm);
         } while (Utils.rank(a) < AffineTransformation3D.INHOM_COORDS);
 
         final var translation = new double[AffineTransformation3D.INHOM_COORDS];
-        final var randomizer = new UniformRandomizer();
+        final var randomizer = new UniformRandomizer(dataRandom);
         randomizer.fill(translation, -1.0, 1.0);
 
         final var transformation = new AffineTransformation3D(a, translation);
@@ -605,7 +613,7 @@ class LMedSPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
         final var n = randomizer.nextInt(MIN_PLANES, MAX_PLANES);
         final var inputItems = new ArrayList<Plane>();
         final var outputItems = new ArrayList<Plane>();
-        final var errorRandomizer = new GaussianRandomizer(0.0, STD_ERROR);
+        final var errorRandomizer = new GaussianRandomizer(dataRandom, 0.0, STD_ERROR);
         for (var i = 0; i < n; i++) {
             final var inputItem = new Plane(
                     randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
@@ -625,6 +633,10 @@ class LMedSPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
             inputItems.add(inputItem);
         }
 
+        // inliers carry small noise so that different sample subsets give measurably different solutions, and
+        // samples are normalized because refiners normalize them in place
+        perturbAndNormalize(inputItems, outputItems, STOP_THRESHOLD / 10.0, new Random(DATA_SEED + 1));
+
         final var estimator1 = new LMedSPlaneCorrespondenceAffineTransformation3DRobustEstimator(this,
                 inputItems, outputItems);
         estimator1.setStopThreshold(STOP_THRESHOLD);
@@ -638,11 +650,66 @@ class LMedSPlaneCorrespondenceAffineTransformation3DRobustEstimatorTest
         assertEquals(SEED, estimator1.getSeed());
 
         final var result1 = estimator1.estimate();
+        final var inliers1 = (BitSet) estimator1.getInliersData().getInliers().clone();
         final var result2 = estimator1.estimate();
+        final var inliers2 = (BitSet) estimator1.getInliersData().getInliers().clone();
         final var result3 = estimator2.estimate();
+        final var inliers3 = (BitSet) estimator2.getInliersData().getInliers().clone();
 
-        assertArrayEquals(result1.asMatrix().getBuffer(), result2.asMatrix().getBuffer(), SEED_TOLERANCE);
-        assertArrayEquals(result1.asMatrix().getBuffer(), result3.asMatrix().getBuffer(), SEED_TOLERANCE);
+        final var buffer1 = result1.asMatrix().getBuffer();
+        assertArrayEquals(buffer1, result2.asMatrix().getBuffer(), 0.0);
+        assertArrayEquals(buffer1, result3.asMatrix().getBuffer(), 0.0);
+        assertEquals(inliers1, inliers2);
+        assertEquals(inliers1, inliers3);
+
+        // without refinement the result depends on the sampled subsets, so a seed that is not forwarded to the
+        // sampler would be detected
+        final var unrefinedEstimator = new LMedSPlaneCorrespondenceAffineTransformation3DRobustEstimator(this,
+                inputItems, outputItems);
+        unrefinedEstimator.setStopThreshold(STOP_THRESHOLD);
+        unrefinedEstimator.setResultRefined(false);
+        unrefinedEstimator.setSeed(SEED);
+        final var unrefinedBuffer = unrefinedEstimator.estimate().asMatrix().getBuffer();
+
+        var anyDifferent = false;
+        for (var k = 1; k <= SEED_VARIATIONS; k++) {
+            final var otherEstimator = new LMedSPlaneCorrespondenceAffineTransformation3DRobustEstimator(this,
+                    inputItems, outputItems);
+            otherEstimator.setStopThreshold(STOP_THRESHOLD);
+            otherEstimator.setResultRefined(false);
+            otherEstimator.setSeed(SEED + k);
+            if (!Arrays.equals(unrefinedBuffer, otherEstimator.estimate().asMatrix().getBuffer())) {
+                anyDifferent = true;
+                break;
+            }
+        }
+        assertTrue(anyDifferent);
+    }
+
+    /**
+     * Adds small Gaussian noise to the output planes (so inliers are not exact and different sample subsets give
+     * different solutions) and normalizes all planes, because refiners normalize samples in place and otherwise
+     * consecutive estimations would see differently scaled samples.
+     *
+     * @param inputs  input planes.
+     * @param outputs output planes.
+     * @param std     standard deviation of the noise.
+     * @param random  random generator used for the noise.
+     */
+    private static void perturbAndNormalize(final List<Plane> inputs, final List<Plane> outputs,
+                                            final double std, final Random random) {
+        final var noise = new GaussianRandomizer(random, 0.0, std);
+        for (var i = 0; i < outputs.size(); i++) {
+            final var plane = outputs.get(i);
+            outputs.set(i, new Plane(plane.getA() + noise.nextDouble(), plane.getB() + noise.nextDouble(),
+                    plane.getC() + noise.nextDouble(), plane.getD() + noise.nextDouble()));
+        }
+        for (final var plane : inputs) {
+            plane.normalize();
+        }
+        for (final var plane : outputs) {
+            plane.normalize();
+        }
     }
 
     private void reset() {

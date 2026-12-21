@@ -16,6 +16,11 @@
 package com.irurueta.geometry.estimators;
 
 import com.irurueta.geometry.*;
+import com.irurueta.geometry.DualQuadric;
+import com.irurueta.geometry.HomogeneousPoint3D;
+import com.irurueta.geometry.Plane;
+import com.irurueta.geometry.Point3D;
+import com.irurueta.geometry.Sphere;
 import com.irurueta.numerical.robust.RobustEstimatorException;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
 import com.irurueta.statistics.GaussianRandomizer;
@@ -23,6 +28,9 @@ import com.irurueta.statistics.UniformRandomizer;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -30,8 +38,10 @@ class PROMedSDualQuadricRobustEstimatorTest implements DualQuadricRobustEstimato
 
     private static final long SEED = 1234L;
 
-    // last-ulp differences between interpreted and JIT compiled floating point code
-    private static final double SEED_TOLERANCE = 1e-12;
+    private static final long DATA_SEED = 5678L;
+    private static final int SEEDED_SAMPLES = 300;
+    private static final int SEEDED_OUTLIER_PERCENTAGE = 20;
+    private static final int SEEDED_DIFFERENT_SEEDS = 10;
 
     private static final int MIN_PLANES = 500;
 
@@ -50,6 +60,7 @@ class PROMedSDualQuadricRobustEstimatorTest implements DualQuadricRobustEstimato
     private static final int PERCENTAGE_OUTLIER = 20;
 
     private static final double THRESHOLD = 1e-9;
+    private static final double SEEDED_NOISE_STD = THRESHOLD / 10.0;
 
     private static final double ABSOLUTE_ERROR = 1e-6;
 
@@ -556,98 +567,79 @@ class PROMedSDualQuadricRobustEstimatorTest implements DualQuadricRobustEstimato
     }
 
     @Test
-    void estimate_whenSeeded_returnsSameResult()
-            throws LockedException, NotReadyException, RobustEstimatorException,
-            DualQuadricNotAvailableException {
+    void estimate_whenSeeded_returnsSameResult() throws LockedException, NotReadyException, RobustEstimatorException {
 
-        final var randomizer = new UniformRandomizer();
+        final var random = new Random(DATA_SEED);
+        final var uniform = new UniformRandomizer(random);
+        final var noise = new GaussianRandomizer(random, 0.0, SEEDED_NOISE_STD);
+        final var error = new GaussianRandomizer(random, 0.0, STD_ERROR);
+        final var center = new HomogeneousPoint3D(
+                uniform.nextDouble(MIN_RANDOM_POINT_VALUE, MAX_RANDOM_POINT_VALUE),
+                        uniform.nextDouble(MIN_RANDOM_POINT_VALUE, MAX_RANDOM_POINT_VALUE),
+                                uniform.nextDouble(MIN_RANDOM_POINT_VALUE, MAX_RANDOM_POINT_VALUE), 1.0);
+        final var radius = Math.abs(uniform.nextDouble(MAX_RANDOM_POINT_VALUE / 2.0, MAX_RANDOM_POINT_VALUE));
 
-        for (var t = 0; t < TIMES; t++) {
-            // instantiate a random circle
-            final var center = new HomogeneousPoint3D(
-                    randomizer.nextDouble(MIN_RANDOM_POINT_VALUE, MAX_RANDOM_POINT_VALUE),
-                    randomizer.nextDouble(MIN_RANDOM_POINT_VALUE, MAX_RANDOM_POINT_VALUE),
-                    randomizer.nextDouble(MIN_RANDOM_POINT_VALUE, MAX_RANDOM_POINT_VALUE), 1.0);
-            final var radius = Math.abs(randomizer.nextDouble(MAX_RANDOM_POINT_VALUE / 2.0, MAX_RANDOM_POINT_VALUE));
-
-            final var sphere = new Sphere(center, radius);
-            final var quadric = sphere.toQuadric();
-            final var dualQuadric = quadric.getDualQuadric();
-
-            // compute planes in the dual quadric locus
-            final var nPlanes = randomizer.nextInt(MIN_PLANES, MAX_PLANES);
-            final var halfPoints = (int) Math.ceil((double) nPlanes / 2.0);
-            final var theta = (double) nPlanes / 360.0 * Math.PI / 180.0;
-            final var qualityScores = new double[nPlanes];
-            final var errorRandomizer = new GaussianRandomizer(0.0, STD_ERROR);
-            final var planes = new ArrayList<Plane>();
-            final var planesWithError = new ArrayList<Plane>();
-            final var directorVector = new double[Point3D.POINT3D_INHOMOGENEOUS_COORDINATES_LENGTH];
-            for (var i = 0; i < nPlanes; i++) {
-                var angle1 = 0.0;
-                var angle2 = 0.0;
-                if (i < halfPoints) {
-                    angle1 = theta * (double) i;
-                } else {
-                    angle2 = theta * (double) (i - halfPoints);
-                }
-                final var point = new HomogeneousPoint3D(
-                        center.getInhomX() + radius * Math.cos(angle1) * Math.cos(angle2),
-                        center.getInhomY() + radius * Math.sin(angle1) * Math.cos(angle2),
-                        center.getInhomZ() + radius * Math.sin(angle2),
-                        1.0);
-                directorVector[0] = point.getInhomX() - center.getInhomX();
-                directorVector[1] = point.getInhomY() - center.getInhomY();
-                directorVector[2] = point.getInhomZ() - center.getInhomZ();
-
-                final var plane = new Plane(point, directorVector);
-                final var scoreError = randomizer.nextDouble(MIN_SCORE_ERROR, MAX_SCORE_ERROR);
-                qualityScores[i] = 1.0 + scoreError;
-                Plane planeWithError;
-                if (randomizer.nextInt(0, 100) < PERCENTAGE_OUTLIER) {
-                    // point is outlier
-                    final var errorA = errorRandomizer.nextDouble();
-                    final var errorB = errorRandomizer.nextDouble();
-                    final var errorC = errorRandomizer.nextDouble();
-                    planeWithError = new Plane(plane.getA() + errorA, plane.getB() + errorB,
-                            plane.getC() + errorC, plane.getD());
-
-                    final var error = Math.sqrt(errorA * errorA + errorB * errorB + errorC * errorC);
-                    qualityScores[i] = 1.0 / (1.0 + error) + scoreError;
-                } else {
-                    // inlier plane
-                    planeWithError = plane;
-                }
-
-                planes.add(plane);
-                planesWithError.add(planeWithError);
-
-                // check that point without error is within quadric locus
-                assertTrue(sphere.isLocus(point, ABSOLUTE_ERROR));
-                assertTrue(quadric.isLocus(point, ABSOLUTE_ERROR));
-                assertTrue(dualQuadric.isLocus(plane, ABSOLUTE_ERROR));
-            }
-
-            final var estimator1 = new PROMedSDualQuadricRobustEstimator(this, planesWithError, qualityScores);
-            estimator1.setStopThreshold(THRESHOLD);
-            estimator1.setSeed(SEED);
-
-            final var estimator2 = new PROMedSDualQuadricRobustEstimator(this, planesWithError, qualityScores);
-            estimator2.setStopThreshold(THRESHOLD);
-            estimator2.setSeed(SEED);
-
-            assertEquals(SEED, estimator1.getSeed());
-            assertEquals(SEED, estimator2.getSeed());
-
-            final var result1 = estimator1.estimate();
-            final var result2 = estimator1.estimate();
-            final var result3 = estimator2.estimate();
-
-            assertArrayEquals(result1.asMatrix().getBuffer(),
-                    result2.asMatrix().getBuffer(), SEED_TOLERANCE);
-            assertArrayEquals(result1.asMatrix().getBuffer(),
-                    result3.asMatrix().getBuffer(), SEED_TOLERANCE);
+        final var samples = new ArrayList<Plane>();
+        final var qualityScores = new double[SEEDED_SAMPLES];
+        for (var i = 0; i < SEEDED_SAMPLES; i++) {
+            final var outlier = uniform.nextInt(0, 100) < SEEDED_OUTLIER_PERCENTAGE;
+            final var gaussian = outlier ? error : noise;
+            final var dirZ = uniform.nextDouble(-1.0, 1.0);
+            final var phi = uniform.nextDouble(0.0, 2.0 * Math.PI);
+            final var dirXY = Math.sqrt(1.0 - dirZ * dirZ);
+            final var dirX = dirXY * Math.cos(phi);
+            final var dirY = dirXY * Math.sin(phi);
+            final var point = new HomogeneousPoint3D(
+                    center.getInhomX() + radius * dirX,
+                    center.getInhomY() + radius * dirY,
+                    center.getInhomZ() + radius * dirZ, 1.0);
+            final var directorVector = new double[]{
+                    point.getInhomX() - center.getInhomX(), point.getInhomY() - center.getInhomY(),
+                    point.getInhomZ() - center.getInhomZ()};
+            final var plane = new Plane(point, directorVector);
+            final var sample = new Plane(plane.getA() + gaussian.nextDouble(), plane.getB() + gaussian.nextDouble(),
+                    plane.getC() + gaussian.nextDouble(), plane.getD());
+            // samples are normalized beforehand because refiners normalize them in place, which would make the
+            // first estimation see differently scaled samples than the following ones
+            sample.normalize();
+            samples.add(sample);
+            qualityScores[i] = outlier ? uniform.nextDouble(0.0, 0.7) : uniform.nextDouble(0.3, 1.0);
         }
+
+        final var estimator1 = createSeededEstimator(samples, qualityScores, SEED);
+        final var estimator2 = createSeededEstimator(samples, qualityScores, SEED);
+
+        assertEquals(SEED, estimator1.getSeed());
+        assertEquals(SEED, estimator2.getSeed());
+
+        final var result1 = estimator1.estimate();
+        final var result2 = estimator1.estimate();
+        final var result3 = estimator2.estimate();
+
+        assertArrayEquals(toArray(result1), toArray(result2), 0.0);
+        assertArrayEquals(toArray(result1), toArray(result3), 0.0);
+
+        // the seed must reach the sampler: without refinement different seeds must give different results
+        final var reference = toArray(createSeededEstimator(samples, qualityScores, SEED).estimate());
+        var anyDifferent = false;
+        for (var k = 1; k <= SEEDED_DIFFERENT_SEEDS && !anyDifferent; k++) {
+            final var other = toArray(createSeededEstimator(samples, qualityScores, SEED + k).estimate());
+            anyDifferent = !Arrays.equals(reference, other);
+        }
+        assertTrue(anyDifferent);
+    }
+
+    private PROMedSDualQuadricRobustEstimator createSeededEstimator(final List<Plane> samples,
+            final double[] qualityScores, final long seed)
+            throws LockedException {
+        final var estimator = new PROMedSDualQuadricRobustEstimator(this, samples, qualityScores);
+        estimator.setStopThreshold(THRESHOLD);
+        estimator.setSeed(seed);
+        return estimator;
+    }
+
+    private static double[] toArray(final DualQuadric r) {
+        return r.asMatrix().getBuffer();
     }
 
     private void reset() {

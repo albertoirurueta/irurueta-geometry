@@ -18,7 +18,6 @@ package com.irurueta.geometry.estimators;
 import com.irurueta.geometry.HomogeneousPoint2D;
 import com.irurueta.geometry.Point2D;
 import com.irurueta.geometry.Rotation2D;
-import com.irurueta.numerical.robust.RobustEstimatorException;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
 import org.junit.jupiter.api.Test;
 
@@ -27,6 +26,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
 import java.util.Set;
+import java.util.Arrays;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -53,12 +53,6 @@ class RANSACPointCorrespondenceRotation2DRobustEstimatorTest implements Rotation
      * Seed set to estimators to make estimations reproducible.
      */
     private static final long ESTIMATOR_SEED = 1234L;
-
-    /**
-     * Tolerance used to compare seeded results, which only differ by round-off, since estimations
-     * normalize the provided points in place.
-     */
-    private static final double SEEDED_TOLERANCE = 1e-12;
 
     /**
      * Number of times randomized estimations are repeated.
@@ -130,6 +124,19 @@ class RANSACPointCorrespondenceRotation2DRobustEstimatorTest implements Rotation
      * Valid maximum number of iterations to be set.
      */
     private static final int VALID_MAX_ITERATIONS = 10;
+
+    // seeded estimation checks
+    private static final long SEED_CHECK_DATA_SEED = 7405L;
+
+    private static final long SEED_CHECK_ESTIMATOR_SEED = 1234L;
+
+    private static final int SEED_CHECK_SAMPLES = 200;
+
+    private static final int SEED_CHECK_SENSITIVITY_RUNS = 5;
+
+    private static final double SEED_CHECK_NOISE_STD = 0.05;
+
+    private static final double SEED_CHECK_THRESHOLD = 0.5;
 
     /**
      * Number of events notified to the listener when estimation starts.
@@ -610,29 +617,64 @@ class RANSACPointCorrespondenceRotation2DRobustEstimatorTest implements Rotation
      */
     @Test
     void estimate_whenSeeded_returnsSameResult() throws Exception {
-        final var random = new Random(SEED);
-        for (var t = 0; t < TIMES; t++) {
-            // estimation may modify provided data, so each estimator gets its own identical copy
-            final var dataSeed = random.nextLong();
-            final var dataA = generateData(new Random(dataSeed));
-            final var dataB = generateData(new Random(dataSeed));
-
-            final var estimatorA = createEstimator(dataA);
-            estimatorA.setSeed(ESTIMATOR_SEED);
-            estimatorA.setResultRefined(false);
-            estimatorA.setComputeAndKeepInliersEnabled(true);
-            final var result1 = estimatorA.estimate();
-            final var result2 = estimatorA.estimate();
-
-            final var estimatorB = createEstimator(dataB);
-            estimatorB.setSeed(ESTIMATOR_SEED);
-            estimatorB.setResultRefined(false);
-            estimatorB.setComputeAndKeepInliersEnabled(true);
-            final var result3 = estimatorB.estimate();
-
-            assertEquals(result1.getTheta(), result2.getTheta(), SEEDED_TOLERANCE);
-            assertEquals(result1.getTheta(), result3.getTheta(), SEEDED_TOLERANCE);
+        final var random = new Random(SEED_CHECK_DATA_SEED);
+        final var transformation = new Rotation2D(0.3);
+        final var inputItems = new ArrayList<Point2D>(SEED_CHECK_SAMPLES);
+        final var outputItems = new ArrayList<Point2D>(SEED_CHECK_SAMPLES);
+        for (var i = 0; i < SEED_CHECK_SAMPLES; i++) {
+            final var outlier = i % 5 == 0;
+            final var inputItem = new HomogeneousPoint2D(random.nextDouble() * 200.0 - 100.0,
+                    random.nextDouble() * 200.0 - 100.0, 1.0);
+            final var expected = new HomogeneousPoint2D();
+            transformation.rotate(inputItem, expected);
+            final var errorX = outlier ? 50.0 + 50.0 * random.nextDouble()
+                    : SEED_CHECK_NOISE_STD * random.nextGaussian();
+            final var errorY = outlier ? -50.0 - 50.0 * random.nextDouble()
+                    : SEED_CHECK_NOISE_STD * random.nextGaussian();
+            inputItems.add(inputItem);
+            outputItems.add(new HomogeneousPoint2D(expected.getInhomX() + errorX,
+                    expected.getInhomY() + errorY, 1.0));
         }
+
+        // refinement normalizes provided samples in place, so they are normalized up front to make
+        // every estimation see exactly the same data
+        for (final var item : inputItems) {
+            item.normalize();
+        }
+        for (final var item : outputItems) {
+            item.normalize();
+        }
+
+        final var estimatorA = createSeededEstimator(
+                inputItems, outputItems, SEED_CHECK_ESTIMATOR_SEED, true);
+        final var result1 = toParams(estimatorA.estimate());
+        final var inliers1 = estimatorA.getInliersData().getInliers();
+        final var result2 = toParams(estimatorA.estimate());
+        final var inliers2 = estimatorA.getInliersData().getInliers();
+
+        final var estimatorB = createSeededEstimator(
+                inputItems, outputItems, SEED_CHECK_ESTIMATOR_SEED, true);
+        final var result3 = toParams(estimatorB.estimate());
+        final var inliers3 = estimatorB.getInliersData().getInliers();
+
+        assertArrayEquals(result1, result2, 0.0);
+        assertArrayEquals(result1, result3, 0.0);
+        assertEquals(inliers1, inliers2);
+        assertEquals(inliers1, inliers3);
+
+        // without refinement the result depends on the sampled subsets, so different seeds must
+        // (at least once) give a different result, proving that the seed reaches the sampler
+        final var unrefined = toParams(createSeededEstimator(inputItems, outputItems,
+                SEED_CHECK_ESTIMATOR_SEED, false).estimate());
+        var anyDifferent = false;
+        for (var k = 1; k <= SEED_CHECK_SENSITIVITY_RUNS; k++) {
+            final var other = toParams(createSeededEstimator(inputItems, outputItems,
+                    SEED_CHECK_ESTIMATOR_SEED + k, false).estimate());
+            if (!Arrays.equals(unrefined, other)) {
+                anyDifferent = true;
+            }
+        }
+        assertTrue(anyDifferent);
     }
 
     /**
@@ -782,6 +824,22 @@ class RANSACPointCorrespondenceRotation2DRobustEstimatorTest implements Rotation
         assertTrue(estimateNextIteration > 0);
         assertTrue(estimateProgressChange >= 0);
         assertFalse(estimator.isLocked());
+    }
+
+    private static RANSACPointCorrespondenceRotation2DRobustEstimator createSeededEstimator(
+            final List<Point2D> inputItems, final List<Point2D> outputItems,
+            final long seed, final boolean refined) throws LockedException {
+        final var estimator = new RANSACPointCorrespondenceRotation2DRobustEstimator(
+                inputItems, outputItems);
+        estimator.setThreshold(SEED_CHECK_THRESHOLD);
+        estimator.setSeed(seed);
+        estimator.setResultRefined(refined);
+        estimator.setComputeAndKeepInliersEnabled(true);
+        return estimator;
+    }
+
+    private static double[] toParams(final Rotation2D result) {
+        return new double[]{result.getTheta()};
     }
 
     /**

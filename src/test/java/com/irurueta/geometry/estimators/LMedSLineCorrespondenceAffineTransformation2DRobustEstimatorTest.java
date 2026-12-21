@@ -24,20 +24,18 @@ import com.irurueta.numerical.robust.RobustEstimatorException;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
 import com.irurueta.statistics.GaussianRandomizer;
 import com.irurueta.statistics.UniformRandomizer;
+import com.irurueta.geometry.Transformation2D;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.Random;
+import java.util.Arrays;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class LMedSLineCorrespondenceAffineTransformation2DRobustEstimatorTest
         implements AffineTransformation2DRobustEstimatorListener {
-
-    private static final long SEED = 1234L;
-
-    // last-ulp differences between interpreted and JIT compiled floating point code
-    private static final double SEED_TOLERANCE = 1e-12;
 
     private static final double MIN_RANDOM_VALUE = -100.0;
     private static final double MAX_RANDOM_VALUE = 100.0;
@@ -54,6 +52,19 @@ class LMedSLineCorrespondenceAffineTransformation2DRobustEstimatorTest
     private static final int PERCENTAGE_OUTLIER = 20;
 
     private static final int TIMES = 10;
+
+    // seeded estimation checks
+    private static final long SEED_CHECK_DATA_SEED = 7405L;
+
+    private static final long SEED_CHECK_ESTIMATOR_SEED = 1234L;
+
+    private static final int SEED_CHECK_SAMPLES = 200;
+
+    private static final int SEED_CHECK_SENSITIVITY_RUNS = 5;
+
+    private static final double SEED_CHECK_NOISE_STD = 1e-3;
+
+    private static final double SEED_CHECK_STOP_THRESHOLD = 1e-9;
 
     private int estimateStart;
     private int estimateEnd;
@@ -254,51 +265,69 @@ class LMedSLineCorrespondenceAffineTransformation2DRobustEstimatorTest
     }
 
     @Test
-    void estimate_whenSeeded_returnsSameResult() throws LockedException, NotReadyException, AlgebraException,
-            RobustEstimatorException {
-        final var randomizer = new UniformRandomizer(new Random(SEED));
-        final var a = new Matrix(AffineTransformation2D.INHOM_COORDS, AffineTransformation2D.INHOM_COORDS);
-        a.setElementAt(0, 0, 1.1);
-        a.setElementAt(0, 1, 0.2);
-        a.setElementAt(1, 0, -0.1);
-        a.setElementAt(1, 1, 0.9);
-        final var transformation = new AffineTransformation2D(a, new double[]{0.5, -0.3});
-
-        final var n = 100;
-        final var inputItems = new ArrayList<Line2D>();
-        final var outputItems = new ArrayList<Line2D>();
-        for (var i = 0; i < n; i++) {
-            final var input = new Line2D(
-                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
-                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
-                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
-            final var output = transformation.transformAndReturnNew(input);
-            if (i % 5 == 0) {
-                // outlier
-                outputItems.add(new Line2D(output.getA() + 0.5, output.getB() - 0.3, output.getC() + 0.7));
-            } else {
-                outputItems.add(output);
-            }
-            inputItems.add(input);
+    void estimate_whenSeeded_returnsSameResult() throws Exception {
+        final var random = new Random(SEED_CHECK_DATA_SEED);
+        final var matrix = new Matrix(2, 2);
+        matrix.fromArray(new double[]{1.1, 0.2, -0.1, 0.9}, false);
+        final var transformation = new AffineTransformation2D(matrix, new double[]{0.5, -0.3});
+        final var inputItems = new ArrayList<Line2D>(SEED_CHECK_SAMPLES);
+        final var outputItems = new ArrayList<Line2D>(SEED_CHECK_SAMPLES);
+        for (var i = 0; i < SEED_CHECK_SAMPLES; i++) {
+            final var outlier = i % 5 == 0;
+            final var phi = (2.0 * random.nextDouble() - 1.0) * Math.PI;
+            final var inputItem = new Line2D(Math.cos(phi), Math.sin(phi), random.nextDouble() * 10.0 - 5.0);
+            final var expected = transformation.transformAndReturnNew(inputItem);
+            expected.normalize();
+            final var errorA = outlier ? (0.5 + 0.5 * random.nextDouble())
+                    : SEED_CHECK_NOISE_STD * random.nextGaussian();
+            final var errorB = outlier ? -(0.5 + 0.5 * random.nextDouble())
+                    : SEED_CHECK_NOISE_STD * random.nextGaussian();
+            final var errorC = outlier ? (0.5 + 0.5 * random.nextDouble())
+                    : SEED_CHECK_NOISE_STD * random.nextGaussian();
+            inputItems.add(inputItem);
+            outputItems.add(new Line2D(expected.getA() + errorA, expected.getB() + errorB,
+                    expected.getC() + errorC));
         }
 
-        final var estimator1 = new LMedSLineCorrespondenceAffineTransformation2DRobustEstimator(this,
-                inputItems, outputItems);
-        estimator1.setStopThreshold(STOP_THRESHOLD);
-        estimator1.setSeed(SEED);
+        // refinement normalizes provided samples in place, so they are normalized up front to make
+        // every estimation see exactly the same data
+        for (final var item : inputItems) {
+            item.normalize();
+        }
+        for (final var item : outputItems) {
+            item.normalize();
+        }
 
-        final var result1 = estimator1.estimate();
-        final var result2 = estimator1.estimate();
+        final var estimatorA = createSeededEstimator(
+                inputItems, outputItems, SEED_CHECK_ESTIMATOR_SEED, true);
+        final var result1 = toParams(estimatorA.estimate());
+        final var inliers1 = estimatorA.getInliersData().getInliers();
+        final var result2 = toParams(estimatorA.estimate());
+        final var inliers2 = estimatorA.getInliersData().getInliers();
 
-        final var estimator2 = new LMedSLineCorrespondenceAffineTransformation2DRobustEstimator(this,
-                inputItems, outputItems);
-        estimator2.setStopThreshold(STOP_THRESHOLD);
-        estimator2.setSeed(SEED);
+        final var estimatorB = createSeededEstimator(
+                inputItems, outputItems, SEED_CHECK_ESTIMATOR_SEED, true);
+        final var result3 = toParams(estimatorB.estimate());
+        final var inliers3 = estimatorB.getInliersData().getInliers();
 
-        final var result3 = estimator2.estimate();
+        assertArrayEquals(result1, result2, 0.0);
+        assertArrayEquals(result1, result3, 0.0);
+        assertEquals(inliers1, inliers2);
+        assertEquals(inliers1, inliers3);
 
-        assertArrayEquals(result1.asMatrix().getBuffer(), result2.asMatrix().getBuffer(), SEED_TOLERANCE);
-        assertArrayEquals(result1.asMatrix().getBuffer(), result3.asMatrix().getBuffer(), SEED_TOLERANCE);
+        // without refinement the result depends on the sampled subsets, so different seeds must
+        // (at least once) give a different result, proving that the seed reaches the sampler
+        final var unrefined = toParams(createSeededEstimator(inputItems, outputItems,
+                SEED_CHECK_ESTIMATOR_SEED, false).estimate());
+        var anyDifferent = false;
+        for (var k = 1; k <= SEED_CHECK_SENSITIVITY_RUNS; k++) {
+            final var other = toParams(createSeededEstimator(inputItems, outputItems,
+                    SEED_CHECK_ESTIMATOR_SEED + k, false).estimate());
+            if (!Arrays.equals(unrefined, other)) {
+                anyDifferent = true;
+            }
+        }
+        assertTrue(anyDifferent);
     }
 
     @Test
@@ -658,6 +687,22 @@ class LMedSLineCorrespondenceAffineTransformation2DRobustEstimatorTest
         }
 
         assertTrue(numValid > 0);
+    }
+
+    private static LMedSLineCorrespondenceAffineTransformation2DRobustEstimator createSeededEstimator(
+            final List<Line2D> inputItems, final List<Line2D> outputItems,
+            final long seed, final boolean refined) throws LockedException {
+        final var estimator = new LMedSLineCorrespondenceAffineTransformation2DRobustEstimator(
+                inputItems, outputItems);
+        // the default stop threshold is so large that the first subset would always be accepted
+        estimator.setStopThreshold(SEED_CHECK_STOP_THRESHOLD);
+        estimator.setSeed(seed);
+        estimator.setResultRefined(refined);
+        return estimator;
+    }
+
+    private static double[] toParams(final Transformation2D result) {
+        return result.asMatrix().getBuffer();
     }
 
     private void reset() {

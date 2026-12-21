@@ -25,7 +25,9 @@ import com.irurueta.statistics.UniformRandomizer;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -33,8 +35,10 @@ class MSACLine2DRobustEstimatorTest implements Line2DRobustEstimatorListener {
 
     private static final long SEED = 1234L;
 
-    // last-ulp differences between interpreted and JIT compiled floating point code
-    private static final double SEED_TOLERANCE = 1e-12;
+    private static final long DATA_SEED = 5678L;
+    private static final int SEEDED_SAMPLES = 300;
+    private static final int SEEDED_OUTLIER_PERCENTAGE = 20;
+    private static final int SEEDED_DIFFERENT_SEEDS = 10;
 
     private static final double MIN_RANDOM_VALUE = -1.0;
 
@@ -47,6 +51,7 @@ class MSACLine2DRobustEstimatorTest implements Line2DRobustEstimatorListener {
     private static final int MAX_POINTS = 1000;
 
     private static final double THRESHOLD = 1.0;
+    private static final double SEEDED_NOISE_STD = THRESHOLD / 10.0;
 
     private static final double STD_ERROR = 100.0;
 
@@ -436,80 +441,62 @@ class MSACLine2DRobustEstimatorTest implements Line2DRobustEstimatorListener {
     }
 
     @Test
-    void estimate_whenSeeded_returnsSameResult()
-            throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenSeeded_returnsSameResult() throws LockedException, NotReadyException, RobustEstimatorException {
 
-        final var randomizer = new UniformRandomizer();
+        final var random = new Random(DATA_SEED);
+        final var uniform = new UniformRandomizer(random);
+        final var noise = new GaussianRandomizer(random, 0.0, SEEDED_NOISE_STD);
+        final var error = new GaussianRandomizer(random, 0.0, STD_ERROR);
+        final var a = uniform.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var b = uniform.nextDouble(0.5, 1.0);
+        final var c = uniform.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
 
-        for (var t = 0; t < TIMES; t++) {
-            final var a = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
-            final var b = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
-            final var c = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
-            final var line = new Line2D(a, b, c);
-
-            // compute random points passing through the line
-            final var nPoints = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
-            final var errorRandomizer = new GaussianRandomizer(0.0, STD_ERROR);
-            final var points = new ArrayList<Point2D>();
-            final var pointsWithError = new ArrayList<Point2D>();
-            Point2D point, pointWithError;
-            for (int i = 0; i < nPoints; i++) {
-                // get a random point belonging to the line (a*x + b*y + c*w = 0)
-                // y = -(a*x + c*w)/b or x = -(b*y - c*w)/a
-                final double homX;
-                final double homY;
-                final var homW = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
-                if (Math.abs(b) > ABSOLUTE_ERROR) {
-                    homX = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
-                    homY = -(a * homX + c * homW) / b;
-                } else {
-                    homY = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
-                    homX = -(b * homY + c * homW) / a;
-                }
-                point = new HomogeneousPoint2D(homX, homY, homW);
-
-                if (randomizer.nextInt(0, 100) < PERCENTAGE_OUTLIER) {
-                    // point is outlier
-                    final var errorX = errorRandomizer.nextDouble();
-                    final var errorY = errorRandomizer.nextDouble();
-                    pointWithError = new HomogeneousPoint2D(
-                            point.getHomX() + errorX * point.getHomW(),
-                            point.getHomY() + errorY * point.getHomW(),
-                            point.getHomW());
-                } else {
-                    // inlier point
-                    pointWithError = point;
-                }
-
-                points.add(point);
-                pointsWithError.add(pointWithError);
-
-                // check that point without error is locus of line
-                assertTrue(line.isLocus(point, ABSOLUTE_ERROR));
-            }
-
-            final var estimator1 = new MSACLine2DRobustEstimator(this, pointsWithError);
-            estimator1.setThreshold(THRESHOLD);
-            estimator1.setConfidence(CONFIDENCE);
-            estimator1.setSeed(SEED);
-
-            final var estimator2 = new MSACLine2DRobustEstimator(this, pointsWithError);
-            estimator2.setThreshold(THRESHOLD);
-            estimator2.setConfidence(CONFIDENCE);
-            estimator2.setSeed(SEED);
-
-            assertEquals(SEED, estimator1.getSeed());
-            assertEquals(SEED, estimator2.getSeed());
-
-            final var result1 = estimator1.estimate();
-            final var result2 = estimator1.estimate();
-            final var result3 = estimator2.estimate();
-
-            assertArrayEquals(new double[]{result1.getA(), result1.getB(), result1.getC()},
-                    new double[]{result2.getA(), result2.getB(), result2.getC()}, SEED_TOLERANCE);
-            assertArrayEquals(new double[]{result1.getA(), result1.getB(), result1.getC()},
-                    new double[]{result3.getA(), result3.getB(), result3.getC()}, SEED_TOLERANCE);
+        final var samples = new ArrayList<Point2D>();
+        for (var i = 0; i < SEEDED_SAMPLES; i++) {
+            final var outlier = uniform.nextInt(0, 100) < SEEDED_OUTLIER_PERCENTAGE;
+            final var gaussian = outlier ? error : noise;
+            final var x = uniform.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+            final var y = -(a * x + c) / b;
+            final var sample = new HomogeneousPoint2D(x + gaussian.nextDouble(), y + gaussian.nextDouble(), 1.0);
+            // samples are normalized beforehand because refiners normalize them in place, which would make the
+            // first estimation see differently scaled samples than the following ones
+            sample.normalize();
+            samples.add(sample);
         }
+
+        final var estimator1 = createSeededEstimator(samples, SEED);
+        final var estimator2 = createSeededEstimator(samples, SEED);
+
+        assertEquals(SEED, estimator1.getSeed());
+        assertEquals(SEED, estimator2.getSeed());
+
+        final var result1 = estimator1.estimate();
+        final var result2 = estimator1.estimate();
+        final var result3 = estimator2.estimate();
+
+        assertArrayEquals(toArray(result1), toArray(result2), 0.0);
+        assertArrayEquals(toArray(result1), toArray(result3), 0.0);
+
+        // the seed must reach the sampler: without refinement different seeds must give different results
+        final var reference = toArray(createSeededEstimator(samples, SEED).estimate());
+        var anyDifferent = false;
+        for (var k = 1; k <= SEEDED_DIFFERENT_SEEDS && !anyDifferent; k++) {
+            final var other = toArray(createSeededEstimator(samples, SEED + k).estimate());
+            anyDifferent = !Arrays.equals(reference, other);
+        }
+        assertTrue(anyDifferent);
+    }
+
+    private MSACLine2DRobustEstimator createSeededEstimator(final List<Point2D> samples, final long seed)
+            throws LockedException {
+        final var estimator = new MSACLine2DRobustEstimator(this, samples);
+        estimator.setThreshold(THRESHOLD);
+        estimator.setSeed(seed);
+        return estimator;
+    }
+
+    private static double[] toArray(final Line2D r) {
+        return new double[]{r.getA(), r.getB(), r.getC()};
     }
 
     private void reset() {

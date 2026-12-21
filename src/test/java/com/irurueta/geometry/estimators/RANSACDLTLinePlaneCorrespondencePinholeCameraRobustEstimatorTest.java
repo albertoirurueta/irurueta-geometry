@@ -23,6 +23,10 @@ import com.irurueta.statistics.UniformRandomizer;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.BitSet;
+import java.util.List;
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -33,9 +37,6 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     private static final double VERY_LARGE_ABSOLUTE_ERROR = 1.0;
 
     private static final long SEED = 1234L;
-
-    // last-ulp differences between interpreted and JIT compiled floating point code
-    private static final double SEED_TOLERANCE = 1e-12;
 
     private static final double MIN_RANDOM_VALUE = 0.0;
     private static final double MAX_RANDOM_VALUE = 1.0;
@@ -58,6 +59,14 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     private static final int MAX_SAMPLES = 1000;
 
     private static final double THRESHOLD = 1e-5;
+
+    private static final long DATA_SEED = 98765L;
+
+    private static final int SEEDED_SAMPLES = 300;
+
+    private static final double INLIER_NOISE = THRESHOLD / 10.0;
+
+    private static final int NUM_OTHER_SEEDS = 5;
 
     private static final double STD_ERROR = 100.0;
 
@@ -4914,116 +4923,108 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     }
 
     @Test
-    void estimate_whenSeeded_returnsSameResult() throws IllegalArgumentException, LockedException, NotReadyException,
-            RobustEstimatorException, CameraException, NotAvailableException {
-        var numValid = 0;
-        for (var t = 0; t < TIMES; t++) {
-            final var randomizer = new UniformRandomizer();
-            final var horizontalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
-            final var verticalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
-            final var skewness = randomizer.nextDouble(MIN_SKEWNESS, MAX_SKEWNESS);
-            final var horizontalPrincipalPoint = randomizer.nextDouble(MIN_PRINCIPAL_POINT, MAX_PRINCIPAL_POINT);
-            final var verticalPrincipalPoint = randomizer.nextDouble(MIN_PRINCIPAL_POINT, MAX_PRINCIPAL_POINT);
+    void estimate_whenSeeded_returnsSameResult() throws LockedException, NotReadyException, RobustEstimatorException,
+            CameraException, NotAvailableException {
+        final var random = new Random(DATA_SEED);
+        final var randomizer = new UniformRandomizer(random);
+        final var errorRandomizer = new GaussianRandomizer(random, 0.0, STD_ERROR);
+        final var noiseRandomizer = new GaussianRandomizer(random, 0.0, INLIER_NOISE);
 
-            final var intrinsic = new PinholeCameraIntrinsicParameters(horizontalFocalLength, verticalFocalLength,
-                    horizontalPrincipalPoint, verticalPrincipalPoint, skewness);
+        final var horizontalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
+        final var verticalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
+        final var skewness = randomizer.nextDouble(MIN_SKEWNESS, MAX_SKEWNESS);
+        final var horizontalPrincipalPoint = randomizer.nextDouble(MIN_PRINCIPAL_POINT, MAX_PRINCIPAL_POINT);
+        final var verticalPrincipalPoint = randomizer.nextDouble(MIN_PRINCIPAL_POINT, MAX_PRINCIPAL_POINT);
 
-            // create rotation parameters
-            final var alphaEuler = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
-            final var betaEuler = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
-            final var gammaEuler = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
+        final var intrinsic = new PinholeCameraIntrinsicParameters(horizontalFocalLength, verticalFocalLength,
+                horizontalPrincipalPoint, verticalPrincipalPoint, skewness);
 
-            final var rotation = new MatrixRotation3D(alphaEuler, betaEuler, gammaEuler);
+        // create rotation parameters
+        final var alphaEuler = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
+        final var betaEuler = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
+        final var gammaEuler = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
 
-            // create camera center
-            final var cameraCenterArray = new double[INHOM_3D_COORDS];
-            randomizer.fill(cameraCenterArray, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
-            final var cameraCenter = new InhomogeneousPoint3D(cameraCenterArray);
+        final var rotation = new MatrixRotation3D(alphaEuler, betaEuler, gammaEuler);
 
-            // instantiate camera
-            final var camera = new PinholeCamera(intrinsic, rotation, cameraCenter);
+        // create camera center
+        final var cameraCenterArray = new double[3];
+        randomizer.fill(cameraCenterArray, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var cameraCenter = new InhomogeneousPoint3D(cameraCenterArray);
 
-            // normalize the camera to improve accuracy
-            camera.normalize();
+        // instantiate camera
+        final var camera = new PinholeCamera(intrinsic, rotation, cameraCenter);
 
-            final var nSamples = randomizer.nextInt(MIN_SAMPLES, MAX_SAMPLES);
-            final var lines = new ArrayList<Line2D>(nSamples);
-            for (var i = 0; i < nSamples; i++) {
-                final var line = new Line2D(
-                        randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
-                        randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
-                        randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
-                lines.add(line);
-            }
+        // normalize the camera to improve accuracy
+        camera.normalize();
 
-            final var planes = camera.backProjectLines(lines);
-
-            // create outliers
-            final var planesWithError = new ArrayList<Plane>();
-            final var errorRandomizer = new GaussianRandomizer(0.0, STD_ERROR);
-            for (final var plane : planes) {
-                Plane planeWithError;
-                if (randomizer.nextInt(0, 100) < PERCENTAGE_OUTLIER) {
-                    // plane is outlier
-                    final var errorA = errorRandomizer.nextDouble();
-                    final var errorB = errorRandomizer.nextDouble();
-                    final var errorC = errorRandomizer.nextDouble();
-                    final var errorD = errorRandomizer.nextDouble();
-                    planeWithError = new Plane(plane.getA() + errorA, plane.getB() + errorB,
-                            plane.getC() + errorC, plane.getD() + errorD);
-                } else {
-                    // inlier plane (without error)
-                    planeWithError = plane;
-                }
-
-                planesWithError.add(planeWithError);
-            }
-
-            final var estimator1 = new RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator(this,
-                    planesWithError, lines);
-
-            estimator1.setThreshold(THRESHOLD);
-            estimator1.setComputeAndKeepInliersEnabled(true);
-            estimator1.setComputeAndKeepResidualsEnabled(true);
-            estimator1.setResultRefined(false);
-            estimator1.setCovarianceKept(false);
-            estimator1.setSeed(SEED);
-
-            final var estimator2 = new RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator(this,
-                    planesWithError, lines);
-
-            estimator2.setThreshold(THRESHOLD);
-            estimator2.setComputeAndKeepInliersEnabled(true);
-            estimator2.setComputeAndKeepResidualsEnabled(true);
-            estimator2.setResultRefined(false);
-            estimator2.setCovarianceKept(false);
-            estimator2.setSeed(SEED);
-
-            assertEquals(SEED, estimator1.getSeed());
-            assertEquals(SEED, estimator2.getSeed());
-
-            final PinholeCamera result1;
-            try {
-                result1 = estimator1.estimate();
-            } catch (final RobustEstimatorException ignore) {
-                // estimation failed for this random dataset (a seeded estimator would fail again)
-                continue;
-            }
-
-            final var result2 = estimator1.estimate();
-            final var result3 = estimator2.estimate();
-
-            final var buffer1 = result1.getInternalMatrix().getBuffer();
-            final var buffer2 = result2.getInternalMatrix().getBuffer();
-            final var buffer3 = result3.getInternalMatrix().getBuffer();
-
-            assertArrayEquals(buffer1, buffer2, SEED_TOLERANCE);
-            assertArrayEquals(buffer1, buffer3, SEED_TOLERANCE);
-
-            numValid++;
+        final var lines = new ArrayList<Line2D>(SEEDED_SAMPLES);
+        for (var i = 0; i < SEEDED_SAMPLES; i++) {
+            final var line = new Line2D(
+                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
+            // samples are normalized, because refiners normalize them in place, so that all estimations of the test
+            // use the very same data
+            line.normalize();
+            lines.add(line);
         }
 
-        assertTrue(numValid > 0);
+        final var planes = camera.backProjectLines(lines);
+
+        // create outliers and inliers with a small noise, so that different subsets of samples give different
+        // preliminary solutions
+        final var planesWithError = new ArrayList<Plane>();
+        for (final var plane : planes) {
+            // the plane is normalized before adding the error, so that the noise has a known magnitude
+            plane.normalize();
+            Plane planeWithError;
+            if (randomizer.nextInt(0, 100) < PERCENTAGE_OUTLIER) {
+                // plane is outlier
+                final var errorA = errorRandomizer.nextDouble();
+                final var errorB = errorRandomizer.nextDouble();
+                final var errorC = errorRandomizer.nextDouble();
+                final var errorD = errorRandomizer.nextDouble();
+                planeWithError = new Plane(plane.getA() + errorA, plane.getB() + errorB,
+                        plane.getC() + errorC, plane.getD() + errorD);
+            } else {
+                // inlier plane with a small noise
+                planeWithError = new Plane(plane.getA() + noiseRandomizer.nextDouble(),
+                        plane.getB() + noiseRandomizer.nextDouble(), plane.getC() + noiseRandomizer.nextDouble(),
+                        plane.getD() + noiseRandomizer.nextDouble());
+            }
+
+            planeWithError.normalize();
+            planesWithError.add(planeWithError);
+        }
+
+        final var estimator1 = createSeededEstimator(planesWithError, lines, SEED, true);
+        final var estimator2 = createSeededEstimator(planesWithError, lines, SEED, true);
+
+        assertEquals(SEED, estimator1.getSeed());
+        assertEquals(SEED, estimator2.getSeed());
+
+        // the seed is applied again at the start of each estimation
+        final var result1 = estimator1.estimate();
+        final var inliers1 = inliers(estimator1);
+        final var result2 = estimator1.estimate();
+        final var inliers2 = inliers(estimator1);
+        final var result3 = estimator2.estimate();
+        final var inliers3 = inliers(estimator2);
+
+        final var buffer1 = result1.getInternalMatrix().getBuffer();
+        assertArrayEquals(buffer1, result2.getInternalMatrix().getBuffer(), 0.0);
+        assertArrayEquals(buffer1, result3.getInternalMatrix().getBuffer(), 0.0);
+        assertEquals(inliers1, inliers2);
+        assertEquals(inliers1, inliers3);
+
+        // without refinement, the result only depends on the subsets of samples picked by the seeded sampler
+        final var unrefined = estimateUnrefined(planesWithError, lines, SEED);
+        var anyDifferent = false;
+        for (var i = 1; i <= NUM_OTHER_SEEDS && !anyDifferent; i++) {
+            final var other = estimateUnrefined(planesWithError, lines, SEED + i);
+            anyDifferent = !Arrays.equals(unrefined, other);
+        }
+        assertTrue(anyDifferent);
     }
 
     private void reset() {
@@ -5042,5 +5043,33 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
         assertThrows(LockedException.class, () -> estimator.setMaxIterations(10));
         assertThrows(LockedException.class, estimator::estimate);
         assertTrue(estimator.isLocked());
+    }
+
+    private RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator createSeededEstimator(
+            final List<Plane> planesWithError,
+            final List<Line2D> lines,
+            final long seed, final boolean refined) throws LockedException {
+        final var estimator = new RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator(
+                this, planesWithError, lines);
+        estimator.setThreshold(THRESHOLD);
+        estimator.setComputeAndKeepInliersEnabled(true);
+        estimator.setComputeAndKeepResidualsEnabled(true);
+        estimator.setCovarianceKept(false);
+        estimator.setResultRefined(refined);
+        estimator.setSeed(seed);
+        return estimator;
+    }
+
+    private static BitSet inliers(final RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimator estimator) {
+        final var inliersData = estimator.getInliersData();
+        return inliersData != null ? inliersData.getInliers() : null;
+    }
+
+    private double[] estimateUnrefined(final List<Plane> planesWithError,
+            final List<Line2D> lines,
+            final long seed)
+            throws LockedException, NotReadyException, RobustEstimatorException {
+        final var estimator = createSeededEstimator(planesWithError, lines, seed, false);
+        return estimator.estimate().getInternalMatrix().getBuffer();
     }
 }

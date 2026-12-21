@@ -23,15 +23,16 @@ import com.irurueta.statistics.UniformRandomizer;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.BitSet;
+import java.util.List;
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class PROSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements PinholeCameraRobustEstimatorListener {
 
     private static final long SEED = 1234L;
-
-    // last-ulp differences between interpreted and JIT compiled floating point code
-    private static final double SEED_TOLERANCE = 1e-12;
 
     private static final double MIN_RANDOM_VALUE = 50.0;
     private static final double MAX_RANDOM_VALUE = 100.0;
@@ -57,6 +58,14 @@ class PROSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     private static final int MAX_POINTS = 1000;
 
     private static final double THRESHOLD = 1e-5;
+
+    private static final long DATA_SEED = 98765L;
+
+    private static final int SEEDED_SAMPLES = 300;
+
+    private static final double INLIER_NOISE = THRESHOLD / 10.0;
+
+    private static final int NUM_OTHER_SEEDS = 5;
 
     private static final double STD_ERROR = 100.0;
 
@@ -5459,126 +5468,116 @@ class PROSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
     }
 
     @Test
-    void estimate_whenSeeded_returnsSameResult() throws IllegalArgumentException, LockedException, NotReadyException,
-            RobustEstimatorException, CameraException, NotAvailableException {
-        var numValid = 0;
-        for (var t = 0; t < TIMES; t++) {
-            final var randomizer = new UniformRandomizer();
-            final var horizontalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
-            final var verticalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
-            final var skewness = randomizer.nextDouble(MIN_SKEWNESS, MAX_SKEWNESS);
-            final var horizontalPrincipalPoint = randomizer.nextDouble(MIN_PRINCIPAL_POINT, MAX_PRINCIPAL_POINT);
-            final var verticalPrincipalPoint = randomizer.nextDouble(MIN_PRINCIPAL_POINT, MAX_PRINCIPAL_POINT);
+    void estimate_whenSeeded_returnsSameResult() throws LockedException, NotReadyException, RobustEstimatorException,
+            CameraException, NotAvailableException {
+        final var random = new Random(DATA_SEED);
+        final var randomizer = new UniformRandomizer(random);
+        final var errorRandomizer = new GaussianRandomizer(random, 0.0, STD_ERROR);
+        final var noiseRandomizer = new GaussianRandomizer(random, 0.0, INLIER_NOISE);
 
-            final var intrinsic = new PinholeCameraIntrinsicParameters(horizontalFocalLength, verticalFocalLength,
-                    horizontalPrincipalPoint, verticalPrincipalPoint, skewness);
+        final var horizontalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
+        final var verticalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
+        final var skewness = randomizer.nextDouble(MIN_SKEWNESS, MAX_SKEWNESS);
+        final var horizontalPrincipalPoint = randomizer.nextDouble(MIN_PRINCIPAL_POINT, MAX_PRINCIPAL_POINT);
+        final var verticalPrincipalPoint = randomizer.nextDouble(MIN_PRINCIPAL_POINT, MAX_PRINCIPAL_POINT);
 
-            // create rotation parameters
-            final var alphaEuler = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
-            final var betaEuler = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
-            final var gammaEuler = randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES) * Math.PI / 180.0;
+        final var intrinsic = new PinholeCameraIntrinsicParameters(horizontalFocalLength, verticalFocalLength,
+                horizontalPrincipalPoint, verticalPrincipalPoint, skewness);
 
-            final var rotation = new MatrixRotation3D(alphaEuler, betaEuler, gammaEuler);
+        // create rotation parameters
+        final var alphaEuler = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
+        final var betaEuler = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
+        final var gammaEuler = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
 
-            // create camera center
-            final var cameraCenterArray = new double[INHOM_3D_COORDS];
-            randomizer.fill(cameraCenterArray, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
-            final var cameraCenter = new InhomogeneousPoint3D(cameraCenterArray);
+        final var rotation = new MatrixRotation3D(alphaEuler, betaEuler, gammaEuler);
 
-            // instantiate camera
-            final var camera = new PinholeCamera(intrinsic, rotation, cameraCenter);
+        // create camera center
+        final var cameraCenterArray = new double[3];
+        randomizer.fill(cameraCenterArray, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var cameraCenter = new InhomogeneousPoint3D(cameraCenterArray);
 
-            // normalize the camera to improve accuracy
-            camera.normalize();
+        // instantiate camera
+        final var camera = new PinholeCamera(intrinsic, rotation, cameraCenter);
 
-            final var nPoints = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
-            final var points3D = new ArrayList<Point3D>();
-            for (var i = 0; i < nPoints; i++) {
-                final var point3D = new HomogeneousPoint3D(
-                        randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
-                        randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
-                        randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
-                        randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
-                points3D.add(point3D);
-            }
+        // normalize the camera to improve accuracy
+        camera.normalize();
 
-            final var points2D = camera.project(points3D);
-
-            // create outliers
-            final var points2DWithError = new ArrayList<Point2D>();
-            final var errorRandomizer = new GaussianRandomizer(0.0, STD_ERROR);
-            final var qualityScores = new double[nPoints];
-            var j = 0;
-            for (final var point2D : points2D) {
-                final var scoreError = randomizer.nextDouble(MIN_SCORE_ERROR, MAX_SCORE_ERROR);
-                qualityScores[j] = 1.0 + scoreError;
-                Point2D point2DWithError;
-                if (randomizer.nextInt(0, 100) < PERCENTAGE_OUTLIER) {
-                    // point is outlier
-                    final var errorX = errorRandomizer.nextDouble();
-                    final var errorY = errorRandomizer.nextDouble();
-                    final var errorW = errorRandomizer.nextDouble();
-                    point2DWithError = new HomogeneousPoint2D(
-                            point2D.getHomX() + errorX,
-                            point2D.getHomY() + errorY,
-                            point2D.getHomW() + errorW);
-
-                    final var error = Math.sqrt(errorX * errorX + errorY * errorY + errorW * errorW);
-                    qualityScores[j] = 1.0 / (1.0 + error) + scoreError;
-                } else {
-                    // inlier point (without error)
-                    point2DWithError = point2D;
-                }
-
-                points2DWithError.add(point2DWithError);
-                j++;
-            }
-
-            final var estimator1 = new PROSACDLTPointCorrespondencePinholeCameraRobustEstimator(this, points3D,
-                    points2DWithError, qualityScores);
-
-            estimator1.setThreshold(THRESHOLD);
-            estimator1.setComputeAndKeepInliersEnabled(true);
-            estimator1.setComputeAndKeepResidualsEnabled(true);
-            estimator1.setResultRefined(false);
-            estimator1.setCovarianceKept(false);
-            estimator1.setSeed(SEED);
-
-            final var estimator2 = new PROSACDLTPointCorrespondencePinholeCameraRobustEstimator(this, points3D,
-                    points2DWithError, qualityScores);
-
-            estimator2.setThreshold(THRESHOLD);
-            estimator2.setComputeAndKeepInliersEnabled(true);
-            estimator2.setComputeAndKeepResidualsEnabled(true);
-            estimator2.setResultRefined(false);
-            estimator2.setCovarianceKept(false);
-            estimator2.setSeed(SEED);
-
-            assertEquals(SEED, estimator1.getSeed());
-            assertEquals(SEED, estimator2.getSeed());
-
-            final PinholeCamera result1;
-            try {
-                result1 = estimator1.estimate();
-            } catch (final RobustEstimatorException ignore) {
-                // estimation failed for this random dataset (a seeded estimator would fail again)
-                continue;
-            }
-
-            final var result2 = estimator1.estimate();
-            final var result3 = estimator2.estimate();
-
-            final var buffer1 = result1.getInternalMatrix().getBuffer();
-            final var buffer2 = result2.getInternalMatrix().getBuffer();
-            final var buffer3 = result3.getInternalMatrix().getBuffer();
-
-            assertArrayEquals(buffer1, buffer2, SEED_TOLERANCE);
-            assertArrayEquals(buffer1, buffer3, SEED_TOLERANCE);
-
-            numValid++;
+        final var points3D = new ArrayList<Point3D>();
+        for (var i = 0; i < SEEDED_SAMPLES; i++) {
+            final var point3D = new HomogeneousPoint3D(
+                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
+            // samples are normalized, because refiners normalize them in place, so that all estimations of the test
+            // use the very same data
+            point3D.normalize();
+            points3D.add(point3D);
         }
 
-        assertTrue(numValid > 0);
+        final var points2D = camera.project(points3D);
+
+        // create outliers and inliers with a small noise, so that different subsets of samples give different
+        // preliminary solutions
+        final var points2DWithError = new ArrayList<Point2D>();
+        final var qualityScores = new double[SEEDED_SAMPLES];
+        var j = 0;
+        for (final var point2D : points2D) {
+            final var scoreError = randomizer.nextDouble(MIN_SCORE_ERROR, MAX_SCORE_ERROR);
+            qualityScores[j] = 1.0 + scoreError;
+            Point2D point2DWithError;
+            if (randomizer.nextInt(0, 100) < PERCENTAGE_OUTLIER) {
+                // point is outlier
+                final var errorX = errorRandomizer.nextDouble();
+                final var errorY = errorRandomizer.nextDouble();
+                final var errorW = errorRandomizer.nextDouble();
+                point2DWithError = new HomogeneousPoint2D(
+                        point2D.getHomX() + errorX,
+                        point2D.getHomY() + errorY,
+                        point2D.getHomW() + errorW);
+
+                final var error = Math.sqrt(errorX * errorX + errorY * errorY + errorW * errorW);
+                qualityScores[j] = 1.0 / (1.0 + error) + scoreError;
+            } else {
+                // inlier point with a small noise
+                point2DWithError = new HomogeneousPoint2D(
+                        point2D.getInhomX() + noiseRandomizer.nextDouble(),
+                        point2D.getInhomY() + noiseRandomizer.nextDouble(), 1.0);
+            }
+
+            point2DWithError.normalize();
+            points2DWithError.add(point2DWithError);
+            j++;
+        }
+
+        final var estimator1 = createSeededEstimator(points3D, points2DWithError, qualityScores, SEED, true);
+        final var estimator2 = createSeededEstimator(points3D, points2DWithError, qualityScores, SEED, true);
+
+        assertEquals(SEED, estimator1.getSeed());
+        assertEquals(SEED, estimator2.getSeed());
+
+        // the seed is applied again at the start of each estimation
+        final var result1 = estimator1.estimate();
+        final var inliers1 = inliers(estimator1);
+        final var result2 = estimator1.estimate();
+        final var inliers2 = inliers(estimator1);
+        final var result3 = estimator2.estimate();
+        final var inliers3 = inliers(estimator2);
+
+        final var buffer1 = result1.getInternalMatrix().getBuffer();
+        assertArrayEquals(buffer1, result2.getInternalMatrix().getBuffer(), 0.0);
+        assertArrayEquals(buffer1, result3.getInternalMatrix().getBuffer(), 0.0);
+        assertEquals(inliers1, inliers2);
+        assertEquals(inliers1, inliers3);
+
+        // without refinement, the result only depends on the subsets of samples picked by the seeded sampler
+        final var unrefined = estimateUnrefined(points3D, points2DWithError, qualityScores, SEED);
+        var anyDifferent = false;
+        for (var i = 1; i <= NUM_OTHER_SEEDS && !anyDifferent; i++) {
+            final var other = estimateUnrefined(points3D, points2DWithError, qualityScores, SEED + i);
+            anyDifferent = !Arrays.equals(unrefined, other);
+        }
+        assertTrue(anyDifferent);
     }
 
     private void reset() {
@@ -5599,5 +5598,35 @@ class PROSACDLTPointCorrespondencePinholeCameraRobustEstimatorTest implements Pi
         assertThrows(LockedException.class, () -> estimator.setNormalizeSubsetPointCorrespondences(true));
         assertThrows(LockedException.class, estimator::estimate);
         assertTrue(estimator.isLocked());
+    }
+
+    private PROSACDLTPointCorrespondencePinholeCameraRobustEstimator createSeededEstimator(
+            final List<Point3D> points3D,
+            final List<Point2D> points2DWithError,
+            final double[] qualityScores,
+            final long seed, final boolean refined) throws LockedException {
+        final var estimator = new PROSACDLTPointCorrespondencePinholeCameraRobustEstimator(
+                this, points3D, points2DWithError, qualityScores);
+        estimator.setThreshold(THRESHOLD);
+        estimator.setComputeAndKeepInliersEnabled(true);
+        estimator.setComputeAndKeepResidualsEnabled(true);
+        estimator.setCovarianceKept(false);
+        estimator.setResultRefined(refined);
+        estimator.setSeed(seed);
+        return estimator;
+    }
+
+    private static BitSet inliers(final PROSACDLTPointCorrespondencePinholeCameraRobustEstimator estimator) {
+        final var inliersData = estimator.getInliersData();
+        return inliersData != null ? inliersData.getInliers() : null;
+    }
+
+    private double[] estimateUnrefined(final List<Point3D> points3D,
+            final List<Point2D> points2DWithError,
+            final double[] qualityScores,
+            final long seed)
+            throws LockedException, NotReadyException, RobustEstimatorException {
+        final var estimator = createSeededEstimator(points3D, points2DWithError, qualityScores, seed, false);
+        return estimator.estimate().getInternalMatrix().getBuffer();
     }
 }

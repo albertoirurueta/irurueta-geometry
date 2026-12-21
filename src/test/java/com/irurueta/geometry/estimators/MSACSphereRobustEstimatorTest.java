@@ -25,6 +25,8 @@ import com.irurueta.statistics.UniformRandomizer;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -33,8 +35,10 @@ class MSACSphereRobustEstimatorTest implements SphereRobustEstimatorListener {
 
     private static final long SEED = 1234L;
 
-    // last-ulp differences between interpreted and JIT compiled floating point code
-    private static final double SEED_TOLERANCE = 1e-12;
+    private static final long DATA_SEED = 5678L;
+    private static final int SEEDED_SAMPLES = 300;
+    private static final int SEEDED_OUTLIER_PERCENTAGE = 20;
+    private static final int SEEDED_DIFFERENT_SEEDS = 10;
 
     private static final double MIN_RANDOM_VALUE = -1000.0;
 
@@ -47,6 +51,7 @@ class MSACSphereRobustEstimatorTest implements SphereRobustEstimatorListener {
     private static final int MAX_POINTS = 1000;
 
     private static final double THRESHOLD = 1e-3;
+    private static final double SEEDED_NOISE_STD = THRESHOLD / 10.0;
 
     private static final double STD_ERROR = 100.0;
 
@@ -438,85 +443,70 @@ class MSACSphereRobustEstimatorTest implements SphereRobustEstimatorListener {
     }
 
     @Test
-    void estimate_whenSeeded_returnsSameResult()
-            throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenSeeded_returnsSameResult() throws LockedException, NotReadyException, RobustEstimatorException {
 
-        final var randomizer = new UniformRandomizer(new Random());
+        final var random = new Random(DATA_SEED);
+        final var uniform = new UniformRandomizer(random);
+        final var noise = new GaussianRandomizer(random, 0.0, SEEDED_NOISE_STD);
+        final var error = new GaussianRandomizer(random, 0.0, STD_ERROR);
+        final var center = new HomogeneousPoint3D(
+                uniform.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE), uniform.nextDouble(MIN_RANDOM_VALUE,
+                        MAX_RANDOM_VALUE), uniform.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE), 1.0);
+        final var radius = Math.abs(uniform.nextDouble(MAX_RANDOM_VALUE / 2.0, MAX_RANDOM_VALUE));
 
-        for (var t = 0; t < TIMES; t++) {
-            // instantiate a random circle
-            final var center = new HomogeneousPoint3D(
-                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
-                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
-                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
-                    1.0);
-            final var radius = Math.abs(randomizer.nextDouble(MAX_RANDOM_VALUE / 2.0, MAX_RANDOM_VALUE));
-
-            final var sphere = new Sphere(center, radius);
-
-            // compute points in the circle locus
-            final var nPoints = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
-            final var halfPoints = (int) Math.ceil((double) nPoints / 2.0);
-            final var theta = (double) nPoints / 360.0 * Math.PI / 180.0;
-            final var errorRandomizer = new GaussianRandomizer(new Random(), 0.0, STD_ERROR);
-            final var points = new ArrayList<Point3D>();
-            final var pointsWithError = new ArrayList<Point3D>();
-            Point3D point, pointWithError;
-            for (var i = 0; i < nPoints; i++) {
-                var angle1 = 0.0;
-                var angle2 = 0.0;
-                if (i < halfPoints) {
-                    angle1 = theta * (double) i;
-                } else {
-                    angle2 = theta * (double) (i - halfPoints);
-                }
-                point = new HomogeneousPoint3D(
-                        center.getInhomX() + radius * Math.cos(angle1) * Math.cos(angle2),
-                        center.getInhomY() + radius * Math.sin(angle1) * Math.cos(angle2),
-                        center.getInhomZ() + radius * Math.sin(angle2),
-                        1.0);
-
-                if (randomizer.nextInt(0, 100) < PERCENTAGE_OUTLIER) {
-                    // point is outlier
-                    final var errorX = errorRandomizer.nextDouble();
-                    final var errorY = errorRandomizer.nextDouble();
-                    final var errorZ = errorRandomizer.nextDouble();
-                    pointWithError = new HomogeneousPoint3D(
-                            point.getInhomX() + errorX,
-                            point.getInhomY() + errorY,
-                            point.getInhomZ() + errorZ, 1.0);
-                } else {
-                    // inlier point
-                    pointWithError = point;
-                }
-
-                points.add(point);
-                pointsWithError.add(pointWithError);
-
-                // check that point without error is within circle locus
-                assertTrue(sphere.isLocus(point, ABSOLUTE_ERROR));
-            }
-
-            final var estimator1 = new MSACSphereRobustEstimator(this, pointsWithError);
-            estimator1.setThreshold(THRESHOLD);
-            estimator1.setSeed(SEED);
-
-            final var estimator2 = new MSACSphereRobustEstimator(this, pointsWithError);
-            estimator2.setThreshold(THRESHOLD);
-            estimator2.setSeed(SEED);
-
-            assertEquals(SEED, estimator1.getSeed());
-            assertEquals(SEED, estimator2.getSeed());
-
-            final var result1 = estimator1.estimate();
-            final var result2 = estimator1.estimate();
-            final var result3 = estimator2.estimate();
-
-            assertArrayEquals(new double[]{result1.getCenter().getHomX(), result1.getCenter().getHomY(), result1.getCenter().getHomZ(), result1.getCenter().getHomW(), result1.getRadius()},
-                    new double[]{result2.getCenter().getHomX(), result2.getCenter().getHomY(), result2.getCenter().getHomZ(), result2.getCenter().getHomW(), result2.getRadius()}, SEED_TOLERANCE);
-            assertArrayEquals(new double[]{result1.getCenter().getHomX(), result1.getCenter().getHomY(), result1.getCenter().getHomZ(), result1.getCenter().getHomW(), result1.getRadius()},
-                    new double[]{result3.getCenter().getHomX(), result3.getCenter().getHomY(), result3.getCenter().getHomZ(), result3.getCenter().getHomW(), result3.getRadius()}, SEED_TOLERANCE);
+        final var samples = new ArrayList<Point3D>();
+        for (var i = 0; i < SEEDED_SAMPLES; i++) {
+            final var outlier = uniform.nextInt(0, 100) < SEEDED_OUTLIER_PERCENTAGE;
+            final var gaussian = outlier ? error : noise;
+            final var dirZ = uniform.nextDouble(-1.0, 1.0);
+            final var phi = uniform.nextDouble(0.0, 2.0 * Math.PI);
+            final var dirXY = Math.sqrt(1.0 - dirZ * dirZ);
+            final var dirX = dirXY * Math.cos(phi);
+            final var dirY = dirXY * Math.sin(phi);
+            final var sample = new HomogeneousPoint3D(
+                    center.getInhomX() + radius * dirX + gaussian.nextDouble(),
+                    center.getInhomY() + radius * dirY + gaussian.nextDouble(),
+                    center.getInhomZ() + radius * dirZ + gaussian.nextDouble(), 1.0);
+            // samples are normalized beforehand because refiners normalize them in place, which would make the
+            // first estimation see differently scaled samples than the following ones
+            sample.normalize();
+            samples.add(sample);
         }
+
+        final var estimator1 = createSeededEstimator(samples, SEED);
+        final var estimator2 = createSeededEstimator(samples, SEED);
+
+        assertEquals(SEED, estimator1.getSeed());
+        assertEquals(SEED, estimator2.getSeed());
+
+        final var result1 = estimator1.estimate();
+        final var result2 = estimator1.estimate();
+        final var result3 = estimator2.estimate();
+
+        assertArrayEquals(toArray(result1), toArray(result2), 0.0);
+        assertArrayEquals(toArray(result1), toArray(result3), 0.0);
+
+        // the seed must reach the sampler: without refinement different seeds must give different results
+        final var reference = toArray(createSeededEstimator(samples, SEED).estimate());
+        var anyDifferent = false;
+        for (var k = 1; k <= SEEDED_DIFFERENT_SEEDS && !anyDifferent; k++) {
+            final var other = toArray(createSeededEstimator(samples, SEED + k).estimate());
+            anyDifferent = !Arrays.equals(reference, other);
+        }
+        assertTrue(anyDifferent);
+    }
+
+    private MSACSphereRobustEstimator createSeededEstimator(final List<Point3D> samples, final long seed)
+            throws LockedException {
+        final var estimator = new MSACSphereRobustEstimator(this, samples);
+        estimator.setThreshold(THRESHOLD);
+        estimator.setSeed(seed);
+        return estimator;
+    }
+
+    private static double[] toArray(final Sphere r) {
+        return new double[]{r.getCenter().getHomX(), r.getCenter().getHomY(), r.getCenter().getHomZ(),
+                r.getCenter().getHomW(), r.getRadius()};
     }
 
     private void reset() {

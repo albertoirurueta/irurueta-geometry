@@ -31,6 +31,8 @@ import com.irurueta.statistics.UniformRandomizer;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.BitSet;
 import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -39,9 +41,6 @@ class PROSACRadialDistortionRobustEstimatorTest implements RadialDistortionRobus
 
     // seed used to make the sampling of the estimators reproducible
     private static final long ESTIMATOR_SEED = 1234L;
-
-    // last-ulp differences between interpreted and JIT compiled floating point code
-    private static final double SEED_TOLERANCE = 1e-12;
 
     private static final double MIN_POINT_VALUE = -1.0;
     private static final double MAX_POINT_VALUE = 1.0;
@@ -71,7 +70,9 @@ class PROSACRadialDistortionRobustEstimatorTest implements RadialDistortionRobus
 
     private static final double COEFFICIENT_ERROR = 1e-6;
 
-    private static final int SEEDED_RUNS = 3;
+    private static final double SEEDED_NOISE = 1e-6;
+
+    private static final int NUM_OTHER_SEEDS = 5;
 
     private static final int NOISY_RUNS = 20;
 
@@ -1330,51 +1331,44 @@ class PROSACRadialDistortionRobustEstimatorTest implements RadialDistortionRobus
 
     @Test
     void estimate_whenSeeded_returnsSameResult() throws LockedException, NotReadyException,
-            RadialDistortionException, DistortionException {
-        var compared = 0;
-        for (var i = 0; i < SEEDED_RUNS; i++) {
-            final var data = generateData(new double[]{-0.2, 0.05}, null, 1.0, 1.0, 0.0, -1.0, 1.0, -1.0, 1.0,
-                    20.0, 0.0, SEED + i);
+            RobustEstimatorException, RadialDistortionException, DistortionException {
+        final var generated = generateData(new double[]{-0.2, 0.05}, null, 1.0, 1.0, 0.0, -1.0, 1.0, -1.0, 1.0,
+                20.0, SEEDED_NOISE, SEED);
+        // PROSAC always starts with the best scored samples, so a subset made of inliers there would be picked
+        // whatever the seed is. Thus, the scores are inverted to make the first subsets contain outliers and the
+        // result depend on the samples drawn afterwards
+        final var data = new RadialDistortionTestData(generated.distortion(), generated.undistortedPoints(),
+                generated.exactPoints(), generated.measuredPoints(),
+                Arrays.stream(generated.qualityScores()).map(score -> 2.5 - score).toArray());
 
-            final var estimator1 = createEstimator(data, 2);
-            estimator1.setComputeAndKeepInliersEnabled(true);
-            estimator1.setSeed(ESTIMATOR_SEED);
 
-            final var estimator2 = createEstimator(data, 2);
-            estimator2.setComputeAndKeepInliersEnabled(true);
-            estimator2.setSeed(ESTIMATOR_SEED);
+        final var estimator1 = createSeededEstimator(data, ESTIMATOR_SEED, true);
+        final var estimator2 = createSeededEstimator(data, ESTIMATOR_SEED, true);
 
-            assertEquals(Long.valueOf(ESTIMATOR_SEED), estimator1.getSeed());
-            assertEquals(Long.valueOf(ESTIMATOR_SEED), estimator2.getSeed());
+        assertEquals(Long.valueOf(ESTIMATOR_SEED), estimator1.getSeed());
+        assertEquals(Long.valueOf(ESTIMATOR_SEED), estimator2.getSeed());
 
-            final RadialDistortion result1;
-            try {
-                result1 = estimator1.estimate();
-            } catch (final RobustEstimatorException e) {
-                continue;
-            }
-            final var numInliers1 = estimator1.getInliersData() != null
-                    ? estimator1.getInliersData().getNumInliers() : -1;
+        // the seed is applied again at the start of each estimation
+        final var result1 = estimator1.estimate();
+        final var inliers1 = inliers(estimator1);
+        final var result2 = estimator1.estimate();
+        final var inliers2 = inliers(estimator1);
+        final var result3 = estimator2.estimate();
+        final var inliers3 = inliers(estimator2);
 
-            // the seed is applied again at the start of each estimation
-            final RadialDistortion result2;
-            final RadialDistortion result3;
-            try {
-                result2 = estimator1.estimate();
-                result3 = estimator2.estimate();
-            } catch (final RobustEstimatorException e) {
-                throw new AssertionError("Seeded estimation must be reproducible", e);
-            }
+        assertArrayEquals(result1.getKParams(), result2.getKParams(), 0.0);
+        assertArrayEquals(result1.getKParams(), result3.getKParams(), 0.0);
+        assertEquals(inliers1, inliers2);
+        assertEquals(inliers1, inliers3);
 
-            assertArrayEquals(result1.getKParams(), result2.getKParams(), SEED_TOLERANCE);
-            assertArrayEquals(result1.getKParams(), result3.getKParams(), SEED_TOLERANCE);
-            assertEquals(numInliers1, estimator1.getInliersData() != null
-                    ? estimator1.getInliersData().getNumInliers() : -1);
-            assertEquals(numInliers1, estimator2.getInliersData() != null
-                    ? estimator2.getInliersData().getNumInliers() : -1);
-            compared++;
+        // without refinement, the result only depends on the subsets of samples picked by the seeded sampler
+        final var unrefined = createSeededEstimator(data, ESTIMATOR_SEED, false).estimate();
+        var anyDifferent = false;
+        for (var i = 1; i <= NUM_OTHER_SEEDS && !anyDifferent; i++) {
+            final var other = createSeededEstimator(data, ESTIMATOR_SEED + i, false).estimate();
+            anyDifferent = !Arrays.equals(unrefined.getKParams(), other.getKParams());
         }
-        assertTrue(compared > 0);
+        assertTrue(anyDifferent);
     }
 
     private void reset() {
@@ -1423,5 +1417,18 @@ class PROSACRadialDistortionRobustEstimatorTest implements RadialDistortionRobus
         estimator.setNumKParams(numKParams);
         estimator.setThreshold(1e-5);
         return estimator;
+    }
+
+    private PROSACRadialDistortionRobustEstimator createSeededEstimator(final RadialDistortionTestData data, final long seed,
+            final boolean refined) throws LockedException {
+        final var estimator = createEstimator(data, 2);
+        estimator.setResultRefined(refined);
+        estimator.setSeed(seed);
+        return estimator;
+    }
+
+    private static BitSet inliers(final PROSACRadialDistortionRobustEstimator estimator) {
+        final var inliersData = estimator.getInliersData();
+        return inliersData != null ? inliersData.getInliers() : null;
     }
 }
