@@ -186,7 +186,8 @@ final var vertexNormals = mesh.computeVertexNormals();   // 3 values per vertex
 ----
 
 Measurements are computed from the arrays on every call. The area of a triangle is `0.5 |(b - a) x (c - a)|`. The normal of
-a triangle is the unit vector of that cross product, or the zero vector when its norm is 0. A vertex normal adds the
+a triangle is the unit vector of that cross product, or the zero vector when the triangle is
+xref:#degenerate[degenerate]. A vertex normal adds the
 unnormalised cross product of every triangle around the vertex (so larger triangles weigh more) and normalises the sum;
 a vertex that no triangle uses gets the zero vector. `computeVertexNormals()` does not modify the stored normals. The
 bounding box covers every vertex, used by a triangle or not.
@@ -249,12 +250,15 @@ image::mesh-vertex-cases.svg[Closed fan, open fan and two fans that touch at one
 For example, the unit cube (8 vertices, 12 triangles) has 18 edges, no boundary edge, one component, and is manifold and
 closed; a flat grid of 2x2 quads (9 vertices, 8 triangles) is manifold, not closed, and has 8 boundary edges.
 
+[#degenerate]
 === Degenerate triangles
 
 Degenerate triangles are accepted and ignored, not rejected; removing them is left to mesh cleaning.
 
 * A triangle that repeats a vertex index has no edges, is not listed around its vertices and has component `-1`.
 * A zero-area triangle with three different indices takes part in the adjacency as any other.
+* A triangle has zero area when its vertices are collinear up to the rounding error of their coordinates: the norm of the
+  cross product is not above `8 ulp(1) m (|b - a| + |c - a|)`, where `m` is the largest absolute coordinate of the triangle.
 * Both add nothing to the area or to the vertex normals, and the normal of such a triangle is the zero vector.
 
 == Key classes

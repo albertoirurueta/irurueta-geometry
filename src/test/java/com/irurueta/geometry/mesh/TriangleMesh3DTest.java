@@ -767,6 +767,42 @@ class TriangleMesh3DTest {
     }
 
     @Test
+    void getTriangleNormals_whenCollinearVerticesHaveRoundingError_returnsZeroVectors() {
+        // the products of these coordinates are not exact, so their cross products are tiny but not zero
+        final var directions = new double[][]{{8.1, 2.8, 0.2}, {0.1, 0.2, 0.3}, {1.1, -3.3, 7.7}, {1e-7, 3e-7, 7e-7}};
+        final var origins = new double[][]{{0, 0, 0}, {1000.1, -2000.2, 3000.3}};
+        for (final var d : directions) {
+            for (final var o : origins) {
+                final var coordinates = new double[9];
+                for (var i = 0; i < 3; i++) {
+                    coordinates[i] = o[i];
+                    coordinates[3 + i] = o[i] + d[i];
+                    coordinates[6 + i] = o[i] + 3.0 * d[i];
+                }
+                final var mesh = new TriangleMesh3D(coordinates, new int[]{0, 1, 2});
+
+                assertArrayEquals(new double[3], mesh.getTriangleNormals(), 0.0);
+                assertArrayEquals(new double[9], mesh.computeVertexNormals(), 0.0);
+                assertEquals(0.0, mesh.getArea(), 0.0);
+            }
+        }
+    }
+
+    @Test
+    void getTriangleNormals_whenSmallOrThinTriangle_returnsUnitNormal() {
+        // small triangle, small triangle far from the origin, and thin triangle
+        final var meshes = List.of(
+                new TriangleMesh3D(new double[]{0, 0, 0, 1e-9, 0, 0, 0, 1e-9, 0}, new int[]{0, 1, 2}),
+                new TriangleMesh3D(new double[]{1000, 1000, 0, 1000.001, 1000, 0, 1000, 1000.001, 0},
+                        new int[]{0, 1, 2}),
+                new TriangleMesh3D(new double[]{0, 0, 0, 1, 0, 0, 0.5, 1e-9, 0}, new int[]{0, 1, 2}));
+        for (final var mesh : meshes) {
+            assertArrayEquals(new double[]{0, 0, 1}, mesh.getTriangleNormals(), 1e-12);
+            assertTrue(mesh.getArea() > 0.0);
+        }
+    }
+
+    @Test
     void triangleNormal_whenTriangleOutOfRange_throwsIllegalArgumentException() {
         final var mesh = new TriangleMesh3D(MeshTestData.cubeCoordinates(), MeshTestData.cubeIndices());
         final var result = new double[3];

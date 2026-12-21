@@ -91,6 +91,12 @@ public class TriangleMesh3D implements Serializable, Copyable<TriangleMesh3D> {
     private static final int INITIAL_NEIGHBORS = 16;
 
     /**
+     * Relative rounding error below which a cross product cannot be told apart from zero. Rounding the coordinates of
+     * the three vertices, their differences and the products adds up to less than 8 units in the last place.
+     */
+    private static final double COLLINEAR_TOLERANCE = 8.0 * Math.ulp(1.0);
+
+    /**
      * Index of the x coordinate within a vertex.
      */
     private static final int X = 0;
@@ -672,7 +678,7 @@ public class TriangleMesh3D implements Serializable, Copyable<TriangleMesh3D> {
         final var numTriangles = getNumberOfTriangles();
         for (var t = 0; t < numTriangles; t++) {
             cross(t, cross);
-            area += 0.5 * Math.sqrt(cross[X] * cross[X] + cross[Y] * cross[Y] + cross[Z] * cross[Z]);
+            area += 0.5 * norm(cross[X], cross[Y], cross[Z]);
         }
         return area;
     }
@@ -721,7 +727,7 @@ public class TriangleMesh3D implements Serializable, Copyable<TriangleMesh3D> {
 
     /**
      * Computes the unit normal of every triangle, as {@code (b - a) x (c - a)} normalized. Degenerate triangles
-     * get the zero vector.
+     * (vertices collinear up to the rounding error of their coordinates) get the zero vector.
      *
      * @return normals, three values per triangle.
      */
@@ -737,8 +743,8 @@ public class TriangleMesh3D implements Serializable, Copyable<TriangleMesh3D> {
     }
 
     /**
-     * Computes the unit normal of a triangle, as {@code (b - a) x (c - a)} normalized. Degenerate triangles get the
-     * zero vector.
+     * Computes the unit normal of a triangle, as {@code (b - a) x (c - a)} normalized. Degenerate triangles
+     * (vertices collinear up to the rounding error of their coordinates) get the zero vector.
      *
      * @param triangle index of the triangle.
      * @param result   array of at least 3 elements where the normal is stored.
@@ -748,7 +754,7 @@ public class TriangleMesh3D implements Serializable, Copyable<TriangleMesh3D> {
     public void triangleNormal(final int triangle, final double[] result) {
         checkTriangle(triangle);
         cross(triangle, result);
-        final var norm = Math.sqrt(result[X] * result[X] + result[Y] * result[Y] + result[Z] * result[Z]);
+        final var norm = norm(result[X], result[Y], result[Z]);
         if (norm > 0.0) {
             result[X] /= norm;
             result[Y] /= norm;
@@ -783,8 +789,7 @@ public class TriangleMesh3D implements Serializable, Copyable<TriangleMesh3D> {
         final var numVertices = getNumberOfVertices();
         for (var v = 0; v < numVertices; v++) {
             final var offset = v * NORMAL_COMPONENTS;
-            final var norm = Math.sqrt(result[offset + X] * result[offset + X]
-                    + result[offset + Y] * result[offset + Y] + result[offset + Z] * result[offset + Z]);
+            final var norm = norm(result[offset + X], result[offset + Y], result[offset + Z]);
             if (norm > 0.0) {
                 result[offset + X] /= norm;
                 result[offset + Y] /= norm;
@@ -1050,6 +1055,8 @@ public class TriangleMesh3D implements Serializable, Copyable<TriangleMesh3D> {
 
     /**
      * Computes the unnormalized cross product {@code (b - a) x (c - a)} of a triangle.
+     * The result is exactly zero when the vertices are collinear up to the rounding error of their coordinates, because
+     * otherwise its direction would be noise.
      *
      * @param triangle index of the triangle (not checked).
      * @param result   array where the product is stored.
@@ -1068,6 +1075,38 @@ public class TriangleMesh3D implements Serializable, Copyable<TriangleMesh3D> {
         result[X] = abY * acZ - abZ * acY;
         result[Y] = abZ * acX - abX * acZ;
         result[Z] = abX * acY - abY * acX;
+
+        // rounding error is proportional to the magnitude of the coordinates and to the length of the sides
+        final var threshold = COLLINEAR_TOLERANCE * Math.max(maxAbs(a), Math.max(maxAbs(b), maxAbs(c)))
+                * (norm(abX, abY, abZ) + norm(acX, acY, acZ));
+        if (norm(result[X], result[Y], result[Z]) <= threshold) {
+            result[X] = 0.0;
+            result[Y] = 0.0;
+            result[Z] = 0.0;
+        }
+    }
+
+    /**
+     * Gets the largest absolute value of the coordinates of a vertex.
+     *
+     * @param offset position of the first coordinate of the vertex.
+     * @return largest absolute value.
+     */
+    private double maxAbs(final int offset) {
+        return Math.max(Math.abs(coordinates[offset + X]),
+                Math.max(Math.abs(coordinates[offset + Y]), Math.abs(coordinates[offset + Z])));
+    }
+
+    /**
+     * Computes the Euclidean norm of a vector.
+     *
+     * @param x x component.
+     * @param y y component.
+     * @param z z component.
+     * @return norm.
+     */
+    private static double norm(final double x, final double y, final double z) {
+        return Math.sqrt(x * x + y * y + z * z);
     }
 
     /**
