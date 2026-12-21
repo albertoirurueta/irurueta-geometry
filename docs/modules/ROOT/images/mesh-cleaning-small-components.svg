@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300" font-family="'Segoe UI', Helvetica, Arial, sans-serif">
+  <rect x="0" y="0" width="720" height="300" fill="#ffffff"/>
+  <text x="360" y="26" text-anchor="middle" font-size="17" font-weight="600" fill="#111827">removeSmallComponents: small connected components are dropped</text>
+  <rect x="20" y="44" width="335" height="236" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+  <rect x="365" y="44" width="335" height="236" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="187" y="68" text-anchor="middle" font-size="13" fill="#374151">before: a large component and a 1-triangle speck</text>
+  <text x="532" y="68" text-anchor="middle" font-size="13" fill="#374151">after (minTriangles = 2)</text>
+  <polygon points="50,230 130,230 90,160" fill="#bfdbfe" fill-opacity="0.7" stroke="#2563eb" stroke-width="2"/>
+  <polygon points="130,230 90,160 170,160" fill="#bfdbfe" fill-opacity="0.7" stroke="#2563eb" stroke-width="2"/>
+  <polygon points="130,230 210,230 170,160" fill="#bfdbfe" fill-opacity="0.7" stroke="#2563eb" stroke-width="2"/>
+  <polygon points="90,160 170,160 130,100" fill="#bfdbfe" fill-opacity="0.7" stroke="#2563eb" stroke-width="2"/>
+  <polygon points="270,200 310,200 290,170" fill="#fecaca" fill-opacity="0.8" stroke="#dc2626" stroke-width="2"/>
+  <text x="130" y="258" text-anchor="middle" font-size="12" fill="#2563eb">4 triangles: kept</text>
+  <text x="290" y="222" text-anchor="middle" font-size="12" fill="#dc2626">1 triangle: removed</text>
+  <polygon points="395,230 475,230 435,160" fill="#bfdbfe" fill-opacity="0.7" stroke="#2563eb" stroke-width="2"/>
+  <polygon points="475,230 435,160 515,160" fill="#bfdbfe" fill-opacity="0.7" stroke="#2563eb" stroke-width="2"/>
+  <polygon points="475,230 555,230 515,160" fill="#bfdbfe" fill-opacity="0.7" stroke="#2563eb" stroke-width="2"/>
+  <polygon points="435,160 515,160 475,100" fill="#bfdbfe" fill-opacity="0.7" stroke="#2563eb" stroke-width="2"/>
+  <text x="475" y="258" text-anchor="middle" font-size="12" fill="#2563eb">unused vertices of the speck remain (removeUnreferencedVertices)</text>
+</svg>

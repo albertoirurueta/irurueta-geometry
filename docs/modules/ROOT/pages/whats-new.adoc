@@ -6,6 +6,12 @@ NOTE: This documentation was generated with the assistance of AI. Please report 
 
 == Unreleased
 
+* ✨ New `MeshCleaner` with static operations to clean a `TriangleMesh3D`: `weld` (merge vertices within a tolerance,
+  keeping texture seams), `removeDegenerateTriangles`, `removeDuplicatedTriangles`, `removeUnreferencedVertices`,
+  `removeSmallComponents` and `orientConsistently`. Each one returns a `MeshCleaningResult` with the new mesh and the
+  counts of removed vertices, removed triangles and changed triangles; the input is never modified. `TriangleMesh3D`
+  gains `getTriangleArea(triangle)` and `getSignedVolume()`. See xref:mesh-cleaning.adoc[]
+  (https://github.com/albertoirurueta/irurueta-geometry/issues/142[#142]).
 * ✨ New package `com.irurueta.geometry.mesh` with `TriangleMesh3D`, an indexed triangle mesh stored in primitive arrays
   (coordinates and triangle indices) with optional per-vertex normals, colours and two sets of texture coordinates. It
   validates its data, converts from and to `List<Triangle3D>` (`fromTriangles`, `toTriangles`, merging vertices with an

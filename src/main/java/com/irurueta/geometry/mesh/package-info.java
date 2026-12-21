@@ -26,7 +26,13 @@
  *     vertex), and up to two sets of texture coordinates (two values per vertex).</li>
  * </ul>
  * <p>
- * See the documentation page
- * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/meshes.html">Meshes</a>.
+ * {@link com.irurueta.geometry.mesh.MeshCleaner} cleans meshes (weld vertices, remove degenerate, duplicated and
+ * small components, orient consistently, remove unreferenced vertices) and returns a
+ * {@link com.irurueta.geometry.mesh.MeshCleaningResult} with the new mesh and counters.
+ * <p>
+ * See the documentation pages
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/meshes.html">Meshes</a> and
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/mesh-cleaning.html">Mesh
+ * cleaning</a>.
  */
 package com.irurueta.geometry.mesh;

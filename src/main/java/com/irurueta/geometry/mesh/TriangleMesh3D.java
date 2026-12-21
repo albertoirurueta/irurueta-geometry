@@ -684,6 +684,45 @@ public class TriangleMesh3D implements Serializable, Copyable<TriangleMesh3D> {
     }
 
     /**
+     * Computes the area of one triangle. Degenerate triangles (repeated indices or collinear vertices) have zero area.
+     *
+     * @param triangle index of the triangle.
+     * @return area of the triangle.
+     * @throws IllegalArgumentException if the triangle index is out of range.
+     */
+    public double getTriangleArea(final int triangle) {
+        checkTriangle(triangle);
+        final var cross = new double[NORMAL_COMPONENTS];
+        cross(triangle, cross);
+        return 0.5 * norm(cross[X], cross[Y], cross[Z]);
+    }
+
+    /**
+     * Computes the signed volume enclosed by the mesh, that is, the sum over all triangles of
+     * {@code a · (b × c) / 6}, where {@code a}, {@code b} and {@code c} are the triangle vertices. The result is
+     * positive when the mesh is closed and its triangles point outwards, and negative when they point inwards.
+     * The value is meaningless for open meshes. Triangles with repeated indices add zero. It is computed from the
+     * arrays on every call.
+     *
+     * @return signed volume of the mesh.
+     */
+    public double getSignedVolume() {
+        var sum = 0.0;
+        final var numTriangles = getNumberOfTriangles();
+        for (var t = 0; t < numTriangles; t++) {
+            final var offset = t * VERTICES_PER_TRIANGLE;
+            final var a = indices[offset] * COORDINATES_PER_VERTEX;
+            final var b = indices[offset + 1] * COORDINATES_PER_VERTEX;
+            final var c = indices[offset + 2] * COORDINATES_PER_VERTEX;
+            final var bcX = coordinates[b + Y] * coordinates[c + Z] - coordinates[b + Z] * coordinates[c + Y];
+            final var bcY = coordinates[b + Z] * coordinates[c + X] - coordinates[b + X] * coordinates[c + Z];
+            final var bcZ = coordinates[b + X] * coordinates[c + Y] - coordinates[b + Y] * coordinates[c + X];
+            sum += coordinates[a + X] * bcX + coordinates[a + Y] * bcY + coordinates[a + Z] * bcZ;
+        }
+        return sum / 6.0;
+    }
+
+    /**
      * Gets the axis aligned bounding box of all the vertices, whether they are used by a triangle or not.
      *
      * @return a new bounding box.

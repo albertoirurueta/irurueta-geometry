@@ -9,6 +9,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Added `MeshCleaner`, with static operations to clean a `TriangleMesh3D` without modifying it: `weld` (merge vertices
+  within a tolerance, keeping texture seams), `removeDegenerateTriangles`, `removeDuplicatedTriangles`,
+  `removeUnreferencedVertices`, `removeSmallComponents` and `orientConsistently`, each returning a `MeshCleaningResult`
+  (new mesh and counts of removed vertices, removed triangles and changed triangles). Added `getTriangleArea(int)` and
+  `getSignedVolume()` to `TriangleMesh3D` (#142).
 - Added the package `com.irurueta.geometry.mesh` with `TriangleMesh3D`, an indexed triangle mesh stored in primitive
   arrays with optional per-vertex normals, colours and texture coordinates, validation, conversion from and to
   `List<Triangle3D>` (with an optional merge tolerance), area, bounding box, triangle and vertex normals, cached

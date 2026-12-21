@@ -705,6 +705,55 @@ class TriangleMesh3DTest {
     }
 
     @Test
+    void getTriangleArea_whenUnitCube_returnsHalf() {
+        final var mesh = cube();
+
+        for (var t = 0; t < CUBE_TRIANGLES; t++) {
+            assertEquals(0.5, mesh.getTriangleArea(t), ABSOLUTE_ERROR);
+        }
+    }
+
+    @Test
+    void getTriangleArea_whenCollinear_returnsZero() {
+        final var coordinates = new double[]{0, 0, 0, 1, 0, 0, 2, 0, 0};
+        final var mesh = new TriangleMesh3D(coordinates, new int[]{0, 1, 2, 0, 0, 1});
+
+        assertEquals(0.0, mesh.getTriangleArea(0), 0.0);
+        assertEquals(0.0, mesh.getTriangleArea(1), 0.0);
+    }
+
+    @Test
+    void getTriangleArea_whenIndexOutOfRange_throwsIllegalArgumentException() {
+        final var mesh = cube();
+
+        assertThrows(IllegalArgumentException.class, () -> mesh.getTriangleArea(-1));
+        assertThrows(IllegalArgumentException.class, () -> mesh.getTriangleArea(CUBE_TRIANGLES));
+    }
+
+    @Test
+    void getSignedVolume_whenUnitCube_returns1() {
+        assertEquals(1.0, cube().getSignedVolume(), ABSOLUTE_ERROR);
+    }
+
+    @Test
+    void getSignedVolume_whenCubeIsInsideOut_returnsMinus1() {
+        final var indices = MeshTestData.cubeIndices();
+        for (var i = 0; i < indices.length; i += 3) {
+            final var tmp = indices[i + 1];
+            indices[i + 1] = indices[i + 2];
+            indices[i + 2] = tmp;
+        }
+        final var mesh = new TriangleMesh3D(MeshTestData.cubeCoordinates(), indices);
+
+        assertEquals(-1.0, mesh.getSignedVolume(), ABSOLUTE_ERROR);
+    }
+
+    @Test
+    void getSignedVolume_whenEmpty_returnsZero() {
+        assertEquals(0.0, new TriangleMesh3D().getSignedVolume(), 0.0);
+    }
+
+    @Test
     void getBoundingBox_whenUnitCube_returnsUnitBox() throws NotAvailableException {
         final var mesh = new TriangleMesh3D(MeshTestData.cubeCoordinates(), MeshTestData.cubeIndices());
 
