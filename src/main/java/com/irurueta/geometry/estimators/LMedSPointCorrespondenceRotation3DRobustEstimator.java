@@ -222,6 +222,7 @@ public class LMedSPointCorrespondenceRotation3DRobustEstimator extends
             innerEstimator.setConfidence(confidence);
             innerEstimator.setMaxIterations(maxIterations);
             innerEstimator.setProgressDelta(progressDelta);
+            innerEstimator.setSeed(seed);
             innerEstimator.setStopThreshold(stopThreshold);
             final var rotation = innerEstimator.estimate();
             inliersData = innerEstimator.getInliersData();

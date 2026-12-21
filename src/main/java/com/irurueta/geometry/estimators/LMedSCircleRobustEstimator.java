@@ -202,6 +202,7 @@ public class LMedSCircleRobustEstimator extends CircleRobustEstimator {
             innerEstimator.setConfidence(confidence);
             innerEstimator.setMaxIterations(maxIterations);
             innerEstimator.setProgressDelta(progressDelta);
+            innerEstimator.setSeed(seed);
             innerEstimator.setStopThreshold(stopThreshold);
             return innerEstimator.estimate();
         } catch (final com.irurueta.numerical.LockedException e) {

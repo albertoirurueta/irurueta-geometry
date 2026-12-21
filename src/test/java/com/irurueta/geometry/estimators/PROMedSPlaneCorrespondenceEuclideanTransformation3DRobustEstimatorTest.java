@@ -20,6 +20,7 @@ import com.irurueta.geometry.Plane;
 import com.irurueta.geometry.Quaternion;
 import com.irurueta.numerical.robust.RobustEstimatorException;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
+import com.irurueta.statistics.GaussianRandomizer;
 import com.irurueta.statistics.UniformRandomizer;
 import org.junit.jupiter.api.Test;
 
@@ -44,6 +45,17 @@ class PROMedSPlaneCorrespondenceEuclideanTransformation3DRobustEstimatorTest
      * Seed used to generate deterministic random data.
      */
     private static final long SEED = 7410L;
+
+    /**
+     * Seed used to make the sampling of the robust estimators deterministic.
+     */
+    private static final long ESTIMATOR_SEED = 1234L;
+
+    // seed of the random generator used to create deterministic data
+    private static final long DATA_SEED = 4321L;
+
+    // number of different seeds tried to check that the seed reaches the sampler
+    private static final int SEED_VARIATIONS = 5;
 
     /**
      * Minimum number of plane correspondences required for estimation.
@@ -527,6 +539,29 @@ class PROMedSPlaneCorrespondenceEuclideanTransformation3DRobustEstimatorTest
     }
 
     /**
+     * Checks that seed can be set and cleared.
+     *
+     * @throws LockedException never happens.
+     */
+    @Test
+    void setSeed_whenValueProvided_updatesValue() throws LockedException {
+        final var estimator = new PROMedSPlaneCorrespondenceEuclideanTransformation3DRobustEstimator();
+
+        // check default value
+        assertNull(estimator.getSeed());
+
+        // set new value
+        estimator.setSeed(1234L);
+
+        assertEquals(1234L, estimator.getSeed());
+
+        // restore unseeded sampling
+        estimator.setSeed(null);
+
+        assertNull(estimator.getSeed());
+    }
+
+    /**
      * Checks that result refinement flag can be set.
      *
      * @throws LockedException never happens.
@@ -692,6 +727,73 @@ class PROMedSPlaneCorrespondenceEuclideanTransformation3DRobustEstimatorTest
     }
 
     /**
+     * Checks that estimators using the same seed and data return exactly the same result, and that repeated
+     * estimations with the same estimator also do.
+     *
+     * @throws LockedException          never happens.
+     * @throws NotReadyException        never happens.
+     * @throws RobustEstimatorException if estimation fails.
+     */
+    @Test
+    void estimate_whenSeeded_returnsSameResult() throws LockedException, NotReadyException,
+            RobustEstimatorException {
+        final var data = createData(SEED);
+
+        // inliers carry small noise so that different sample subsets give measurably different solutions, and
+        // samples are normalized because refiners normalize them in place
+        perturbAndNormalize(data.inputPlanes(), data.outputPlanesWithError(), THRESHOLD / 10.0,
+            new Random(DATA_SEED + 1));
+
+        final var estimator1 = new PROMedSPlaneCorrespondenceEuclideanTransformation3DRobustEstimator(this,
+                data.inputPlanes(), data.outputPlanesWithError(), data.qualityScores());
+        estimator1.setStopThreshold(THRESHOLD);
+        estimator1.setSeed(ESTIMATOR_SEED);
+
+        final var estimator2 = new PROMedSPlaneCorrespondenceEuclideanTransformation3DRobustEstimator(this,
+                data.inputPlanes(), data.outputPlanesWithError(), data.qualityScores());
+        estimator2.setStopThreshold(THRESHOLD);
+        estimator2.setSeed(ESTIMATOR_SEED);
+
+        assertEquals(ESTIMATOR_SEED, estimator1.getSeed());
+
+        final var result1 = estimator1.estimate();
+        final var inliers1 = (BitSet) estimator1.getInliersData().getInliers().clone();
+        final var result2 = estimator1.estimate();
+        final var inliers2 = (BitSet) estimator1.getInliersData().getInliers().clone();
+        final var result3 = estimator2.estimate();
+        final var inliers3 = (BitSet) estimator2.getInliersData().getInliers().clone();
+
+        final var buffer1 = result1.asMatrix().getBuffer();
+        assertArrayEquals(buffer1, result2.asMatrix().getBuffer(), 0.0);
+        assertArrayEquals(buffer1, result3.asMatrix().getBuffer(), 0.0);
+        assertEquals(inliers1, inliers2);
+        assertEquals(inliers1, inliers3);
+
+        // without refinement the result depends on the sampled subsets, so a seed that is not forwarded to the
+        // sampler would be detected
+        final var unrefinedEstimator = new PROMedSPlaneCorrespondenceEuclideanTransformation3DRobustEstimator(this,
+                data.inputPlanes(), data.outputPlanesWithError(), data.qualityScores());
+        unrefinedEstimator.setStopThreshold(THRESHOLD);
+        unrefinedEstimator.setResultRefined(false);
+        unrefinedEstimator.setSeed(ESTIMATOR_SEED);
+        final var unrefinedBuffer = unrefinedEstimator.estimate().asMatrix().getBuffer();
+
+        var anyDifferent = false;
+        for (var k = 1; k <= SEED_VARIATIONS; k++) {
+            final var otherEstimator = new PROMedSPlaneCorrespondenceEuclideanTransformation3DRobustEstimator(this,
+                    data.inputPlanes(), data.outputPlanesWithError(), data.qualityScores());
+            otherEstimator.setStopThreshold(THRESHOLD);
+            otherEstimator.setResultRefined(false);
+            otherEstimator.setSeed(ESTIMATOR_SEED + k);
+            if (!Arrays.equals(unrefinedBuffer, otherEstimator.estimate().asMatrix().getBuffer())) {
+                anyDifferent = true;
+                break;
+            }
+        }
+        assertTrue(anyDifferent);
+    }
+
+    /**
      * Checks that estimation of the 6 faces of a box (a symmetric configuration, since any sample of three mutually
      * orthogonal faces admits 4 transformations consistent with it, and each wrong one also fits the opposite face
      * of its unflipped axis) returns the transformation consistent with every face, discarding outliers.
@@ -748,6 +850,32 @@ class PROMedSPlaneCorrespondenceEuclideanTransformation3DRobustEstimatorTest
     }
 
     /**
+     * Adds small Gaussian noise to the output planes (so inliers are not exact and different sample subsets give
+     * different solutions) and normalizes all planes, because refiners normalize samples in place and otherwise
+     * consecutive estimations would see differently scaled samples.
+     *
+     * @param inputs  input planes.
+     * @param outputs output planes.
+     * @param std     standard deviation of the noise.
+     * @param random  random generator used for the noise.
+     */
+    private static void perturbAndNormalize(final List<Plane> inputs, final List<Plane> outputs,
+                                            final double std, final Random random) {
+        final var noise = new GaussianRandomizer(random, 0.0, std);
+        for (var i = 0; i < outputs.size(); i++) {
+            final var plane = outputs.get(i);
+            outputs.set(i, new Plane(plane.getA() + noise.nextDouble(), plane.getB() + noise.nextDouble(),
+                    plane.getC() + noise.nextDouble(), plane.getD() + noise.nextDouble()));
+        }
+        for (final var plane : inputs) {
+            plane.normalize();
+        }
+        for (final var plane : outputs) {
+            plane.normalize();
+        }
+    }
+
+    /**
      * Creates the 6 faces of a unit box with one corner at the origin. Its symmetric configuration makes every
      * sample of three mutually orthogonal faces admit several valid transformations.
      *
@@ -790,6 +918,7 @@ class PROMedSPlaneCorrespondenceEuclideanTransformation3DRobustEstimatorTest
                 estimator.getMaxIterations());
         assertEquals(PlaneCorrespondenceEuclideanTransformation3DRobustEstimator.DEFAULT_PROGRESS_DELTA,
                 estimator.getProgressDelta(), 0.0f);
+        assertNull(estimator.getSeed());
         assertEquals(RobustEstimatorMethod.PROMEDS, estimator.getMethod());
         assertFalse(estimator.isLocked());
         assertNull(estimator.getInliersData());
@@ -1021,6 +1150,7 @@ class PROMedSPlaneCorrespondenceEuclideanTransformation3DRobustEstimatorTest
         assertThrows(LockedException.class, () -> estimator.setPlanes(planes, planes));
         assertThrows(LockedException.class, () -> estimator.setListener(null));
         assertThrows(LockedException.class, () -> estimator.setProgressDelta((float) VALUE));
+        assertThrows(LockedException.class, () -> estimator.setSeed(1L));
         assertThrows(LockedException.class, () -> estimator.setStopThreshold(VALUE));
         assertThrows(LockedException.class, () -> estimator.setConfidence(VALUE));
         assertThrows(LockedException.class, () -> estimator.setMaxIterations(ITERATIONS));

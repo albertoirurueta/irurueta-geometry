@@ -293,6 +293,7 @@ public class PROSACConicRobustEstimator extends ConicRobustEstimator {
             innerEstimator.setConfidence(confidence);
             innerEstimator.setMaxIterations(maxIterations);
             innerEstimator.setProgressDelta(progressDelta);
+            innerEstimator.setSeed(seed);
             return innerEstimator.estimate();
         } catch (final com.irurueta.numerical.LockedException e) {
             throw new LockedException(e);

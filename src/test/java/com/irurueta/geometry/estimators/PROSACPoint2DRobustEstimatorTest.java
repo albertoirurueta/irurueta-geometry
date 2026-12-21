@@ -26,10 +26,21 @@ import com.irurueta.statistics.UniformRandomizer;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.BitSet;
+import java.util.List;
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class PROSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener {
+
+    private static final long SEED = 1234L;
+
+    private static final long DATA_SEED = 5678L;
+    private static final int SEEDED_SAMPLES = 300;
+    private static final int SEEDED_OUTLIER_PERCENTAGE = 20;
+    private static final int SEEDED_DIFFERENT_SEEDS = 10;
 
     private static final double MIN_RANDOM_VALUE = -100.0;
     private static final double MAX_RANDOM_VALUE = 100.0;
@@ -40,6 +51,7 @@ class PROSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener
     private static final int MAX_LINES = 1000;
 
     private static final double THRESHOLD = 1e-3;
+    private static final double SEEDED_NOISE_STD = THRESHOLD / 10.0;
 
     private static final double MIN_SCORE_ERROR = -0.3;
     private static final double MAX_SCORE_ERROR = 0.3;
@@ -109,6 +121,7 @@ class PROSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener
         assertFalse(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(Point2DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(Point2DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(Point2DRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertNull(estimator.getLines());
@@ -137,6 +150,7 @@ class PROSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener
         assertFalse(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(Point2DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(Point2DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(Point2DRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertSame(lines, estimator.getLines());
@@ -187,6 +201,7 @@ class PROSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener
         assertTrue(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(Point2DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(Point2DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(Point2DRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertNull(estimator.getLines());
@@ -210,6 +225,7 @@ class PROSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener
         assertTrue(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(Point2DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(Point2DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(Point2DRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertSame(lines, estimator.getLines());
@@ -237,6 +253,7 @@ class PROSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener
         assertFalse(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(Point2DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(Point2DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(Point2DRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertNull(estimator.getLines());
@@ -264,6 +281,7 @@ class PROSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener
         assertFalse(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(Point2DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(Point2DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(Point2DRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertSame(lines, estimator.getLines());
@@ -291,6 +309,7 @@ class PROSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener
         assertTrue(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(Point2DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(Point2DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(Point2DRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertNull(estimator.getLines());
@@ -317,6 +336,7 @@ class PROSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener
         assertTrue(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(Point2DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(Point2DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(Point2DRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertSame(lines, estimator.getLines());
@@ -375,6 +395,7 @@ class PROSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener
 
         // check default value
         assertEquals(Point2DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
 
         // set new value
         estimator.setProgressDelta(0.5f);
@@ -540,7 +561,27 @@ class PROSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener
     }
 
     @Test
-    void estimate_whenRefinementIsDisabled_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
+    void setSeed_whenValueProvided_updatesValue() throws LockedException {
+        final var estimator = new PROSACPoint2DRobustEstimator();
+
+        // check default value
+        assertNull(estimator.getSeed());
+
+        // set new value
+        estimator.setSeed(SEED);
+
+        // check correctness
+        assertEquals(SEED, estimator.getSeed());
+
+        // reset to no seed
+        estimator.setSeed(null);
+
+        assertNull(estimator.getSeed());
+    }
+
+    @Test
+    void estimate_whenRefinementIsDisabled_returnsAccurateEstimate() throws LockedException, NotReadyException,
+            RobustEstimatorException {
 
         final var randomizer = new UniformRandomizer();
 
@@ -623,7 +664,8 @@ class PROSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener
     }
 
     @Test
-    void estimate_whenRefinementUsesInhomogeneousCoordinates_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenRefinementUsesInhomogeneousCoordinates_returnsAccurateEstimate() throws LockedException,
+            NotReadyException, RobustEstimatorException {
 
         final var randomizer = new UniformRandomizer();
 
@@ -719,7 +761,8 @@ class PROSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener
     }
 
     @Test
-    void estimate_whenRefinementUsesHomogeneousCoordinates_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException {
+    void estimate_whenRefinementUsesHomogeneousCoordinates_returnsAccurateEstimate() throws LockedException,
+            NotReadyException, RobustEstimatorException {
 
         final var randomizer = new UniformRandomizer();
 
@@ -812,6 +855,80 @@ class PROSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener
         assertEquals(0.0, point.distanceTo(point2), ABSOLUTE_ERROR);
     }
 
+    @Test
+    void estimate_whenSeeded_returnsSameResult() throws LockedException, NotReadyException, RobustEstimatorException {
+
+        final var random = new Random(DATA_SEED);
+        final var uniform = new UniformRandomizer(random);
+        final var noise = new GaussianRandomizer(random, 0.0, SEEDED_NOISE_STD);
+        final var error = new GaussianRandomizer(random, 0.0, STD_ERROR);
+        final var target = new HomogeneousPoint2D(
+                uniform.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE), uniform.nextDouble(MIN_RANDOM_VALUE,
+                        MAX_RANDOM_VALUE), 1.0);
+
+        final var samples = new ArrayList<Line2D>();
+        final var qualityScores = new double[SEEDED_SAMPLES];
+        for (var i = 0; i < SEEDED_SAMPLES; i++) {
+            final var outlier = uniform.nextInt(0, 100) < SEEDED_OUTLIER_PERCENTAGE;
+            final var gaussian = outlier ? error : noise;
+            Point2D other;
+            do {
+                other = new HomogeneousPoint2D(uniform.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                        uniform.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE), 1.0);
+            } while (other.distanceTo(target) < (MAX_RANDOM_VALUE - MIN_RANDOM_VALUE) / 10.0);
+            final var line = new Line2D(target, other);
+            final var sample = new Line2D(line.getA() + gaussian.nextDouble(), line.getB() + gaussian.nextDouble(),
+                    line.getC() + gaussian.nextDouble());
+            // samples are normalized beforehand because refiners normalize them in place, which would make the
+            // first estimation see differently scaled samples than the following ones
+            sample.normalize();
+            samples.add(sample);
+            qualityScores[i] = outlier ? uniform.nextDouble(0.0, 0.7) : uniform.nextDouble(0.3, 1.0);
+        }
+
+        final var estimator1 = createSeededEstimator(samples, qualityScores, SEED, true);
+        final var estimator2 = createSeededEstimator(samples, qualityScores, SEED, true);
+
+        assertEquals(SEED, estimator1.getSeed());
+        assertEquals(SEED, estimator2.getSeed());
+
+        final var result1 = estimator1.estimate();
+        final var inliers1 = (BitSet) estimator1.getInliersData().getInliers().clone();
+        final var result2 = estimator1.estimate();
+        final var result3 = estimator2.estimate();
+
+        assertArrayEquals(toArray(result1), toArray(result2), 0.0);
+        assertArrayEquals(toArray(result1), toArray(result3), 0.0);
+        assertEquals(inliers1, estimator1.getInliersData().getInliers());
+        assertEquals(inliers1, estimator2.getInliersData().getInliers());
+
+        // the seed must reach the sampler: without refinement different seeds must give different results
+        final var reference = toArray(createSeededEstimator(samples, qualityScores, SEED, false).estimate());
+        assertArrayEquals(reference, toArray(createSeededEstimator(samples, qualityScores, SEED, false).estimate()),
+                0.0);
+        var anyDifferent = false;
+        for (var k = 1; k <= SEEDED_DIFFERENT_SEEDS && !anyDifferent; k++) {
+            final var other = toArray(createSeededEstimator(samples, qualityScores, SEED + k, false).estimate());
+            anyDifferent = !Arrays.equals(reference, other);
+        }
+        assertTrue(anyDifferent);
+    }
+
+    private PROSACPoint2DRobustEstimator createSeededEstimator(final List<Line2D> samples,
+            final double[] qualityScores, final long seed, final boolean refined)
+            throws LockedException {
+        final var estimator = new PROSACPoint2DRobustEstimator(this, samples, qualityScores);
+        estimator.setThreshold(THRESHOLD);
+        estimator.setResultRefined(refined);
+        estimator.setCovarianceKept(false);
+        estimator.setSeed(seed);
+        return estimator;
+    }
+
+    private static double[] toArray(final Point2D r) {
+        return new double[]{r.getHomX(), r.getHomY(), r.getHomW()};
+    }
+
     private void reset() {
         estimateStart = estimateEnd = estimateNextIteration = estimateProgressChange = 0;
     }
@@ -820,6 +937,7 @@ class PROSACPoint2DRobustEstimatorTest implements Point2DRobustEstimatorListener
         assertThrows(LockedException.class, () -> estimator.setThreshold(0.5));
         assertThrows(LockedException.class, () -> estimator.setListener(null));
         assertThrows(LockedException.class, () -> estimator.setProgressDelta(0.5f));
+        assertThrows(LockedException.class, () -> estimator.setSeed(1L));
         assertThrows(LockedException.class, () -> estimator.setConfidence(0.5));
         assertThrows(LockedException.class, () -> estimator.setMaxIterations(5));
         assertThrows(LockedException.class, () -> estimator.setLines(null));

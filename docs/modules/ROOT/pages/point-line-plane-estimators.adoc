@@ -351,6 +351,8 @@ its `estimatePreliminarSolutions`/`computeResidual` pair to `com.irurueta.numeri
 `RANSACRobustEstimator<T>`, `LMedSRobustEstimator<T>`, etc., as xref:estimators.adoc#shared-architecture[] describes for all
 twelve hierarchies.
 
+See xref:estimators.adoc#reproducible-estimations[] to make a robust estimation reproducible with `setSeed`.
+
 What differs between the five variants is what xref:estimators.adoc[] describes in the abstract; for this
 line/point/plane fitting problem:
 

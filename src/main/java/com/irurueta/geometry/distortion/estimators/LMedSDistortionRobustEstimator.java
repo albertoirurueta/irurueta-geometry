@@ -240,6 +240,7 @@ public class LMedSDistortionRobustEstimator extends DistortionRobustEstimator {
             innerEstimator.setConfidence(confidence);
             innerEstimator.setMaxIterations(maxIterations);
             innerEstimator.setProgressDelta(progressDelta);
+            innerEstimator.setSeed(seed);
             innerEstimator.setStopThreshold(stopThreshold);
 
             final var distortion = innerEstimator.estimate();

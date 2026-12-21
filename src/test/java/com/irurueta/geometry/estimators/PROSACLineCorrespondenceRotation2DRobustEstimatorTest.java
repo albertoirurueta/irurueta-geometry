@@ -17,7 +17,6 @@ package com.irurueta.geometry.estimators;
 
 import com.irurueta.geometry.Line2D;
 import com.irurueta.geometry.Rotation2D;
-import com.irurueta.numerical.robust.RobustEstimatorException;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
 import org.junit.jupiter.api.Test;
 
@@ -47,6 +46,11 @@ class PROSACLineCorrespondenceRotation2DRobustEstimatorTest implements Rotation2
      * Seed for the random generator used in randomized tests.
      */
     private static final long SEED = 7405L;
+
+    /**
+     * Seed set to estimators to make estimations reproducible.
+     */
+    private static final long ESTIMATOR_SEED = 1234L;
 
     /**
      * Number of times randomized estimations are repeated.
@@ -120,6 +124,17 @@ class PROSACLineCorrespondenceRotation2DRobustEstimatorTest implements Rotation2
      * Valid maximum number of iterations to be set.
      */
     private static final int VALID_MAX_ITERATIONS = 10;
+
+    // seeded estimation checks
+    private static final long SEED_CHECK_DATA_SEED = 7405L;
+
+    private static final long SEED_CHECK_ESTIMATOR_SEED = 1234L;
+
+    private static final int SEED_CHECK_SAMPLES = 200;
+
+    private static final double SEED_CHECK_NOISE_STD = 1e-3;
+
+    private static final double SEED_CHECK_THRESHOLD = 3e-3;
 
     /**
      * Number of events notified to the listener when estimation starts.
@@ -225,6 +240,7 @@ class PROSACLineCorrespondenceRotation2DRobustEstimatorTest implements Rotation2
         assertEquals(LineCorrespondenceRotation2DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(LineCorrespondenceRotation2DRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertEquals(LineCorrespondenceRotation2DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0f);
+        assertNull(estimator.getSeed());
         assertEquals(RobustEstimatorMethod.PROSAC, estimator.getMethod());
         assertNull(estimator.getInputLines());
         assertNull(estimator.getOutputLines());
@@ -257,6 +273,7 @@ class PROSACLineCorrespondenceRotation2DRobustEstimatorTest implements Rotation2
         assertEquals(LineCorrespondenceRotation2DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(LineCorrespondenceRotation2DRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertEquals(LineCorrespondenceRotation2DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0f);
+        assertNull(estimator.getSeed());
         assertEquals(RobustEstimatorMethod.PROSAC, estimator.getMethod());
         assertSame(inputLines, estimator.getInputLines());
         assertSame(outputLines, estimator.getOutputLines());
@@ -287,6 +304,7 @@ class PROSACLineCorrespondenceRotation2DRobustEstimatorTest implements Rotation2
         assertEquals(LineCorrespondenceRotation2DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(LineCorrespondenceRotation2DRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertEquals(LineCorrespondenceRotation2DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0f);
+        assertNull(estimator.getSeed());
         assertEquals(RobustEstimatorMethod.PROSAC, estimator.getMethod());
         assertNull(estimator.getInputLines());
         assertNull(estimator.getOutputLines());
@@ -319,6 +337,7 @@ class PROSACLineCorrespondenceRotation2DRobustEstimatorTest implements Rotation2
         assertEquals(LineCorrespondenceRotation2DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(LineCorrespondenceRotation2DRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertEquals(LineCorrespondenceRotation2DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0f);
+        assertNull(estimator.getSeed());
         assertEquals(RobustEstimatorMethod.PROSAC, estimator.getMethod());
         assertSame(inputLines, estimator.getInputLines());
         assertSame(outputLines, estimator.getOutputLines());
@@ -350,6 +369,7 @@ class PROSACLineCorrespondenceRotation2DRobustEstimatorTest implements Rotation2
         assertEquals(LineCorrespondenceRotation2DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(LineCorrespondenceRotation2DRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertEquals(LineCorrespondenceRotation2DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0f);
+        assertNull(estimator.getSeed());
         assertEquals(RobustEstimatorMethod.PROSAC, estimator.getMethod());
         assertNull(estimator.getInputLines());
         assertNull(estimator.getOutputLines());
@@ -383,6 +403,7 @@ class PROSACLineCorrespondenceRotation2DRobustEstimatorTest implements Rotation2
         assertEquals(LineCorrespondenceRotation2DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(LineCorrespondenceRotation2DRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertEquals(LineCorrespondenceRotation2DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0f);
+        assertNull(estimator.getSeed());
         assertEquals(RobustEstimatorMethod.PROSAC, estimator.getMethod());
         assertSame(inputLines, estimator.getInputLines());
         assertSame(outputLines, estimator.getOutputLines());
@@ -414,6 +435,7 @@ class PROSACLineCorrespondenceRotation2DRobustEstimatorTest implements Rotation2
         assertEquals(LineCorrespondenceRotation2DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(LineCorrespondenceRotation2DRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertEquals(LineCorrespondenceRotation2DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0f);
+        assertNull(estimator.getSeed());
         assertEquals(RobustEstimatorMethod.PROSAC, estimator.getMethod());
         assertNull(estimator.getInputLines());
         assertNull(estimator.getOutputLines());
@@ -447,6 +469,7 @@ class PROSACLineCorrespondenceRotation2DRobustEstimatorTest implements Rotation2
         assertEquals(LineCorrespondenceRotation2DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(LineCorrespondenceRotation2DRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertEquals(LineCorrespondenceRotation2DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0f);
+        assertNull(estimator.getSeed());
         assertEquals(RobustEstimatorMethod.PROSAC, estimator.getMethod());
         assertSame(inputLines, estimator.getInputLines());
         assertSame(outputLines, estimator.getOutputLines());
@@ -758,6 +781,88 @@ class PROSACLineCorrespondenceRotation2DRobustEstimatorTest implements Rotation2
     }
 
     /**
+     * Checks that seed is null by default and can be updated.
+     *
+     * @throws LockedException if estimator is locked.
+     */
+    @Test
+    void setSeed_whenValueProvided_updatesValue() throws LockedException {
+        final var estimator = new PROSACLineCorrespondenceRotation2DRobustEstimator();
+
+        assertNull(estimator.getSeed());
+
+        estimator.setSeed(ESTIMATOR_SEED);
+        assertEquals(ESTIMATOR_SEED, estimator.getSeed());
+
+        estimator.setSeed(null);
+        assertNull(estimator.getSeed());
+    }
+
+    /**
+     * Checks that estimators configured with the same seed return the same result for the same data (up to round-off),
+     * both when estimating repeatedly and when using different instances.
+     *
+     * @throws Exception if estimation fails.
+     */
+    @Test
+    void estimate_whenSeeded_returnsSameResult() throws Exception {
+        final var random = new Random(SEED_CHECK_DATA_SEED);
+        final var transformation = new Rotation2D(0.3);
+        final var inputItems = new ArrayList<Line2D>(SEED_CHECK_SAMPLES);
+        final var outputItems = new ArrayList<Line2D>(SEED_CHECK_SAMPLES);
+        final var qualityScores = new double[SEED_CHECK_SAMPLES];
+        for (var i = 0; i < SEED_CHECK_SAMPLES; i++) {
+            final var outlier = i % 5 == 0;
+            final var phi = (2.0 * random.nextDouble() - 1.0) * Math.PI;
+            final var inputItem = new Line2D(Math.cos(phi), Math.sin(phi), random.nextDouble() * 10.0 - 5.0);
+            final var expected = new Line2D();
+            transformation.rotate(inputItem, expected);
+            expected.normalize();
+            final var errorA = outlier ? (0.5 + 0.5 * random.nextDouble())
+                    : SEED_CHECK_NOISE_STD * random.nextGaussian();
+            final var errorB = outlier ? -(0.5 + 0.5 * random.nextDouble())
+                    : SEED_CHECK_NOISE_STD * random.nextGaussian();
+            final var errorC = outlier ? (0.5 + 0.5 * random.nextDouble())
+                    : SEED_CHECK_NOISE_STD * random.nextGaussian();
+            inputItems.add(inputItem);
+            outputItems.add(new Line2D(expected.getA() + errorA, expected.getB() + errorB,
+                    expected.getC() + errorC));
+            // noisy scores: top ranked samples include outliers, so the sampled subsets matter
+            qualityScores[i] = outlier ? 0.2 + 0.7 * random.nextDouble() : 0.5 + 0.5 * random.nextDouble();
+        }
+
+        // refinement normalizes provided samples in place, so they are normalized up front to make
+        // every estimation see exactly the same data
+        for (final var item : inputItems) {
+            item.normalize();
+        }
+        for (final var item : outputItems) {
+            item.normalize();
+        }
+
+        final var estimatorA = createSeededEstimator(
+                inputItems, outputItems, qualityScores, SEED_CHECK_ESTIMATOR_SEED, true);
+        final var result1 = toParams(estimatorA.estimate());
+        final var inliers1 = estimatorA.getInliersData().getInliers();
+        final var result2 = toParams(estimatorA.estimate());
+        final var inliers2 = estimatorA.getInliersData().getInliers();
+
+        final var estimatorB = createSeededEstimator(
+                inputItems, outputItems, qualityScores, SEED_CHECK_ESTIMATOR_SEED, true);
+        final var result3 = toParams(estimatorB.estimate());
+        final var inliers3 = estimatorB.getInliersData().getInliers();
+
+        assertArrayEquals(result1, result2, 0.0);
+        assertArrayEquals(result1, result3, 0.0);
+        assertEquals(inliers1, inliers2);
+        assertEquals(inliers1, inliers3);
+
+        // PROSAC / PROMedS pick a single sample per subset for rotations (the minimum size is 1) and
+        // that sample is the next one in quality order, so the sampled subsets (and hence the result)
+        // do not depend on the seed: seed sensitivity cannot be checked for this estimator
+    }
+
+    /**
      * Checks that estimating without input data throws a NotReadyException.
      */
     @Test
@@ -770,7 +875,7 @@ class PROSACLineCorrespondenceRotation2DRobustEstimatorTest implements Rotation2
     /**
      * Checks that, without refinement, the estimated rotation matches
      * the true one despite the outliers, and that every outlier is
-     * discarded and inliers and residuals are kept.
+     * discarded  and residuals are kept.
      *
      * @throws Exception if estimation fails.
      */
@@ -900,6 +1005,23 @@ class PROSACLineCorrespondenceRotation2DRobustEstimatorTest implements Rotation2
         assertFalse(estimator.isLocked());
     }
 
+    private static PROSACLineCorrespondenceRotation2DRobustEstimator createSeededEstimator(
+            final List<Line2D> inputItems, final List<Line2D> outputItems,
+            final double[] qualityScores,
+            final long seed, final boolean refined) throws LockedException {
+        final var estimator = new PROSACLineCorrespondenceRotation2DRobustEstimator(
+                inputItems, outputItems, qualityScores);
+        estimator.setThreshold(SEED_CHECK_THRESHOLD);
+        estimator.setSeed(seed);
+        estimator.setResultRefined(refined);
+        estimator.setComputeAndKeepInliersEnabled(true);
+        return estimator;
+    }
+
+    private static double[] toParams(final Rotation2D result) {
+        return new double[]{result.getTheta()};
+    }
+
     /**
      * Resets counters of listener events.
      */
@@ -923,6 +1045,7 @@ class PROSACLineCorrespondenceRotation2DRobustEstimatorTest implements Rotation2
         assertThrows(LockedException.class, () -> estimator.setListener(this));
         assertThrows(LockedException.class, () -> estimator.setProgressDelta(VALID_PROGRESS_DELTA));
         assertThrows(LockedException.class, () -> estimator.setConfidence(VALID_CONFIDENCE));
+        assertThrows(LockedException.class, () -> estimator.setSeed(ESTIMATOR_SEED));
         assertThrows(LockedException.class, () -> estimator.setMaxIterations(VALID_MAX_ITERATIONS));
         assertThrows(LockedException.class, () -> estimator.setLines(lines, lines));
         assertThrows(LockedException.class, () -> estimator.setResultRefined(true));

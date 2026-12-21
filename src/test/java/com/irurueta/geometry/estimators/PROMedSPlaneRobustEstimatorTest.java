@@ -25,11 +25,20 @@ import com.irurueta.statistics.UniformRandomizer;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class PROMedSPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
+
+    private static final long SEED = 1234L;
+
+    private static final long DATA_SEED = 5678L;
+    private static final int SEEDED_SAMPLES = 300;
+    private static final int SEEDED_OUTLIER_PERCENTAGE = 20;
+    private static final int SEEDED_DIFFERENT_SEEDS = 10;
 
     private static final double MIN_RANDOM_VALUE = -1.0;
 
@@ -42,6 +51,7 @@ class PROMedSPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
     private static final int MAX_POINTS = 1000;
 
     private static final double STOP_THRESHOLD = 1.0;
+    private static final double SEEDED_NOISE_STD = STOP_THRESHOLD / 10.0;
 
     private static final double MIN_SCORE_ERROR = -0.3;
 
@@ -113,6 +123,7 @@ class PROMedSPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
         assertFalse(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(PlaneRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(PlaneRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(PlaneRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertNull(estimator.getPoints());
@@ -134,6 +145,7 @@ class PROMedSPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
         assertFalse(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(PlaneRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(PlaneRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(PlaneRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertSame(points, estimator.getPoints());
@@ -177,6 +189,7 @@ class PROMedSPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
         assertTrue(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(PlaneRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(PlaneRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(PlaneRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertNull(estimator.getPoints());
@@ -193,6 +206,7 @@ class PROMedSPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
         assertTrue(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(PlaneRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(PlaneRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(PlaneRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertSame(points, estimator.getPoints());
@@ -213,6 +227,7 @@ class PROMedSPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
         assertFalse(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(PlaneRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(PlaneRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(PlaneRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertNull(estimator.getPoints());
@@ -233,6 +248,7 @@ class PROMedSPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
         assertFalse(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(PlaneRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(PlaneRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(PlaneRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertSame(points, estimator.getPoints());
@@ -253,6 +269,7 @@ class PROMedSPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
         assertTrue(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(PlaneRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(PlaneRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(PlaneRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertNull(estimator.getPoints());
@@ -272,6 +289,7 @@ class PROMedSPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
         assertTrue(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(PlaneRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(PlaneRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(PlaneRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertSame(points, estimator.getPoints());
@@ -323,6 +341,7 @@ class PROMedSPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
 
         // check default value
         assertEquals(PlaneRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
 
         // set new value
         estimator.setProgressDelta(0.5f);
@@ -423,6 +442,25 @@ class PROMedSPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
     }
 
     @Test
+    void setSeed_whenValueProvided_updatesValue() throws LockedException {
+        final var estimator = new PROMedSPlaneRobustEstimator();
+
+        // check default value
+        assertNull(estimator.getSeed());
+
+        // set new value
+        estimator.setSeed(SEED);
+
+        // check correctness
+        assertEquals(SEED, estimator.getSeed());
+
+        // reset to no seed
+        estimator.setSeed(null);
+
+        assertNull(estimator.getSeed());
+    }
+
+    @Test
     void estimate_whenValidData_returnsExpectedEstimate()
             throws LockedException, NotReadyException, RobustEstimatorException {
 
@@ -519,6 +557,71 @@ class PROMedSPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
         }
     }
 
+    @Test
+    void estimate_whenSeeded_returnsSameResult() throws LockedException, NotReadyException, RobustEstimatorException {
+
+        final var random = new Random(DATA_SEED);
+        final var uniform = new UniformRandomizer(random);
+        final var noise = new GaussianRandomizer(random, 0.0, SEEDED_NOISE_STD);
+        final var error = new GaussianRandomizer(random, 0.0, STD_ERROR);
+        final var a = uniform.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var b = uniform.nextDouble(0.5, 1.0);
+        final var c = uniform.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var d = uniform.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+
+        final var samples = new ArrayList<Point3D>();
+        final var qualityScores = new double[SEEDED_SAMPLES];
+        for (var i = 0; i < SEEDED_SAMPLES; i++) {
+            final var outlier = uniform.nextInt(0, 100) < SEEDED_OUTLIER_PERCENTAGE;
+            final var gaussian = outlier ? error : noise;
+            final var x = uniform.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+            final var z = uniform.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+            final var y = -(a * x + c * z + d) / b;
+            final var sample = new HomogeneousPoint3D(x + gaussian.nextDouble(), y + gaussian.nextDouble(),
+                    z + gaussian.nextDouble(), 1.0);
+            // samples are normalized beforehand because refiners normalize them in place, which would make the
+            // first estimation see differently scaled samples than the following ones
+            sample.normalize();
+            samples.add(sample);
+            qualityScores[i] = outlier ? uniform.nextDouble(0.0, 0.7) : uniform.nextDouble(0.3, 1.0);
+        }
+
+        final var estimator1 = createSeededEstimator(samples, qualityScores, SEED);
+        final var estimator2 = createSeededEstimator(samples, qualityScores, SEED);
+
+        assertEquals(SEED, estimator1.getSeed());
+        assertEquals(SEED, estimator2.getSeed());
+
+        final var result1 = estimator1.estimate();
+        final var result2 = estimator1.estimate();
+        final var result3 = estimator2.estimate();
+
+        assertArrayEquals(toArray(result1), toArray(result2), 0.0);
+        assertArrayEquals(toArray(result1), toArray(result3), 0.0);
+
+        // the seed must reach the sampler: without refinement different seeds must give different results
+        final var reference = toArray(createSeededEstimator(samples, qualityScores, SEED).estimate());
+        var anyDifferent = false;
+        for (var k = 1; k <= SEEDED_DIFFERENT_SEEDS && !anyDifferent; k++) {
+            final var other = toArray(createSeededEstimator(samples, qualityScores, SEED + k).estimate());
+            anyDifferent = !Arrays.equals(reference, other);
+        }
+        assertTrue(anyDifferent);
+    }
+
+    private PROMedSPlaneRobustEstimator createSeededEstimator(final List<Point3D> samples,
+            final double[] qualityScores, final long seed)
+            throws LockedException {
+        final var estimator = new PROMedSPlaneRobustEstimator(this, samples, qualityScores);
+        estimator.setStopThreshold(STOP_THRESHOLD);
+        estimator.setSeed(seed);
+        return estimator;
+    }
+
+    private static double[] toArray(final Plane r) {
+        return new double[]{r.getA(), r.getB(), r.getC(), r.getD()};
+    }
+
     private void reset() {
         estimateStart = estimateEnd = estimateNextIteration = estimateProgressChange = 0;
     }
@@ -527,6 +630,7 @@ class PROMedSPlaneRobustEstimatorTest implements PlaneRobustEstimatorListener {
         assertThrows(LockedException.class, () -> estimator.setStopThreshold(0.5));
         assertThrows(LockedException.class, () -> estimator.setListener(null));
         assertThrows(LockedException.class, () -> estimator.setProgressDelta(0.5f));
+        assertThrows(LockedException.class, () -> estimator.setSeed(1L));
         assertThrows(LockedException.class, () -> estimator.setConfidence(0.5));
         assertThrows(LockedException.class, () -> estimator.setMaxIterations(5));
         assertThrows(LockedException.class, () -> estimator.setPoints(null));

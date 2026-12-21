@@ -16,6 +16,10 @@
 package com.irurueta.geometry.estimators;
 
 import com.irurueta.geometry.*;
+import com.irurueta.geometry.ColinearPointsException;
+import com.irurueta.geometry.HomogeneousPoint3D;
+import com.irurueta.geometry.Plane;
+import com.irurueta.geometry.Point3D;
 import com.irurueta.numerical.robust.RobustEstimatorException;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
 import com.irurueta.statistics.GaussianRandomizer;
@@ -23,10 +27,21 @@ import com.irurueta.statistics.UniformRandomizer;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.BitSet;
+import java.util.List;
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class RANSACPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener {
+
+    private static final long SEED = 1234L;
+
+    private static final long DATA_SEED = 5678L;
+    private static final int SEEDED_SAMPLES = 300;
+    private static final int SEEDED_OUTLIER_PERCENTAGE = 20;
+    private static final int SEEDED_DIFFERENT_SEEDS = 10;
 
     private static final double MIN_RANDOM_VALUE = -100.0;
     private static final double MAX_RANDOM_VALUE = 100.0;
@@ -37,6 +52,7 @@ class RANSACPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener
     private static final int MAX_LINES = 1000;
 
     private static final double THRESHOLD = 1e-6;
+    private static final double SEEDED_NOISE_STD = THRESHOLD / 10.0;
 
     private static final double STD_ERROR = 100.0;
 
@@ -105,6 +121,7 @@ class RANSACPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener
         assertFalse(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(Point3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(Point3DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(Point3DRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertNull(estimator.getPlanes());
@@ -133,6 +150,7 @@ class RANSACPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener
         assertFalse(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(Point3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(Point3DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(Point3DRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertSame(planes, estimator.getPlanes());
@@ -183,6 +201,7 @@ class RANSACPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener
         assertTrue(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(Point3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(Point3DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(Point3DRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertNull(estimator.getPlanes());
@@ -206,6 +225,7 @@ class RANSACPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener
         assertTrue(estimator.isListenerAvailable());
         assertFalse(estimator.isLocked());
         assertEquals(Point3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(Point3DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(Point3DRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertSame(planes, estimator.getPlanes());
@@ -261,6 +281,7 @@ class RANSACPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener
 
         // check default value
         assertEquals(Point3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0);
+        assertNull(estimator.getSeed());
 
         // set new value
         estimator.setProgressDelta(0.5f);
@@ -416,7 +437,27 @@ class RANSACPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener
     }
 
     @Test
-    void estimate_whenRefinementIsDisabled_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException,
+    void setSeed_whenValueProvided_updatesValue() throws LockedException {
+        final var estimator = new RANSACPoint3DRobustEstimator();
+
+        // check default value
+        assertNull(estimator.getSeed());
+
+        // set new value
+        estimator.setSeed(SEED);
+
+        // check correctness
+        assertEquals(SEED, estimator.getSeed());
+
+        // reset to no seed
+        estimator.setSeed(null);
+
+        assertNull(estimator.getSeed());
+    }
+
+    @Test
+    void estimate_whenRefinementIsDisabled_returnsAccurateEstimate() throws LockedException, NotReadyException,
+            RobustEstimatorException,
             ColinearPointsException {
 
         final var randomizer = new UniformRandomizer();
@@ -506,7 +547,8 @@ class RANSACPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener
     }
 
     @Test
-    void estimate_whenRefinementUsesInhomogeneousCoordinates_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException,
+    void estimate_whenRefinementUsesInhomogeneousCoordinates_returnsAccurateEstimate() throws LockedException,
+            NotReadyException, RobustEstimatorException,
             ColinearPointsException {
 
         final var randomizer = new UniformRandomizer();
@@ -607,7 +649,8 @@ class RANSACPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener
     }
 
     @Test
-    void estimate_whenRefinementUsesHomogeneousCoordinates_returnsAccurateEstimate() throws LockedException, NotReadyException, RobustEstimatorException,
+    void estimate_whenRefinementUsesHomogeneousCoordinates_returnsAccurateEstimate() throws LockedException,
+            NotReadyException, RobustEstimatorException,
             ColinearPointsException {
 
         final var randomizer = new UniformRandomizer();
@@ -706,6 +749,87 @@ class RANSACPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener
         assertEquals(0.0, point.distanceTo(point2), ABSOLUTE_ERROR);
     }
 
+    @Test
+    void estimate_whenSeeded_returnsSameResult() throws LockedException, NotReadyException, RobustEstimatorException,
+            ColinearPointsException {
+
+        final var random = new Random(DATA_SEED);
+        final var uniform = new UniformRandomizer(random);
+        final var noise = new GaussianRandomizer(random, 0.0, SEEDED_NOISE_STD);
+        final var error = new GaussianRandomizer(random, 0.0, STD_ERROR);
+        final var target = new HomogeneousPoint3D(
+                uniform.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE), uniform.nextDouble(MIN_RANDOM_VALUE,
+                        MAX_RANDOM_VALUE), uniform.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE), 1.0);
+
+        final var samples = new ArrayList<Plane>();
+        for (var i = 0; i < SEEDED_SAMPLES; i++) {
+            final var outlier = uniform.nextInt(0, 100) < SEEDED_OUTLIER_PERCENTAGE;
+            final var gaussian = outlier ? error : noise;
+            Point3D other1;
+            Point3D other2;
+            do {
+                other1 = new HomogeneousPoint3D(uniform.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                        uniform.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE), uniform.nextDouble(MIN_RANDOM_VALUE,
+                                MAX_RANDOM_VALUE), 1.0);
+            } while (other1.distanceTo(target) < (MAX_RANDOM_VALUE - MIN_RANDOM_VALUE) / 10.0);
+            do {
+                other2 = new HomogeneousPoint3D(uniform.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                        uniform.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE), uniform.nextDouble(MIN_RANDOM_VALUE,
+                                MAX_RANDOM_VALUE), 1.0);
+            } while (other2.distanceTo(target) < (MAX_RANDOM_VALUE - MIN_RANDOM_VALUE) / 10.0
+                    || other2.distanceTo(other1) < (MAX_RANDOM_VALUE - MIN_RANDOM_VALUE) / 10.0);
+            final var plane = new Plane(target, other1, other2);
+            final var sample = new Plane(plane.getA() + gaussian.nextDouble(), plane.getB() + gaussian.nextDouble(),
+                    plane.getC() + gaussian.nextDouble(),
+                    plane.getD() + gaussian.nextDouble());
+            // samples are normalized beforehand because refiners normalize them in place, which would make the
+            // first estimation see differently scaled samples than the following ones
+            sample.normalize();
+            samples.add(sample);
+        }
+
+        final var estimator1 = createSeededEstimator(samples, SEED, true);
+        final var estimator2 = createSeededEstimator(samples, SEED, true);
+
+        assertEquals(SEED, estimator1.getSeed());
+        assertEquals(SEED, estimator2.getSeed());
+
+        final var result1 = estimator1.estimate();
+        final var inliers1 = (BitSet) estimator1.getInliersData().getInliers().clone();
+        final var result2 = estimator1.estimate();
+        final var result3 = estimator2.estimate();
+
+        assertArrayEquals(toArray(result1), toArray(result2), 0.0);
+        assertArrayEquals(toArray(result1), toArray(result3), 0.0);
+        assertEquals(inliers1, estimator1.getInliersData().getInliers());
+        assertEquals(inliers1, estimator2.getInliersData().getInliers());
+
+        // the seed must reach the sampler: without refinement different seeds must give different results
+        final var reference = toArray(createSeededEstimator(samples, SEED, false).estimate());
+        assertArrayEquals(reference, toArray(createSeededEstimator(samples, SEED, false).estimate()), 0.0);
+        var anyDifferent = false;
+        for (var k = 1; k <= SEEDED_DIFFERENT_SEEDS && !anyDifferent; k++) {
+            final var other = toArray(createSeededEstimator(samples, SEED + k, false).estimate());
+            anyDifferent = !Arrays.equals(reference, other);
+        }
+        assertTrue(anyDifferent);
+    }
+
+    private RANSACPoint3DRobustEstimator createSeededEstimator(final List<Plane> samples, final long seed,
+            final boolean refined)
+            throws LockedException {
+        final var estimator = new RANSACPoint3DRobustEstimator(this, samples);
+        estimator.setThreshold(THRESHOLD);
+        estimator.setResultRefined(refined);
+        estimator.setCovarianceKept(false);
+        estimator.setSeed(seed);
+        return estimator;
+    }
+
+    private static double[] toArray(final Point3D r) {
+        return new double[]{r.getHomX(), r.getHomY(), r.getHomZ(), r.getHomW()};
+    }
+
     private void reset() {
         estimateStart = estimateEnd = estimateNextIteration = estimateProgressChange = 0;
     }
@@ -714,6 +838,7 @@ class RANSACPoint3DRobustEstimatorTest implements Point3DRobustEstimatorListener
         assertThrows(LockedException.class, () -> estimator.setThreshold(0.5));
         assertThrows(LockedException.class, () -> estimator.setListener(null));
         assertThrows(LockedException.class, () -> estimator.setProgressDelta(0.5f));
+        assertThrows(LockedException.class, () -> estimator.setSeed(1L));
         assertThrows(LockedException.class, () -> estimator.setConfidence(0.5));
         assertThrows(LockedException.class, () -> estimator.setMaxIterations(5));
         assertThrows(LockedException.class, () -> estimator.setPlanes(null));

@@ -27,6 +27,10 @@ import com.irurueta.statistics.UniformRandomizer;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.BitSet;
+import java.util.List;
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -46,6 +50,14 @@ class RANSACPlaneCorrespondenceProjectiveTransformation3DRobustEstimatorTest
     private static final double STD_ERROR = 100.0;
 
     private static final int PERCENTAGE_OUTLIER = 20;
+
+    private static final long SEED = 1234L;
+
+    // seed of the random generator used to create deterministic data
+    private static final long DATA_SEED = 4321L;
+
+    // number of different seeds tried to check that the seed reaches the sampler
+    private static final int SEED_VARIATIONS = 5;
 
     private int estimateStart;
     private int estimateEnd;
@@ -123,6 +135,7 @@ class RANSACPlaneCorrespondenceProjectiveTransformation3DRobustEstimatorTest
         assertFalse(estimator.isLocked());
         assertEquals(ProjectiveTransformation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
         assertNull(estimator.getInliersData());
         assertEquals(ProjectiveTransformation3DRobustEstimator.DEFAULT_REFINE_RESULT, estimator.isResultRefined());
         assertFalse(estimator.isCovarianceKept());
@@ -155,6 +168,7 @@ class RANSACPlaneCorrespondenceProjectiveTransformation3DRobustEstimatorTest
         assertFalse(estimator.isLocked());
         assertEquals(ProjectiveTransformation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
         assertNull(estimator.getInliersData());
         assertEquals(ProjectiveTransformation3DRobustEstimator.DEFAULT_REFINE_RESULT, estimator.isResultRefined());
         assertFalse(estimator.isCovarianceKept());
@@ -189,6 +203,7 @@ class RANSACPlaneCorrespondenceProjectiveTransformation3DRobustEstimatorTest
         assertFalse(estimator.isLocked());
         assertEquals(ProjectiveTransformation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
         assertNull(estimator.getInliersData());
         assertEquals(ProjectiveTransformation3DRobustEstimator.DEFAULT_REFINE_RESULT, estimator.isResultRefined());
         assertFalse(estimator.isCovarianceKept());
@@ -215,6 +230,7 @@ class RANSACPlaneCorrespondenceProjectiveTransformation3DRobustEstimatorTest
         assertFalse(estimator.isLocked());
         assertEquals(ProjectiveTransformation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
         assertNull(estimator.getInliersData());
         assertEquals(ProjectiveTransformation3DRobustEstimator.DEFAULT_REFINE_RESULT, estimator.isResultRefined());
         assertFalse(estimator.isCovarianceKept());
@@ -343,6 +359,7 @@ class RANSACPlaneCorrespondenceProjectiveTransformation3DRobustEstimatorTest
         // check default value
         assertEquals(ProjectiveTransformation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
 
         // set new value
         estimator.setProgressDelta(0.5f);
@@ -604,6 +621,161 @@ class RANSACPlaneCorrespondenceProjectiveTransformation3DRobustEstimatorTest
         }
     }
 
+    @Test
+    void setSeed_whenValueProvided_updatesValue() throws LockedException {
+        final var estimator = new RANSACPlaneCorrespondenceProjectiveTransformation3DRobustEstimator();
+
+        // check default value
+        assertNull(estimator.getSeed());
+
+        // set new value
+        estimator.setSeed(1234L);
+
+        // check correctness
+        assertEquals(1234L, estimator.getSeed());
+
+        // restore unseeded sampling
+        estimator.setSeed(null);
+
+        assertNull(estimator.getSeed());
+    }
+
+    @Test
+    void estimate_whenSeeded_returnsSameResult() throws AlgebraException, LockedException, NotReadyException,
+            RobustEstimatorException {
+        final var dataRandom = new Random(DATA_SEED);
+        // create an affine transformation
+        Matrix a;
+        do {
+            // ensure A matrix is invertible
+            a = Matrix.createWithUniformRandomValues(ProjectiveTransformation3D.INHOM_COORDS,
+                    ProjectiveTransformation3D.INHOM_COORDS, -1.0, 1.0, dataRandom);
+            final var norm = Utils.normF(a);
+            // normalize T to increase accuracy
+            a.multiplyByScalar(1.0 / norm);
+        } while (Utils.rank(a) < ProjectiveTransformation3D.INHOM_COORDS);
+
+        final var translation = new double[ProjectiveTransformation3D.INHOM_COORDS];
+        final var randomizer = new UniformRandomizer(dataRandom);
+        randomizer.fill(translation, -1.0, 1.0);
+
+        final var transformation1 = new ProjectiveTransformation3D(a, translation);
+
+        // generate random planes
+        final var nPlanes = randomizer.nextInt(MIN_LINES, MAX_LINES);
+        final var inputPlanes = new ArrayList<Plane>();
+        final var outputPlanes = new ArrayList<Plane>();
+        final var outputPlanesWithError = new ArrayList<Plane>();
+        final var errorRandomizer = new GaussianRandomizer(dataRandom, 0.0, STD_ERROR);
+        for (var i = 0; i < nPlanes; i++) {
+            final var inputPlane = new Plane(
+                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
+            final var outputPlane = transformation1.transformAndReturnNew(inputPlane);
+            final Plane outputPlaneWithError;
+            if (randomizer.nextInt(0, 100) < PERCENTAGE_OUTLIER) {
+                // line is outlier
+                final var errorA = errorRandomizer.nextDouble();
+                final var errorB = errorRandomizer.nextDouble();
+                final var errorC = errorRandomizer.nextDouble();
+                final var errorD = errorRandomizer.nextDouble();
+                outputPlaneWithError = new Plane(outputPlane.getA() + errorA,
+                        outputPlane.getB() + errorB,
+                        outputPlane.getC() + errorC,
+                        outputPlane.getD() + errorD);
+            } else {
+                // inlier line (without error)
+                outputPlaneWithError = outputPlane;
+            }
+
+            inputPlanes.add(inputPlane);
+            outputPlanes.add(outputPlane);
+            outputPlanesWithError.add(outputPlaneWithError);
+        }
+
+        // inliers carry small noise so that different sample subsets give measurably different solutions, and
+        // samples are normalized because refiners normalize them in place
+        perturbAndNormalize(inputPlanes, outputPlanesWithError, THRESHOLD / 10.0, new Random(DATA_SEED + 1));
+
+        final var estimator1 = new RANSACPlaneCorrespondenceProjectiveTransformation3DRobustEstimator(this,
+                inputPlanes, outputPlanesWithError);
+        estimator1.setThreshold(THRESHOLD);
+        estimator1.setSeed(SEED);
+        estimator1.setComputeAndKeepInliersEnabled(true);
+
+        final var estimator2 = new RANSACPlaneCorrespondenceProjectiveTransformation3DRobustEstimator(this,
+                inputPlanes, outputPlanesWithError);
+        estimator2.setThreshold(THRESHOLD);
+        estimator2.setSeed(SEED);
+        estimator2.setComputeAndKeepInliersEnabled(true);
+
+        assertEquals(SEED, estimator1.getSeed());
+
+        final var result1 = estimator1.estimate();
+        final var inliers1 = (BitSet) estimator1.getInliersData().getInliers().clone();
+        final var result2 = estimator1.estimate();
+        final var inliers2 = (BitSet) estimator1.getInliersData().getInliers().clone();
+        final var result3 = estimator2.estimate();
+        final var inliers3 = (BitSet) estimator2.getInliersData().getInliers().clone();
+
+        final var buffer1 = result1.asMatrix().getBuffer();
+        assertArrayEquals(buffer1, result2.asMatrix().getBuffer(), 0.0);
+        assertArrayEquals(buffer1, result3.asMatrix().getBuffer(), 0.0);
+        assertEquals(inliers1, inliers2);
+        assertEquals(inliers1, inliers3);
+
+        // without refinement the result depends on the sampled subsets, so a seed that is not forwarded to the
+        // sampler would be detected
+        final var unrefinedEstimator = new RANSACPlaneCorrespondenceProjectiveTransformation3DRobustEstimator(this,
+                inputPlanes, outputPlanesWithError);
+        unrefinedEstimator.setThreshold(THRESHOLD);
+        unrefinedEstimator.setResultRefined(false);
+        unrefinedEstimator.setSeed(SEED);
+        final var unrefinedBuffer = unrefinedEstimator.estimate().asMatrix().getBuffer();
+
+        var anyDifferent = false;
+        for (var k = 1; k <= SEED_VARIATIONS; k++) {
+            final var otherEstimator = new RANSACPlaneCorrespondenceProjectiveTransformation3DRobustEstimator(this,
+                    inputPlanes, outputPlanesWithError);
+            otherEstimator.setThreshold(THRESHOLD);
+            otherEstimator.setResultRefined(false);
+            otherEstimator.setSeed(SEED + k);
+            if (!Arrays.equals(unrefinedBuffer, otherEstimator.estimate().asMatrix().getBuffer())) {
+                anyDifferent = true;
+                break;
+            }
+        }
+        assertTrue(anyDifferent);
+    }
+
+    /**
+     * Adds small Gaussian noise to the output planes (so inliers are not exact and different sample subsets give
+     * different solutions) and normalizes all planes, because refiners normalize samples in place and otherwise
+     * consecutive estimations would see differently scaled samples.
+     *
+     * @param inputs  input planes.
+     * @param outputs output planes.
+     * @param std     standard deviation of the noise.
+     * @param random  random generator used for the noise.
+     */
+    private static void perturbAndNormalize(final List<Plane> inputs, final List<Plane> outputs,
+                                            final double std, final Random random) {
+        final var noise = new GaussianRandomizer(random, 0.0, std);
+        for (var i = 0; i < outputs.size(); i++) {
+            final var plane = outputs.get(i);
+            outputs.set(i, new Plane(plane.getA() + noise.nextDouble(), plane.getB() + noise.nextDouble(),
+                    plane.getC() + noise.nextDouble(), plane.getD() + noise.nextDouble()));
+        }
+        for (final var plane : inputs) {
+            plane.normalize();
+        }
+        for (final var plane : outputs) {
+            plane.normalize();
+        }
+    }
+
     private void reset() {
         estimateStart = estimateEnd = estimateNextIteration = estimateProgressChange = 0;
     }
@@ -614,6 +786,7 @@ class RANSACPlaneCorrespondenceProjectiveTransformation3DRobustEstimatorTest
         assertThrows(LockedException.class, () -> estimator.setPlanes(planes, planes));
         assertThrows(LockedException.class, () -> estimator.setListener(null));
         assertThrows(LockedException.class, () -> estimator.setProgressDelta(0.01f));
+        assertThrows(LockedException.class, () -> estimator.setSeed(1L));
         assertThrows(LockedException.class, () -> estimator.setThreshold(0.5));
         assertThrows(LockedException.class, () -> estimator.setConfidence(0.5));
         assertThrows(LockedException.class, () -> estimator.setMaxIterations(10));

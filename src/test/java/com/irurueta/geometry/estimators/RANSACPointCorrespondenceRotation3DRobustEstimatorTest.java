@@ -21,9 +21,12 @@ import com.irurueta.geometry.Point3D;
 import com.irurueta.geometry.Rotation3D;
 import com.irurueta.numerical.robust.RobustEstimatorException;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
+import com.irurueta.statistics.GaussianRandomizer;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.BitSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
@@ -48,7 +51,24 @@ class RANSACPointCorrespondenceRotation3DRobustEstimatorTest implements Rotation
     /**
      * Seed for the random generator used in randomized tests.
      */
+    /**
+     * Checks that every setter and the estimation method throw a
+     * LockedException while provided estimator is estimating.
+     *
+     * @param estimator estimator being checked.
+     */
     private static final long SEED = 7405L;
+
+    /**
+     * Seed provided to estimators to obtain reproducible results.
+     */
+    private static final long ROBUST_SEED = 1234L;
+
+    // seed of the random generator used to create deterministic data
+    private static final long DATA_SEED = 4321L;
+
+    // number of different seeds tried to check that the seed reaches the sampler
+    private static final int SEED_VARIATIONS = 5;
 
     /**
      * Number of times randomized estimations are repeated.
@@ -225,6 +245,7 @@ class RANSACPointCorrespondenceRotation3DRobustEstimatorTest implements Rotation
         assertEquals(PointCorrespondenceRotation3DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(PointCorrespondenceRotation3DRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertEquals(PointCorrespondenceRotation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0f);
+        assertNull(estimator.getSeed());
         assertEquals(RobustEstimatorMethod.RANSAC, estimator.getMethod());
         assertNull(estimator.getInputPoints());
         assertNull(estimator.getOutputPoints());
@@ -257,6 +278,7 @@ class RANSACPointCorrespondenceRotation3DRobustEstimatorTest implements Rotation
         assertEquals(PointCorrespondenceRotation3DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(PointCorrespondenceRotation3DRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertEquals(PointCorrespondenceRotation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0f);
+        assertNull(estimator.getSeed());
         assertEquals(RobustEstimatorMethod.RANSAC, estimator.getMethod());
         assertSame(inputPoints, estimator.getInputPoints());
         assertSame(outputPoints, estimator.getOutputPoints());
@@ -287,6 +309,7 @@ class RANSACPointCorrespondenceRotation3DRobustEstimatorTest implements Rotation
         assertEquals(PointCorrespondenceRotation3DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(PointCorrespondenceRotation3DRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertEquals(PointCorrespondenceRotation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0f);
+        assertNull(estimator.getSeed());
         assertEquals(RobustEstimatorMethod.RANSAC, estimator.getMethod());
         assertNull(estimator.getInputPoints());
         assertNull(estimator.getOutputPoints());
@@ -319,6 +342,7 @@ class RANSACPointCorrespondenceRotation3DRobustEstimatorTest implements Rotation
         assertEquals(PointCorrespondenceRotation3DRobustEstimator.DEFAULT_CONFIDENCE, estimator.getConfidence(), 0.0);
         assertEquals(PointCorrespondenceRotation3DRobustEstimator.DEFAULT_MAX_ITERATIONS, estimator.getMaxIterations());
         assertEquals(PointCorrespondenceRotation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(), 0.0f);
+        assertNull(estimator.getSeed());
         assertEquals(RobustEstimatorMethod.RANSAC, estimator.getMethod());
         assertSame(inputPoints, estimator.getInputPoints());
         assertSame(outputPoints, estimator.getOutputPoints());
@@ -722,6 +746,114 @@ class RANSACPointCorrespondenceRotation3DRobustEstimatorTest implements Rotation
     /**
      * Resets counters of listener events.
      */
+    @Test
+    void setSeed_whenValueProvided_updatesValue() throws LockedException {
+        final var estimator = new RANSACPointCorrespondenceRotation3DRobustEstimator();
+
+        // check default value
+        assertNull(estimator.getSeed());
+
+        // set new value
+        estimator.setSeed(ROBUST_SEED);
+
+        assertEquals(ROBUST_SEED, estimator.getSeed());
+
+        // restore unseeded sampling
+        estimator.setSeed(null);
+
+        assertNull(estimator.getSeed());
+    }
+
+    /**
+     * Checks that two estimators with the same seed and data, and consecutive estimations of
+     * the same estimator, return exactly the same result.
+     *
+     * @throws Exception if estimation fails.
+     */
+    @Test
+    void estimate_whenSeeded_returnsSameResult() throws Exception {
+        final var estimator1 = createEstimator(createNoisyData());
+        estimator1.setComputeAndKeepInliersEnabled(true);
+        estimator1.setSeed(ROBUST_SEED);
+        final var estimator2 = createEstimator(createNoisyData());
+        estimator2.setComputeAndKeepInliersEnabled(true);
+        estimator2.setSeed(ROBUST_SEED);
+
+        assertEquals(ROBUST_SEED, estimator1.getSeed());
+
+        final var result1 = estimator1.estimate();
+        final var inliers1 = (BitSet) estimator1.getInliersData().getInliers().clone();
+        final var result2 = estimator1.estimate();
+        final var inliers2 = (BitSet) estimator1.getInliersData().getInliers().clone();
+        final var result3 = estimator2.estimate();
+        final var inliers3 = (BitSet) estimator2.getInliersData().getInliers().clone();
+
+        final var buffer1 = result1.asInhomogeneousMatrix().getBuffer();
+        assertArrayEquals(buffer1, result2.asInhomogeneousMatrix().getBuffer(), 0.0);
+        assertArrayEquals(buffer1, result3.asInhomogeneousMatrix().getBuffer(), 0.0);
+        assertEquals(inliers1, inliers2);
+        assertEquals(inliers1, inliers3);
+
+        // without refinement the result depends on the sampled subsets, so a seed that is not forwarded to the
+        // sampler would be detected
+        final var unrefinedEstimator = createEstimator(createNoisyData());
+        unrefinedEstimator.setResultRefined(false);
+        unrefinedEstimator.setSeed(ROBUST_SEED);
+        final var unrefinedBuffer = unrefinedEstimator.estimate().asInhomogeneousMatrix().getBuffer();
+
+        var anyDifferent = false;
+        for (var k = 1; k <= SEED_VARIATIONS; k++) {
+            final var otherEstimator = createEstimator(createNoisyData());
+            otherEstimator.setResultRefined(false);
+            otherEstimator.setSeed(ROBUST_SEED + k);
+            if (!Arrays.equals(unrefinedBuffer, otherEstimator.estimate().asInhomogeneousMatrix().getBuffer())) {
+                anyDifferent = true;
+                break;
+            }
+        }
+        assertTrue(anyDifferent);
+    }
+
+    /**
+     * Generates deterministic data whose inliers carry small noise and whose samples are normalized.
+     *
+     * @return generated data.
+     */
+    private static TestData createNoisyData() {
+        final var data = generateData(new Random(SEED));
+        final var inputs = new ArrayList<>(data.inputPoints());
+        final var outputs = new ArrayList<>(data.outputPoints());
+        perturbAndNormalize(inputs, outputs, STOP_THRESHOLD / 10.0, new Random(DATA_SEED));
+        return new TestData(data.rotation(), inputs, outputs, data.outliers());
+    }
+
+    /**
+     * Adds small Gaussian noise to the output points (so inliers are not exact and different sample subsets give
+     * different solutions) and normalizes all points, because refiners normalize samples in place and otherwise
+     * consecutive estimations would see differently scaled samples.
+     *
+     * @param inputs  input points.
+     * @param outputs output points.
+     * @param std     standard deviation of the noise.
+     * @param random  random generator used for the noise.
+     */
+    private static void perturbAndNormalize(final List<Point3D> inputs, final List<Point3D> outputs,
+                                            final double std, final Random random) {
+        final var noise = new GaussianRandomizer(random, 0.0, std);
+        for (var i = 0; i < outputs.size(); i++) {
+            final var point = outputs.get(i);
+            final var w = point.getHomW();
+            outputs.set(i, new HomogeneousPoint3D(point.getHomX() + noise.nextDouble() * w,
+                    point.getHomY() + noise.nextDouble() * w, point.getHomZ() + noise.nextDouble() * w, w));
+        }
+        for (final var point : inputs) {
+            point.normalize();
+        }
+        for (final var point : outputs) {
+            point.normalize();
+        }
+    }
+
     private void reset() {
         estimateStart = 0;
         estimateEnd = 0;
@@ -730,10 +862,9 @@ class RANSACPointCorrespondenceRotation3DRobustEstimatorTest implements Rotation
     }
 
     /**
-     * Checks that every setter and the estimation method throw a
-     * LockedException while provided estimator is estimating.
+     * Checks that the seed is null by default, can be set and can be restored to null.
      *
-     * @param estimator estimator being checked.
+     * @throws LockedException if estimator is locked.
      */
     private void checkLocked(final RANSACPointCorrespondenceRotation3DRobustEstimator estimator) {
         assertTrue(estimator.isLocked());
@@ -741,6 +872,7 @@ class RANSACPointCorrespondenceRotation3DRobustEstimatorTest implements Rotation
         assertThrows(LockedException.class, () -> estimator.setThreshold(VALID_THRESHOLD));
         assertThrows(LockedException.class, () -> estimator.setListener(this));
         assertThrows(LockedException.class, () -> estimator.setProgressDelta(VALID_PROGRESS_DELTA));
+        assertThrows(LockedException.class, () -> estimator.setSeed(1L));
         assertThrows(LockedException.class, () -> estimator.setConfidence(VALID_CONFIDENCE));
         assertThrows(LockedException.class, () -> estimator.setMaxIterations(VALID_MAX_ITERATIONS));
         assertThrows(LockedException.class, () -> estimator.setPoints(points, points));

@@ -22,9 +22,14 @@ import com.irurueta.numerical.robust.RobustEstimatorException;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
 import com.irurueta.statistics.GaussianRandomizer;
 import com.irurueta.statistics.UniformRandomizer;
+import com.irurueta.geometry.Transformation2D;
+import com.irurueta.algebra.Matrix;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Random;
+import java.util.Arrays;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -61,6 +66,19 @@ class PROMedSLineCorrespondenceAffineTransformation2DRobustEstimatorTest
     private static final int PERCENTAGE_OUTLIER = 20;
 
     private static final int TIMES = 100;
+
+    // seeded estimation checks
+    private static final long SEED_CHECK_DATA_SEED = 7405L;
+
+    private static final long SEED_CHECK_ESTIMATOR_SEED = 1234L;
+
+    private static final int SEED_CHECK_SAMPLES = 200;
+
+    private static final int SEED_CHECK_SENSITIVITY_RUNS = 5;
+
+    private static final double SEED_CHECK_NOISE_STD = 1e-3;
+
+    private static final double SEED_CHECK_STOP_THRESHOLD = 1e-9;
 
     private int estimateStart;
 
@@ -124,6 +142,7 @@ class PROMedSLineCorrespondenceAffineTransformation2DRobustEstimatorTest
                 estimator.getStopThreshold(), 0.0);
         assertEquals(PROMedSLineCorrespondenceAffineTransformation2DRobustEstimator.DEFAULT_CONFIDENCE,
                 estimator.getConfidence(), 0.0);
+        assertNull(estimator.getSeed());
         assertEquals(PROMedSLineCorrespondenceAffineTransformation2DRobustEstimator.DEFAULT_MAX_ITERATIONS,
                 estimator.getMaxIterations());
         assertEquals(RobustEstimatorMethod.PROMEDS, estimator.getMethod());
@@ -414,6 +433,94 @@ class PROMedSLineCorrespondenceAffineTransformation2DRobustEstimatorTest
         // Force IllegalArgumentException
         final var qualityScores2 = new double[1];
         assertThrows(IllegalArgumentException.class, () -> estimator.setQualityScores(qualityScores2));
+    }
+
+    @Test
+    void setSeed_whenValueProvided_updatesValue() throws LockedException {
+        final var estimator = new PROMedSLineCorrespondenceAffineTransformation2DRobustEstimator();
+
+        // check default value
+        assertNull(estimator.getSeed());
+
+        // set new value
+        estimator.setSeed(1234L);
+
+        // check correctness
+        assertEquals(1234L, estimator.getSeed());
+
+        // disable seeding
+        estimator.setSeed(null);
+
+        assertNull(estimator.getSeed());
+    }
+
+    @Test
+    void estimate_whenSeeded_returnsSameResult() throws Exception {
+        final var random = new Random(SEED_CHECK_DATA_SEED);
+        final var matrix = new Matrix(2, 2);
+        matrix.fromArray(new double[]{1.1, 0.2, -0.1, 0.9}, false);
+        final var transformation = new AffineTransformation2D(matrix, new double[]{0.5, -0.3});
+        final var inputItems = new ArrayList<Line2D>(SEED_CHECK_SAMPLES);
+        final var outputItems = new ArrayList<Line2D>(SEED_CHECK_SAMPLES);
+        final var qualityScores = new double[SEED_CHECK_SAMPLES];
+        for (var i = 0; i < SEED_CHECK_SAMPLES; i++) {
+            final var outlier = i % 5 == 0;
+            final var phi = (2.0 * random.nextDouble() - 1.0) * Math.PI;
+            final var inputItem = new Line2D(Math.cos(phi), Math.sin(phi), random.nextDouble() * 10.0 - 5.0);
+            final var expected = transformation.transformAndReturnNew(inputItem);
+            expected.normalize();
+            final var errorA = outlier ? (0.5 + 0.5 * random.nextDouble())
+                    : SEED_CHECK_NOISE_STD * random.nextGaussian();
+            final var errorB = outlier ? -(0.5 + 0.5 * random.nextDouble())
+                    : SEED_CHECK_NOISE_STD * random.nextGaussian();
+            final var errorC = outlier ? (0.5 + 0.5 * random.nextDouble())
+                    : SEED_CHECK_NOISE_STD * random.nextGaussian();
+            inputItems.add(inputItem);
+            outputItems.add(new Line2D(expected.getA() + errorA, expected.getB() + errorB,
+                    expected.getC() + errorC));
+            // noisy scores: top ranked samples include outliers, so the sampled subsets matter
+            qualityScores[i] = outlier ? 0.2 + 0.7 * random.nextDouble() : 0.5 + 0.5 * random.nextDouble();
+        }
+
+        // refinement normalizes provided samples in place, so they are normalized up front to make
+        // every estimation see exactly the same data
+        for (final var item : inputItems) {
+            item.normalize();
+        }
+        for (final var item : outputItems) {
+            item.normalize();
+        }
+
+        final var estimatorA = createSeededEstimator(
+                inputItems, outputItems, qualityScores, SEED_CHECK_ESTIMATOR_SEED, true);
+        final var result1 = toParams(estimatorA.estimate());
+        final var inliers1 = estimatorA.getInliersData().getInliers();
+        final var result2 = toParams(estimatorA.estimate());
+        final var inliers2 = estimatorA.getInliersData().getInliers();
+
+        final var estimatorB = createSeededEstimator(
+                inputItems, outputItems, qualityScores, SEED_CHECK_ESTIMATOR_SEED, true);
+        final var result3 = toParams(estimatorB.estimate());
+        final var inliers3 = estimatorB.getInliersData().getInliers();
+
+        assertArrayEquals(result1, result2, 0.0);
+        assertArrayEquals(result1, result3, 0.0);
+        assertEquals(inliers1, inliers2);
+        assertEquals(inliers1, inliers3);
+
+        // without refinement the result depends on the sampled subsets, so different seeds must
+        // (at least once) give a different result, proving that the seed reaches the sampler
+        final var unrefined = toParams(createSeededEstimator(inputItems, outputItems, qualityScores,
+                SEED_CHECK_ESTIMATOR_SEED, false).estimate());
+        var anyDifferent = false;
+        for (var k = 1; k <= SEED_CHECK_SENSITIVITY_RUNS; k++) {
+            final var other = toParams(createSeededEstimator(inputItems, outputItems, qualityScores,
+                    SEED_CHECK_ESTIMATOR_SEED + k, false).estimate());
+            if (!Arrays.equals(unrefined, other)) {
+                anyDifferent = true;
+            }
+        }
+        assertTrue(anyDifferent);
     }
 
     @Test
@@ -740,6 +847,23 @@ class PROMedSLineCorrespondenceAffineTransformation2DRobustEstimatorTest
         }
     }
 
+    private static PROMedSLineCorrespondenceAffineTransformation2DRobustEstimator createSeededEstimator(
+            final List<Line2D> inputItems, final List<Line2D> outputItems,
+            final double[] qualityScores,
+            final long seed, final boolean refined) throws LockedException {
+        final var estimator = new PROMedSLineCorrespondenceAffineTransformation2DRobustEstimator(
+                inputItems, outputItems, qualityScores);
+        // the default stop threshold is so large that the first subset would always be accepted
+        estimator.setStopThreshold(SEED_CHECK_STOP_THRESHOLD);
+        estimator.setSeed(seed);
+        estimator.setResultRefined(refined);
+        return estimator;
+    }
+
+    private static double[] toParams(final Transformation2D result) {
+        return result.asMatrix().getBuffer();
+    }
+
     private void reset() {
         estimateStart = estimateEnd = estimateNextIteration = estimateProgressChange = 0;
     }
@@ -776,6 +900,7 @@ class PROMedSLineCorrespondenceAffineTransformation2DRobustEstimatorTest
         assertThrows(LockedException.class, () -> estimator.setProgressDelta(0.01f));
         assertThrows(LockedException.class, () -> estimator.setStopThreshold(0.5));
         assertThrows(LockedException.class, () -> estimator.setConfidence(0.5));
+        assertThrows(LockedException.class, () -> estimator.setSeed(1L));
         assertThrows(LockedException.class, () -> estimator.setMaxIterations(10));
         assertThrows(LockedException.class, estimator::estimate);
         assertTrue(estimator.isLocked());

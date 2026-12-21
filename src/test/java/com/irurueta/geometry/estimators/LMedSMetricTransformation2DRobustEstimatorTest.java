@@ -20,10 +20,16 @@ import com.irurueta.numerical.robust.RobustEstimatorException;
 import com.irurueta.numerical.robust.RobustEstimatorMethod;
 import com.irurueta.statistics.GaussianRandomizer;
 import com.irurueta.statistics.UniformRandomizer;
+import com.irurueta.geometry.Transformation2D;
+import com.irurueta.geometry.HomogeneousPoint2D;
+import com.irurueta.geometry.Point2D;
+import com.irurueta.geometry.MetricTransformation2D;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
+import java.util.Arrays;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -53,6 +59,19 @@ class LMedSMetricTransformation2DRobustEstimatorTest implements MetricTransforma
     private static final int MAX_POINTS = 1000;
 
     private static final int PERCENTAGE_OUTLIER = 20;
+
+    // seeded estimation checks
+    private static final long SEED_CHECK_DATA_SEED = 7405L;
+
+    private static final long SEED_CHECK_ESTIMATOR_SEED = 1234L;
+
+    private static final int SEED_CHECK_SAMPLES = 200;
+
+    private static final int SEED_CHECK_SENSITIVITY_RUNS = 5;
+
+    private static final double SEED_CHECK_NOISE_STD = 0.05;
+
+    private static final double SEED_CHECK_STOP_THRESHOLD = 1e-9;
 
     private int estimateStart;
     private int estimateEnd;
@@ -93,6 +112,8 @@ class LMedSMetricTransformation2DRobustEstimatorTest implements MetricTransforma
     void constructor_whenValidAndInvalidArguments_initializesEstimatorOrThrows() {
         // test constructor without arguments
         var estimator = new LMedSMetricTransformation2DRobustEstimator();
+
+        assertNull(estimator.getSeed());
 
         assertEquals(LMedSMetricTransformation2DRobustEstimator.DEFAULT_STOP_THRESHOLD, estimator.getStopThreshold(),
                 0.0);
@@ -962,6 +983,96 @@ class LMedSMetricTransformation2DRobustEstimatorTest implements MetricTransforma
         assertTrue(numValid > 0);
     }
 
+    @Test
+    void setSeed_whenValueProvided_updatesValue() throws LockedException {
+        final var estimator = new LMedSMetricTransformation2DRobustEstimator();
+
+        assertNull(estimator.getSeed());
+
+        estimator.setSeed(1234L);
+        assertEquals(1234L, estimator.getSeed());
+
+        estimator.setSeed(null);
+        assertNull(estimator.getSeed());
+    }
+
+    @Test
+    void estimate_whenSeeded_returnsSameResult() throws Exception {
+        final var random = new Random(SEED_CHECK_DATA_SEED);
+        final var transformation = new MetricTransformation2D(new Rotation2D(0.3), new double[]{10.0, -5.0}, 1.2);
+        final var inputItems = new ArrayList<Point2D>(SEED_CHECK_SAMPLES);
+        final var outputItems = new ArrayList<Point2D>(SEED_CHECK_SAMPLES);
+        for (var i = 0; i < SEED_CHECK_SAMPLES; i++) {
+            final var outlier = i % 5 == 0;
+            final var inputItem = new HomogeneousPoint2D(random.nextDouble() * 200.0 - 100.0,
+                    random.nextDouble() * 200.0 - 100.0, 1.0);
+            final var expected = transformation.transformAndReturnNew(inputItem);
+            final var errorX = outlier ? 50.0 + 50.0 * random.nextDouble()
+                    : SEED_CHECK_NOISE_STD * random.nextGaussian();
+            final var errorY = outlier ? -50.0 - 50.0 * random.nextDouble()
+                    : SEED_CHECK_NOISE_STD * random.nextGaussian();
+            inputItems.add(inputItem);
+            outputItems.add(new HomogeneousPoint2D(expected.getInhomX() + errorX,
+                    expected.getInhomY() + errorY, 1.0));
+        }
+
+        // refinement normalizes provided samples in place, so they are normalized up front to make
+        // every estimation see exactly the same data
+        for (final var item : inputItems) {
+            item.normalize();
+        }
+        for (final var item : outputItems) {
+            item.normalize();
+        }
+
+        final var estimatorA = createSeededEstimator(
+                inputItems, outputItems, SEED_CHECK_ESTIMATOR_SEED, true);
+        final var result1 = toParams(estimatorA.estimate());
+        final var inliers1 = estimatorA.getInliersData().getInliers();
+        final var result2 = toParams(estimatorA.estimate());
+        final var inliers2 = estimatorA.getInliersData().getInliers();
+
+        final var estimatorB = createSeededEstimator(
+                inputItems, outputItems, SEED_CHECK_ESTIMATOR_SEED, true);
+        final var result3 = toParams(estimatorB.estimate());
+        final var inliers3 = estimatorB.getInliersData().getInliers();
+
+        assertArrayEquals(result1, result2, 0.0);
+        assertArrayEquals(result1, result3, 0.0);
+        assertEquals(inliers1, inliers2);
+        assertEquals(inliers1, inliers3);
+
+        // without refinement the result depends on the sampled subsets, so different seeds must
+        // (at least once) give a different result, proving that the seed reaches the sampler
+        final var unrefined = toParams(createSeededEstimator(inputItems, outputItems,
+                SEED_CHECK_ESTIMATOR_SEED, false).estimate());
+        var anyDifferent = false;
+        for (var k = 1; k <= SEED_CHECK_SENSITIVITY_RUNS; k++) {
+            final var other = toParams(createSeededEstimator(inputItems, outputItems,
+                    SEED_CHECK_ESTIMATOR_SEED + k, false).estimate());
+            if (!Arrays.equals(unrefined, other)) {
+                anyDifferent = true;
+            }
+        }
+        assertTrue(anyDifferent);
+    }
+
+    private static LMedSMetricTransformation2DRobustEstimator createSeededEstimator(
+            final List<Point2D> inputItems, final List<Point2D> outputItems,
+            final long seed, final boolean refined) throws LockedException {
+        final var estimator = new LMedSMetricTransformation2DRobustEstimator(
+                inputItems, outputItems);
+        // the default stop threshold is so large that the first subset would always be accepted
+        estimator.setStopThreshold(SEED_CHECK_STOP_THRESHOLD);
+        estimator.setSeed(seed);
+        estimator.setResultRefined(refined);
+        return estimator;
+    }
+
+    private static double[] toParams(final Transformation2D result) {
+        return result.asMatrix().getBuffer();
+    }
+
     private void reset() {
         estimateStart = estimateEnd = estimateNextIteration = estimateProgressChange = 0;
     }
@@ -973,6 +1084,7 @@ class LMedSMetricTransformation2DRobustEstimatorTest implements MetricTransforma
         assertThrows(LockedException.class, () -> estimator.setProgressDelta(0.01f));
         assertThrows(LockedException.class, () -> estimator.setStopThreshold(0.5));
         assertThrows(LockedException.class, () -> estimator.setConfidence(0.5));
+        assertThrows(LockedException.class, () -> estimator.setSeed(1L));
         assertThrows(LockedException.class, () -> estimator.setMaxIterations(10));
         assertThrows(LockedException.class, estimator::estimate);
         assertThrows(LockedException.class, () -> estimator.setWeakMinimumSizeAllowed(true));

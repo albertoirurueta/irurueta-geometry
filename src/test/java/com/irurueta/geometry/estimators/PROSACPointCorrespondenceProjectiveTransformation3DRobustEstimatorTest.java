@@ -15,10 +15,12 @@
  */
 package com.irurueta.geometry.estimators;
 
+import com.irurueta.algebra.AlgebraException;
 import com.irurueta.algebra.DecomposerException;
 import com.irurueta.algebra.Matrix;
 import com.irurueta.algebra.Utils;
 import com.irurueta.algebra.WrongSizeException;
+import com.irurueta.geometry.HomogeneousPoint3D;
 import com.irurueta.geometry.InhomogeneousPoint3D;
 import com.irurueta.geometry.Point3D;
 import com.irurueta.geometry.ProjectiveTransformation3D;
@@ -29,6 +31,10 @@ import com.irurueta.statistics.UniformRandomizer;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.BitSet;
+import java.util.List;
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -53,6 +59,14 @@ class PROSACPointCorrespondenceProjectiveTransformation3DRobustEstimatorTest
     private static final int PERCENTAGE_OUTLIER = 20;
 
     private static final int TIMES = 10;
+
+    private static final long SEED = 1234L;
+
+    // seed of the random generator used to create deterministic data
+    private static final long DATA_SEED = 4321L;
+
+    // number of different seeds tried to check that the seed reaches the sampler
+    private static final int SEED_VARIATIONS = 5;
 
     private int estimateStart;
     private int estimateEnd;
@@ -131,6 +145,7 @@ class PROSACPointCorrespondenceProjectiveTransformation3DRobustEstimatorTest
         assertFalse(estimator.isLocked());
         assertEquals(ProjectiveTransformation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
         assertNull(estimator.getInliersData());
         assertEquals(ProjectiveTransformation3DRobustEstimator.DEFAULT_REFINE_RESULT, estimator.isResultRefined());
         assertFalse(estimator.isCovarianceKept());
@@ -164,6 +179,7 @@ class PROSACPointCorrespondenceProjectiveTransformation3DRobustEstimatorTest
         assertFalse(estimator.isLocked());
         assertEquals(ProjectiveTransformation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
         assertNull(estimator.getInliersData());
         assertEquals(ProjectiveTransformation3DRobustEstimator.DEFAULT_REFINE_RESULT, estimator.isResultRefined());
         assertFalse(estimator.isCovarianceKept());
@@ -199,6 +215,7 @@ class PROSACPointCorrespondenceProjectiveTransformation3DRobustEstimatorTest
         assertFalse(estimator.isLocked());
         assertEquals(ProjectiveTransformation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
         assertNull(estimator.getInliersData());
         assertEquals(ProjectiveTransformation3DRobustEstimator.DEFAULT_REFINE_RESULT, estimator.isResultRefined());
         assertFalse(estimator.isCovarianceKept());
@@ -226,6 +243,7 @@ class PROSACPointCorrespondenceProjectiveTransformation3DRobustEstimatorTest
         assertFalse(estimator.isLocked());
         assertEquals(ProjectiveTransformation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
         assertNull(estimator.getInliersData());
         assertEquals(ProjectiveTransformation3DRobustEstimator.DEFAULT_REFINE_RESULT, estimator.isResultRefined());
         assertFalse(estimator.isCovarianceKept());
@@ -265,6 +283,7 @@ class PROSACPointCorrespondenceProjectiveTransformation3DRobustEstimatorTest
         assertFalse(estimator.isLocked());
         assertEquals(ProjectiveTransformation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
         assertNull(estimator.getInliersData());
         assertEquals(ProjectiveTransformation3DRobustEstimator.DEFAULT_REFINE_RESULT, estimator.isResultRefined());
         assertFalse(estimator.isCovarianceKept());
@@ -296,6 +315,7 @@ class PROSACPointCorrespondenceProjectiveTransformation3DRobustEstimatorTest
         assertFalse(estimator.isLocked());
         assertEquals(ProjectiveTransformation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
         assertNull(estimator.getInliersData());
         assertEquals(ProjectiveTransformation3DRobustEstimator.DEFAULT_REFINE_RESULT, estimator.isResultRefined());
         assertFalse(estimator.isCovarianceKept());
@@ -336,6 +356,7 @@ class PROSACPointCorrespondenceProjectiveTransformation3DRobustEstimatorTest
         assertFalse(estimator.isLocked());
         assertEquals(ProjectiveTransformation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
         assertNull(estimator.getInliersData());
         assertEquals(ProjectiveTransformation3DRobustEstimator.DEFAULT_REFINE_RESULT, estimator.isResultRefined());
         assertFalse(estimator.isCovarianceKept());
@@ -368,6 +389,7 @@ class PROSACPointCorrespondenceProjectiveTransformation3DRobustEstimatorTest
         assertFalse(estimator.isLocked());
         assertEquals(ProjectiveTransformation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
         assertNull(estimator.getInliersData());
         assertEquals(ProjectiveTransformation3DRobustEstimator.DEFAULT_REFINE_RESULT, estimator.isResultRefined());
         assertFalse(estimator.isCovarianceKept());
@@ -525,6 +547,7 @@ class PROSACPointCorrespondenceProjectiveTransformation3DRobustEstimatorTest
         // check default value
         assertEquals(ProjectiveTransformation3DRobustEstimator.DEFAULT_PROGRESS_DELTA, estimator.getProgressDelta(),
                 0.0);
+        assertNull(estimator.getSeed());
 
         // set new value
         estimator.setProgressDelta(0.5f);
@@ -818,6 +841,166 @@ class PROSACPointCorrespondenceProjectiveTransformation3DRobustEstimatorTest
         assertTrue(numValid > 0);
     }
 
+    @Test
+    void setSeed_whenValueProvided_updatesValue() throws LockedException {
+        final var estimator = new PROSACPointCorrespondenceProjectiveTransformation3DRobustEstimator();
+
+        // check default value
+        assertNull(estimator.getSeed());
+
+        // set new value
+        estimator.setSeed(1234L);
+
+        // check correctness
+        assertEquals(1234L, estimator.getSeed());
+
+        // restore unseeded sampling
+        estimator.setSeed(null);
+
+        assertNull(estimator.getSeed());
+    }
+
+    @Test
+    void estimate_whenSeeded_returnsSameResult() throws AlgebraException, LockedException, NotReadyException,
+            RobustEstimatorException {
+        final var dataRandom = new Random(DATA_SEED);
+        // create an affine transformation
+        Matrix a;
+        do {
+            // ensure A matrix is invertible
+            a = Matrix.createWithUniformRandomValues(ProjectiveTransformation3D.INHOM_COORDS,
+                    ProjectiveTransformation3D.INHOM_COORDS, -1.0, 1.0, dataRandom);
+            final var norm = Utils.normF(a);
+            // normalize T to increase accuracy
+            a.multiplyByScalar(1.0 / norm);
+        } while (Utils.rank(a) < ProjectiveTransformation3D.INHOM_COORDS);
+
+        final var translation = new double[ProjectiveTransformation3D.INHOM_COORDS];
+        final var randomizer = new UniformRandomizer(dataRandom);
+        randomizer.fill(translation, -1.0, 1.0);
+
+        final var transformation1 = new ProjectiveTransformation3D(a, translation);
+
+        // generate random points
+        final var nPoints = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
+        final var inputPoints = new ArrayList<Point3D>();
+        final var outputPoints = new ArrayList<Point3D>();
+        final var outputPointsWithError = new ArrayList<Point3D>();
+        final var qualityScores = new double[nPoints];
+        final var errorRandomizer = new GaussianRandomizer(dataRandom, 0.0, STD_ERROR);
+        for (var i = 0; i < nPoints; i++) {
+            final var inputPoint = new InhomogeneousPoint3D(
+                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
+            final var outputPoint = transformation1.transformAndReturnNew(inputPoint);
+            final var scoreError = randomizer.nextDouble(MIN_SCORE_ERROR, MAX_SCORE_ERROR);
+            qualityScores[i] = 1.0 + scoreError;
+            final Point3D outputPointWithError;
+            if (randomizer.nextInt(0, 100) < PERCENTAGE_OUTLIER) {
+                // point is outlier
+                final var errorX = errorRandomizer.nextDouble();
+                final var errorY = errorRandomizer.nextDouble();
+                final var errorZ = errorRandomizer.nextDouble();
+                outputPointWithError = new InhomogeneousPoint3D(
+                        outputPoint.getInhomX() + errorX,
+                        outputPoint.getInhomY() + errorY,
+                        outputPoint.getInhomZ() + errorZ);
+
+                final var error = Math.sqrt(errorX * errorX + errorY * errorY + errorZ * errorZ);
+                qualityScores[i] = 1.0 / (1.0 + error) + scoreError;
+            } else {
+                // inlier point (without error)
+                outputPointWithError = outputPoint;
+            }
+
+            inputPoints.add(inputPoint);
+            outputPoints.add(outputPoint);
+            outputPointsWithError.add(outputPointWithError);
+        }
+
+        // inliers carry small noise so that different sample subsets give measurably different solutions, and
+        // samples are normalized because refiners normalize them in place
+        perturbAndNormalize(inputPoints, outputPointsWithError, THRESHOLD / 10.0, new Random(DATA_SEED + 1));
+
+        final var estimator1 = new PROSACPointCorrespondenceProjectiveTransformation3DRobustEstimator(this,
+                inputPoints, outputPointsWithError, qualityScores);
+        estimator1.setThreshold(THRESHOLD);
+        estimator1.setSeed(SEED);
+        estimator1.setComputeAndKeepInliersEnabled(true);
+
+        final var estimator2 = new PROSACPointCorrespondenceProjectiveTransformation3DRobustEstimator(this,
+                inputPoints, outputPointsWithError, qualityScores);
+        estimator2.setThreshold(THRESHOLD);
+        estimator2.setSeed(SEED);
+        estimator2.setComputeAndKeepInliersEnabled(true);
+
+        assertEquals(SEED, estimator1.getSeed());
+
+        final var result1 = estimator1.estimate();
+        final var inliers1 = (BitSet) estimator1.getInliersData().getInliers().clone();
+        final var result2 = estimator1.estimate();
+        final var inliers2 = (BitSet) estimator1.getInliersData().getInliers().clone();
+        final var result3 = estimator2.estimate();
+        final var inliers3 = (BitSet) estimator2.getInliersData().getInliers().clone();
+
+        final var buffer1 = result1.asMatrix().getBuffer();
+        assertArrayEquals(buffer1, result2.asMatrix().getBuffer(), 0.0);
+        assertArrayEquals(buffer1, result3.asMatrix().getBuffer(), 0.0);
+        assertEquals(inliers1, inliers2);
+        assertEquals(inliers1, inliers3);
+
+        // without refinement the result depends on the sampled subsets, so a seed that is not forwarded to the
+        // sampler would be detected
+        final var unrefinedEstimator = new PROSACPointCorrespondenceProjectiveTransformation3DRobustEstimator(this,
+                inputPoints, outputPointsWithError, qualityScores);
+        unrefinedEstimator.setThreshold(THRESHOLD);
+        unrefinedEstimator.setResultRefined(false);
+        unrefinedEstimator.setSeed(SEED);
+        final var unrefinedBuffer = unrefinedEstimator.estimate().asMatrix().getBuffer();
+
+        var anyDifferent = false;
+        for (var k = 1; k <= SEED_VARIATIONS; k++) {
+            final var otherEstimator = new PROSACPointCorrespondenceProjectiveTransformation3DRobustEstimator(this,
+                    inputPoints, outputPointsWithError, qualityScores);
+            otherEstimator.setThreshold(THRESHOLD);
+            otherEstimator.setResultRefined(false);
+            otherEstimator.setSeed(SEED + k);
+            if (!Arrays.equals(unrefinedBuffer, otherEstimator.estimate().asMatrix().getBuffer())) {
+                anyDifferent = true;
+                break;
+            }
+        }
+        assertTrue(anyDifferent);
+    }
+
+    /**
+     * Adds small Gaussian noise to the output points (so inliers are not exact and different sample subsets give
+     * different solutions) and normalizes all points, because refiners normalize samples in place and otherwise
+     * consecutive estimations would see differently scaled samples.
+     *
+     * @param inputs  input points.
+     * @param outputs output points.
+     * @param std     standard deviation of the noise.
+     * @param random  random generator used for the noise.
+     */
+    private static void perturbAndNormalize(final List<Point3D> inputs, final List<Point3D> outputs,
+                                            final double std, final Random random) {
+        final var noise = new GaussianRandomizer(random, 0.0, std);
+        for (var i = 0; i < outputs.size(); i++) {
+            final var point = outputs.get(i);
+            final var w = point.getHomW();
+            outputs.set(i, new HomogeneousPoint3D(point.getHomX() + noise.nextDouble() * w,
+                    point.getHomY() + noise.nextDouble() * w, point.getHomZ() + noise.nextDouble() * w, w));
+        }
+        for (final var point : inputs) {
+            point.normalize();
+        }
+        for (final var point : outputs) {
+            point.normalize();
+        }
+    }
+
     private void reset() {
         estimateStart = estimateEnd = estimateNextIteration = estimateProgressChange = 0;
     }
@@ -828,6 +1011,7 @@ class PROSACPointCorrespondenceProjectiveTransformation3DRobustEstimatorTest
         assertThrows(LockedException.class, () -> estimator.setPoints(points, points));
         assertThrows(LockedException.class, () -> estimator.setListener(null));
         assertThrows(LockedException.class, () -> estimator.setProgressDelta(0.01f));
+        assertThrows(LockedException.class, () -> estimator.setSeed(1L));
         assertThrows(LockedException.class, () -> estimator.setThreshold(0.5));
         final var qualityScores = new double[PointCorrespondenceAffineTransformation2DRobustEstimator.MINIMUM_SIZE];
         assertThrows(LockedException.class, () -> estimator.setQualityScores(qualityScores));
