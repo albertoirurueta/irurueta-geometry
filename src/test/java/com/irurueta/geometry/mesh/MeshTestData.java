@@ -15,6 +15,10 @@
  */
 package com.irurueta.geometry.mesh;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+
 /**
  * Builds the arrays of the meshes used by the tests of this package.
  */
@@ -161,5 +165,252 @@ final class MeshTestData {
      */
     public static int[] sharedEdgeIndices() {
         return new int[]{0, 1, 2, 0, 1, 3, 0, 1, 4};
+    }
+
+    /**
+     * Gets an icosphere of radius 1 centred at the origin, with outward triangles and shared vertices.
+     *
+     * @param subdivisions number of times each triangle of the icosahedron is split in four. Level 5 has 20480
+     *                     triangles.
+     * @return the icosphere.
+     */
+    public static TriangleMesh3D icosphere(final int subdivisions) {
+        final var golden = (1.0 + Math.sqrt(5.0)) / 2.0;
+        final var vertices = new ArrayList<double[]>();
+        for (final var vertex : new double[][]{
+                {-1, golden, 0}, {1, golden, 0}, {-1, -golden, 0}, {1, -golden, 0},
+                {0, -1, golden}, {0, 1, golden}, {0, -1, -golden}, {0, 1, -golden},
+                {golden, 0, -1}, {golden, 0, 1}, {-golden, 0, -1}, {-golden, 0, 1}}) {
+            vertices.add(normalize(vertex));
+        }
+        var indices = new int[]{
+                0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11,
+                1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8,
+                3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9,
+                4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1
+        };
+
+        for (var level = 0; level < subdivisions; level++) {
+            final var midpoints = new HashMap<Long, Integer>();
+            final var result = new int[indices.length * 4];
+            var pos = 0;
+            for (var i = 0; i < indices.length; i += 3) {
+                final var a = indices[i];
+                final var b = indices[i + 1];
+                final var c = indices[i + 2];
+                final var ab = midpoint(a, b, vertices, midpoints);
+                final var bc = midpoint(b, c, vertices, midpoints);
+                final var ca = midpoint(c, a, vertices, midpoints);
+                for (final var index : new int[]{a, ab, ca, b, bc, ab, c, ca, bc, ab, bc, ca}) {
+                    result[pos++] = index;
+                }
+            }
+            indices = result;
+        }
+
+        return new TriangleMesh3D(flatten(vertices), indices);
+    }
+
+    /**
+     * Gets a unit cube whose faces are split into quads, with shared vertices and outward triangles.
+     *
+     * @param quadsPerEdge number of quads along each edge of the cube.
+     * @return the cube, with {@code 12 * quadsPerEdge * quadsPerEdge} triangles.
+     */
+    public static TriangleMesh3D subdividedCube(final int quadsPerEdge) {
+        // origin and two directions of each face, so that their cross product points outwards
+        final var faces = new int[][]{
+                {0, 0, 0, 0, 1, 0, 1, 0, 0},
+                {0, 0, 1, 1, 0, 0, 0, 1, 0},
+                {0, 0, 0, 1, 0, 0, 0, 0, 1},
+                {0, 1, 0, 0, 0, 1, 1, 0, 0},
+                {0, 0, 0, 0, 0, 1, 0, 1, 0},
+                {1, 0, 0, 0, 1, 0, 0, 0, 1}
+        };
+        final var vertices = new ArrayList<double[]>();
+        final var lattice = new HashMap<String, Integer>();
+        final var indices = new int[faces.length * quadsPerEdge * quadsPerEdge * 6];
+        var pos = 0;
+        for (final var face : faces) {
+            for (var row = 0; row < quadsPerEdge; row++) {
+                for (var column = 0; column < quadsPerEdge; column++) {
+                    final var quad = new int[4];
+                    for (var corner = 0; corner < quad.length; corner++) {
+                        final var u = column + (corner == 1 || corner == 2 ? 1 : 0);
+                        final var v = row + (corner >= 2 ? 1 : 0);
+                        final var point = new int[3];
+                        for (var axis = 0; axis < 3; axis++) {
+                            point[axis] = face[axis] * quadsPerEdge + u * face[3 + axis] + v * face[6 + axis];
+                        }
+                        quad[corner] = lattice.computeIfAbsent(Arrays.toString(point), key -> {
+                            vertices.add(new double[]{(double) point[0] / quadsPerEdge,
+                                    (double) point[1] / quadsPerEdge, (double) point[2] / quadsPerEdge});
+                            return vertices.size() - 1;
+                        });
+                    }
+                    for (final var corner : new int[]{0, 1, 2, 0, 2, 3}) {
+                        indices[pos++] = quad[corner];
+                    }
+                }
+            }
+        }
+        return new TriangleMesh3D(flatten(vertices), indices);
+    }
+
+    /**
+     * Gets a flat grid of quads covering the unit square on {@code z = 0}.
+     *
+     * @param columns number of columns of quads.
+     * @param rows    number of rows of quads.
+     * @return the grid.
+     */
+    public static TriangleMesh3D unitSquareGrid(final int columns, final int rows) {
+        return new TriangleMesh3D(unitSquareCoordinates(columns, rows), gridIndices(columns, rows));
+    }
+
+    /**
+     * Gets a flat grid covering the unit square, with texture coordinates equal to (x, y) and colors equal to
+     * (x, y, 0).
+     *
+     * @param columns number of columns of quads.
+     * @param rows    number of rows of quads.
+     * @return the grid with attributes.
+     */
+    public static TriangleMesh3D unitSquareGridWithAttributes(final int columns, final int rows) {
+        final var coordinates = unitSquareCoordinates(columns, rows);
+        final var vertices = coordinates.length / 3;
+        final var colors = new float[vertices * 3];
+        final var textureCoordinates = new float[vertices * 2];
+        for (var i = 0; i < vertices; i++) {
+            textureCoordinates[2 * i] = (float) coordinates[3 * i];
+            textureCoordinates[2 * i + 1] = (float) coordinates[3 * i + 1];
+            colors[3 * i] = (float) coordinates[3 * i];
+            colors[3 * i + 1] = (float) coordinates[3 * i + 1];
+        }
+        return new TriangleMesh3D(coordinates, gridIndices(columns, rows), null, colors, 3, textureCoordinates,
+                null);
+    }
+
+    /**
+     * Gets a flat grid covering the unit square with a texture seam along {@code x = 0.5}. The vertices of the seam are
+     * duplicated: the triangles on the right side use the copies, appended after the grid vertices. Texture
+     * coordinates are equal to (x, y) on the left side and to (x + 1, y) on the right side.
+     *
+     * @param columns number of columns of quads, which must be even.
+     * @param rows    number of rows of quads.
+     * @return the grid with a seam.
+     */
+    public static TriangleMesh3D seamUnitSquareGrid(final int columns, final int rows) {
+        final var grid = unitSquareCoordinates(columns, rows);
+        final var gridVertices = grid.length / 3;
+        final var vertices = gridVertices + rows + 1;
+        final var coordinates = Arrays.copyOf(grid, vertices * 3);
+        final var seamColumn = columns / 2;
+        for (var row = 0; row <= rows; row++) {
+            System.arraycopy(grid, 3 * (row * (columns + 1) + seamColumn), coordinates, 3 * (gridVertices + row), 3);
+        }
+
+        final var indices = gridIndices(columns, rows);
+        for (var i = 0; i < indices.length; i++) {
+            final var column = indices[i] % (columns + 1);
+            final var quadColumn = (i / 6) % columns;
+            if (column == seamColumn && quadColumn >= seamColumn) {
+                indices[i] = gridVertices + indices[i] / (columns + 1);
+            }
+        }
+
+        final var textureCoordinates = new float[vertices * 2];
+        for (var i = 0; i < vertices; i++) {
+            final var right = i >= gridVertices || i % (columns + 1) > seamColumn;
+            textureCoordinates[2 * i] = (float) (coordinates[3 * i] + (right ? 1.0 : 0.0));
+            textureCoordinates[2 * i + 1] = (float) coordinates[3 * i + 1];
+        }
+        return new TriangleMesh3D(coordinates, indices, null, null, 0, textureCoordinates, null);
+    }
+
+    /**
+     * Gets a height field over the unit square, with two waves along each side and heights between -0.05 and 0.05.
+     *
+     * @param columns number of columns of quads.
+     * @param rows    number of rows of quads.
+     * @return the wavy grid.
+     */
+    public static TriangleMesh3D wavyGrid(final int columns, final int rows) {
+        final var coordinates = unitSquareCoordinates(columns, rows);
+        for (var i = 0; i < coordinates.length; i += 3) {
+            coordinates[i + 2] = 0.05 * Math.sin(4.0 * Math.PI * coordinates[i])
+                    * Math.cos(4.0 * Math.PI * coordinates[i + 1]);
+        }
+        return new TriangleMesh3D(coordinates, gridIndices(columns, rows));
+    }
+
+    /**
+     * Gets two flat quads which are only joined by a small triangle (2, 4, 8) touching each of them at one vertex.
+     *
+     * @return the mesh, with 5 triangles.
+     */
+    public static TriangleMesh3D linkedQuads() {
+        return new TriangleMesh3D(new double[]{
+                0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0,
+                1.1, 1, 0, 2.1, 1, 0, 2.1, 2, 0, 1.1, 2, 0,
+                1.05, 1.02, 0
+        }, new int[]{0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7, 2, 4, 8});
+    }
+
+    /**
+     * Gets the coordinates of a flat grid of quads covering the unit square.
+     *
+     * @param columns number of columns of quads.
+     * @param rows    number of rows of quads.
+     * @return grid coordinates.
+     */
+    private static double[] unitSquareCoordinates(final int columns, final int rows) {
+        final var result = gridCoordinates(columns, rows);
+        for (var i = 0; i < result.length; i += 3) {
+            result[i] /= columns;
+            result[i + 1] /= rows;
+        }
+        return result;
+    }
+
+    /**
+     * Gets the index of the vertex at the middle of an edge of a sphere, creating it if needed.
+     *
+     * @param a         first end of the edge.
+     * @param b         second end of the edge.
+     * @param vertices  vertices of the sphere.
+     * @param midpoints indices of the already created middle vertices, by edge.
+     * @return index of the middle vertex.
+     */
+    private static int midpoint(final int a, final int b, final ArrayList<double[]> vertices,
+                                final HashMap<Long, Integer> midpoints) {
+        final var key = ((long) Math.min(a, b) << 32) | Math.max(a, b);
+        return midpoints.computeIfAbsent(key, k -> {
+            final var first = vertices.get(a);
+            final var second = vertices.get(b);
+            vertices.add(normalize(new double[]{first[0] + second[0], first[1] + second[1], first[2] + second[2]}));
+            return vertices.size() - 1;
+        });
+    }
+
+    /**
+     * Scales a vector to unit length.
+     *
+     * @param vector vector to normalize.
+     * @return normalized vector.
+     */
+    private static double[] normalize(final double[] vector) {
+        final var norm = Math.sqrt(vector[0] * vector[0] + vector[1] * vector[1] + vector[2] * vector[2]);
+        return new double[]{vector[0] / norm, vector[1] / norm, vector[2] / norm};
+    }
+
+    /**
+     * Copies a list of points into an array of coordinates.
+     *
+     * @param points points.
+     * @return coordinates.
+     */
+    private static double[] flatten(final ArrayList<double[]> points) {
+        return points.stream().flatMapToDouble(Arrays::stream).toArray();
     }
 }

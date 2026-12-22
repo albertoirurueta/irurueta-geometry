@@ -30,9 +30,22 @@
  * small components, orient consistently, remove unreferenced vertices) and returns a
  * {@link com.irurueta.geometry.mesh.MeshCleaningResult} with the new mesh and counters.
  * <p>
+ * {@link com.irurueta.geometry.mesh.MeshSimplifier} is the base class of the algorithms reducing the number of
+ * triangles of a mesh:
+ * {@link com.irurueta.geometry.mesh.QuadricEdgeCollapseMeshSimplifier}, which collapses edges ordered by the quadric
+ * error metric and is the default, and {@link com.irurueta.geometry.mesh.VertexClusteringMeshSimplifier}, which is
+ * faster but has a lower quality. Instances are created with
+ * {@link com.irurueta.geometry.mesh.MeshSimplifier#create(com.irurueta.geometry.mesh.MeshSimplifierMethod)}, choosing
+ * a {@link com.irurueta.geometry.mesh.MeshSimplifierMethod}. A
+ * {@link com.irurueta.geometry.mesh.MeshSimplifierListener} is notified of progress and can cancel a run, which then
+ * ends with a {@link com.irurueta.geometry.mesh.MeshSimplifierCancelledException}. Simplifiers return a
+ * {@link com.irurueta.geometry.mesh.MeshSimplificationResult} with the new mesh and the measured error.
+ * <p>
  * See the documentation pages
- * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/meshes.html">Meshes</a> and
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/meshes.html">Meshes</a>,
  * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/mesh-cleaning.html">Mesh
- * cleaning</a>.
+ * cleaning</a> and
+ * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/mesh-simplification.html">Mesh
+ * simplification</a>.
  */
 package com.irurueta.geometry.mesh;

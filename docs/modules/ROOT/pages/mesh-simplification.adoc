@@ -1,0 +1,353 @@
+= Mesh Simplification
+:description: MeshSimplifier of irurueta-geometry: reduce the triangles of a TriangleMesh3D by quadric error edge collapse (Garland and Heckbert) or vertex clustering, with stop conditions by triangle count, ratio or maximum error, seam and boundary handling, progress and cancellation.
+:keywords: MeshSimplifier, QuadricEdgeCollapseMeshSimplifier, VertexClusteringMeshSimplifier, mesh simplification, decimation, quadric error metric, Garland Heckbert, edge collapse, vertex clustering, level of detail, TriangleMesh3D, irurueta-geometry
+:stem: latexmath
+
+NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
+
+Meshes from dense reconstructions and scans often have far more triangles than their shape needs. A `MeshSimplifier`
+(package `com.irurueta.geometry.mesh`) creates a new xref:meshes.adoc[`TriangleMesh3D`] with fewer triangles that
+approximates the input, which is never modified. Two methods are available:
+
+[cols="2,3,3",options="header"]
+|===
+|`MeshSimplifierMethod` |Class |Characteristics
+
+|`QUADRIC_EDGE_COLLAPSE` (default)
+|`QuadricEdgeCollapseMeshSimplifier`
+|Collapses one edge at a time, ordered by the quadric error metric of Garland and Heckbert. Best quality; preserves
+topology, boundaries and seams.
+
+|`VERTEX_CLUSTERING`
+|`VertexClusteringMeshSimplifier`
+|Merges the vertices of each cell of a uniform grid. Faster, does not preserve topology and gives a larger error for the
+same number of triangles.
+|===
+
+`MeshSimplifier.create(method)` returns the implementation of a method, and `create()` returns the default one
+(`MeshSimplifier.DEFAULT_METHOD`). Both are deterministic: the same mesh and settings give the same result. Instances are
+not thread-safe.
+
+The figure shows real output of the edge collapse simplifier on a torus, at 100%, 50%, 10% and 1% of its triangles.
+
+image::mesh-simplification-levels.svg[A torus drawn with 2048, 1024, 204 and 20 triangles]
+
+== Basic use
+
+Clean the input first (see xref:mesh-cleaning.adoc[]): simplification expects a mesh whose triangles share vertices,
+without repeated faces and consistently oriented.
+
+[source,java]
+----
+final var simplifier = MeshSimplifier.create(); // quadric edge collapse
+simplifier.setTargetRatio(0.1);
+
+final var result = simplifier.simplify(mesh);
+final var simplified = result.mesh();
+----
+
+`simplify` returns a `MeshSimplificationResult` record:
+
+[cols="2,4",options="header"]
+|===
+|Component |Content
+
+|`mesh` |The new simplified mesh.
+|`originalVertices`, `originalTriangles` |Size of the input.
+|`vertices`, `triangles` |Size of the output.
+|`maximumDistance`, `meanDistance`
+|Distance from each original vertex used by a triangle of non-zero area to the closest point of the simplified surface.
+|===
+
+It throws `NullPointerException` for a `null` mesh, `IllegalArgumentException` for an invalid configuration (for example,
+no stop condition) or a used vertex with an infinite or `NaN` coordinate, `LockedException` if the instance is already running and the checked
+`MeshSimplifierCancelledException` when the run is cancelled.
+
+== Configuration
+
+=== Stop conditions
+
+Each stop condition is `null` when not set. At least one is required (except for vertex clustering with a cell size).
+
+[cols="2,1,2,4",options="header"]
+|===
+|Setter |Default |Valid values |Meaning
+
+|`setTargetTriangles(Integer)` |`null` |`>= 0` |Target number of triangles.
+|`setTargetRatio(Double)` |`null` |0 to 1 |Target is `floor(ratio * triangles)`.
+|`setMaximumError(Double)` |`null` |`>= 0` |Maximum distance from an original vertex to the simplified surface.
+|`setMaximumRelativeError(Double)` |`null` |`>= 0`
+|Maximum error as a fraction of the diagonal of the bounding box of the used vertices.
+|===
+
+* With both a target number and a target ratio, the one giving *more* triangles applies (the first limit reached).
+* With both maximum errors, the *smaller* distance applies.
+* A target combined with a maximum error stops at whichever is reached first, so the result can have more triangles than
+  the target.
+* A target below what the topology allows ends at the smallest valid mesh.
+
+=== Options
+
+[cols="3,2,4",options="header"]
+|===
+|Setter |Default |Meaning
+
+|`setListener(MeshSimplifierListener)` |`null` |Start, end and progress notifications.
+|`setProgressDelta(float)` |`0.05` |Minimum progress variation notified, between 0 and 1.
+|`setBoundaryLocked(boolean)` ^(1)^ |`false` |Boundary vertices never move nor disappear.
+|`setBoundaryWeight(double)` ^(1)^ |`10.0`
+|Weight of the penalty planes of boundary and seam edges; finite and `>= 0`.
+|`setSeamsLocked(boolean)` ^(1)^ |`false` |Seam vertices never move nor disappear.
+|`setMaximumNormalDeviation(double)` ^(1)^ |`Math.PI / 3`
+|Maximum angle in radians that the normal of a triangle can turn in a collapse, between 0 and `PI`.
+|`setCellSize(Double)` ^(2)^ |`null` (searched) |Side of the grid cells; greater than 0 and finite.
+|===
+
+^(1)^ `QuadricEdgeCollapseMeshSimplifier` only. ^(2)^ `VertexClusteringMeshSimplifier` only.
+
+Setters reject `NaN` and out-of-range values with `IllegalArgumentException`, keeping the previous value, and throw
+`com.irurueta.geometry.estimators.LockedException` while the simplifier is running.
+
+== Examples by stop condition
+
+Target number of triangles:
+
+[source,java]
+----
+final var simplifier = MeshSimplifier.create(MeshSimplifierMethod.QUADRIC_EDGE_COLLAPSE);
+simplifier.setTargetTriangles(1000);
+final var result = simplifier.simplify(mesh);
+----
+
+Target ratio:
+
+[source,java]
+----
+final var simplifier = MeshSimplifier.create();
+simplifier.setTargetRatio(0.25); // keep a quarter of the triangles
+final var result = simplifier.simplify(mesh);
+----
+
+Maximum error, in the units of the mesh. Without a target, as many triangles as the error allows are removed:
+
+[source,java]
+----
+final var simplifier = new QuadricEdgeCollapseMeshSimplifier();
+simplifier.setMaximumError(0.001);
+final var result = simplifier.simplify(mesh);
+result.maximumDistance(); // never greater than 0.001
+----
+
+Maximum error relative to the size of the mesh:
+
+[source,java]
+----
+final var simplifier = MeshSimplifier.create();
+simplifier.setMaximumRelativeError(0.001); // 0.1% of the bounding box diagonal
+final var result = simplifier.simplify(mesh);
+----
+
+Vertex clustering with a fixed cell size (no stop condition can be set):
+
+[source,java]
+----
+final var simplifier = new VertexClusteringMeshSimplifier();
+simplifier.setCellSize(0.25);
+final var result = simplifier.simplify(mesh);
+----
+
+=== Progress and cancellation
+
+`cancel()` is meant to be called from the listener; it has no effect when no run is in progress, nor from
+`onSimplifyEnd`, when the result is already complete. Progress never
+decreases, and a successful run ends with exactly one notification of `1.0`. `onSimplifyEnd` is only called when the run
+succeeds.
+
+[source,java]
+----
+simplifier.setListener(new MeshSimplifierListener() {
+    @Override
+    public void onSimplifyStart(final MeshSimplifier s) {
+        // nothing
+    }
+
+    @Override
+    public void onSimplifyEnd(final MeshSimplifier s) {
+        // nothing
+    }
+
+    @Override
+    public void onSimplifyProgressChange(final MeshSimplifier s, final float progress) {
+        if (userAskedToStop) {
+            s.cancel(); // simplify throws MeshSimplifierCancelledException
+        }
+    }
+});
+----
+
+== Quadric error edge collapse
+
+=== Quadric of a vertex
+
+Every triangle defines a plane stem:[\mathbf{n}^{\mathsf T}\mathbf{v} + d = 0] with unit normal stem:[\mathbf{n}]. The
+quadric of a vertex is the weighted sum of squared distances to a set of planes:
+
+[stem]
+++++
+Q(\mathbf{v}) = \sum_i w_i\,(\mathbf{n}_i^{\mathsf T}\mathbf{v} + d_i)^2
+= \mathbf{v}^{\mathsf T}\mathbf{A}\,\mathbf{v} + 2\,\mathbf{b}^{\mathsf T}\mathbf{v} + c,
+\qquad
+\mathbf{A} = \sum_i w_i\,\mathbf{n}_i\mathbf{n}_i^{\mathsf T},\;
+\mathbf{b} = \sum_i w_i\,d_i\,\mathbf{n}_i,\;
+c = \sum_i w_i\,d_i^2
+++++
+
+The planes are those of the triangles around the vertex, weighted by their area. Each boundary and seam edge adds, for
+each of its triangles, the plane containing the edge and perpendicular to the triangle, weighted by the boundary weight
+times the squared length of the edge. Coordinates are internally relative to the centre of the bounding box, so that
+meshes far from the origin keep their precision.
+
+=== Optimal position and cost of a collapse
+
+Collapsing the edge stem:[(p,q)] merges both vertices with quadric stem:[Q = Q_p + Q_q]. The position that minimizes it
+solves
+
+[stem]
+++++
+\mathbf{A}\,\mathbf{v}^* = -\mathbf{b}
+++++
+
+It is only used when the system is well conditioned,
+stem:[\det\mathbf{A} > 10^{-10}\,(\operatorname{tr}\mathbf{A}/3)^3], and when stem:[\mathbf{v}^*] lies within two edge
+lengths of the midpoint. Both ends and the midpoint are alternative placements. The cost of a placement is
+
+[stem]
+++++
+C(\mathbf{v}) = \max\bigl(0,\;(Q_p + Q_q)(\mathbf{v})\bigr)
+++++
+
+and costs not above stem:[10^{-13}\,\operatorname{tr}(\mathbf{A})\,D^2], where stem:[D] is the diagonal of the bounding
+box, are rounding noise and count as zero. The quadric cost only orders the collapses; it is not the error limit. After a
+collapse the new vertex keeps stem:[Q_p + Q_q], and attributes are interpolated with
+stem:[t = \operatorname{clamp}\bigl((\mathbf{v}-\mathbf{p})\cdot(\mathbf{q}-\mathbf{p})/\lVert\mathbf{q}-\mathbf{p}\rVert^2,\,0,\,1\bigr)]
+(normals are normalized again).
+
+=== Collapse loop and rejection rules
+
+Edges are kept in a queue ordered by cost, then edge length, vertex indices and placement, so runs are deterministic.
+A rejected edge is queued again when a collapse changes its neighbourhood.
+
+[mermaid]
+....
+flowchart TD
+    S["Join vertices by position, find seams, build quadrics, queue edges"] --> Q{"Target reached?"}
+    Q -- yes --> O["Build the output mesh and measure distances"]
+    Q -- no --> E{"Queue empty?"}
+    E -- no --> P["Take the cheapest edge placement"]
+    P --> L{"Keeps the topology and seam sides?"}
+    L -- no --> R["Remember the edge as rejected"]
+    L -- yes --> N{"Normals within the deviation and no degenerate triangle?"}
+    N -- no --> X["Queue the next placement of the edge"]
+    N -- yes --> M{"Original vertices and boundary within the maximum error?"}
+    M -- no --> X
+    M -- yes --> C["Collapse, add quadrics, queue affected edges again"]
+    R --> Q
+    X --> Q
+    C --> Q
+    E -- yes --> F["Flip edges of flat areas around stuck vertices"]
+    F --> G{"Any flip, and did collapsing then remove triangles?"}
+    G -- yes --> Q
+    G -- no --> O
+....
+
+A collapse is rejected when:
+
+. *Topology*: it would change the topology (link condition: the common neighbours of the two ends are not exactly the
+  opposite vertices of the edge triangles, two boundary vertices would be joined through an interior edge, a
+  tetrahedron would collapse onto itself, or a triangle whose three edges are on the boundary, which joins the parts it
+  touches at its vertices, would disappear). With locked seams, a collapse that would remove one side of a seam next to a
+  boundary is also rejected.
+. *Normals*: a surviving triangle would become degenerate or its normal would turn more than
+  `maximumNormalDeviation`, or a zero-area triangle of the input would get an area, since it has no normal to compare
+  with.
+. *Maximum error*: when one is set, every original vertex is assigned to a triangle of the current surface, and the
+  collapse is rejected if any affected vertex would be farther than the limit from all the changed triangles. So the limit
+  is never exceeded. In the same way, every original boundary vertex is assigned to a boundary edge, and the collapse is
+  rejected if it would be farther than the limit from the new boundary, so holes and open borders keep their shape.
+
+When nothing else can be collapsed and the target is not reached, edges of flat areas are flipped (also within the
+maximum error) to reduce the number of triangles of stuck vertices, and collapsing resumes.
+
+== Vertex clustering
+
+Space is divided into cubic cells starting at the minimum corner of the bounding box. The vertices of each cell are
+replaced by their mean position, and normals, colours and texture coordinates are averaged (normals are normalized again,
+and are zero when they cancel out). Triangles with two corners in the same cell, zero-area triangles and repeated
+triangles are removed.
+
+When the mesh has texture coordinates, vertices of a cell that are not connected through edges inside the cell stay
+separate vertices at the same position, so the two sides of a texture seam are not averaged. Where a seam *ends* inside a
+cell, its two sides are connected there and their texture coordinates are averaged.
+
+With a cell size, no stop condition can be set (`IllegalArgumentException`). A cell size larger than the mesh leaves no
+triangle: the result is an empty mesh, and `maximumDistance` and `meanDistance` are positive infinity. A size so small
+that the number of cells along the mesh is not a finite `double` throws `IllegalArgumentException`.
+
+=== Cell size search
+
+Without a cell size, at least one stop condition is required, and the size is searched by bisection on its logarithm
+(24 steps per search, up to about 48 clusterings in total):
+
+. With a target, the smallest size giving at most the target number of triangles is searched. It is returned if its
+  measured error is within the maximum error, if any.
+. Otherwise, the result is that of the largest tested size whose measured error is within the maximum error. Without a
+  maximum error, this is the coarsest mesh that still has triangles.
+. If no tested size is within the maximum error, the result is the input without degenerate triangles and unused
+  vertices.
+
+The triangle count and error do not always vary monotonically with the cell size, so only tested and verified sizes are
+returned, which might not be optimal. When the target cannot be met within the error, the result has more triangles than
+the target.
+
+== Seams, boundaries and non-manifold parts
+
+This section applies to edge collapse.
+
+* *Seams*: vertices at exactly the same position are a single vertex for the geometry. If their attributes differ
+  (texture coordinates, colours or normals, as at a hard edge), the edges between them are seams whose sides collapse
+  together, so no crack opens (a seam vertex only moves along its seam). Vertices equal in position and attributes are
+  merged. A cube with one normal per face stays
+  closed by position and keeps separate vertices per face.
+* *Fixed vertices*: ends of edges shared by three or more triangles (non-manifold), vertices whose triangles do not form a
+  single fan, vertices with more than two boundary edges or more than two sets of attributes, and junctions or ends of
+  seams never move nor disappear.
+* *Boundaries*: boundary and seam edges are preserved by penalty planes weighted by `boundaryWeight`, or their vertices
+  can be locked with `setBoundaryLocked(true)` and `setSeamsLocked(true)`.
+* Triangles that repeat a position are dropped, and vertices that no triangle uses are dropped.
+
+Vertex clustering has none of these guarantees: it may merge separate parts, open cracks or create non-manifold edges.
+
+== Limitations
+
+* The error is measured only *from the original vertices to the new surface* (and, in edge collapse, from the original
+  boundary vertices to the new boundary), not the other way round.
+* Without a maximum error, boundaries are only protected by the penalty weight. Lock the boundary
+  (`setBoundaryLocked(true)`) when it must not change at all.
+* The maximum error does not limit how far a seam moves within the surface. Lock the seams (`setSeamsLocked(true)`) when
+  their position matters.
+
+== Key classes
+
+* `MeshSimplifier`, `MeshSimplifierMethod`
+* `QuadricEdgeCollapseMeshSimplifier`, `VertexClusteringMeshSimplifier`
+* `MeshSimplificationResult`
+* `MeshSimplifierListener`, `MeshSimplifierCancelledException`
+
+== Related pages
+
+* xref:meshes.adoc[] -- `TriangleMesh3D`.
+* xref:mesh-cleaning.adoc[] -- `MeshCleaner`, to run before simplifying.
+
+== References
+
+* M. Garland and P. S. Heckbert, "Surface Simplification Using Quadric Error Metrics", SIGGRAPH 1997.
