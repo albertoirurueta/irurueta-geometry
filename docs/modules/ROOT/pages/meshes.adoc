@@ -275,4 +275,5 @@ Degenerate triangles are accepted and ignored, not rejected; removing them is le
 * xref:triangulation.adoc[] -- the triangulators, which return triangle lists that `fromTriangles` can index.
 * xref:boxes-kdtrees.adoc[] -- `Box3D` and `KDTree3D`, used for the bounding box and the merge with a tolerance.
 * xref:mesh-cleaning.adoc[] -- `MeshCleaner`, which welds vertices, removes degenerate and duplicated triangles and small components, and orients triangles consistently.
+* xref:mesh-simplification.adoc[] -- `MeshSimplifier`, which reduces the number of triangles of a mesh.
 * xref:copying-entities.adoc[] -- the `Copyable` contract.

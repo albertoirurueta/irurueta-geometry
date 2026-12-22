@@ -10,6 +10,7 @@
 ** xref:triangles-polygons.adoc[]
 ** xref:meshes.adoc[]
 ** xref:mesh-cleaning.adoc[]
+** xref:mesh-simplification.adoc[]
 ** xref:voronoi-diagrams.adoc[]
 ** xref:boxes-kdtrees.adoc[]
 ** xref:copying-entities.adoc[]

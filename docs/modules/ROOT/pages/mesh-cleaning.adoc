@@ -136,7 +136,7 @@ result.mesh().getSignedVolume() > 0.0;     // true for a closed mesh, now pointi
 
 == Recommended order before simplifying
 
-Simplification (see https://github.com/albertoirurueta/irurueta-geometry/issues/143[#143]) assumes a mesh whose triangles
+xref:mesh-simplification.adoc[Simplification] assumes a mesh whose triangles
 share vertices, have no degenerate or repeated faces and are consistently oriented. Clean the mesh in this order, because
 each step relies on the previous ones:
 
@@ -177,6 +177,7 @@ current = MeshCleaner.removeUnreferencedVertices(current).mesh();
 
 == Related pages
 
+* xref:mesh-simplification.adoc[] -- reducing the number of triangles of a cleaned mesh.
 * xref:meshes.adoc[] -- `TriangleMesh3D`, its data model, adjacency queries and measurements.
 * xref:triangles-polygons.adoc[] -- `Triangle3D`.
 * xref:boxes-kdtrees.adoc[] -- the k-d tree used by the weld.

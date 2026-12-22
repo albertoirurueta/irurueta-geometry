@@ -9,6 +9,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Added mesh simplification of a `TriangleMesh3D`, without modifying it: `MeshSimplifier` (factory `create()` and
+  `create(MeshSimplifierMethod)`) with `QuadricEdgeCollapseMeshSimplifier` (quadric error edge collapse of Garland and
+  Heckbert, preserving topology, boundaries and seams) and `VertexClusteringMeshSimplifier` (vertex clustering). Stop
+  conditions are a target number of triangles, a target ratio and a maximum absolute or relative error; runs report
+  progress to a `MeshSimplifierListener`, can be cancelled (`MeshSimplifierCancelledException`) and return a
+  `MeshSimplificationResult` with the new mesh, counts and measured distances (#143).
 - Added `MeshCleaner`, with static operations to clean a `TriangleMesh3D` without modifying it: `weld` (merge vertices
   within a tolerance, keeping texture seams), `removeDegenerateTriangles`, `removeDuplicatedTriangles`,
   `removeUnreferencedVertices`, `removeSmallComponents` and `orientConsistently`, each returning a `MeshCleaningResult`
