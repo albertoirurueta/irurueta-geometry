@@ -345,6 +345,19 @@ final class MeshTestData {
     }
 
     /**
+     * Gets two flat quads which are only joined by a small triangle (2, 4, 8) touching each of them at one vertex.
+     *
+     * @return the mesh, with 5 triangles.
+     */
+    public static TriangleMesh3D linkedQuads() {
+        return new TriangleMesh3D(new double[]{
+                0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0,
+                1.1, 1, 0, 2.1, 1, 0, 2.1, 2, 0, 1.1, 2, 0,
+                1.05, 1.02, 0
+        }, new int[]{0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7, 2, 4, 8});
+    }
+
+    /**
      * Gets the coordinates of a flat grid of quads covering the unit square.
      *
      * @param columns number of columns of quads.

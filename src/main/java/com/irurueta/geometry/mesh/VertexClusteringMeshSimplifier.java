@@ -111,7 +111,9 @@ public class VertexClusteringMeshSimplifier extends MeshSimplifier {
     }
 
     /**
-     * Sets the size of the cells of the grid. When set, no stop condition can be set.
+     * Sets the size of the cells of the grid. When set, no stop condition can be set. A size so small that the number of
+     * cells along the mesh is not a finite value makes {@link #simplify(TriangleMesh3D)} throw an
+     * {@link IllegalArgumentException}.
      *
      * @param cellSize length of the side of each cell, or {@code null} to search it according to the stop conditions.
      * @throws LockedException          if this instance is running.
@@ -152,6 +154,8 @@ public class VertexClusteringMeshSimplifier extends MeshSimplifier {
 
     /**
      * {@inheritDoc}
+     *
+     * @throws IllegalArgumentException if the cell size is too small for the size of the mesh.
      */
     @Override
     protected MeshSimplificationResult doSimplify(final TriangleMesh3D mesh)
@@ -159,6 +163,9 @@ public class VertexClusteringMeshSimplifier extends MeshSimplifier {
         final var input = new Input(mesh);
         final TriangleMesh3D simplified;
         if (cellSize != null) {
+            if (Double.isInfinite(input.diagonal / cellSize)) {
+                throw new IllegalArgumentException("Cell size is too small for the size of the mesh");
+            }
             simplified = cluster(input, cellSize, true);
         } else if (input.cleaned.getNumberOfTriangles() == 0) {
             simplified = input.cleaned;

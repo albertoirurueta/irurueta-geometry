@@ -33,7 +33,8 @@ public interface MeshSimplifierListener {
     void onSimplifyStart(MeshSimplifier simplifier);
 
     /**
-     * Called when simplification ends successfully. It is not called when the run is cancelled or fails.
+     * Called when simplification ends successfully. It is not called when the run is cancelled or fails. It is too late
+     * to cancel the run from this method.
      *
      * @param simplifier simplifier raising the event.
      */

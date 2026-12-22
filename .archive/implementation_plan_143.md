@@ -310,3 +310,7 @@ Parallelizable: yes (single task)
   that covers it. `BoundaryErrorTracker` was added: original boundary vertices must also stay within the maximum error of
   the simplified boundary. It is tested by `BoundaryErrorTrackerTest`, `simplify_whenOpenMeshWithHole_keepsHole` and
   `simplify_whenCurvedBoundaryAndMaximumError_keepsBoundary`.
+- **Review fixes.** A triangle whose three edges are on the boundary is no longer collapsed, because it can be the only
+  link between parts touching at single vertices. Zero-area input triangles must stay so in a collapse. `simplify` rejects
+  used vertices that are not finite and cell sizes too small for the mesh, and `cancel()` documents that it has no effect
+  from `onSimplifyEnd`.

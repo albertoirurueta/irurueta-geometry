@@ -537,8 +537,10 @@ final class CollapseMesh {
     /**
      * Checks the link condition of an edge, that is, whether collapsing it keeps the topology of the surface. The edge
      * must have one or two triangles, the common neighbors of its ends must be the opposite vertices of those
-     * triangles, an interior edge must not join two boundary vertices, no two triangles can become equal, and at least
-     * one triangle must remain around the merged vertex. Fixed and seam vertices are not considered here.
+     * triangles, an interior edge must not join two boundary vertices, no two triangles can become equal, at least one
+     * triangle must remain around the merged vertex, and a triangle whose three edges are on the boundary cannot be
+     * removed, because it joins the parts that it touches at its vertices. Fixed and seam vertices are not considered
+     * here.
      *
      * @param p one end of the edge.
      * @param q other end of the edge.
@@ -567,6 +569,9 @@ final class CollapseMesh {
             return false;
         }
         if (countCommonNeighbors(p, q) != shared) {
+            return false;
+        }
+        if (shared == 1 && edgeTriangleCount(p, first) == 1 && edgeTriangleCount(q, first) == 1) {
             return false;
         }
         // on a tetrahedron, the two triangles opposite to the edge would become the same one

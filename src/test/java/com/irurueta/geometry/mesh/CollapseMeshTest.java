@@ -319,6 +319,19 @@ class CollapseMeshTest {
     }
 
     /**
+     * A triangle joining two parts that it touches at single vertices cannot disappear.
+     */
+    @Test
+    void canCollapse_whenTriangleOnlyHasBoundaryEdges_returnsFalse() {
+        final var instance = new CollapseMesh(MeshTestData.linkedQuads(), false, false);
+
+        assertFalse(instance.canCollapse(2, 4));
+        assertFalse(instance.canCollapse(4, 8));
+        assertFalse(instance.canCollapse(8, 2));
+        assertTrue(instance.canCollapse(0, 1));
+    }
+
+    /**
      * Verifies that vertices without a common edge cannot be collapsed, while interior edges can.
      */
     @Test

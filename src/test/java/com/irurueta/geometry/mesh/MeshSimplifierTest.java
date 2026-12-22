@@ -378,6 +378,29 @@ class MeshSimplifierTest {
     }
 
     /**
+     * Vertices used by a triangle must have finite coordinates, but unused ones are ignored.
+     *
+     * @param method method of the simplifier.
+     * @throws LockedException never.
+     */
+    @ParameterizedTest
+    @EnumSource(MeshSimplifierMethod.class)
+    void simplify_whenUsedVertexIsNotFinite_throwsIllegalArgumentException(final MeshSimplifierMethod method)
+            throws LockedException {
+        final var simplifier = createWithRatio(method);
+        final var indices = new int[]{0, 1, 2};
+
+        for (final var value : new double[]{Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY}) {
+            final var used = new TriangleMesh3D(new double[]{0, 0, 0, 1, value, 0, 0, 1, 0}, indices);
+            assertThrows(IllegalArgumentException.class, () -> simplifier.simplify(used));
+            assertFalse(simplifier.isLocked());
+
+            final var unused = new TriangleMesh3D(new double[]{0, 0, 0, 1, 0, 0, 0, 1, 0, value, 0, 0}, indices);
+            assertDoesNotThrow(() -> simplifier.simplify(unused));
+        }
+    }
+
+    /**
      * A non-manifold edge does not make the simplification fail.
      *
      * @param method method of the simplifier.
@@ -518,6 +541,39 @@ class MeshSimplifierTest {
         simplifier.cancel();
 
         assertDoesNotThrow(() -> simplifier.simplify(MeshTestData.icosphere(SPHERE_LEVEL)));
+    }
+
+    /**
+     * Cancelling when the run has already ended has no effect.
+     *
+     * @param method method of the simplifier.
+     * @throws LockedException never.
+     */
+    @ParameterizedTest
+    @EnumSource(MeshSimplifierMethod.class)
+    void cancel_whenCalledFromOnSimplifyEnd_hasNoEffect(final MeshSimplifierMethod method) throws LockedException {
+        final var simplifier = createWithRatio(method);
+        final var ended = new ArrayList<MeshSimplifier>();
+        simplifier.setListener(new MeshSimplifierListener() {
+            @Override
+            public void onSimplifyStart(final MeshSimplifier source) {
+                // nothing to do
+            }
+
+            @Override
+            public void onSimplifyEnd(final MeshSimplifier source) {
+                ended.add(source);
+                source.cancel();
+            }
+
+            @Override
+            public void onSimplifyProgressChange(final MeshSimplifier source, final float progress) {
+                // nothing to do
+            }
+        });
+
+        assertDoesNotThrow(() -> simplifier.simplify(MeshTestData.icosphere(SPHERE_LEVEL)));
+        assertEquals(1, ended.size());
     }
 
     /**

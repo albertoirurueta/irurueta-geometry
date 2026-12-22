@@ -393,16 +393,17 @@ final class EdgeCollapser {
     }
 
     /**
-     * Adds a surviving triangle whose given vertex moves to {@link #position}.
+     * Adds a surviving triangle whose given vertex moves to {@link #position}. A triangle which is already degenerate
+     * must remain so, because it has no normal to tell which side it should face.
      *
      * @param t           triangle.
      * @param movedVertex vertex of the triangle that moves.
-     * @return {@code false} if the triangle would become degenerate or turn too much.
+     * @return {@code false} if the triangle would become degenerate, stop being so or turn too much.
      */
     private boolean addSurvivor(final int t, final int movedVertex) {
         final var previousArea = mesh.normal(t, -1, null, previousNormal);
         final var area = mesh.normal(t, movedVertex, position, newNormal);
-        if (previousArea > 0.0 && (area <= 0.0 || cosine() < minimumCosine)) {
+        if (previousArea > 0.0 ? area <= 0.0 || cosine() < minimumCosine : area > 0.0) {
             return false;
         }
         store(t, movedVertex, position);

@@ -60,7 +60,7 @@ final var simplified = result.mesh();
 |===
 
 It throws `NullPointerException` for a `null` mesh, `IllegalArgumentException` for an invalid configuration (for example,
-no stop condition), `LockedException` if the instance is already running and the checked
+no stop condition) or a used vertex with an infinite or `NaN` coordinate, `LockedException` if the instance is already running and the checked
 `MeshSimplifierCancelledException` when the run is cancelled.
 
 == Configuration
@@ -158,7 +158,8 @@ final var result = simplifier.simplify(mesh);
 
 === Progress and cancellation
 
-`cancel()` is meant to be called from the listener; it has no effect when no run is in progress. Progress never
+`cancel()` is meant to be called from the listener; it has no effect when no run is in progress, nor from
+`onSimplifyEnd`, when the result is already complete. Progress never
 decreases, and a successful run ends with exactly one notification of `1.0`. `onSimplifyEnd` is only called when the run
 succeeds.
 
@@ -262,11 +263,13 @@ flowchart TD
 A collapse is rejected when:
 
 . *Topology*: it would change the topology (link condition: the common neighbours of the two ends are not exactly the
-  opposite vertices of the edge triangles, two boundary vertices would be joined through an interior edge, or a
-  tetrahedron would collapse onto itself). With locked seams, a collapse that would remove one side of a seam next to a
+  opposite vertices of the edge triangles, two boundary vertices would be joined through an interior edge, a
+  tetrahedron would collapse onto itself, or a triangle whose three edges are on the boundary, which joins the parts it
+  touches at its vertices, would disappear). With locked seams, a collapse that would remove one side of a seam next to a
   boundary is also rejected.
 . *Normals*: a surviving triangle would become degenerate or its normal would turn more than
-  `maximumNormalDeviation`.
+  `maximumNormalDeviation`, or a zero-area triangle of the input would get an area, since it has no normal to compare
+  with.
 . *Maximum error*: when one is set, every original vertex is assigned to a triangle of the current surface, and the
   collapse is rejected if any affected vertex would be farther than the limit from all the changed triangles. So the limit
   is never exceeded. In the same way, every original boundary vertex is assigned to a boundary edge, and the collapse is
@@ -287,7 +290,8 @@ separate vertices at the same position, so the two sides of a texture seam are n
 cell, its two sides are connected there and their texture coordinates are averaged.
 
 With a cell size, no stop condition can be set (`IllegalArgumentException`). A cell size larger than the mesh leaves no
-triangle: the result is an empty mesh, and `maximumDistance` and `meanDistance` are positive infinity.
+triangle: the result is an empty mesh, and `maximumDistance` and `meanDistance` are positive infinity. A size so small
+that the number of cells along the mesh is not a finite `double` throws `IllegalArgumentException`.
 
 === Cell size search
 

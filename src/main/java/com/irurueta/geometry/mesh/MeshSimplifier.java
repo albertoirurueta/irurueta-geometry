@@ -146,7 +146,8 @@ public abstract class MeshSimplifier {
      * @throws NullPointerException             if mesh is {@code null}.
      * @throws LockedException                  if this instance is already running.
      * @throws IllegalArgumentException         if the configuration is not valid, for instance, when no stop condition
-     *                                          is set.
+     *                                          is set, or if any vertex used by a triangle has a coordinate which is
+     *                                          infinite or NaN.
      * @throws MeshSimplifierCancelledException if the run is cancelled.
      */
     public final MeshSimplificationResult simplify(final TriangleMesh3D mesh)
@@ -154,6 +155,7 @@ public abstract class MeshSimplifier {
         Objects.requireNonNull(mesh);
         checkLocked();
         checkConfiguration();
+        checkFinite(mesh);
 
         cancelled = false;
         notifiedProgress = 0.0f;
@@ -180,7 +182,8 @@ public abstract class MeshSimplifier {
 
     /**
      * Cancels the running simplification, which then ends with a {@link MeshSimplifierCancelledException}. It is meant
-     * to be called from the listener, and has no effect when no simplification is running.
+     * to be called from the listener, and has no effect when no simplification is running, nor from
+     * {@link MeshSimplifierListener#onSimplifyEnd(MeshSimplifier)}, because the result is already complete then.
      */
     public void cancel() {
         if (locked) {
@@ -459,6 +462,24 @@ public abstract class MeshSimplifier {
         notifiedProgress = progress;
         if (listener != null) {
             listener.onSimplifyProgressChange(this, progress);
+        }
+    }
+
+    /**
+     * Checks that the vertices used by the triangles of a mesh have finite coordinates.
+     *
+     * @param mesh a mesh.
+     * @throws IllegalArgumentException if any coordinate is infinite or NaN.
+     */
+    private static void checkFinite(final TriangleMesh3D mesh) {
+        final var coordinates = mesh.getCoordinates();
+        for (final var index : mesh.getIndices()) {
+            final var offset = index * TriangleMesh3D.COORDINATES_PER_VERTEX;
+            for (var i = 0; i < TriangleMesh3D.COORDINATES_PER_VERTEX; i++) {
+                if (!Double.isFinite(coordinates[offset + i])) {
+                    throw new IllegalArgumentException("Coordinates of used vertices must be finite");
+                }
+            }
         }
     }
 

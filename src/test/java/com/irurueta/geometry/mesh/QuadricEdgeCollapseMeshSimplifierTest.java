@@ -712,6 +712,59 @@ class QuadricEdgeCollapseMeshSimplifierTest {
     }
 
     /**
+     * Parts of a mesh joined by a triangle that touches them at single vertices are not separated.
+     *
+     * @throws LockedException                  never.
+     * @throws MeshSimplifierCancelledException never.
+     */
+    @Test
+    void simplify_whenPartsJoinedAtSingleVertices_keepsThemJoined()
+            throws LockedException, MeshSimplifierCancelledException {
+        final var mesh = MeshTestData.linkedQuads();
+        final var simplifier = new QuadricEdgeCollapseMeshSimplifier();
+        simplifier.setMaximumError(0.1);
+
+        final var withError = simplifier.simplify(mesh);
+
+        assertArrayEquals(mesh.getIndices(), withError.mesh().getIndices());
+
+        simplifier.setMaximumError(null);
+        simplifier.setTargetTriangles(0);
+        final var withTarget = simplifier.simplify(mesh);
+
+        // the smallest mesh has one triangle for each quad and the one joining them
+        assertEquals(3, withTarget.triangles());
+        assertEquals(7, withTarget.vertices());
+    }
+
+    /**
+     * A collinear triangle of a flat mesh does not end up facing the opposite side.
+     *
+     * @throws LockedException                  never.
+     * @throws MeshSimplifierCancelledException never.
+     */
+    @Test
+    void simplify_whenCollinearTriangle_doesNotInvertIt() throws LockedException, MeshSimplifierCancelledException {
+        // vertices 2, 5 and 4 are collinear
+        final var mesh = new TriangleMesh3D(new double[]{
+                1, 0, 0, 5, -1, 0, 9, 1, 0,
+                1, 5, 0, 5, 5, 0, 7, 3, 0,
+                -1, 8, 0, 5, 7, 0, 7, 8, 0
+        }, new int[]{0, 1, 3, 1, 4, 3, 1, 2, 4, 2, 5, 4, 3, 4, 6, 4, 7, 6, 4, 5, 8, 4, 8, 7});
+        assertEquals(0.0, mesh.getTriangleArea(3));
+        final var simplifier = new QuadricEdgeCollapseMeshSimplifier();
+        simplifier.setTargetTriangles(6);
+
+        final var result = simplifier.simplify(mesh);
+
+        assertTrue(result.triangles() <= 6);
+        final var normals = result.mesh().getTriangleNormals();
+        for (var t = 0; t < result.triangles(); t++) {
+            assertTrue(normals[3 * t + 2] >= 0.0);
+        }
+    }
+
+    /**
      * Vertices that no triangle uses are dropped.
      *
      * @throws LockedException                  never.

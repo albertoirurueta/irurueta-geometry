@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -522,6 +523,26 @@ class VertexClusteringMeshSimplifierTest {
             assertEquals(0.0, result.maximumDistance(), TOLERANCE);
             assertEquals(0.0, result.meanDistance(), TOLERANCE);
         }
+    }
+
+    /**
+     * A cell size for which cells cannot be numbered is rejected instead of joining unrelated vertices.
+     *
+     * @throws LockedException                  never.
+     * @throws MeshSimplifierCancelledException never.
+     */
+    @Test
+    void simplify_whenCellTooSmallForMesh_throwsIllegalArgumentException()
+            throws LockedException, MeshSimplifierCancelledException {
+        final var mesh = MeshTestData.icosphere(1);
+        final var simplifier = new VertexClusteringMeshSimplifier();
+        simplifier.setCellSize(Double.MIN_VALUE);
+
+        assertThrows(IllegalArgumentException.class, () -> simplifier.simplify(mesh));
+        assertFalse(simplifier.isLocked());
+
+        simplifier.setCellSize(1e-300);
+        assertEquals(mesh.getNumberOfTriangles(), simplifier.simplify(mesh).triangles());
     }
 
     /**
