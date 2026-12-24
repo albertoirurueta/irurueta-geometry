@@ -13,6 +13,9 @@ Java 21 geometry library built with Maven (no wrapper). Packages: `com.irurueta.
   constructor, even empty no-argument ones. `-Dquality.skip=true` does not skip this check; use
   `-Dmaven.javadoc.failOnWarnings=false`. `mvn clean install` only checks public and protected members, while `mvn site`
   also checks private ones: run `mvn javadoc:javadoc -Dshow=private` to check them all.
+- `maven-enforcer-plugin` (`requireReleaseDeps`) fails the build at `validate` when the project version is a release and
+  any dependency, transitive ones included, is a `SNAPSHOT`. `-SNAPSHOT` builds are not affected, and
+  `-Dquality.skip=true` does not skip it.
 - Running the build regenerates `src/main/resources/com/irurueta/geometry/build-info.properties`; never commit
   that change (`git checkout -- src/main/resources/com/irurueta/geometry/build-info.properties`).
 
