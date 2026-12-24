@@ -6,6 +6,9 @@ NOTE: This documentation was generated with the assistance of AI. Please report 
 
 == Unreleased
 
+* ♻️ The build of a release version now fails if it depends on `SNAPSHOT` versions, transitive dependencies included
+  (`maven-enforcer-plugin`). Development (`-SNAPSHOT`) builds are not affected
+  (https://github.com/albertoirurueta/irurueta-geometry/issues/147[#147]).
 * ✨ New mesh simplification: `MeshSimplifier` with two methods, quadric error edge collapse
   (`QuadricEdgeCollapseMeshSimplifier`, which preserves topology, boundaries and seams) and vertex clustering
   (`VertexClusteringMeshSimplifier`). It stops by number of triangles, ratio, or maximum absolute or relative error,
