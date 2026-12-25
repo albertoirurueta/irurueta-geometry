@@ -45,6 +45,8 @@ class TriangleMesh3DTest {
 
     private static final int RGB_COMPONENTS = 3;
 
+    private static final int EXTRA_COMPONENTS = 5;
+
     /**
      * Tests the constants.
      */
@@ -56,6 +58,7 @@ class TriangleMesh3DTest {
         assertEquals(2, TriangleMesh3D.TEXTURE_COMPONENTS);
         assertEquals(1, TriangleMesh3D.MIN_COLOR_COMPONENTS);
         assertEquals(4, TriangleMesh3D.MAX_COLOR_COMPONENTS);
+        assertEquals(1, TriangleMesh3D.MIN_EXTRA_ATTRIBUTE_COMPONENTS);
     }
 
     /**
@@ -1331,6 +1334,232 @@ class TriangleMesh3DTest {
         assertEquals(0, mesh.getNumberOfConnectedComponents());
     }
 
+    /**
+     * A new mesh has neither triangle groups nor extra attributes.
+     */
+    @Test
+    void constructor_whenNoGroupsNorExtraAttributes_reportsThemNotAvailable() {
+        final var mesh = cube();
+
+        assertNoGroupsNorExtraAttributes(mesh);
+    }
+
+    /**
+     * Triangle groups are stored and returned as copies, and accept any value.
+     */
+    @Test
+    void setTriangleGroups_whenValid_storesAndReturnsCopies() {
+        final var mesh = cube();
+        final var groups = groups();
+
+        mesh.setTriangleGroups(groups);
+        groups[0] = 100;
+        mesh.getTriangleGroups()[1] = 100;
+
+        assertTrue(mesh.areTriangleGroupsAvailable());
+        assertArrayEquals(groups(), mesh.getTriangleGroups());
+    }
+
+    /**
+     * Null removes the triangle groups.
+     */
+    @Test
+    void setTriangleGroups_whenNull_removesGroups() {
+        final var mesh = meshWithGroupsAndExtraAttributes();
+
+        mesh.setTriangleGroups(null);
+
+        assertFalse(mesh.areTriangleGroupsAvailable());
+        assertNull(mesh.getTriangleGroups());
+    }
+
+    /**
+     * A wrong number of triangle groups is rejected.
+     */
+    @Test
+    void setTriangleGroups_whenLengthDoesNotMatch_throwsAndMeshIsUnchanged() {
+        final var mesh = meshWithGroupsAndExtraAttributes();
+
+        assertThrows(IllegalArgumentException.class,
+                () -> mesh.setTriangleGroups(new int[CUBE_TRIANGLES - 1]));
+        assertThrows(IllegalArgumentException.class,
+                () -> mesh.setTriangleGroups(new int[CUBE_TRIANGLES + 1]));
+
+        assertArrayEquals(groups(), mesh.getTriangleGroups());
+    }
+
+    /**
+     * Extra attributes are stored and returned as copies.
+     */
+    @Test
+    void setExtraAttributes_whenValid_storesAndReturnsCopies() {
+        final var mesh = cube();
+        final var extra = extraAttributes();
+
+        mesh.setExtraAttributes(extra, EXTRA_COMPONENTS);
+        extra[0] = 100.0f;
+        mesh.getExtraAttributes()[1] = 100.0f;
+
+        assertTrue(mesh.areExtraAttributesAvailable());
+        assertEquals(EXTRA_COMPONENTS, mesh.getExtraAttributeComponents());
+        assertArrayEquals(extraAttributes(), mesh.getExtraAttributes());
+    }
+
+    /**
+     * Null removes the extra attributes, ignoring the number of components.
+     */
+    @Test
+    void setExtraAttributes_whenNull_removesAttributesAndIgnoresComponents() {
+        final var mesh = meshWithGroupsAndExtraAttributes();
+
+        mesh.setExtraAttributes(null, -1);
+
+        assertFalse(mesh.areExtraAttributesAvailable());
+        assertNull(mesh.getExtraAttributes());
+        assertEquals(0, mesh.getExtraAttributeComponents());
+    }
+
+    /**
+     * Invalid lengths and numbers of components are rejected, including a product which overflows an int.
+     */
+    @Test
+    void setExtraAttributes_whenInvalid_throwsAndMeshIsUnchanged() {
+        final var mesh = meshWithGroupsAndExtraAttributes();
+        final var valid = extraAttributes();
+
+        assertThrows(IllegalArgumentException.class, () -> mesh.setExtraAttributes(valid, 0));
+        assertThrows(IllegalArgumentException.class, () -> mesh.setExtraAttributes(valid, -1));
+        assertThrows(IllegalArgumentException.class, () -> mesh.setExtraAttributes(new float[0], 0));
+        assertThrows(IllegalArgumentException.class,
+                () -> mesh.setExtraAttributes(new float[CUBE_VERTICES - 1], 1));
+        assertThrows(IllegalArgumentException.class,
+                () -> mesh.setExtraAttributes(new float[CUBE_VERTICES + 1], 1));
+        // 8 * 2^29 is zero when computed as an int
+        assertThrows(IllegalArgumentException.class,
+                () -> mesh.setExtraAttributes(new float[0], 1 << 29));
+
+        assertEquals(EXTRA_COMPONENTS, mesh.getExtraAttributeComponents());
+        assertArrayEquals(valid, mesh.getExtraAttributes());
+    }
+
+    /**
+     * Indices with the same number of triangles keep the groups.
+     */
+    @Test
+    void setIndices_whenSameNumberOfTrianglesAndGroupsSet_keepsGroups() {
+        final var mesh = meshWithGroupsAndExtraAttributes();
+        final var indices = new int[CUBE_TRIANGLES * 3];
+
+        mesh.setIndices(indices);
+
+        assertArrayEquals(indices, mesh.getIndices());
+        assertArrayEquals(groups(), mesh.getTriangleGroups());
+        assertArrayEquals(extraAttributes(), mesh.getExtraAttributes());
+    }
+
+    /**
+     * Indices with another number of triangles are rejected while groups are set, and accepted once removed.
+     */
+    @Test
+    void setIndices_whenOtherNumberOfTrianglesAndGroupsSet_throwsAndMeshIsUnchanged() {
+        final var mesh = meshWithGroupsAndExtraAttributes();
+        final var indices = new int[]{0, 1, 2};
+
+        assertThrows(IllegalArgumentException.class, () -> mesh.setIndices(indices));
+
+        assertArrayEquals(MeshTestData.cubeIndices(), mesh.getIndices());
+        assertArrayEquals(groups(), mesh.getTriangleGroups());
+
+        mesh.setTriangleGroups(null);
+        mesh.setIndices(indices);
+
+        assertArrayEquals(indices, mesh.getIndices());
+    }
+
+    /**
+     * Both overloads of setMesh remove groups and extra attributes.
+     */
+    @Test
+    void setMesh_whenGroupsAndExtraAttributesSet_removesThem() {
+        final var mesh1 = meshWithGroupsAndExtraAttributes();
+        final var mesh2 = meshWithGroupsAndExtraAttributes();
+
+        mesh1.setMesh(MeshTestData.cubeCoordinates(), MeshTestData.cubeIndices());
+        mesh2.setMesh(MeshTestData.cubeCoordinates(), MeshTestData.cubeIndices(), null, null, 0, null, null);
+
+        assertNoGroupsNorExtraAttributes(mesh1);
+        assertNoGroupsNorExtraAttributes(mesh2);
+    }
+
+    /**
+     * Copies keep groups and extra attributes, and are independent of the original.
+     */
+    @Test
+    void copy_whenGroupsAndExtraAttributesSet_keepsIndependentCopies() {
+        final var mesh = meshWithGroupsAndExtraAttributes();
+        final var copyFromResult = new TriangleMesh3D();
+        final var copyToResult = new TriangleMesh3D();
+
+        final var copy = mesh.copy();
+        copyFromResult.copyFrom(mesh);
+        mesh.copyTo(copyToResult);
+        mesh.setTriangleGroups(new int[CUBE_TRIANGLES]);
+        mesh.setExtraAttributes(new float[CUBE_VERTICES], 1);
+
+        for (final var result : new TriangleMesh3D[]{copy, copyFromResult, copyToResult}) {
+            assertArrayEquals(groups(), result.getTriangleGroups());
+            assertArrayEquals(extraAttributes(), result.getExtraAttributes());
+            assertEquals(EXTRA_COMPONENTS, result.getExtraAttributeComponents());
+        }
+    }
+
+    /**
+     * copyFrom removes groups and extra attributes that the source does not have.
+     */
+    @Test
+    void copyFrom_whenSourceHasNoGroupsNorExtraAttributes_removesThem() {
+        final var mesh = meshWithGroupsAndExtraAttributes();
+
+        mesh.copyFrom(cube());
+
+        assertNoGroupsNorExtraAttributes(mesh);
+    }
+
+    /**
+     * Serialization keeps groups and extra attributes.
+     *
+     * @throws IOException            if serialization fails.
+     * @throws ClassNotFoundException if deserialization fails.
+     */
+    @Test
+    void serialize_whenGroupsAndExtraAttributesSet_keepsThem() throws IOException, ClassNotFoundException {
+        final var mesh = meshWithGroupsAndExtraAttributes();
+
+        final var bytes = SerializationHelper.serialize(mesh);
+        final TriangleMesh3D deserialized = SerializationHelper.deserialize(bytes);
+
+        assertArrayEquals(groups(), deserialized.getTriangleGroups());
+        assertArrayEquals(extraAttributes(), deserialized.getExtraAttributes());
+        assertEquals(EXTRA_COMPONENTS, deserialized.getExtraAttributeComponents());
+    }
+
+    /**
+     * Setting or removing groups and extra attributes keeps the cached adjacency.
+     */
+    @Test
+    void isAdjacencyAvailable_whenGroupsOrExtraAttributesChange_staysAvailable() {
+        final var mesh = cube();
+        mesh.getNumberOfEdges();
+
+        mesh.setTriangleGroups(groups());
+        mesh.setExtraAttributes(extraAttributes(), EXTRA_COMPONENTS);
+        assertTrue(mesh.isAdjacencyAvailable());
+
+        mesh.setTriangleGroups(null);
+        mesh.setExtraAttributes(null, 0);
+        assertTrue(mesh.isAdjacencyAvailable());
+    }
+
     private static TriangleMesh3D cube() {
         return new TriangleMesh3D(MeshTestData.cubeCoordinates(), MeshTestData.cubeIndices());
     }
@@ -1370,6 +1599,38 @@ class TriangleMesh3DTest {
         }
         return new TriangleMesh3D(MeshTestData.cubeCoordinates(), MeshTestData.cubeIndices(), normals, colors,
                 RGB_COMPONENTS, tex1, tex2);
+    }
+
+    private static int[] groups() {
+        final var result = new int[CUBE_TRIANGLES];
+        for (var i = 0; i < result.length; i++) {
+            result[i] = i / 2 - 1;
+        }
+        result[CUBE_TRIANGLES - 1] = Integer.MIN_VALUE;
+        return result;
+    }
+
+    private static float[] extraAttributes() {
+        final var result = new float[CUBE_VERTICES * EXTRA_COMPONENTS];
+        for (var i = 0; i < result.length; i++) {
+            result[i] = i * 0.5f;
+        }
+        return result;
+    }
+
+    private static TriangleMesh3D meshWithGroupsAndExtraAttributes() {
+        final var mesh = cube();
+        mesh.setTriangleGroups(groups());
+        mesh.setExtraAttributes(extraAttributes(), EXTRA_COMPONENTS);
+        return mesh;
+    }
+
+    private static void assertNoGroupsNorExtraAttributes(final TriangleMesh3D mesh) {
+        assertFalse(mesh.areTriangleGroupsAvailable());
+        assertNull(mesh.getTriangleGroups());
+        assertFalse(mesh.areExtraAttributesAvailable());
+        assertNull(mesh.getExtraAttributes());
+        assertEquals(0, mesh.getExtraAttributeComponents());
     }
 
     private static void assertSameContent(final TriangleMesh3D expected, final TriangleMesh3D actual) {

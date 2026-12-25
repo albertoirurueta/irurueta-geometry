@@ -43,9 +43,13 @@ import java.util.Objects;
  *     <li>{@link #removeUnreferencedVertices(TriangleMesh3D)}: removes vertices not used by any triangle.</li>
  * </ul>
  * Every operation returns a new mesh together with counters in a {@link MeshCleaningResult}, and never modifies
- * its input. Attributes of the mesh (normals, colors and texture coordinates) are kept when present. Operations
- * that remove triangles never remove vertices; call {@link #removeUnreferencedVertices(TriangleMesh3D)} at the end
- * to drop the vertices that are no longer used.
+ * its input. Attributes of the mesh (normals, colors, texture coordinates and extra attributes) and triangle groups
+ * are kept when present. Operations that remove triangles never remove vertices; call
+ * {@link #removeUnreferencedVertices(TriangleMesh3D)} at the end to drop the vertices that are no longer used.
+ * <p>
+ * Welding does not compare extra attributes nor triangle groups (as it does not compare normals nor colors), so a
+ * welded vertex can be used by triangles of several groups and has the attributes of the first vertex. When removing
+ * duplicated triangles, the group of the first triangle is the one that is kept.
  * <p>
  * Recommended order: weld, remove degenerate triangles, remove duplicated triangles, remove small components,
  * orient consistently and, finally, remove unreferenced vertices.
@@ -96,7 +100,7 @@ public final class MeshCleaner {
      * The merge is greedy: vertices are visited in index order, and each vertex that has not been merged yet takes
      * every later vertex within the tolerance that has compatible texture coordinates. The kept vertex is the first
      * one, with all its attributes (nothing is averaged), and the relative order of vertices is kept.
-     * Normals and colors are not compared.
+     * Normals, colors, extra attributes and triangle groups are not compared.
      *
      * @param mesh                    mesh to be cleaned. It is not modified.
      * @param tolerance               maximum Euclidean distance between merged vertices. Zero merges only equal
@@ -366,7 +370,8 @@ public final class MeshCleaner {
             }
         }
         final var result = build(mesh, mesh.getCoordinates(), newIndices, mesh.getNormals(), mesh.getColors(),
-                mesh.getTextureCoordinates(), mesh.getTextureCoordinates2());
+                mesh.getTextureCoordinates(), mesh.getTextureCoordinates2(), mesh.getExtraAttributes(),
+                mesh.getTriangleGroups());
         return new MeshCleaningResult(result, 0, 0, changed);
     }
 
@@ -636,12 +641,15 @@ public final class MeshCleaner {
         final var colorComponents = mesh.getColorComponents();
         final var tex1 = mesh.getTextureCoordinates();
         final var tex2 = mesh.getTextureCoordinates2();
+        final var extra = mesh.getExtraAttributes();
+        final var extraComponents = mesh.getExtraAttributeComponents();
 
         final var newCoordinates = new double[newCount * TriangleMesh3D.COORDINATES_PER_VERTEX];
         final var newNormals = normals != null ? new double[newCount * TriangleMesh3D.NORMAL_COMPONENTS] : null;
         final var newColors = colors != null ? new float[newCount * colorComponents] : null;
         final var newTex1 = tex1 != null ? new float[newCount * TriangleMesh3D.TEXTURE_COMPONENTS] : null;
         final var newTex2 = tex2 != null ? new float[newCount * TriangleMesh3D.TEXTURE_COMPONENTS] : null;
+        final var newExtra = extra != null ? new float[newCount * extraComponents] : null;
 
         final var filled = new boolean[newCount];
         for (var v = 0; v < oldToNew.length; v++) {
@@ -663,6 +671,9 @@ public final class MeshCleaner {
             if (newTex2 != null) {
                 copy(tex2, v, newTex2, n, TriangleMesh3D.TEXTURE_COMPONENTS);
             }
+            if (newExtra != null) {
+                copy(extra, v, newExtra, n, extraComponents);
+            }
         }
 
         final var indices = mesh.getIndices();
@@ -670,7 +681,8 @@ public final class MeshCleaner {
         for (var i = 0; i < indices.length; i++) {
             newIndices[i] = oldToNew[indices[i]];
         }
-        return build(mesh, newCoordinates, newIndices, newNormals, newColors, newTex1, newTex2);
+        return build(mesh, newCoordinates, newIndices, newNormals, newColors, newTex1, newTex2, newExtra,
+                mesh.getTriangleGroups());
     }
 
     /**
@@ -703,35 +715,47 @@ public final class MeshCleaner {
             }
         }
         final var newIndices = new int[kept * TriangleMesh3D.VERTICES_PER_TRIANGLE];
+        final var groups = mesh.getTriangleGroups();
+        final var newGroups = groups != null ? new int[kept] : null;
         var pos = 0;
         for (var t = 0; t < keep.length; t++) {
             if (keep[t]) {
-                System.arraycopy(indices, t * TriangleMesh3D.VERTICES_PER_TRIANGLE, newIndices, pos,
-                        TriangleMesh3D.VERTICES_PER_TRIANGLE);
-                pos += TriangleMesh3D.VERTICES_PER_TRIANGLE;
+                System.arraycopy(indices, t * TriangleMesh3D.VERTICES_PER_TRIANGLE, newIndices,
+                        pos * TriangleMesh3D.VERTICES_PER_TRIANGLE, TriangleMesh3D.VERTICES_PER_TRIANGLE);
+                if (newGroups != null) {
+                    newGroups[pos] = groups[t];
+                }
+                pos++;
             }
         }
         final var result = build(mesh, mesh.getCoordinates(), newIndices, mesh.getNormals(), mesh.getColors(),
-                mesh.getTextureCoordinates(), mesh.getTextureCoordinates2());
+                mesh.getTextureCoordinates(), mesh.getTextureCoordinates2(), mesh.getExtraAttributes(), newGroups);
         return new MeshCleaningResult(result, 0, keep.length - kept, 0);
     }
 
     /**
-     * Builds a mesh with the 7-argument constructor.
+     * Builds a mesh with the 7-argument constructor, adding extra attributes and triangle groups.
      *
-     * @param mesh        original mesh, used to get the number of color components.
-     * @param coordinates coordinates.
-     * @param indices     indices.
-     * @param normals     normals or null.
-     * @param colors      colors or null.
-     * @param tex1        first texture coordinates or null.
-     * @param tex2        second texture coordinates or null.
+     * @param mesh            original mesh, used to get the number of color and extra attribute components.
+     * @param coordinates     coordinates.
+     * @param indices         indices.
+     * @param normals         normals or null.
+     * @param colors          colors or null.
+     * @param tex1            first texture coordinates or null.
+     * @param tex2            second texture coordinates or null.
+     * @param extraAttributes extra attributes or null.
+     * @param triangleGroups  triangle groups or null.
      * @return new mesh.
      */
     private static TriangleMesh3D build(final TriangleMesh3D mesh, final double[] coordinates, final int[] indices,
                                         final double[] normals, final float[] colors, final float[] tex1,
-                                        final float[] tex2) {
-        return new TriangleMesh3D(coordinates, indices, normals, colors, mesh.getColorComponents(), tex1, tex2);
+                                        final float[] tex2, final float[] extraAttributes,
+                                        final int[] triangleGroups) {
+        final var result = new TriangleMesh3D(coordinates, indices, normals, colors, mesh.getColorComponents(), tex1,
+                tex2);
+        result.setExtraAttributes(extraAttributes, mesh.getExtraAttributeComponents());
+        result.setTriangleGroups(triangleGroups);
+        return result;
     }
 
     /**

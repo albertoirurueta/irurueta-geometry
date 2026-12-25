@@ -18,6 +18,7 @@ package com.irurueta.geometry.mesh;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -577,6 +578,99 @@ class MeshCleanerTest {
         assertThrows(NullPointerException.class, () -> MeshCleaner.orientConsistently(null));
     }
 
+    @Test
+    void weld_whenGroupsAndExtraAttributes_keepsGroupsAndAttributesOfFirstVertex() {
+        // vertices 3 and 4 are copies of vertices 1 and 2, used by a triangle of another group
+        final var coordinates = new double[]{0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0};
+        final var mesh = withGroupsAndExtraAttributes(
+                new TriangleMesh3D(coordinates, new int[]{0, 1, 2, 3, 5, 4}), 7, -3);
+
+        final var result = MeshCleaner.weld(mesh, 1e-9).mesh();
+
+        assertArrayEquals(new int[]{0, 1, 2, 1, 3, 2}, result.getIndices());
+        assertArrayEquals(new int[]{7, -3}, result.getTriangleGroups());
+        assertEquals(2, result.getExtraAttributeComponents());
+        assertArrayEquals(extraAttributes(0, 1, 2, 5), result.getExtraAttributes());
+    }
+
+    @Test
+    void removeDegenerateTriangles_whenGroupsAndExtraAttributes_keepsThoseOfRemainingTriangles() {
+        final var mesh = withGroupsAndExtraAttributes(
+                new TriangleMesh3D(MeshTestData.cubeCoordinates(), new int[]{0, 1, 2, 0, 0, 1, 0, 2, 3}), 1, 2, 3);
+
+        final var result = MeshCleaner.removeDegenerateTriangles(mesh).mesh();
+
+        assertArrayEquals(new int[]{1, 3}, result.getTriangleGroups());
+        assertEquals(2, result.getExtraAttributeComponents());
+        assertArrayEquals(mesh.getExtraAttributes(), result.getExtraAttributes());
+    }
+
+    @Test
+    void removeDuplicatedTriangles_whenGroupsAndExtraAttributes_keepsGroupOfFirstTriangle() {
+        final var mesh = withGroupsAndExtraAttributes(
+                new TriangleMesh3D(MeshTestData.cubeCoordinates(), new int[]{0, 1, 2, 2, 0, 1, 0, 2, 3}), 1, 2, 3);
+
+        final var result = MeshCleaner.removeDuplicatedTriangles(mesh).mesh();
+
+        assertArrayEquals(new int[]{1, 3}, result.getTriangleGroups());
+        assertEquals(2, result.getExtraAttributeComponents());
+        assertArrayEquals(mesh.getExtraAttributes(), result.getExtraAttributes());
+    }
+
+    @Test
+    void removeUnreferencedVertices_whenGroupsAndExtraAttributes_compactsExtraAttributes() {
+        final var mesh = withGroupsAndExtraAttributes(
+                new TriangleMesh3D(MeshTestData.cubeCoordinates(), new int[]{1, 2, 3}), 4);
+
+        final var result = MeshCleaner.removeUnreferencedVertices(mesh).mesh();
+
+        assertArrayEquals(new int[]{4}, result.getTriangleGroups());
+        assertEquals(2, result.getExtraAttributeComponents());
+        assertArrayEquals(extraAttributes(1, 2, 3), result.getExtraAttributes());
+    }
+
+    @Test
+    void removeSmallComponents_whenGroupsAndExtraAttributes_keepsThoseOfRemainingTriangles() {
+        final var groups = new int[13];
+        for (var t = 0; t < groups.length; t++) {
+            groups[t] = t;
+        }
+        final var mesh = withGroupsAndExtraAttributes(cubeAndTriangle(), groups);
+
+        final var result = MeshCleaner.removeSmallComponents(mesh, 2).mesh();
+
+        assertArrayEquals(Arrays.copyOf(groups, 12), result.getTriangleGroups());
+        assertEquals(2, result.getExtraAttributeComponents());
+        assertArrayEquals(mesh.getExtraAttributes(), result.getExtraAttributes());
+    }
+
+    @Test
+    void orientConsistently_whenGroupsAndExtraAttributes_keepsThem() {
+        final var indices = flip(MeshTestData.gridIndices(2, 2), 3);
+        final var mesh = withGroupsAndExtraAttributes(
+                new TriangleMesh3D(MeshTestData.gridCoordinates(2, 2), indices), 1, 1, 2, 2, 3, 3, 4, 4);
+
+        final var result = MeshCleaner.orientConsistently(mesh).mesh();
+
+        assertArrayEquals(new int[]{1, 1, 2, 2, 3, 3, 4, 4}, result.getTriangleGroups());
+        assertEquals(2, result.getExtraAttributeComponents());
+        assertArrayEquals(mesh.getExtraAttributes(), result.getExtraAttributes());
+    }
+
+    @Test
+    void operations_whenNoGroupsNorExtraAttributes_leaveThemAbsent() {
+        final var mesh = cube();
+        final var results = List.of(MeshCleaner.weld(mesh, 1e-9), MeshCleaner.removeDegenerateTriangles(mesh),
+                MeshCleaner.removeDuplicatedTriangles(mesh), MeshCleaner.removeUnreferencedVertices(mesh),
+                MeshCleaner.removeSmallComponents(mesh, 2), MeshCleaner.orientConsistently(mesh));
+
+        for (final var result : results) {
+            assertFalse(result.mesh().areTriangleGroupsAvailable());
+            assertFalse(result.mesh().areExtraAttributesAvailable());
+            assertEquals(0, result.mesh().getExtraAttributeComponents());
+        }
+    }
+
     private static TriangleMesh3D cube() {
         return new TriangleMesh3D(MeshTestData.cubeCoordinates(), MeshTestData.cubeIndices());
     }
@@ -608,6 +702,25 @@ class MeshCleanerTest {
             tex[i * 2 + 1] = 0.5f;
         }
         return new TriangleMesh3D(coordinates, indices, null, null, 0, textures ? tex : null, null);
+    }
+
+    private static TriangleMesh3D withGroupsAndExtraAttributes(final TriangleMesh3D mesh, final int... groups) {
+        final var vertices = new int[mesh.getNumberOfVertices()];
+        for (var v = 0; v < vertices.length; v++) {
+            vertices[v] = v;
+        }
+        mesh.setTriangleGroups(groups);
+        mesh.setExtraAttributes(extraAttributes(vertices), 2);
+        return mesh;
+    }
+
+    private static float[] extraAttributes(final int... vertices) {
+        final var result = new float[vertices.length * 2];
+        for (var i = 0; i < vertices.length; i++) {
+            result[i * 2] = vertices[i];
+            result[i * 2 + 1] = -0.5f * vertices[i];
+        }
+        return result;
     }
 
     private static int[] flip(final int[] indices, final int... triangles) {

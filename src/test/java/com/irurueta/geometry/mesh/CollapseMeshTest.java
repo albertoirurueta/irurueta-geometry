@@ -692,6 +692,205 @@ class CollapseMeshTest {
     }
 
     /**
+     * Verifies that two groups sharing input vertices are separated by a seam with different wedges.
+     */
+    @Test
+    void constructor_whenGroupsShareVertices_createsSeamBetweenThem() {
+        final var instance = new CollapseMesh(MeshTestData.unitSquareGridWithGroups(SIZE, SIZE), false, false);
+
+        assertEquals(25, instance.vertexCount());
+        for (var v = 0; v < instance.vertexCount(); v++) {
+            assertEquals(v % (SIZE + 1) == SIZE / 2, instance.isSeam(v));
+        }
+        assertTrue(instance.isSeamEdge(SEAM_LOWER, CENTER));
+        assertFalse(instance.canFlip(SEAM_LOWER, CENTER));
+        final var mesh = instance.toMesh();
+        assertEquals(30, mesh.getNumberOfVertices());
+        assertOneGroupPerVertex(mesh);
+    }
+
+    /**
+     * Verifies that a vertex where three groups meet is fixed.
+     */
+    @Test
+    void isFixed_whenVertexHasThreeGroups_returnsTrue() {
+        final var grid = MeshTestData.unitSquareGrid(SIZE, SIZE);
+        final var coordinates = grid.getCoordinates();
+        final var indices = grid.getIndices();
+        final var groups = new int[grid.getNumberOfTriangles()];
+        for (var t = 0; t < groups.length; t++) {
+            var x = 0.0;
+            var y = 0.0;
+            for (var k = 0; k < 3; k++) {
+                x += coordinates[3 * indices[3 * t + k]] / 3.0;
+                y += coordinates[3 * indices[3 * t + k] + 1] / 3.0;
+            }
+            if (x > 0.5) {
+                groups[t] = y < 0.5 ? 1 : 2;
+            }
+        }
+        grid.setTriangleGroups(groups);
+
+        final var instance = new CollapseMesh(grid, false, false);
+
+        assertTrue(instance.isFixed(CENTER));
+        assertFalse(instance.isFixed(SEAM_LOWER));
+    }
+
+    /**
+     * Verifies that collapses along seams and flips keep every vertex and triangle within its group.
+     */
+    @Test
+    void collapse_whenRepeatedWithGroupsAndFlipped_neverMixesGroups() {
+        final var instance = new CollapseMesh(MeshTestData.unitSquareGridWithGroups(8, 8), false, false);
+
+        collapseAll(instance);
+
+        final var collapsed = instance.toMesh();
+        assertTrue(collapsed.getNumberOfTriangles() < 32);
+        assertOneGroupPerVertex(collapsed);
+        final var coordinates = collapsed.getCoordinates();
+        final var indices = collapsed.getIndices();
+        final var groups = collapsed.getTriangleGroups();
+        for (var t = 0; t < groups.length; t++) {
+            var x = 0.0;
+            for (var k = 0; k < 3; k++) {
+                x += coordinates[3 * indices[3 * t + k]] / 3.0;
+            }
+            assertEquals(x < 0.5 ? 0 : 1, groups[t]);
+        }
+
+        // only the topology matters for the flips, so their geometry is not checked
+        final var flipped = new CollapseMesh(MeshTestData.unitSquareGridWithGroups(SIZE, SIZE), false, false);
+        var count = 0;
+        for (var u = 0; u < flipped.vertexCount(); u++) {
+            for (final var r : flipped.neighbors(u)) {
+                if (flipped.canFlip(u, r)) {
+                    flipped.flip(u, r);
+                    count++;
+                }
+            }
+        }
+        assertTrue(count > 0);
+        assertOneGroupPerVertex(flipped.toMesh());
+    }
+
+    /**
+     * Verifies that extra attributes are interpolated when an edge is collapsed.
+     */
+    @Test
+    void collapse_whenExtraAttributes_interpolatesThem() {
+        final var grid = MeshTestData.unitSquareGrid(SIZE, SIZE);
+        final var coordinates = grid.getCoordinates();
+        final var extra = new float[2 * grid.getNumberOfVertices()];
+        for (var i = 0; i < grid.getNumberOfVertices(); i++) {
+            extra[2 * i] = (float) coordinates[3 * i + 1];
+            extra[2 * i + 1] = (float) (10.0 * coordinates[3 * i + 1]);
+        }
+        grid.setExtraAttributes(extra, 2);
+        final var instance = new CollapseMesh(grid, false, false);
+
+        instance.collapse(SEAM_LOWER, CENTER, new double[]{0.5, 0.3125, 0.0}, 0.25);
+
+        final var mesh = instance.toMesh();
+        assertEquals(2, mesh.getExtraAttributeComponents());
+        assertEquals(0.3125f, mesh.getExtraAttributes()[2 * SEAM_LOWER], FLOAT_ERROR);
+        assertEquals(3.125f, mesh.getExtraAttributes()[2 * SEAM_LOWER + 1], FLOAT_ERROR);
+    }
+
+    /**
+     * Verifies that vertices with different extra attributes get different wedges.
+     */
+    @Test
+    void constructor_whenExtraAttributesDiffer_keepsDifferentWedges() {
+        final var mesh = new TriangleMesh3D(
+                new double[]{0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0},
+                new int[]{0, 1, 2, 3, 4, 5});
+        mesh.setExtraAttributes(new float[]{0, 0, 0, 1, 0, 0}, 1);
+
+        final var result = new CollapseMesh(mesh, false, false).toMesh();
+
+        assertEquals(5, result.getNumberOfVertices());
+        assertArrayEquals(new float[]{0, 0, 0, 1, 0}, result.getExtraAttributes());
+    }
+
+    /**
+     * Verifies that normals within the crease angle are joined into one wedge, and sharper ones are kept.
+     */
+    @Test
+    void constructor_whenCreaseAngle_joinsNormalsWithinItAndKeepsTheRest() {
+        final var cube = MeshTestData.withFaceNormals(
+                new TriangleMesh3D(MeshTestData.cubeCoordinates(), MeshTestData.cubeIndices()));
+
+        final var sharp = new CollapseMesh(cube, false, false, Math.PI / 6.0);
+        final var smooth = new CollapseMesh(cube, false, false, Math.PI);
+
+        for (var v = 0; v < sharp.vertexCount(); v++) {
+            assertTrue(sharp.isFixed(v));
+            assertFalse(smooth.isFixed(v));
+            assertFalse(smooth.isSeam(v));
+        }
+        assertEquals(24, sharp.toMesh().getNumberOfVertices());
+        assertEquals(8, smooth.toMesh().getNumberOfVertices());
+        // the input mesh is not modified
+        assertEquals(36, cube.getNumberOfVertices());
+    }
+
+    /**
+     * Verifies that averaged normals are weighted by the area of the triangles using each vertex.
+     */
+    @Test
+    void constructor_whenCreaseAngleAndDifferentAreas_weightsNormalsByArea() {
+        final var mesh = MeshTestData.withFaceNormals(new TriangleMesh3D(
+                new double[]{0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 3}, new int[]{0, 1, 2, 1, 0, 3}));
+
+        final var result = new CollapseMesh(mesh, false, false, Math.PI / 2.0).toMesh();
+
+        assertEquals(4, result.getNumberOfVertices());
+        final var length = Math.sqrt(10.0);
+        assertArrayEquals(new double[]{0.0, 3.0 / length, 1.0 / length},
+                Arrays.copyOfRange(result.getNormals(), 0, 3), ERROR);
+    }
+
+    /**
+     * Verifies that a crease angle is ignored when the mesh has no normals.
+     */
+    @Test
+    void constructor_whenCreaseAngleWithoutNormals_returnsMeshWithoutNormals() {
+        final var result = new CollapseMesh(MeshTestData.unitSquareGrid(1, 1), false, false, Math.PI).toMesh();
+
+        assertNull(result.getNormals());
+        assertNull(result.getTriangleGroups());
+        assertNull(result.getExtraAttributes());
+        assertEquals(4, result.getNumberOfVertices());
+    }
+
+    /**
+     * Verifies that without collapses every corner keeps its group and extra attributes.
+     */
+    @Test
+    void toMesh_whenNoCollapsesWithGroups_returnsSameGroupsAndExtraAttributes() {
+        final var mesh = MeshTestData.unitSquareGridWithGroups(SIZE, SIZE);
+        final var extra = new float[3 * mesh.getNumberOfVertices()];
+        for (var i = 0; i < extra.length; i++) {
+            extra[i] = i;
+        }
+        mesh.setExtraAttributes(extra, 3);
+
+        final var result = new CollapseMesh(mesh, false, false).toMesh();
+
+        assertArrayEquals(mesh.getTriangleGroups(), result.getTriangleGroups());
+        assertEquals(3, result.getExtraAttributeComponents());
+        final var indices = mesh.getIndices();
+        final var resultIndices = result.getIndices();
+        final var resultExtra = result.getExtraAttributes();
+        for (var i = 0; i < indices.length; i++) {
+            assertArrayEquals(Arrays.copyOfRange(extra, 3 * indices[i], 3 * indices[i] + 3),
+                    Arrays.copyOfRange(resultExtra, 3 * resultIndices[i], 3 * resultIndices[i] + 3));
+        }
+    }
+
+    /**
      * Gets a grid where only the centre is split in two vertices with different texture coordinates.
      *
      * @return the grid.
@@ -838,6 +1037,20 @@ class CollapseMeshTest {
         }
         assertEquals(boundaryVertices, boundaryLength);
         assertEquals(1.0, mesh.getArea(), ERROR);
+    }
+
+    /**
+     * Checks that no vertex is used by triangles of two groups.
+     *
+     * @param mesh mesh with triangle groups.
+     */
+    private static void assertOneGroupPerVertex(final TriangleMesh3D mesh) {
+        final var indices = mesh.getIndices();
+        final var groups = mesh.getTriangleGroups();
+        final var vertexGroups = TriangleGroupSplitter.vertexGroups(mesh);
+        for (var i = 0; i < indices.length; i++) {
+            assertEquals(groups[i / 3], vertexGroups[indices[i]]);
+        }
     }
 
     /**

@@ -1,6 +1,6 @@
 = Mesh Simplification
-:description: MeshSimplifier of irurueta-geometry: reduce the triangles of a TriangleMesh3D by quadric error edge collapse (Garland and Heckbert) or vertex clustering, with stop conditions by triangle count, ratio or maximum error, seam and boundary handling, progress and cancellation.
-:keywords: MeshSimplifier, QuadricEdgeCollapseMeshSimplifier, VertexClusteringMeshSimplifier, mesh simplification, decimation, quadric error metric, Garland Heckbert, edge collapse, vertex clustering, level of detail, TriangleMesh3D, irurueta-geometry
+:description: MeshSimplifier of irurueta-geometry: reduce the triangles of a TriangleMesh3D by quadric error edge collapse (Garland and Heckbert) or vertex clustering, with stop conditions by triangle count, ratio or maximum error, seam and boundary handling, triangle groups, extra vertex attributes, crease angle, progress and cancellation.
+:keywords: MeshSimplifier, triangle groups, extra vertex attributes, crease angle, QuadricEdgeCollapseMeshSimplifier, VertexClusteringMeshSimplifier, mesh simplification, decimation, quadric error metric, Garland Heckbert, edge collapse, vertex clustering, level of detail, TriangleMesh3D, irurueta-geometry
 :stem: latexmath
 
 NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
@@ -98,6 +98,9 @@ Each stop condition is `null` when not set. At least one is required (except for
 |`setBoundaryWeight(double)` ^(1)^ |`10.0`
 |Weight of the penalty planes of boundary and seam edges; finite and `>= 0`.
 |`setSeamsLocked(boolean)` ^(1)^ |`false` |Seam vertices never move nor disappear.
+|`setCreaseAngle(Double)` ^(1)^ |`null` (normals compared exactly)
+|Normals at the same position forming an angle not larger than this one are averaged before seams are found. Radians,
+between 0 and `PI`. No effect on meshes without normals. See xref:#crease-angle[crease angle].
 |`setMaximumNormalDeviation(double)` ^(1)^ |`Math.PI / 3`
 |Maximum angle in radians that the normal of a triangle can turn in a collapse, between 0 and `PI`.
 |`setCellSize(Double)` ^(2)^ |`null` (searched) |Side of the grid cells; greater than 0 and finite.
@@ -155,6 +158,79 @@ final var simplifier = new VertexClusteringMeshSimplifier();
 simplifier.setCellSize(0.25);
 final var result = simplifier.simplify(mesh);
 ----
+
+[#groups]
+=== Joining parts and splitting them again
+
+xref:meshes.adoc[Triangle groups] tell which part of a joined mesh each triangle of the result comes from. Parts that
+touch at exactly the same positions stay joined without gaps, with either method (with edge collapse, vertices where
+three or more groups meet are fixed).
+
+[source,java]
+----
+// parts: meshes to be joined, here only their geometry
+var numberOfVertices = 0;
+var numberOfTriangles = 0;
+for (final var part : parts) {
+    numberOfVertices += part.getNumberOfVertices();
+    numberOfTriangles += part.getNumberOfTriangles();
+}
+
+final var coordinates = new double[3 * numberOfVertices];
+final var indices = new int[3 * numberOfTriangles];
+final var groups = new int[numberOfTriangles];
+var vertexOffset = 0;
+var triangleOffset = 0;
+for (var p = 0; p < parts.size(); p++) {
+    final var part = parts.get(p);
+    final var partCoordinates = part.getCoordinates();
+    System.arraycopy(partCoordinates, 0, coordinates, 3 * vertexOffset, partCoordinates.length);
+    final var partIndices = part.getIndices();
+    for (var i = 0; i < partIndices.length; i++) {
+        indices[3 * triangleOffset + i] = vertexOffset + partIndices[i];
+    }
+    Arrays.fill(groups, triangleOffset, triangleOffset + part.getNumberOfTriangles(), p);
+    vertexOffset += part.getNumberOfVertices();
+    triangleOffset += part.getNumberOfTriangles();
+}
+
+final var joined = new TriangleMesh3D(coordinates, indices);
+joined.setTriangleGroups(groups);
+
+final var simplifier = new QuadricEdgeCollapseMeshSimplifier();
+simplifier.setTargetRatio(0.1);
+final var simplified = simplifier.simplify(joined).mesh();
+
+final var resultGroups = simplified.getTriangleGroups();
+final var resultIndices = simplified.getIndices();
+for (var t = 0; t < resultGroups.length; t++) {
+    // the vertices resultIndices[3 * t] to resultIndices[3 * t + 2] form a triangle of part resultGroups[t]
+}
+----
+
+No vertex of the result is used by two groups, so each part can be extracted with its own vertices.
+
+[#crease-angle]
+=== Meshes with one normal per face
+
+A mesh with one normal per face, as read from many file formats, has different normals on both sides of every edge:
+every edge is a seam and nearly every vertex is fixed, so it cannot be simplified. A crease angle averages the normals
+of the faces that are nearly coplanar, and keeps the sharper edges:
+
+[source,java]
+----
+final var simplifier = new QuadricEdgeCollapseMeshSimplifier();
+simplifier.setTargetRatio(0.1);
+simplifier.setCreaseAngle(Math.toRadians(30.0));
+final var result = simplifier.simplify(mesh); // mesh with one normal per face
+----
+
+At each position, normals joined by a chain of angles not larger than the crease angle get the same normal: the
+normalized sum of their unit normals weighted by the area of the triangles using them. The result has these averaged
+normals. Chains are transitive: with 30 degrees, normals at 0, 25 and 50 degrees at one position are all averaged
+together, although the first and the last are 50 degrees apart. Averaging also happens across texture and group seams,
+so shading stays continuous there. Zero and non-finite normals, equal normals (such as those of the faces of a cube) and
+sets whose weighted sum cancels out are not changed.
 
 === Progress and cancellation
 
@@ -230,7 +306,7 @@ and costs not above stem:[10^{-13}\,\operatorname{tr}(\mathbf{A})\,D^2], where s
 box, are rounding noise and count as zero. The quadric cost only orders the collapses; it is not the error limit. After a
 collapse the new vertex keeps stem:[Q_p + Q_q], and attributes are interpolated with
 stem:[t = \operatorname{clamp}\bigl((\mathbf{v}-\mathbf{p})\cdot(\mathbf{q}-\mathbf{p})/\lVert\mathbf{q}-\mathbf{p}\rVert^2,\,0,\,1\bigr)]
-(normals are normalized again).
+(normals are normalized again, and extra attributes are interpolated like colours).
 
 === Collapse loop and rejection rules
 
@@ -281,13 +357,18 @@ maximum error) to reduce the number of triangles of stuck vertices, and collapsi
 == Vertex clustering
 
 Space is divided into cubic cells starting at the minimum corner of the bounding box. The vertices of each cell are
-replaced by their mean position, and normals, colours and texture coordinates are averaged (normals are normalized again,
-and are zero when they cancel out). Triangles with two corners in the same cell, zero-area triangles and repeated
+replaced by their mean position, and normals, colours, texture coordinates and extra attributes are averaged (normals are
+normalized again, and are zero when they cancel out). Triangles with two corners in the same cell, zero-area triangles and repeated
 triangles are removed.
 
 When the mesh has texture coordinates, vertices of a cell that are not connected through edges inside the cell stay
 separate vertices at the same position, so the two sides of a texture seam are not averaged. Where a seam *ends* inside a
 cell, its two sides are connected there and their texture coordinates are averaged.
+
+With triangle groups, the vertices of a cell are also kept separate for each group, each with attributes averaged over
+its own group, and all of them are placed at the mean position of the cell. So no vertex is used by two groups, no gap
+appears between groups, and positions are the same as without groups. Triangles of different groups falling on the same
+cells are all kept. The crease angle does not apply to vertex clustering.
 
 With a cell size, no stop condition can be set (`IllegalArgumentException`). A cell size larger than the mesh leaves no
 triangle: the result is an empty mesh, and `maximumDistance` and `meanDistance` are positive infinity. A size so small
@@ -303,7 +384,8 @@ Without a cell size, at least one stop condition is required, and the size is se
 . Otherwise, the result is that of the largest tested size whose measured error is within the maximum error. Without a
   maximum error, this is the coarsest mesh that still has triangles.
 . If no tested size is within the maximum error, the result is the input without degenerate triangles and unused
-  vertices.
+  vertices. With triangle groups, the vertices shared by several groups are duplicated in this case, so the result can
+  have more vertices than the input.
 
 The triangle count and error do not always vary monotonically with the cell size, so only tested and verified sizes are
 returned, which might not be optimal. When the target cannot be met within the error, the result has more triangles than
@@ -314,10 +396,15 @@ the target.
 This section applies to edge collapse.
 
 * *Seams*: vertices at exactly the same position are a single vertex for the geometry. If their attributes differ
-  (texture coordinates, colours or normals, as at a hard edge), the edges between them are seams whose sides collapse
-  together, so no crack opens (a seam vertex only moves along its seam). Vertices equal in position and attributes are
+  (texture coordinates, colours, extra attributes or normals, as at a hard edge), the edges between them are seams
+  whose sides collapse together, so no crack opens (a seam vertex only moves along its seam). Vertices equal in position and attributes are
   merged. A cube with one normal per face stays
   closed by position and keeps separate vertices per face.
+* *Triangle groups*: vertices are never shared between groups. An input vertex used by several groups is split, so an
+  edge between two groups is a seam: both sides collapse together and no gap appears. Every triangle of the result has
+  the group of the input triangle it comes from.
+* *Crease angle*: it is applied to the normals before seams are found, so edges whose normals get averaged are no longer
+  seams because of them (see xref:#crease-angle[crease angle]).
 * *Fixed vertices*: ends of edges shared by three or more triangles (non-manifold), vertices whose triangles do not form a
   single fan, vertices with more than two boundary edges or more than two sets of attributes, and junctions or ends of
   seams never move nor disappear.
@@ -335,6 +422,12 @@ Vertex clustering has none of these guarantees: it may merge separate parts, ope
   (`setBoundaryLocked(true)`) when it must not change at all.
 * The maximum error does not limit how far a seam moves within the surface. Lock the seams (`setSeamsLocked(true)`) when
   their position matters.
+* Vertices where three or more groups meet are fixed (as are vertices where two groups touch at a point without sharing
+  an edge), so many small groups limit how far a mesh can be reduced. Groups scattered at random over the triangles make
+  almost every edge a seam and leave few edges to collapse.
+* A small group can disappear from the result when all its triangles are collapsed.
+* The crease angle chains: a smoothly curved set of faces around one position is averaged into one normal even if its
+  ends differ by much more than the angle.
 
 == Key classes
 

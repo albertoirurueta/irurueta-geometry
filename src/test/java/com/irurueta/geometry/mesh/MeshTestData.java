@@ -269,6 +269,94 @@ final class MeshTestData {
     }
 
     /**
+     * Gets a flat grid of quads covering the unit square on {@code z = 0}, with shared vertices and two triangle
+     * groups: group 0 for the quads on the left of {@code x = 0.5} and group 1 for the others.
+     *
+     * @param columns number of columns of quads, which must be even.
+     * @param rows    number of rows of quads.
+     * @return the grid with triangle groups.
+     */
+    public static TriangleMesh3D unitSquareGridWithGroups(final int columns, final int rows) {
+        final var mesh = unitSquareGrid(columns, rows);
+        final var groups = new int[mesh.getNumberOfTriangles()];
+        for (var t = 0; t < groups.length; t++) {
+            final var column = (t / 2) % columns;
+            groups[t] = column < columns / 2 ? 0 : 1;
+        }
+        mesh.setTriangleGroups(groups);
+        return mesh;
+    }
+
+    /**
+     * Gets a copy of a mesh where every triangle has its own three vertices, whose normals are the normal of the
+     * triangle. Other attributes and triangle groups are not copied.
+     *
+     * @param mesh mesh to take the triangles from.
+     * @return the mesh with face normals, keeping the order of the triangles.
+     */
+    public static TriangleMesh3D withFaceNormals(final TriangleMesh3D mesh) {
+        final var coordinates = mesh.getCoordinates();
+        final var indices = mesh.getIndices();
+        final var faceNormals = mesh.getTriangleNormals();
+        final var resultCoordinates = new double[indices.length * 3];
+        final var normals = new double[indices.length * 3];
+        final var resultIndices = new int[indices.length];
+        for (var i = 0; i < indices.length; i++) {
+            System.arraycopy(coordinates, 3 * indices[i], resultCoordinates, 3 * i, 3);
+            System.arraycopy(faceNormals, 3 * (i / 3), normals, 3 * i, 3);
+            resultIndices[i] = i;
+        }
+        return new TriangleMesh3D(resultCoordinates, resultIndices, normals, null, 0, null, null);
+    }
+
+    /**
+     * Gets a sphere of radius 1 centred at the origin, split in meridians and parallels, with outward triangles,
+     * shared vertices and a single vertex at each pole.
+     *
+     * @param segments number of vertices of each parallel, at least 3.
+     * @param rings    number of bands between the poles, at least 2, so there are {@code rings - 1} parallels.
+     * @return the sphere, with {@code 2 * segments * (rings - 1)} triangles.
+     */
+    public static TriangleMesh3D uvSphere(final int segments, final int rings) {
+        final var southPole = (rings - 1) * segments + 1;
+        final var coordinates = new double[(southPole + 1) * 3];
+        coordinates[2] = 1.0;
+        coordinates[3 * southPole + 2] = -1.0;
+        for (var ring = 1; ring < rings; ring++) {
+            final var polar = Math.PI * ring / rings;
+            for (var segment = 0; segment < segments; segment++) {
+                final var azimuth = 2.0 * Math.PI * segment / segments;
+                final var offset = 3 * ((ring - 1) * segments + segment + 1);
+                coordinates[offset] = Math.sin(polar) * Math.cos(azimuth);
+                coordinates[offset + 1] = Math.sin(polar) * Math.sin(azimuth);
+                coordinates[offset + 2] = Math.cos(polar);
+            }
+        }
+
+        final var indices = new int[2 * segments * (rings - 1) * 3];
+        var pos = 0;
+        final var lastParallel = (rings - 2) * segments + 1;
+        for (var segment = 0; segment < segments; segment++) {
+            final var next = (segment + 1) % segments;
+            indices[pos++] = 0;
+            indices[pos++] = 1 + segment;
+            indices[pos++] = 1 + next;
+            indices[pos++] = southPole;
+            indices[pos++] = lastParallel + next;
+            indices[pos++] = lastParallel + segment;
+            for (var ring = 1; ring < rings - 1; ring++) {
+                final var upper = (ring - 1) * segments + 1;
+                final var lower = upper + segments;
+                for (final var index : new int[]{upper + segment, lower + segment, lower + next,
+                        upper + segment, lower + next, upper + next}) {
+                    indices[pos++] = index;
+                }
+            }
+        }
+        return new TriangleMesh3D(coordinates, indices);
+    }
+
+    /**
      * Gets a flat grid covering the unit square, with texture coordinates equal to (x, y) and colors equal to
      * (x, y, 0).
      *

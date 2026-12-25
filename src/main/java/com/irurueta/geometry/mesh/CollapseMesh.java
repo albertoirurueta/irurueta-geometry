@@ -22,17 +22,21 @@ import java.util.HashMap;
  * Mutable connectivity of a triangle mesh that is being simplified by collapsing and flipping edges.
  * <p>
  * Input vertices with equal coordinates become a single <em>vertex</em> of this class, and input vertices with equal
- * coordinates and equal attributes become a single <em>wedge</em>. Every corner of a triangle has a vertex, which
- * defines the geometry, and a wedge, which defines its attributes (normal, color and texture coordinates). Input
- * triangles that repeat a vertex are dropped. Vertices and wedges are numbered in the order of the input vertices they
- * come from, and triangles keep their input order. Indices never change: removed triangles are marked as not alive, and
- * removed vertices have no triangles.
+ * coordinates, equal attributes and equal triangle group become a single <em>wedge</em>. Every corner of a triangle has
+ * a vertex, which defines the geometry, and a wedge, which defines its attributes (normal, color, texture coordinates
+ * and extra attributes). Input triangles that repeat a vertex are dropped. Vertices and wedges are numbered in the
+ * order of the input vertices they come from (after splitting the vertices shared by several groups, whose copies go
+ * after the input vertices), and triangles keep their input order and their group. Indices never change: removed
+ * triangles are marked as not alive, and removed vertices have no triangles.
+ * <p>
+ * When a crease angle is provided and the mesh has normals, the normals at each position that are within that angle are
+ * averaged before wedges are built (see {@link CreaseNormals}).
  * <p>
  * An edge is a <em>boundary edge</em> when it has one triangle, and a <em>seam edge</em> when its two triangles use
- * different wedges at either end. A vertex is <em>fixed</em> (it must never move nor disappear) in any of these cases:
- * it is an end of an edge with three or more triangles; its triangles do not form a single fan; it has more than two
- * boundary edges or more than two wedges; it has seam edges, but not exactly two seam edges, two wedges and no boundary
- * edge; or it has two wedges and no seam edge.
+ * different wedges at either end, so an edge between two groups is always a seam. A vertex is <em>fixed</em> (it must
+ * never move nor disappear) in any of these cases: it is an end of an edge with three or more triangles; its triangles
+ * do not form a single fan; it has more than two boundary edges or more than two wedges; it has seam edges, but not
+ * exactly two seam edges, two wedges and no boundary edge; or it has two wedges and no seam edge.
  * <p>
  * This class only keeps the connectivity valid: where a collapsed edge is placed, and whether that placement is
  * acceptable, is decided by the caller.
@@ -108,8 +112,8 @@ final class CollapseMesh {
     private final int[] versions;
 
     /**
-     * Attributes of the wedges, {@link #stride} values per wedge: normal, color and both texture coordinates, when
-     * available.
+     * Attributes of the wedges, {@link #stride} values per wedge: normal, color, both texture coordinates and extra
+     * attributes, when available.
      */
     private final double[] attributes;
 
@@ -139,6 +143,16 @@ final class CollapseMesh {
     private final boolean hasTextureCoordinates2;
 
     /**
+     * Number of extra attribute components, or zero when the mesh has no extra attributes.
+     */
+    private final int extraAttributeComponents;
+
+    /**
+     * Group of each triangle, or {@code null} when the mesh has no triangle groups.
+     */
+    private final int[] triangleGroups;
+
+    /**
      * Number of wedges.
      */
     private final int numberOfWedges;
@@ -159,7 +173,7 @@ final class CollapseMesh {
     private int liveTriangles;
 
     /**
-     * Constructor. Builds the connectivity of a mesh, which is not modified.
+     * Constructor. Builds the connectivity of a mesh, which is not modified, comparing normals exactly.
      *
      * @param mesh         mesh to be simplified.
      * @param lockBoundary whether boundary vertices are fixed.
@@ -167,31 +181,53 @@ final class CollapseMesh {
      * @throws NullPointerException if mesh is {@code null}.
      */
     CollapseMesh(final TriangleMesh3D mesh, final boolean lockBoundary, final boolean lockSeams) {
+        this(mesh, lockBoundary, lockSeams, null);
+    }
+
+    /**
+     * Constructor. Builds the connectivity of a mesh, which is not modified.
+     *
+     * @param inputMesh    mesh to be simplified.
+     * @param lockBoundary whether boundary vertices are fixed.
+     * @param lockSeams    whether seam vertices are fixed.
+     * @param creaseAngle  largest angle, in radians, between normals at one position to be averaged, or {@code null}
+     *                     to keep normals as they are.
+     * @throws NullPointerException if mesh is {@code null}.
+     */
+    CollapseMesh(final TriangleMesh3D inputMesh, final boolean lockBoundary, final boolean lockSeams,
+                 final Double creaseAngle) {
+        // no vertex of the split mesh is shared by two groups
+        final var mesh = TriangleGroupSplitter.split(inputMesh);
         final var coordinates = mesh.getCoordinates();
         final var indices = mesh.getIndices();
         final var normals = mesh.getNormals();
         final var colors = mesh.getColors();
         final var textureCoordinates = mesh.getTextureCoordinates();
         final var textureCoordinates2 = mesh.getTextureCoordinates2();
+        final var extraAttributes = mesh.getExtraAttributes();
+        final var inputTriangleGroups = mesh.getTriangleGroups();
+        final var vertexGroups = TriangleGroupSplitter.vertexGroups(mesh);
 
         hasNormals = normals != null;
         colorComponents = colors != null ? mesh.getColorComponents() : 0;
         hasTextureCoordinates = textureCoordinates != null;
         hasTextureCoordinates2 = textureCoordinates2 != null;
+        extraAttributeComponents = mesh.getExtraAttributeComponents();
         stride = (hasNormals ? TriangleMesh3D.NORMAL_COMPONENTS : 0) + colorComponents
                 + (hasTextureCoordinates ? TriangleMesh3D.TEXTURE_COMPONENTS : 0)
-                + (hasTextureCoordinates2 ? TriangleMesh3D.TEXTURE_COMPONENTS : 0);
+                + (hasTextureCoordinates2 ? TriangleMesh3D.TEXTURE_COMPONENTS : 0)
+                + extraAttributeComponents;
 
-        // group input vertices by position
+        // find the first input vertex at the position of each one
         final var inputVertices = coordinates.length / 3;
-        final var groups = new int[inputVertices];
+        final var positionOf = new int[inputVertices];
         final var seen = new HashMap<PositionKey, Integer>();
         for (var i = 0; i < inputVertices; i++) {
             // adding 0.0 turns -0.0 into 0.0
             final var key = new PositionKey(coordinates[3 * i] + 0.0, coordinates[3 * i + 1] + 0.0,
                     coordinates[3 * i + 2] + 0.0);
             final var previous = seen.putIfAbsent(key, i);
-            groups[i] = previous != null ? previous : i;
+            positionOf[i] = previous != null ? previous : i;
         }
 
         // drop triangles that repeat a position
@@ -200,9 +236,9 @@ final class CollapseMesh {
         final var kept = new int[inputTriangles];
         var triangles = 0;
         for (var t = 0; t < inputTriangles; t++) {
-            final var a = groups[indices[3 * t]];
-            final var b = groups[indices[3 * t + 1]];
-            final var c = groups[indices[3 * t + 2]];
+            final var a = positionOf[indices[3 * t]];
+            final var b = positionOf[indices[3 * t + 1]];
+            final var c = positionOf[indices[3 * t + 2]];
             if (a != b && b != c && a != c) {
                 kept[triangles++] = t;
                 used[indices[3 * t]] = true;
@@ -212,15 +248,30 @@ final class CollapseMesh {
         }
         liveTriangles = triangles;
 
+        if (inputTriangleGroups != null) {
+            triangleGroups = new int[triangles];
+            for (var t = 0; t < triangles; t++) {
+                triangleGroups[t] = inputTriangleGroups[kept[t]];
+            }
+        } else {
+            triangleGroups = null;
+        }
+
+        if (normals != null && creaseAngle != null) {
+            final var weights = vertexAreas(mesh, indices, kept, triangles);
+            CreaseNormals.average(normals, positionOf, used, weights, creaseAngle);
+        }
+
         // number vertices and wedges in the order of the input vertices
-        final var groupVertices = new int[inputVertices];
-        Arrays.fill(groupVertices, -1);
+        final var positionVertices = new int[inputVertices];
+        Arrays.fill(positionVertices, -1);
         final var inputToVertex = new int[inputVertices];
         final var inputToWedge = new int[inputVertices];
         final var allPositions = new double[coordinates.length];
         final var allAttributes = new double[inputVertices * stride];
         final var firstWedges = new int[inputVertices];
         final var nextWedges = new int[inputVertices];
+        final var wedgeGroups = new int[inputVertices];
         var vertices = 0;
         var wedges = 0;
         final var values = new double[stride];
@@ -228,23 +279,25 @@ final class CollapseMesh {
             if (!used[i]) {
                 continue;
             }
-            var vertex = groupVertices[groups[i]];
+            var vertex = positionVertices[positionOf[i]];
             if (vertex < 0) {
                 vertex = vertices++;
-                groupVertices[groups[i]] = vertex;
+                positionVertices[positionOf[i]] = vertex;
                 firstWedges[vertex] = -1;
                 System.arraycopy(coordinates, 3 * i, allPositions, 3 * vertex, 3);
             }
             inputToVertex[i] = vertex;
 
-            readAttributes(i, normals, colors, textureCoordinates, textureCoordinates2, values);
+            readAttributes(i, normals, colors, textureCoordinates, textureCoordinates2, extraAttributes, values);
+            final var group = vertexGroups != null ? vertexGroups[i] : 0;
             var wedge = firstWedges[vertex];
-            while (wedge >= 0 && !sameAttributes(allAttributes, wedge, values)) {
+            while (wedge >= 0 && (wedgeGroups[wedge] != group || !sameAttributes(allAttributes, wedge, values))) {
                 wedge = nextWedges[wedge];
             }
             if (wedge < 0) {
                 wedge = wedges++;
                 System.arraycopy(values, 0, allAttributes, wedge * stride, stride);
+                wedgeGroups[wedge] = group;
                 nextWedges[wedge] = firstWedges[vertex];
                 firstWedges[vertex] = wedge;
             }
@@ -749,9 +802,13 @@ final class CollapseMesh {
         }
 
         final var indices = new int[3 * liveTriangles];
+        final var groups = triangleGroups != null ? new int[liveTriangles] : null;
         var pos = 0;
         for (var t = 0; t < alive.length; t++) {
             if (alive[t]) {
+                if (groups != null) {
+                    groups[pos / 3] = triangleGroups[t];
+                }
                 for (var k = 0; k < 3; k++) {
                     indices[pos++] = wedgeIndices[cornerWedges[3 * t + k]];
                 }
@@ -765,6 +822,8 @@ final class CollapseMesh {
                 ? new float[TriangleMesh3D.TEXTURE_COMPONENTS * vertices] : null;
         final var textureCoordinates2 = hasTextureCoordinates2
                 ? new float[TriangleMesh3D.TEXTURE_COMPONENTS * vertices] : null;
+        final var extraAttributes = extraAttributeComponents > 0
+                ? new float[extraAttributeComponents * vertices] : null;
         for (var w = 0; w < numberOfWedges; w++) {
             if (wedgeVertices[w] < 0) {
                 continue;
@@ -779,11 +838,36 @@ final class CollapseMesh {
             }
             offset = writeFloats(offset, colors, v, colorComponents);
             offset = writeFloats(offset, textureCoordinates, v, TriangleMesh3D.TEXTURE_COMPONENTS);
-            writeFloats(offset, textureCoordinates2, v, TriangleMesh3D.TEXTURE_COMPONENTS);
+            offset = writeFloats(offset, textureCoordinates2, v, TriangleMesh3D.TEXTURE_COMPONENTS);
+            writeFloats(offset, extraAttributes, v, extraAttributeComponents);
         }
 
-        return new TriangleMesh3D(coordinates, indices, normals, colors, colorComponents, textureCoordinates,
-                textureCoordinates2);
+        final var result = new TriangleMesh3D(coordinates, indices, normals, colors, colorComponents,
+                textureCoordinates, textureCoordinates2);
+        result.setTriangleGroups(groups);
+        result.setExtraAttributes(extraAttributes, extraAttributeComponents);
+        return result;
+    }
+
+    /**
+     * Computes, for each vertex, the sum of the areas of the kept triangles using it.
+     *
+     * @param mesh      mesh.
+     * @param indices   indices of the mesh.
+     * @param kept      triangles taken into account.
+     * @param triangles number of values used in {@code kept}.
+     * @return the sum of areas of each vertex.
+     */
+    private static double[] vertexAreas(final TriangleMesh3D mesh, final int[] indices, final int[] kept,
+                                        final int triangles) {
+        final var result = new double[mesh.getNumberOfVertices()];
+        for (var t = 0; t < triangles; t++) {
+            final var area = mesh.getTriangleArea(kept[t]);
+            for (var k = 0; k < 3; k++) {
+                result[indices[3 * kept[t] + k]] += area;
+            }
+        }
+        return result;
     }
 
     /**
@@ -794,11 +878,12 @@ final class CollapseMesh {
      * @param colors              input colors, or {@code null}.
      * @param textureCoordinates  input texture coordinates, or {@code null}.
      * @param textureCoordinates2 input second texture coordinates, or {@code null}.
+     * @param extraAttributes     input extra attributes, or {@code null}.
      * @param result              array of length {@link #stride} where the attributes are stored.
      */
     private void readAttributes(final int vertex, final double[] normals, final float[] colors,
                                 final float[] textureCoordinates, final float[] textureCoordinates2,
-                                final double[] result) {
+                                final float[] extraAttributes, final double[] result) {
         var offset = 0;
         if (normals != null) {
             System.arraycopy(normals, TriangleMesh3D.NORMAL_COMPONENTS * vertex, result, offset,
@@ -807,7 +892,8 @@ final class CollapseMesh {
         }
         offset = readFloats(vertex, colors, colorComponents, result, offset);
         offset = readFloats(vertex, textureCoordinates, TriangleMesh3D.TEXTURE_COMPONENTS, result, offset);
-        readFloats(vertex, textureCoordinates2, TriangleMesh3D.TEXTURE_COMPONENTS, result, offset);
+        offset = readFloats(vertex, textureCoordinates2, TriangleMesh3D.TEXTURE_COMPONENTS, result, offset);
+        readFloats(vertex, extraAttributes, extraAttributeComponents, result, offset);
     }
 
     /**

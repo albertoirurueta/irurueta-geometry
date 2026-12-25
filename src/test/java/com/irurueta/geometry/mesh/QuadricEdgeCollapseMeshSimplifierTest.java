@@ -28,6 +28,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -75,6 +76,46 @@ class QuadricEdgeCollapseMeshSimplifierTest {
      * Abscissa of the texture seam.
      */
     private static final double SEAM = 0.5;
+
+    /**
+     * Target ratio of the acceptance criteria.
+     */
+    private static final double RATIO = 0.1;
+
+    /**
+     * Number of triangle groups of the sphere.
+     */
+    private static final int SPHERE_GROUPS = 5;
+
+    /**
+     * Number of extra attribute components.
+     */
+    private static final int EXTRA_COMPONENTS = 12;
+
+    /**
+     * Maximum error of extra attributes.
+     */
+    private static final double EXTRA_TOLERANCE = 1e-5;
+
+    /**
+     * Crease angle of the acceptance criteria (30 degrees).
+     */
+    private static final double CREASE_ANGLE = Math.PI / 6.0;
+
+    /**
+     * Segments of the sphere with 20000 triangles.
+     */
+    private static final int UV_SEGMENTS = 100;
+
+    /**
+     * Rings of the sphere with 20000 triangles.
+     */
+    private static final int UV_RINGS = 101;
+
+    /**
+     * Comparison tolerance of normals.
+     */
+    private static final double NORMAL_TOLERANCE = 1e-12;
 
     /**
      * A new instance has the default options.
@@ -837,6 +878,253 @@ class QuadricEdgeCollapseMeshSimplifierTest {
     }
 
     /**
+     * The crease angle is not set by default and can be set to any angle between 0 and PI, or removed.
+     *
+     * @throws LockedException never.
+     */
+    @Test
+    void setCreaseAngle_whenValid_setsValue() throws LockedException {
+        final var simplifier = new QuadricEdgeCollapseMeshSimplifier();
+        assertNull(simplifier.getCreaseAngle());
+
+        for (final var value : new double[]{0.0, CREASE_ANGLE, Math.PI}) {
+            simplifier.setCreaseAngle(value);
+            assertEquals(value, simplifier.getCreaseAngle());
+        }
+
+        simplifier.setCreaseAngle(null);
+        assertNull(simplifier.getCreaseAngle());
+    }
+
+    /**
+     * Invalid crease angles are rejected and the previous one is kept.
+     *
+     * @throws LockedException never.
+     */
+    @Test
+    void setCreaseAngle_whenInvalid_throwsIllegalArgumentException() throws LockedException {
+        final var simplifier = new QuadricEdgeCollapseMeshSimplifier();
+        simplifier.setCreaseAngle(CREASE_ANGLE);
+
+        for (final var value : new double[]{-0.1, Math.nextUp(Math.PI), Double.NaN, Double.POSITIVE_INFINITY,
+                Double.NEGATIVE_INFINITY}) {
+            assertThrows(IllegalArgumentException.class, () -> simplifier.setCreaseAngle(value));
+        }
+
+        assertEquals(CREASE_ANGLE, simplifier.getCreaseAngle());
+    }
+
+    /**
+     * The crease angle cannot be changed while running.
+     *
+     * @throws LockedException                  never.
+     * @throws MeshSimplifierCancelledException never.
+     */
+    @Test
+    void setCreaseAngle_whenRunning_throwsLockedException()
+            throws LockedException, MeshSimplifierCancelledException {
+        final var simplifier = new QuadricEdgeCollapseMeshSimplifier();
+        simplifier.setTargetTriangles(0);
+        final var starts = new ArrayList<MeshSimplifier>();
+        simplifier.setListener(new MeshSimplifierListener() {
+            @Override
+            public void onSimplifyStart(final MeshSimplifier running) {
+                assertThrows(LockedException.class, () -> simplifier.setCreaseAngle(CREASE_ANGLE));
+                starts.add(running);
+            }
+
+            @Override
+            public void onSimplifyEnd(final MeshSimplifier running) {
+                // nothing to check
+            }
+
+            @Override
+            public void onSimplifyProgressChange(final MeshSimplifier running, final float value) {
+                // nothing to check
+            }
+        });
+
+        simplifier.simplify(MeshTestData.icosphere(SMALL_SPHERE_LEVEL));
+
+        assertEquals(1, starts.size());
+        assertNull(simplifier.getCreaseAngle());
+    }
+
+    /**
+     * Acceptance criterion 1 of issue 149: a sphere in groups keeps them without gaps.
+     *
+     * @throws LockedException                  never.
+     * @throws MeshSimplifierCancelledException never.
+     */
+    @Test
+    void simplify_whenSphereHasGroups_keepsGroupsWithoutGaps()
+            throws LockedException, MeshSimplifierCancelledException {
+        final var mesh = MeshTestData.icosphere(SPHERE_LEVEL);
+        final var groups = new int[mesh.getNumberOfTriangles()];
+        for (var t = 0; t < groups.length; t++) {
+            groups[t] = t * SPHERE_GROUPS / groups.length;
+        }
+        mesh.setTriangleGroups(groups);
+        final var simplifier = new QuadricEdgeCollapseMeshSimplifier();
+        simplifier.setTargetRatio(RATIO);
+
+        final var result = simplifier.simplify(mesh).mesh();
+
+        assertEquals(20480, mesh.getNumberOfTriangles());
+        assertTrue(result.getNumberOfTriangles() <= 2048);
+        final var resultGroups = result.getTriangleGroups();
+        assertEquals(result.getNumberOfTriangles(), resultGroups.length);
+        final var indices = result.getIndices();
+        final var vertexGroups = new HashMap<Integer, Integer>();
+        final var found = new HashSet<Integer>();
+        for (var i = 0; i < indices.length; i++) {
+            final var group = resultGroups[i / 3];
+            assertTrue(group >= 0 && group < SPHERE_GROUPS);
+            found.add(group);
+            assertEquals(group, vertexGroups.computeIfAbsent(indices[i], key -> group));
+        }
+        assertEquals(SPHERE_GROUPS, found.size());
+        assertTrue(TriangleMesh3D.fromTriangles(result.toTriangles()).isClosed());
+    }
+
+    /**
+     * Acceptance criterion 2 of issue 149: both groups of a square keep the same vertices on their border.
+     *
+     * @throws LockedException                  never.
+     * @throws MeshSimplifierCancelledException never.
+     */
+    @Test
+    void simplify_whenSquareHasTwoGroups_keepsBorderVerticesPaired()
+            throws LockedException, MeshSimplifierCancelledException {
+        final var simplifier = new QuadricEdgeCollapseMeshSimplifier();
+        simplifier.setTargetRatio(RATIO);
+
+        final var result = simplifier.simplify(
+                MeshTestData.unitSquareGridWithGroups(SQUARE_QUADS, SQUARE_QUADS)).mesh();
+
+        assertTrue(result.getNumberOfTriangles() <= 2000);
+        final var coordinates = result.getCoordinates();
+        final var indices = result.getIndices();
+        final var groups = result.getTriangleGroups();
+        final var borders = List.of(new HashSet<List<Double>>(), new HashSet<List<Double>>());
+        for (var i = 0; i < indices.length; i++) {
+            final var offset = 3 * indices[i];
+            if (Math.abs(coordinates[offset] - SEAM) <= TOLERANCE) {
+                borders.get(groups[i / 3]).add(Arrays.asList(coordinates[offset], coordinates[offset + 1],
+                        coordinates[offset + 2]));
+            }
+        }
+        assertFalse(borders.get(0).isEmpty());
+        assertEquals(borders.get(0), borders.get(1));
+    }
+
+    /**
+     * Acceptance criterion 3 of issue 149: extra attributes are interpolated at the new vertices.
+     *
+     * @throws LockedException                  never.
+     * @throws MeshSimplifierCancelledException never.
+     */
+    @Test
+    void simplify_whenExtraAttributes_interpolatesThem()
+            throws LockedException, MeshSimplifierCancelledException {
+        final var mesh = MeshTestData.unitSquareGrid(SQUARE_QUADS, SQUARE_QUADS);
+        final var coordinates = mesh.getCoordinates();
+        final var extra = new float[EXTRA_COMPONENTS * mesh.getNumberOfVertices()];
+        for (var i = 0; i < extra.length; i++) {
+            final var v = i / EXTRA_COMPONENTS;
+            extra[i] = (float) linear(i % EXTRA_COMPONENTS, coordinates[3 * v], coordinates[3 * v + 1]);
+        }
+        mesh.setExtraAttributes(extra, EXTRA_COMPONENTS);
+        final var simplifier = new QuadricEdgeCollapseMeshSimplifier();
+        simplifier.setTargetRatio(RATIO);
+
+        final var result = simplifier.simplify(mesh).mesh();
+
+        assertTrue(result.getNumberOfTriangles() <= 2000);
+        assertEquals(EXTRA_COMPONENTS, result.getExtraAttributeComponents());
+        final var resultCoordinates = result.getCoordinates();
+        final var resultExtra = result.getExtraAttributes();
+        assertEquals(EXTRA_COMPONENTS * result.getNumberOfVertices(), resultExtra.length);
+        for (var i = 0; i < resultExtra.length; i++) {
+            final var v = i / EXTRA_COMPONENTS;
+            assertEquals(linear(i % EXTRA_COMPONENTS, resultCoordinates[3 * v], resultCoordinates[3 * v + 1]),
+                    resultExtra[i], EXTRA_TOLERANCE);
+        }
+    }
+
+    /**
+     * Acceptance criterion 4 of issue 149: a sphere with face normals is simplified with a crease angle.
+     *
+     * @throws LockedException                  never.
+     * @throws MeshSimplifierCancelledException never.
+     */
+    @Test
+    void simplify_whenSphereHasFaceNormalsAndCreaseAngle_meetsTarget()
+            throws LockedException, MeshSimplifierCancelledException {
+        final var mesh = MeshTestData.withFaceNormals(MeshTestData.uvSphere(UV_SEGMENTS, UV_RINGS));
+        final var simplifier = new QuadricEdgeCollapseMeshSimplifier();
+        simplifier.setTargetRatio(RATIO);
+        simplifier.setCreaseAngle(CREASE_ANGLE);
+
+        final var result = simplifier.simplify(mesh).mesh();
+
+        assertEquals(20000, mesh.getNumberOfTriangles());
+        assertTrue(result.getNumberOfTriangles() <= 2000);
+        final var normals = result.getNormals();
+        assertEquals(3 * result.getNumberOfVertices(), normals.length);
+        for (var i = 0; i < normals.length; i += 3) {
+            assertEquals(1.0, Math.hypot(Math.hypot(normals[i], normals[i + 1]), normals[i + 2]),
+                    NORMAL_TOLERANCE);
+        }
+    }
+
+    /**
+     * Acceptance criterion 4 of issue 149: a cube keeps the normals of its faces with a crease angle.
+     *
+     * @throws LockedException                  never.
+     * @throws MeshSimplifierCancelledException never.
+     */
+    @Test
+    void simplify_whenCubeHasFaceNormalsAndCreaseAngle_keepsFaceNormals()
+            throws LockedException, MeshSimplifierCancelledException {
+        final var mesh = MeshTestData.withFaceNormals(MeshTestData.subdividedCube(CUBE_QUADS));
+        final var simplifier = new QuadricEdgeCollapseMeshSimplifier();
+        simplifier.setTargetRatio(RATIO);
+        simplifier.setCreaseAngle(CREASE_ANGLE);
+
+        final var result = simplifier.simplify(mesh).mesh();
+
+        assertTrue(result.getNumberOfTriangles() < mesh.getNumberOfTriangles());
+        final var indices = result.getIndices();
+        final var normals = result.getNormals();
+        final var faceNormals = result.getTriangleNormals();
+        for (var i = 0; i < indices.length; i++) {
+            for (var axis = 0; axis < 3; axis++) {
+                assertEquals(faceNormals[3 * (i / 3) + axis], normals[3 * indices[i] + axis], NORMAL_TOLERANCE);
+            }
+        }
+        assertTrue(welded(result).isClosed());
+    }
+
+    /**
+     * Without a crease angle, a sphere with face normals cannot be simplified.
+     *
+     * @throws LockedException                  never.
+     * @throws MeshSimplifierCancelledException never.
+     */
+    @Test
+    void simplify_whenSphereHasFaceNormalsAndNoCreaseAngle_keepsAllTriangles()
+            throws LockedException, MeshSimplifierCancelledException {
+        final var mesh = MeshTestData.withFaceNormals(MeshTestData.uvSphere(UV_SEGMENTS, UV_RINGS));
+        final var simplifier = new QuadricEdgeCollapseMeshSimplifier();
+        simplifier.setTargetRatio(RATIO);
+
+        final var result = simplifier.simplify(mesh);
+
+        assertEquals(20000, result.triangles());
+    }
+
+    /**
      * Simplifies a flat square with a locked boundary and checks that only boundary vertices remain.
      *
      * @param mesh    square of area one.
@@ -1031,6 +1319,18 @@ class QuadricEdgeCollapseMeshSimplifierTest {
             loops++;
         }
         return loops;
+    }
+
+    /**
+     * Evaluates one of the linear functions used as extra attributes.
+     *
+     * @param component index of the function.
+     * @param x         abscissa.
+     * @param y         ordinate.
+     * @return value of the function.
+     */
+    private static double linear(final int component, final double x, final double y) {
+        return (component + 1) * x + (component % 3 - 1.0) * y + 0.25 * component;
     }
 
     /**

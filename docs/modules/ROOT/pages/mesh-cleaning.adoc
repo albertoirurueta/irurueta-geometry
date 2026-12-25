@@ -1,6 +1,6 @@
 = Mesh Cleaning
 :description: MeshCleaner, the static helper of irurueta-geometry that cleans a TriangleMesh3D: weld vertices, remove degenerate and duplicated triangles, remove unreferenced vertices and small components, and orient triangles consistently, with the result record and the recommended order before simplifying.
-:keywords: MeshCleaner, MeshCleaningResult, mesh cleaning, weld vertices, degenerate triangles, duplicated triangles, small components, consistent orientation, signed volume, TriangleMesh3D, irurueta-geometry
+:keywords: MeshCleaner, MeshCleaningResult, mesh cleaning, triangle groups, extra vertex attributes, weld vertices, degenerate triangles, duplicated triangles, small components, consistent orientation, signed volume, TriangleMesh3D, irurueta-geometry
 
 NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
 
@@ -19,6 +19,35 @@ a closed mesh whose triangles point outwards and negative when they point inward
 
 == Operations
 
+All the operations keep the vertex attributes, extra attributes included, and the
+xref:meshes.adoc[triangle groups] when the mesh has them:
+
+[cols="2,3,3",options="header"]
+|===
+|Operation |Triangle groups |Extra vertex attributes
+
+|`weld`
+|Kept. They are not compared, so a welded vertex can be used by triangles of several groups.
+|Not compared: the welded vertex has those of the first vertex.
+
+|`removeDegenerateTriangles`, `removeSmallComponents`
+|Those of the remaining triangles.
+|Unchanged.
+
+|`removeDuplicatedTriangles`
+|Those of the remaining triangles: a duplicated triangle keeps the group of its first occurrence, even if the copies are
+in different groups.
+|Unchanged.
+
+|`removeUnreferencedVertices`
+|Unchanged.
+|Those of the remaining vertices, aligned with them.
+
+|`orientConsistently`
+|Unchanged.
+|Unchanged.
+|===
+
 === Weld vertices
 
 `weld(mesh, tolerance)` merges vertices closer than `tolerance`. The merge is greedy in index order: each vertex not yet
@@ -26,7 +55,7 @@ merged keeps itself and absorbs the later vertices within the tolerance. The kep
 attributes (nothing is averaged) and the order of vertices is preserved. Vertices with different texture coordinates are
 not merged, so texture seams survive; the longer overload `weld(mesh, tolerance, textureTolerance, mergeAcrossTextureSeams)`
 sets the texture tolerance (default `MeshCleaner.DEFAULT_TEXTURE_TOLERANCE`, `1e-6`) or ignores texture coordinates.
-Normals and colours are not compared.
+Normals, colours, extra attributes and triangle groups are not compared.
 
 image::mesh-cleaning-weld.svg[Two triangles with two nearly coincident vertices on the left, and the same triangles sharing a single vertex after the weld on the right]
 

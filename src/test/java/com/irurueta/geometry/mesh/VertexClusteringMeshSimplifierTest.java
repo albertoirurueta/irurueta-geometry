@@ -81,6 +81,16 @@ class VertexClusteringMeshSimplifierTest {
     private static final double CYLINDER_CELL_SIZE = 0.3;
 
     /**
+     * Number of quads along each side of the square with groups.
+     */
+    private static final int GROUP_GRID_SIZE = 16;
+
+    /**
+     * Cell size used on the square with groups. The border between groups lies inside a cell.
+     */
+    private static final double GROUP_CELL_SIZE = 0.2;
+
+    /**
      * Comparison tolerance.
      */
     private static final double TOLERANCE = 1e-6;
@@ -596,6 +606,202 @@ class VertexClusteringMeshSimplifierTest {
         simplifier.setCellSize(null);
         simplifier.setTargetRatio(RATIO);
         assertThrows(MeshSimplifierCancelledException.class, () -> simplifier.simplify(mesh));
+    }
+
+    /**
+     * Every output triangle keeps the group of its input triangle, and no vertex is used by two groups.
+     *
+     * @throws LockedException                  never.
+     * @throws MeshSimplifierCancelledException never.
+     */
+    @Test
+    void simplify_whenGroups_keepsThemWithoutSharedVertices()
+            throws LockedException, MeshSimplifierCancelledException {
+        final var mesh = MeshTestData.unitSquareGridWithGroups(GROUP_GRID_SIZE, GROUP_GRID_SIZE);
+        final var simplifier = new VertexClusteringMeshSimplifier();
+        simplifier.setCellSize(GROUP_CELL_SIZE);
+
+        final var result = simplifier.simplify(mesh);
+
+        final var simplified = result.mesh();
+        assertTrue(simplified.getNumberOfTriangles() > 0);
+        assertTrue(simplified.getNumberOfTriangles() < mesh.getNumberOfTriangles());
+        assertGroupsNotMixed(simplified);
+        final var coordinates = simplified.getCoordinates();
+        final var indices = simplified.getIndices();
+        final var groups = simplified.getTriangleGroups();
+        final var triangles = new int[2];
+        for (var i = 0; i < indices.length; i++) {
+            final var x = coordinates[3 * indices[i]];
+            // cells are wide enough for the border vertices to move at most one cell away from x = 0.5
+            if (groups[i / 3] == 0) {
+                assertTrue(x < 0.5 + GROUP_CELL_SIZE);
+            } else {
+                assertTrue(x > 0.5 - GROUP_CELL_SIZE);
+            }
+            triangles[groups[i / 3]]++;
+        }
+        assertTrue(triangles[0] > 0);
+        assertTrue(triangles[1] > 0);
+    }
+
+    /**
+     * Groups do not move vertices, and both groups have vertices at the same positions along their border.
+     *
+     * @throws LockedException                  never.
+     * @throws MeshSimplifierCancelledException never.
+     */
+    @Test
+    void simplify_whenGroups_sharesBorderPositions() throws LockedException, MeshSimplifierCancelledException {
+        final var mesh = MeshTestData.unitSquareGridWithGroups(GROUP_GRID_SIZE, GROUP_GRID_SIZE);
+        final var simplifier = new VertexClusteringMeshSimplifier();
+        simplifier.setCellSize(GROUP_CELL_SIZE);
+        final var plain = simplifier.simplify(MeshTestData.unitSquareGrid(GROUP_GRID_SIZE, GROUP_GRID_SIZE));
+
+        final var result = simplifier.simplify(mesh);
+
+        final var simplified = result.mesh();
+        // merging vertices at the same position gives the mesh obtained without groups, so there is no gap
+        final var merged = TriangleMesh3D.fromTriangles(simplified.toTriangles());
+        assertEquals(plain.triangles(), simplified.getNumberOfTriangles());
+        assertEquals(plain.vertices(), merged.getNumberOfVertices());
+        assertTrue(simplified.getNumberOfVertices() > plain.vertices());
+        assertEquals(plain.maximumDistance(), result.maximumDistance(), TOLERANCE);
+        assertEquals(plain.meanDistance(), result.meanDistance(), TOLERANCE);
+    }
+
+    /**
+     * Extra attributes are averaged by cluster, and groups follow the kept triangles.
+     *
+     * @throws LockedException                  never.
+     * @throws MeshSimplifierCancelledException never.
+     */
+    @Test
+    void simplify_whenExtraAttributes_averagesThem() throws LockedException, MeshSimplifierCancelledException {
+        // vertices 0 and 3 share a cell, as do vertices 1 and 4
+        final var mesh = new TriangleMesh3D(new double[]{
+                0, 0, 0,
+                4, 0, 0,
+                0, 4, 0,
+                0.5, 0, 0,
+                4.5, 0, 0
+        }, new int[]{0, 3, 2, 0, 1, 2, 4, 3, 2});
+        mesh.setExtraAttributes(new float[]{0, 10, 2, 20, 4, 30, 1, 50, 4, 60}, 2);
+        mesh.setTriangleGroups(new int[]{7, -3, -3});
+        final var simplifier = new VertexClusteringMeshSimplifier();
+        simplifier.setCellSize(1.0);
+
+        final var result = simplifier.simplify(mesh);
+
+        final var simplified = result.mesh();
+        // the first triangle is degenerate after clustering, so only group -3 remains
+        assertEquals(2, simplified.getExtraAttributeComponents());
+        assertArrayEquals(new int[]{-3}, simplified.getTriangleGroups());
+        assertArrayEquals(new float[]{3, 40, 0.5f, 30, 4, 30}, simplified.getExtraAttributes(), (float) TOLERANCE);
+    }
+
+    /**
+     * With texture coordinates, groups are kept and vertices of different groups are not averaged.
+     *
+     * @throws LockedException                  never.
+     * @throws MeshSimplifierCancelledException never.
+     */
+    @Test
+    void simplify_whenGroupsAndTextureCoordinates_doesNotAverageGroups()
+            throws LockedException, MeshSimplifierCancelledException {
+        final var grid = MeshTestData.unitSquareGridWithGroups(GROUP_GRID_SIZE, GROUP_GRID_SIZE);
+        final var coordinates = grid.getCoordinates();
+        final var textureCoordinates = new float[2 * grid.getNumberOfVertices()];
+        for (var i = 0; i < grid.getNumberOfVertices(); i++) {
+            textureCoordinates[2 * i] = (float) coordinates[3 * i];
+            textureCoordinates[2 * i + 1] = (float) coordinates[3 * i + 1];
+        }
+        grid.setTextureCoordinates(textureCoordinates);
+        final var simplifier = new VertexClusteringMeshSimplifier();
+        simplifier.setCellSize(GROUP_CELL_SIZE);
+
+        final var result = simplifier.simplify(grid);
+
+        final var simplified = result.mesh();
+        assertGroupsNotMixed(simplified);
+        final var indices = simplified.getIndices();
+        final var groups = simplified.getTriangleGroups();
+        final var uv = simplified.getTextureCoordinates();
+        for (var i = 0; i < indices.length; i++) {
+            if (groups[i / 3] == 0) {
+                assertTrue(uv[2 * indices[i]] <= 0.5f);
+            } else {
+                assertTrue(uv[2 * indices[i]] >= 0.5f);
+            }
+        }
+    }
+
+    /**
+     * The search by ratio also meets its target with groups, and keeps them.
+     *
+     * @throws LockedException                  never.
+     * @throws MeshSimplifierCancelledException never.
+     */
+    @Test
+    void simplify_whenTargetRatioAndGroups_keepsGroups()
+            throws LockedException, MeshSimplifierCancelledException {
+        final var mesh = MeshTestData.unitSquareGridWithGroups(GROUP_GRID_SIZE, GROUP_GRID_SIZE);
+        final var simplifier = new VertexClusteringMeshSimplifier();
+        simplifier.setTargetRatio(RATIO);
+
+        final var result = simplifier.simplify(mesh);
+
+        assertTrue(result.triangles() > 0);
+        assertTrue(result.triangles() <= RATIO * mesh.getNumberOfTriangles());
+        assertGroupsNotMixed(result.mesh());
+    }
+
+    /**
+     * When the input is the result, its degenerate triangles and their groups are removed, and vertices shared by
+     * several groups are split.
+     *
+     * @throws LockedException                  never.
+     * @throws MeshSimplifierCancelledException never.
+     */
+    @Test
+    void simplify_whenErrorCannotBeMetWithGroups_returnsCleanedSplitInput()
+            throws LockedException, MeshSimplifierCancelledException {
+        final var mesh = new TriangleMesh3D(new double[]{
+                0, 0, 0,
+                1, 0, 0,
+                0, 1, 0,
+                1, 1, 0
+        }, new int[]{0, 1, 2, 0, 0, 1, 1, 3, 2});
+        mesh.setTriangleGroups(new int[]{1, 2, 3});
+        final var simplifier = new VertexClusteringMeshSimplifier();
+        simplifier.setMaximumError(0.0);
+        simplifier.setTargetTriangles(0);
+
+        final var result = simplifier.simplify(mesh);
+
+        final var simplified = result.mesh();
+        assertArrayEquals(new int[]{1, 3}, simplified.getTriangleGroups());
+        assertEquals(6, simplified.getNumberOfVertices());
+        assertGroupsNotMixed(simplified);
+        assertEquals(0.0, result.maximumDistance(), TOLERANCE);
+        assertEquals(0.0, result.meanDistance(), TOLERANCE);
+    }
+
+    /**
+     * Checks that a mesh has groups and that no vertex is used by triangles of two groups.
+     *
+     * @param mesh mesh to check.
+     */
+    private static void assertGroupsNotMixed(final TriangleMesh3D mesh) {
+        final var indices = mesh.getIndices();
+        final var groups = mesh.getTriangleGroups();
+        final var vertexGroups = new Integer[mesh.getNumberOfVertices()];
+        for (var i = 0; i < indices.length; i++) {
+            if (vertexGroups[indices[i]] == null) {
+                vertexGroups[indices[i]] = groups[i / 3];
+            }
+            assertEquals(vertexGroups[indices[i]], groups[i / 3]);
+        }
     }
 
     /**
