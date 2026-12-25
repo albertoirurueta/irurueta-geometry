@@ -33,6 +33,13 @@ import java.util.HashSet;
  * so that the two sides of a texture seam are not averaged. Triangles having two corners in the same cell, triangles
  * with zero area and repeated triangles are removed.
  * <p>
+ * Extra vertex attributes are averaged like colors. Triangle groups are kept: every output triangle has the group of
+ * the input triangle it comes from, and no output vertex is used by triangles of several groups. To do so, the vertices
+ * of a cell are clustered separately for each group, each with its own averaged attributes, but all of them are placed
+ * at the mean position of the cell, so that no gap appears between groups. Positions are the same as without groups.
+ * This also applies to the input mesh without its degenerate triangles and unused vertices, when it is the result: its
+ * vertices shared by several groups are duplicated.
+ * <p>
  * The size of the cells can be set with {@link #setCellSize(Double)}, in which case no stop condition can be set.
  * Otherwise, at least one stop condition must be set, and the cell size is searched by bisection:
  * <ul>
@@ -111,8 +118,8 @@ public class VertexClusteringMeshSimplifier extends MeshSimplifier {
     }
 
     /**
-     * Sets the size of the cells of the grid. When set, no stop condition can be set. A size so small that the number of
-     * cells along the mesh is not a finite value makes {@link #simplify(TriangleMesh3D)} throw an
+     * Sets the size of the cells of the grid. When set, no stop condition can be set. A size so small that the number
+     * of cells along the mesh is not a finite value makes {@link #simplify(TriangleMesh3D)} throw an
      * {@link IllegalArgumentException}.
      *
      * @param cellSize length of the side of each cell, or {@code null} to search it according to the stop conditions.
@@ -282,23 +289,32 @@ public class VertexClusteringMeshSimplifier extends MeshSimplifier {
             notifyProgress(CELLS_PROGRESS);
         }
 
-        // vertex of the output of each used vertex, numbered in the order of its first vertex
-        final var groupOf = input.textured ? connectedGroups(input.indices, cellOf, vertices) : cellOf;
-        final var clusterOfGroup = new int[input.textured ? vertices : cells.size()];
-        Arrays.fill(clusterOfGroup, -1);
+        // vertex of the output of each used vertex, numbered in the order of its first vertex. Vertices of the same
+        // part are merged. Parts never mix triangle groups: connected parts cannot, because groups share no vertices
+        final int[] partOf;
+        if (input.textured) {
+            partOf = connectedParts(input.indices, cellOf, vertices);
+        } else if (input.vertexGroups != null) {
+            partOf = cellParts(cellOf, input.vertexGroups, input.used);
+        } else {
+            partOf = cellOf;
+        }
+        final var clusterOfPart = new int[vertices];
+        Arrays.fill(clusterOfPart, -1);
         final var clusterOf = new int[vertices];
         var clusters = 0;
         for (var v = 0; v < vertices; v++) {
             if (input.used[v]) {
-                if (clusterOfGroup[groupOf[v]] < 0) {
-                    clusterOfGroup[groupOf[v]] = clusters++;
+                if (clusterOfPart[partOf[v]] < 0) {
+                    clusterOfPart[partOf[v]] = clusters++;
                 }
-                clusterOf[v] = clusterOfGroup[groupOf[v]];
+                clusterOf[v] = clusterOfPart[partOf[v]];
             }
         }
 
-        // positions are averaged by cell, so that split vertices of a cell stay together
-        final var positions = average(input.coordinates, 3, input.used, cellOf, cells.size());
+        // positions are averaged by cell, so that split vertices of a cell stay together. The copies of the vertices
+        // shared by several groups, which follow the input vertices, do not take part in the average
+        final var positions = average(input.coordinates, 3, input.originalUsed, cellOf, cells.size());
         final var cellOfCluster = new int[clusters];
         for (var v = 0; v < vertices; v++) {
             if (input.used[v]) {
@@ -310,7 +326,7 @@ public class VertexClusteringMeshSimplifier extends MeshSimplifier {
             System.arraycopy(positions, 3 * cellOfCluster[c], coordinates, 3 * c, 3);
         }
 
-        final var indices = clusterTriangles(input.indices, cellOf, clusterOf, coordinates);
+        final var triangles = clusterTriangles(input.indices, input.triangleGroups, cellOf, clusterOf, coordinates);
         if (reportProgress) {
             notifyProgress(CLUSTERING_PROGRESS);
         }
@@ -325,20 +341,44 @@ public class VertexClusteringMeshSimplifier extends MeshSimplifier {
         final var textureCoordinates2 = input.textureCoordinates2 == null ? null
                 : average(input.textureCoordinates2, TriangleMesh3D.TEXTURE_COMPONENTS, input.used, clusterOf,
                 clusters);
+        final var extraAttributes = input.extraAttributes == null ? null
+                : average(input.extraAttributes, input.extraAttributeComponents, input.used, clusterOf, clusters);
 
-        return compact(coordinates, indices, normals, colors, input.colorComponents, textureCoordinates,
-                textureCoordinates2);
+        return compact(coordinates, triangles.indices(), normals, colors, input.colorComponents, textureCoordinates,
+                textureCoordinates2, new Extras(extraAttributes, input.extraAttributeComponents, triangles.groups()));
     }
 
     /**
-     * Groups vertices of the same cell which are connected through edges inside the cell.
+     * Numbers the pairs of cell and triangle group of the used vertices, in the order of their first vertex.
+     *
+     * @param cellOf       cell of each vertex.
+     * @param vertexGroups triangle group of each vertex.
+     * @param used         whether each vertex is used.
+     * @return for each used vertex, the number of its pair.
+     */
+    private static int[] cellParts(final int[] cellOf, final int[] vertexGroups, final boolean[] used) {
+        // only used for lookups, so its iteration order is irrelevant
+        final var parts = new HashMap<Long, Integer>();
+        final var result = new int[used.length];
+        for (var v = 0; v < used.length; v++) {
+            if (used[v]) {
+                final var key = Long.valueOf((long) cellOf[v] << Integer.SIZE
+                        | Integer.toUnsignedLong(vertexGroups[v]));
+                result[v] = parts.computeIfAbsent(key, k -> parts.size());
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Joins vertices of the same cell which are connected through edges inside the cell.
      *
      * @param indices  vertex indices of the triangles.
      * @param cellOf   cell of each vertex.
      * @param vertices number of vertices.
-     * @return for each vertex, a representative vertex of its group.
+     * @return for each vertex, a representative vertex of its connected part.
      */
-    private static int[] connectedGroups(final int[] indices, final int[] cellOf, final int vertices) {
+    private static int[] connectedParts(final int[] indices, final int[] cellOf, final int vertices) {
         final var parents = new int[vertices];
         for (var v = 0; v < vertices; v++) {
             parents[v] = v;
@@ -379,20 +419,23 @@ public class VertexClusteringMeshSimplifier extends MeshSimplifier {
      * the same vertices as a previous one.
      *
      * @param indices     vertex indices of the input triangles.
+     * @param groups      group of each input triangle, or {@code null}.
      * @param cellOf      cell of each input vertex.
      * @param clusterOf   output vertex of each input vertex.
      * @param coordinates coordinates of the output vertices.
-     * @return vertex indices of the output triangles.
+     * @return the output triangles.
      */
-    private static int[] clusterTriangles(final int[] indices, final int[] cellOf, final int[] clusterOf,
-                                          final double[] coordinates) {
+    private static Triangles clusterTriangles(final int[] indices, final int[] groups, final int[] cellOf,
+                                              final int[] clusterOf, final double[] coordinates) {
         final var candidates = new int[indices.length];
+        final var sources = new int[indices.length / 3];
         var size = 0;
         for (var i = 0; i < indices.length; i += 3) {
             final var a = indices[i];
             final var b = indices[i + 1];
             final var c = indices[i + 2];
             if (cellOf[a] != cellOf[b] && cellOf[b] != cellOf[c] && cellOf[c] != cellOf[a]) {
+                sources[size / 3] = i / 3;
                 candidates[size++] = clusterOf[a];
                 candidates[size++] = clusterOf[b];
                 candidates[size++] = clusterOf[c];
@@ -402,15 +445,20 @@ public class VertexClusteringMeshSimplifier extends MeshSimplifier {
         final var mesh = new TriangleMesh3D(coordinates, Arrays.copyOf(candidates, size));
         final var seen = new HashSet<Triangle>();
         final var result = new int[size];
+        final var resultGroups = groups == null ? null : new int[size / 3];
         var length = 0;
         for (var t = 0; t < size / 3; t++) {
             if (mesh.getTriangleArea(t) > 0.0 && seen.add(Triangle.of(candidates[3 * t], candidates[3 * t + 1],
                     candidates[3 * t + 2]))) {
                 System.arraycopy(candidates, 3 * t, result, length, 3);
+                if (groups != null) {
+                    resultGroups[length / 3] = groups[sources[t]];
+                }
                 length += 3;
             }
         }
-        return Arrays.copyOf(result, length);
+        return new Triangles(Arrays.copyOf(result, length),
+                resultGroups == null ? null : Arrays.copyOf(resultGroups, length / 3));
     }
 
     /**
@@ -519,11 +567,13 @@ public class VertexClusteringMeshSimplifier extends MeshSimplifier {
      * @param colorComponents     number of color components.
      * @param textureCoordinates  first texture coordinates, or {@code null}.
      * @param textureCoordinates2 second texture coordinates, or {@code null}.
+     * @param extras              extra attributes and triangle groups.
      * @return the mesh.
      */
     private static TriangleMesh3D compact(final double[] coordinates, final int[] indices, final double[] normals,
                                           final float[] colors, final int colorComponents,
-                                          final float[] textureCoordinates, final float[] textureCoordinates2) {
+                                          final float[] textureCoordinates, final float[] textureCoordinates2,
+                                          final Extras extras) {
         final var vertices = coordinates.length / 3;
         final var used = new boolean[vertices];
         for (final var index : indices) {
@@ -544,13 +594,17 @@ public class VertexClusteringMeshSimplifier extends MeshSimplifier {
         }
 
         final var selected = Arrays.copyOf(kept, count);
-        return new TriangleMesh3D(select(coordinates, 3, selected), newIndices,
+        final var mesh = new TriangleMesh3D(select(coordinates, 3, selected), newIndices,
                 normals == null ? null : select(normals, TriangleMesh3D.NORMAL_COMPONENTS, selected),
                 colors == null ? null : select(colors, colorComponents, selected), colorComponents,
                 textureCoordinates == null ? null
                         : select(textureCoordinates, TriangleMesh3D.TEXTURE_COMPONENTS, selected),
                 textureCoordinates2 == null ? null
                         : select(textureCoordinates2, TriangleMesh3D.TEXTURE_COMPONENTS, selected));
+        mesh.setTriangleGroups(extras.triangleGroups());
+        mesh.setExtraAttributes(extras.attributes() == null ? null
+                : select(extras.attributes(), extras.components(), selected), extras.components());
+        return mesh;
     }
 
     /**
@@ -593,6 +647,25 @@ public class VertexClusteringMeshSimplifier extends MeshSimplifier {
      * @param z position along the z axis.
      */
     private record Cell(double x, double y, double z) {
+    }
+
+    /**
+     * Triangles of a clustered mesh.
+     *
+     * @param indices vertex indices of the triangles.
+     * @param groups  group of each triangle, or {@code null}.
+     */
+    private record Triangles(int[] indices, int[] groups) {
+    }
+
+    /**
+     * Optional data of a mesh which its constructors do not take.
+     *
+     * @param attributes     extra vertex attributes, or {@code null}.
+     * @param components     number of extra attribute components per vertex.
+     * @param triangleGroups group of each triangle, or {@code null}.
+     */
+    private record Extras(float[] attributes, int components, int[] triangleGroups) {
     }
 
     /**
@@ -660,6 +733,26 @@ public class VertexClusteringMeshSimplifier extends MeshSimplifier {
         private final float[] textureCoordinates2;
 
         /**
+         * Extra attributes of the vertices, or {@code null}.
+         */
+        private final float[] extraAttributes;
+
+        /**
+         * Number of extra attribute components.
+         */
+        private final int extraAttributeComponents;
+
+        /**
+         * Group of each triangle, or {@code null}.
+         */
+        private final int[] triangleGroups;
+
+        /**
+         * Triangle group of each vertex, or {@code null}.
+         */
+        private final int[] vertexGroups;
+
+        /**
          * Whether the mesh has any texture coordinates.
          */
         private final boolean textured;
@@ -668,6 +761,12 @@ public class VertexClusteringMeshSimplifier extends MeshSimplifier {
          * Whether each vertex is used by any triangle.
          */
         private final boolean[] used;
+
+        /**
+         * Whether each vertex of the mesh as given is used by any triangle. These vertices are the first ones of the
+         * split mesh.
+         */
+        private final boolean[] originalUsed;
 
         /**
          * Minimum corner of the bounding box of the used vertices.
@@ -680,7 +779,8 @@ public class VertexClusteringMeshSimplifier extends MeshSimplifier {
         private final double diagonal;
 
         /**
-         * Input mesh without its degenerate triangles and unused vertices.
+         * Input mesh without its degenerate triangles and unused vertices, and with vertices shared by several triangle
+         * groups split.
          */
         private final TriangleMesh3D cleaned;
 
@@ -692,9 +792,11 @@ public class VertexClusteringMeshSimplifier extends MeshSimplifier {
         /**
          * Constructor.
          *
-         * @param mesh input mesh.
+         * @param original input mesh.
          */
-        private Input(final TriangleMesh3D mesh) {
+        private Input(final TriangleMesh3D original) {
+            // no vertex of the split mesh is shared by two triangle groups
+            final var mesh = TriangleGroupSplitter.split(original);
             coordinates = mesh.getCoordinates();
             indices = mesh.getIndices();
             normals = mesh.getNormals();
@@ -702,6 +804,10 @@ public class VertexClusteringMeshSimplifier extends MeshSimplifier {
             colorComponents = mesh.getColorComponents();
             textureCoordinates = mesh.getTextureCoordinates();
             textureCoordinates2 = mesh.getTextureCoordinates2();
+            extraAttributes = mesh.getExtraAttributes();
+            extraAttributeComponents = mesh.getExtraAttributeComponents();
+            triangleGroups = mesh.getTriangleGroups();
+            vertexGroups = TriangleGroupSplitter.vertexGroups(mesh);
             textured = textureCoordinates != null || textureCoordinates2 != null;
 
             used = new boolean[coordinates.length / 3];
@@ -715,20 +821,55 @@ public class VertexClusteringMeshSimplifier extends MeshSimplifier {
                     maximum[axis] = Math.max(maximum[axis], coordinates[3 * index + axis]);
                 }
             }
+            originalUsed = Arrays.copyOf(used, original.getNumberOfVertices());
             diagonal = indices.length == 0 ? 0.0 : Math.hypot(Math.hypot(maximum[0] - minimum[0],
                     maximum[1] - minimum[1]), maximum[2] - minimum[2]);
 
             final var valid = new int[indices.length];
+            final var validGroups = triangleGroups == null ? null : new int[indices.length / 3];
             var length = 0;
             for (var t = 0; t < indices.length / 3; t++) {
                 if (mesh.getTriangleArea(t) > 0.0) {
                     System.arraycopy(indices, 3 * t, valid, length, 3);
+                    if (triangleGroups != null) {
+                        validGroups[length / 3] = triangleGroups[t];
+                    }
                     length += 3;
                 }
             }
-            cleaned = compact(coordinates, Arrays.copyOf(valid, length), normals, colors, colorComponents,
-                    textureCoordinates, textureCoordinates2);
-            surfacePoints = cleaned.getCoordinates();
+            final var validIndices = Arrays.copyOf(valid, length);
+            cleaned = compact(coordinates, validIndices, normals, colors, colorComponents, textureCoordinates,
+                    textureCoordinates2, new Extras(extraAttributes, extraAttributeComponents,
+                            validGroups == null ? null : Arrays.copyOf(validGroups, length / 3)));
+            // split copies are not surface points: distances are measured from the vertices of the mesh as given
+            surfacePoints = mesh.getNumberOfVertices() == original.getNumberOfVertices() ? cleaned.getCoordinates()
+                    : usedCoordinates(original.getCoordinates(), original.getIndices(), mesh);
+        }
+
+        /**
+         * Gets the coordinates of the vertices of the mesh as given used by triangles having a non-zero area.
+         *
+         * @param originalCoordinates coordinates of the mesh as given.
+         * @param originalIndices     indices of the mesh as given.
+         * @param split               split mesh, whose triangles are those of the mesh as given.
+         * @return coordinates of the used vertices, keeping their order.
+         */
+        private static double[] usedCoordinates(final double[] originalCoordinates, final int[] originalIndices,
+                                                final TriangleMesh3D split) {
+            final var onSurface = new boolean[originalCoordinates.length / 3];
+            for (var i = 0; i < originalIndices.length; i++) {
+                if (split.getTriangleArea(i / 3) > 0.0) {
+                    onSurface[originalIndices[i]] = true;
+                }
+            }
+            final var vertices = new int[onSurface.length];
+            var count = 0;
+            for (var v = 0; v < onSurface.length; v++) {
+                if (onSurface[v]) {
+                    vertices[count++] = v;
+                }
+            }
+            return select(originalCoordinates, 3, Arrays.copyOf(vertices, count));
         }
 
         /**

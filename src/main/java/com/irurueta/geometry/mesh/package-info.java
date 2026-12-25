@@ -23,7 +23,9 @@
  *     <li>{@code coordinates}: {@code x, y, z} of each vertex (three values per vertex).</li>
  *     <li>{@code indices}: three vertex indices per triangle, in winding order.</li>
  *     <li>Optional per-vertex attributes: normals (three values per vertex), colors (one to four components per
- *     vertex), and up to two sets of texture coordinates (two values per vertex).</li>
+ *     vertex), up to two sets of texture coordinates (two values per vertex), and extra attributes (a fixed number of
+ *     values per vertex).</li>
+ *     <li>Optional triangle groups: one group number per triangle.</li>
  * </ul>
  * <p>
  * {@link com.irurueta.geometry.mesh.MeshCleaner} cleans meshes (weld vertices, remove degenerate, duplicated and

@@ -30,6 +30,18 @@ import java.util.Arrays;
  * than {@link #getMaximumNormalDeviation()}, or move the surface farther than the maximum error from an original
  * vertex. When no edge can be collapsed, edges of flat areas are flipped so that collapsing can continue.
  * <p>
+ * Triangle groups and extra vertex attributes of the input are kept. Every triangle of the result has the group of the
+ * input triangle it comes from, and no vertex of the result is used by two groups: an edge between two groups is a seam,
+ * so no gap appears between them. Vertices where three or more groups meet are fixed. Groups scattered at random over
+ * the triangles make almost every edge a seam and leave few edges to collapse, and a small group can disappear. Extra
+ * attributes are interpolated like colours.
+ * <p>
+ * By default normals are compared exactly, so a mesh with one normal per face has a seam on every edge and cannot be
+ * simplified. With a crease angle set through {@link #setCreaseAngle(Double)}, normals at the same position forming an
+ * angle not larger than it are averaged, weighted by the area of their triangles, before seams are found, also across
+ * texture and group seams. Angles chain: with a crease angle of 30 degrees, normals at 0, 25 and 50 degrees at one
+ * position are all averaged together, even though the first and the last are farther apart.
+ * <p>
  * The maximum error is a distance, not a quadric cost: it is never exceeded by the distance from any original vertex
  * used by a triangle of non-zero area to the simplified surface, nor by the distance from any original boundary vertex
  * to the simplified boundary, so holes and open borders keep their shape. At least one stop condition must be set.
@@ -82,6 +94,12 @@ public class QuadricEdgeCollapseMeshSimplifier extends MeshSimplifier {
      * Maximum angle, in radians, that the normal of a triangle can turn in a collapse.
      */
     private double maximumNormalDeviation = DEFAULT_MAXIMUM_NORMAL_DEVIATION;
+
+    /**
+     * Largest angle, in radians, between normals at one position to be averaged, or {@code null} to compare normals
+     * exactly.
+     */
+    private Double creaseAngle;
 
     /**
      * Constructor.
@@ -187,12 +205,38 @@ public class QuadricEdgeCollapseMeshSimplifier extends MeshSimplifier {
     }
 
     /**
+     * Gets the largest angle between normals at the same position for them to be averaged into one.
+     *
+     * @return crease angle in radians, or {@code null} if normals are compared exactly.
+     */
+    public Double getCreaseAngle() {
+        return creaseAngle;
+    }
+
+    /**
+     * Sets the largest angle between normals at the same position for them to be averaged into one before seams are
+     * found. Angles chain: normals joined through a sequence of angles not larger than this one are averaged together.
+     * It has no effect on meshes without normals.
+     *
+     * @param creaseAngle crease angle in radians, between 0 and PI, or {@code null} to compare normals exactly.
+     * @throws LockedException          if this instance is running.
+     * @throws IllegalArgumentException if the value is not between 0 and PI.
+     */
+    public void setCreaseAngle(final Double creaseAngle) throws LockedException {
+        checkNotRunning();
+        if (creaseAngle != null && !(creaseAngle >= 0.0 && creaseAngle <= Math.PI)) {
+            throw new IllegalArgumentException("Crease angle must be between 0 and PI");
+        }
+        this.creaseAngle = creaseAngle;
+    }
+
+    /**
      * {@inheritDoc}
      */
     @Override
     protected MeshSimplificationResult doSimplify(final TriangleMesh3D mesh)
             throws MeshSimplifierCancelledException {
-        final var collapseMesh = new CollapseMesh(mesh, boundaryLocked, seamsLocked);
+        final var collapseMesh = new CollapseMesh(mesh, boundaryLocked, seamsLocked, creaseAngle);
         final var target = effectiveTargetTriangles(mesh);
         new EdgeCollapser(this, collapseMesh, target != null ? target : 0, effectiveMaximumError(mesh)).run();
 

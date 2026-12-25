@@ -6,6 +6,13 @@ NOTE: This documentation was generated with the assistance of AI. Please report 
 
 == Unreleased
 
+* ✨ Mesh simplification of joined parts and per-face normals: `TriangleMesh3D` has optional triangle groups (one `int`
+  per triangle) and extra vertex attributes (any number of `float` values per vertex), kept by both simplifiers and by
+  `MeshCleaner`; with groups no vertex of a simplified mesh is used by two of them.
+  `QuadricEdgeCollapseMeshSimplifier` gains an optional crease angle (`setCreaseAngle`) that averages nearly equal
+  normals, so meshes with one normal per face can be simplified. Without them, results do not change. See
+  xref:mesh-simplification.adoc[] and xref:meshes.adoc[]
+  (https://github.com/albertoirurueta/irurueta-geometry/issues/149[#149]).
 * ♻️ The build of a release version now fails if it depends on `SNAPSHOT` versions, transitive dependencies included
   (`maven-enforcer-plugin`). Development (`-SNAPSHOT`) builds are not affected
   (https://github.com/albertoirurueta/irurueta-geometry/issues/147[#147]).

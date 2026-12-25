@@ -1,13 +1,14 @@
 = Triangle Meshes
-:description: TriangleMesh3D, the indexed triangle mesh of irurueta-geometry: array layout, per-vertex attributes, validation, conversion from and to Triangle3D lists, adjacency queries (edges, boundary, manifold, closed, connected components), measurements and copying.
-:keywords: TriangleMesh3D, indexed triangle mesh, shared vertices, adjacency, edge table, manifold, boundary edges, connected components, vertex normals, Triangle3D conversion, irurueta-geometry
+:description: TriangleMesh3D, the indexed triangle mesh of irurueta-geometry: array layout, per-vertex attributes, triangle groups, validation, conversion from and to Triangle3D lists, adjacency queries (edges, boundary, manifold, closed, connected components), measurements and copying.
+:keywords: TriangleMesh3D, indexed triangle mesh, shared vertices, triangle groups, extra vertex attributes, adjacency, edge table, manifold, boundary edges, connected components, vertex normals, Triangle3D conversion, irurueta-geometry
 
 NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
 
 `TriangleMesh3D` (package `com.irurueta.geometry.mesh`) is an indexed triangle mesh: vertices are stored once and the
 triangles refer to them by index. The triangulators of the library return a `List<Triangle3D>`, where every triangle owns
 three `Point3D` objects, so nothing tells which triangles share a vertex or an edge and there is no place for per-vertex
-data. The mesh adds shared vertices, optional per-vertex attributes, validation, adjacency queries and measurements.
+data. The mesh adds shared vertices, optional per-vertex attributes and triangle groups, validation, adjacency queries
+and measurements.
 Instances are not thread-safe: they are meant to be used from a single thread. See xref:triangles-polygons.adoc[] for
 `Triangle3D` and xref:copying-entities.adoc[] for `Copyable`.
 
@@ -40,11 +41,21 @@ triangles.
 |`textureCoordinates`, `textureCoordinates2` (`float[]`, optional)
 |`2 V`
 |Two sets of texture coordinates (`u, v`) of each vertex.
+
+|`extraAttributes` (`float[]`, optional)
+|`extraAttributeComponents * V`
+|Any number (at least 1) of extra values of each vertex, whose meaning is up to the caller.
+
+|`triangleGroups` (`int[]`, optional)
+|`T`
+|Group of each triangle, for example the part of a joined mesh it comes from. Any `int` value is valid.
 |===
 
 An absent attribute is `null`: the whole-array getters return `null` and `areNormalsAvailable()`, `areColorsAvailable()`,
-`areTextureCoordinatesAvailable()` and `areTextureCoordinates2Available()` tell whether it exists. Normals are `double`
-because they are geometry; colours and texture coordinates are rendering data and are `float`.
+`areTextureCoordinatesAvailable()`, `areTextureCoordinates2Available()`, `areExtraAttributesAvailable()` and
+`areTriangleGroupsAvailable()` tell whether it exists. `getExtraAttributeComponents()` returns 0 when there are no extra
+attributes. Normals are `double` because they are geometry; colours, texture coordinates and extra attributes are
+`float`.
 
 The mesh never hands out its internal arrays: constructors and setters copy their input, and getters return copies. That is
 what lets the mesh know when its cached adjacency is stale.
@@ -55,6 +66,15 @@ The constructors and setters throw `IllegalArgumentException`, leaving the mesh 
 `coordinates` or `indices` is not a multiple of 3, an index is negative or not lower than `V`, the length of an attribute
 does not match `V`, or colours are given with a number of components outside `1..4`. `null` coordinates or indices throw
 `NullPointerException`.
+
+The same applies to `setTriangleGroups` when the length is not `T`, and to `setExtraAttributes` when the number of
+components is lower than 1 (`MIN_EXTRA_ATTRIBUTE_COMPONENTS`) or the length is not `components * V`. Passing `null` to
+either setter removes the data (the number of components is then ignored).
+
+Triangle groups belong to triangles, so while they are set `setIndices` throws `IllegalArgumentException` if the number
+of triangles differs from the current one; remove them first with `setTriangleGroups(null)`. `setMesh` (both
+overloads) replaces the whole content, and removes groups and extra attributes. `setCoordinates`, `setTriangle` and
+`setIndices` with the same number of triangles keep them.
 
 === Adjacency data
 
@@ -109,6 +129,11 @@ classDiagram
         -int colorComponents
         -float[] textureCoordinates
         -float[] textureCoordinates2
+        -float[] extraAttributes
+        -int extraAttributeComponents
+        -int[] triangleGroups
+        +setTriangleGroups(int[] triangleGroups)
+        +setExtraAttributes(float[] extraAttributes, int components)
         +fromTriangles(List~Triangle3D~ triangles, double tolerance) TriangleMesh3D
         +toTriangles() List~Triangle3D~
         +getArea() double
@@ -151,6 +176,14 @@ mesh.areNormalsAvailable();   // false
 mesh.setColors(null, 0);      // removes the colours
 mesh.setTriangle(0, 0, 2, 1); // flips the winding
 mesh.setVertex(2, 0.0, 2.0, 0.0);
+
+// One group per triangle and, here, two extra values per vertex
+mesh.setTriangleGroups(new int[]{7});
+mesh.setExtraAttributes(new float[]{0.1f, 1.0f, 0.2f, 2.0f, 0.3f, 3.0f}, 2);
+mesh.getExtraAttributeComponents(); // 2
+
+mesh.setTriangleGroups(null);       // removes the groups
+mesh.setExtraAttributes(null, 0);   // removes the extra attributes
 ----
 
 Per-element access uses `getVertex(vertex)`, `vertex(vertex, result)`, `getTriangle(triangle)` and
@@ -172,8 +205,8 @@ final List<Triangle3D> triangles = mesh.toTriangles(); // same order and winding
 
 With a positive tolerance the merge is greedy: points are visited in input order and every later point within the
 tolerance of a kept vertex takes its index. The kept coordinates are those of the first point (they are not averaged), and
-triangles that collapse are kept, so the mesh always has as many triangles as the input. Vertex attributes are not
-converted. A negative or `NaN` tolerance throws `IllegalArgumentException`.
+triangles that collapse are kept, so the mesh always has as many triangles as the input. `Triangle3D` has no vertex
+attributes nor groups, so neither conversion carries them. A negative or `NaN` tolerance throws `IllegalArgumentException`.
 
 === Measurements
 
@@ -210,13 +243,14 @@ mesh.isAdjacencyAvailable();           // true once built
 ----
 
 The adjacency is discarded when the triangle indices change (`setMesh`, `setIndices`, `setTriangle`) and rebuilt by the
-next query. Changing coordinates or attributes keeps it, because it depends on the indices and on the number of
+next query. Changing coordinates, attributes or triangle groups keeps it, because it depends on the indices and on the number of
 vertices only. A vertex out of range throws `IllegalArgumentException`.
 
 === Copying and serialization
 
 `TriangleMesh3D` is `Serializable` and `Copyable<TriangleMesh3D>`: `copy()`, `copyFrom()`, `copyTo()` and the copy
-constructor make deep, exact copies that share no array with the source and include the cached adjacency, if any. See
+constructor make deep, exact copies that share no array with the source, include triangle groups and extra attributes,
+and include the cached adjacency, if any. See
 xref:copying-entities.adoc[].
 
 == Definitions

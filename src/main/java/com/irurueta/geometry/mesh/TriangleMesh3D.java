@@ -36,7 +36,9 @@ import java.util.Objects;
  * Vertices are stored once, as three consecutive values ({@code x, y, z}) in {@code coordinates}, and every triangle
  * references three vertices by index in {@code indices} (three consecutive values per triangle, in winding order).
  * Optionally, each vertex can have normals (three values), colors (one to four components, by convention between 0 and
- * 1, which is not validated) and up to two sets of texture coordinates (two values each).
+ * 1, which is not validated), up to two sets of texture coordinates (two values each) and any number of extra
+ * attribute components, whose meaning is up to the caller. Each triangle can optionally belong to a group, identified
+ * by any {@code int} value.
  * <p>
  * The mesh never hands out its internal arrays: arrays given to constructors and setters are copied, and getters
  * return copies. Setters validate their input and leave the mesh unchanged when an {@link IllegalArgumentException}
@@ -79,6 +81,11 @@ public class TriangleMesh3D implements Serializable, Copyable<TriangleMesh3D> {
      * Maximum number of color components of each vertex.
      */
     public static final int MAX_COLOR_COMPONENTS = 4;
+
+    /**
+     * Minimum number of extra attribute components of each vertex.
+     */
+    public static final int MIN_EXTRA_ATTRIBUTE_COMPONENTS = 1;
 
     /**
      * Serial version UID.
@@ -145,6 +152,22 @@ public class TriangleMesh3D implements Serializable, Copyable<TriangleMesh3D> {
      * Second set of texture coordinates (two per vertex), or {@code null} when not available.
      */
     private float[] textureCoordinates2;
+
+    /**
+     * Group of each triangle (one per triangle), or {@code null} when not available.
+     */
+    private int[] triangleGroups;
+
+    /**
+     * Extra attributes of each vertex ({@code extraAttributeComponents} per vertex), or {@code null} when not
+     * available.
+     */
+    private float[] extraAttributes;
+
+    /**
+     * Number of extra attribute components per vertex (0 when there are no extra attributes).
+     */
+    private int extraAttributeComponents;
 
     /**
      * Cached adjacency information, or {@code null} when it has not been computed yet or the triangle indices have
@@ -237,6 +260,9 @@ public class TriangleMesh3D implements Serializable, Copyable<TriangleMesh3D> {
         colorComponents = other.colorComponents;
         textureCoordinates = cloneOrNull(other.textureCoordinates);
         textureCoordinates2 = cloneOrNull(other.textureCoordinates2);
+        triangleGroups = cloneOrNull(other.triangleGroups);
+        extraAttributes = cloneOrNull(other.extraAttributes);
+        extraAttributeComponents = other.extraAttributeComponents;
         invalidateAdjacency();
         adjacency = adjacencyCopy;
     }
@@ -372,6 +398,92 @@ public class TriangleMesh3D implements Serializable, Copyable<TriangleMesh3D> {
     }
 
     /**
+     * Gets a copy of the triangle groups.
+     *
+     * @return copy of the groups (one per triangle) or {@code null} when not available.
+     */
+    public int[] getTriangleGroups() {
+        return cloneOrNull(triangleGroups);
+    }
+
+    /**
+     * Indicates whether triangle groups are available.
+     *
+     * @return {@code true} if groups are available, {@code false} otherwise.
+     */
+    public boolean areTriangleGroupsAvailable() {
+        return triangleGroups != null;
+    }
+
+    /**
+     * Replaces the triangle groups.
+     *
+     * @param triangleGroups new group of each triangle, or {@code null} to remove them. Any value is valid. It is
+     *                       copied.
+     * @throws IllegalArgumentException if the length differs from the number of triangles (the mesh is left
+     *                                  unchanged).
+     */
+    public void setTriangleGroups(final int[] triangleGroups) {
+        if (triangleGroups != null && triangleGroups.length != getNumberOfTriangles()) {
+            throw new IllegalArgumentException("Triangle groups length must match number of triangles");
+        }
+        this.triangleGroups = cloneOrNull(triangleGroups);
+    }
+
+    /**
+     * Gets a copy of the extra vertex attributes.
+     *
+     * @return copy of the extra attributes ({@link #getExtraAttributeComponents()} per vertex) or {@code null} when
+     * not available.
+     */
+    public float[] getExtraAttributes() {
+        return cloneOrNull(extraAttributes);
+    }
+
+    /**
+     * Gets number of extra attribute components per vertex.
+     *
+     * @return number of extra attribute components, or 0 when extra attributes are not available.
+     */
+    public int getExtraAttributeComponents() {
+        return extraAttributeComponents;
+    }
+
+    /**
+     * Indicates whether extra vertex attributes are available.
+     *
+     * @return {@code true} if extra attributes are available, {@code false} otherwise.
+     */
+    public boolean areExtraAttributesAvailable() {
+        return extraAttributes != null;
+    }
+
+    /**
+     * Replaces the extra vertex attributes.
+     *
+     * @param extraAttributes new extra attributes ({@code components} per vertex), or {@code null} to remove them. It
+     *                        is copied.
+     * @param components      number of extra attribute components per vertex (at least 1). Ignored when extra
+     *                        attributes are {@code null}.
+     * @throws IllegalArgumentException if the length or the number of components is invalid (the mesh is left
+     *                                  unchanged).
+     */
+    public void setExtraAttributes(final float[] extraAttributes, final int components) {
+        if (extraAttributes != null) {
+            if (components < MIN_EXTRA_ATTRIBUTE_COMPONENTS) {
+                throw new IllegalArgumentException("Extra attribute components must be at least 1");
+            }
+            // computed as long so that a large number of components cannot overflow
+            if (extraAttributes.length != (long) components * getNumberOfVertices()) {
+                throw new IllegalArgumentException(
+                        "Extra attributes length must match components times number of vertices");
+            }
+        }
+        this.extraAttributes = cloneOrNull(extraAttributes);
+        this.extraAttributeComponents = extraAttributes != null ? components : 0;
+    }
+
+    /**
      * Gets a vertex as a new point.
      *
      * @param vertex index of the vertex.
@@ -478,7 +590,7 @@ public class TriangleMesh3D implements Serializable, Copyable<TriangleMesh3D> {
     }
 
     /**
-     * Replaces the geometry of this mesh and removes all attributes.
+     * Replaces the geometry of this mesh and removes all attributes, triangle groups and extra attributes included.
      *
      * @param coordinates coordinates ({@code x, y, z}) of each vertex. It is copied.
      * @param indices     vertex indices of each triangle (three per triangle). It is copied.
@@ -491,7 +603,7 @@ public class TriangleMesh3D implements Serializable, Copyable<TriangleMesh3D> {
     }
 
     /**
-     * Replaces the whole content of this mesh.
+     * Replaces the whole content of this mesh. Triangle groups and extra attributes are removed.
      *
      * @param coordinates         coordinates ({@code x, y, z}) of each vertex. It is copied.
      * @param indices             vertex indices of each triangle (three per triangle). It is copied.
@@ -528,16 +640,21 @@ public class TriangleMesh3D implements Serializable, Copyable<TriangleMesh3D> {
     }
 
     /**
-     * Replaces the triangle indices.
+     * Replaces the triangle indices. Triangle groups, when available, are kept, so the number of triangles cannot
+     * change while they are set.
      *
      * @param indices new indices (three per triangle). It is copied.
      * @throws NullPointerException     if indices are {@code null}.
-     * @throws IllegalArgumentException if the length is invalid or an index is out of range (the mesh is left
-     *                                  unchanged).
+     * @throws IllegalArgumentException if the length is invalid, an index is out of range, or triangle groups are
+     *                                  available and the number of triangles differs from the current one (the mesh
+     *                                  is left unchanged).
      */
     public void setIndices(final int[] indices) {
         Objects.requireNonNull(indices);
         validate(coordinates, indices, normals, colors, colorComponents, textureCoordinates, textureCoordinates2);
+        if (triangleGroups != null && indices.length != this.indices.length) {
+            throw new IllegalArgumentException("Number of triangles cannot change while triangle groups are set");
+        }
         this.indices = indices.clone();
         invalidateAdjacency();
     }
@@ -1034,6 +1151,9 @@ public class TriangleMesh3D implements Serializable, Copyable<TriangleMesh3D> {
         this.colorComponents = colors != null ? colorComponents : 0;
         this.textureCoordinates = cloneOrNull(textureCoordinates);
         this.textureCoordinates2 = cloneOrNull(textureCoordinates2);
+        triangleGroups = null;
+        extraAttributes = null;
+        extraAttributeComponents = 0;
         invalidateAdjacency();
     }
 
@@ -1274,6 +1394,16 @@ public class TriangleMesh3D implements Serializable, Copyable<TriangleMesh3D> {
      * @return clone or {@code null}.
      */
     private static float[] cloneOrNull(final float[] array) {
+        return array != null ? array.clone() : null;
+    }
+
+    /**
+     * Clones an array when it is not {@code null}.
+     *
+     * @param array array to be cloned.
+     * @return a copy of the array or {@code null}.
+     */
+    private static int[] cloneOrNull(final int[] array) {
         return array != null ? array.clone() : null;
     }
 

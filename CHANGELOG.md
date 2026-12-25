@@ -9,6 +9,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Added optional triangle groups (`getTriangleGroups`/`setTriangleGroups`) and extra vertex attributes
+  (`getExtraAttributes`/`setExtraAttributes`) to `TriangleMesh3D`, kept by `MeshCleaner`,
+  `QuadricEdgeCollapseMeshSimplifier` and `VertexClusteringMeshSimplifier` (simplified meshes share no vertex between
+  groups), and an optional crease angle to `QuadricEdgeCollapseMeshSimplifier` (`setCreaseAngle`) so that meshes with
+  one normal per face can be simplified. Without them, results do not change (#149).
 - Added mesh simplification of a `TriangleMesh3D`, without modifying it: `MeshSimplifier` (factory `create()` and
   `create(MeshSimplifierMethod)`) with `QuadricEdgeCollapseMeshSimplifier` (quadric error edge collapse of Garland and
   Heckbert, preserving topology, boundaries and seams) and `VertexClusteringMeshSimplifier` (vertex clustering). Stop
