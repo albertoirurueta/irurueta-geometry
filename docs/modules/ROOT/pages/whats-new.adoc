@@ -6,6 +6,9 @@ NOTE: This documentation was generated with the assistance of AI. Please report 
 
 == Unreleased
 
+* ♻️ Linear `KeyframeTrack`s interpolate rotations with `SlerpKeyframeInterpolator` of irurueta-numerical, together
+  with the other components in one evaluation. Results only differ by rounding. See xref:interpolation.adoc#modes[]
+  (https://github.com/albertoirurueta/irurueta-geometry/issues/164[#164]).
 * ✨ New `Quaternion.rotationVectorToLeftJacobian`, the left Jacobian of the exponential map of SO(3) at a rotation
   vector, accurate for any angle and computed without creating objects. See
   xref:rotations.adoc#jacobians[Jacobians and rotation vectors]

@@ -23,6 +23,7 @@ import com.irurueta.geometry.distortion.DivisionDistortion;
 import com.irurueta.geometry.distortion.FieldOfViewDistortion;
 import com.irurueta.geometry.distortion.InverseDistortion;
 import com.irurueta.geometry.distortion.RadialDistortion;
+import com.irurueta.numerical.interpolation.SlerpKeyframeInterpolator;
 import com.sun.management.ThreadMXBean;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -72,6 +73,16 @@ class KeyframeTrackTest {
      * Tolerance for rotations that must not turn.
      */
     private static final double ROTATION_ERROR = 1e-12;
+
+    /**
+     * Angle turned between two very close rotations.
+     */
+    private static final double CLOSE_ANGLE = 1e-6;
+
+    /**
+     * Rotation angles of consecutive keyframes, the last two of them being very close.
+     */
+    private static final double[] CLOSE_ANGLES = {0.2, 1.5, 1.5 + CLOSE_ANGLE};
 
     /**
      * Time halfway between two keyframes at times zero and one.
@@ -412,6 +423,66 @@ class KeyframeTrackTest {
         for (var i = 0; i <= 10; i++) {
             evaluator.evaluate(i / 10.0, result);
             assertArrayEquals(q.getValues(), result.getValues(), ERROR);
+        }
+    }
+
+    /**
+     * A linear track of a type with a rotation gives the same results as a {@link SlerpKeyframeInterpolator} at the
+     * keyframes, between them and out of range, and turns at constant speed between very close rotations.
+     */
+    @Test
+    void evaluate_whenLinearTrackHasRotation_givesSameResultsAsSlerpInterpolator() {
+        final var type = KeyframeType.METRIC_TRANSFORMATION_3D;
+        final var components = type.getNumberOfComponents();
+        final var position = type.getRotationPosition();
+        final var values = new double[KEYFRAMES * components];
+        for (var k = 0; k < KEYFRAMES; k++) {
+            final var keyframe = new MetricTransformation3D(quaternion(CLOSE_ANGLES[k]),
+                    new double[]{-k, 2.0 * k, 1.0}, 1.0 + k);
+            type.read(keyframe, values, k * components);
+        }
+        final var evaluator = KeyframeTrack.linear(type, TIMES, values).createEvaluator();
+        final var interpolator = new SlerpKeyframeInterpolator(TIMES, values, components, position);
+        final var expected = new double[components];
+        final var result = new MetricTransformation3D();
+
+        final var times = new ArrayList<Double>();
+        for (final var time : BEFORE) {
+            times.add(time);
+        }
+        for (var k = 0; k < KEYFRAMES; k++) {
+            times.add(TIMES[k]);
+        }
+        for (var segment = 0; segment < KEYFRAMES - 1; segment++) {
+            for (final var fraction : FRACTIONS) {
+                times.add(time(segment, fraction));
+            }
+        }
+        for (final var time : AFTER) {
+            times.add(time);
+        }
+        for (final var time : times) {
+            evaluator.evaluate(time, result);
+            interpolator.interpolate(time, 0, expected, 0);
+            assertArrayEquals(expected, components(type, result), ROTATION_ERROR);
+        }
+
+        // angle turned from the keyframe starting the segment between very close rotations
+        final var segment = KEYFRAMES - 2;
+        final var start = segment * components + position;
+        for (final var fraction : FRACTIONS) {
+            evaluator.evaluate(time(segment, fraction), result);
+            final var actual = components(type, result);
+            var dot = 0.0;
+            for (var i = 0; i < Quaternion.N_PARAMS; i++) {
+                dot += values[start + i] * actual[position + i];
+            }
+            var sum = 0.0;
+            for (var i = 0; i < Quaternion.N_PARAMS; i++) {
+                final var orthogonal = actual[position + i] - dot * values[start + i];
+                sum += orthogonal * orthogonal;
+            }
+            assertEquals(fraction * CLOSE_ANGLE, 2.0 * Math.atan2(Math.sqrt(sum), dot), ROTATION_ERROR);
         }
     }
 

@@ -19,6 +19,7 @@ import com.irurueta.numerical.interpolation.BezierKeyframeInterpolator;
 import com.irurueta.numerical.interpolation.HermiteKeyframeInterpolator;
 import com.irurueta.numerical.interpolation.KeyframeInterpolator;
 import com.irurueta.numerical.interpolation.LinearKeyframeInterpolator;
+import com.irurueta.numerical.interpolation.SlerpKeyframeInterpolator;
 import com.irurueta.numerical.interpolation.StepKeyframeInterpolator;
 
 import java.util.List;
@@ -90,26 +91,19 @@ public final class KeyframeTrack<T> {
     private final KeyframeInterpolator interpolator;
 
     /**
-     * True if the track is linear.
-     */
-    private final boolean linear;
-
-    /**
      * Creates a track.
      *
      * @param type         type of the values.
      * @param times        times of the keyframes, owned by this instance.
      * @param values       components of the keyframes, owned by this instance.
      * @param interpolator interpolator of the components.
-     * @param linear       true if the track is linear.
      */
     private KeyframeTrack(final KeyframeType<T> type, final double[] times, final double[] values,
-                          final KeyframeInterpolator interpolator, final boolean linear) {
+                          final KeyframeInterpolator interpolator) {
         this.type = type;
         this.times = times;
         this.values = values;
         this.interpolator = interpolator;
-        this.linear = linear;
     }
 
     /**
@@ -420,7 +414,7 @@ public final class KeyframeTrack<T> {
                                                    final double[] values) {
         alignSigns(type, values, null, null, null, null);
         final var interpolator = new StepKeyframeInterpolator(times, values, type.getNumberOfComponents());
-        return new KeyframeTrack<>(type, times, values, interpolator, false);
+        return new KeyframeTrack<>(type, times, values, interpolator);
     }
 
     /**
@@ -435,8 +429,12 @@ public final class KeyframeTrack<T> {
     private static <T> KeyframeTrack<T> createLinear(final KeyframeType<T> type, final double[] times,
                                                      final double[] values) {
         alignSigns(type, values, null, null, null, null);
-        final var interpolator = new LinearKeyframeInterpolator(times, values, type.getNumberOfComponents());
-        return new KeyframeTrack<>(type, times, values, interpolator, true);
+        final var components = type.getNumberOfComponents();
+        final var position = type.getRotationPosition();
+        final KeyframeInterpolator interpolator = position >= 0
+                ? new SlerpKeyframeInterpolator(times, values, components, position)
+                : new LinearKeyframeInterpolator(times, values, components);
+        return new KeyframeTrack<>(type, times, values, interpolator);
     }
 
     /**
@@ -459,7 +457,7 @@ public final class KeyframeTrack<T> {
         alignSigns(type, values, in, out, null, null);
         final var interpolator = new HermiteKeyframeInterpolator(times, values, in, out,
                 type.getNumberOfComponents());
-        return new KeyframeTrack<>(type, times, values, interpolator, false);
+        return new KeyframeTrack<>(type, times, values, interpolator);
     }
 
     /**
@@ -492,7 +490,7 @@ public final class KeyframeTrack<T> {
         alignSigns(type, values, null, null, startValues, endValues);
         final var interpolator = new BezierKeyframeInterpolator(times, values, startTimes, startValues, endTimes,
                 endValues, type.getNumberOfComponents());
-        return new KeyframeTrack<>(type, times, values, interpolator, false);
+        return new KeyframeTrack<>(type, times, values, interpolator);
     }
 
     /**
@@ -547,25 +545,19 @@ public final class KeyframeTrack<T> {
     }
 
     /**
-     * Replaces the rotation of interpolated components by a unit quaternion.
+     * Replaces the rotation of interpolated components, if any, by a unit quaternion. If it cannot be normalized, the
+     * rotation of the keyframe starting the segment is used.
      *
-     * @param time    evaluated time.
-     * @param segment segment containing the time.
+     * @param segment segment containing the evaluated time.
      * @param buffer  interpolated components.
      */
-    private void interpolateRotation(final double time, final int segment, final double[] buffer) {
+    private void normalizeRotation(final int segment, final double[] buffer) {
         final var position = type.getRotationPosition();
         if (position < 0) {
             return;
         }
 
         final var start = segment * type.getNumberOfComponents() + position;
-        if (linear && times.length > 1) {
-            final var t = Math.clamp((time - times[segment]) / (times[segment + 1] - times[segment]), 0.0, 1.0);
-            Quaternion.slerp(values, start, values, start + type.getNumberOfComponents(), t, buffer, position);
-            return;
-        }
-
         var norm = norm(buffer, position);
         if (!(norm > 0.0 && norm < Double.POSITIVE_INFINITY)) {
             System.arraycopy(values, start, buffer, position, Quaternion.N_PARAMS);
@@ -645,7 +637,7 @@ public final class KeyframeTrack<T> {
         public void evaluate(final double time, final T result) {
             // the interpolator rejects NaN times, and the type rejects invalid results before writing them
             segment = track.interpolator.interpolate(time, segment, buffer, 0);
-            track.interpolateRotation(time, segment, buffer);
+            track.normalizeRotation(segment, buffer);
             track.type.write(buffer, 0, result);
         }
     }

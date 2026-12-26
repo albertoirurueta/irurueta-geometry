@@ -196,13 +196,29 @@ stem:[\Delta_k = t_{k+1} - t_k] and stem:[s = (t - t_k)/\Delta_k].
 \mathbf{v}(t) = \mathbf{v}_k
 ++++
 
-*Linear* (`KeyframeTrack.linear`). Components are interpolated linearly, and the rotation of a type that has one with
-slerp through the shortest path:
+*Linear* (`KeyframeTrack.linear`). Components are interpolated linearly:
 
 [stem]
 ++++
 \mathbf{v}(t) = (1-s)\,\mathbf{v}_k + s\,\mathbf{v}_{k+1}
 ++++
+
+The exception is the rotation of a type that has one. It is interpolated spherically (slerp) through the shortest path by
+the `SlerpKeyframeInterpolator` of irurueta-numerical, which also interpolates the other components in the same
+evaluation. With stem:[\mathbf{q}_k] and stem:[\mathbf{q}_{k+1}] the unit quaternions of the two keyframes, after
+<<sign-alignment,sign alignment>>,
+
+[stem]
+++++
+\mathbf{q}(t) = \frac{\sin((1-s)\,\theta)\,\mathbf{q}_k + \sin(s\,\theta)\,\mathbf{q}_{k+1}}{\sin\theta},\qquad
+\theta = 2 \operatorname{atan2}\left(\lVert\mathbf{q}_{k+1} - \mathbf{q}_k\rVert,
+\lVert\mathbf{q}_{k+1} + \mathbf{q}_k\rVert\right)
+++++
+
+and stem:[\mathbf{q}(t) = (1-s)\,\mathbf{q}_k + s\,\mathbf{q}_{k+1}] when stem:[\theta = 0]. The angle
+stem:[\theta] between the quaternions, half of the angle of the rotation between the keyframes, is computed with an
+arctangent, which is accurate for close rotations, unlike the arc cosine of their dot product. The rotation turns at a
+constant angular speed about a fixed axis.
 
 *Cubic Hermite* (`KeyframeTrack.hermite`). Each keyframe has an incoming tangent stem:[\mathbf{a}_k] and an outgoing
 tangent stem:[\mathbf{b}_k], one value per keyframe and component, *per unit of time* as in the `CUBICSPLINE`
@@ -523,7 +539,8 @@ https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/iruruet
 
 == Related pages
 
-* xref:rotations.adoc#interpolation[Spherical interpolation (slerp)] -- the formula and guards used for rotations.
+* xref:rotations.adoc#interpolation[Spherical interpolation (slerp)] -- the formula and guards of `Quaternion.slerp`,
+  used by `GeometryInterpolator` (keyframe tracks do not use it).
 * xref:transformations.adoc[] -- the Euclidean and metric transformations interpolated here.
 * xref:pinhole-camera.adoc[] -- the camera model and its decomposition.
 * xref:lens-distortion.adoc[] -- the lens distortion models.
