@@ -9,6 +9,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Added `Quaternion.rotationVectorToLeftJacobian(double[], Matrix)`, which computes the 3x3 left Jacobian of the exponential
+  map of SO(3) at a rotation vector, `J(d)` such that `exp(d + h) = exp(J(d) h) exp(d)` to first order in `h`. It is
+  accurate for any angle, is the identity for a null vector and creates no objects (#154).
 - Added interpolation of points, vectors, rotations, transformations and pinhole cameras: `GeometryInterpolator`
   between two values; `KeyframeTrack`, with step, linear, cubic Hermite and cubic Bezier modes built on the keyframe
   interpolators of `irurueta-numerical`, evaluated by one `KeyframeTrack.Evaluator` per thread without creating objects;
