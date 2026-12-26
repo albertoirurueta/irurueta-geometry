@@ -1,0 +1,884 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>KeyframeType.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry</a> &gt; <span class="el_source">KeyframeType.java</span></div><h1>KeyframeType.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry;
+
+import com.irurueta.geometry.distortion.DistortedPinholeCamera;
+import com.irurueta.geometry.distortion.Distortion;
+import com.irurueta.geometry.distortion.DistortionKind;
+import com.irurueta.geometry.distortion.InverseDistortion;
+import com.irurueta.geometry.distortion.RadialDistortion;
+
+import java.util.ArrayList;
+
+/**
+ * Describes how the values of a {@link KeyframeTrack} are stored as a fixed number of components in a
+ * {@code double} array, which is the layout of the tangents and control points of its cubic modes.
+ * &lt;p&gt;
+ * Instances are the constants of this class and the ones returned by {@link #vector(int)},
+ * {@link #floatVector(int)}, {@link #distortion(Distortion)} and {@link #distortedPinholeCamera(Distortion)}; this
+ * class cannot be extended. Instances are immutable, hence they can be shared by any number of threads.
+ * &lt;p&gt;
+ * Rotations are stored as quaternions (a, b, c, d), with the scalar part first, whatever the class of the rotation
+ * of the value. Note that glTF stores the scalar part last, hence its values must be reordered.
+ *
+ * @param &lt;T&gt; type of the values.
+ */
+public abstract class KeyframeType&lt;T&gt; {
+
+    /**
+     * 2D points in inhomogeneous coordinates. Components: (x, y).
+     * &lt;p&gt;
+     * Points at infinity and points with coordinates that are not finite are not valid.
+     */
+<span class="fc" id="L46">    public static final KeyframeType&lt;Point2D&gt; POINT_2D = new Point2DType();</span>
+
+    /**
+     * 3D points in inhomogeneous coordinates. Components: (x, y, z).
+     * &lt;p&gt;
+     * Points at infinity and points with coordinates that are not finite are not valid.
+     */
+<span class="fc" id="L53">    public static final KeyframeType&lt;Point3D&gt; POINT_3D = new Point3DType();</span>
+
+    /**
+     * Rotations as quaternions. Components: (a, b, c, d), with the scalar part first. Note that glTF stores the
+     * scalar part last.
+     * &lt;p&gt;
+     * Quaternions whose norm is zero or not finite are not valid. Interpolated rotations are unit quaternions.
+     */
+<span class="fc" id="L61">    public static final KeyframeType&lt;Quaternion&gt; QUATERNION = new QuaternionType();</span>
+
+    /**
+     * Euclidean transformations. Components: translation (x, y, z) followed by the rotation quaternion
+     * (a, b, c, d).
+     * &lt;p&gt;
+     * {@link MetricTransformation3D} instances are not valid, so that a scale is never lost silently. The rotation of
+     * an interpolated transformation is a {@link Quaternion}: a result having a rotation of another class receives a
+     * new quaternion, which is reused afterwards. Results must not share their rotation or translation array with
+     * other objects, since they are modified.
+     */
+<span class="fc" id="L72">    public static final KeyframeType&lt;EuclideanTransformation3D&gt; EUCLIDEAN_TRANSFORMATION_3D =</span>
+            new TransformationType&lt;&gt;(false);
+
+    /**
+     * Metric transformations. Components: translation (x, y, z), followed by the rotation quaternion (a, b, c, d)
+     * and the scale.
+     * &lt;p&gt;
+     * The rotation of an interpolated transformation is a {@link Quaternion}: a result having a rotation of another
+     * class receives a new quaternion, which is reused afterwards. Results must not share their rotation or
+     * translation array with other objects, since they are modified.
+     */
+<span class="fc" id="L83">    public static final KeyframeType&lt;MetricTransformation3D&gt; METRIC_TRANSFORMATION_3D =</span>
+            new TransformationType&lt;&gt;(true);
+
+    /**
+     * Pinhole cameras. Components: camera center (x, y, z), rotation quaternion (a, b, c, d), horizontal focal
+     * length, vertical focal length, horizontal principal point, vertical principal point and skewness.
+     * &lt;p&gt;
+     * Cameras that cannot be decomposed, have their center at infinity or have parameters that are not finite are
+     * not valid. Interpolated cameras have positive sign, and their parameters are available without decomposing
+     * them; those instances belong to the camera and are overwritten by the next evaluation.
+     */
+<span class="fc" id="L94">    public static final KeyframeType&lt;PinholeCamera&gt; PINHOLE_CAMERA = new CameraType();</span>
+
+    /**
+     * Message of the exception thrown when a value or a result is null.
+     */
+    private static final String VALUE_MUST_NOT_BE_NULL = &quot;value must not be null&quot;;
+
+    /**
+     * Message of the exception thrown for vectors of a wrong length.
+     */
+    private static final String WRONG_VECTOR_LENGTH = &quot;vector has a wrong length&quot;;
+
+    /**
+     * Number of components of a quaternion.
+     */
+    private static final int QUATERNION_COMPONENTS = Quaternion.N_PARAMS;
+
+    /**
+     * Position of the rotation within the components of a camera, after the center.
+     */
+    private static final int CAMERA_ROTATION = 3;
+
+    /**
+     * Position of the intrinsic parameters within the components of a camera, after the rotation.
+     */
+    private static final int CAMERA_INTRINSICS = CAMERA_ROTATION + QUATERNION_COMPONENTS;
+
+    /**
+     * Number of components of a camera, including its five intrinsic parameters.
+     */
+    private static final int CAMERA_COMPONENTS = CAMERA_INTRINSICS + 5;
+
+    /**
+     * Number of components of each value.
+     */
+    private final int numberOfComponents;
+
+    /**
+     * Position of the rotation within the components, or -1 if there is no rotation.
+     */
+    private final int rotationPosition;
+
+    /**
+     * Creates a type.
+     *
+     * @param numberOfComponents number of components of each value.
+     * @param rotationPosition   position of the rotation within the components, or -1 if there is no rotation.
+     */
+<span class="fc" id="L142">    KeyframeType(final int numberOfComponents, final int rotationPosition) {</span>
+<span class="fc" id="L143">        this.numberOfComponents = numberOfComponents;</span>
+<span class="fc" id="L144">        this.rotationPosition = rotationPosition;</span>
+<span class="fc" id="L145">    }</span>
+
+    /**
+     * Gets the type of vectors stored in {@code double} arrays of a given length, whose components are interpolated
+     * independently.
+     *
+     * @param length length of the vectors.
+     * @return the type.
+     * @throws IllegalArgumentException if length is smaller than 1.
+     */
+    public static KeyframeType&lt;double[]&gt; vector(final int length) {
+<span class="fc" id="L156">        checkLength(length);</span>
+<span class="fc" id="L157">        return new VectorType(length);</span>
+    }
+
+    /**
+     * Gets the type of vectors stored in {@code float} arrays of a given length, whose components are interpolated
+     * independently. Values are computed in double precision.
+     *
+     * @param length length of the vectors.
+     * @return the type.
+     * @throws IllegalArgumentException if length is smaller than 1.
+     */
+    public static KeyframeType&lt;float[]&gt; floatVector(final int length) {
+<span class="fc" id="L169">        checkLength(length);</span>
+<span class="fc" id="L170">        return new FloatVectorType(length);</span>
+    }
+
+    /**
+     * Gets the type of lens distortions having the model of a template.
+     * &lt;p&gt;
+     * Components are the parameters of the distortion, in the order of {@link Distortion#getParameters()}. For a
+     * {@link RadialDistortion} they are followed by the x and y coordinates of the center (a null one being the
+     * origin), the horizontal focal length, the vertical focal length and the skew. An {@link InverseDistortion} has
+     * the components of the distortion that it wraps.
+     * &lt;p&gt;
+     * Values read and results written must have the concrete class, kind and number of parameters of the template,
+     * and, for an inverse distortion, the wrapped distortion must have them too. The template is only used to create
+     * the type: later changes to it have no effect.
+     * &lt;p&gt;
+     * The components of keyframes must be valid for the model. Interpolated values that are not (for instance a cubic
+     * curve overshooting the range of the field of view model) make the evaluation throw
+     * {@link IllegalArgumentException}, without modifying the result.
+     * &lt;p&gt;
+     * Evaluating a track creates no objects after the first call with a result for
+     * {@link com.irurueta.geometry.distortion.NormalizedDistortion} instances, except for what a subclass needs to
+     * refresh its own cached values. Every evaluation creates objects for a {@link RadialDistortion} and for
+     * distortions not defined in this library. Results must not share their wrapped distortion or their parameters
+     * with other objects, since they are modified.
+     *
+     * @param template distortion having the model of the values.
+     * @return the type.
+     * @throws IllegalArgumentException if template is null.
+     */
+    public static KeyframeType&lt;Distortion&gt; distortion(final Distortion template) {
+<span class="fc" id="L200">        return new DistortionType(new DistortionModel(template));</span>
+    }
+
+    /**
+     * Gets the type of distorted pinhole cameras whose distortion has the model of a template.
+     * &lt;p&gt;
+     * Components are the 12 ones of {@link #PINHOLE_CAMERA}, in the same order, followed by the ones of
+     * {@link #distortion(Distortion)}. Cameras and distortions follow the rules of those types. The camera and the
+     * distortion of a result are written in place, hence they must not be shared with other objects.
+     *
+     * @param template distortion having the model of the distortions of the values.
+     * @return the type.
+     * @throws IllegalArgumentException if template is null.
+     */
+    public static KeyframeType&lt;DistortedPinholeCamera&gt; distortedPinholeCamera(final Distortion template) {
+<span class="fc" id="L215">        return new DistortedCameraType(new DistortionModel(template));</span>
+    }
+
+    /**
+     * Gets the number of components of each value.
+     *
+     * @return the number of components.
+     */
+    public int getNumberOfComponents() {
+<span class="fc" id="L224">        return numberOfComponents;</span>
+    }
+
+    /**
+     * Gets the position of the rotation quaternion within the components.
+     *
+     * @return the position, or -1 if values have no rotation.
+     */
+    int getRotationPosition() {
+<span class="fc" id="L233">        return rotationPosition;</span>
+    }
+
+    /**
+     * Stores the components of a value into an array. The value is not modified.
+     *
+     * @param value  value to be read.
+     * @param result array where components are stored.
+     * @param offset position of the first component in the array.
+     * @throws IllegalArgumentException if the value is null or cannot be interpolated.
+     */
+    abstract void read(T value, double[] result, int offset);
+
+    /**
+     * Sets a value from its components. No objects are created after the first call with a result.
+     *
+     * @param values array containing the components, whose rotation is a unit quaternion.
+     * @param offset position of the first component in the array.
+     * @param result value to be set.
+     * @throws IllegalArgumentException if the result is null or cannot receive values of this type.
+     */
+    abstract void write(double[] values, int offset, T result);
+
+    /**
+     * Checks that components can be interpolated: all of them must be finite and the rotation, if any, must have a
+     * norm greater than zero.
+     *
+     * @param values array containing the components.
+     * @param offset position of the first component in the array.
+     * @throws IllegalArgumentException if the components are not valid.
+     */
+    void check(final double[] values, final int offset) {
+<span class="fc bfc" id="L265" title="All 2 branches covered.">        for (var i = offset; i &lt; offset + numberOfComponents; i++) {</span>
+<span class="fc bfc" id="L266" title="All 2 branches covered.">            if (!Double.isFinite(values[i])) {</span>
+<span class="fc" id="L267">                throw new IllegalArgumentException(&quot;components must be finite&quot;);</span>
+            }
+        }
+<span class="fc bfc" id="L270" title="All 2 branches covered.">        if (rotationPosition &gt;= 0) {</span>
+<span class="fc" id="L271">            final var start = offset + rotationPosition;</span>
+<span class="fc" id="L272">            GeometryInterpolator.checkQuaternionNorm(values[start], values[start + 1], values[start + 2],</span>
+                    values[start + 3]);
+        }
+<span class="fc" id="L275">    }</span>
+
+    /**
+     * Checks that a value or result is not null.
+     *
+     * @param value value to be checked.
+     * @throws IllegalArgumentException if it is null.
+     */
+    private static void checkNotNull(final Object value) {
+<span class="fc bfc" id="L284" title="All 2 branches covered.">        if (value == null) {</span>
+<span class="fc" id="L285">            throw new IllegalArgumentException(VALUE_MUST_NOT_BE_NULL);</span>
+        }
+<span class="fc" id="L287">    }</span>
+
+    /**
+     * Checks the length of a vector type.
+     *
+     * @param length length of the vectors.
+     * @throws IllegalArgumentException if length is smaller than 1.
+     */
+    private static void checkLength(final int length) {
+<span class="fc bfc" id="L296" title="All 2 branches covered.">        if (length &lt; 1) {</span>
+<span class="fc" id="L297">            throw new IllegalArgumentException(&quot;length must be at least 1&quot;);</span>
+        }
+<span class="fc" id="L299">    }</span>
+
+    /**
+     * Stores a quaternion into an array.
+     *
+     * @param q      quaternion to be stored.
+     * @param result array where components are stored.
+     * @param offset position of the first component in the array.
+     */
+    private static void readQuaternion(final Quaternion q, final double[] result, final int offset) {
+<span class="fc" id="L309">        result[offset] = q.getA();</span>
+<span class="fc" id="L310">        result[offset + 1] = q.getB();</span>
+<span class="fc" id="L311">        result[offset + 2] = q.getC();</span>
+<span class="fc" id="L312">        result[offset + 3] = q.getD();</span>
+<span class="fc" id="L313">    }</span>
+
+    /**
+     * Sets a quaternion from the components stored in an array.
+     *
+     * @param values array containing the components.
+     * @param offset position of the first component in the array.
+     * @param result quaternion to be set.
+     */
+    private static void writeQuaternion(final double[] values, final int offset, final Quaternion result) {
+<span class="fc" id="L323">        result.setA(values[offset]);</span>
+<span class="fc" id="L324">        result.setB(values[offset + 1]);</span>
+<span class="fc" id="L325">        result.setC(values[offset + 2]);</span>
+<span class="fc" id="L326">        result.setD(values[offset + 3]);</span>
+<span class="fc" id="L327">    }</span>
+
+    /**
+     * Stores the components of a camera into an array. The camera is not modified.
+     *
+     * @param value  camera to be read.
+     * @param result array where components are stored.
+     * @param offset position of the first component in the array.
+     * @throws IllegalArgumentException if the camera cannot be interpolated.
+     */
+    private static void readCamera(final PinholeCamera value, final double[] result, final int offset) {
+<span class="fc" id="L338">        final var camera = GeometryInterpolator.toDecomposed(value, new PinholeCamera());</span>
+        try {
+<span class="fc" id="L340">            final var rotation = GeometryInterpolator.toQuaternion(camera.getCameraRotation());</span>
+<span class="fc" id="L341">            final var intrinsics = camera.getIntrinsicParameters();</span>
+<span class="fc" id="L342">            final var center = camera.getCameraCenter();</span>
+<span class="fc" id="L343">            GeometryInterpolator.checkQuaternion(rotation);</span>
+<span class="fc" id="L344">            GeometryInterpolator.checkPoint(center);</span>
+<span class="fc" id="L345">            GeometryInterpolator.checkIntrinsicParameters(intrinsics);</span>
+
+<span class="fc" id="L347">            result[offset] = center.getInhomX();</span>
+<span class="fc" id="L348">            result[offset + 1] = center.getInhomY();</span>
+<span class="fc" id="L349">            result[offset + 2] = center.getInhomZ();</span>
+<span class="fc" id="L350">            readQuaternion(rotation, result, offset + CAMERA_ROTATION);</span>
+<span class="fc" id="L351">            result[offset + CAMERA_INTRINSICS] = intrinsics.getHorizontalFocalLength();</span>
+<span class="fc" id="L352">            result[offset + CAMERA_INTRINSICS + 1] = intrinsics.getVerticalFocalLength();</span>
+<span class="fc" id="L353">            result[offset + CAMERA_INTRINSICS + 2] = intrinsics.getHorizontalPrincipalPoint();</span>
+<span class="fc" id="L354">            result[offset + CAMERA_INTRINSICS + 3] = intrinsics.getVerticalPrincipalPoint();</span>
+<span class="fc" id="L355">            result[offset + CAMERA_INTRINSICS + 4] = intrinsics.getSkewness();</span>
+<span class="fc" id="L356">        } catch (final NotAvailableException e) {</span>
+<span class="fc" id="L357">            throw new IllegalArgumentException(GeometryInterpolator.CAMERA_CANNOT_BE_DECOMPOSED, e);</span>
+<span class="fc" id="L358">        }</span>
+<span class="fc" id="L359">    }</span>
+
+    /**
+     * Sets a camera from its components.
+     *
+     * @param values array containing the components.
+     * @param offset position of the first component in the array.
+     * @param result camera to be set.
+     */
+    private static void writeCamera(final double[] values, final int offset, final PinholeCamera result) {
+<span class="fc" id="L369">        final var rotation = offset + CAMERA_ROTATION;</span>
+<span class="fc" id="L370">        final var intrinsics = offset + CAMERA_INTRINSICS;</span>
+<span class="fc" id="L371">        result.setParameters(values[intrinsics], values[intrinsics + 1], values[intrinsics + 2],</span>
+                values[intrinsics + 3], values[intrinsics + 4], values[rotation], values[rotation + 1],
+                values[rotation + 2], values[rotation + 3], values[offset], values[offset + 1],
+                values[offset + 2]);
+<span class="fc" id="L375">    }</span>
+
+    /**
+     * Type of 2D points.
+     */
+    private static final class Point2DType extends KeyframeType&lt;Point2D&gt; {
+
+        /**
+         * Creates the type.
+         */
+        private Point2DType() {
+<span class="fc" id="L386">            super(Point2D.POINT2D_INHOMOGENEOUS_COORDINATES_LENGTH, -1);</span>
+<span class="fc" id="L387">        }</span>
+
+        @Override
+        void read(final Point2D value, final double[] result, final int offset) {
+<span class="fc" id="L391">            checkNotNull(value);</span>
+<span class="fc" id="L392">            GeometryInterpolator.checkPoint(value);</span>
+<span class="fc" id="L393">            result[offset] = value.getInhomX();</span>
+<span class="fc" id="L394">            result[offset + 1] = value.getInhomY();</span>
+<span class="fc" id="L395">        }</span>
+
+        @Override
+        void write(final double[] values, final int offset, final Point2D result) {
+<span class="fc" id="L399">            checkNotNull(result);</span>
+<span class="fc" id="L400">            result.setInhomogeneousCoordinates(values[offset], values[offset + 1]);</span>
+<span class="fc" id="L401">        }</span>
+    }
+
+    /**
+     * Type of 3D points.
+     */
+    private static final class Point3DType extends KeyframeType&lt;Point3D&gt; {
+
+        /**
+         * Creates the type.
+         */
+        private Point3DType() {
+<span class="fc" id="L413">            super(Point3D.POINT3D_INHOMOGENEOUS_COORDINATES_LENGTH, -1);</span>
+<span class="fc" id="L414">        }</span>
+
+        @Override
+        void read(final Point3D value, final double[] result, final int offset) {
+<span class="fc" id="L418">            checkNotNull(value);</span>
+<span class="fc" id="L419">            GeometryInterpolator.checkPoint(value);</span>
+<span class="fc" id="L420">            result[offset] = value.getInhomX();</span>
+<span class="fc" id="L421">            result[offset + 1] = value.getInhomY();</span>
+<span class="fc" id="L422">            result[offset + 2] = value.getInhomZ();</span>
+<span class="fc" id="L423">        }</span>
+
+        @Override
+        void write(final double[] values, final int offset, final Point3D result) {
+<span class="fc" id="L427">            checkNotNull(result);</span>
+<span class="fc" id="L428">            result.setInhomogeneousCoordinates(values[offset], values[offset + 1], values[offset + 2]);</span>
+<span class="fc" id="L429">        }</span>
+    }
+
+    /**
+     * Type of vectors stored in double arrays.
+     */
+    private static final class VectorType extends KeyframeType&lt;double[]&gt; {
+
+        /**
+         * Creates the type.
+         *
+         * @param length length of the vectors.
+         */
+        private VectorType(final int length) {
+<span class="fc" id="L443">            super(length, -1);</span>
+<span class="fc" id="L444">        }</span>
+
+        @Override
+        void read(final double[] value, final double[] result, final int offset) {
+<span class="fc" id="L448">            checkVector(value);</span>
+<span class="fc" id="L449">            System.arraycopy(value, 0, result, offset, value.length);</span>
+<span class="fc" id="L450">        }</span>
+
+        @Override
+        void write(final double[] values, final int offset, final double[] result) {
+<span class="fc" id="L454">            checkVector(result);</span>
+<span class="fc" id="L455">            System.arraycopy(values, offset, result, 0, result.length);</span>
+<span class="fc" id="L456">        }</span>
+
+        @Override
+        void check(final double[] values, final int offset) {
+            // components of vectors are not restricted
+<span class="fc" id="L461">        }</span>
+
+        /**
+         * Checks a vector.
+         *
+         * @param vector vector to be checked.
+         * @throws IllegalArgumentException if the vector is null or has a wrong length.
+         */
+        private void checkVector(final double[] vector) {
+<span class="fc" id="L470">            checkNotNull(vector);</span>
+<span class="fc bfc" id="L471" title="All 2 branches covered.">            if (vector.length != getNumberOfComponents()) {</span>
+<span class="fc" id="L472">                throw new IllegalArgumentException(WRONG_VECTOR_LENGTH);</span>
+            }
+<span class="fc" id="L474">        }</span>
+    }
+
+    /**
+     * Type of vectors stored in float arrays.
+     */
+    private static final class FloatVectorType extends KeyframeType&lt;float[]&gt; {
+
+        /**
+         * Creates the type.
+         *
+         * @param length length of the vectors.
+         */
+        private FloatVectorType(final int length) {
+<span class="fc" id="L488">            super(length, -1);</span>
+<span class="fc" id="L489">        }</span>
+
+        @Override
+        void read(final float[] value, final double[] result, final int offset) {
+<span class="fc" id="L493">            checkVector(value);</span>
+<span class="fc bfc" id="L494" title="All 2 branches covered.">            for (var i = 0; i &lt; value.length; i++) {</span>
+<span class="fc" id="L495">                result[offset + i] = value[i];</span>
+            }
+<span class="fc" id="L497">        }</span>
+
+        @Override
+        void write(final double[] values, final int offset, final float[] result) {
+<span class="fc" id="L501">            checkVector(result);</span>
+<span class="fc bfc" id="L502" title="All 2 branches covered.">            for (var i = 0; i &lt; result.length; i++) {</span>
+<span class="fc" id="L503">                result[i] = (float) values[offset + i];</span>
+            }
+<span class="fc" id="L505">        }</span>
+
+        @Override
+        void check(final double[] values, final int offset) {
+            // components of vectors are not restricted
+<span class="fc" id="L510">        }</span>
+
+        /**
+         * Checks a vector.
+         *
+         * @param vector vector to be checked.
+         * @throws IllegalArgumentException if the vector is null or has a wrong length.
+         */
+        private void checkVector(final float[] vector) {
+<span class="fc" id="L519">            checkNotNull(vector);</span>
+<span class="fc bfc" id="L520" title="All 2 branches covered.">            if (vector.length != getNumberOfComponents()) {</span>
+<span class="fc" id="L521">                throw new IllegalArgumentException(WRONG_VECTOR_LENGTH);</span>
+            }
+<span class="fc" id="L523">        }</span>
+    }
+
+    /**
+     * Type of quaternions.
+     */
+    private static final class QuaternionType extends KeyframeType&lt;Quaternion&gt; {
+
+        /**
+         * Creates the type.
+         */
+        private QuaternionType() {
+<span class="fc" id="L535">            super(QUATERNION_COMPONENTS, 0);</span>
+<span class="fc" id="L536">        }</span>
+
+        @Override
+        void read(final Quaternion value, final double[] result, final int offset) {
+<span class="fc" id="L540">            checkNotNull(value);</span>
+<span class="fc" id="L541">            GeometryInterpolator.checkQuaternion(value);</span>
+<span class="fc" id="L542">            readQuaternion(value, result, offset);</span>
+<span class="fc" id="L543">        }</span>
+
+        @Override
+        void write(final double[] values, final int offset, final Quaternion result) {
+<span class="fc" id="L547">            checkNotNull(result);</span>
+<span class="fc" id="L548">            writeQuaternion(values, offset, result);</span>
+<span class="fc" id="L549">        }</span>
+    }
+
+    /**
+     * Type of euclidean or metric transformations.
+     *
+     * @param &lt;S&gt; class of transformation.
+     */
+    private static final class TransformationType&lt;S extends EuclideanTransformation3D&gt; extends KeyframeType&lt;S&gt; {
+
+        /**
+         * Position of the rotation, after the translation.
+         */
+        private static final int ROTATION = 3;
+
+        /**
+         * Position of the scale, after the rotation.
+         */
+        private static final int SCALE = ROTATION + QUATERNION_COMPONENTS;
+
+        /**
+         * True if values are metric transformations.
+         */
+        private final boolean metric;
+
+        /**
+         * Creates the type.
+         *
+         * @param metric true if values are metric transformations.
+         */
+        private TransformationType(final boolean metric) {
+<span class="fc bfc" id="L580" title="All 2 branches covered.">            super(metric ? SCALE + 1 : SCALE, ROTATION);</span>
+<span class="fc" id="L581">            this.metric = metric;</span>
+<span class="fc" id="L582">        }</span>
+
+        @Override
+        void read(final S value, final double[] result, final int offset) {
+<span class="fc" id="L586">            checkTransformation(value);</span>
+<span class="fc" id="L587">            final var rotation = GeometryInterpolator.toQuaternion(value.getRotation());</span>
+<span class="fc" id="L588">            GeometryInterpolator.checkQuaternion(rotation);</span>
+
+<span class="fc" id="L590">            final var translation = value.getTranslation();</span>
+<span class="fc" id="L591">            System.arraycopy(translation, 0, result, offset, ROTATION);</span>
+<span class="fc" id="L592">            readQuaternion(rotation, result, offset + ROTATION);</span>
+<span class="fc bfc" id="L593" title="All 2 branches covered.">            if (metric) {</span>
+<span class="fc" id="L594">                result[offset + SCALE] = ((MetricTransformation3D) value).getScale();</span>
+            }
+<span class="fc" id="L596">        }</span>
+
+        @Override
+        void write(final double[] values, final int offset, final S result) {
+<span class="fc" id="L600">            checkTransformation(result);</span>
+
+<span class="fc bfc" id="L602" title="All 2 branches covered.">            if (result.getRotation() instanceof Quaternion rotation) {</span>
+<span class="fc" id="L603">                writeQuaternion(values, offset + ROTATION, rotation);</span>
+            } else {
+<span class="fc" id="L605">                final var rotation = new Quaternion();</span>
+<span class="fc" id="L606">                writeQuaternion(values, offset + ROTATION, rotation);</span>
+<span class="fc" id="L607">                result.setRotation(rotation);</span>
+            }
+<span class="fc" id="L609">            result.setTranslation(values[offset], values[offset + 1], values[offset + 2]);</span>
+<span class="fc bfc" id="L610" title="All 2 branches covered.">            if (metric) {</span>
+<span class="fc" id="L611">                ((MetricTransformation3D) result).setScale(values[offset + SCALE]);</span>
+            }
+<span class="fc" id="L613">        }</span>
+
+        /**
+         * Checks that a transformation is of the class of this type.
+         *
+         * @param transformation transformation to be checked.
+         * @throws IllegalArgumentException if it is null, or metric when this type is euclidean or vice versa.
+         */
+        private void checkTransformation(final S transformation) {
+<span class="fc" id="L622">            checkNotNull(transformation);</span>
+<span class="fc bfc" id="L623" title="All 2 branches covered.">            if (transformation instanceof MetricTransformation3D != metric) {</span>
+<span class="fc" id="L624">                throw new IllegalArgumentException(&quot;wrong class of transformation&quot;);</span>
+            }
+<span class="fc" id="L626">        }</span>
+    }
+
+    /**
+     * Type of pinhole cameras.
+     */
+    private static final class CameraType extends KeyframeType&lt;PinholeCamera&gt; {
+
+        /**
+         * Creates the type.
+         */
+        private CameraType() {
+<span class="fc" id="L638">            super(CAMERA_COMPONENTS, CAMERA_ROTATION);</span>
+<span class="fc" id="L639">        }</span>
+
+        @Override
+        void read(final PinholeCamera value, final double[] result, final int offset) {
+<span class="fc" id="L643">            checkNotNull(value);</span>
+<span class="fc" id="L644">            readCamera(value, result, offset);</span>
+<span class="fc" id="L645">        }</span>
+
+        @Override
+        void write(final double[] values, final int offset, final PinholeCamera result) {
+<span class="fc" id="L649">            checkNotNull(result);</span>
+<span class="fc" id="L650">            writeCamera(values, offset, result);</span>
+<span class="fc" id="L651">        }</span>
+    }
+
+    /**
+     * Immutable description of the model of a distortion.
+     */
+    private static final class DistortionModel {
+
+        /**
+         * Number of components of a radial distortion besides its parameters: center, focal lengths and skew.
+         */
+        private static final int RADIAL_INTRINSIC_COMPONENTS = 5;
+
+        /**
+         * Concrete classes of the template and of the distortions that it wraps, from the outer one.
+         */
+        private final Class&lt;?&gt;[] classes;
+
+        /**
+         * Kind of the distortion.
+         */
+        private final DistortionKind kind;
+
+        /**
+         * Number of parameters of the distortion.
+         */
+        private final int numberOfParameters;
+
+        /**
+         * Number of components of the distortion.
+         */
+        private final int numberOfComponents;
+
+        /**
+         * Copy of the template, which is never modified: it is only copied to check components.
+         */
+        private final Distortion prototype;
+
+        /**
+         * Creates the description of a template.
+         *
+         * @param template distortion.
+         * @throws IllegalArgumentException if template is null.
+         */
+<span class="fc" id="L695">        private DistortionModel(final Distortion template) {</span>
+<span class="fc" id="L696">            checkNotNull(template);</span>
+<span class="fc" id="L697">            final var chain = new ArrayList&lt;Class&lt;?&gt;&gt;();</span>
+<span class="fc" id="L698">            var current = template;</span>
+<span class="fc bfc" id="L699" title="All 2 branches covered.">            while (current instanceof InverseDistortion inverse) {</span>
+<span class="fc" id="L700">                chain.add(current.getClass());</span>
+<span class="fc" id="L701">                current = inverse.getDistortion();</span>
+            }
+<span class="fc" id="L703">            chain.add(current.getClass());</span>
+<span class="fc" id="L704">            classes = chain.toArray(new Class&lt;?&gt;[0]);</span>
+<span class="fc" id="L705">            kind = current.getKind();</span>
+<span class="fc" id="L706">            numberOfParameters = current.getNumberOfParameters();</span>
+<span class="fc bfc" id="L707" title="All 2 branches covered.">            numberOfComponents = current instanceof RadialDistortion</span>
+<span class="fc" id="L708">                    ? numberOfParameters + RADIAL_INTRINSIC_COMPONENTS : numberOfParameters;</span>
+<span class="fc" id="L709">            prototype = template.copy();</span>
+<span class="fc" id="L710">        }</span>
+
+        /**
+         * Gets the distortion holding the parameters of a distortion of this model.
+         *
+         * @param distortion distortion.
+         * @return the distortion itself, or the one wrapped by its inverses.
+         * @throws IllegalArgumentException if the distortion is null or does not have this model.
+         */
+        private Distortion unwrap(final Distortion distortion) {
+<span class="fc" id="L720">            checkNotNull(distortion);</span>
+<span class="fc" id="L721">            var current = distortion;</span>
+<span class="fc bfc" id="L722" title="All 2 branches covered.">            for (var i = 0; i &lt; classes.length; i++) {</span>
+<span class="fc bfc" id="L723" title="All 2 branches covered.">                if (current.getClass() != classes[i]) {</span>
+<span class="fc" id="L724">                    throw new IllegalArgumentException(&quot;wrong class of distortion&quot;);</span>
+                }
+<span class="fc bfc" id="L726" title="All 2 branches covered.">                if (i &lt; classes.length - 1) {</span>
+<span class="fc" id="L727">                    current = ((InverseDistortion) current).getDistortion();</span>
+                }
+            }
+<span class="pc bpc" id="L730" title="1 of 4 branches missed.">            if (current.getKind() != kind || current.getNumberOfParameters() != numberOfParameters) {</span>
+<span class="fc" id="L731">                throw new IllegalArgumentException(&quot;wrong kind or number of parameters of distortion&quot;);</span>
+            }
+<span class="fc" id="L733">            return current;</span>
+        }
+
+        /**
+         * Stores the components of a distortion into an array.
+         *
+         * @param value  distortion.
+         * @param result array where components are stored.
+         * @param offset position of the first component in the array.
+         * @throws IllegalArgumentException if the distortion does not have this model.
+         */
+        private void read(final Distortion value, final double[] result, final int offset) {
+<span class="fc" id="L745">            final var distortion = unwrap(value);</span>
+<span class="fc" id="L746">            distortion.parameters(result, offset);</span>
+<span class="fc bfc" id="L747" title="All 2 branches covered.">            if (distortion instanceof RadialDistortion radial) {</span>
+<span class="fc" id="L748">                final var center = radial.getCenter();</span>
+<span class="fc" id="L749">                final var position = offset + numberOfParameters;</span>
+<span class="fc bfc" id="L750" title="All 2 branches covered.">                result[position] = center != null ? center.getInhomX() : 0.0;</span>
+<span class="fc bfc" id="L751" title="All 2 branches covered.">                result[position + 1] = center != null ? center.getInhomY() : 0.0;</span>
+<span class="fc" id="L752">                result[position + 2] = radial.getHorizontalFocalLength();</span>
+<span class="fc" id="L753">                result[position + 3] = radial.getVerticalFocalLength();</span>
+<span class="fc" id="L754">                result[position + 4] = radial.getSkew();</span>
+            }
+<span class="fc" id="L756">        }</span>
+
+        /**
+         * Sets a distortion from its components.
+         *
+         * @param values array containing the components.
+         * @param offset position of the first component in the array.
+         * @param result distortion to be set.
+         * @throws IllegalArgumentException if the distortion does not have this model or the components are not valid
+         *                                  for it (the distortion is not modified).
+         */
+        private void write(final double[] values, final int offset, final Distortion result) {
+<span class="fc" id="L768">            apply(values, offset, unwrap(result));</span>
+<span class="fc" id="L769">        }</span>
+
+        /**
+         * Checks that components are valid for the model, by setting them into a copy of the template.
+         *
+         * @param values array containing the components.
+         * @param offset position of the first component in the array.
+         * @throws IllegalArgumentException if the components are not valid.
+         */
+        private void validate(final double[] values, final int offset) {
+<span class="fc" id="L779">            var distortion = prototype.copy();</span>
+<span class="fc bfc" id="L780" title="All 2 branches covered.">            while (distortion instanceof InverseDistortion inverse) {</span>
+<span class="fc" id="L781">                distortion = inverse.getDistortion();</span>
+            }
+<span class="fc" id="L783">            apply(values, offset, distortion);</span>
+<span class="fc" id="L784">        }</span>
+
+        /**
+         * Sets the components into a distortion that holds its own parameters.
+         *
+         * @param values     array containing the components.
+         * @param offset     position of the first component in the array.
+         * @param distortion distortion to be set.
+         * @throws IllegalArgumentException if the components are not valid (the distortion is not modified).
+         */
+        private void apply(final double[] values, final int offset, final Distortion distortion) {
+<span class="fc bfc" id="L795" title="All 2 branches covered.">            if (distortion instanceof RadialDistortion radial) {</span>
+                // intrinsic parameters are set first, since they are the ones that can be rejected
+<span class="fc" id="L797">                final var position = offset + numberOfParameters;</span>
+<span class="fc" id="L798">                GeometryInterpolator.setRadialIntrinsics(radial, values[position], values[position + 1],</span>
+                        values[position + 2], values[position + 3], values[position + 4]);
+            }
+<span class="fc" id="L801">            distortion.setParameters(values, offset);</span>
+<span class="fc" id="L802">        }</span>
+    }
+
+    /**
+     * Type of distortions.
+     */
+    private static final class DistortionType extends KeyframeType&lt;Distortion&gt; {
+
+        /**
+         * Model of the distortions.
+         */
+        private final DistortionModel model;
+
+        /**
+         * Creates the type.
+         *
+         * @param model model of the distortions.
+         */
+        private DistortionType(final DistortionModel model) {
+<span class="fc" id="L821">            super(model.numberOfComponents, -1);</span>
+<span class="fc" id="L822">            this.model = model;</span>
+<span class="fc" id="L823">        }</span>
+
+        @Override
+        void read(final Distortion value, final double[] result, final int offset) {
+<span class="fc" id="L827">            model.read(value, result, offset);</span>
+<span class="fc" id="L828">        }</span>
+
+        @Override
+        void write(final double[] values, final int offset, final Distortion result) {
+<span class="fc" id="L832">            model.write(values, offset, result);</span>
+<span class="fc" id="L833">        }</span>
+
+        @Override
+        void check(final double[] values, final int offset) {
+<span class="fc" id="L837">            super.check(values, offset);</span>
+<span class="fc" id="L838">            model.validate(values, offset);</span>
+<span class="fc" id="L839">        }</span>
+    }
+
+    /**
+     * Type of distorted pinhole cameras.
+     */
+    private static final class DistortedCameraType extends KeyframeType&lt;DistortedPinholeCamera&gt; {
+
+        /**
+         * Model of the distortions.
+         */
+        private final DistortionModel model;
+
+        /**
+         * Creates the type.
+         *
+         * @param model model of the distortions.
+         */
+        private DistortedCameraType(final DistortionModel model) {
+<span class="fc" id="L858">            super(CAMERA_COMPONENTS + model.numberOfComponents, CAMERA_ROTATION);</span>
+<span class="fc" id="L859">            this.model = model;</span>
+<span class="fc" id="L860">        }</span>
+
+        @Override
+        void read(final DistortedPinholeCamera value, final double[] result, final int offset) {
+<span class="fc" id="L864">            checkNotNull(value);</span>
+<span class="fc" id="L865">            model.read(value.getDistortion(), result, offset + CAMERA_COMPONENTS);</span>
+<span class="fc" id="L866">            readCamera(value.getCamera(), result, offset);</span>
+<span class="fc" id="L867">        }</span>
+
+        @Override
+        void write(final double[] values, final int offset, final DistortedPinholeCamera result) {
+<span class="fc" id="L871">            checkNotNull(result);</span>
+            // the distortion is written first, since it is the only part that can be rejected
+<span class="fc" id="L873">            model.write(values, offset + CAMERA_COMPONENTS, result.getDistortion());</span>
+<span class="fc" id="L874">            writeCamera(values, offset, result.getCamera());</span>
+<span class="fc" id="L875">        }</span>
+
+        @Override
+        void check(final double[] values, final int offset) {
+<span class="fc" id="L879">            super.check(values, offset);</span>
+<span class="fc" id="L880">            model.validate(values, offset + CAMERA_COMPONENTS);</span>
+<span class="fc" id="L881">        }</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

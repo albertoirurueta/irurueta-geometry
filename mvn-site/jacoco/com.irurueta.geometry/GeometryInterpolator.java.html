@@ -1,0 +1,864 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GeometryInterpolator.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry</a> &gt; <span class="el_source">GeometryInterpolator.java</span></div><h1>GeometryInterpolator.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry;
+
+import com.irurueta.algebra.WrongSizeException;
+import com.irurueta.geometry.distortion.DistortedPinholeCamera;
+import com.irurueta.geometry.distortion.Distortion;
+import com.irurueta.geometry.distortion.InverseDistortion;
+import com.irurueta.geometry.distortion.NormalizedDistortion;
+import com.irurueta.geometry.distortion.RadialDistortion;
+import com.irurueta.geometry.distortion.RadialDistortionException;
+
+/**
+ * Interpolates between two geometric values, writing the result into an instance given by the caller.
+ * &lt;p&gt;
+ * The interpolation factor {@code t} must be between 0.0 and 1.0, both included: 0.0 gives the first value and 1.0
+ * the second one. Points, vectors, translations and scales are interpolated linearly as {@code (1 - t) * a + t * b},
+ * and rotations are interpolated spherically (slerp) through the shortest path.
+ * &lt;p&gt;
+ * All arguments are validated before anything is written, so the result is not modified when an exception is thrown.
+ * Arguments are only read, unless they are also the instance receiving the result. The result can be one of the
+ * arguments.
+ * &lt;p&gt;
+ * No objects are created when rotations are {@link Quaternion} instances (other rotations are converted into
+ * temporary quaternions), cameras are already decomposed and distortions are {@link NormalizedDistortion} instances
+ * (or {@link InverseDistortion} instances wrapping them), except for the exceptions thrown for invalid arguments,
+ * and for the instances that are created once in a result that cannot receive values in place. Interpolating a
+ * {@link RadialDistortion}, or a distortion not defined in this library, creates objects on every call.
+ * &lt;p&gt;
+ * This class has no state: several threads can share the arguments as long as no thread modifies them, and each one
+ * uses its own result instance. Result instances cannot be shared between threads.
+ */
+public final class GeometryInterpolator {
+
+    /**
+     * Message of the exception thrown for cameras that cannot be decomposed.
+     */
+    static final String CAMERA_CANNOT_BE_DECOMPOSED = &quot;camera cannot be decomposed&quot;;
+
+    /**
+     * Message of the exception thrown for points that are not finite.
+     */
+    private static final String POINTS_MUST_BE_FINITE = &quot;points must be finite&quot;;
+
+    /**
+     * Prevents instantiation of this utility class.
+     */
+    private GeometryInterpolator() {
+    }
+
+    /**
+     * Interpolates two 2D points in inhomogeneous coordinates. Any class of point can be used in any argument.
+     *
+     * @param a      first point.
+     * @param b      second point.
+     * @param t      interpolation factor, between 0.0 and 1.0.
+     * @param result instance where the interpolated point is stored. It can be a or b.
+     * @throws IllegalArgumentException if any argument is null, if the factor is not between 0.0 and 1.0, or if any
+     *                                  point is at infinity or does not have finite coordinates.
+     */
+    public static void interpolate(final Point2D a, final Point2D b, final double t, final Point2D result) {
+<span class="fc" id="L75">        checkNotNull(a, b, result);</span>
+<span class="fc" id="L76">        checkFactor(t);</span>
+<span class="fc" id="L77">        checkPoint(a);</span>
+<span class="fc" id="L78">        checkPoint(b);</span>
+
+        // read all values before writing the result, which can be one of the arguments
+<span class="fc" id="L81">        final var x = lerp(a.getInhomX(), b.getInhomX(), t);</span>
+<span class="fc" id="L82">        final var y = lerp(a.getInhomY(), b.getInhomY(), t);</span>
+<span class="fc" id="L83">        result.setInhomogeneousCoordinates(x, y);</span>
+<span class="fc" id="L84">    }</span>
+
+    /**
+     * Interpolates two 3D points in inhomogeneous coordinates. Any class of point can be used in any argument.
+     *
+     * @param a      first point.
+     * @param b      second point.
+     * @param t      interpolation factor, between 0.0 and 1.0.
+     * @param result instance where the interpolated point is stored. It can be a or b.
+     * @throws IllegalArgumentException if any argument is null, if the factor is not between 0.0 and 1.0, or if any
+     *                                  point is at infinity or does not have finite coordinates.
+     */
+    public static void interpolate(final Point3D a, final Point3D b, final double t, final Point3D result) {
+<span class="fc" id="L97">        checkNotNull(a, b, result);</span>
+<span class="fc" id="L98">        checkFactor(t);</span>
+<span class="fc" id="L99">        checkPoint(a);</span>
+<span class="fc" id="L100">        checkPoint(b);</span>
+
+        // read all values before writing the result, which can be one of the arguments
+<span class="fc" id="L103">        final var x = lerp(a.getInhomX(), b.getInhomX(), t);</span>
+<span class="fc" id="L104">        final var y = lerp(a.getInhomY(), b.getInhomY(), t);</span>
+<span class="fc" id="L105">        final var z = lerp(a.getInhomZ(), b.getInhomZ(), t);</span>
+<span class="fc" id="L106">        result.setInhomogeneousCoordinates(x, y, z);</span>
+<span class="fc" id="L107">    }</span>
+
+    /**
+     * Interpolates two vectors component by component.
+     *
+     * @param a      first vector.
+     * @param b      second vector.
+     * @param t      interpolation factor, between 0.0 and 1.0.
+     * @param result array where the interpolated vector is stored. It can be a or b.
+     * @throws IllegalArgumentException if any argument is null, if the factor is not between 0.0 and 1.0, or if the
+     *                                  three arrays do not have the same length.
+     */
+    public static void interpolate(final double[] a, final double[] b, final double t, final double[] result) {
+<span class="fc" id="L120">        checkNotNull(a, b, result);</span>
+<span class="fc" id="L121">        checkFactor(t);</span>
+<span class="fc" id="L122">        checkSameLength(a.length, b.length, result.length);</span>
+
+<span class="fc bfc" id="L124" title="All 2 branches covered.">        for (var i = 0; i &lt; result.length; i++) {</span>
+<span class="fc" id="L125">            result[i] = lerp(a[i], b[i], t);</span>
+        }
+<span class="fc" id="L127">    }</span>
+
+    /**
+     * Interpolates two vectors stored in ranges of arrays, component by component.
+     * &lt;p&gt;
+     * The result range can be exactly the range of one of the arguments, but it cannot partially overlap it.
+     *
+     * @param a            array containing the first vector.
+     * @param aOffset      position of the first vector.
+     * @param b            array containing the second vector.
+     * @param bOffset      position of the second vector.
+     * @param count        number of components of each vector.
+     * @param t            interpolation factor, between 0.0 and 1.0.
+     * @param result       array where the interpolated vector is stored.
+     * @param resultOffset position of the interpolated vector.
+     * @throws IllegalArgumentException if any argument is null, if the factor is not between 0.0 and 1.0, if count or
+     *                                  any offset is negative, if any range exceeds its array, or if the result range
+     *                                  partially overlaps the range of an argument.
+     */
+    // arrays are compared by identity to detect overlapping ranges
+    @SuppressWarnings(&quot;PMD.CompareObjectsWithEquals&quot;)
+    public static void interpolate(final double[] a, final int aOffset, final double[] b, final int bOffset,
+                                   final int count, final double t, final double[] result, final int resultOffset) {
+<span class="fc" id="L150">        checkNotNull(a, b, result);</span>
+<span class="fc" id="L151">        checkFactor(t);</span>
+<span class="fc" id="L152">        checkRange(aOffset, count, a.length);</span>
+<span class="fc" id="L153">        checkRange(bOffset, count, b.length);</span>
+<span class="fc" id="L154">        checkRange(resultOffset, count, result.length);</span>
+<span class="fc bfc" id="L155" title="All 2 branches covered.">        checkOverlap(a == result, aOffset, resultOffset, count);</span>
+<span class="fc bfc" id="L156" title="All 2 branches covered.">        checkOverlap(b == result, bOffset, resultOffset, count);</span>
+
+<span class="fc bfc" id="L158" title="All 2 branches covered.">        for (var i = 0; i &lt; count; i++) {</span>
+<span class="fc" id="L159">            result[resultOffset + i] = lerp(a[aOffset + i], b[bOffset + i], t);</span>
+        }
+<span class="fc" id="L161">    }</span>
+
+    /**
+     * Interpolates two vectors component by component. Values are computed in double precision.
+     *
+     * @param a      first vector.
+     * @param b      second vector.
+     * @param t      interpolation factor, between 0.0 and 1.0.
+     * @param result array where the interpolated vector is stored. It can be a or b.
+     * @throws IllegalArgumentException if any argument is null, if the factor is not between 0.0 and 1.0, or if the
+     *                                  three arrays do not have the same length.
+     */
+    public static void interpolate(final float[] a, final float[] b, final double t, final float[] result) {
+<span class="fc" id="L174">        checkNotNull(a, b, result);</span>
+<span class="fc" id="L175">        checkFactor(t);</span>
+<span class="fc" id="L176">        checkSameLength(a.length, b.length, result.length);</span>
+
+<span class="fc bfc" id="L178" title="All 2 branches covered.">        for (var i = 0; i &lt; result.length; i++) {</span>
+<span class="fc" id="L179">            result[i] = (float) lerp(a[i], b[i], t);</span>
+        }
+<span class="fc" id="L181">    }</span>
+
+    /**
+     * Interpolates two vectors stored in ranges of arrays, component by component. Values are computed in double
+     * precision.
+     * &lt;p&gt;
+     * The result range can be exactly the range of one of the arguments, but it cannot partially overlap it.
+     *
+     * @param a            array containing the first vector.
+     * @param aOffset      position of the first vector.
+     * @param b            array containing the second vector.
+     * @param bOffset      position of the second vector.
+     * @param count        number of components of each vector.
+     * @param t            interpolation factor, between 0.0 and 1.0.
+     * @param result       array where the interpolated vector is stored.
+     * @param resultOffset position of the interpolated vector.
+     * @throws IllegalArgumentException if any argument is null, if the factor is not between 0.0 and 1.0, if count or
+     *                                  any offset is negative, if any range exceeds its array, or if the result range
+     *                                  partially overlaps the range of an argument.
+     */
+    // arrays are compared by identity to detect overlapping ranges
+    @SuppressWarnings(&quot;PMD.CompareObjectsWithEquals&quot;)
+    public static void interpolate(final float[] a, final int aOffset, final float[] b, final int bOffset,
+                                   final int count, final double t, final float[] result, final int resultOffset) {
+<span class="fc" id="L205">        checkNotNull(a, b, result);</span>
+<span class="fc" id="L206">        checkFactor(t);</span>
+<span class="fc" id="L207">        checkRange(aOffset, count, a.length);</span>
+<span class="fc" id="L208">        checkRange(bOffset, count, b.length);</span>
+<span class="fc" id="L209">        checkRange(resultOffset, count, result.length);</span>
+<span class="fc bfc" id="L210" title="All 2 branches covered.">        checkOverlap(a == result, aOffset, resultOffset, count);</span>
+<span class="fc bfc" id="L211" title="All 2 branches covered.">        checkOverlap(b == result, bOffset, resultOffset, count);</span>
+
+<span class="fc bfc" id="L213" title="All 2 branches covered.">        for (var i = 0; i &lt; count; i++) {</span>
+<span class="fc" id="L214">            result[resultOffset + i] = (float) lerp(a[aOffset + i], b[bOffset + i], t);</span>
+        }
+<span class="fc" id="L216">    }</span>
+
+    /**
+     * Interpolates two rotations expressed as quaternions, using slerp through the shortest path. Quaternions do not
+     * need to be unit, and the result is a unit quaternion.
+     *
+     * @param a      first rotation.
+     * @param b      second rotation.
+     * @param t      interpolation factor, between 0.0 and 1.0.
+     * @param result instance where the interpolated rotation is stored. It can be a or b.
+     * @throws IllegalArgumentException if any argument is null, if the factor is not between 0.0 and 1.0, or if the
+     *                                  norm of any quaternion is zero or not finite.
+     * @see Quaternion#slerp(Quaternion, Quaternion, double, Quaternion)
+     */
+    public static void interpolate(final Quaternion a, final Quaternion b, final double t, final Quaternion result) {
+<span class="fc" id="L231">        checkNotNull(a, b, result);</span>
+<span class="fc" id="L232">        checkFactor(t);</span>
+<span class="fc" id="L233">        checkQuaternion(a);</span>
+<span class="fc" id="L234">        checkQuaternion(b);</span>
+
+<span class="fc" id="L236">        Quaternion.slerp(a, b, t, result);</span>
+<span class="fc" id="L237">    }</span>
+
+    /**
+     * Interpolates two euclidean transformations: translations are interpolated linearly and rotations spherically
+     * through the shortest path.
+     * &lt;p&gt;
+     * Only rotations and translations are handled, hence {@link MetricTransformation3D} instances are not accepted,
+     * so that a scale is never ignored silently. Use
+     * {@link #interpolate(MetricTransformation3D, MetricTransformation3D, double, MetricTransformation3D)} for them.
+     * &lt;p&gt;
+     * The rotation of the result is a {@link Quaternion}. It is written in place when the result already has a
+     * quaternion that is not used by any argument other than the result itself. Otherwise, a new quaternion is set
+     * into the result, so that following calls create no objects.
+     * &lt;p&gt;
+     * The translation is written into the translation array of the result, unless that array is also the one of an
+     * argument other than the result itself, in which case a new array is set into the result first. Hence arguments
+     * are never modified. Other objects sharing the rotation or the translation array of the result are modified.
+     *
+     * @param a      first transformation.
+     * @param b      second transformation.
+     * @param t      interpolation factor, between 0.0 and 1.0.
+     * @param result instance where the interpolated transformation is stored. It can be a or b.
+     * @throws IllegalArgumentException if any argument is null or is a metric transformation, if the factor is not
+     *                                  between 0.0 and 1.0, if any translation is not finite, or if the norm of any
+     *                                  quaternion is zero or not finite.
+     */
+    public static void interpolate(final EuclideanTransformation3D a, final EuclideanTransformation3D b,
+                                   final double t, final EuclideanTransformation3D result) {
+<span class="fc" id="L265">        checkNotNull(a, b, result);</span>
+<span class="fc" id="L266">        checkFactor(t);</span>
+<span class="fc bfc" id="L267" title="All 6 branches covered.">        if (a instanceof MetricTransformation3D || b instanceof MetricTransformation3D</span>
+                || result instanceof MetricTransformation3D) {
+<span class="fc" id="L269">            throw new IllegalArgumentException(</span>
+                    &quot;metric transformations must be interpolated with the metric transformation overload&quot;);
+        }
+
+<span class="fc" id="L273">        interpolatePose(a, b, t, result);</span>
+<span class="fc" id="L274">    }</span>
+
+    /**
+     * Interpolates two metric transformations: translations and scales are interpolated linearly, and rotations
+     * spherically through the shortest path.
+     * &lt;p&gt;
+     * The rotation and the translation of the result are written as described in
+     * {@link #interpolate(EuclideanTransformation3D, EuclideanTransformation3D, double, EuclideanTransformation3D)}.
+     *
+     * @param a      first transformation.
+     * @param b      second transformation.
+     * @param t      interpolation factor, between 0.0 and 1.0.
+     * @param result instance where the interpolated transformation is stored. It can be a or b.
+     * @throws IllegalArgumentException if any argument is null, if the factor is not between 0.0 and 1.0, if any
+     *                                  translation or scale is not finite, or if the norm of any quaternion is zero
+     *                                  or not finite.
+     */
+    public static void interpolate(final MetricTransformation3D a, final MetricTransformation3D b, final double t,
+                                   final MetricTransformation3D result) {
+<span class="fc" id="L293">        checkNotNull(a, b, result);</span>
+<span class="fc" id="L294">        checkFactor(t);</span>
+<span class="fc" id="L295">        final var scaleA = a.getScale();</span>
+<span class="fc" id="L296">        final var scaleB = b.getScale();</span>
+<span class="fc bfc" id="L297" title="All 4 branches covered.">        if (!Double.isFinite(scaleA) || !Double.isFinite(scaleB)) {</span>
+<span class="fc" id="L298">            throw new IllegalArgumentException(&quot;scales must be finite&quot;);</span>
+        }
+
+        // read before writing the result, which can be one of the arguments
+<span class="fc" id="L302">        final var scale = lerp(scaleA, scaleB, t);</span>
+<span class="fc" id="L303">        interpolatePose(a, b, t, result);</span>
+<span class="fc" id="L304">        result.setScale(scale);</span>
+<span class="fc" id="L305">    }</span>
+
+    /**
+     * Interpolates two pinhole cameras: the camera center, the focal lengths, the principal point and the skewness
+     * are interpolated linearly, and the rotation spherically through the shortest path.
+     * &lt;p&gt;
+     * The result has positive sign, i.e. its matrix is {@code +K [R | -R C]}, whatever the sign of the matrices of
+     * the arguments. Its intrinsic parameters, rotation (a {@link Quaternion}) and center are available without
+     * calling {@link PinholeCamera#decompose()}. Those instances belong to the result, and they are overwritten by
+     * the next call, hence they must be copied if they are kept or provided to other cameras.
+     * &lt;p&gt;
+     * The cached parameters of the arguments are used when all of them are available and they correspond to the
+     * camera matrix. Otherwise (a camera not decomposed, or whose matrix was modified afterwards) a copy of the
+     * camera is decomposed, without modifying the argument. No objects are created after the first call with a
+     * result, when the cached parameters of both arguments can be used and their rotations are quaternions.
+     * &lt;p&gt;
+     * The result must not be shared between threads. Arguments can be shared as long as no thread modifies them.
+     *
+     * @param a      first camera.
+     * @param b      second camera.
+     * @param t      interpolation factor, between 0.0 and 1.0.
+     * @param result instance where the interpolated camera is stored. It can be a or b.
+     * @throws IllegalArgumentException if any argument is null, if the factor is not between 0.0 and 1.0, or if any
+     *                                  camera cannot be decomposed, has its center at infinity, or has parameters that
+     *                                  are not finite.
+     */
+    public static void interpolate(final PinholeCamera a, final PinholeCamera b, final double t,
+                                   final PinholeCamera result) {
+<span class="fc" id="L333">        checkNotNull(a, b, result);</span>
+<span class="fc" id="L334">        checkFactor(t);</span>
+<span class="fc" id="L335">        interpolateCameras(a, b, t, result, null, null, null);</span>
+<span class="fc" id="L336">    }</span>
+
+    /**
+     * Interpolates two distortions of the same model: each parameter is interpolated linearly, as
+     * {@code (1 - t) * a + t * b}.
+     * &lt;p&gt;
+     * The three distortions must have the same concrete class, the same kind and the same number of parameters.
+     * {@link InverseDistortion} instances are interpolated through the distortions that they wrap, to which the same
+     * rules apply, and cannot be mixed with other distortions. For a {@link RadialDistortion}, the center (a null one
+     * being the origin, as in that class), the horizontal and vertical focal lengths and the skew are also
+     * interpolated linearly. The result of a radial distortion keeps a null center only if it was null and the
+     * interpolated center is the origin; otherwise a new point is set as its center.
+     * &lt;p&gt;
+     * Arguments are not modified. If an inverse result is not a (resp. b) but wraps the same instance as it does, the
+     * result first receives its own copy of the wrapped distortion.
+     * &lt;p&gt;
+     * No objects are created after the first call with a result for {@link NormalizedDistortion} instances, except
+     * for what a subclass needs to refresh its own cached values. Every call creates objects for a
+     * {@link RadialDistortion} and for distortions not defined in this library.
+     *
+     * @param a      first distortion.
+     * @param b      second distortion.
+     * @param t      interpolation factor, between 0.0 and 1.0.
+     * @param result instance where the interpolated distortion is stored. It can be a or b.
+     * @throws IllegalArgumentException if any argument is null, if the factor is not between 0.0 and 1.0, if the
+     *                                  distortions do not have the same class, kind and number of parameters, if any
+     *                                  value is not finite, or if the interpolated values are not valid for the
+     *                                  result (for instance a radial distortion whose interpolated focal length is
+     *                                  zero). The parameters of the result are not modified.
+     */
+    // instances are compared by identity to know whether they are shared
+    @SuppressWarnings(&quot;PMD.CompareObjectsWithEquals&quot;)
+    public static void interpolate(final Distortion a, final Distortion b, final double t, final Distortion result) {
+<span class="fc" id="L369">        checkNotNull(a, b, result);</span>
+<span class="fc" id="L370">        checkFactor(t);</span>
+
+<span class="fc" id="L372">        var first = a;</span>
+<span class="fc" id="L373">        var second = b;</span>
+<span class="fc" id="L374">        var target = result;</span>
+<span class="fc" id="L375">        checkCompatible(first, second, target);</span>
+<span class="fc bfc" id="L376" title="All 2 branches covered.">        while (target instanceof InverseDistortion inverse) {</span>
+<span class="fc" id="L377">            first = ((InverseDistortion) first).getDistortion();</span>
+<span class="fc" id="L378">            second = ((InverseDistortion) second).getDistortion();</span>
+<span class="fc" id="L379">            target = inverse.getDistortion();</span>
+<span class="fc" id="L380">            checkCompatible(first, second, target);</span>
+        }
+
+        // only inverse distortions can share a wrapped instance while being different instances
+<span class="fc bfc" id="L384" title="All 8 branches covered.">        if (result != a &amp;&amp; target == first || result != b &amp;&amp; target == second) {</span>
+<span class="fc" id="L385">            result.copyFrom(result);</span>
+<span class="fc" id="L386">            target = result;</span>
+<span class="fc bfc" id="L387" title="All 2 branches covered.">            while (target instanceof InverseDistortion inverse) {</span>
+<span class="fc" id="L388">                target = inverse.getDistortion();</span>
+            }
+        }
+
+<span class="fc bfc" id="L392" title="All 2 branches covered.">        if (target instanceof NormalizedDistortion normalized) {</span>
+<span class="fc" id="L393">            normalized.setInterpolatedParameters((NormalizedDistortion) first, (NormalizedDistortion) second, t);</span>
+<span class="pc bpc" id="L394" title="1 of 2 branches missed.">        } else if (target instanceof RadialDistortion radial) {</span>
+<span class="fc" id="L395">            interpolateRadial((RadialDistortion) first, (RadialDistortion) second, t, radial);</span>
+        } else {
+<span class="nc" id="L397">            target.setParameters(interpolateParameters(first, second, t));</span>
+        }
+<span class="fc" id="L399">    }</span>
+
+    /**
+     * Interpolates two distorted pinhole cameras: their cameras are interpolated as described in
+     * {@link #interpolate(PinholeCamera, PinholeCamera, double, PinholeCamera)} into the camera of the result, and
+     * their distortions as described in {@link #interpolate(Distortion, Distortion, double, Distortion)} into the
+     * distortion of the result. Both are validated before anything is written.
+     * &lt;p&gt;
+     * Arguments are not modified. If the result is not a (resp. b) but shares its camera or its distortion instance
+     * with it, the result first receives its own instance. Other objects sharing the camera or the distortion of the
+     * result are modified.
+     * &lt;p&gt;
+     * No objects are created after the first call with a result when the cameras and the distortions meet the
+     * conditions of those methods.
+     *
+     * @param a      first distorted camera.
+     * @param b      second distorted camera.
+     * @param t      interpolation factor, between 0.0 and 1.0.
+     * @param result instance where the interpolated distorted camera is stored. It can be a or b.
+     * @throws IllegalArgumentException if any argument is null, if the factor is not between 0.0 and 1.0, or if the
+     *                                  cameras or the distortions cannot be interpolated. The values of the result
+     *                                  are not modified.
+     */
+    // instances are compared by identity to know whether they are shared
+    @SuppressWarnings(&quot;PMD.CompareObjectsWithEquals&quot;)
+    public static void interpolate(final DistortedPinholeCamera a, final DistortedPinholeCamera b, final double t,
+                                   final DistortedPinholeCamera result) {
+<span class="fc" id="L426">        checkNotNull(a, b, result);</span>
+<span class="fc" id="L427">        checkFactor(t);</span>
+        // get the arguments before the instances of the result, which can be one of them, are replaced
+<span class="fc" id="L429">        final var cameraA = a.getCamera();</span>
+<span class="fc" id="L430">        final var cameraB = b.getCamera();</span>
+<span class="fc" id="L431">        final var distortionA = a.getDistortion();</span>
+<span class="fc" id="L432">        final var distortionB = b.getDistortion();</span>
+
+<span class="fc" id="L434">        var camera = result.getCamera();</span>
+<span class="fc bfc" id="L435" title="All 8 branches covered.">        if (result != a &amp;&amp; camera == cameraA || result != b &amp;&amp; camera == cameraB) {</span>
+            // all its values are going to be set
+<span class="fc" id="L437">            camera = new PinholeCamera();</span>
+        }
+<span class="fc" id="L439">        var distortion = result.getDistortion();</span>
+<span class="fc bfc" id="L440" title="All 8 branches covered.">        if (result != a &amp;&amp; distortion == distortionA || result != b &amp;&amp; distortion == distortionB) {</span>
+<span class="fc" id="L441">            distortion = distortion.copy();</span>
+        }
+
+<span class="fc" id="L444">        interpolateCameras(cameraA, cameraB, t, camera, distortionA, distortionB, distortion);</span>
+
+<span class="fc" id="L446">        result.setCamera(camera);</span>
+<span class="fc" id="L447">        result.setDistortion(distortion);</span>
+<span class="fc" id="L448">    }</span>
+
+    /**
+     * Gets a rotation as a quaternion, creating a new one only if it is not already a quaternion.
+     *
+     * @param rotation rotation, which is not modified.
+     * @return the rotation itself or an equivalent quaternion.
+     */
+    static Quaternion toQuaternion(final Rotation3D rotation) {
+<span class="fc bfc" id="L457" title="All 2 branches covered.">        return rotation instanceof Quaternion quaternion ? quaternion : rotation.toQuaternion();</span>
+    }
+
+    /**
+     * Gets a camera whose cached parameters are available and correspond to its matrix.
+     *
+     * @param camera camera, which is not modified.
+     * @param result camera whose buffers are used.
+     * @return the camera itself, or a decomposed copy of it.
+     * @throws IllegalArgumentException if the camera cannot be decomposed.
+     */
+    static PinholeCamera toDecomposed(final PinholeCamera camera, final PinholeCamera result) {
+        try {
+<span class="pc bpc" id="L470" title="1 of 4 branches missed.">            if (camera.areIntrinsicParametersAvailable() &amp;&amp; camera.isCameraRotationAvailable()</span>
+<span class="fc bfc" id="L471" title="All 2 branches covered.">                    &amp;&amp; camera.isCameraCenterAvailable()</span>
+<span class="pc bpc" id="L472" title="1 of 2 branches missed.">                    &amp;&amp; result.matchesParameters(camera, toQuaternion(camera.getCameraRotation()))) {</span>
+<span class="fc" id="L473">                return camera;</span>
+            }
+
+<span class="fc" id="L476">            final var copy = new PinholeCamera(camera.getInternalMatrix());</span>
+<span class="fc" id="L477">            copy.decompose();</span>
+<span class="fc" id="L478">            return copy;</span>
+<span class="fc" id="L479">        } catch (final CameraException | WrongSizeException | NotAvailableException e) {</span>
+<span class="fc" id="L480">            throw new IllegalArgumentException(CAMERA_CANNOT_BE_DECOMPOSED, e);</span>
+        }
+    }
+
+    /**
+     * Sets the center, focal lengths and skew of a radial distortion. A null center is kept if the new one is the
+     * origin, which is what a null center means; otherwise a new point is set, so that a point shared with other
+     * objects is never modified.
+     *
+     * @param result                distortion to be set.
+     * @param centerX               x coordinate of the center.
+     * @param centerY               y coordinate of the center.
+     * @param horizontalFocalLength horizontal focal length.
+     * @param verticalFocalLength   vertical focal length.
+     * @param skew                  skew.
+     * @throws IllegalArgumentException if the intrinsic parameters are not valid (the distortion is not modified).
+     */
+    static void setRadialIntrinsics(
+            final RadialDistortion result, final double centerX, final double centerY,
+            final double horizontalFocalLength, final double verticalFocalLength, final double skew) {
+<span class="pc bpc" id="L500" title="1 of 6 branches missed.">        final var center = centerX == 0.0 &amp;&amp; centerY == 0.0 &amp;&amp; result.getCenter() == null</span>
+<span class="fc" id="L501">                ? null : new InhomogeneousPoint2D(centerX, centerY);</span>
+        try {
+<span class="fc" id="L503">            result.setIntrinsic(center, horizontalFocalLength, verticalFocalLength, skew);</span>
+<span class="fc" id="L504">        } catch (final RadialDistortionException e) {</span>
+<span class="fc" id="L505">            throw new IllegalArgumentException(&quot;invalid intrinsic parameters of radial distortion&quot;, e);</span>
+<span class="fc" id="L506">        }</span>
+<span class="fc" id="L507">    }</span>
+
+    /**
+     * Checks that intrinsic parameters are finite.
+     *
+     * @param intrinsics intrinsic parameters to be checked.
+     * @throws IllegalArgumentException if any parameter is not finite.
+     */
+    static void checkIntrinsicParameters(final PinholeCameraIntrinsicParameters intrinsics) {
+<span class="pc bpc" id="L516" title="1 of 2 branches missed.">        if (!Double.isFinite(intrinsics.getHorizontalFocalLength())</span>
+<span class="pc bpc" id="L517" title="1 of 2 branches missed.">                || !Double.isFinite(intrinsics.getVerticalFocalLength())</span>
+<span class="pc bpc" id="L518" title="1 of 2 branches missed.">                || !Double.isFinite(intrinsics.getHorizontalPrincipalPoint())</span>
+<span class="pc bpc" id="L519" title="1 of 2 branches missed.">                || !Double.isFinite(intrinsics.getVerticalPrincipalPoint())</span>
+<span class="pc bpc" id="L520" title="1 of 2 branches missed.">                || !Double.isFinite(intrinsics.getSkewness())) {</span>
+<span class="nc" id="L521">            throw new IllegalArgumentException(&quot;intrinsic parameters must be finite&quot;);</span>
+        }
+<span class="fc" id="L523">    }</span>
+
+    /**
+     * Checks that a 2D point has finite inhomogeneous coordinates.
+     *
+     * @param point point to be checked.
+     * @throws IllegalArgumentException if the point is at infinity or its coordinates are not finite.
+     */
+    static void checkPoint(final Point2D point) {
+<span class="pc bpc" id="L532" title="1 of 6 branches missed.">        if (point.isAtInfinity() || !Double.isFinite(point.getInhomX()) || !Double.isFinite(point.getInhomY())) {</span>
+<span class="fc" id="L533">            throw new IllegalArgumentException(POINTS_MUST_BE_FINITE);</span>
+        }
+<span class="fc" id="L535">    }</span>
+
+    /**
+     * Checks that a 3D point has finite inhomogeneous coordinates.
+     *
+     * @param point point to be checked.
+     * @throws IllegalArgumentException if the point is at infinity or its coordinates are not finite.
+     */
+    static void checkPoint(final Point3D point) {
+<span class="pc bpc" id="L544" title="1 of 6 branches missed.">        if (point.isAtInfinity() || !Double.isFinite(point.getInhomX()) || !Double.isFinite(point.getInhomY())</span>
+<span class="pc bpc" id="L545" title="1 of 2 branches missed.">                || !Double.isFinite(point.getInhomZ())) {</span>
+<span class="fc" id="L546">            throw new IllegalArgumentException(POINTS_MUST_BE_FINITE);</span>
+        }
+<span class="fc" id="L548">    }</span>
+
+    /**
+     * Checks that a quaternion represents a rotation.
+     *
+     * @param q quaternion to be checked.
+     * @throws IllegalArgumentException if the norm of the quaternion is zero or not finite.
+     */
+    static void checkQuaternion(final Quaternion q) {
+<span class="fc" id="L557">        checkQuaternionNorm(q.getA(), q.getB(), q.getC(), q.getD());</span>
+<span class="fc" id="L558">    }</span>
+
+    /**
+     * Checks that the components of a quaternion represent a rotation.
+     *
+     * @param a scalar part.
+     * @param b first component of the vector part.
+     * @param c second component of the vector part.
+     * @param d third component of the vector part.
+     * @throws IllegalArgumentException if the norm of the quaternion is zero or not finite.
+     */
+    static void checkQuaternionNorm(final double a, final double b, final double c, final double d) {
+<span class="fc" id="L570">        final var norm = Math.sqrt(a * a + b * b + c * c + d * d);</span>
+<span class="fc bfc" id="L571" title="All 4 branches covered.">        if (!(norm &gt; 0.0 &amp;&amp; norm &lt; Double.POSITIVE_INFINITY)) {</span>
+<span class="fc" id="L572">            throw new IllegalArgumentException(&quot;quaternion norm must be finite and greater than zero&quot;);</span>
+        }
+<span class="fc" id="L574">    }</span>
+
+    /**
+     * Interpolates the rotations and translations of two transformations, whose scales are ignored.
+     *
+     * @param a      first transformation.
+     * @param b      second transformation.
+     * @param t      interpolation factor, already checked.
+     * @param result instance receiving rotation and translation.
+     * @throws IllegalArgumentException if any translation is not finite, or if the norm of any quaternion is zero or
+     *                                  not finite.
+     */
+    // instances are compared by identity to know whether they are shared
+    @SuppressWarnings(&quot;PMD.CompareObjectsWithEquals&quot;)
+    private static void interpolatePose(final EuclideanTransformation3D a, final EuclideanTransformation3D b,
+                                        final double t, final EuclideanTransformation3D result) {
+<span class="fc" id="L590">        final var rotationA = toQuaternion(a.getRotation());</span>
+<span class="fc" id="L591">        final var rotationB = toQuaternion(b.getRotation());</span>
+<span class="fc" id="L592">        checkQuaternion(rotationA);</span>
+<span class="fc" id="L593">        checkQuaternion(rotationB);</span>
+
+<span class="fc" id="L595">        final var translationA = a.getTranslation();</span>
+<span class="fc" id="L596">        final var translationB = b.getTranslation();</span>
+<span class="fc" id="L597">        checkTranslation(translationA);</span>
+<span class="fc" id="L598">        checkTranslation(translationB);</span>
+        // read all values before writing the result, which can be one of the arguments
+<span class="fc" id="L600">        final var x = lerp(translationA[0], translationB[0], t);</span>
+<span class="fc" id="L601">        final var y = lerp(translationA[1], translationB[1], t);</span>
+<span class="fc" id="L602">        final var z = lerp(translationA[2], translationB[2], t);</span>
+
+<span class="fc" id="L604">        final var rotation = result.getRotation();</span>
+<span class="fc bfc" id="L605" title="All 8 branches covered.">        if (rotation instanceof Quaternion target &amp;&amp; (result == a || rotation != a.getRotation())</span>
+<span class="fc bfc" id="L606" title="All 2 branches covered.">                &amp;&amp; (result == b || rotation != b.getRotation())) {</span>
+<span class="fc" id="L607">            Quaternion.slerp(rotationA, rotationB, t, target);</span>
+        } else {
+<span class="fc" id="L609">            final var target = new Quaternion();</span>
+<span class="fc" id="L610">            Quaternion.slerp(rotationA, rotationB, t, target);</span>
+<span class="fc" id="L611">            result.setRotation(target);</span>
+        }
+
+<span class="fc" id="L614">        final var translation = result.getTranslation();</span>
+<span class="fc bfc" id="L615" title="All 8 branches covered.">        if (result != a &amp;&amp; translation == translationA || result != b &amp;&amp; translation == translationB) {</span>
+<span class="fc" id="L616">            result.setTranslation(new double[translation.length]);</span>
+        }
+<span class="fc" id="L618">        result.setTranslation(x, y, z);</span>
+<span class="fc" id="L619">    }</span>
+
+    /**
+     * Interpolates two pinhole cameras and, if a result distortion is given, two distortions. Everything is validated
+     * before anything is written, and the distortion is written first since it is the only part that can fail once
+     * the cameras have been validated.
+     *
+     * @param a                first camera.
+     * @param b                second camera.
+     * @param t                interpolation factor, already checked.
+     * @param result           camera receiving the result.
+     * @param distortionA      first distortion, or null if there are no distortions.
+     * @param distortionB      second distortion, or null if there are no distortions.
+     * @param distortionResult distortion receiving the result, or null if there are no distortions.
+     * @throws IllegalArgumentException if the cameras or the distortions cannot be interpolated.
+     */
+    private static void interpolateCameras(
+            final PinholeCamera a, final PinholeCamera b, final double t, final PinholeCamera result,
+            final Distortion distortionA, final Distortion distortionB, final Distortion distortionResult) {
+<span class="fc" id="L638">        final var first = toDecomposed(a, result);</span>
+<span class="fc" id="L639">        final var second = toDecomposed(b, result);</span>
+
+        try {
+<span class="fc" id="L642">            final var rotationA = toQuaternion(first.getCameraRotation());</span>
+<span class="fc" id="L643">            final var rotationB = toQuaternion(second.getCameraRotation());</span>
+<span class="fc" id="L644">            final var intrinsicsA = first.getIntrinsicParameters();</span>
+<span class="fc" id="L645">            final var intrinsicsB = second.getIntrinsicParameters();</span>
+<span class="fc" id="L646">            final var centerA = first.getCameraCenter();</span>
+<span class="fc" id="L647">            final var centerB = second.getCameraCenter();</span>
+<span class="fc" id="L648">            checkQuaternion(rotationA);</span>
+<span class="fc" id="L649">            checkQuaternion(rotationB);</span>
+<span class="fc" id="L650">            checkPoint(centerA);</span>
+<span class="fc" id="L651">            checkPoint(centerB);</span>
+<span class="fc" id="L652">            checkIntrinsicParameters(intrinsicsA);</span>
+<span class="fc" id="L653">            checkIntrinsicParameters(intrinsicsB);</span>
+
+            // read all values before writing the result, which can be one of the arguments
+<span class="fc" id="L656">            final var horizontalFocalLength = lerp(intrinsicsA.getHorizontalFocalLength(),</span>
+<span class="fc" id="L657">                    intrinsicsB.getHorizontalFocalLength(), t);</span>
+<span class="fc" id="L658">            final var verticalFocalLength = lerp(intrinsicsA.getVerticalFocalLength(),</span>
+<span class="fc" id="L659">                    intrinsicsB.getVerticalFocalLength(), t);</span>
+<span class="fc" id="L660">            final var horizontalPrincipalPoint = lerp(intrinsicsA.getHorizontalPrincipalPoint(),</span>
+<span class="fc" id="L661">                    intrinsicsB.getHorizontalPrincipalPoint(), t);</span>
+<span class="fc" id="L662">            final var verticalPrincipalPoint = lerp(intrinsicsA.getVerticalPrincipalPoint(),</span>
+<span class="fc" id="L663">                    intrinsicsB.getVerticalPrincipalPoint(), t);</span>
+<span class="fc" id="L664">            final var skewness = lerp(intrinsicsA.getSkewness(), intrinsicsB.getSkewness(), t);</span>
+<span class="fc" id="L665">            final var x = lerp(centerA.getInhomX(), centerB.getInhomX(), t);</span>
+<span class="fc" id="L666">            final var y = lerp(centerA.getInhomY(), centerB.getInhomY(), t);</span>
+<span class="fc" id="L667">            final var z = lerp(centerA.getInhomZ(), centerB.getInhomZ(), t);</span>
+
+<span class="fc bfc" id="L669" title="All 2 branches covered.">            if (distortionResult != null) {</span>
+<span class="fc" id="L670">                interpolate(distortionA, distortionB, t, distortionResult);</span>
+            }
+
+<span class="fc" id="L673">            final var rotation = result.getOwnedRotation();</span>
+<span class="fc" id="L674">            Quaternion.slerp(rotationA, rotationB, t, rotation);</span>
+<span class="fc" id="L675">            result.setParameters(horizontalFocalLength, verticalFocalLength, horizontalPrincipalPoint,</span>
+<span class="fc" id="L676">                    verticalPrincipalPoint, skewness, rotation.getA(), rotation.getB(), rotation.getC(),</span>
+<span class="fc" id="L677">                    rotation.getD(), x, y, z);</span>
+<span class="fc" id="L678">        } catch (final NotAvailableException e) {</span>
+            // decomposition of a degenerate matrix (for instance one containing NaN) might not provide parameters
+<span class="fc" id="L680">            throw new IllegalArgumentException(CAMERA_CANNOT_BE_DECOMPOSED, e);</span>
+<span class="fc" id="L681">        }</span>
+<span class="fc" id="L682">    }</span>
+
+    /**
+     * Interpolates two radial distortions of the same number of parameters.
+     *
+     * @param a      first distortion.
+     * @param b      second distortion.
+     * @param t      interpolation factor, already checked.
+     * @param result distortion receiving the result.
+     * @throws IllegalArgumentException if any value is not finite or the interpolated intrinsic parameters are not
+     *                                  valid.
+     */
+    private static void interpolateRadial(final RadialDistortion a, final RadialDistortion b, final double t,
+                                          final RadialDistortion result) {
+<span class="fc" id="L696">        final var parameters = interpolateParameters(a, b, t);</span>
+<span class="fc" id="L697">        final var centerA = a.getCenter();</span>
+<span class="fc" id="L698">        final var centerB = b.getCenter();</span>
+<span class="fc bfc" id="L699" title="All 2 branches covered.">        final var centerX = interpolateFinite(centerA != null ? centerA.getInhomX() : 0.0,</span>
+<span class="fc bfc" id="L700" title="All 2 branches covered.">                centerB != null ? centerB.getInhomX() : 0.0, t);</span>
+<span class="fc bfc" id="L701" title="All 2 branches covered.">        final var centerY = interpolateFinite(centerA != null ? centerA.getInhomY() : 0.0,</span>
+<span class="fc bfc" id="L702" title="All 2 branches covered.">                centerB != null ? centerB.getInhomY() : 0.0, t);</span>
+<span class="fc" id="L703">        final var horizontalFocalLength = interpolateFinite(a.getHorizontalFocalLength(),</span>
+<span class="fc" id="L704">                b.getHorizontalFocalLength(), t);</span>
+<span class="fc" id="L705">        final var verticalFocalLength = interpolateFinite(a.getVerticalFocalLength(),</span>
+<span class="fc" id="L706">                b.getVerticalFocalLength(), t);</span>
+<span class="fc" id="L707">        final var skew = interpolateFinite(a.getSkew(), b.getSkew(), t);</span>
+
+        // intrinsic parameters are set first, since they are the ones that can be rejected
+<span class="fc" id="L710">        setRadialIntrinsics(result, centerX, centerY, horizontalFocalLength, verticalFocalLength, skew);</span>
+<span class="fc" id="L711">        result.setParameters(parameters);</span>
+<span class="fc" id="L712">    }</span>
+
+    /**
+     * Interpolates the parameters of two distortions having the same number of them.
+     *
+     * @param a first distortion.
+     * @param b second distortion.
+     * @param t interpolation factor.
+     * @return a new array containing the interpolated parameters.
+     * @throws IllegalArgumentException if any parameter is not finite.
+     */
+    private static double[] interpolateParameters(final Distortion a, final Distortion b, final double t) {
+<span class="fc" id="L724">        final var first = a.getParameters();</span>
+<span class="fc" id="L725">        final var second = b.getParameters();</span>
+<span class="fc" id="L726">        final var result = new double[first.length];</span>
+<span class="fc bfc" id="L727" title="All 2 branches covered.">        for (var i = 0; i &lt; result.length; i++) {</span>
+<span class="fc" id="L728">            result[i] = interpolateFinite(first[i], second[i], t);</span>
+        }
+<span class="fc" id="L730">        return result;</span>
+    }
+
+    /**
+     * Interpolates two values that must be finite.
+     *
+     * @param a first value.
+     * @param b second value.
+     * @param t interpolation factor.
+     * @return the interpolated value.
+     * @throws IllegalArgumentException if any value is not finite.
+     */
+    private static double interpolateFinite(final double a, final double b, final double t) {
+<span class="fc bfc" id="L743" title="All 4 branches covered.">        if (!Double.isFinite(a) || !Double.isFinite(b)) {</span>
+<span class="fc" id="L744">            throw new IllegalArgumentException(&quot;distortion values must be finite&quot;);</span>
+        }
+<span class="fc" id="L746">        return lerp(a, b, t);</span>
+    }
+
+    /**
+     * Checks that three distortions can be interpolated.
+     *
+     * @param a      first distortion.
+     * @param b      second distortion.
+     * @param result distortion receiving the result.
+     * @throws IllegalArgumentException if their classes, kinds or numbers of parameters differ.
+     */
+    private static void checkCompatible(final Distortion a, final Distortion b, final Distortion result) {
+<span class="fc bfc" id="L758" title="All 4 branches covered.">        if (a.getClass() != result.getClass() || b.getClass() != result.getClass()</span>
+<span class="fc bfc" id="L759" title="All 4 branches covered.">                || a.getKind() != result.getKind() || b.getKind() != result.getKind()</span>
+<span class="fc bfc" id="L760" title="All 2 branches covered.">                || a.getNumberOfParameters() != result.getNumberOfParameters()</span>
+<span class="fc bfc" id="L761" title="All 2 branches covered.">                || b.getNumberOfParameters() != result.getNumberOfParameters()) {</span>
+<span class="fc" id="L762">            throw new IllegalArgumentException(&quot;distortions must have the same class, kind and number of parameters&quot;);</span>
+        }
+<span class="fc" id="L764">    }</span>
+
+    /**
+     * Checks that a translation is finite.
+     *
+     * @param translation translation.
+     * @throws IllegalArgumentException if any component is not finite.
+     */
+    private static void checkTranslation(final double[] translation) {
+<span class="fc bfc" id="L773" title="All 4 branches covered.">        if (!Double.isFinite(translation[0]) || !Double.isFinite(translation[1])</span>
+<span class="fc bfc" id="L774" title="All 2 branches covered.">                || !Double.isFinite(translation[2])) {</span>
+<span class="fc" id="L775">            throw new IllegalArgumentException(&quot;translations must be finite&quot;);</span>
+        }
+<span class="fc" id="L777">    }</span>
+
+    /**
+     * Checks that the arguments of an interpolation are not null. It has a fixed number of parameters so that no
+     * array is created.
+     *
+     * @param a      first value.
+     * @param b      second value.
+     * @param result instance receiving the result.
+     * @throws IllegalArgumentException if any argument is null.
+     */
+    private static void checkNotNull(final Object a, final Object b, final Object result) {
+<span class="fc bfc" id="L789" title="All 6 branches covered.">        if (a == null || b == null || result == null) {</span>
+<span class="fc" id="L790">            throw new IllegalArgumentException(&quot;arguments must not be null&quot;);</span>
+        }
+<span class="fc" id="L792">    }</span>
+
+    /**
+     * Computes the linear interpolation of two values, which is exact at both ends.
+     *
+     * @param a first value.
+     * @param b second value.
+     * @param t interpolation factor.
+     * @return the interpolated value.
+     */
+    private static double lerp(final double a, final double b, final double t) {
+<span class="fc" id="L803">        return (1.0 - t) * a + t * b;</span>
+    }
+
+    /**
+     * Checks that an interpolation factor is valid.
+     *
+     * @param t interpolation factor.
+     * @throws IllegalArgumentException if the factor is not between 0.0 and 1.0.
+     */
+    private static void checkFactor(final double t) {
+        // the condition is negated so that NaN is rejected
+<span class="fc bfc" id="L814" title="All 4 branches covered.">        if (!(t &gt;= 0.0 &amp;&amp; t &lt;= 1.0)) {</span>
+<span class="fc" id="L815">            throw new IllegalArgumentException(&quot;t must be between 0.0 and 1.0&quot;);</span>
+        }
+<span class="fc" id="L817">    }</span>
+
+    /**
+     * Checks that three arrays have the same length.
+     *
+     * @param first  length of the first array.
+     * @param second length of the second array.
+     * @param result length of the result array.
+     * @throws IllegalArgumentException if lengths differ.
+     */
+    private static void checkSameLength(final int first, final int second, final int result) {
+<span class="fc bfc" id="L828" title="All 4 branches covered.">        if (first != result || second != result) {</span>
+<span class="fc" id="L829">            throw new IllegalArgumentException(&quot;arrays must have the same length&quot;);</span>
+        }
+<span class="fc" id="L831">    }</span>
+
+    /**
+     * Checks that a range is contained in an array.
+     *
+     * @param offset start of the range.
+     * @param count  number of values of the range.
+     * @param length length of the array.
+     * @throws IllegalArgumentException if offset or count are negative, or the range exceeds the array.
+     */
+    private static void checkRange(final int offset, final int count, final int length) {
+        // length - count cannot overflow, unlike offset + count
+<span class="fc bfc" id="L843" title="All 6 branches covered.">        if (count &lt; 0 || offset &lt; 0 || offset &gt; length - count) {</span>
+<span class="fc" id="L844">            throw new IllegalArgumentException(&quot;range exceeds the array&quot;);</span>
+        }
+<span class="fc" id="L846">    }</span>
+
+    /**
+     * Checks that a result range does not partially overlap the range of an argument.
+     *
+     * @param sameArray    true if the argument and the result are the same array.
+     * @param offset       start of the range of the argument.
+     * @param resultOffset start of the result range.
+     * @param count        number of values of the ranges.
+     * @throws IllegalArgumentException if ranges partially overlap.
+     */
+    private static void checkOverlap(final boolean sameArray, final int offset, final int resultOffset,
+                                     final int count) {
+<span class="fc bfc" id="L859" title="All 6 branches covered.">        if (sameArray &amp;&amp; offset != resultOffset &amp;&amp; Math.abs(offset - resultOffset) &lt; count) {</span>
+<span class="fc" id="L860">            throw new IllegalArgumentException(&quot;result range partially overlaps an argument&quot;);</span>
+        }
+<span class="fc" id="L862">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

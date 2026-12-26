@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 400" font-family="'Segoe UI', Helvetica, Arial, sans-serif">
+  <rect x="0" y="0" width="620" height="400" fill="#ffffff"/>
+  <text x="310.0" y="28" text-anchor="middle" font-size="17" font-weight="600" fill="#111827">Closest point of a conic to a point P</text>
+  <ellipse cx="310" cy="250" rx="150" ry="90" fill="#f8fafc" stroke="#2563eb" stroke-width="2.5"/>
+  <line x1="343.9" y1="149.6" x2="468.9" y2="212.6" stroke="#334155" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text x="470" y="232" font-size="13" fill="#334155">tangent at X</text>
+  <line x1="455.9" y1="82.9" x2="406.4" y2="181.1" stroke="#16a34a" stroke-width="2.5"/>
+  <line x1="406.4" y1="181.1" x2="427.6" y2="139.0" stroke="#dc2626" stroke-width="2" stroke-dasharray="3 3"/>
+  <circle cx="406.4" cy="181.1" r="5" fill="#2563eb"/>
+  <text x="414" y="168" font-size="15" font-style="italic" paint-order="stroke" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" fill="#2563eb">X</text>
+  <circle cx="455.9" cy="82.9" r="5" fill="#111827"/>
+  <text x="466" y="80" font-size="15" font-style="italic" fill="#111827">P</text>
+  <text x="400" y="118" text-anchor="end" font-size="13" fill="#16a34a">d = |P - X|</text>
+  <circle cx="310" cy="250" r="3" fill="#334155"/>
+  <text x="316" y="270" font-size="13" fill="#334155">center</text>
+  <text x="150" y="228" font-size="15" font-style="italic" fill="#2563eb">conic</text>
+  <text x="310.0" y="352" text-anchor="middle" font-size="12.5" fill="#334155">At the closest point X the vector P - X is parallel to the gradient of the conic at X,</text>
+  <text x="310.0" y="372" text-anchor="middle" font-size="12.5" fill="#334155">i.e. it is perpendicular to the tangent line: (X - P) = -lambda (A X + g).</text>
+</svg>

@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 440" font-family="'Segoe UI', Helvetica, Arial, sans-serif">
+  <rect x="0" y="0" width="900" height="440" fill="#ffffff"/>
+  <text x="450" y="26" text-anchor="middle" font-size="17" fill="#111827" font-weight="600">Interior faces are shared by two tetrahedra; hull faces have no neighbour</text>
+  <rect x="20" y="48" width="430" height="372" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+  <rect x="470" y="48" width="410" height="372" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+  <polygon points="135.1,220.6 288,187.5 232.7,320.7" fill="#2563eb" fill-opacity="0.2" stroke="#2563eb" stroke-width="1.5" stroke-linejoin="round"/>
+  <polygon points="281.9,257.9 232.7,320.7 288,187.5" fill="#2563eb" fill-opacity="0.2" stroke="#2563eb" stroke-width="1.5" stroke-linejoin="round"/>
+  <polygon points="135.1,220.6 244.1,119.6 288,187.5" fill="#16a34a" fill-opacity="0.2" stroke="#16a34a" stroke-width="1.5" stroke-linejoin="round"/>
+  <polygon points="281.9,257.9 135.1,220.6 232.7,320.7" fill="#2563eb" fill-opacity="0.2" stroke="#2563eb" stroke-width="1.5" stroke-linejoin="round"/>
+  <polygon points="281.9,257.9 288,187.5 244.1,119.6" fill="#16a34a" fill-opacity="0.2" stroke="#16a34a" stroke-width="1.5" stroke-linejoin="round"/>
+  <polygon points="281.9,257.9 244.1,119.6 135.1,220.6" fill="#16a34a" fill-opacity="0.2" stroke="#16a34a" stroke-width="1.5" stroke-linejoin="round"/>
+  <polygon points="281.9,257.9 288,187.5 135.1,220.6" fill="#f59e0b" fill-opacity="0.6" stroke="#b45309" stroke-width="2.5" stroke-linejoin="round"/>
+  <circle cx="281.9" cy="257.9" r="4" fill="#111827"/>
+  <text x="291.9" y="273.9" font-size="14" fill="#111827">p0</text>
+  <circle cx="288" cy="187.5" r="4" fill="#111827"/>
+  <text x="262" y="203.5" font-size="14" fill="#111827">p1</text>
+  <circle cx="135.1" cy="220.6" r="4" fill="#111827"/>
+  <text x="109.1" y="236.6" font-size="14" fill="#111827">p2</text>
+  <circle cx="244.1" cy="119.6" r="4" fill="#111827"/>
+  <text x="254.1" y="117.6" font-size="14" fill="#111827">p3</text>
+  <circle cx="232.7" cy="320.7" r="4" fill="#111827"/>
+  <text x="242.7" y="338.7" font-size="14" fill="#111827">p4</text>
+  <text x="235" y="72" text-anchor="middle" font-size="14" fill="#111827" font-weight="600">Delaunay tetrahedralization: 2 tetrahedra</text>
+  <text x="235" y="366" text-anchor="middle" font-size="13" fill="#b45309">shared face (p0, p1, p2): neighbour index &gt;= 0, interior</text>
+  <text x="235" y="386" text-anchor="middle" font-size="13" fill="#b45309">not part of the hull</text>
+  <text x="235" y="406" text-anchor="middle" font-size="13" fill="#334155">blue: tetrahedron p0 p1 p2 p4; green: tetrahedron p0 p1 p2 p3</text>
+  <polygon points="575.1,220.6 728,187.5 672.7,320.7" fill="#2563eb" fill-opacity="0.1" stroke="#1d4ed8" stroke-width="1.8" stroke-linejoin="round"/>
+  <polygon points="721.9,257.9 672.7,320.7 728,187.5" fill="#2563eb" fill-opacity="0.1" stroke="#1d4ed8" stroke-width="1.8" stroke-linejoin="round"/>
+  <polygon points="575.1,220.6 684.1,119.6 728,187.5" fill="#2563eb" fill-opacity="0.1" stroke="#1d4ed8" stroke-width="1.8" stroke-linejoin="round"/>
+  <polygon points="721.9,257.9 575.1,220.6 672.7,320.7" fill="#2563eb" fill-opacity="0.2" stroke="#1d4ed8" stroke-width="1.8" stroke-linejoin="round"/>
+  <polygon points="721.9,257.9 728,187.5 684.1,119.6" fill="#2563eb" fill-opacity="0.2" stroke="#1d4ed8" stroke-width="1.8" stroke-linejoin="round"/>
+  <polygon points="721.9,257.9 684.1,119.6 575.1,220.6" fill="#2563eb" fill-opacity="0.2" stroke="#1d4ed8" stroke-width="1.8" stroke-linejoin="round"/>
+  <line x1="656.6" y1="266.4" x2="620.7" y2="319.3" stroke="#dc2626" stroke-width="2"/>
+  <polygon points="620.7,319.3 622.4,310.4 628.2,314.4" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="1" stroke-linejoin="round"/>
+  <line x1="711.3" y1="188.3" x2="782" y2="166.5" stroke="#dc2626" stroke-width="2"/>
+  <polygon points="782,166.5 775.1,172.3 773.1,165.6" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="1" stroke-linejoin="round"/>
+  <line x1="660.4" y1="199.4" x2="623.8" y2="196.1" stroke="#dc2626" stroke-width="2"/>
+  <polygon points="623.8,196.1 632.4,193.4 631.8,200.3" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="1" stroke-linejoin="round"/>
+  <circle cx="721.9" cy="257.9" r="4" fill="#111827"/>
+  <text x="731.9" y="273.9" font-size="14" fill="#111827">p0</text>
+  <circle cx="728" cy="187.5" r="4" fill="#111827"/>
+  <text x="702" y="203.5" font-size="14" fill="#111827">p1</text>
+  <circle cx="575.1" cy="220.6" r="4" fill="#111827"/>
+  <text x="549.1" y="236.6" font-size="14" fill="#111827">p2</text>
+  <circle cx="684.1" cy="119.6" r="4" fill="#111827"/>
+  <text x="694.1" y="117.6" font-size="14" fill="#111827">p3</text>
+  <circle cx="672.7" cy="320.7" r="4" fill="#111827"/>
+  <text x="682.7" y="338.7" font-size="14" fill="#111827">p4</text>
+  <text x="675" y="72" text-anchor="middle" font-size="14" fill="#111827" font-weight="600">Convex hull: faces without neighbour</text>
+  <text x="675" y="366" text-anchor="middle" font-size="13" fill="#334155">6 triangles = 2n - 4 with n = 5 hull vertices</text>
+  <text x="675" y="386" text-anchor="middle" font-size="13" fill="#dc2626">red arrows: outward normals of the visible faces</text>
+  <text x="675" y="406" text-anchor="middle" font-size="13" fill="#334155">(counter-clockwise seen from outside)</text>
+</svg>

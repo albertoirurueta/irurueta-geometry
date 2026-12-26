@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>TriangleGroupSplitter.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.mesh</a> &gt; <span class="el_source">TriangleGroupSplitter.java</span></div><h1>TriangleGroupSplitter.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.mesh;
+
+import java.util.Arrays;
+import java.util.HashMap;
+
+/**
+ * Splits the vertices of a {@link TriangleMesh3D} that are shared by triangles of several groups, so that every vertex
+ * is used by the triangles of a single group.
+ */
+final class TriangleGroupSplitter {
+
+    /**
+     * Constructor. Prevents instantiation.
+     */
+    private TriangleGroupSplitter() {
+    }
+
+    /**
+     * Splits the vertices shared by several groups. The first group using a vertex (in triangle and corner order) keeps
+     * it, and every other group gets its own copy of it, with all its attributes, appended after the vertices of the
+     * provided mesh in the order in which they are first needed. The order of triangles and corners, and the groups,
+     * do not change. The provided mesh is not modified.
+     *
+     * @param mesh mesh to be split.
+     * @return provided instance when it has no groups or no vertex is shared by two groups, otherwise a new mesh.
+     * @throws NullPointerException if provided mesh is {@code null}.
+     */
+    static TriangleMesh3D split(final TriangleMesh3D mesh) {
+<span class="fc" id="L44">        final var groups = mesh.getTriangleGroups();</span>
+<span class="fc bfc" id="L45" title="All 2 branches covered.">        if (groups == null) {</span>
+<span class="fc" id="L46">            return mesh;</span>
+        }
+
+<span class="fc" id="L49">        final var indices = mesh.getIndices();</span>
+<span class="fc" id="L50">        final var numVertices = mesh.getNumberOfVertices();</span>
+<span class="fc" id="L51">        final var used = new boolean[numVertices];</span>
+<span class="fc" id="L52">        final var owners = new int[numVertices];</span>
+        // vertex copied by each appended vertex: there is at most one per corner
+<span class="fc" id="L54">        final var copied = new int[indices.length];</span>
+        // copy of each (vertex, group) pair. It is only used for lookups, so its iteration order is irrelevant
+<span class="fc" id="L56">        final var copies = new HashMap&lt;Long, Integer&gt;();</span>
+<span class="fc" id="L57">        var numCopies = 0;</span>
+<span class="fc bfc" id="L58" title="All 2 branches covered.">        for (var corner = 0; corner &lt; indices.length; corner++) {</span>
+<span class="fc" id="L59">            final var vertex = indices[corner];</span>
+<span class="fc" id="L60">            final var group = groups[corner / TriangleMesh3D.VERTICES_PER_TRIANGLE];</span>
+<span class="fc bfc" id="L61" title="All 2 branches covered.">            if (!used[vertex]) {</span>
+<span class="fc" id="L62">                used[vertex] = true;</span>
+<span class="fc" id="L63">                owners[vertex] = group;</span>
+<span class="fc bfc" id="L64" title="All 2 branches covered.">            } else if (owners[vertex] != group) {</span>
+<span class="fc" id="L65">                final var key = Long.valueOf((long) vertex &lt;&lt; Integer.SIZE | Integer.toUnsignedLong(group));</span>
+<span class="fc" id="L66">                var copy = copies.get(key);</span>
+<span class="fc bfc" id="L67" title="All 2 branches covered.">                if (copy == null) {</span>
+<span class="fc" id="L68">                    copy = numVertices + numCopies;</span>
+<span class="fc" id="L69">                    copied[numCopies] = vertex;</span>
+<span class="fc" id="L70">                    numCopies++;</span>
+<span class="fc" id="L71">                    copies.put(key, copy);</span>
+                }
+<span class="fc" id="L73">                indices[corner] = copy;</span>
+            }
+        }
+
+<span class="fc bfc" id="L77" title="All 2 branches covered.">        return numCopies == 0 ? mesh : build(mesh, indices, groups, copied, numCopies);</span>
+    }
+
+    /**
+     * Gets the group of each vertex of a mesh whose vertices are not shared by several groups, such as the ones returned
+     * by {@link #split(TriangleMesh3D)}.
+     *
+     * @param splitMesh mesh already split.
+     * @return group of each vertex (0 for vertices not used by any triangle), or {@code null} when the mesh has no
+     * groups.
+     * @throws NullPointerException if provided mesh is {@code null}.
+     */
+    static int[] vertexGroups(final TriangleMesh3D splitMesh) {
+<span class="fc" id="L90">        final var groups = splitMesh.getTriangleGroups();</span>
+<span class="fc bfc" id="L91" title="All 2 branches covered.">        if (groups == null) {</span>
+<span class="fc" id="L92">            return null;</span>
+        }
+
+<span class="fc" id="L95">        final var indices = splitMesh.getIndices();</span>
+<span class="fc" id="L96">        final var result = new int[splitMesh.getNumberOfVertices()];</span>
+<span class="fc bfc" id="L97" title="All 2 branches covered.">        for (var corner = 0; corner &lt; indices.length; corner++) {</span>
+<span class="fc" id="L98">            result[indices[corner]] = groups[corner / TriangleMesh3D.VERTICES_PER_TRIANGLE];</span>
+        }
+<span class="fc" id="L100">        return result;</span>
+    }
+
+    /**
+     * Builds the split mesh.
+     *
+     * @param mesh      mesh being split.
+     * @param indices   indices of the split mesh.
+     * @param groups    triangle groups.
+     * @param copied    vertex of the input mesh copied by each appended vertex.
+     * @param numCopies number of appended vertices.
+     * @return the split mesh.
+     */
+    private static TriangleMesh3D build(final TriangleMesh3D mesh, final int[] indices, final int[] groups,
+                                        final int[] copied, final int numCopies) {
+<span class="fc" id="L115">        final var colorComponents = mesh.getColorComponents();</span>
+<span class="fc" id="L116">        final var result = new TriangleMesh3D(</span>
+<span class="fc" id="L117">                append(mesh.getCoordinates(), TriangleMesh3D.COORDINATES_PER_VERTEX, copied, numCopies), indices,</span>
+<span class="fc" id="L118">                append(mesh.getNormals(), TriangleMesh3D.NORMAL_COMPONENTS, copied, numCopies),</span>
+<span class="fc" id="L119">                append(mesh.getColors(), colorComponents, copied, numCopies), colorComponents,</span>
+<span class="fc" id="L120">                append(mesh.getTextureCoordinates(), TriangleMesh3D.TEXTURE_COMPONENTS, copied, numCopies),</span>
+<span class="fc" id="L121">                append(mesh.getTextureCoordinates2(), TriangleMesh3D.TEXTURE_COMPONENTS, copied, numCopies));</span>
+<span class="fc" id="L122">        result.setTriangleGroups(groups);</span>
+<span class="fc" id="L123">        final var extraComponents = mesh.getExtraAttributeComponents();</span>
+<span class="fc" id="L124">        result.setExtraAttributes(append(mesh.getExtraAttributes(), extraComponents, copied, numCopies),</span>
+                extraComponents);
+<span class="fc" id="L126">        return result;</span>
+    }
+
+    /**
+     * Appends the values of the copied vertices to an array of vertex attributes.
+     *
+     * @param values     values of the input vertices, or {@code null} when not available.
+     * @param components number of values per vertex.
+     * @param copied     vertex copied by each appended vertex.
+     * @param numCopies  number of appended vertices.
+     * @return the extended array, or {@code null} when the values are not available.
+     */
+    private static double[] append(final double[] values, final int components, final int[] copied,
+                                   final int numCopies) {
+<span class="fc bfc" id="L140" title="All 2 branches covered.">        if (values == null) {</span>
+<span class="fc" id="L141">            return null;</span>
+        }
+<span class="fc" id="L143">        final var result = Arrays.copyOf(values, values.length + numCopies * components);</span>
+<span class="fc" id="L144">        fill(result, values.length, components, copied, numCopies);</span>
+<span class="fc" id="L145">        return result;</span>
+    }
+
+    /**
+     * Appends the values of the copied vertices to an array of vertex attributes.
+     *
+     * @param values     values of the input vertices, or {@code null} when not available.
+     * @param components number of values per vertex.
+     * @param copied     vertex copied by each appended vertex.
+     * @param numCopies  number of appended vertices.
+     * @return the extended array, or {@code null} when the values are not available.
+     */
+    private static float[] append(final float[] values, final int components, final int[] copied,
+                                  final int numCopies) {
+<span class="fc bfc" id="L159" title="All 2 branches covered.">        if (values == null) {</span>
+<span class="fc" id="L160">            return null;</span>
+        }
+<span class="fc" id="L162">        final var result = Arrays.copyOf(values, values.length + numCopies * components);</span>
+<span class="fc" id="L163">        fill(result, values.length, components, copied, numCopies);</span>
+<span class="fc" id="L164">        return result;</span>
+    }
+
+    /**
+     * Fills the appended part of an array of vertex attributes.
+     *
+     * @param array      array of primitive values to be filled.
+     * @param start      position of the first appended value.
+     * @param components number of values per vertex.
+     * @param copied     vertex copied by each appended vertex.
+     * @param numCopies  number of appended vertices.
+     */
+    private static void fill(final Object array, final int start, final int components, final int[] copied,
+                             final int numCopies) {
+<span class="fc bfc" id="L178" title="All 2 branches covered.">        for (var i = 0; i &lt; numCopies; i++) {</span>
+<span class="fc" id="L179">            System.arraycopy(array, copied[i] * components, array, start + i * components, components);</span>
+        }
+<span class="fc" id="L181">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

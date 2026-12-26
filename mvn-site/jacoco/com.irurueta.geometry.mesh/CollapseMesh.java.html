@@ -1,0 +1,1338 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CollapseMesh.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.mesh</a> &gt; <span class="el_source">CollapseMesh.java</span></div><h1>CollapseMesh.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.mesh;
+
+import java.util.Arrays;
+import java.util.HashMap;
+
+/**
+ * Mutable connectivity of a triangle mesh that is being simplified by collapsing and flipping edges.
+ * &lt;p&gt;
+ * Input vertices with equal coordinates become a single &lt;em&gt;vertex&lt;/em&gt; of this class, and input vertices with equal
+ * coordinates, equal attributes and equal triangle group become a single &lt;em&gt;wedge&lt;/em&gt;. Every corner of a triangle has
+ * a vertex, which defines the geometry, and a wedge, which defines its attributes (normal, color, texture coordinates
+ * and extra attributes). Input triangles that repeat a vertex are dropped. Vertices and wedges are numbered in the
+ * order of the input vertices they come from (after splitting the vertices shared by several groups, whose copies go
+ * after the input vertices), and triangles keep their input order and their group. Indices never change: removed
+ * triangles are marked as not alive, and removed vertices have no triangles.
+ * &lt;p&gt;
+ * When a crease angle is provided and the mesh has normals, the normals at each position that are within that angle are
+ * averaged before wedges are built (see {@link CreaseNormals}).
+ * &lt;p&gt;
+ * An edge is a &lt;em&gt;boundary edge&lt;/em&gt; when it has one triangle, and a &lt;em&gt;seam edge&lt;/em&gt; when its two triangles use
+ * different wedges at either end, so an edge between two groups is always a seam. A vertex is &lt;em&gt;fixed&lt;/em&gt; (it must
+ * never move nor disappear) in any of these cases: it is an end of an edge with three or more triangles; its triangles
+ * do not form a single fan; it has more than two boundary edges or more than two wedges; it has seam edges, but not
+ * exactly two seam edges, two wedges and no boundary edge; or it has two wedges and no seam edge.
+ * &lt;p&gt;
+ * This class only keeps the connectivity valid: where a collapsed edge is placed, and whether that placement is
+ * acceptable, is decided by the caller.
+ * &lt;p&gt;
+ * Instances of this class are not thread-safe: they are meant to be used from a single thread for performance reasons.
+ */
+final class CollapseMesh {
+
+    /**
+     * Relative size of a cross product, with respect to the squared length of the edges, below which a triangle is
+     * considered degenerate.
+     */
+    private static final double DEGENERATE_TOLERANCE = 1e-10;
+
+    /**
+     * Initial capacity of the list of seam neighbors of a vertex.
+     */
+    private static final int INITIAL_SEAM_CAPACITY = 2;
+
+    /**
+     * Positions (x, y, z) of the vertices.
+     */
+    private final double[] positions;
+
+    /**
+     * Vertex of each corner, three per triangle.
+     */
+    private final int[] corners;
+
+    /**
+     * Wedge of each corner, three per triangle.
+     */
+    private final int[] cornerWedges;
+
+    /**
+     * Whether each triangle is still part of the mesh.
+     */
+    private final boolean[] alive;
+
+    /**
+     * Triangles around each vertex. Only the first {@link #valences} values of each list are used.
+     */
+    private final int[][] vertexTriangles;
+
+    /**
+     * Number of triangles around each vertex.
+     */
+    private final int[] valences;
+
+    /**
+     * Vertices joined to each vertex by a seam edge, or {@code null} for vertices that never had one.
+     */
+    private final int[][] seamNeighbors;
+
+    /**
+     * Number of seam edges of each vertex.
+     */
+    private final int[] seamCounts;
+
+    /**
+     * Whether each vertex must never move nor disappear.
+     */
+    private final boolean[] fixed;
+
+    /**
+     * Whether each vertex is on a boundary.
+     */
+    private final boolean[] boundary;
+
+    /**
+     * Number of changes of each vertex.
+     */
+    private final int[] versions;
+
+    /**
+     * Attributes of the wedges, {@link #stride} values per wedge: normal, color, both texture coordinates and extra
+     * attributes, when available.
+     */
+    private final double[] attributes;
+
+    /**
+     * Number of attribute values of each wedge.
+     */
+    private final int stride;
+
+    /**
+     * Whether the mesh has normals.
+     */
+    private final boolean hasNormals;
+
+    /**
+     * Number of color components, or zero when the mesh has no colors.
+     */
+    private final int colorComponents;
+
+    /**
+     * Whether the mesh has a first set of texture coordinates.
+     */
+    private final boolean hasTextureCoordinates;
+
+    /**
+     * Whether the mesh has a second set of texture coordinates.
+     */
+    private final boolean hasTextureCoordinates2;
+
+    /**
+     * Number of extra attribute components, or zero when the mesh has no extra attributes.
+     */
+    private final int extraAttributeComponents;
+
+    /**
+     * Group of each triangle, or {@code null} when the mesh has no triangle groups.
+     */
+    private final int[] triangleGroups;
+
+    /**
+     * Number of wedges.
+     */
+    private final int numberOfWedges;
+
+    /**
+     * Scratch marks of vertices, valid when equal to {@link #stamp}.
+     */
+    private final int[] marks;
+
+    /**
+     * Value of the current marks.
+     */
+    private int stamp;
+
+    /**
+     * Number of triangles still alive.
+     */
+    private int liveTriangles;
+
+    /**
+     * Constructor. Builds the connectivity of a mesh, which is not modified, comparing normals exactly.
+     *
+     * @param mesh         mesh to be simplified.
+     * @param lockBoundary whether boundary vertices are fixed.
+     * @param lockSeams    whether seam vertices are fixed.
+     * @throws NullPointerException if mesh is {@code null}.
+     */
+    CollapseMesh(final TriangleMesh3D mesh, final boolean lockBoundary, final boolean lockSeams) {
+<span class="fc" id="L184">        this(mesh, lockBoundary, lockSeams, null);</span>
+<span class="fc" id="L185">    }</span>
+
+    /**
+     * Constructor. Builds the connectivity of a mesh, which is not modified.
+     *
+     * @param inputMesh    mesh to be simplified.
+     * @param lockBoundary whether boundary vertices are fixed.
+     * @param lockSeams    whether seam vertices are fixed.
+     * @param creaseAngle  largest angle, in radians, between normals at one position to be averaged, or {@code null}
+     *                     to keep normals as they are.
+     * @throws NullPointerException if mesh is {@code null}.
+     */
+    CollapseMesh(final TriangleMesh3D inputMesh, final boolean lockBoundary, final boolean lockSeams,
+<span class="fc" id="L198">                 final Double creaseAngle) {</span>
+        // no vertex of the split mesh is shared by two groups
+<span class="fc" id="L200">        final var mesh = TriangleGroupSplitter.split(inputMesh);</span>
+<span class="fc" id="L201">        final var coordinates = mesh.getCoordinates();</span>
+<span class="fc" id="L202">        final var indices = mesh.getIndices();</span>
+<span class="fc" id="L203">        final var normals = mesh.getNormals();</span>
+<span class="fc" id="L204">        final var colors = mesh.getColors();</span>
+<span class="fc" id="L205">        final var textureCoordinates = mesh.getTextureCoordinates();</span>
+<span class="fc" id="L206">        final var textureCoordinates2 = mesh.getTextureCoordinates2();</span>
+<span class="fc" id="L207">        final var extraAttributes = mesh.getExtraAttributes();</span>
+<span class="fc" id="L208">        final var inputTriangleGroups = mesh.getTriangleGroups();</span>
+<span class="fc" id="L209">        final var vertexGroups = TriangleGroupSplitter.vertexGroups(mesh);</span>
+
+<span class="fc bfc" id="L211" title="All 2 branches covered.">        hasNormals = normals != null;</span>
+<span class="fc bfc" id="L212" title="All 2 branches covered.">        colorComponents = colors != null ? mesh.getColorComponents() : 0;</span>
+<span class="fc bfc" id="L213" title="All 2 branches covered.">        hasTextureCoordinates = textureCoordinates != null;</span>
+<span class="fc bfc" id="L214" title="All 2 branches covered.">        hasTextureCoordinates2 = textureCoordinates2 != null;</span>
+<span class="fc" id="L215">        extraAttributeComponents = mesh.getExtraAttributeComponents();</span>
+<span class="fc bfc" id="L216" title="All 2 branches covered.">        stride = (hasNormals ? TriangleMesh3D.NORMAL_COMPONENTS : 0) + colorComponents</span>
+<span class="fc bfc" id="L217" title="All 2 branches covered.">                + (hasTextureCoordinates ? TriangleMesh3D.TEXTURE_COMPONENTS : 0)</span>
+<span class="fc bfc" id="L218" title="All 2 branches covered.">                + (hasTextureCoordinates2 ? TriangleMesh3D.TEXTURE_COMPONENTS : 0)</span>
+                + extraAttributeComponents;
+
+        // find the first input vertex at the position of each one
+<span class="fc" id="L222">        final var inputVertices = coordinates.length / 3;</span>
+<span class="fc" id="L223">        final var positionOf = new int[inputVertices];</span>
+<span class="fc" id="L224">        final var seen = new HashMap&lt;PositionKey, Integer&gt;();</span>
+<span class="fc bfc" id="L225" title="All 2 branches covered.">        for (var i = 0; i &lt; inputVertices; i++) {</span>
+            // adding 0.0 turns -0.0 into 0.0
+<span class="fc" id="L227">            final var key = new PositionKey(coordinates[3 * i] + 0.0, coordinates[3 * i + 1] + 0.0,</span>
+                    coordinates[3 * i + 2] + 0.0);
+<span class="fc" id="L229">            final var previous = seen.putIfAbsent(key, i);</span>
+<span class="fc bfc" id="L230" title="All 2 branches covered.">            positionOf[i] = previous != null ? previous : i;</span>
+        }
+
+        // drop triangles that repeat a position
+<span class="fc" id="L234">        final var inputTriangles = indices.length / 3;</span>
+<span class="fc" id="L235">        final var used = new boolean[inputVertices];</span>
+<span class="fc" id="L236">        final var kept = new int[inputTriangles];</span>
+<span class="fc" id="L237">        var triangles = 0;</span>
+<span class="fc bfc" id="L238" title="All 2 branches covered.">        for (var t = 0; t &lt; inputTriangles; t++) {</span>
+<span class="fc" id="L239">            final var a = positionOf[indices[3 * t]];</span>
+<span class="fc" id="L240">            final var b = positionOf[indices[3 * t + 1]];</span>
+<span class="fc" id="L241">            final var c = positionOf[indices[3 * t + 2]];</span>
+<span class="pc bpc" id="L242" title="2 of 6 branches missed.">            if (a != b &amp;&amp; b != c &amp;&amp; a != c) {</span>
+<span class="fc" id="L243">                kept[triangles++] = t;</span>
+<span class="fc" id="L244">                used[indices[3 * t]] = true;</span>
+<span class="fc" id="L245">                used[indices[3 * t + 1]] = true;</span>
+<span class="fc" id="L246">                used[indices[3 * t + 2]] = true;</span>
+            }
+        }
+<span class="fc" id="L249">        liveTriangles = triangles;</span>
+
+<span class="fc bfc" id="L251" title="All 2 branches covered.">        if (inputTriangleGroups != null) {</span>
+<span class="fc" id="L252">            triangleGroups = new int[triangles];</span>
+<span class="fc bfc" id="L253" title="All 2 branches covered.">            for (var t = 0; t &lt; triangles; t++) {</span>
+<span class="fc" id="L254">                triangleGroups[t] = inputTriangleGroups[kept[t]];</span>
+            }
+        } else {
+<span class="fc" id="L257">            triangleGroups = null;</span>
+        }
+
+<span class="fc bfc" id="L260" title="All 4 branches covered.">        if (normals != null &amp;&amp; creaseAngle != null) {</span>
+<span class="fc" id="L261">            final var weights = vertexAreas(mesh, indices, kept, triangles);</span>
+<span class="fc" id="L262">            CreaseNormals.average(normals, positionOf, used, weights, creaseAngle);</span>
+        }
+
+        // number vertices and wedges in the order of the input vertices
+<span class="fc" id="L266">        final var positionVertices = new int[inputVertices];</span>
+<span class="fc" id="L267">        Arrays.fill(positionVertices, -1);</span>
+<span class="fc" id="L268">        final var inputToVertex = new int[inputVertices];</span>
+<span class="fc" id="L269">        final var inputToWedge = new int[inputVertices];</span>
+<span class="fc" id="L270">        final var allPositions = new double[coordinates.length];</span>
+<span class="fc" id="L271">        final var allAttributes = new double[inputVertices * stride];</span>
+<span class="fc" id="L272">        final var firstWedges = new int[inputVertices];</span>
+<span class="fc" id="L273">        final var nextWedges = new int[inputVertices];</span>
+<span class="fc" id="L274">        final var wedgeGroups = new int[inputVertices];</span>
+<span class="fc" id="L275">        var vertices = 0;</span>
+<span class="fc" id="L276">        var wedges = 0;</span>
+<span class="fc" id="L277">        final var values = new double[stride];</span>
+<span class="fc bfc" id="L278" title="All 2 branches covered.">        for (var i = 0; i &lt; inputVertices; i++) {</span>
+<span class="fc bfc" id="L279" title="All 2 branches covered.">            if (!used[i]) {</span>
+<span class="fc" id="L280">                continue;</span>
+            }
+<span class="fc" id="L282">            var vertex = positionVertices[positionOf[i]];</span>
+<span class="fc bfc" id="L283" title="All 2 branches covered.">            if (vertex &lt; 0) {</span>
+<span class="fc" id="L284">                vertex = vertices++;</span>
+<span class="fc" id="L285">                positionVertices[positionOf[i]] = vertex;</span>
+<span class="fc" id="L286">                firstWedges[vertex] = -1;</span>
+<span class="fc" id="L287">                System.arraycopy(coordinates, 3 * i, allPositions, 3 * vertex, 3);</span>
+            }
+<span class="fc" id="L289">            inputToVertex[i] = vertex;</span>
+
+<span class="fc" id="L291">            readAttributes(i, normals, colors, textureCoordinates, textureCoordinates2, extraAttributes, values);</span>
+<span class="fc bfc" id="L292" title="All 2 branches covered.">            final var group = vertexGroups != null ? vertexGroups[i] : 0;</span>
+<span class="fc" id="L293">            var wedge = firstWedges[vertex];</span>
+<span class="fc bfc" id="L294" title="All 6 branches covered.">            while (wedge &gt;= 0 &amp;&amp; (wedgeGroups[wedge] != group || !sameAttributes(allAttributes, wedge, values))) {</span>
+<span class="fc" id="L295">                wedge = nextWedges[wedge];</span>
+            }
+<span class="fc bfc" id="L297" title="All 2 branches covered.">            if (wedge &lt; 0) {</span>
+<span class="fc" id="L298">                wedge = wedges++;</span>
+<span class="fc" id="L299">                System.arraycopy(values, 0, allAttributes, wedge * stride, stride);</span>
+<span class="fc" id="L300">                wedgeGroups[wedge] = group;</span>
+<span class="fc" id="L301">                nextWedges[wedge] = firstWedges[vertex];</span>
+<span class="fc" id="L302">                firstWedges[vertex] = wedge;</span>
+            }
+<span class="fc" id="L304">            inputToWedge[i] = wedge;</span>
+        }
+<span class="fc" id="L306">        numberOfWedges = wedges;</span>
+<span class="fc" id="L307">        positions = Arrays.copyOf(allPositions, 3 * vertices);</span>
+<span class="fc" id="L308">        attributes = Arrays.copyOf(allAttributes, wedges * stride);</span>
+
+<span class="fc" id="L310">        corners = new int[3 * triangles];</span>
+<span class="fc" id="L311">        cornerWedges = new int[3 * triangles];</span>
+<span class="fc" id="L312">        alive = new boolean[triangles];</span>
+<span class="fc" id="L313">        Arrays.fill(alive, true);</span>
+<span class="fc" id="L314">        valences = new int[vertices];</span>
+<span class="fc bfc" id="L315" title="All 2 branches covered.">        for (var t = 0; t &lt; triangles; t++) {</span>
+<span class="fc bfc" id="L316" title="All 2 branches covered.">            for (var k = 0; k &lt; 3; k++) {</span>
+<span class="fc" id="L317">                final var input = indices[3 * kept[t] + k];</span>
+<span class="fc" id="L318">                corners[3 * t + k] = inputToVertex[input];</span>
+<span class="fc" id="L319">                cornerWedges[3 * t + k] = inputToWedge[input];</span>
+<span class="fc" id="L320">                valences[inputToVertex[input]]++;</span>
+            }
+        }
+<span class="fc" id="L323">        vertexTriangles = new int[vertices][];</span>
+<span class="fc bfc" id="L324" title="All 2 branches covered.">        for (var v = 0; v &lt; vertices; v++) {</span>
+<span class="fc" id="L325">            vertexTriangles[v] = new int[valences[v]];</span>
+<span class="fc" id="L326">            valences[v] = 0;</span>
+        }
+<span class="fc bfc" id="L328" title="All 2 branches covered.">        for (var i = 0; i &lt; corners.length; i++) {</span>
+<span class="fc" id="L329">            final var v = corners[i];</span>
+<span class="fc" id="L330">            vertexTriangles[v][valences[v]++] = i / 3;</span>
+        }
+
+<span class="fc" id="L333">        seamNeighbors = new int[vertices][];</span>
+<span class="fc" id="L334">        seamCounts = new int[vertices];</span>
+<span class="fc" id="L335">        fixed = new boolean[vertices];</span>
+<span class="fc" id="L336">        boundary = new boolean[vertices];</span>
+<span class="fc" id="L337">        versions = new int[vertices];</span>
+<span class="fc" id="L338">        marks = new int[vertices];</span>
+<span class="fc" id="L339">        classify(lockBoundary, lockSeams);</span>
+<span class="fc" id="L340">    }</span>
+
+    /**
+     * Gets the number of vertices, including the removed ones.
+     *
+     * @return number of vertices.
+     */
+    int vertexCount() {
+<span class="fc" id="L348">        return valences.length;</span>
+    }
+
+    /**
+     * Gets the number of triangles, including the removed ones.
+     *
+     * @return number of triangles.
+     */
+    int triangleCount() {
+<span class="fc" id="L357">        return alive.length;</span>
+    }
+
+    /**
+     * Gets the number of triangles that are still part of the mesh.
+     *
+     * @return number of live triangles.
+     */
+    int liveTriangleCount() {
+<span class="fc" id="L366">        return liveTriangles;</span>
+    }
+
+    /**
+     * Indicates whether a triangle is still part of the mesh.
+     *
+     * @param t triangle.
+     * @return {@code true} if the triangle is alive.
+     */
+    boolean isAlive(final int t) {
+<span class="fc" id="L376">        return alive[t];</span>
+    }
+
+    /**
+     * Gets the number of triangles around a vertex. It is zero for removed vertices.
+     *
+     * @param v vertex.
+     * @return number of triangles around the vertex.
+     */
+    int valence(final int v) {
+<span class="fc" id="L386">        return valences[v];</span>
+    }
+
+    /**
+     * Gets one of the triangles around a vertex.
+     *
+     * @param v vertex.
+     * @param i position in the list of triangles of the vertex, from 0 to {@code valence(v) - 1}.
+     * @return the triangle.
+     */
+    int vertexTriangle(final int v, final int i) {
+<span class="fc" id="L397">        return vertexTriangles[v][i];</span>
+    }
+
+    /**
+     * Gets the vertex at a corner of a triangle.
+     *
+     * @param t      triangle.
+     * @param corner corner, from 0 to 2, in winding order.
+     * @return the vertex.
+     */
+    int vertex(final int t, final int corner) {
+<span class="fc" id="L408">        return corners[3 * t + corner];</span>
+    }
+
+    /**
+     * Indicates whether a triangle has a vertex.
+     *
+     * @param t triangle.
+     * @param v vertex.
+     * @return {@code true} if the vertex is a corner of the triangle.
+     */
+    boolean hasVertex(final int t, final int v) {
+<span class="fc bfc" id="L419" title="All 6 branches covered.">        return corners[3 * t] == v || corners[3 * t + 1] == v || corners[3 * t + 2] == v;</span>
+    }
+
+    /**
+     * Gets the current position of a vertex.
+     *
+     * @param v      vertex.
+     * @param result array of length 3 where the position is stored.
+     */
+    void position(final int v, final double[] result) {
+<span class="fc" id="L429">        System.arraycopy(positions, 3 * v, result, 0, 3);</span>
+<span class="fc" id="L430">    }</span>
+
+    /**
+     * Gets the coordinates of the three corners of a triangle, as if one vertex was at another position.
+     *
+     * @param t           triangle.
+     * @param movedVertex vertex to be placed at {@code position}, or -1 to use the current positions.
+     * @param position    position of the moved vertex. It can be {@code null} when no vertex is moved.
+     * @param result      array of length 9 where the coordinates of the corners are stored, in winding order.
+     */
+    void triangleCoordinates(final int t, final int movedVertex, final double[] position, final double[] result) {
+<span class="fc bfc" id="L441" title="All 2 branches covered.">        for (var k = 0; k &lt; 3; k++) {</span>
+<span class="fc" id="L442">            final var v = corners[3 * t + k];</span>
+<span class="fc bfc" id="L443" title="All 2 branches covered.">            if (v == movedVertex) {</span>
+<span class="fc" id="L444">                System.arraycopy(position, 0, result, 3 * k, 3);</span>
+            } else {
+<span class="fc" id="L446">                System.arraycopy(positions, 3 * v, result, 3 * k, 3);</span>
+            }
+        }
+<span class="fc" id="L449">    }</span>
+
+    /**
+     * Computes the unit normal of a triangle, as if one vertex was at another position.
+     *
+     * @param t           triangle.
+     * @param movedVertex vertex to be placed at {@code position}, or -1 to use the current positions.
+     * @param position    position of the moved vertex. It can be {@code null} when no vertex is moved.
+     * @param result      array of length 3 where the normal is stored. It is zero when the triangle is degenerate.
+     * @return twice the area of the triangle, or zero when it is degenerate.
+     */
+    double normal(final int t, final int movedVertex, final double[] position, final double[] result) {
+<span class="fc" id="L461">        final var v0 = corners[3 * t];</span>
+<span class="fc" id="L462">        final var v1 = corners[3 * t + 1];</span>
+<span class="fc" id="L463">        final var v2 = corners[3 * t + 2];</span>
+<span class="fc bfc" id="L464" title="All 2 branches covered.">        final var p0 = v0 == movedVertex ? position : positions;</span>
+<span class="fc bfc" id="L465" title="All 2 branches covered.">        final var p1 = v1 == movedVertex ? position : positions;</span>
+<span class="fc bfc" id="L466" title="All 2 branches covered.">        final var p2 = v2 == movedVertex ? position : positions;</span>
+<span class="fc bfc" id="L467" title="All 2 branches covered.">        final var o0 = v0 == movedVertex ? 0 : 3 * v0;</span>
+<span class="fc bfc" id="L468" title="All 2 branches covered.">        final var o1 = v1 == movedVertex ? 0 : 3 * v1;</span>
+<span class="fc bfc" id="L469" title="All 2 branches covered.">        final var o2 = v2 == movedVertex ? 0 : 3 * v2;</span>
+
+<span class="fc" id="L471">        final var ux = p1[o1] - p0[o0];</span>
+<span class="fc" id="L472">        final var uy = p1[o1 + 1] - p0[o0 + 1];</span>
+<span class="fc" id="L473">        final var uz = p1[o1 + 2] - p0[o0 + 2];</span>
+<span class="fc" id="L474">        final var vx = p2[o2] - p0[o0];</span>
+<span class="fc" id="L475">        final var vy = p2[o2 + 1] - p0[o0 + 1];</span>
+<span class="fc" id="L476">        final var vz = p2[o2 + 2] - p0[o0 + 2];</span>
+<span class="fc" id="L477">        final var x = uy * vz - uz * vy;</span>
+<span class="fc" id="L478">        final var y = uz * vx - ux * vz;</span>
+<span class="fc" id="L479">        final var z = ux * vy - uy * vx;</span>
+<span class="fc" id="L480">        final var length = Math.sqrt(x * x + y * y + z * z);</span>
+<span class="fc" id="L481">        final var scale = Math.max(ux * ux + uy * uy + uz * uz, vx * vx + vy * vy + vz * vz);</span>
+<span class="fc bfc" id="L482" title="All 2 branches covered.">        if (length &lt;= DEGENERATE_TOLERANCE * scale) {</span>
+<span class="fc" id="L483">            Arrays.fill(result, 0, 3, 0.0);</span>
+<span class="fc" id="L484">            return 0.0;</span>
+        }
+<span class="fc" id="L486">        result[0] = x / length;</span>
+<span class="fc" id="L487">        result[1] = y / length;</span>
+<span class="fc" id="L488">        result[2] = z / length;</span>
+<span class="fc" id="L489">        return length;</span>
+    }
+
+    /**
+     * Indicates whether a vertex must never move nor disappear.
+     *
+     * @param v vertex.
+     * @return {@code true} if the vertex is fixed.
+     */
+    boolean isFixed(final int v) {
+<span class="fc" id="L499">        return fixed[v];</span>
+    }
+
+    /**
+     * Indicates whether a vertex is on a boundary.
+     *
+     * @param v vertex.
+     * @return {@code true} if the vertex is on a boundary.
+     */
+    boolean isBoundary(final int v) {
+<span class="fc" id="L509">        return boundary[v];</span>
+    }
+
+    /**
+     * Indicates whether a vertex has seam edges.
+     *
+     * @param v vertex.
+     * @return {@code true} if the vertex is on a seam.
+     */
+    boolean isSeam(final int v) {
+<span class="fc bfc" id="L519" title="All 2 branches covered.">        return seamCounts[v] &gt; 0;</span>
+    }
+
+    /**
+     * Indicates whether two vertices are joined by a seam edge.
+     *
+     * @param p one end of the edge.
+     * @param q other end of the edge.
+     * @return {@code true} if the edge is a seam edge.
+     */
+    boolean isSeamEdge(final int p, final int q) {
+<span class="fc bfc" id="L530" title="All 2 branches covered.">        for (var i = 0; i &lt; seamCounts[p]; i++) {</span>
+<span class="fc bfc" id="L531" title="All 2 branches covered.">            if (seamNeighbors[p][i] == q) {</span>
+<span class="fc" id="L532">                return true;</span>
+            }
+        }
+<span class="fc" id="L535">        return false;</span>
+    }
+
+    /**
+     * Gets the number of triangles of an edge.
+     *
+     * @param p one end of the edge.
+     * @param q other end of the edge, different from {@code p}.
+     * @return number of triangles having both vertices: zero if there is no edge, one for boundary edges.
+     */
+    int edgeTriangleCount(final int p, final int q) {
+<span class="fc" id="L546">        var count = 0;</span>
+<span class="fc bfc" id="L547" title="All 2 branches covered.">        for (var i = 0; i &lt; valences[p]; i++) {</span>
+<span class="fc bfc" id="L548" title="All 2 branches covered.">            if (hasVertex(vertexTriangles[p][i], q)) {</span>
+<span class="fc" id="L549">                count++;</span>
+            }
+        }
+<span class="fc" id="L552">        return count;</span>
+    }
+
+    /**
+     * Gets the number of times a vertex has changed: it increases for both ends of a collapsed edge, and for the four
+     * vertices of a flipped edge.
+     *
+     * @param v vertex.
+     * @return version of the vertex.
+     */
+    int version(final int v) {
+<span class="fc" id="L563">        return versions[v];</span>
+    }
+
+    /**
+     * Gets the vertices joined to a vertex by an edge.
+     *
+     * @param v vertex.
+     * @return a new array with the neighbors, without repetitions, in the order of the triangles of the vertex.
+     */
+    int[] neighbors(final int v) {
+<span class="fc" id="L573">        stamp++;</span>
+<span class="fc" id="L574">        marks[v] = stamp;</span>
+<span class="fc" id="L575">        final var result = new int[2 * valences[v]];</span>
+<span class="fc" id="L576">        var count = 0;</span>
+<span class="fc bfc" id="L577" title="All 2 branches covered.">        for (var i = 0; i &lt; valences[v]; i++) {</span>
+<span class="fc" id="L578">            final var offset = 3 * vertexTriangles[v][i];</span>
+<span class="fc bfc" id="L579" title="All 2 branches covered.">            for (var k = 0; k &lt; 3; k++) {</span>
+<span class="fc" id="L580">                final var u = corners[offset + k];</span>
+<span class="fc bfc" id="L581" title="All 2 branches covered.">                if (marks[u] != stamp) {</span>
+<span class="fc" id="L582">                    marks[u] = stamp;</span>
+<span class="fc" id="L583">                    result[count++] = u;</span>
+                }
+            }
+        }
+<span class="fc" id="L587">        return Arrays.copyOf(result, count);</span>
+    }
+
+    /**
+     * Checks the link condition of an edge, that is, whether collapsing it keeps the topology of the surface. The edge
+     * must have one or two triangles, the common neighbors of its ends must be the opposite vertices of those
+     * triangles, an interior edge must not join two boundary vertices, no two triangles can become equal, at least one
+     * triangle must remain around the merged vertex, and a triangle whose three edges are on the boundary cannot be
+     * removed, because it joins the parts that it touches at its vertices. Fixed and seam vertices are not considered
+     * here.
+     *
+     * @param p one end of the edge.
+     * @param q other end of the edge.
+     * @return {@code true} if the edge can be collapsed.
+     */
+    boolean canCollapse(final int p, final int q) {
+<span class="fc bfc" id="L603" title="All 2 branches covered.">        if (p == q) {</span>
+<span class="fc" id="L604">            return false;</span>
+        }
+<span class="fc" id="L606">        var shared = 0;</span>
+<span class="fc" id="L607">        var first = -1;</span>
+<span class="fc" id="L608">        var second = -1;</span>
+<span class="fc bfc" id="L609" title="All 2 branches covered.">        for (var i = 0; i &lt; valences[p]; i++) {</span>
+<span class="fc" id="L610">            final var t = vertexTriangles[p][i];</span>
+<span class="fc bfc" id="L611" title="All 2 branches covered.">            if (hasVertex(t, q)) {</span>
+<span class="fc bfc" id="L612" title="All 2 branches covered.">                if (shared == 0) {</span>
+<span class="fc" id="L613">                    first = opposite(t, p, q);</span>
+                } else {
+<span class="fc" id="L615">                    second = opposite(t, p, q);</span>
+                }
+<span class="fc" id="L617">                shared++;</span>
+            }
+        }
+<span class="fc bfc" id="L620" title="All 12 branches covered.">        if (shared == 0 || shared &gt; 2 || valences[p] + valences[q] == 2 * shared</span>
+                || (shared == 2 &amp;&amp; boundary[p] &amp;&amp; boundary[q])) {
+<span class="fc" id="L622">            return false;</span>
+        }
+<span class="fc bfc" id="L624" title="All 2 branches covered.">        if (countCommonNeighbors(p, q) != shared) {</span>
+<span class="fc" id="L625">            return false;</span>
+        }
+<span class="fc bfc" id="L627" title="All 6 branches covered.">        if (shared == 1 &amp;&amp; edgeTriangleCount(p, first) == 1 &amp;&amp; edgeTriangleCount(q, first) == 1) {</span>
+<span class="fc" id="L628">            return false;</span>
+        }
+        // on a tetrahedron, the two triangles opposite to the edge would become the same one
+<span class="fc bfc" id="L631" title="All 6 branches covered.">        return shared != 2 || !hasTriangle(p, first, second) || !hasTriangle(q, first, second);</span>
+    }
+
+    /**
+     * Collapses an edge: its triangles are removed, {@code q} is merged into {@code p}, and {@code p} is moved. The
+     * wedges of both ends are paired through the removed triangles, and each pair is interpolated. Fixed, boundary and
+     * seam properties of {@code q} are inherited by {@code p}.
+     * &lt;p&gt;
+     * The edge must satisfy {@link #canCollapse(int, int)}, and the caller must respect these restrictions: a fixed
+     * vertex is not moved (the new position is its own, with {@code t} equal to 0 or 1), two fixed vertices are not
+     * collapsed, a seam vertex is not moved towards a vertex without seams, and two seam vertices are only collapsed
+     * along a seam edge.
+     *
+     * @param p        end of the edge that remains.
+     * @param q        end of the edge that is removed.
+     * @param position new position of {@code p}. It is copied.
+     * @param t        parameter of the new position along the edge, from 0 (at {@code p}) to 1 (at {@code q}), used to
+     *                 interpolate the attributes.
+     */
+    void collapse(final int p, final int q, final double[] position, final double t) {
+<span class="fc" id="L651">        final var shared = new int[2];</span>
+<span class="fc" id="L652">        var count = 0;</span>
+<span class="fc bfc" id="L653" title="All 2 branches covered.">        for (var i = 0; i &lt; valences[p]; i++) {</span>
+<span class="fc" id="L654">            final var triangle = vertexTriangles[p][i];</span>
+<span class="fc bfc" id="L655" title="All 2 branches covered.">            if (hasVertex(triangle, q)) {</span>
+<span class="fc" id="L656">                shared[count++] = triangle;</span>
+            }
+        }
+
+<span class="fc" id="L660">        mergeWedges(p, q, shared, count, t);</span>
+
+<span class="fc" id="L662">        removeSeamEdge(p, q);</span>
+<span class="fc bfc" id="L663" title="All 2 branches covered.">        while (seamCounts[q] &gt; 0) {</span>
+<span class="fc" id="L664">            final var u = seamNeighbors[q][seamCounts[q] - 1];</span>
+<span class="fc" id="L665">            removeSeamEdge(q, u);</span>
+<span class="pc bpc" id="L666" title="1 of 2 branches missed.">            if (!isSeamEdge(p, u)) {</span>
+<span class="fc" id="L667">                addSeamNeighbor(p, u);</span>
+<span class="fc" id="L668">                addSeamNeighbor(u, p);</span>
+            }
+<span class="fc" id="L670">        }</span>
+
+<span class="fc bfc" id="L672" title="All 2 branches covered.">        for (var i = 0; i &lt; count; i++) {</span>
+<span class="fc" id="L673">            final var triangle = shared[i];</span>
+<span class="fc" id="L674">            alive[triangle] = false;</span>
+<span class="fc" id="L675">            liveTriangles--;</span>
+<span class="fc bfc" id="L676" title="All 2 branches covered.">            for (var k = 0; k &lt; 3; k++) {</span>
+<span class="fc" id="L677">                removeTriangle(corners[3 * triangle + k], triangle);</span>
+            }
+        }
+
+<span class="fc" id="L681">        final var merged = valences[p] + valences[q];</span>
+<span class="fc bfc" id="L682" title="All 2 branches covered.">        if (merged &gt; vertexTriangles[p].length) {</span>
+<span class="fc" id="L683">            vertexTriangles[p] = Arrays.copyOf(vertexTriangles[p], Math.max(merged, 2 * vertexTriangles[p].length));</span>
+        }
+<span class="fc bfc" id="L685" title="All 2 branches covered.">        for (var i = 0; i &lt; valences[q]; i++) {</span>
+<span class="fc" id="L686">            final var triangle = vertexTriangles[q][i];</span>
+<span class="fc" id="L687">            replaceCorner(triangle, q, p);</span>
+<span class="fc" id="L688">            vertexTriangles[p][valences[p]++] = triangle;</span>
+        }
+<span class="fc" id="L690">        valences[q] = 0;</span>
+
+        // edges to opposite vertices may have lost all their triangles
+<span class="fc bfc" id="L693" title="All 2 branches covered.">        for (var i = 0; i &lt; count; i++) {</span>
+<span class="fc" id="L694">            final var u = opposite(shared[i], p, q);</span>
+<span class="pc bpc" id="L695" title="1 of 2 branches missed.">            if (edgeTriangleCount(p, u) == 0) {</span>
+<span class="nc" id="L696">                removeSeamEdge(p, u);</span>
+            }
+        }
+
+<span class="fc" id="L700">        System.arraycopy(position, 0, positions, 3 * p, 3);</span>
+<span class="fc" id="L701">        fixed[p] |= fixed[q];</span>
+<span class="fc" id="L702">        boundary[p] |= boundary[q];</span>
+<span class="fc" id="L703">        versions[p]++;</span>
+<span class="fc" id="L704">        versions[q]++;</span>
+<span class="fc" id="L705">    }</span>
+
+    /**
+     * Indicates whether an edge can be flipped: it must have two triangles with consistent orientation, not be a seam
+     * edge, and the edge joining the opposite vertices must not exist yet. The geometry is not checked.
+     *
+     * @param u one end of the edge.
+     * @param r other end of the edge.
+     * @return {@code true} if the edge can be flipped.
+     */
+    boolean canFlip(final int u, final int r) {
+<span class="fc bfc" id="L716" title="All 6 branches covered.">        if (u == r || edgeTriangleCount(u, r) != 2 || isSeamEdge(u, r)) {</span>
+<span class="fc" id="L717">            return false;</span>
+        }
+<span class="fc" id="L719">        final var flip = new int[4];</span>
+<span class="fc" id="L720">        flipTriangles(u, r, flip);</span>
+<span class="pc bpc" id="L721" title="1 of 4 branches missed.">        return flip[2] != flip[3] &amp;&amp; isDirected(flip[0], u, r) != isDirected(flip[1], u, r)</span>
+<span class="fc bfc" id="L722" title="All 2 branches covered.">                &amp;&amp; edgeTriangleCount(flip[2], flip[3]) == 0;</span>
+    }
+
+    /**
+     * Gets the triangles and vertices involved in the flip of an edge with two triangles. Flipping the edge replaces
+     * {@code r} by {@code b} in triangle {@code t1}, and {@code u} by {@code a} in triangle {@code t2}, where
+     * {@code a} and {@code b} are the vertices opposite to the edge in {@code t1} and {@code t2}.
+     *
+     * @param u      one end of the edge.
+     * @param r      other end of the edge.
+     * @param result array of length 4 where {@code t1}, {@code t2}, {@code a} and {@code b} are stored.
+     */
+    void flipTriangles(final int u, final int r, final int[] result) {
+<span class="fc" id="L735">        var count = 0;</span>
+<span class="fc bfc" id="L736" title="All 4 branches covered.">        for (var i = 0; i &lt; valences[u] &amp;&amp; count &lt; 2; i++) {</span>
+<span class="fc" id="L737">            final var t = vertexTriangles[u][i];</span>
+<span class="fc bfc" id="L738" title="All 2 branches covered.">            if (hasVertex(t, r)) {</span>
+<span class="fc" id="L739">                result[count] = t;</span>
+<span class="fc" id="L740">                result[count + 2] = opposite(t, u, r);</span>
+<span class="fc" id="L741">                count++;</span>
+            }
+        }
+<span class="fc" id="L744">    }</span>
+
+    /**
+     * Flips an edge satisfying {@link #canFlip(int, int)}, replacing it by the edge that joins the opposite vertices.
+     *
+     * @param u one end of the edge.
+     * @param r other end of the edge.
+     */
+    void flip(final int u, final int r) {
+<span class="fc" id="L753">        final var flip = new int[4];</span>
+<span class="fc" id="L754">        flipTriangles(u, r, flip);</span>
+<span class="fc" id="L755">        final var t1 = flip[0];</span>
+<span class="fc" id="L756">        final var t2 = flip[1];</span>
+<span class="fc" id="L757">        final var a = flip[2];</span>
+<span class="fc" id="L758">        final var b = flip[3];</span>
+<span class="fc" id="L759">        final var wedgeA = cornerWedges[cornerOf(t1, a)];</span>
+<span class="fc" id="L760">        final var wedgeB = cornerWedges[cornerOf(t2, b)];</span>
+
+<span class="fc" id="L762">        final var corner1 = cornerOf(t1, r);</span>
+<span class="fc" id="L763">        corners[corner1] = b;</span>
+<span class="fc" id="L764">        cornerWedges[corner1] = wedgeB;</span>
+<span class="fc" id="L765">        final var corner2 = cornerOf(t2, u);</span>
+<span class="fc" id="L766">        corners[corner2] = a;</span>
+<span class="fc" id="L767">        cornerWedges[corner2] = wedgeA;</span>
+
+<span class="fc" id="L769">        removeTriangle(r, t1);</span>
+<span class="fc" id="L770">        addTriangle(b, t1);</span>
+<span class="fc" id="L771">        removeTriangle(u, t2);</span>
+<span class="fc" id="L772">        addTriangle(a, t2);</span>
+<span class="fc" id="L773">        versions[u]++;</span>
+<span class="fc" id="L774">        versions[r]++;</span>
+<span class="fc" id="L775">        versions[a]++;</span>
+<span class="fc" id="L776">        versions[b]++;</span>
+<span class="fc" id="L777">    }</span>
+
+    /**
+     * Builds a mesh with the current state. It has one vertex for every wedge in use, in increasing wedge order, and
+     * the live triangles in their original order, keeping the order of their corners.
+     *
+     * @return a new mesh with the same kinds of attributes as the input one.
+     */
+    TriangleMesh3D toMesh() {
+<span class="fc" id="L786">        final var wedgeVertices = new int[numberOfWedges];</span>
+<span class="fc" id="L787">        Arrays.fill(wedgeVertices, -1);</span>
+<span class="fc bfc" id="L788" title="All 2 branches covered.">        for (var t = 0; t &lt; alive.length; t++) {</span>
+<span class="fc bfc" id="L789" title="All 2 branches covered.">            if (alive[t]) {</span>
+<span class="fc bfc" id="L790" title="All 2 branches covered.">                for (var k = 0; k &lt; 3; k++) {</span>
+<span class="fc" id="L791">                    wedgeVertices[cornerWedges[3 * t + k]] = corners[3 * t + k];</span>
+                }
+            }
+        }
+
+<span class="fc" id="L796">        var vertices = 0;</span>
+<span class="fc" id="L797">        final var wedgeIndices = new int[numberOfWedges];</span>
+<span class="fc bfc" id="L798" title="All 2 branches covered.">        for (var w = 0; w &lt; numberOfWedges; w++) {</span>
+<span class="fc bfc" id="L799" title="All 2 branches covered.">            if (wedgeVertices[w] &gt;= 0) {</span>
+<span class="fc" id="L800">                wedgeIndices[w] = vertices++;</span>
+            }
+        }
+
+<span class="fc" id="L804">        final var indices = new int[3 * liveTriangles];</span>
+<span class="fc bfc" id="L805" title="All 2 branches covered.">        final var groups = triangleGroups != null ? new int[liveTriangles] : null;</span>
+<span class="fc" id="L806">        var pos = 0;</span>
+<span class="fc bfc" id="L807" title="All 2 branches covered.">        for (var t = 0; t &lt; alive.length; t++) {</span>
+<span class="fc bfc" id="L808" title="All 2 branches covered.">            if (alive[t]) {</span>
+<span class="fc bfc" id="L809" title="All 2 branches covered.">                if (groups != null) {</span>
+<span class="fc" id="L810">                    groups[pos / 3] = triangleGroups[t];</span>
+                }
+<span class="fc bfc" id="L812" title="All 2 branches covered.">                for (var k = 0; k &lt; 3; k++) {</span>
+<span class="fc" id="L813">                    indices[pos++] = wedgeIndices[cornerWedges[3 * t + k]];</span>
+                }
+            }
+        }
+
+<span class="fc" id="L818">        final var coordinates = new double[3 * vertices];</span>
+<span class="fc bfc" id="L819" title="All 2 branches covered.">        final var normals = hasNormals ? new double[TriangleMesh3D.NORMAL_COMPONENTS * vertices] : null;</span>
+<span class="fc bfc" id="L820" title="All 2 branches covered.">        final var colors = colorComponents &gt; 0 ? new float[colorComponents * vertices] : null;</span>
+<span class="fc bfc" id="L821" title="All 2 branches covered.">        final var textureCoordinates = hasTextureCoordinates</span>
+<span class="fc" id="L822">                ? new float[TriangleMesh3D.TEXTURE_COMPONENTS * vertices] : null;</span>
+<span class="fc bfc" id="L823" title="All 2 branches covered.">        final var textureCoordinates2 = hasTextureCoordinates2</span>
+<span class="fc" id="L824">                ? new float[TriangleMesh3D.TEXTURE_COMPONENTS * vertices] : null;</span>
+<span class="fc bfc" id="L825" title="All 2 branches covered.">        final var extraAttributes = extraAttributeComponents &gt; 0</span>
+<span class="fc" id="L826">                ? new float[extraAttributeComponents * vertices] : null;</span>
+<span class="fc bfc" id="L827" title="All 2 branches covered.">        for (var w = 0; w &lt; numberOfWedges; w++) {</span>
+<span class="fc bfc" id="L828" title="All 2 branches covered.">            if (wedgeVertices[w] &lt; 0) {</span>
+<span class="fc" id="L829">                continue;</span>
+            }
+<span class="fc" id="L831">            final var v = wedgeIndices[w];</span>
+<span class="fc" id="L832">            System.arraycopy(positions, 3 * wedgeVertices[w], coordinates, 3 * v, 3);</span>
+<span class="fc" id="L833">            var offset = w * stride;</span>
+<span class="fc bfc" id="L834" title="All 2 branches covered.">            if (normals != null) {</span>
+<span class="fc" id="L835">                System.arraycopy(attributes, offset, normals, TriangleMesh3D.NORMAL_COMPONENTS * v,</span>
+                        TriangleMesh3D.NORMAL_COMPONENTS);
+<span class="fc" id="L837">                offset += TriangleMesh3D.NORMAL_COMPONENTS;</span>
+            }
+<span class="fc" id="L839">            offset = writeFloats(offset, colors, v, colorComponents);</span>
+<span class="fc" id="L840">            offset = writeFloats(offset, textureCoordinates, v, TriangleMesh3D.TEXTURE_COMPONENTS);</span>
+<span class="fc" id="L841">            offset = writeFloats(offset, textureCoordinates2, v, TriangleMesh3D.TEXTURE_COMPONENTS);</span>
+<span class="fc" id="L842">            writeFloats(offset, extraAttributes, v, extraAttributeComponents);</span>
+        }
+
+<span class="fc" id="L845">        final var result = new TriangleMesh3D(coordinates, indices, normals, colors, colorComponents,</span>
+                textureCoordinates, textureCoordinates2);
+<span class="fc" id="L847">        result.setTriangleGroups(groups);</span>
+<span class="fc" id="L848">        result.setExtraAttributes(extraAttributes, extraAttributeComponents);</span>
+<span class="fc" id="L849">        return result;</span>
+    }
+
+    /**
+     * Computes, for each vertex, the sum of the areas of the kept triangles using it.
+     *
+     * @param mesh      mesh.
+     * @param indices   indices of the mesh.
+     * @param kept      triangles taken into account.
+     * @param triangles number of values used in {@code kept}.
+     * @return the sum of areas of each vertex.
+     */
+    private static double[] vertexAreas(final TriangleMesh3D mesh, final int[] indices, final int[] kept,
+                                        final int triangles) {
+<span class="fc" id="L863">        final var result = new double[mesh.getNumberOfVertices()];</span>
+<span class="fc bfc" id="L864" title="All 2 branches covered.">        for (var t = 0; t &lt; triangles; t++) {</span>
+<span class="fc" id="L865">            final var area = mesh.getTriangleArea(kept[t]);</span>
+<span class="fc bfc" id="L866" title="All 2 branches covered.">            for (var k = 0; k &lt; 3; k++) {</span>
+<span class="fc" id="L867">                result[indices[3 * kept[t] + k]] += area;</span>
+            }
+        }
+<span class="fc" id="L870">        return result;</span>
+    }
+
+    /**
+     * Copies the attributes of one input vertex.
+     *
+     * @param vertex              input vertex.
+     * @param normals             input normals, or {@code null}.
+     * @param colors              input colors, or {@code null}.
+     * @param textureCoordinates  input texture coordinates, or {@code null}.
+     * @param textureCoordinates2 input second texture coordinates, or {@code null}.
+     * @param extraAttributes     input extra attributes, or {@code null}.
+     * @param result              array of length {@link #stride} where the attributes are stored.
+     */
+    private void readAttributes(final int vertex, final double[] normals, final float[] colors,
+                                final float[] textureCoordinates, final float[] textureCoordinates2,
+                                final float[] extraAttributes, final double[] result) {
+<span class="fc" id="L887">        var offset = 0;</span>
+<span class="fc bfc" id="L888" title="All 2 branches covered.">        if (normals != null) {</span>
+<span class="fc" id="L889">            System.arraycopy(normals, TriangleMesh3D.NORMAL_COMPONENTS * vertex, result, offset,</span>
+                    TriangleMesh3D.NORMAL_COMPONENTS);
+<span class="fc" id="L891">            offset += TriangleMesh3D.NORMAL_COMPONENTS;</span>
+        }
+<span class="fc" id="L893">        offset = readFloats(vertex, colors, colorComponents, result, offset);</span>
+<span class="fc" id="L894">        offset = readFloats(vertex, textureCoordinates, TriangleMesh3D.TEXTURE_COMPONENTS, result, offset);</span>
+<span class="fc" id="L895">        offset = readFloats(vertex, textureCoordinates2, TriangleMesh3D.TEXTURE_COMPONENTS, result, offset);</span>
+<span class="fc" id="L896">        readFloats(vertex, extraAttributes, extraAttributeComponents, result, offset);</span>
+<span class="fc" id="L897">    }</span>
+
+    /**
+     * Indicates whether a wedge has the given attributes ({@code -0.0} and {@code 0.0} are the same value).
+     *
+     * @param allAttributes attributes of the wedges.
+     * @param wedge         wedge.
+     * @param values        attributes to compare with.
+     * @return {@code true} if all attributes are equal.
+     */
+    private boolean sameAttributes(final double[] allAttributes, final int wedge, final double[] values) {
+<span class="fc bfc" id="L908" title="All 2 branches covered.">        for (var i = 0; i &lt; stride; i++) {</span>
+<span class="fc bfc" id="L909" title="All 2 branches covered.">            if (Double.compare(allAttributes[wedge * stride + i] + 0.0, values[i] + 0.0) != 0) {</span>
+<span class="fc" id="L910">                return false;</span>
+            }
+        }
+<span class="fc" id="L913">        return true;</span>
+    }
+
+    /**
+     * Finds the boundary, seam and fixed vertices.
+     *
+     * @param lockBoundary whether boundary vertices are fixed.
+     * @param lockSeams    whether seam vertices are fixed.
+     */
+    private void classify(final boolean lockBoundary, final boolean lockSeams) {
+<span class="fc" id="L923">        final var vertices = valences.length;</span>
+<span class="fc" id="L924">        var maximumValence = 0;</span>
+<span class="fc bfc" id="L925" title="All 2 branches covered.">        for (final var valence : valences) {</span>
+<span class="fc" id="L926">            maximumValence = Math.max(maximumValence, valence);</span>
+        }
+        // data of the edges around the current vertex
+<span class="fc" id="L929">        final var slots = new int[vertices];</span>
+<span class="fc" id="L930">        final var neighbors = new int[2 * maximumValence];</span>
+<span class="fc" id="L931">        final var edgeCounts = new int[2 * maximumValence];</span>
+<span class="fc" id="L932">        final var firstTriangles = new int[2 * maximumValence];</span>
+<span class="fc" id="L933">        final var seams = new boolean[2 * maximumValence];</span>
+        // union-find of the triangles around the current vertex
+<span class="fc" id="L935">        final var parents = new int[maximumValence];</span>
+<span class="fc" id="L936">        final var wedgeMarks = new int[numberOfWedges];</span>
+
+<span class="fc bfc" id="L938" title="All 2 branches covered.">        for (var v = 0; v &lt; vertices; v++) {</span>
+<span class="fc" id="L939">            stamp++;</span>
+<span class="fc" id="L940">            var edges = 0;</span>
+<span class="fc" id="L941">            var wedges = 0;</span>
+<span class="fc" id="L942">            var fans = valences[v];</span>
+<span class="fc bfc" id="L943" title="All 2 branches covered.">            for (var i = 0; i &lt; valences[v]; i++) {</span>
+<span class="fc" id="L944">                parents[i] = i;</span>
+<span class="fc" id="L945">                final var t = vertexTriangles[v][i];</span>
+<span class="fc" id="L946">                final var wedge = cornerWedges[cornerOf(t, v)];</span>
+<span class="fc bfc" id="L947" title="All 2 branches covered.">                if (wedgeMarks[wedge] != stamp) {</span>
+<span class="fc" id="L948">                    wedgeMarks[wedge] = stamp;</span>
+<span class="fc" id="L949">                    wedges++;</span>
+                }
+<span class="fc bfc" id="L951" title="All 2 branches covered.">                for (var k = 0; k &lt; 3; k++) {</span>
+<span class="fc" id="L952">                    final var u = corners[3 * t + k];</span>
+<span class="fc bfc" id="L953" title="All 2 branches covered.">                    if (u == v) {</span>
+<span class="fc" id="L954">                        continue;</span>
+                    }
+<span class="fc bfc" id="L956" title="All 2 branches covered.">                    if (marks[u] != stamp) {</span>
+<span class="fc" id="L957">                        marks[u] = stamp;</span>
+<span class="fc" id="L958">                        slots[u] = edges;</span>
+<span class="fc" id="L959">                        neighbors[edges] = u;</span>
+<span class="fc" id="L960">                        edgeCounts[edges] = 1;</span>
+<span class="fc" id="L961">                        firstTriangles[edges] = i;</span>
+<span class="fc" id="L962">                        seams[edges] = false;</span>
+<span class="fc" id="L963">                        edges++;</span>
+                    } else {
+<span class="fc" id="L965">                        final var edge = slots[u];</span>
+<span class="fc" id="L966">                        edgeCounts[edge]++;</span>
+<span class="fc" id="L967">                        final var other = vertexTriangles[v][firstTriangles[edge]];</span>
+<span class="fc bfc" id="L968" title="All 2 branches covered.">                        seams[edge] |= wedge != cornerWedges[cornerOf(other, v)]</span>
+<span class="fc bfc" id="L969" title="All 2 branches covered.">                                || cornerWedges[3 * t + k] != cornerWedges[cornerOf(other, u)];</span>
+<span class="fc" id="L970">                        final var root1 = root(parents, i);</span>
+<span class="fc" id="L971">                        final var root2 = root(parents, firstTriangles[edge]);</span>
+<span class="fc bfc" id="L972" title="All 2 branches covered.">                        if (root1 != root2) {</span>
+<span class="fc" id="L973">                            parents[root1] = root2;</span>
+<span class="fc" id="L974">                            fans--;</span>
+                        }
+                    }
+                }
+            }
+
+<span class="fc" id="L980">            var boundaryEdges = 0;</span>
+<span class="fc" id="L981">            var nonManifold = false;</span>
+<span class="fc bfc" id="L982" title="All 2 branches covered.">            for (var edge = 0; edge &lt; edges; edge++) {</span>
+<span class="fc bfc" id="L983" title="All 2 branches covered.">                if (edgeCounts[edge] == 1) {</span>
+<span class="fc" id="L984">                    boundaryEdges++;</span>
+<span class="fc bfc" id="L985" title="All 2 branches covered.">                } else if (edgeCounts[edge] &gt; 2) {</span>
+<span class="fc" id="L986">                    nonManifold = true;</span>
+<span class="fc bfc" id="L987" title="All 2 branches covered.">                } else if (seams[edge]) {</span>
+<span class="fc" id="L988">                    addSeamNeighbor(v, neighbors[edge]);</span>
+                }
+            }
+
+<span class="fc bfc" id="L992" title="All 2 branches covered.">            boundary[v] = boundaryEdges &gt; 0;</span>
+<span class="fc" id="L993">            final var seamCount = seamCounts[v];</span>
+<span class="fc bfc" id="L994" title="All 4 branches covered.">            final var validSeam = seamCount == 0 ? wedges &lt; 2</span>
+<span class="pc bpc" id="L995" title="2 of 6 branches missed.">                    : seamCount == 2 &amp;&amp; wedges == 2 &amp;&amp; boundaryEdges == 0;</span>
+<span class="pc bpc" id="L996" title="1 of 16 branches missed.">            fixed[v] = nonManifold || fans &gt; 1 || boundaryEdges &gt; 2 || !validSeam</span>
+                    || (lockBoundary &amp;&amp; boundary[v]) || (lockSeams &amp;&amp; seamCount &gt; 0);
+        }
+<span class="fc" id="L999">    }</span>
+
+    /**
+     * Merges the wedges of the ends of a collapsed edge, paired through the triangles of the edge.
+     *
+     * @param p      end of the edge that remains.
+     * @param q      end of the edge that is removed.
+     * @param shared triangles of the edge.
+     * @param count  number of triangles of the edge.
+     * @param t      interpolation parameter from {@code p} to {@code q}.
+     */
+    private void mergeWedges(final int p, final int q, final int[] shared, final int count, final double t) {
+<span class="fc" id="L1011">        final var a0 = cornerWedges[cornerOf(shared[0], p)];</span>
+<span class="fc" id="L1012">        final var b0 = cornerWedges[cornerOf(shared[0], q)];</span>
+<span class="fc bfc" id="L1013" title="All 2 branches covered.">        final var a1 = count == 2 ? cornerWedges[cornerOf(shared[1], p)] : a0;</span>
+<span class="fc bfc" id="L1014" title="All 2 branches covered.">        final var b1 = count == 2 ? cornerWedges[cornerOf(shared[1], q)] : b0;</span>
+
+<span class="fc" id="L1016">        interpolate(a0, b0, t);</span>
+<span class="fc" id="L1017">        replaceWedge(p, q, b0, a0);</span>
+<span class="fc bfc" id="L1018" title="All 2 branches covered.">        if (a1 == a0) {</span>
+<span class="fc" id="L1019">            replaceWedge(p, q, b1, a0);</span>
+<span class="pc bpc" id="L1020" title="1 of 2 branches missed.">        } else if (b1 == b0) {</span>
+<span class="nc" id="L1021">            replaceWedge(p, q, a1, a0);</span>
+        } else {
+<span class="fc" id="L1023">            interpolate(a1, b1, t);</span>
+<span class="fc" id="L1024">            replaceWedge(p, q, b1, a1);</span>
+        }
+<span class="fc" id="L1026">    }</span>
+
+    /**
+     * Interpolates the attributes of two wedges into the first one. Interpolated normals are normalized.
+     *
+     * @param a wedge at parameter 0, where the result is stored.
+     * @param b wedge at parameter 1.
+     * @param t interpolation parameter.
+     */
+    private void interpolate(final int a, final int b, final double t) {
+<span class="fc bfc" id="L1036" title="All 2 branches covered.">        if (t &lt;= 0.0) {</span>
+<span class="fc" id="L1037">            return;</span>
+        }
+<span class="fc" id="L1039">        final var offsetA = a * stride;</span>
+<span class="fc" id="L1040">        final var offsetB = b * stride;</span>
+<span class="fc bfc" id="L1041" title="All 2 branches covered.">        if (t &gt;= 1.0) {</span>
+<span class="fc" id="L1042">            System.arraycopy(attributes, offsetB, attributes, offsetA, stride);</span>
+<span class="fc" id="L1043">            return;</span>
+        }
+<span class="fc bfc" id="L1045" title="All 2 branches covered.">        for (var i = 0; i &lt; stride; i++) {</span>
+<span class="fc" id="L1046">            attributes[offsetA + i] += t * (attributes[offsetB + i] - attributes[offsetA + i]);</span>
+        }
+<span class="fc bfc" id="L1048" title="All 2 branches covered.">        if (hasNormals) {</span>
+<span class="fc" id="L1049">            final var x = attributes[offsetA];</span>
+<span class="fc" id="L1050">            final var y = attributes[offsetA + 1];</span>
+<span class="fc" id="L1051">            final var z = attributes[offsetA + 2];</span>
+<span class="fc" id="L1052">            final var length = Math.sqrt(x * x + y * y + z * z);</span>
+<span class="pc bpc" id="L1053" title="1 of 2 branches missed.">            if (length &gt; 0.0) {</span>
+<span class="fc" id="L1054">                attributes[offsetA] = x / length;</span>
+<span class="fc" id="L1055">                attributes[offsetA + 1] = y / length;</span>
+<span class="fc" id="L1056">                attributes[offsetA + 2] = z / length;</span>
+            }
+        }
+<span class="fc" id="L1059">    }</span>
+
+    /**
+     * Replaces a wedge in all the triangles around two vertices.
+     *
+     * @param p    first vertex.
+     * @param q    second vertex.
+     * @param from wedge to be replaced.
+     * @param to   new wedge.
+     */
+    private void replaceWedge(final int p, final int q, final int from, final int to) {
+<span class="pc bpc" id="L1070" title="1 of 2 branches missed.">        if (from == to) {</span>
+<span class="nc" id="L1071">            return;</span>
+        }
+<span class="fc" id="L1073">        replaceWedge(p, from, to);</span>
+<span class="fc" id="L1074">        replaceWedge(q, from, to);</span>
+<span class="fc" id="L1075">    }</span>
+
+    /**
+     * Replaces a wedge in all the triangles around one vertex.
+     *
+     * @param v    vertex.
+     * @param from wedge to be replaced.
+     * @param to   new wedge.
+     */
+    private void replaceWedge(final int v, final int from, final int to) {
+<span class="fc bfc" id="L1085" title="All 2 branches covered.">        for (var i = 0; i &lt; valences[v]; i++) {</span>
+<span class="fc" id="L1086">            final var offset = 3 * vertexTriangles[v][i];</span>
+<span class="fc bfc" id="L1087" title="All 2 branches covered.">            for (var k = 0; k &lt; 3; k++) {</span>
+<span class="fc bfc" id="L1088" title="All 2 branches covered.">                if (cornerWedges[offset + k] == from) {</span>
+<span class="fc" id="L1089">                    cornerWedges[offset + k] = to;</span>
+                }
+            }
+        }
+<span class="fc" id="L1093">    }</span>
+
+    /**
+     * Counts the vertices that are neighbors of both ends of an edge.
+     *
+     * @param p one end of the edge.
+     * @param q other end of the edge.
+     * @return number of common neighbors.
+     */
+    private int countCommonNeighbors(final int p, final int q) {
+<span class="fc" id="L1103">        stamp += 2;</span>
+<span class="fc" id="L1104">        final var neighborOfP = stamp - 1;</span>
+<span class="fc bfc" id="L1105" title="All 2 branches covered.">        for (var i = 0; i &lt; valences[p]; i++) {</span>
+<span class="fc" id="L1106">            final var offset = 3 * vertexTriangles[p][i];</span>
+<span class="fc bfc" id="L1107" title="All 2 branches covered.">            for (var k = 0; k &lt; 3; k++) {</span>
+<span class="fc" id="L1108">                marks[corners[offset + k]] = neighborOfP;</span>
+            }
+        }
+<span class="fc" id="L1111">        marks[p] = stamp;</span>
+<span class="fc" id="L1112">        marks[q] = stamp;</span>
+<span class="fc" id="L1113">        var count = 0;</span>
+<span class="fc bfc" id="L1114" title="All 2 branches covered.">        for (var i = 0; i &lt; valences[q]; i++) {</span>
+<span class="fc" id="L1115">            final var offset = 3 * vertexTriangles[q][i];</span>
+<span class="fc bfc" id="L1116" title="All 2 branches covered.">            for (var k = 0; k &lt; 3; k++) {</span>
+<span class="fc" id="L1117">                final var u = corners[offset + k];</span>
+<span class="fc bfc" id="L1118" title="All 2 branches covered.">                if (marks[u] == neighborOfP) {</span>
+<span class="fc" id="L1119">                    marks[u] = stamp;</span>
+<span class="fc" id="L1120">                    count++;</span>
+                }
+            }
+        }
+<span class="fc" id="L1124">        return count;</span>
+    }
+
+    /**
+     * Indicates whether there is a triangle with the given vertices.
+     *
+     * @param v first vertex.
+     * @param a second vertex.
+     * @param b third vertex.
+     * @return {@code true} if there is such a triangle.
+     */
+    private boolean hasTriangle(final int v, final int a, final int b) {
+<span class="fc bfc" id="L1136" title="All 2 branches covered.">        for (var i = 0; i &lt; valences[v]; i++) {</span>
+<span class="fc" id="L1137">            final var t = vertexTriangles[v][i];</span>
+<span class="fc bfc" id="L1138" title="All 4 branches covered.">            if (hasVertex(t, a) &amp;&amp; hasVertex(t, b)) {</span>
+<span class="fc" id="L1139">                return true;</span>
+            }
+        }
+<span class="fc" id="L1142">        return false;</span>
+    }
+
+    /**
+     * Gets the vertex of a triangle that is not an end of an edge.
+     *
+     * @param t triangle.
+     * @param p one end of the edge.
+     * @param q other end of the edge.
+     * @return the opposite vertex.
+     */
+    private int opposite(final int t, final int p, final int q) {
+<span class="pc bpc" id="L1154" title="1 of 2 branches missed.">        for (var k = 0; k &lt; 3; k++) {</span>
+<span class="fc" id="L1155">            final var v = corners[3 * t + k];</span>
+<span class="fc bfc" id="L1156" title="All 4 branches covered.">            if (v != p &amp;&amp; v != q) {</span>
+<span class="fc" id="L1157">                return v;</span>
+            }
+        }
+<span class="nc" id="L1160">        throw new IllegalStateException(&quot;Degenerate triangle&quot;);</span>
+    }
+
+    /**
+     * Indicates whether a triangle goes from one vertex to another one in its winding order.
+     *
+     * @param t triangle.
+     * @param u first vertex.
+     * @param r second vertex.
+     * @return {@code true} if {@code r} follows {@code u}.
+     */
+    private boolean isDirected(final int t, final int u, final int r) {
+<span class="fc bfc" id="L1172" title="All 2 branches covered.">        return corners[3 * t + (cornerOf(t, u) - 3 * t + 1) % 3] == r;</span>
+    }
+
+    /**
+     * Gets the position in the corner arrays of a vertex of a triangle.
+     *
+     * @param t triangle.
+     * @param v vertex of the triangle.
+     * @return index of the corner.
+     */
+    private int cornerOf(final int t, final int v) {
+<span class="fc" id="L1183">        final var offset = 3 * t;</span>
+<span class="fc bfc" id="L1184" title="All 2 branches covered.">        if (corners[offset] == v) {</span>
+<span class="fc" id="L1185">            return offset;</span>
+        }
+<span class="fc bfc" id="L1187" title="All 2 branches covered.">        return corners[offset + 1] == v ? offset + 1 : offset + 2;</span>
+    }
+
+    /**
+     * Replaces a vertex of a triangle.
+     *
+     * @param t    triangle.
+     * @param from vertex to be replaced.
+     * @param to   new vertex.
+     */
+    private void replaceCorner(final int t, final int from, final int to) {
+<span class="fc" id="L1198">        corners[cornerOf(t, from)] = to;</span>
+<span class="fc" id="L1199">    }</span>
+
+    /**
+     * Appends a triangle to the list of a vertex.
+     *
+     * @param v vertex.
+     * @param t triangle.
+     */
+    private void addTriangle(final int v, final int t) {
+<span class="fc bfc" id="L1208" title="All 2 branches covered.">        if (valences[v] == vertexTriangles[v].length) {</span>
+<span class="fc" id="L1209">            vertexTriangles[v] = Arrays.copyOf(vertexTriangles[v], 2 * valences[v] + 1);</span>
+        }
+<span class="fc" id="L1211">        vertexTriangles[v][valences[v]++] = t;</span>
+<span class="fc" id="L1212">    }</span>
+
+    /**
+     * Removes a triangle from the list of a vertex, keeping the order of the other ones.
+     *
+     * @param v vertex.
+     * @param t triangle, which must be in the list.
+     */
+    private void removeTriangle(final int v, final int t) {
+<span class="fc" id="L1221">        final var list = vertexTriangles[v];</span>
+<span class="fc" id="L1222">        var i = 0;</span>
+<span class="fc bfc" id="L1223" title="All 2 branches covered.">        while (list[i] != t) {</span>
+<span class="fc" id="L1224">            i++;</span>
+        }
+<span class="fc" id="L1226">        System.arraycopy(list, i + 1, list, i, valences[v] - i - 1);</span>
+<span class="fc" id="L1227">        valences[v]--;</span>
+<span class="fc" id="L1228">    }</span>
+
+    /**
+     * Appends a vertex to the seam neighbors of another one.
+     *
+     * @param v vertex whose list is modified.
+     * @param u neighbor to be added.
+     */
+    private void addSeamNeighbor(final int v, final int u) {
+<span class="fc bfc" id="L1237" title="All 2 branches covered.">        if (seamNeighbors[v] == null) {</span>
+<span class="fc" id="L1238">            seamNeighbors[v] = new int[INITIAL_SEAM_CAPACITY];</span>
+<span class="fc bfc" id="L1239" title="All 2 branches covered.">        } else if (seamCounts[v] == seamNeighbors[v].length) {</span>
+<span class="fc" id="L1240">            seamNeighbors[v] = Arrays.copyOf(seamNeighbors[v], 2 * seamCounts[v]);</span>
+        }
+<span class="fc" id="L1242">        seamNeighbors[v][seamCounts[v]++] = u;</span>
+<span class="fc" id="L1243">    }</span>
+
+    /**
+     * Removes a seam edge, if it exists.
+     *
+     * @param p one end of the edge.
+     * @param q other end of the edge.
+     */
+    private void removeSeamEdge(final int p, final int q) {
+<span class="fc" id="L1252">        removeSeamNeighbor(p, q);</span>
+<span class="fc" id="L1253">        removeSeamNeighbor(q, p);</span>
+<span class="fc" id="L1254">    }</span>
+
+    /**
+     * Removes a vertex from the seam neighbors of another one, if it is there.
+     *
+     * @param v vertex whose list is modified.
+     * @param u neighbor to be removed.
+     */
+    private void removeSeamNeighbor(final int v, final int u) {
+<span class="fc bfc" id="L1263" title="All 2 branches covered.">        for (var i = 0; i &lt; seamCounts[v]; i++) {</span>
+<span class="fc bfc" id="L1264" title="All 2 branches covered.">            if (seamNeighbors[v][i] == u) {</span>
+<span class="fc" id="L1265">                System.arraycopy(seamNeighbors[v], i + 1, seamNeighbors[v], i, seamCounts[v] - i - 1);</span>
+<span class="fc" id="L1266">                seamCounts[v]--;</span>
+<span class="fc" id="L1267">                return;</span>
+            }
+        }
+<span class="fc" id="L1270">    }</span>
+
+    /**
+     * Copies float attributes of an input vertex.
+     *
+     * @param vertex     input vertex.
+     * @param values     attribute of all input vertices, or {@code null}.
+     * @param components number of components of the attribute.
+     * @param result     array where values are stored.
+     * @param offset     position of the array where the first value is stored.
+     * @return position following the last stored value.
+     */
+    private static int readFloats(final int vertex, final float[] values, final int components,
+                                  final double[] result, final int offset) {
+<span class="fc bfc" id="L1284" title="All 2 branches covered.">        if (values == null) {</span>
+<span class="fc" id="L1285">            return offset;</span>
+        }
+<span class="fc bfc" id="L1287" title="All 2 branches covered.">        for (var i = 0; i &lt; components; i++) {</span>
+<span class="fc" id="L1288">            result[offset + i] = values[vertex * components + i];</span>
+        }
+<span class="fc" id="L1290">        return offset + components;</span>
+    }
+
+    /**
+     * Writes float attributes of a wedge into an output array.
+     *
+     * @param offset     position of the first value within the attributes.
+     * @param result     output array, or {@code null} when the mesh does not have the attribute.
+     * @param vertex     output vertex.
+     * @param components number of components of the attribute.
+     * @return position following the read values.
+     */
+    private int writeFloats(final int offset, final float[] result, final int vertex, final int components) {
+<span class="fc bfc" id="L1303" title="All 2 branches covered.">        if (result == null) {</span>
+<span class="fc" id="L1304">            return offset;</span>
+        }
+<span class="fc bfc" id="L1306" title="All 2 branches covered.">        for (var i = 0; i &lt; components; i++) {</span>
+<span class="fc" id="L1307">            result[vertex * components + i] = (float) attributes[offset + i];</span>
+        }
+<span class="fc" id="L1309">        return offset + components;</span>
+    }
+
+    /**
+     * Finds the representative of an element of a union-find structure, shortening paths on the way.
+     *
+     * @param parents parent of each element.
+     * @param element element.
+     * @return representative of the set of the element.
+     */
+    private static int root(final int[] parents, final int element) {
+<span class="fc" id="L1320">        var current = element;</span>
+<span class="fc bfc" id="L1321" title="All 2 branches covered.">        while (parents[current] != current) {</span>
+<span class="fc" id="L1322">            parents[current] = parents[parents[current]];</span>
+<span class="fc" id="L1323">            current = parents[current];</span>
+        }
+<span class="fc" id="L1325">        return current;</span>
+    }
+
+    /**
+     * Key of a vertex position.
+     *
+     * @param x x coordinate.
+     * @param y y coordinate.
+     * @param z z coordinate.
+     */
+<span class="fc" id="L1335">    private record PositionKey(double x, double y, double z) {</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

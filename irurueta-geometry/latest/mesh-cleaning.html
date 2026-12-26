@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Mesh Cleaning :: Irurueta Geometry</title>
+    <meta name="description" content="MeshCleaner, the static helper of irurueta-geometry that cleans a TriangleMesh3D: weld vertices, remove degenerate and duplicated triangles, remove unreferenced vertices and small components, and orient triangles consistently, with the result record and the recommended order before simplifying.">
+    <meta name="keywords" content="MeshCleaner, MeshCleaningResult, mesh cleaning, triangle groups, extra vertex attributes, weld vertices, degenerate triangles, duplicated triangles, small components, consistent orientation, signed volume, TriangleMesh3D, irurueta-geometry">
+    <meta name="generator" content="Antora 3.2.2">
+    <link rel="stylesheet" href="../../_/css/site.css">
+    <link rel="stylesheet" href="../../pagefind/pagefind-ui.css">
+    <link rel="stylesheet" href="../../_/css/pagefind-site.css">
+<link rel="icon" type="image/svg+xml" href="../../_/img/logo.svg">
+  </head>
+  <body class="article">
+<script type="module">import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs'; mermaid.initialize({"startOnLoad":true}); </script><header class="header">
+  <nav class="navbar">
+    <div class="navbar-brand">
+      <a class="navbar-item" href="../.."><img src="../../_/img/logo.svg" alt="Irurueta Geometry" class="navbar-brand-logo">Irurueta Geometry</a>
+      <div class="navbar-item search hide-for-print">
+        <div id="search"></div>
+      </div>
+    </div>
+  </nav>
+</header>
+<div class="body">
+<div class="nav-container" data-component="irurueta-geometry" data-version="1.6.2">
+  <aside class="nav">
+    <div class="panels">
+<div class="nav-panel-menu is-active" data-panel="menu">
+  <nav class="nav-menu">
+    <button class="nav-menu-toggle" aria-label="Toggle expand/collapse all" style="display: none"></button>
+    <h3 class="title"><a href="index.html">Irurueta Geometry</a></h3>
+<ul class="nav-list">
+  <!-- nav-tree override -->
+  <li class="nav-item is-active" data-depth="0">
+<ul class="nav-list">
+  <!-- nav-tree override -->
+  <li class="nav-item is-active" data-depth="1">
+    <a class="nav-link" href="index.html">Irurueta Geometry</a>
+  </li>
+  <li class="nav-item is-active" data-depth="1">
+    <a class="nav-link" href="whats-new.html">What&#8217;s New</a>
+  </li>
+  <li class="nav-item is-active" data-depth="1">
+    <a class="nav-link" href="installation.html">Installation</a>
+  </li>
+  <li class="nav-item is-active" data-depth="1">
+    <a class="nav-link" href="notation.html">Notation and conventions</a>
+  </li>
+  <li class="nav-item is-active" data-depth="1">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">Geometric entities</span>
+<ul class="nav-list">
+  <!-- nav-tree override -->
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="transformations.html">Transformations</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="rotations.html">Rotations</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="transform-arrays.html">Transforms on arrays</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="interpolation.html">Interpolation and keyframe tracks</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="points-lines-planes.html">Points, Lines and Planes</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="conics-quadrics.html">Conics and Quadrics</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="triangles-polygons.html">Triangles and Polygons</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="meshes.html">Triangle Meshes</a>
+  </li>
+  <li class="nav-item is-current-page is-active" data-depth="2">
+    <a class="nav-link" href="mesh-cleaning.html">Mesh Cleaning</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="mesh-simplification.html">Mesh Simplification</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="voronoi-diagrams.html">Voronoi Diagrams</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="boxes-kdtrees.html">Boxes and KD-Trees</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="copying-entities.html">Copying Entities</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item is-active" data-depth="1">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">Triangulation</span>
+<ul class="nav-list">
+  <!-- nav-tree override -->
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="triangulation.html">Triangulation: choosing a method</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="triangulation-ear-clipping.html">Triangulation: ear clipping</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="triangulation-delaunay.html">Triangulation: Delaunay</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="triangulation-constrained-delaunay.html">Triangulation: constrained Delaunay</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="triangulation-convex-hull.html">Triangulation: convex hull in 3D</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="triangulation-alpha-shapes.html">Triangulation: alpha shapes</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="triangulation-cocone.html">Triangulation: Cocone surface reconstruction</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="triangulation-automatic.html">Triangulation: automatic method</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item is-active" data-depth="1">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">Camera model</span>
+<ul class="nav-list">
+  <!-- nav-tree override -->
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="pinhole-camera.html">Pinhole Camera</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distorted-pinhole-camera.html">Camera with lens distortion: DistortedPinholeCamera</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item is-active" data-depth="1">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">Lens distortion</span>
+<ul class="nav-list">
+  <!-- nav-tree override -->
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="lens-distortion.html">Lens Distortion</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-radial.html">Lens distortion: Brown radial model</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-brown-conrady.html">Lens distortion: Brown-Conrady model</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-rational.html">Lens distortion: rational model</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-kannala-brandt.html">Lens distortion: Kannala-Brandt fisheye model</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-field-of-view.html">Lens distortion: field of view model</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-thin-prism-fisheye.html">Lens distortion: thin prism fisheye model</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-division.html">Lens distortion: division model</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item is-active" data-depth="1">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">Estimators</span>
+<ul class="nav-list">
+  <!-- nav-tree override -->
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="estimators.html">Estimators</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="point-line-plane-estimators.html">Point, Line and Plane Estimators</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="conic-quadric-estimators.html">Conic and Quadric Estimators</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="transformation-estimators.html">Transformation Estimators</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="pinhole-camera-estimators.html">Pinhole Camera Estimators</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-estimators.html">Distortion estimators: overview</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-estimators-radial.html">Distortion estimators: Brown radial</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-estimators-linear.html">Distortion estimators: linear fits</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-estimators-rational.html">Distortion estimators: rational model</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-estimators-field-of-view.html">Distortion estimators: field of view</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-estimators-robust.html">Distortion estimators: robust estimators and refiners</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item is-active" data-depth="1">
+    <a class="nav-link" href="reference.html">Reference</a>
+  </li>
+</ul>
+  </li>
+</ul>
+  </nav>
+</div>
+<div class="nav-panel-explore" data-panel="explore">
+  <div class="context">
+    <span class="title">Irurueta Geometry</span>
+    <span class="version">1.6.2</span>
+  </div>
+  <ul class="components">
+    <li class="component is-current">
+      <div class="title"><a href="index.html">Irurueta Geometry</a></div>
+      <ul class="versions">
+        <li class="version is-current is-latest">
+          <a href="index.html">1.6.2</a>
+        </li>
+      </ul>
+    </li>
+  </ul>
+</div>
+    </div>
+  </aside>
+</div>
+<main class="article">
+<div class="toolbar" role="navigation">
+<button class="nav-toggle"></button>
+  <a href="index.html" class="home-link"></a>
+<nav class="breadcrumbs" aria-label="breadcrumbs">
+  <ul>
+    <li><a href="index.html">Irurueta Geometry</a></li>
+    <li>Geometric entities</li>
+    <li><a href="mesh-cleaning.html">Mesh Cleaning</a></li>
+  </ul>
+</nav>
+<div class="edit-this-page"><a href="https://github.com/albertoirurueta/irurueta-geometry/edit/develop/docs/modules/ROOT/pages/mesh-cleaning.adoc">Edit this Page</a></div>
+</div>
+  <div class="content">
+<aside class="toc sidebar" data-title="Contents" data-levels="2">
+  <div class="toc-menu"></div>
+</aside>
+<article class="doc" data-pagefind-body>
+<span data-pagefind-filter="component[data-component]" data-component="Irurueta Geometry" hidden></span>
+<h1 class="page">Mesh Cleaning</h1>
+<div id="preamble">
+<div class="sectionbody">
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+This documentation was generated with the assistance of AI. Please report any inaccuracies.
+</td>
+</tr>
+</table>
+</div>
+<div class="paragraph">
+<p><code>MeshCleaner</code> (package <code>com.irurueta.geometry.mesh</code>) is a final class of static operations that repair a
+<a href="meshes.html" class="xref page"><code>TriangleMesh3D</code></a>, typically one imported from a file or built from a triangle soup. No operation
+modifies its input: each one returns a <code>MeshCleaningResult</code>, a record with the new mesh and the counters
+<code>removedVertices</code>, <code>removedTriangles</code> and <code>changedTriangles</code> (triangles kept but changed, that is, flipped by the
+orientation or collapsed by a weld). Every method throws <code>NullPointerException</code> for a <code>null</code> mesh and
+<code>IllegalArgumentException</code> for a negative or <code>NaN</code> tolerance. The operations that remove triangles keep the vertices that
+are no longer used; call <code>removeUnreferencedVertices</code> to drop them. The class is stateless, so it has no thread-safety
+restrictions beyond those of the meshes passed in.</p>
+</div>
+<div class="paragraph">
+<p>Two helpers of <code>TriangleMesh3D</code> support the operations: <code>getTriangleArea(triangle)</code> returns the area of one triangle (zero
+for a degenerate one) and <code>getSignedVolume()</code> returns the sum of <code>a . (b x c) / 6</code> over all triangles, which is positive for
+a closed mesh whose triangles point outwards and negative when they point inwards (meaningless for open meshes).</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_operations"><a class="anchor" href="#_operations"></a>Operations</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>All the operations keep the vertex attributes, extra attributes included, and the
+<a href="meshes.html" class="xref page">triangle groups</a> when the mesh has them:</p>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 25%;">
+<col style="width: 37.5%;">
+<col style="width: 37.5%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Operation</th>
+<th class="tableblock halign-left valign-top">Triangle groups</th>
+<th class="tableblock halign-left valign-top">Extra vertex attributes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>weld</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Kept. They are not compared, so a welded vertex can be used by triangles of several groups.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Not compared: the welded vertex has those of the first vertex.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>removeDegenerateTriangles</code>, <code>removeSmallComponents</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Those of the remaining triangles.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Unchanged.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>removeDuplicatedTriangles</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Those of the remaining triangles: a duplicated triangle keeps the group of its first occurrence, even if the copies are
+in different groups.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Unchanged.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>removeUnreferencedVertices</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Unchanged.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Those of the remaining vertices, aligned with them.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>orientConsistently</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Unchanged.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Unchanged.</p></td>
+</tr>
+</tbody>
+</table>
+<div class="sect2">
+<h3 id="_weld_vertices"><a class="anchor" href="#_weld_vertices"></a>Weld vertices</h3>
+<div class="paragraph">
+<p><code>weld(mesh, tolerance)</code> merges vertices closer than <code>tolerance</code>. The merge is greedy in index order: each vertex not yet
+merged keeps itself and absorbs the later vertices within the tolerance. The kept vertex is the first one with all its
+attributes (nothing is averaged) and the order of vertices is preserved. Vertices with different texture coordinates are
+not merged, so texture seams survive; the longer overload <code>weld(mesh, tolerance, textureTolerance, mergeAcrossTextureSeams)</code>
+sets the texture tolerance (default <code>MeshCleaner.DEFAULT_TEXTURE_TOLERANCE</code>, <code>1e-6</code>) or ignores texture coordinates.
+Normals, colours, extra attributes and triangle groups are not compared.</p>
+</div>
+<div class="imageblock">
+<div class="content">
+<img src="_images/mesh-cleaning-weld.svg" alt="Two triangles with two nearly coincident vertices on the left" width="and the same triangles sharing a single vertex after the weld on the right">
+</div>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">// Two triangles whose shared corner was duplicated with a tiny error
+final var coordinates = new double[]{
+        0.0, 0.0, 0.0,  1.0, 0.0, 0.0,  0.0, 1.0, 0.0,
+        1.0, 0.0000001, 0.0,  1.0, 1.0, 0.0,  0.0, 1.0, 0.0};
+final var indices = new int[]{0, 1, 2, 3, 4, 5};
+final var mesh = new TriangleMesh3D(coordinates, indices);
+
+final var result = MeshCleaner.weld(mesh, 1e-6);
+result.mesh().getNumberOfVertices(); // 4
+result.removedVertices();            // 2
+result.changedTriangles();           // 0 (no triangle collapsed)</code></pre>
+</div>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_remove_degenerate_triangles"><a class="anchor" href="#_remove_degenerate_triangles"></a>Remove degenerate triangles</h3>
+<div class="paragraph">
+<p><code>removeDegenerateTriangles(mesh)</code> removes the triangles that repeat a vertex index or have zero area (collinear vertices).
+The overload with <code>areaThreshold</code> also removes the triangles whose area is lower than or equal to the threshold. Vertices
+are not removed.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">// The second triangle has three collinear vertices
+final var coordinates = new double[]{
+        0.0, 0.0, 0.0,  1.0, 0.0, 0.0,  0.0, 1.0, 0.0,  2.0, 0.0, 0.0};
+final var mesh = new TriangleMesh3D(coordinates, new int[]{0, 1, 2, 0, 1, 3});
+
+final var result = MeshCleaner.removeDegenerateTriangles(mesh);
+result.removedTriangles();                 // 1
+result.mesh().getNumberOfTriangles();      // 1
+
+// Also removes slivers with an area up to 1e-6
+final var cleaned = MeshCleaner.removeDegenerateTriangles(mesh, 1e-6);</code></pre>
+</div>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_remove_duplicated_triangles"><a class="anchor" href="#_remove_duplicated_triangles"></a>Remove duplicated triangles</h3>
+<div class="paragraph">
+<p><code>removeDuplicatedTriangles(mesh)</code> removes triangles that use the same three vertex indices in any order, so a triangle and
+its flipped copy are duplicates. The first occurrence is kept.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">final var coordinates = new double[]{0.0, 0.0, 0.0,  1.0, 0.0, 0.0,  0.0, 1.0, 0.0};
+// Triangle 1 is triangle 0 with the opposite winding
+final var mesh = new TriangleMesh3D(coordinates, new int[]{0, 1, 2, 0, 2, 1});
+
+final var result = MeshCleaner.removeDuplicatedTriangles(mesh);
+result.removedTriangles(); // 1</code></pre>
+</div>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_remove_unreferenced_vertices"><a class="anchor" href="#_remove_unreferenced_vertices"></a>Remove unreferenced vertices</h3>
+<div class="paragraph">
+<p><code>removeUnreferencedVertices(mesh)</code> drops the vertices that no triangle uses, keeping the attributes of the remaining
+vertices aligned and their relative order. Use it after the operations that remove triangles.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">final var coordinates = new double[]{0.0, 0.0, 0.0,  1.0, 0.0, 0.0,  0.0, 1.0, 0.0,  5.0, 5.0, 5.0};
+final var mesh = new TriangleMesh3D(coordinates, new int[]{0, 1, 2});
+
+final var result = MeshCleaner.removeUnreferencedVertices(mesh);
+result.removedVertices();                 // 1
+result.mesh().getNumberOfVertices();      // 3</code></pre>
+</div>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_remove_small_components"><a class="anchor" href="#_remove_small_components"></a>Remove small components</h3>
+<div class="paragraph">
+<p><code>removeSmallComponents(mesh, minTriangles)</code> removes the connected components (groups of triangles joined by shared edges)
+with fewer than <code>minTriangles</code> triangles. The overload with <code>minAreaFraction</code> also removes the components whose area is
+lower than that fraction (between 0 and 1) of the total area of the mesh. Triangles that repeat a vertex index belong to no
+component and are kept, and vertices are not removed.</p>
+</div>
+<div class="imageblock">
+<div class="content">
+<img src="_images/mesh-cleaning-small-components.svg" alt="A component of four triangles and an isolated triangle on the left" width="and only the four-triangle component on the right">
+</div>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">// Drop floating specks: components with fewer than 10 triangles or less than 1% of the total area
+final var result = MeshCleaner.removeSmallComponents(mesh, 10, 0.01);
+result.removedTriangles();
+
+// Then drop the vertices only those specks used
+final var compact = MeshCleaner.removeUnreferencedVertices(result.mesh());</code></pre>
+</div>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_orient_consistently"><a class="anchor" href="#_orient_consistently"></a>Orient consistently</h3>
+<div class="paragraph">
+<p><code>orientConsistently(mesh)</code> makes the winding of the triangles consistent. Each connected component is traversed across the
+edges shared by exactly two triangles, flipping the triangles that traverse a shared edge in the same direction as their
+neighbour. Edges shared by three or more triangles are not crossed and contradictions in non-orientable parts (such as a
+Moebius strip) are ignored. Then a closed component is flipped as a whole if its signed volume is negative, so that its
+triangles point outwards; for an open component the choice that flips fewer triangles is taken. A flip swaps the second and
+third index of a triangle. Stored vertex normals are not modified. The number of flipped triangles is reported as
+<code>changedTriangles</code>.</p>
+</div>
+<div class="imageblock">
+<div class="content">
+<img src="_images/mesh-cleaning-orientation.svg" alt="Two triangles that share an edge with the same direction on the left" width="and the second triangle flipped on the right">
+</div>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">final var result = MeshCleaner.orientConsistently(mesh);
+result.changedTriangles();                 // number of flipped triangles
+result.mesh().getSignedVolume() &gt; 0.0;     // true for a closed mesh, now pointing outwards</code></pre>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_recommended_order_before_simplifying"><a class="anchor" href="#_recommended_order_before_simplifying"></a>Recommended order before simplifying</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p><a href="mesh-simplification.html" class="xref page">Simplification</a> assumes a mesh whose triangles
+share vertices, have no degenerate or repeated faces and are consistently oriented. Clean the mesh in this order, because
+each step relies on the previous ones:</p>
+</div>
+<div class="imageblock"><div class="mermaid content" style=" ">flowchart TD
+    A[Imported mesh] --> B[weld]
+    B --> C[removeDegenerateTriangles]
+    C --> D[removeDuplicatedTriangles]
+    D --> E[removeSmallComponents]
+    E --> F[orientConsistently]
+    F --> G[removeUnreferencedVertices]
+    G --> H[Simplification]</div></div>
+<div class="ulist">
+<ul>
+<li>
+<p><code>weld</code> first, so coincident vertices become shared and the following steps see the real connectivity. It can collapse
+triangles, which <code>removeDegenerateTriangles</code> then removes.</p>
+</li>
+<li>
+<p><code>removeDuplicatedTriangles</code> after welding, because welding is what makes two triangles use the same indices.</p>
+</li>
+<li>
+<p><code>removeSmallComponents</code> once the connectivity is final.</p>
+</li>
+<li>
+<p><code>orientConsistently</code> after the faces are final, so no removed triangle affects the traversal.</p>
+</li>
+<li>
+<p><code>removeUnreferencedVertices</code> last, to drop the vertices left unused by every previous step.</p>
+</li>
+</ul>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">var current = MeshCleaner.weld(mesh, 1e-6).mesh();
+current = MeshCleaner.removeDegenerateTriangles(current).mesh();
+current = MeshCleaner.removeDuplicatedTriangles(current).mesh();
+current = MeshCleaner.removeSmallComponents(current, 10).mesh();
+current = MeshCleaner.orientConsistently(current).mesh();
+current = MeshCleaner.removeUnreferencedVertices(current).mesh();</code></pre>
+</div>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_key_classes"><a class="anchor" href="#_key_classes"></a>Key classes</h2>
+<div class="sectionbody">
+<div class="ulist">
+<ul>
+<li>
+<p><code>MeshCleaner</code></p>
+</li>
+<li>
+<p><code>MeshCleaningResult</code></p>
+</li>
+<li>
+<p><code>TriangleMesh3D</code> (<code>getTriangleArea</code>, <code>getSignedVolume</code>)</p>
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_related_pages"><a class="anchor" href="#_related_pages"></a>Related pages</h2>
+<div class="sectionbody">
+<div class="ulist">
+<ul>
+<li>
+<p><a href="mesh-simplification.html" class="xref page">Mesh Simplification</a>&#8201;&#8212;&#8201;reducing the number of triangles of a cleaned mesh.</p>
+</li>
+<li>
+<p><a href="meshes.html" class="xref page">Triangle Meshes</a>&#8201;&#8212;&#8201;<code>TriangleMesh3D</code>, its data model, adjacency queries and measurements.</p>
+</li>
+<li>
+<p><a href="triangles-polygons.html" class="xref page">Triangles and Polygons</a>&#8201;&#8212;&#8201;<code>Triangle3D</code>.</p>
+</li>
+<li>
+<p><a href="boxes-kdtrees.html" class="xref page">Boxes and KD-Trees</a>&#8201;&#8212;&#8201;the k-d tree used by the weld.</p>
+</li>
+</ul>
+</div>
+</div>
+</div>
+</article>
+  </div>
+</main>
+</div>
+<footer class="footer">
+  <p>Made with ♥ from <strong>BCN</strong></p>
+</footer>
+<script id="site-script" src="../../_/js/site.js" data-ui-root-path="../../_"></script>
+<script async src="../../_/js/vendor/highlight.js"></script>
+<script defer src="../../pagefind/pagefind-ui.js"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    var el = document.getElementById('search')
+    if (!el || typeof PagefindUI === 'undefined') return
+    new PagefindUI({ element: '#search', showSubResults: true })
+    el.classList.add('is-ready')
+  })
+</script>
+  </body>
+</html>

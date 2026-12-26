@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Copying Entities :: Irurueta Geometry</title>
+    <meta name="description" content="How to copy geometric entities in irurueta-geometry with the Copyable interface: copy(), copyFrom(), copyTo(), copy constructors, deep and exact copy semantics, copies through a base type, the difference with converting between representations and how external subclasses implement the interface.">
+    <meta name="keywords" content="Copyable, copy, copyFrom, copyTo, copy constructor, deep copy, clone, irurueta-geometry">
+    <meta name="generator" content="Antora 3.2.2">
+    <link rel="stylesheet" href="../../_/css/site.css">
+    <link rel="stylesheet" href="../../pagefind/pagefind-ui.css">
+    <link rel="stylesheet" href="../../_/css/pagefind-site.css">
+<link rel="icon" type="image/svg+xml" href="../../_/img/logo.svg">
+  </head>
+  <body class="article">
+<script type="module">import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs'; mermaid.initialize({"startOnLoad":true}); </script><header class="header">
+  <nav class="navbar">
+    <div class="navbar-brand">
+      <a class="navbar-item" href="../.."><img src="../../_/img/logo.svg" alt="Irurueta Geometry" class="navbar-brand-logo">Irurueta Geometry</a>
+      <div class="navbar-item search hide-for-print">
+        <div id="search"></div>
+      </div>
+    </div>
+  </nav>
+</header>
+<div class="body">
+<div class="nav-container" data-component="irurueta-geometry" data-version="1.6.2">
+  <aside class="nav">
+    <div class="panels">
+<div class="nav-panel-menu is-active" data-panel="menu">
+  <nav class="nav-menu">
+    <button class="nav-menu-toggle" aria-label="Toggle expand/collapse all" style="display: none"></button>
+    <h3 class="title"><a href="index.html">Irurueta Geometry</a></h3>
+<ul class="nav-list">
+  <!-- nav-tree override -->
+  <li class="nav-item is-active" data-depth="0">
+<ul class="nav-list">
+  <!-- nav-tree override -->
+  <li class="nav-item is-active" data-depth="1">
+    <a class="nav-link" href="index.html">Irurueta Geometry</a>
+  </li>
+  <li class="nav-item is-active" data-depth="1">
+    <a class="nav-link" href="whats-new.html">What&#8217;s New</a>
+  </li>
+  <li class="nav-item is-active" data-depth="1">
+    <a class="nav-link" href="installation.html">Installation</a>
+  </li>
+  <li class="nav-item is-active" data-depth="1">
+    <a class="nav-link" href="notation.html">Notation and conventions</a>
+  </li>
+  <li class="nav-item is-active" data-depth="1">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">Geometric entities</span>
+<ul class="nav-list">
+  <!-- nav-tree override -->
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="transformations.html">Transformations</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="rotations.html">Rotations</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="transform-arrays.html">Transforms on arrays</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="interpolation.html">Interpolation and keyframe tracks</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="points-lines-planes.html">Points, Lines and Planes</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="conics-quadrics.html">Conics and Quadrics</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="triangles-polygons.html">Triangles and Polygons</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="meshes.html">Triangle Meshes</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="mesh-cleaning.html">Mesh Cleaning</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="mesh-simplification.html">Mesh Simplification</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="voronoi-diagrams.html">Voronoi Diagrams</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="boxes-kdtrees.html">Boxes and KD-Trees</a>
+  </li>
+  <li class="nav-item is-current-page is-active" data-depth="2">
+    <a class="nav-link" href="copying-entities.html">Copying Entities</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item is-active" data-depth="1">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">Triangulation</span>
+<ul class="nav-list">
+  <!-- nav-tree override -->
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="triangulation.html">Triangulation: choosing a method</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="triangulation-ear-clipping.html">Triangulation: ear clipping</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="triangulation-delaunay.html">Triangulation: Delaunay</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="triangulation-constrained-delaunay.html">Triangulation: constrained Delaunay</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="triangulation-convex-hull.html">Triangulation: convex hull in 3D</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="triangulation-alpha-shapes.html">Triangulation: alpha shapes</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="triangulation-cocone.html">Triangulation: Cocone surface reconstruction</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="triangulation-automatic.html">Triangulation: automatic method</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item is-active" data-depth="1">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">Camera model</span>
+<ul class="nav-list">
+  <!-- nav-tree override -->
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="pinhole-camera.html">Pinhole Camera</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distorted-pinhole-camera.html">Camera with lens distortion: DistortedPinholeCamera</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item is-active" data-depth="1">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">Lens distortion</span>
+<ul class="nav-list">
+  <!-- nav-tree override -->
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="lens-distortion.html">Lens Distortion</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-radial.html">Lens distortion: Brown radial model</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-brown-conrady.html">Lens distortion: Brown-Conrady model</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-rational.html">Lens distortion: rational model</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-kannala-brandt.html">Lens distortion: Kannala-Brandt fisheye model</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-field-of-view.html">Lens distortion: field of view model</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-thin-prism-fisheye.html">Lens distortion: thin prism fisheye model</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-division.html">Lens distortion: division model</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item is-active" data-depth="1">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">Estimators</span>
+<ul class="nav-list">
+  <!-- nav-tree override -->
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="estimators.html">Estimators</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="point-line-plane-estimators.html">Point, Line and Plane Estimators</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="conic-quadric-estimators.html">Conic and Quadric Estimators</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="transformation-estimators.html">Transformation Estimators</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="pinhole-camera-estimators.html">Pinhole Camera Estimators</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-estimators.html">Distortion estimators: overview</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-estimators-radial.html">Distortion estimators: Brown radial</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-estimators-linear.html">Distortion estimators: linear fits</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-estimators-rational.html">Distortion estimators: rational model</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-estimators-field-of-view.html">Distortion estimators: field of view</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-estimators-robust.html">Distortion estimators: robust estimators and refiners</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item is-active" data-depth="1">
+    <a class="nav-link" href="reference.html">Reference</a>
+  </li>
+</ul>
+  </li>
+</ul>
+  </nav>
+</div>
+<div class="nav-panel-explore" data-panel="explore">
+  <div class="context">
+    <span class="title">Irurueta Geometry</span>
+    <span class="version">1.6.2</span>
+  </div>
+  <ul class="components">
+    <li class="component is-current">
+      <div class="title"><a href="index.html">Irurueta Geometry</a></div>
+      <ul class="versions">
+        <li class="version is-current is-latest">
+          <a href="index.html">1.6.2</a>
+        </li>
+      </ul>
+    </li>
+  </ul>
+</div>
+    </div>
+  </aside>
+</div>
+<main class="article">
+<div class="toolbar" role="navigation">
+<button class="nav-toggle"></button>
+  <a href="index.html" class="home-link"></a>
+<nav class="breadcrumbs" aria-label="breadcrumbs">
+  <ul>
+    <li><a href="index.html">Irurueta Geometry</a></li>
+    <li>Geometric entities</li>
+    <li><a href="copying-entities.html">Copying Entities</a></li>
+  </ul>
+</nav>
+<div class="edit-this-page"><a href="https://github.com/albertoirurueta/irurueta-geometry/edit/develop/docs/modules/ROOT/pages/copying-entities.adoc">Edit this Page</a></div>
+</div>
+  <div class="content">
+<aside class="toc sidebar" data-title="Contents" data-levels="2">
+  <div class="toc-menu"></div>
+</aside>
+<article class="doc" data-pagefind-body>
+<span data-pagefind-filter="component[data-component]" data-component="Irurueta Geometry" hidden></span>
+<h1 class="page">Copying Entities</h1>
+<div id="preamble">
+<div class="sectionbody">
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+This documentation was generated with the assistance of AI. Please report any inaccuracies.
+</td>
+</tr>
+</table>
+</div>
+<div class="paragraph">
+<p>Every entity of the library (a mutable object that holds geometric data) implements <code>com.irurueta.geometry.Copyable</code>:
+points, lines, planes, conics, quadrics, circles, ellipses, spheres, ellipsoids, rectangles, triangles, polygons, boxes,
+rotations, affine parameters, transformations, accuracies, cameras, intrinsic parameters, lens distortions and
+<code>DistortedPinholeCamera</code>. Before this interface there was no uniform way to copy them: only <code>Quaternion</code> and
+<code>PinholeCameraIntrinsicParameters</code> had <code>clone()</code>, and many entities keep references to the mutable objects given to their
+setters, so rebuilding an entity from its getters gives a shallow copy.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="contract"><a class="anchor" href="#contract"></a>The contract</h2>
+<div class="sectionbody">
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">public interface Copyable&lt;T extends Copyable&lt;T&gt;&gt; {
+    T copy();
+    void copyFrom(T other);
+    void copyTo(T result);
+}</code></pre>
+</div>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><code>copy()</code> returns a new instance of the same concrete class, with the same state.</p>
+</li>
+<li>
+<p><code>copyFrom(other)</code> replaces the whole state of the instance with a deep copy of the state of <code>other</code>.</p>
+</li>
+<li>
+<p><code>copyTo(result)</code> is equivalent to <code>result.copyFrom(this)</code>.</p>
+</li>
+<li>
+<p><strong>Deep copy.</strong> The source and the copy share no mutable state (matrices, arrays, lists, other entities). Immutable values
+and enums can be shared.</p>
+</li>
+<li>
+<p><strong>Exact copy.</strong> Fields are copied directly, including flags and cached values (the <code>normalized</code> flag of a point, the
+decomposed parameters of a camera, the singular values of an accuracy, the triangles of a triangulated polygon&#8230;&#8203;).
+Nothing is normalized, decomposed, validated or recomputed, so there is no loss of precision, extra cost or checked
+exception, and a field that is <code>null</code> stays <code>null</code>.</p>
+</li>
+<li>
+<p><strong>Nested objects are replaced, not overwritten.</strong> <code>copyFrom</code> assigns new copies of the nested mutable objects instead of
+writing into the ones the destination already held, because those may be shared with the caller or with other entities.</p>
+</li>
+<li>
+<p><strong>Same concrete class.</strong> <code>copyFrom</code> and <code>copyTo</code> throw <code>IllegalArgumentException</code> when the source and the destination are
+not of the same concrete class (for example an <code>EuclideanTransformation2D</code> and a <code>MetricTransformation2D</code>, in both
+directions), and leave the destination unmodified.</p>
+</li>
+<li>
+<p>A <code>null</code> argument throws <code>NullPointerException</code>. Copying an instance into itself has no effect.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>The only exception is <code>KDTree.BoxNode</code>, whose instances are read-only because they belong to a tree: <code>copy()</code> and its copy
+constructor work, but <code>copyFrom</code> always throws <code>IllegalArgumentException</code>.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="copy-constructors"><a class="anchor" href="#copy-constructors"></a>Copy constructors</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>Every concrete class has a public copy constructor that receives its own class, with the same contract. It is what <code>copy()</code>
+uses, and it relies on <code>copyFrom</code>:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">final var circle = new Circle(new HomogeneousPoint2D(1.0, 2.0, 1.0), 3.0);
+
+final var copy1 = circle.copy();        // Circle
+final var copy2 = new Circle(circle);   // same result
+final var other = new Circle(new InhomogeneousPoint2D(), 1.0);
+circle.copyTo(other);                   // other.copyFrom(circle)</code></pre>
+</div>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>Abstract classes have no copy constructor: use <code>copy()</code> when only the base type is known.</p>
+</li>
+<li>
+<p>The copy constructors that already existed (<code>Rotation2D</code>, <code>AxisRotation3D</code>, <code>MatrixRotation3D</code>, <code>Quaternion</code> and
+<code>PinholeCameraIntrinsicParameters</code>) keep their behavior, including <code>AxisRotation3D</code>, which creates an identity rotation
+for <code>null</code>.</p>
+</li>
+<li>
+<p><code>Quaternion.copyTo(Quaternion)</code> and the <code>clone()</code> methods of <code>Quaternion</code> and <code>PinholeCameraIntrinsicParameters</code> are kept.</p>
+</li>
+<li>
+<p><code>new InverseDistortion(distortion)</code> has no copy constructor on purpose: it wraps its argument, inverting it, and an
+<code>InverseDistortion(InverseDistortion)</code> overload would silently return a different distortion. Use <code>copy()</code>, which copies
+the wrapped distortion.</p>
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="base-type"><a class="anchor" href="#base-type"></a>Copying through a base type</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p><code>Copyable</code> is implemented once at the root of each hierarchy (<code>Point&lt;P&gt;</code>, <code>Rotation3D</code>, <code>Transformation2D</code>,
+<code>Transformation3D</code>, <code>Camera</code>, <code>BaseConic</code>, <code>BaseQuadric</code>, <code>Box&lt;P&gt;</code>, <code>Accuracy</code>, <code>Distortion</code>&#8230;&#8203;), and concrete classes
+override <code>copy()</code> with a covariant return type. A copy through a reference of the base type keeps the concrete type, also
+for nested entities:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">final Transformation3D transformation = new EuclideanTransformation3D(
+        new Quaternion(0.0, 0.0, 1.0, 0.5), new double[] {1.0, 2.0, 3.0});
+
+final Transformation3D copy = transformation.copy();     // EuclideanTransformation3D, rotation is a Quaternion
+
+final Distortion distortion = new DivisionDistortion(0.1);
+final Distortion distortionCopy = distortion.copy();     // DivisionDistortion</code></pre>
+</div>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="conversion"><a class="anchor" href="#conversion"></a>Copying is not converting</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>A copy keeps the representation. Converting between representations is still done with the existing methods
+(<code>setCoordinates</code>, <code>fromRotation</code>, <code>toMetric</code>&#8230;&#8203;), and <code>copyFrom</code> throws <code>IllegalArgumentException</code> instead of converting:</p>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 20%;">
+<col style="width: 40%;">
+<col style="width: 40%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top"></th>
+<th class="tableblock halign-left valign-top">Copy</th>
+<th class="tableblock halign-left valign-top">Conversion</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Result</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Same concrete class, exact state (flags and caches included).</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Another representation of the same geometric object, state recomputed.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Example</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>new HomogeneousPoint2D(homogeneousPoint)</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>new HomogeneousPoint2D(inhomogeneousPoint)</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Cost and errors</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">No computation, no checked exception.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Computation, can lose precision or throw.</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p>The conversion constructors of points keep working: a call whose argument has the concrete static type
+(<code>HomogeneousPoint2D(HomogeneousPoint2D)</code>) now resolves to the copy constructor, which keeps the <code>normalized</code> flag, while
+the conversion resets it.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="external-subclasses"><a class="anchor" href="#external-subclasses"></a>Implementing it in your own subclasses</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p><code>Copyable</code> adds abstract methods to <code>Point</code>, <code>Point2D</code>, <code>Point3D</code>, <code>PointND</code>, <code>BaseConic</code>, <code>BaseQuadric</code>, <code>Box</code>, <code>Camera</code>,
+<code>Rotation3D</code>, <code>Transformation2D</code>, <code>Transformation3D</code>, <code>Accuracy</code>, <code>Distortion</code> and <code>NormalizedDistortion</code>. A class outside
+the library that extends one of them has to implement <code>copy()</code> and <code>copyFrom(&#8230;&#8203;)</code> (<code>copyTo</code> is already implemented by the
+root). Follow the conventions of the library:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">public class MyTransformation extends Transformation2D {
+    private double gain;
+
+    public MyTransformation(final MyTransformation other) {
+        super();                 // not super(other): copyFrom is overridable
+        copyFrom(other);
+    }
+
+    @Override
+    public MyTransformation copy() {
+        return new MyTransformation(this);
+    }
+
+    @Override
+    public void copyFrom(final Transformation2D other) {
+        if (other.getClass() != getClass()) {
+            throw new IllegalArgumentException("Instances must be of the same class");
+        }
+        gain = ((MyTransformation) other).gain; // new copies of nested mutable objects
+    }
+    // ... rest of the abstract methods
+}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>A subclass that extends a concrete class and adds state (as <code>MetricTransformation2D</code> and <code>MetricTransformation3D</code> do with
+the scale) must override both <code>copy()</code> and <code>copyFrom()</code>, and its copy constructor calls <code>super()</code> and then <code>copyFrom(other)</code>.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="compatibility"><a class="anchor" href="#compatibility"></a>Compatibility</h2>
+<div class="sectionbody">
+<div class="ulist">
+<ul>
+<li>
+<p>Existing classes, constructors and methods do not change.</p>
+</li>
+<li>
+<p>A new copy constructor can make a call with a literal <code>null</code> ambiguous for the compiler where another one-argument
+constructor with a reference type exists, such as <code>new RadialDistortion(null)</code> or <code>new Circle(null)</code>. Add a cast. Binary
+compatibility is not affected.</p>
+</li>
+<li>
+<p>External subclasses of the classes listed in <a href="#external-subclasses">Implementing it in your own subclasses</a> must implement the new methods.</p>
+</li>
+<li>
+<p>Most entities are <code>Serializable</code> without a declared <code>serialVersionUID</code>, so adding methods changes the default value and
+instances serialized with a previous version can no longer be read.</p>
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="key-classes"><a class="anchor" href="#key-classes"></a>Key classes</h2>
+<div class="sectionbody">
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 33.3333%;">
+<col style="width: 66.6667%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Class</th>
+<th class="tableblock halign-left valign-top">Role</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>Copyable&lt;T&gt;</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The interface: <code>copy()</code>, <code>copyFrom(T)</code> and <code>copyTo(T)</code>.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>Point&lt;P&gt;</code>, <code>Box&lt;P&gt;</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Generic roots: a box copies its corners without knowing their type.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>Rotation3D</code>, <code>Transformation2D</code>, <code>Transformation3D</code>, <code>Camera</code>, <code>Distortion</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Roots whose concrete type is kept by <code>copy()</code>.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<div class="sect1">
+<h2 id="related-pages"><a class="anchor" href="#related-pages"></a>Related pages</h2>
+<div class="sectionbody">
+<div class="ulist">
+<ul>
+<li>
+<p><a href="points-lines-planes.html#copying" class="xref page">Points, lines and planes</a>, <a href="conics-quadrics.html#copying" class="xref page">conics and quadrics</a>,
+<a href="triangles-polygons.html#copying" class="xref page">triangles and polygons</a>, <a href="boxes-kdtrees.html#copying" class="xref page">boxes</a>,
+<a href="rotations.html#copying" class="xref page">rotations</a>, <a href="transformations.html#copying" class="xref page">transformations</a>,
+<a href="pinhole-camera.html#copying" class="xref page">cameras</a>, <a href="distorted-pinhole-camera.html#copying" class="xref page">distorted cameras</a> and
+<a href="lens-distortion.html#copying" class="xref page">lens distortions</a>: what each family copies.</p>
+</li>
+<li>
+<p><a href="whats-new.html" class="xref page">What&#8217;s New</a>&#8201;&#8212;&#8201;release notes.</p>
+</li>
+</ul>
+</div>
+</div>
+</div>
+</article>
+  </div>
+</main>
+</div>
+<footer class="footer">
+  <p>Made with ♥ from <strong>BCN</strong></p>
+</footer>
+<script id="site-script" src="../../_/js/site.js" data-ui-root-path="../../_"></script>
+<script async src="../../_/js/vendor/highlight.js"></script>
+<script defer src="../../pagefind/pagefind-ui.js"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    var el = document.getElementById('search')
+    if (!el || typeof PagefindUI === 'undefined') return
+    new PagefindUI({ element: '#search', showSubResults: true })
+    el.classList.add('is-ready')
+  })
+</script>
+  </body>
+</html>

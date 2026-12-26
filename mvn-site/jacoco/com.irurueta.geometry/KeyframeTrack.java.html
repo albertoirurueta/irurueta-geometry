@@ -1,0 +1,645 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>KeyframeTrack.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry</a> &gt; <span class="el_source">KeyframeTrack.java</span></div><h1>KeyframeTrack.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry;
+
+import com.irurueta.numerical.interpolation.BezierKeyframeInterpolator;
+import com.irurueta.numerical.interpolation.HermiteKeyframeInterpolator;
+import com.irurueta.numerical.interpolation.KeyframeInterpolator;
+import com.irurueta.numerical.interpolation.LinearKeyframeInterpolator;
+import com.irurueta.numerical.interpolation.SlerpKeyframeInterpolator;
+import com.irurueta.numerical.interpolation.StepKeyframeInterpolator;
+
+import java.util.List;
+
+/**
+ * Keyframes of an animated value, such as a point, a rotation, a transformation or a camera, which are evaluated at
+ * any time using an {@link Evaluator}.
+ * &lt;p&gt;
+ * A track has one of four modes:
+ * &lt;ul&gt;
+ * &lt;li&gt;step: each value is held until the next keyframe.&lt;/li&gt;
+ * &lt;li&gt;linear: components are interpolated linearly between keyframes, and rotations spherically (slerp) through the
+ * shortest path.&lt;/li&gt;
+ * &lt;li&gt;cubic Hermite: components follow the cubic spline given by the values and tangents of the keyframes.&lt;/li&gt;
+ * &lt;li&gt;cubic B&amp;eacute;zier: components follow the B&amp;eacute;zier curve given by the values of the keyframes and two
+ * control points per segment.&lt;/li&gt;
+ * &lt;/ul&gt;
+ * The modes are the ones of the keyframe interpolators of {@code irurueta-numerical}. In the cubic modes, rotations
+ * are interpolated component by component and then normalized. If a curve gives a rotation that cannot be normalized
+ * (its norm is zero or not finite), the rotation of the keyframe starting the segment is used.
+ * &lt;p&gt;
+ * Before the first keyframe the first value is held, and after the last keyframe the last one is held, also for
+ * infinite times. A track with a single keyframe has the same value at any time.
+ * &lt;p&gt;
+ * Interpolated values that a result cannot receive because they are outside the valid range of its model (only
+ * possible for the distortion types, in the cubic modes) make the evaluation fail, as described in
+ * {@link KeyframeType#distortion}.
+ * &lt;p&gt;
+ * Tangents and control points are packed arrays using the component order of the {@link KeyframeType} of the track.
+ * Tangents are derivatives per unit of time, as in glTF.
+ * &lt;p&gt;
+ * A quaternion and its negation are the same rotation. To follow the shortest path, when a track is created a
+ * keyframe whose rotation has a negative dot product with the one of the previous keyframe is negated, together with
+ * its tangents and the values of its adjacent control points. Therefore tangents and control points must be given for
+ * the signs of the keyframes as provided. This differs from glTF, which interpolates the components as given, only in
+ * cubic tracks having such consecutive keyframes.
+ * &lt;p&gt;
+ * All keyframes are copied when a track is created, hence later changes to the provided values, lists or arrays have
+ * no effect. Instances are immutable and can be shared by any number of threads. To evaluate a track, each thread
+ * must use its own evaluator, obtained from {@link #createEvaluator()}.
+ *
+ * @param &lt;T&gt; type of the values.
+ */
+public final class KeyframeTrack&lt;T&gt; {
+
+    /**
+     * Message of the exception thrown for null arguments.
+     */
+    private static final String ARGUMENTS_MUST_NOT_BE_NULL = &quot;arguments must not be null&quot;;
+
+    /**
+     * Type of the values.
+     */
+    private final KeyframeType&lt;T&gt; type;
+
+    /**
+     * Times of the keyframes.
+     */
+    private final double[] times;
+
+    /**
+     * Components of all the keyframes, with their rotation signs aligned.
+     */
+    private final double[] values;
+
+    /**
+     * Interpolator of the components of the keyframes.
+     */
+    private final KeyframeInterpolator interpolator;
+
+    /**
+     * Creates a track.
+     *
+     * @param type         type of the values.
+     * @param times        times of the keyframes, owned by this instance.
+     * @param values       components of the keyframes, owned by this instance.
+     * @param interpolator interpolator of the components.
+     */
+    private KeyframeTrack(final KeyframeType&lt;T&gt; type, final double[] times, final double[] values,
+<span class="fc" id="L102">                          final KeyframeInterpolator interpolator) {</span>
+<span class="fc" id="L103">        this.type = type;</span>
+<span class="fc" id="L104">        this.times = times;</span>
+<span class="fc" id="L105">        this.values = values;</span>
+<span class="fc" id="L106">        this.interpolator = interpolator;</span>
+<span class="fc" id="L107">    }</span>
+
+    /**
+     * Creates a step track.
+     *
+     * @param &lt;T&gt;    type of the values.
+     * @param type   type of the values.
+     * @param times  times of the keyframes, which must be finite and strictly increasing.
+     * @param values values of the keyframes.
+     * @return the track.
+     * @throws IllegalArgumentException if any argument or value is null, if there are no keyframes, if the number of
+     *                                  values differs from the number of times, if times are not valid or if any value
+     *                                  cannot be interpolated.
+     */
+    public static &lt;T&gt; KeyframeTrack&lt;T&gt; step(final KeyframeType&lt;T&gt; type, final double[] times, final List&lt;T&gt; values) {
+<span class="fc" id="L122">        return createStep(type, copyTimes(type, times), pack(type, times, values));</span>
+    }
+
+    /**
+     * Creates a step track from packed values.
+     *
+     * @param &lt;T&gt;    type of the values.
+     * @param type   type of the values.
+     * @param times  times of the keyframes, which must be finite and strictly increasing.
+     * @param values components of all the keyframes, one keyframe after another.
+     * @return the track.
+     * @throws IllegalArgumentException if any argument is null, if there are no keyframes, if values has a wrong
+     *                                  length, if times are not valid or if any value cannot be interpolated.
+     */
+    public static &lt;T&gt; KeyframeTrack&lt;T&gt; step(final KeyframeType&lt;T&gt; type, final double[] times, final double[] values) {
+<span class="fc" id="L137">        return createStep(type, copyTimes(type, times), copyValues(type, times, values));</span>
+    }
+
+    /**
+     * Creates a linear track.
+     *
+     * @param &lt;T&gt;    type of the values.
+     * @param type   type of the values.
+     * @param times  times of the keyframes, which must be finite and strictly increasing.
+     * @param values values of the keyframes.
+     * @return the track.
+     * @throws IllegalArgumentException if any argument or value is null, if there are no keyframes, if the number of
+     *                                  values differs from the number of times, if times are not valid or if any value
+     *                                  cannot be interpolated.
+     */
+    public static &lt;T&gt; KeyframeTrack&lt;T&gt; linear(final KeyframeType&lt;T&gt; type, final double[] times, final List&lt;T&gt; values) {
+<span class="fc" id="L153">        return createLinear(type, copyTimes(type, times), pack(type, times, values));</span>
+    }
+
+    /**
+     * Creates a linear track from packed values.
+     *
+     * @param &lt;T&gt;    type of the values.
+     * @param type   type of the values.
+     * @param times  times of the keyframes, which must be finite and strictly increasing.
+     * @param values components of all the keyframes, one keyframe after another.
+     * @return the track.
+     * @throws IllegalArgumentException if any argument is null, if there are no keyframes, if values has a wrong
+     *                                  length, if times are not valid or if any value cannot be interpolated.
+     */
+    public static &lt;T&gt; KeyframeTrack&lt;T&gt; linear(final KeyframeType&lt;T&gt; type, final double[] times,
+                                              final double[] values) {
+<span class="fc" id="L169">        return createLinear(type, copyTimes(type, times), copyValues(type, times, values));</span>
+    }
+
+    /**
+     * Creates a cubic Hermite track.
+     *
+     * @param &lt;T&gt;         type of the values.
+     * @param type        type of the values.
+     * @param times       times of the keyframes, which must be finite and strictly increasing.
+     * @param values      values of the keyframes.
+     * @param inTangents  incoming tangents, one per keyframe and component, per unit of time.
+     * @param outTangents outgoing tangents, one per keyframe and component, per unit of time.
+     * @return the track.
+     * @throws IllegalArgumentException if any argument or value is null, if there are no keyframes, if the number of
+     *                                  values differs from the number of times, if tangents have a wrong length, if
+     *                                  times are not valid or if any value cannot be interpolated.
+     */
+    public static &lt;T&gt; KeyframeTrack&lt;T&gt; hermite(final KeyframeType&lt;T&gt; type, final double[] times, final List&lt;T&gt; values,
+                                               final double[] inTangents, final double[] outTangents) {
+<span class="fc" id="L188">        return createHermite(type, copyTimes(type, times), pack(type, times, values), inTangents, outTangents);</span>
+    }
+
+    /**
+     * Creates a cubic Hermite track from packed values.
+     *
+     * @param &lt;T&gt;         type of the values.
+     * @param type        type of the values.
+     * @param times       times of the keyframes, which must be finite and strictly increasing.
+     * @param values      components of all the keyframes, one keyframe after another.
+     * @param inTangents  incoming tangents, one per keyframe and component, per unit of time.
+     * @param outTangents outgoing tangents, one per keyframe and component, per unit of time.
+     * @return the track.
+     * @throws IllegalArgumentException if any argument is null, if there are no keyframes, if values or tangents have
+     *                                  a wrong length, if times are not valid or if any value cannot be interpolated.
+     */
+    public static &lt;T&gt; KeyframeTrack&lt;T&gt; hermite(final KeyframeType&lt;T&gt; type, final double[] times, final double[] values,
+                                               final double[] inTangents, final double[] outTangents) {
+<span class="fc" id="L206">        return createHermite(type, copyTimes(type, times), copyValues(type, times, values), inTangents, outTangents);</span>
+    }
+
+    /**
+     * Creates a cubic B&amp;eacute;zier track.
+     * &lt;p&gt;
+     * Each segment between two keyframes has a start and an end control point. Their values are given per component.
+     * Their times are either shared by all the components (one per segment) or given per component.
+     *
+     * @param &lt;T&gt;                type of the values.
+     * @param type               type of the values.
+     * @param times              times of the keyframes, which must be finite and strictly increasing.
+     * @param values             values of the keyframes.
+     * @param startControlTimes  times of the start control points.
+     * @param startControlValues values of the start control points, one per segment and component.
+     * @param endControlTimes    times of the end control points.
+     * @param endControlValues   values of the end control points, one per segment and component.
+     * @return the track.
+     * @throws IllegalArgumentException if any argument or value is null, if there are no keyframes, if the number of
+     *                                  values differs from the number of times, if control points have a wrong
+     *                                  length, if times are not valid or if any value cannot be interpolated.
+     */
+    public static &lt;T&gt; KeyframeTrack&lt;T&gt; bezier(
+            final KeyframeType&lt;T&gt; type, final double[] times, final List&lt;T&gt; values,
+            final double[] startControlTimes, final double[] startControlValues,
+            final double[] endControlTimes, final double[] endControlValues) {
+<span class="fc" id="L232">        return createBezier(type, copyTimes(type, times), pack(type, times, values), startControlTimes,</span>
+                startControlValues, endControlTimes, endControlValues);
+    }
+
+    /**
+     * Creates a cubic B&amp;eacute;zier track from packed values.
+     * &lt;p&gt;
+     * Each segment between two keyframes has a start and an end control point. Their values are given per component.
+     * Their times are either shared by all the components (one per segment) or given per component.
+     *
+     * @param &lt;T&gt;                type of the values.
+     * @param type               type of the values.
+     * @param times              times of the keyframes, which must be finite and strictly increasing.
+     * @param values             components of all the keyframes, one keyframe after another.
+     * @param startControlTimes  times of the start control points.
+     * @param startControlValues values of the start control points, one per segment and component.
+     * @param endControlTimes    times of the end control points.
+     * @param endControlValues   values of the end control points, one per segment and component.
+     * @return the track.
+     * @throws IllegalArgumentException if any argument is null, if there are no keyframes, if values or control points
+     *                                  have a wrong length, if times are not valid or if any value cannot be
+     *                                  interpolated.
+     */
+    public static &lt;T&gt; KeyframeTrack&lt;T&gt; bezier(
+            final KeyframeType&lt;T&gt; type, final double[] times, final double[] values,
+            final double[] startControlTimes, final double[] startControlValues,
+            final double[] endControlTimes, final double[] endControlValues) {
+<span class="fc" id="L259">        return createBezier(type, copyTimes(type, times), copyValues(type, times, values), startControlTimes,</span>
+                startControlValues, endControlTimes, endControlValues);
+    }
+
+    /**
+     * Gets the type of the values.
+     *
+     * @return the type.
+     */
+    public KeyframeType&lt;T&gt; getType() {
+<span class="fc" id="L269">        return type;</span>
+    }
+
+    /**
+     * Gets the number of keyframes.
+     *
+     * @return the number of keyframes.
+     */
+    public int getNumberOfKeyframes() {
+<span class="fc" id="L278">        return times.length;</span>
+    }
+
+    /**
+     * Gets the time of the first keyframe.
+     *
+     * @return the time of the first keyframe.
+     */
+    public double getFirstTime() {
+<span class="fc" id="L287">        return times[0];</span>
+    }
+
+    /**
+     * Gets the time of the last keyframe.
+     *
+     * @return the time of the last keyframe.
+     */
+    public double getLastTime() {
+<span class="fc" id="L296">        return times[times.length - 1];</span>
+    }
+
+    /**
+     * Creates an evaluator of this track, which must be used by a single thread.
+     *
+     * @return a new evaluator.
+     */
+    public Evaluator&lt;T&gt; createEvaluator() {
+<span class="fc" id="L305">        return new Evaluator&lt;&gt;(this);</span>
+    }
+
+    /**
+     * Checks the type and times, and copies the latter.
+     *
+     * @param type  type of the values.
+     * @param times times of the keyframes.
+     * @return a copy of the times.
+     * @throws IllegalArgumentException if any argument is null or there are no times.
+     */
+    private static double[] copyTimes(final KeyframeType&lt;?&gt; type, final double[] times) {
+<span class="fc" id="L317">        checkNotNull(type);</span>
+<span class="fc" id="L318">        checkNotNull(times);</span>
+<span class="fc bfc" id="L319" title="All 2 branches covered.">        if (times.length == 0) {</span>
+<span class="fc" id="L320">            throw new IllegalArgumentException(&quot;at least one keyframe is required&quot;);</span>
+        }
+<span class="fc" id="L322">        return times.clone();</span>
+    }
+
+    /**
+     * Stores the components of a list of values into a new array.
+     *
+     * @param &lt;T&gt;    type of the values.
+     * @param type   type of the values, already checked.
+     * @param times  times of the keyframes, already checked.
+     * @param values values of the keyframes.
+     * @return the components.
+     * @throws IllegalArgumentException if values or any of them is null or not valid, or their number is wrong.
+     */
+    private static &lt;T&gt; double[] pack(final KeyframeType&lt;T&gt; type, final double[] times, final List&lt;T&gt; values) {
+        // type and times are checked by copyTimes, which is evaluated before this method
+<span class="fc" id="L337">        checkNotNull(values);</span>
+<span class="fc bfc" id="L338" title="All 2 branches covered.">        if (values.size() != times.length) {</span>
+<span class="fc" id="L339">            throw new IllegalArgumentException(&quot;there must be one value per time&quot;);</span>
+        }
+
+<span class="fc" id="L342">        final var components = type.getNumberOfComponents();</span>
+<span class="fc" id="L343">        final var length = (long) times.length * components;</span>
+<span class="fc bfc" id="L344" title="All 2 branches covered.">        if (length &gt; Integer.MAX_VALUE) {</span>
+<span class="fc" id="L345">            throw new IllegalArgumentException(&quot;too many components&quot;);</span>
+        }
+
+<span class="fc" id="L348">        final var result = new double[(int) length];</span>
+<span class="fc" id="L349">        var offset = 0;</span>
+<span class="fc bfc" id="L350" title="All 2 branches covered.">        for (final var value : values) {</span>
+<span class="fc" id="L351">            type.read(value, result, offset);</span>
+<span class="fc" id="L352">            type.check(result, offset);</span>
+<span class="fc" id="L353">            offset += components;</span>
+<span class="fc" id="L354">        }</span>
+<span class="fc" id="L355">        return result;</span>
+    }
+
+    /**
+     * Checks packed values and copies them.
+     *
+     * @param type   type of the values, already checked.
+     * @param times  times of the keyframes, already checked.
+     * @param values components of the keyframes.
+     * @return a copy of the components.
+     * @throws IllegalArgumentException if values is null, has a wrong length or contains invalid values.
+     */
+    private static double[] copyValues(final KeyframeType&lt;?&gt; type, final double[] times, final double[] values) {
+<span class="fc" id="L368">        final var components = type.getNumberOfComponents();</span>
+<span class="fc" id="L369">        final var result = copy(values, (long) times.length * components);</span>
+<span class="fc bfc" id="L370" title="All 2 branches covered.">        for (var offset = 0; offset &lt; result.length; offset += components) {</span>
+<span class="fc" id="L371">            type.check(result, offset);</span>
+        }
+<span class="fc" id="L373">        return result;</span>
+    }
+
+    /**
+     * Copies an array having an expected length.
+     *
+     * @param array    array to be copied.
+     * @param expected expected length, computed as a long so that it cannot overflow.
+     * @return the copy.
+     * @throws IllegalArgumentException if the array is null or has a different length.
+     */
+    private static double[] copy(final double[] array, final long expected) {
+<span class="fc" id="L385">        checkNotNull(array);</span>
+<span class="fc bfc" id="L386" title="All 2 branches covered.">        if (array.length != expected) {</span>
+<span class="fc" id="L387">            throw new IllegalArgumentException(&quot;array must have length &quot; + expected);</span>
+        }
+<span class="fc" id="L389">        return array.clone();</span>
+    }
+
+    /**
+     * Checks that an argument is not null.
+     *
+     * @param argument argument to be checked.
+     * @throws IllegalArgumentException if it is null.
+     */
+    private static void checkNotNull(final Object argument) {
+<span class="fc bfc" id="L399" title="All 2 branches covered.">        if (argument == null) {</span>
+<span class="fc" id="L400">            throw new IllegalArgumentException(ARGUMENTS_MUST_NOT_BE_NULL);</span>
+        }
+<span class="fc" id="L402">    }</span>
+
+    /**
+     * Creates a step track from checked and copied arrays.
+     *
+     * @param &lt;T&gt;    type of the values.
+     * @param type   type of the values.
+     * @param times  times of the keyframes.
+     * @param values components of the keyframes.
+     * @return the track.
+     */
+    private static &lt;T&gt; KeyframeTrack&lt;T&gt; createStep(final KeyframeType&lt;T&gt; type, final double[] times,
+                                                   final double[] values) {
+<span class="fc" id="L415">        alignSigns(type, values, null, null, null, null);</span>
+<span class="fc" id="L416">        final var interpolator = new StepKeyframeInterpolator(times, values, type.getNumberOfComponents());</span>
+<span class="fc" id="L417">        return new KeyframeTrack&lt;&gt;(type, times, values, interpolator);</span>
+    }
+
+    /**
+     * Creates a linear track from checked and copied arrays.
+     *
+     * @param &lt;T&gt;    type of the values.
+     * @param type   type of the values.
+     * @param times  times of the keyframes.
+     * @param values components of the keyframes.
+     * @return the track.
+     */
+    private static &lt;T&gt; KeyframeTrack&lt;T&gt; createLinear(final KeyframeType&lt;T&gt; type, final double[] times,
+                                                     final double[] values) {
+<span class="fc" id="L431">        alignSigns(type, values, null, null, null, null);</span>
+<span class="fc" id="L432">        final var components = type.getNumberOfComponents();</span>
+<span class="fc" id="L433">        final var position = type.getRotationPosition();</span>
+<span class="fc bfc" id="L434" title="All 2 branches covered.">        final KeyframeInterpolator interpolator = position &gt;= 0</span>
+<span class="fc" id="L435">                ? new SlerpKeyframeInterpolator(times, values, components, position)</span>
+<span class="fc" id="L436">                : new LinearKeyframeInterpolator(times, values, components);</span>
+<span class="fc" id="L437">        return new KeyframeTrack&lt;&gt;(type, times, values, interpolator);</span>
+    }
+
+    /**
+     * Creates a cubic Hermite track.
+     *
+     * @param &lt;T&gt;         type of the values.
+     * @param type        type of the values.
+     * @param times       copied times of the keyframes.
+     * @param values      copied components of the keyframes.
+     * @param inTangents  incoming tangents.
+     * @param outTangents outgoing tangents.
+     * @return the track.
+     * @throws IllegalArgumentException if tangents are null or have a wrong length.
+     */
+    private static &lt;T&gt; KeyframeTrack&lt;T&gt; createHermite(
+            final KeyframeType&lt;T&gt; type, final double[] times, final double[] values, final double[] inTangents,
+            final double[] outTangents) {
+<span class="fc" id="L455">        final var in = copy(inTangents, values.length);</span>
+<span class="fc" id="L456">        final var out = copy(outTangents, values.length);</span>
+<span class="fc" id="L457">        alignSigns(type, values, in, out, null, null);</span>
+<span class="fc" id="L458">        final var interpolator = new HermiteKeyframeInterpolator(times, values, in, out,</span>
+<span class="fc" id="L459">                type.getNumberOfComponents());</span>
+<span class="fc" id="L460">        return new KeyframeTrack&lt;&gt;(type, times, values, interpolator);</span>
+    }
+
+    /**
+     * Creates a cubic B&amp;eacute;zier track.
+     *
+     * @param &lt;T&gt;                type of the values.
+     * @param type               type of the values.
+     * @param times              copied times of the keyframes.
+     * @param values             copied components of the keyframes.
+     * @param startControlTimes  times of the start control points.
+     * @param startControlValues values of the start control points.
+     * @param endControlTimes    times of the end control points.
+     * @param endControlValues   values of the end control points.
+     * @return the track.
+     * @throws IllegalArgumentException if control points are null or have a wrong length.
+     */
+    private static &lt;T&gt; KeyframeTrack&lt;T&gt; createBezier(
+            final KeyframeType&lt;T&gt; type, final double[] times, final double[] values,
+            final double[] startControlTimes, final double[] startControlValues,
+            final double[] endControlTimes, final double[] endControlValues) {
+<span class="fc" id="L481">        final var segments = times.length - 1;</span>
+<span class="fc" id="L482">        final var perComponent = (long) segments * type.getNumberOfComponents();</span>
+<span class="fc" id="L483">        final var startValues = copy(startControlValues, perComponent);</span>
+<span class="fc" id="L484">        final var endValues = copy(endControlValues, perComponent);</span>
+<span class="fc" id="L485">        checkNotNull(startControlTimes);</span>
+<span class="fc" id="L486">        final var startTimes = copy(startControlTimes,</span>
+<span class="fc bfc" id="L487" title="All 2 branches covered.">                startControlTimes.length == segments ? segments : perComponent);</span>
+<span class="fc" id="L488">        final var endTimes = copy(endControlTimes, startTimes.length);</span>
+
+<span class="fc" id="L490">        alignSigns(type, values, null, null, startValues, endValues);</span>
+<span class="fc" id="L491">        final var interpolator = new BezierKeyframeInterpolator(times, values, startTimes, startValues, endTimes,</span>
+<span class="fc" id="L492">                endValues, type.getNumberOfComponents());</span>
+<span class="fc" id="L493">        return new KeyframeTrack&lt;&gt;(type, times, values, interpolator);</span>
+    }
+
+    /**
+     * Negates the rotation of each keyframe having a negative dot product with the previous one, together with its
+     * tangents and the values of its adjacent control points.
+     *
+     * @param type               type of the values.
+     * @param values             components of the keyframes.
+     * @param inTangents         incoming tangents, or null.
+     * @param outTangents        outgoing tangents, or null.
+     * @param startControlValues values of the start control points, or null.
+     * @param endControlValues   values of the end control points, or null.
+     */
+    private static void alignSigns(
+            final KeyframeType&lt;?&gt; type, final double[] values, final double[] inTangents, final double[] outTangents,
+            final double[] startControlValues, final double[] endControlValues) {
+<span class="fc" id="L510">        final var position = type.getRotationPosition();</span>
+<span class="fc bfc" id="L511" title="All 2 branches covered.">        if (position &lt; 0) {</span>
+<span class="fc" id="L512">            return;</span>
+        }
+
+<span class="fc" id="L515">        final var components = type.getNumberOfComponents();</span>
+<span class="fc bfc" id="L516" title="All 2 branches covered.">        for (var offset = components + position; offset &lt; values.length; offset += components) {</span>
+<span class="fc" id="L517">            var dot = 0.0;</span>
+<span class="fc bfc" id="L518" title="All 2 branches covered.">            for (var i = 0; i &lt; Quaternion.N_PARAMS; i++) {</span>
+<span class="fc" id="L519">                dot += values[offset + i] * values[offset - components + i];</span>
+            }
+<span class="fc bfc" id="L521" title="All 2 branches covered.">            if (dot &lt; 0.0) {</span>
+<span class="fc" id="L522">                negate(values, offset);</span>
+<span class="fc" id="L523">                negate(inTangents, offset);</span>
+<span class="fc" id="L524">                negate(outTangents, offset);</span>
+                // the segment starting at this keyframe, which the last one does not have
+<span class="fc" id="L526">                negate(startControlValues, offset);</span>
+                // the segment ending at this keyframe
+<span class="fc" id="L528">                negate(endControlValues, offset - components);</span>
+            }
+        }
+<span class="fc" id="L531">    }</span>
+
+    /**
+     * Negates the quaternion stored at a position of an array, if the array exists and reaches that position.
+     *
+     * @param array  array, or null.
+     * @param offset position of the quaternion.
+     */
+    private static void negate(final double[] array, final int offset) {
+<span class="fc bfc" id="L540" title="All 4 branches covered.">        if (array != null &amp;&amp; offset &lt; array.length) {</span>
+<span class="fc bfc" id="L541" title="All 2 branches covered.">            for (var i = offset; i &lt; offset + Quaternion.N_PARAMS; i++) {</span>
+<span class="fc" id="L542">                array[i] = -array[i];</span>
+            }
+        }
+<span class="fc" id="L545">    }</span>
+
+    /**
+     * Replaces the rotation of interpolated components, if any, by a unit quaternion. If it cannot be normalized, the
+     * rotation of the keyframe starting the segment is used.
+     *
+     * @param segment segment containing the evaluated time.
+     * @param buffer  interpolated components.
+     */
+    private void normalizeRotation(final int segment, final double[] buffer) {
+<span class="fc" id="L555">        final var position = type.getRotationPosition();</span>
+<span class="fc bfc" id="L556" title="All 2 branches covered.">        if (position &lt; 0) {</span>
+<span class="fc" id="L557">            return;</span>
+        }
+
+<span class="fc" id="L560">        final var start = segment * type.getNumberOfComponents() + position;</span>
+<span class="fc" id="L561">        var norm = norm(buffer, position);</span>
+<span class="fc bfc" id="L562" title="All 4 branches covered.">        if (!(norm &gt; 0.0 &amp;&amp; norm &lt; Double.POSITIVE_INFINITY)) {</span>
+<span class="fc" id="L563">            System.arraycopy(values, start, buffer, position, Quaternion.N_PARAMS);</span>
+<span class="fc" id="L564">            norm = norm(buffer, position);</span>
+        }
+<span class="fc bfc" id="L566" title="All 2 branches covered.">        for (var i = position; i &lt; position + Quaternion.N_PARAMS; i++) {</span>
+<span class="fc" id="L567">            buffer[i] /= norm;</span>
+        }
+<span class="fc" id="L569">    }</span>
+
+    /**
+     * Computes the norm of a quaternion stored in an array.
+     *
+     * @param array  array containing the quaternion.
+     * @param offset position of the quaternion.
+     * @return the norm.
+     */
+    private static double norm(final double[] array, final int offset) {
+<span class="fc" id="L579">        var sum = 0.0;</span>
+<span class="fc bfc" id="L580" title="All 2 branches covered.">        for (var i = offset; i &lt; offset + Quaternion.N_PARAMS; i++) {</span>
+<span class="fc" id="L581">            sum += array[i] * array[i];</span>
+        }
+<span class="fc" id="L583">        return Math.sqrt(sum);</span>
+    }
+
+    /**
+     * Evaluates a track at any time. It has its own buffer and remembers the last segment that was evaluated, which
+     * makes evaluations at consecutive times faster but does not change their results.
+     * &lt;p&gt;
+     * Instances are not thread-safe: each thread must use its own evaluator and its own result instances.
+     *
+     * @param &lt;T&gt; type of the values.
+     */
+    public static final class Evaluator&lt;T&gt; {
+
+        /**
+         * Evaluated track.
+         */
+        private final KeyframeTrack&lt;T&gt; track;
+
+        /**
+         * Components of the last evaluated value.
+         */
+        private final double[] buffer;
+
+        /**
+         * Last evaluated segment.
+         */
+        private int segment;
+
+        /**
+         * Creates an evaluator.
+         *
+         * @param track track to be evaluated.
+         */
+<span class="fc" id="L616">        private Evaluator(final KeyframeTrack&lt;T&gt; track) {</span>
+<span class="fc" id="L617">            this.track = track;</span>
+<span class="fc" id="L618">            buffer = new double[track.type.getNumberOfComponents()];</span>
+<span class="fc" id="L619">        }</span>
+
+        /**
+         * Evaluates the track at a given time, storing the value into an instance that can be reused in following
+         * calls. No objects are created after the first call with a result, except for the distortions described in
+         * {@link KeyframeType#distortion}.
+         * &lt;p&gt;
+         * The result is written in place: in particular, the rotation and the translation array of a transformation,
+         * and the camera and the distortion of a distorted camera, are modified, so they must not be shared with other
+         * objects. Keyframes are copied when the track is created, hence they are never affected.
+         *
+         * @param time   time. Before the first keyframe or after the last one, their values are used.
+         * @param result instance where the value is stored.
+         * @throws IllegalArgumentException if time is NaN, if result is null or cannot receive the value (a vector
+         *                                  with a wrong length, a metric transformation in a euclidean track or a
+         *                                  distortion of another model), or if the interpolated value is not valid
+         *                                  for the model of a distortion. The result is not modified.
+         */
+        public void evaluate(final double time, final T result) {
+            // the interpolator rejects NaN times, and the type rejects invalid results before writing them
+<span class="fc" id="L639">            segment = track.interpolator.interpolate(time, segment, buffer, 0);</span>
+<span class="fc" id="L640">            track.normalizeRotation(segment, buffer);</span>
+<span class="fc" id="L641">            track.type.write(buffer, 0, result);</span>
+<span class="fc" id="L642">        }</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

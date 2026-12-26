@@ -1,0 +1,512 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>VanGoghTriangulator3D.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry</a> &gt; <span class="el_source">VanGoghTriangulator3D.java</span></div><h1>VanGoghTriangulator3D.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2012 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry;
+
+import java.util.ArrayList;
+import java.util.LinkedList;
+import java.util.List;
+
+/**
+ * This class defines a triangulator for 3D polygons. Triangulators divide
+ * polygons into triangles, which are the simplest geometric figure.
+ * This implementation uses Van Gogh or Ear Cutting algorithm for triangulation.
+ * &lt;p&gt;
+ * This is the classical ear clipping algorithm: a simple polygon with n vertices is split into n - 2
+ * triangles by repeatedly cutting an ear, a convex vertex whose triangle contains no other vertex of the
+ * polygon, which always exists by the two ears theorem, see de Berg, M., Cheong, O., van Kreveld, M. and
+ * Overmars, M. (2008), Computational Geometry: Algorithms and Applications, 3rd ed., Springer, chapter 3 and
+ * Mei, G., Tipper, J. C. and Xu, N., Ear-clipping Based Algorithms of Generating High-quality Polygon
+ * Triangulation (arXiv:1212.6038). The 3D version projects the polygon onto a plane before clipping ears (see
+ * PlanarProjection). The mathematical details are explained in the documentation page
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/triangulation-ear-clipping.html&quot;&gt;Triangulation: ear clipping&lt;/a&gt; (see also the bibliography entries
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-de-berg&quot;&gt;bib-de-berg&lt;/a&gt;
+ * and
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-mei-ear-clipping&quot;&gt;bib-mei-ear-clipping&lt;/a&gt;).
+ * &lt;p&gt;
+ * Tolerances are relative to the size of the polygon, so that a polygon and any scaled copy of it produce
+ * the same triangulation whatever the units of its coordinates. Being {@code L} the longest side of the
+ * axis-aligned bounding box of the original polygon, the area tolerance is {@code 1e-12 * L^2}, or the area
+ * error caused by rounding ({@code 4 * ulp(1) * M * L}, being {@code M} the largest absolute coordinate) when the
+ * polygon is so far from the origin that it is larger (used to
+ * decide whether a point lies inside a triangle, to determine the orientation of polygons and whether a
+ * triangle is degenerate) and the distance tolerance is {@code 1e-12 * L} (used to decide whether a polygon
+ * vertex coincides with a vertex of the triangle being tested).
+ * &lt;p&gt;
+ * A degenerate polygon (all its vertices colinear or coincident, so that no resulting triangle has an area
+ * greater than the area tolerance, or with non-finite coordinates) cannot be triangulated and a
+ * {@link TriangulatorException} is thrown. A colinear final triangle is still discarded when other valid
+ * triangles exist, e.g. a square with an additional vertex in the middle of one of its sides.
+ */
+public class VanGoghTriangulator3D extends Triangulator3D {
+
+    /**
+     * Default orientation threshold which is 90º.
+     */
+    public static final double DEFAULT_ORIENTATION_THRESHOLD = Math.PI / 2.0;
+
+    /**
+     * Minimum allowed threshold.
+     */
+    public static final double MIN_THRESHOLD = 0.0;
+
+    /**
+     * Number of 3D inhomogeneous coordinates.
+     */
+    public static final int INHOM_COORDS = 3;
+
+    /**
+     * Constructor.
+     */
+<span class="fc" id="L73">    public VanGoghTriangulator3D() {</span>
+        // no action needed
+<span class="fc" id="L75">    }</span>
+
+    /**
+     * Returns triangulator method.
+     * Each method implementation will divide polygons into triangles using
+     * different techniques.
+     *
+     * @return Triangulator method.
+     */
+    @Override
+    public TriangulatorMethod getMethod() {
+<span class="fc" id="L86">        return TriangulatorMethod.VAN_GOGH_TRIANGULATOR;</span>
+    }
+
+    /**
+     * Triangulates provided polygon by dividing it into a set of triangles.
+     *
+     * @param polygon Polygon to be triangulated.
+     * @return List of triangles forming the polygon that has been triangulated.
+     * @throws TriangulatorException Raised if triangulation cannot be done.
+     *                               Usually this indicates numerical instability or polygon degeneracy.
+     */
+    @Override
+    public List&lt;Triangle3D&gt; triangulate(final Polygon3D polygon) throws TriangulatorException {
+        // triangulation will modify provided list of vertices, so we make a copy
+        // of it
+
+        //original vertices
+<span class="fc" id="L103">        final var vertices = polygon.getVertices();</span>
+<span class="fc" id="L104">        final var verticesCopy = new ArrayList&lt;&gt;(polygon.getVertices());</span>
+<span class="fc" id="L105">        return internalTriangulate(verticesCopy, null, vertices);</span>
+    }
+
+    /**
+     * Triangulates provided polygon by dividing it into a set of triangles, also reporting the vertex indices
+     * of each triangle.
+     * The polygon boundary is preserved.
+     *
+     * @param polygon Polygon to be triangulated.
+     * @param indices List where indices of original vertices will be stored. The list is cleared first and
+     *                one {@code int[3]} is added per resulting triangle, in the same order as the returned
+     *                triangles. Each index refers to a position in {@code polygon.getVertices()}. Notice
+     *                that vertices indices might be repeated because vertices might appear in
+     *                more than one triangle after triangulation. If this parameter is null,
+     *                indices won't be stored in this list.
+     * @return List of triangles forming the polygon that has been triangulated.
+     * @throws TriangulatorException Raised if triangulation cannot be done.
+     *                               Usually this indicates numerical instability or polygon degeneracy.
+     */
+    @Override
+    public List&lt;Triangle3D&gt; triangulate(final Polygon3D polygon, final List&lt;int[]&gt; indices)
+            throws TriangulatorException {
+        // triangulation will modify provided list of vertices, so we make a copy
+        // of it
+<span class="fc" id="L129">        final var vertices = polygon.getVertices();</span>
+<span class="fc" id="L130">        final var verticesCopy = new ArrayList&lt;&gt;(vertices);</span>
+<span class="fc" id="L131">        return internalTriangulate(verticesCopy, indices, vertices);</span>
+    }
+
+    /**
+     * Triangulates a polygon formed by provided vertices.
+     *
+     * @param vertices List of points considered as vertices of a polygon.
+     * @return List of triangles forming the polygon that has been triangulated.
+     * @throws TriangulatorException Raised if triangulation cannot be done.
+     *                               Usually this indicates numerical instability or polygon degeneracy.
+     */
+    @Override
+    public List&lt;Triangle3D&gt; triangulate(final List&lt;Point3D&gt; vertices) throws TriangulatorException {
+<span class="pc bpc" id="L144" title="1 of 2 branches missed.">        if (vertices.size() &lt; MIN_VERTICES) {</span>
+<span class="nc" id="L145">            throw new TriangulatorException();</span>
+        }
+
+        // triangulation will modify provided list of vertices, so we make a copy
+        // of it
+<span class="fc" id="L150">        final var verticesCopy = new ArrayList&lt;&gt;(vertices);</span>
+<span class="fc" id="L151">        return internalTriangulate(verticesCopy, null, vertices);</span>
+    }
+
+    /**
+     * Triangulates a polygon formed by provided vertices.
+     *
+     * @param vertices List of points considered as vertices of a polygon.
+     * @param indices  List where indices of original vertices will be stored.
+     *                 This list can be used to refer to the original order of vertices. Notice
+     *                 that vertices indices might be repeated because vertices might appear in
+     *                 more than one triangle after triangulation. If this parameter is null,
+     *                 indices won't be stored in this list.
+     * @return List of triangles forming the polygon that has been triangulated.
+     * @throws TriangulatorException Raised if triangulation cannot be done.
+     *                               Usually this indicates numerical instability or polygon degeneracy.
+     */
+    @Override
+    public List&lt;Triangle3D&gt; triangulate(final List&lt;Point3D&gt; vertices, final List&lt;int[]&gt; indices)
+            throws TriangulatorException {
+<span class="pc bpc" id="L170" title="1 of 2 branches missed.">        if (vertices.size() &lt; MIN_VERTICES) {</span>
+<span class="nc" id="L171">            throw new TriangulatorException();</span>
+        }
+
+        // triangulation will modify provided list of vertices, so we make a copy
+        // of it
+<span class="fc" id="L176">        final var verticesCopy = new ArrayList&lt;&gt;(vertices);</span>
+<span class="fc" id="L177">        return internalTriangulate(verticesCopy, indices, vertices);</span>
+    }
+
+    /**
+     * Determines if provided triangle can be considered as an ear of the
+     * remaining polygon formed by provided vertices.
+     * An ear is usually a triangle located at a corner of a polygon.
+     * A triangle is considered an ear if no other vertex of the polygon lies
+     * within the triangle and if the triangle is not convex (is concave).
+     *
+     * &lt;p&gt;
+     * Tolerances are relative to the size (longest side of the axis-aligned bounding box) of the provided
+     * polygon: {@code 1e-12 * L^2} for areas (or the area error caused by rounding if larger) and {@code 1e-12 * L} for distances, so the result does not
+     * depend on the units of the coordinates.
+     *
+     * @param triangle        A triangle.
+     * @param polygonVertices A list of points forming the remaining polygon
+     * @return true if triangle is ear, false otherwise.
+     * @throws CoincidentPointsException Raised if orientation of polygons
+     *                                   cannot be determined, usually because consecutive vertices in a polygon
+     *                                   are coincident, there are numerical instabilities or polygon degeneracies.
+     */
+    public static boolean isEar(final Triangle3D triangle, final List&lt;Point3D&gt; polygonVertices)
+            throws CoincidentPointsException {
+<span class="fc" id="L201">        final var tolerances = tolerances(polygonVertices);</span>
+<span class="fc" id="L202">        return isEar(triangle, polygonVertices, tolerances[0], tolerances[1]);</span>
+    }
+
+    /**
+     * Given the list of vertices of two polygons, determines if polygons have
+     * reversed orientation, or in other words, it the angle between the
+     * orientation of both polygons is larger than DEFAULT_ORIENTATION_THRESHOLD
+     * (i.e. 90 degrees or pi / 2 radians).
+     *
+     * @param vertices1 Vertices of 1st polygon.
+     * @param vertices2 Vertices of 2nd polygon.
+     * @return True if polygons have reversed orientation, false otherwise.
+     * @throws CoincidentPointsException Raised if orientation of polygons .
+     *                                   cannot be determined, usually because consecutive vertices in a polygon
+     *                                   are coincident, there are numerical instabilities or polygon degeneracies.
+     * @see Polygon3D#getAngleBetweenPolygons(List, List)
+     */
+    public static boolean isPolygonOrientationReversed(final List&lt;Point3D&gt; vertices1, final List&lt;Point3D&gt; vertices2)
+            throws CoincidentPointsException {
+<span class="fc" id="L221">        return isPolygonOrientationReversed(vertices1, vertices2, DEFAULT_ORIENTATION_THRESHOLD);</span>
+    }
+
+    /**
+     * Given the list of vertices of two polygons, determines if polygons have
+     * reversed orientation, or in other words, it the angle between the
+     * orientation of both polygons is larger than provided threshold.
+     *
+     * @param vertices1 Vertices of 1st polygon.
+     * @param vertices2 Vertices of 2nd polygon.
+     * @param threshold Angle threshold expressed in radians to determine if
+     *                  polygons have reversed orientation.
+     * @return True if polygons have reversed orientation, false otherwise.
+     * @throws IllegalArgumentException  Raised if provided threshold is negative.
+     * @throws CoincidentPointsException Raised if orientation of polygons
+     *                                   cannot be determined, usually because consecutive vertices in a polygon
+     *                                   are coincident, there are numerical instabilities or polygon degeneracies.
+     * @see Polygon3D#getAngleBetweenPolygons(List, List)
+     */
+    public static boolean isPolygonOrientationReversed(
+            final List&lt;Point3D&gt; vertices1, final List&lt;Point3D&gt; vertices2, final double threshold)
+            throws CoincidentPointsException {
+<span class="pc bpc" id="L243" title="1 of 2 branches missed.">        if (threshold &lt; MIN_THRESHOLD) {</span>
+<span class="nc" id="L244">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L247">        return isOrientationReversed(Polygon3D.getAngleBetweenPolygons(vertices1, vertices2), threshold);</span>
+    }
+
+    /**
+     * Given an angle, determines if orientation can be considered to be
+     * reversed.
+     *
+     * @param angle Angle in radians.
+     * @return True if absolute value of angle is larger than
+     * DEFAULT_ORIENTATION_THRESHOLD, false otherwise.
+     */
+    public static boolean isOrientationReversed(final double angle) {
+<span class="fc" id="L259">        return isOrientationReversed(angle, DEFAULT_ORIENTATION_THRESHOLD);</span>
+    }
+
+    /**
+     * Given an angle, determines if orientation can be considered to be
+     * reversed.
+     *
+     * @param angle     Angle in radians.
+     * @param threshold Threshold to determine if orientation is reversed
+     * @return True if absolute value of angle is larger than provided
+     * threshold, false otherwise.
+     */
+    public static boolean isOrientationReversed(final double angle, final double threshold) {
+<span class="fc bfc" id="L272" title="All 2 branches covered.">        return Math.abs(angle) &gt; Math.abs(threshold);</span>
+    }
+
+    /**
+     * Internal method that computes the actual triangulation.
+     *
+     * @param verticesCopy     List of points considered as verticesCopy of a
+     *                         polygon. This list will be modified after execution of this method
+     * @param indices          List where indices of original verticesCopy will be
+     *                         stored.
+     *                         This list can be used to refer to the original order of verticesCopy.
+     *                         Notice that verticesCopy indices might be repeated because verticesCopy
+     *                         might appear in more than one triangle after triangulation. If this
+     *                         parameter is null, indices won't be stored in this list.
+     * @param originalVertices Reference to original list of vertices that won't
+     *                         be modified.
+     * @return List of triangles forming the polygon that has been triangulated.
+     * @throws TriangulatorException Raised if triangulation cannot be done.
+     *                               Usually this indicates numerical instability or polygon degeneracy.
+     */
+    private static List&lt;Triangle3D&gt; internalTriangulate(
+            final List&lt;Point3D&gt; verticesCopy, final List&lt;int[]&gt; indices, final List&lt;Point3D&gt; originalVertices)
+            throws TriangulatorException {
+<span class="fc bfc" id="L295" title="All 2 branches covered.">        if (indices != null) {</span>
+<span class="fc" id="L296">            indices.clear();</span>
+        }
+
+<span class="pc bpc" id="L299" title="1 of 2 branches missed.">        if (verticesCopy.size() &lt; MIN_VERTICES) {</span>
+<span class="nc" id="L300">            throw new TriangulatorException();</span>
+        }
+
+<span class="fc" id="L303">        final var tolerances = tolerances(originalVertices);</span>
+<span class="fc" id="L304">        final var areaTolerance = tolerances[0];</span>
+<span class="fc" id="L305">        final var distanceTolerance = tolerances[1];</span>
+
+<span class="fc" id="L307">        final var result = new LinkedList&lt;Triangle3D&gt;();</span>
+
+        boolean isEar;
+        boolean madeCut;
+
+<span class="fc" id="L312">        Triangle3D triangle = null;</span>
+
+        // Second, apply algorithm
+<span class="fc bfc" id="L315" title="All 2 branches covered.">        while (verticesCopy.size() &gt; MIN_VERTICES) {</span>
+<span class="fc" id="L316">            madeCut = false;</span>
+<span class="fc" id="L317">            final var lastElement = verticesCopy.size() - 1;</span>
+<span class="fc bfc" id="L318" title="All 2 branches covered.">            for (int i = 0; i &lt;= lastElement; i++) {</span>
+<span class="fc bfc" id="L319" title="All 2 branches covered.">                if (i == 0) {</span>
+<span class="pc bpc" id="L320" title="1 of 2 branches missed.">                    if (triangle == null) {</span>
+                        // instantiate triangle if not already instantiated
+<span class="fc" id="L322">                        triangle = new Triangle3D(verticesCopy.get(lastElement),</span>
+<span class="fc" id="L323">                                verticesCopy.get(0), verticesCopy.get(1));</span>
+                    } else {
+<span class="nc" id="L325">                        triangle.setVertices(verticesCopy.get(lastElement),</span>
+<span class="nc" id="L326">                                verticesCopy.get(0), verticesCopy.get(1));</span>
+                    }
+<span class="fc bfc" id="L328" title="All 2 branches covered.">                } else if (i == lastElement) {</span>
+<span class="fc" id="L329">                    triangle.setVertices(verticesCopy.get(lastElement - 1), verticesCopy.get(lastElement),</span>
+<span class="fc" id="L330">                            verticesCopy.get(0));</span>
+                } else {
+<span class="fc" id="L332">                    triangle.setVertices(verticesCopy.get(i - 1), verticesCopy.get(i), verticesCopy.get(i + 1));</span>
+                }
+
+                try {
+<span class="fc" id="L336">                    isEar = isEar(triangle, verticesCopy, areaTolerance, distanceTolerance);</span>
+<span class="fc" id="L337">                } catch (CoincidentPointsException e) {</span>
+<span class="fc" id="L338">                    isEar = false;</span>
+<span class="fc" id="L339">                }</span>
+
+<span class="fc bfc" id="L341" title="All 2 branches covered.">                if (isEar) {</span>
+                    // If it is an ear, we build a face out of the triangle being
+                    // cut and remove it from polygon by cutting it
+<span class="fc" id="L344">                    result.add(triangle);</span>
+                    // so that it cannot be reused after being added
+<span class="fc" id="L346">                    triangle = null;</span>
+
+                    // cut ear
+<span class="fc" id="L349">                    verticesCopy.remove(i);</span>
+<span class="fc" id="L350">                    madeCut = true;</span>
+
+                    // Leave from FOR loop to loop again to new reduced verticesCopy set
+<span class="fc" id="L353">                    break;</span>
+                }
+            }
+
+            // if arrived here but no cut was made and polygon size contains
+            // more than 3 verticesCopy, then the algorithm failed for some reason
+<span class="fc bfc" id="L359" title="All 2 branches covered.">            if (!madeCut) {</span>
+<span class="fc" id="L360">                throw new TriangulatorException();</span>
+            }
+<span class="fc" id="L362">        }</span>
+
+        // instantiate final triangle
+<span class="fc" id="L365">        triangle = new Triangle3D(verticesCopy.get(0), verticesCopy.get(1), verticesCopy.get(2));</span>
+
+        // only add final triangle if not co-linear (area greater than small
+        // threshold)
+<span class="fc bfc" id="L369" title="All 2 branches covered.">        if (!triangle.areVerticesColinear(areaTolerance)) {</span>
+<span class="fc" id="L370">            result.add(triangle);</span>
+        }
+
+        // if no triangle has a significant area, the polygon is degenerate (this also covers NaN areas)
+<span class="fc" id="L374">        var valid = false;</span>
+<span class="fc bfc" id="L375" title="All 2 branches covered.">        for (final var t : result) {</span>
+<span class="fc bfc" id="L376" title="All 2 branches covered.">            if (t.getArea() &gt; areaTolerance) {</span>
+<span class="fc" id="L377">                valid = true;</span>
+<span class="fc" id="L378">                break;</span>
+            }
+<span class="fc" id="L380">        }</span>
+<span class="fc bfc" id="L381" title="All 2 branches covered.">        if (!valid) {</span>
+<span class="fc" id="L382">            throw new TriangulatorException(&quot;degenerate polygon&quot;);</span>
+        }
+
+        // add indices of triangles verticesCopy
+<span class="fc" id="L386">        computeIndices(originalVertices, result, indices);</span>
+<span class="fc" id="L387">        return result;</span>
+    }
+
+    /**
+     * Computes indices of resulting triangles vertices respect to original
+     * polygon vertices. Indices are stored in provided indices list.
+     *
+     * @param vertices  Vertices of polygon.
+     * @param triangles Triangles obtained after triangulation.
+     * @param indices   Indices of original positions of resulting triangle's
+     *                  vertices.
+     */
+    @SuppressWarnings(&quot;PMD.CompareObjectsWithEquals&quot;)
+    private static void computeIndices(
+            final List&lt;Point3D&gt; vertices, final List&lt;Triangle3D&gt; triangles, final List&lt;int[]&gt; indices) {
+<span class="fc bfc" id="L402" title="All 2 branches covered.">        if (indices != null) {</span>
+            int vertexCounter;
+            int triangleVertexCounter;
+            int[] triangleIndices;
+<span class="fc bfc" id="L406" title="All 2 branches covered.">            for (final var t : triangles) {</span>
+<span class="fc" id="L407">                triangleVertexCounter = 0;</span>
+<span class="fc" id="L408">                triangleIndices = new int[Triangle3D.NUM_VERTICES];</span>
+<span class="fc bfc" id="L409" title="All 2 branches covered.">                for (final var p1 : t.getVertices()) {</span>
+<span class="fc" id="L410">                    vertexCounter = 0;</span>
+<span class="pc bpc" id="L411" title="1 of 2 branches missed.">                    for (final var p2 : vertices) {</span>
+<span class="fc bfc" id="L412" title="All 2 branches covered.">                        if (p1 == p2) {</span>
+<span class="fc" id="L413">                            triangleIndices[triangleVertexCounter] = vertexCounter;</span>
+<span class="fc" id="L414">                            break;</span>
+                        }
+<span class="fc" id="L416">                        vertexCounter++;</span>
+<span class="fc" id="L417">                    }</span>
+<span class="fc" id="L418">                    triangleVertexCounter++;</span>
+<span class="fc" id="L419">                }</span>
+<span class="fc" id="L420">                indices.add(triangleIndices);</span>
+<span class="fc" id="L421">            }</span>
+        }
+<span class="fc" id="L423">    }</span>
+
+    /**
+     * Computes the tolerances relative to the size of a polygon.
+     *
+     * @param vertices Vertices of the polygon.
+     * @return array containing the area tolerance and the distance tolerance.
+     */
+    private static double[] tolerances(final List&lt;Point3D&gt; vertices) {
+<span class="fc" id="L432">        final var numVertices = vertices.size();</span>
+<span class="fc" id="L433">        final var x = new double[numVertices];</span>
+<span class="fc" id="L434">        final var y = new double[numVertices];</span>
+<span class="fc" id="L435">        final var z = new double[numVertices];</span>
+<span class="fc bfc" id="L436" title="All 2 branches covered.">        for (var i = 0; i &lt; numVertices; i++) {</span>
+<span class="fc" id="L437">            final var p = vertices.get(i);</span>
+<span class="fc" id="L438">            x[i] = p.getInhomX();</span>
+<span class="fc" id="L439">            y[i] = p.getInhomY();</span>
+<span class="fc" id="L440">            z[i] = p.getInhomZ();</span>
+        }
+<span class="fc" id="L442">        final var size = DelaunayTriangulator2D.size(x, y, z);</span>
+<span class="fc" id="L443">        return new double[]{</span>
+<span class="fc" id="L444">                DelaunayTriangulator2D.areaTolerance(x, y, z), DelaunayTriangulator2D.RELATIVE_TOLERANCE * size};</span>
+    }
+
+    /**
+     * Determines if provided triangle can be considered as an ear of the remaining polygon, using the
+     * provided tolerances.
+     *
+     * @param triangle          A triangle.
+     * @param polygonVertices   A list of points forming the remaining polygon.
+     * @param areaTolerance     Area tolerance relative to the size of the original polygon.
+     * @param distanceTolerance Distance tolerance relative to the size of the original polygon.
+     * @return true if triangle is ear, false otherwise.
+     * @throws CoincidentPointsException Raised if orientation of polygons cannot be determined.
+     */
+    private static boolean isEar(
+            final Triangle3D triangle, final List&lt;Point3D&gt; polygonVertices, final double areaTolerance,
+            final double distanceTolerance) throws CoincidentPointsException {
+
+<span class="fc" id="L462">        final var triangleVertices = triangle.getVertices();</span>
+
+        // check that no points in the polygon (aside from points belonging to
+        // the triangle) lie inside the triangle
+<span class="fc bfc" id="L466" title="All 2 branches covered.">        for (final var testPoint : polygonVertices) {</span>
+            // Do not compare with polygon elements which are triangle points
+<span class="fc bfc" id="L468" title="All 2 branches covered.">            if (isTriangleVertex(triangleVertices, testPoint, distanceTolerance)) {</span>
+<span class="fc" id="L469">                continue;</span>
+            }
+
+            // in a counterclockwise polygon, reversed orientation means that
+            // triangle is not convex and cannot be an ear
+<span class="fc" id="L474">            final var isInside = triangle.isInside(testPoint, areaTolerance);</span>
+<span class="fc" id="L475">            final var isReversed = isOrientationReversed(</span>
+<span class="fc" id="L476">                    Polygon3D.getAngleBetweenPolygons(triangleVertices, polygonVertices, areaTolerance));</span>
+
+            // if a point is inside the triangle or orientation is reversed, then
+            // it is not an ear
+<span class="fc bfc" id="L480" title="All 4 branches covered.">            if (isInside || isReversed) {</span>
+<span class="fc" id="L481">                return false;</span>
+            }
+<span class="fc" id="L483">        }</span>
+
+        // no points in the polygon where found inside the triangle and
+        // orientation is the same, so an ear is detected
+<span class="fc" id="L487">        return true;</span>
+    }
+
+    /**
+     * Determines whether a point is one of the vertices of a triangle: either the same instance or a point
+     * whose inhomogeneous coordinates differ at most the distance tolerance.
+     *
+     * @param triangleVertices  Vertices of the triangle.
+     * @param point             Point to be checked.
+     * @param distanceTolerance Maximum difference of each coordinate.
+     * @return true if the point is a vertex of the triangle, false otherwise.
+     */
+    @SuppressWarnings(&quot;PMD.CompareObjectsWithEquals&quot;)
+    private static boolean isTriangleVertex(
+            final List&lt;Point3D&gt; triangleVertices, final Point3D point, final double distanceTolerance) {
+<span class="fc bfc" id="L502" title="All 2 branches covered.">        for (final var vertex : triangleVertices) {</span>
+<span class="fc bfc" id="L503" title="All 4 branches covered.">            if (vertex == point || (Math.abs(vertex.getInhomX() - point.getInhomX()) &lt;= distanceTolerance</span>
+<span class="fc bfc" id="L504" title="All 2 branches covered.">                    &amp;&amp; Math.abs(vertex.getInhomY() - point.getInhomY()) &lt;= distanceTolerance</span>
+<span class="pc bpc" id="L505" title="1 of 2 branches missed.">                    &amp;&amp; Math.abs(vertex.getInhomZ() - point.getInhomZ()) &lt;= distanceTolerance)) {</span>
+<span class="fc" id="L506">                return true;</span>
+            }
+<span class="fc" id="L508">        }</span>
+<span class="fc" id="L509">        return false;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

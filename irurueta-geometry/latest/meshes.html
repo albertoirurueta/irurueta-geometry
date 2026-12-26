@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Triangle Meshes :: Irurueta Geometry</title>
+    <meta name="description" content="TriangleMesh3D, the indexed triangle mesh of irurueta-geometry: array layout, per-vertex attributes, triangle groups, validation, conversion from and to Triangle3D lists, adjacency queries (edges, boundary, manifold, closed, connected components), measurements and copying.">
+    <meta name="keywords" content="TriangleMesh3D, indexed triangle mesh, shared vertices, triangle groups, extra vertex attributes, adjacency, edge table, manifold, boundary edges, connected components, vertex normals, Triangle3D conversion, irurueta-geometry">
+    <meta name="generator" content="Antora 3.2.2">
+    <link rel="stylesheet" href="../../_/css/site.css">
+    <link rel="stylesheet" href="../../pagefind/pagefind-ui.css">
+    <link rel="stylesheet" href="../../_/css/pagefind-site.css">
+<link rel="icon" type="image/svg+xml" href="../../_/img/logo.svg">
+  </head>
+  <body class="article">
+<script type="module">import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs'; mermaid.initialize({"startOnLoad":true}); </script><header class="header">
+  <nav class="navbar">
+    <div class="navbar-brand">
+      <a class="navbar-item" href="../.."><img src="../../_/img/logo.svg" alt="Irurueta Geometry" class="navbar-brand-logo">Irurueta Geometry</a>
+      <div class="navbar-item search hide-for-print">
+        <div id="search"></div>
+      </div>
+    </div>
+  </nav>
+</header>
+<div class="body">
+<div class="nav-container" data-component="irurueta-geometry" data-version="1.6.2">
+  <aside class="nav">
+    <div class="panels">
+<div class="nav-panel-menu is-active" data-panel="menu">
+  <nav class="nav-menu">
+    <button class="nav-menu-toggle" aria-label="Toggle expand/collapse all" style="display: none"></button>
+    <h3 class="title"><a href="index.html">Irurueta Geometry</a></h3>
+<ul class="nav-list">
+  <!-- nav-tree override -->
+  <li class="nav-item is-active" data-depth="0">
+<ul class="nav-list">
+  <!-- nav-tree override -->
+  <li class="nav-item is-active" data-depth="1">
+    <a class="nav-link" href="index.html">Irurueta Geometry</a>
+  </li>
+  <li class="nav-item is-active" data-depth="1">
+    <a class="nav-link" href="whats-new.html">What&#8217;s New</a>
+  </li>
+  <li class="nav-item is-active" data-depth="1">
+    <a class="nav-link" href="installation.html">Installation</a>
+  </li>
+  <li class="nav-item is-active" data-depth="1">
+    <a class="nav-link" href="notation.html">Notation and conventions</a>
+  </li>
+  <li class="nav-item is-active" data-depth="1">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">Geometric entities</span>
+<ul class="nav-list">
+  <!-- nav-tree override -->
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="transformations.html">Transformations</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="rotations.html">Rotations</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="transform-arrays.html">Transforms on arrays</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="interpolation.html">Interpolation and keyframe tracks</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="points-lines-planes.html">Points, Lines and Planes</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="conics-quadrics.html">Conics and Quadrics</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="triangles-polygons.html">Triangles and Polygons</a>
+  </li>
+  <li class="nav-item is-current-page is-active" data-depth="2">
+    <a class="nav-link" href="meshes.html">Triangle Meshes</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="mesh-cleaning.html">Mesh Cleaning</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="mesh-simplification.html">Mesh Simplification</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="voronoi-diagrams.html">Voronoi Diagrams</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="boxes-kdtrees.html">Boxes and KD-Trees</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="copying-entities.html">Copying Entities</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item is-active" data-depth="1">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">Triangulation</span>
+<ul class="nav-list">
+  <!-- nav-tree override -->
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="triangulation.html">Triangulation: choosing a method</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="triangulation-ear-clipping.html">Triangulation: ear clipping</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="triangulation-delaunay.html">Triangulation: Delaunay</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="triangulation-constrained-delaunay.html">Triangulation: constrained Delaunay</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="triangulation-convex-hull.html">Triangulation: convex hull in 3D</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="triangulation-alpha-shapes.html">Triangulation: alpha shapes</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="triangulation-cocone.html">Triangulation: Cocone surface reconstruction</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="triangulation-automatic.html">Triangulation: automatic method</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item is-active" data-depth="1">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">Camera model</span>
+<ul class="nav-list">
+  <!-- nav-tree override -->
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="pinhole-camera.html">Pinhole Camera</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distorted-pinhole-camera.html">Camera with lens distortion: DistortedPinholeCamera</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item is-active" data-depth="1">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">Lens distortion</span>
+<ul class="nav-list">
+  <!-- nav-tree override -->
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="lens-distortion.html">Lens Distortion</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-radial.html">Lens distortion: Brown radial model</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-brown-conrady.html">Lens distortion: Brown-Conrady model</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-rational.html">Lens distortion: rational model</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-kannala-brandt.html">Lens distortion: Kannala-Brandt fisheye model</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-field-of-view.html">Lens distortion: field of view model</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-thin-prism-fisheye.html">Lens distortion: thin prism fisheye model</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-division.html">Lens distortion: division model</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item is-active" data-depth="1">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">Estimators</span>
+<ul class="nav-list">
+  <!-- nav-tree override -->
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="estimators.html">Estimators</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="point-line-plane-estimators.html">Point, Line and Plane Estimators</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="conic-quadric-estimators.html">Conic and Quadric Estimators</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="transformation-estimators.html">Transformation Estimators</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="pinhole-camera-estimators.html">Pinhole Camera Estimators</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-estimators.html">Distortion estimators: overview</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-estimators-radial.html">Distortion estimators: Brown radial</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-estimators-linear.html">Distortion estimators: linear fits</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-estimators-rational.html">Distortion estimators: rational model</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-estimators-field-of-view.html">Distortion estimators: field of view</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-estimators-robust.html">Distortion estimators: robust estimators and refiners</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item is-active" data-depth="1">
+    <a class="nav-link" href="reference.html">Reference</a>
+  </li>
+</ul>
+  </li>
+</ul>
+  </nav>
+</div>
+<div class="nav-panel-explore" data-panel="explore">
+  <div class="context">
+    <span class="title">Irurueta Geometry</span>
+    <span class="version">1.6.2</span>
+  </div>
+  <ul class="components">
+    <li class="component is-current">
+      <div class="title"><a href="index.html">Irurueta Geometry</a></div>
+      <ul class="versions">
+        <li class="version is-current is-latest">
+          <a href="index.html">1.6.2</a>
+        </li>
+      </ul>
+    </li>
+  </ul>
+</div>
+    </div>
+  </aside>
+</div>
+<main class="article">
+<div class="toolbar" role="navigation">
+<button class="nav-toggle"></button>
+  <a href="index.html" class="home-link"></a>
+<nav class="breadcrumbs" aria-label="breadcrumbs">
+  <ul>
+    <li><a href="index.html">Irurueta Geometry</a></li>
+    <li>Geometric entities</li>
+    <li><a href="meshes.html">Triangle Meshes</a></li>
+  </ul>
+</nav>
+<div class="edit-this-page"><a href="https://github.com/albertoirurueta/irurueta-geometry/edit/develop/docs/modules/ROOT/pages/meshes.adoc">Edit this Page</a></div>
+</div>
+  <div class="content">
+<aside class="toc sidebar" data-title="Contents" data-levels="2">
+  <div class="toc-menu"></div>
+</aside>
+<article class="doc" data-pagefind-body>
+<span data-pagefind-filter="component[data-component]" data-component="Irurueta Geometry" hidden></span>
+<h1 class="page">Triangle Meshes</h1>
+<div id="preamble">
+<div class="sectionbody">
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+This documentation was generated with the assistance of AI. Please report any inaccuracies.
+</td>
+</tr>
+</table>
+</div>
+<div class="paragraph">
+<p><code>TriangleMesh3D</code> (package <code>com.irurueta.geometry.mesh</code>) is an indexed triangle mesh: vertices are stored once and the
+triangles refer to them by index. The triangulators of the library return a <code>List&lt;Triangle3D&gt;</code>, where every triangle owns
+three <code>Point3D</code> objects, so nothing tells which triangles share a vertex or an edge and there is no place for per-vertex
+data. The mesh adds shared vertices, optional per-vertex attributes and triangle groups, validation, adjacency queries
+and measurements.
+Instances are not thread-safe: they are meant to be used from a single thread. See <a href="triangles-polygons.html" class="xref page">Triangles and Polygons</a> for
+<code>Triangle3D</code> and <a href="copying-entities.html" class="xref page">Copying Entities</a> for <code>Copyable</code>.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_data_model"><a class="anchor" href="#_data_model"></a>Data model</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>All the data live in primitive arrays, indexed as shown below. <code>V</code> is the number of vertices and <code>T</code> the number of
+triangles.</p>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 28.5714%;">
+<col style="width: 28.5714%;">
+<col style="width: 42.8572%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Array</th>
+<th class="tableblock halign-left valign-top">Length</th>
+<th class="tableblock halign-left valign-top">Content</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>coordinates</code> (<code>double[]</code>)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>3 V</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>x, y, z</code> of each vertex.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>indices</code> (<code>int[]</code>)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>3 T</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Vertex indices of each triangle, in winding order. Every index is between <code>0</code> and <code>V - 1</code>.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>normals</code> (<code>double[]</code>, optional)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>3 V</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Normal of each vertex.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>colors</code> (<code>float[]</code>, optional)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>colorComponents * V</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Colour of each vertex, with 1 to 4 components (grey, grey and alpha, RGB or RGBA). Components are between <code>0.0f</code> and
+<code>1.0f</code> by convention, which is not validated.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>textureCoordinates</code>, <code>textureCoordinates2</code> (<code>float[]</code>, optional)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>2 V</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Two sets of texture coordinates (<code>u, v</code>) of each vertex.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>extraAttributes</code> (<code>float[]</code>, optional)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>extraAttributeComponents * V</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Any number (at least 1) of extra values of each vertex, whose meaning is up to the caller.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>triangleGroups</code> (<code>int[]</code>, optional)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>T</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Group of each triangle, for example the part of a joined mesh it comes from. Any <code>int</code> value is valid.</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p>An absent attribute is <code>null</code>: the whole-array getters return <code>null</code> and <code>areNormalsAvailable()</code>, <code>areColorsAvailable()</code>,
+<code>areTextureCoordinatesAvailable()</code>, <code>areTextureCoordinates2Available()</code>, <code>areExtraAttributesAvailable()</code> and
+<code>areTriangleGroupsAvailable()</code> tell whether it exists. <code>getExtraAttributeComponents()</code> returns 0 when there are no extra
+attributes. Normals are <code>double</code> because they are geometry; colours, texture coordinates and extra attributes are
+<code>float</code>.</p>
+</div>
+<div class="paragraph">
+<p>The mesh never hands out its internal arrays: constructors and setters copy their input, and getters return copies. That is
+what lets the mesh know when its cached adjacency is stale.</p>
+</div>
+<div class="sect2">
+<h3 id="_validation"><a class="anchor" href="#_validation"></a>Validation</h3>
+<div class="paragraph">
+<p>The constructors and setters throw <code>IllegalArgumentException</code>, leaving the mesh unchanged, when the length of
+<code>coordinates</code> or <code>indices</code> is not a multiple of 3, an index is negative or not lower than <code>V</code>, the length of an attribute
+does not match <code>V</code>, or colours are given with a number of components outside <code>1..4</code>. <code>null</code> coordinates or indices throw
+<code>NullPointerException</code>.</p>
+</div>
+<div class="paragraph">
+<p>The same applies to <code>setTriangleGroups</code> when the length is not <code>T</code>, and to <code>setExtraAttributes</code> when the number of
+components is lower than 1 (<code>MIN_EXTRA_ATTRIBUTE_COMPONENTS</code>) or the length is not <code>components * V</code>. Passing <code>null</code> to
+either setter removes the data (the number of components is then ignored).</p>
+</div>
+<div class="paragraph">
+<p>Triangle groups belong to triangles, so while they are set <code>setIndices</code> throws <code>IllegalArgumentException</code> if the number
+of triangles differs from the current one; remove them first with <code>setTriangleGroups(null)</code>. <code>setMesh</code> (both
+overloads) replaces the whole content, and removes groups and extra attributes. <code>setCoordinates</code>, <code>setTriangle</code> and
+<code>setIndices</code> with the same number of triangles keep them.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_adjacency_data"><a class="anchor" href="#_adjacency_data"></a>Adjacency data</h3>
+<div class="paragraph">
+<p>Adjacency is built lazily by the first adjacency query, from the triangle indices only, and is kept in package-private
+arrays. Half-edge <code>h = 3 t + k</code> is the side of triangle <code>t</code> that goes from <code>indices[h]</code> to <code>indices[3 t + (k + 1) mod 3]</code>.
+Every distinct edge is stored once with the list of all its triangles, so an edge shared by three or more triangles is
+answered completely.</p>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 28.5714%;">
+<col style="width: 28.5714%;">
+<col style="width: 42.8572%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Array</th>
+<th class="tableblock halign-left valign-top">Length</th>
+<th class="tableblock halign-left valign-top">Content</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>edgeVertices</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>2 E</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>(lower, higher)</code> vertex of each edge, sorted by lower and then higher vertex.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>edgeOffsets</code>, <code>edgeHalfEdges</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E + 1</code>, one per valid half-edge</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Half-edges of each edge; the triangle of half-edge <code>h</code> is <code>h / 3</code>.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>halfEdgeEdges</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>3 T</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Edge of each half-edge, <code>-1</code> for skipped triangles.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>vertexOffsets</code>, <code>vertexTriangles</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>V + 1</code>, one per valid corner</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Triangles around each vertex.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>triangleComponents</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>T</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Connected component of each triangle, <code>-1</code> for skipped triangles.</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p>Building it is linear except for one sort of the half-edges, and takes about 0.14 s for a grid of 200 000 triangles.</p>
+</div>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_class_diagram"><a class="anchor" href="#_class_diagram"></a>Class diagram</h2>
+<div class="sectionbody">
+<div class="imageblock"><div class="mermaid content" style=" ">classDiagram
+    class Copyable~T~ {
+        &lt;&lt;interface&gt;&gt;
+        +copy() T
+        +copyFrom(T other)
+        +copyTo(T result)
+    }
+    class TriangleMesh3D {
+        -double[] coordinates
+        -int[] indices
+        -double[] normals
+        -float[] colors
+        -int colorComponents
+        -float[] textureCoordinates
+        -float[] textureCoordinates2
+        -float[] extraAttributes
+        -int extraAttributeComponents
+        -int[] triangleGroups
+        +setTriangleGroups(int[] triangleGroups)
+        +setExtraAttributes(float[] extraAttributes, int components)
+        +fromTriangles(List~Triangle3D~ triangles, double tolerance) TriangleMesh3D
+        +toTriangles() List~Triangle3D~
+        +getArea() double
+        +getBoundingBox() Box3D
+        +computeVertexNormals() double[]
+        +getNumberOfEdges() int
+        +isManifold() boolean
+        +isClosed() boolean
+        +getNumberOfConnectedComponents() int
+    }
+    class TriangleMeshAdjacency {
+        edge table, vertex fans, components
+    }
+    class Triangle3D
+    class Box3D
+    Copyable~T~ &lt;|.. TriangleMesh3D
+    TriangleMesh3D ..> Triangle3D : converts from and to
+    TriangleMesh3D ..> Box3D : bounding box
+    TriangleMesh3D --> "0..1" TriangleMeshAdjacency : cached</div></div>
+<div class="paragraph">
+<p><code>TriangleMeshAdjacency</code> is package-private: it is reached only through the adjacency methods of <code>TriangleMesh3D</code>.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_api"><a class="anchor" href="#_api"></a>API</h2>
+<div class="sectionbody">
+<div class="sect2">
+<h3 id="_construction_and_attributes"><a class="anchor" href="#_construction_and_attributes"></a>Construction and attributes</h3>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">// A triangle (0, 1, 2) with one colour per vertex
+final var coordinates = new double[]{0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0};
+final var indices = new int[]{0, 1, 2};
+final var colors = new float[]{1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f};
+
+final var mesh = new TriangleMesh3D(coordinates, indices, null, colors, 3, null, null);
+mesh.getNumberOfVertices();   // 3
+mesh.areColorsAvailable();    // true
+mesh.areNormalsAvailable();   // false
+
+mesh.setColors(null, 0);      // removes the colours
+mesh.setTriangle(0, 0, 2, 1); // flips the winding
+mesh.setVertex(2, 0.0, 2.0, 0.0);
+
+// One group per triangle and, here, two extra values per vertex
+mesh.setTriangleGroups(new int[]{7});
+mesh.setExtraAttributes(new float[]{0.1f, 1.0f, 0.2f, 2.0f, 0.3f, 3.0f}, 2);
+mesh.getExtraAttributeComponents(); // 2
+
+mesh.setTriangleGroups(null);       // removes the groups
+mesh.setExtraAttributes(null, 0);   // removes the extra attributes</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Per-element access uses <code>getVertex(vertex)</code>, <code>vertex(vertex, result)</code>, <code>getTriangle(triangle)</code> and
+<code>triangle(triangle, result)</code>; whole arrays use <code>setMesh</code>, <code>setCoordinates</code>, <code>setIndices</code> and the attribute setters.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_conversion_from_and_to_triangles"><a class="anchor" href="#_conversion_from_and_to_triangles"></a>Conversion from and to triangles</h3>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">final List&lt;Triangle3D&gt; soup = ...;
+
+// Exact merge: only points with the same coordinates share a vertex (-0.0 and 0.0 are the same)
+final var mesh = TriangleMesh3D.fromTriangles(soup);
+// Merge points closer than 1e-6
+final var merged = TriangleMesh3D.fromTriangles(soup, 1e-6);
+
+final List&lt;Triangle3D&gt; triangles = mesh.toTriangles(); // same order and winding, no shared points</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>With a positive tolerance the merge is greedy: points are visited in input order and every later point within the
+tolerance of a kept vertex takes its index. The kept coordinates are those of the first point (they are not averaged), and
+triangles that collapse are kept, so the mesh always has as many triangles as the input. <code>Triangle3D</code> has no vertex
+attributes nor groups, so neither conversion carries them. A negative or <code>NaN</code> tolerance throws <code>IllegalArgumentException</code>.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_measurements"><a class="anchor" href="#_measurements"></a>Measurements</h3>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">final var area = mesh.getArea();
+final var box = mesh.getBoundingBox();          // NotAvailableException when there are no vertices
+final var triangleNormals = mesh.getTriangleNormals();   // 3 values per triangle
+final var vertexNormals = mesh.computeVertexNormals();   // 3 values per vertex</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Measurements are computed from the arrays on every call. The area of a triangle is <code>0.5 |(b - a) x (c - a)|</code>. The normal of
+a triangle is the unit vector of that cross product, or the zero vector when the triangle is
+<a href="#degenerate">degenerate</a>. A vertex normal adds the
+unnormalised cross product of every triangle around the vertex (so larger triangles weigh more) and normalises the sum;
+a vertex that no triangle uses gets the zero vector. <code>computeVertexNormals()</code> does not modify the stored normals. The
+bounding box covers every vertex, used by a triangle or not.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_adjacency_queries"><a class="anchor" href="#_adjacency_queries"></a>Adjacency queries</h3>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">mesh.getNumberOfEdges();
+mesh.getEdges();                       // (lower, higher) per edge
+mesh.getVertexTriangles(4);            // triangles around vertex 4
+mesh.getVertexNeighbors(4);            // vertices joined to vertex 4
+mesh.getEdgeTriangles(0, 2);           // empty array if 0 and 2 are not joined
+mesh.getBoundaryEdges();
+mesh.isManifold();
+mesh.isClosed();
+mesh.getNumberOfConnectedComponents();
+mesh.getTriangleComponents();          // component of each triangle
+mesh.isAdjacencyAvailable();           // true once built</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The adjacency is discarded when the triangle indices change (<code>setMesh</code>, <code>setIndices</code>, <code>setTriangle</code>) and rebuilt by the
+next query. Changing coordinates, attributes or triangle groups keeps it, because it depends on the indices and on the number of
+vertices only. A vertex out of range throws <code>IllegalArgumentException</code>.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_copying_and_serialization"><a class="anchor" href="#_copying_and_serialization"></a>Copying and serialization</h3>
+<div class="paragraph">
+<p><code>TriangleMesh3D</code> is <code>Serializable</code> and <code>Copyable&lt;TriangleMesh3D&gt;</code>: <code>copy()</code>, <code>copyFrom()</code>, <code>copyTo()</code> and the copy
+constructor make deep, exact copies that share no array with the source, include triangle groups and extra attributes,
+and include the cached adjacency, if any. See
+<a href="copying-entities.html" class="xref page">Copying Entities</a>.</p>
+</div>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_definitions"><a class="anchor" href="#_definitions"></a>Definitions</h2>
+<div class="sectionbody">
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 25%;">
+<col style="width: 75%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Term</th>
+<th class="tableblock halign-left valign-top">Definition</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Edge</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Unordered pair of vertices that are consecutive in at least one triangle.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Boundary edge</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Edge that belongs to exactly one triangle.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Manifold</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">No edge belongs to more than two triangles, and the triangles around every vertex form one fan (they are connected
+through the edges that contain the vertex). Winding consistency is not checked. A mesh without triangles is manifold.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Closed</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">At least one edge and no boundary edge.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Connected component</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Group of triangles linked through shared edges. Two parts that touch only at one vertex are two components, and the mesh
+is not manifold.</p></td>
+</tr>
+</tbody>
+</table>
+<div class="imageblock">
+<div class="content">
+<img src="_images/mesh-edge-cases.svg" alt="Interior edge with two triangles" width="boundary edge with one triangle and non-manifold edge with three triangles">
+</div>
+</div>
+<div class="imageblock">
+<div class="content">
+<img src="_images/mesh-vertex-cases.svg" alt="Closed fan" width="open fan and two fans that touch at one vertex">
+</div>
+</div>
+<div class="paragraph">
+<p>For example, the unit cube (8 vertices, 12 triangles) has 18 edges, no boundary edge, one component, and is manifold and
+closed; a flat grid of 2x2 quads (9 vertices, 8 triangles) is manifold, not closed, and has 8 boundary edges.</p>
+</div>
+<div class="sect2">
+<h3 id="degenerate"><a class="anchor" href="#degenerate"></a>Degenerate triangles</h3>
+<div class="paragraph">
+<p>Degenerate triangles are accepted and ignored, not rejected; removing them is left to mesh cleaning.</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>A triangle that repeats a vertex index has no edges, is not listed around its vertices and has component <code>-1</code>.</p>
+</li>
+<li>
+<p>A zero-area triangle with three different indices takes part in the adjacency as any other.</p>
+</li>
+<li>
+<p>A triangle has zero area when its vertices are collinear up to the rounding error of their coordinates: the norm of the
+cross product is not above <code>8 ulp(1) m (|b - a| + |c - a|)</code>, where <code>m</code> is the largest absolute coordinate of the triangle.</p>
+</li>
+<li>
+<p>Both add nothing to the area or to the vertex normals, and the normal of such a triangle is the zero vector.</p>
+</li>
+</ul>
+</div>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_key_classes"><a class="anchor" href="#_key_classes"></a>Key classes</h2>
+<div class="sectionbody">
+<div class="ulist">
+<ul>
+<li>
+<p><code>TriangleMesh3D</code></p>
+</li>
+<li>
+<p><code>Triangle3D</code>, <code>Box3D</code>, <code>Copyable</code> (see <a href="triangles-polygons.html" class="xref page">Triangles and Polygons</a>, <a href="boxes-kdtrees.html" class="xref page">Boxes and KD-Trees</a> and
+<a href="copying-entities.html" class="xref page">Copying Entities</a>)</p>
+</li>
+<li>
+<p><code>MeshCleaner</code>, <code>MeshCleaningResult</code> (see <a href="mesh-cleaning.html" class="xref page">Mesh Cleaning</a>)</p>
+</li>
+<li>
+<p><code>TriangleMeshAdjacency</code> (package-private helper)</p>
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_related_pages"><a class="anchor" href="#_related_pages"></a>Related pages</h2>
+<div class="sectionbody">
+<div class="ulist">
+<ul>
+<li>
+<p><a href="triangles-polygons.html" class="xref page">Triangles and Polygons</a>&#8201;&#8212;&#8201;<code>Triangle3D</code>, the soup representation the mesh converts from and to.</p>
+</li>
+<li>
+<p><a href="triangulation.html" class="xref page">Triangulation: choosing a method</a>&#8201;&#8212;&#8201;the triangulators, which return triangle lists that <code>fromTriangles</code> can index.</p>
+</li>
+<li>
+<p><a href="boxes-kdtrees.html" class="xref page">Boxes and KD-Trees</a>&#8201;&#8212;&#8201;<code>Box3D</code> and <code>KDTree3D</code>, used for the bounding box and the merge with a tolerance.</p>
+</li>
+<li>
+<p><a href="mesh-cleaning.html" class="xref page">Mesh Cleaning</a>&#8201;&#8212;&#8201;<code>MeshCleaner</code>, which welds vertices, removes degenerate and duplicated triangles and small components, and orients triangles consistently.</p>
+</li>
+<li>
+<p><a href="mesh-simplification.html" class="xref page">Mesh Simplification</a>&#8201;&#8212;&#8201;<code>MeshSimplifier</code>, which reduces the number of triangles of a mesh.</p>
+</li>
+<li>
+<p><a href="copying-entities.html" class="xref page">Copying Entities</a>&#8201;&#8212;&#8201;the <code>Copyable</code> contract.</p>
+</li>
+</ul>
+</div>
+</div>
+</div>
+</article>
+  </div>
+</main>
+</div>
+<footer class="footer">
+  <p>Made with ♥ from <strong>BCN</strong></p>
+</footer>
+<script id="site-script" src="../../_/js/site.js" data-ui-root-path="../../_"></script>
+<script async src="../../_/js/vendor/highlight.js"></script>
+<script defer src="../../pagefind/pagefind-ui.js"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    var el = document.getElementById('search')
+    if (!el || typeof PagefindUI === 'undefined') return
+    new PagefindUI({ element: '#search', showSubResults: true })
+    el.classList.add('is-ready')
+  })
+</script>
+  </body>
+</html>

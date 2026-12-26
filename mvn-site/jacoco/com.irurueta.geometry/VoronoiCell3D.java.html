@@ -1,0 +1,644 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>VoronoiCell3D.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry</a> &gt; <span class="el_source">VoronoiCell3D.java</span></div><h1>VoronoiCell3D.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
+/**
+ * Cell of a 3D Voronoi diagram (see {@link VoronoiDiagram3D}).
+ * &lt;p&gt;
+ * The cell of a site is the convex region of the space made of the points that are closer to that site than to any
+ * other site. It is the intersection of the half-spaces delimited by the bisector planes of the site and each one of
+ * its neighbours. A cell is either bounded (a convex polyhedron, for sites that are not on the boundary of the
+ * convex hull of all sites) or unbounded (for the sites on the boundary of the convex hull, and for all the sites
+ * when they are coplanar, in which case cells are infinite prisms).
+ * &lt;/p&gt;
+ * &lt;p&gt;
+ * The boundary of a cell is made of {@link VoronoiFace3D faces}, one for each neighbour: the {@code i}-th neighbour
+ * is the site on the other side of the {@code i}-th face. Neighbours whose shared face has zero area (such as the
+ * diagonal sites of a cubic grid, which only touch the cell along an edge or at a vertex) are not neighbours. Faces
+ * are shared with the cell of the neighbour and are not stored in any particular order. Their stored orientation
+ * points outwards of the cell of their left site and inwards of the cell of their right site.
+ * &lt;/p&gt;
+ * &lt;p&gt;
+ * Instances of this class are immutable and are created by {@link VoronoiDiagram3D}.
+ * &lt;/p&gt;
+ * &lt;p&gt;
+ * See &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/voronoi-diagrams.html&quot;&gt;
+ * the Voronoi diagrams documentation&lt;/a&gt; for further details.
+ * &lt;/p&gt;
+ * &lt;p&gt;
+ * Bibliography:
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-de-berg&quot;&gt;bib-de-berg&lt;/a&gt;.
+ * &lt;/p&gt;
+ */
+public final class VoronoiCell3D {
+
+    /**
+     * Default threshold, expressed as a distance, used by {@link #isInside(Point3D)} to accept points lying on the
+     * boundary of the cell despite rounding errors.
+     */
+    public static final double DEFAULT_THRESHOLD = 1e-9;
+
+    /**
+     * Relative tolerance (to the size of the clipping box) below which clipped vertices are considered coincident
+     * and clipped polyhedra and faces are considered degenerate.
+     */
+    private static final double CLIP_TOLERANCE = 1e-12;
+
+    /**
+     * Minimum number of faces of a polyhedron.
+     */
+    private static final int MIN_FACES = 4;
+
+    /**
+     * Number of faces of a box.
+     */
+    private static final int BOX_FACES = 6;
+
+    /**
+     * Index of the site of this cell.
+     */
+    private final int siteIndex;
+
+    /**
+     * Site of this cell.
+     */
+    private final Point3D site;
+
+    /**
+     * Indicates whether this cell is bounded.
+     */
+    private final boolean bounded;
+
+    /**
+     * Indices of the Voronoi vertices of this cell.
+     */
+    private final List&lt;Integer&gt; vertexIndices;
+
+    /**
+     * Voronoi vertices of this cell.
+     */
+    private final List&lt;Point3D&gt; vertices;
+
+    /**
+     * Indices of the faces of this cell.
+     */
+    private final List&lt;Integer&gt; faceIndices;
+
+    /**
+     * Faces of this cell.
+     */
+    private final List&lt;VoronoiFace3D&gt; faces;
+
+    /**
+     * Indices of the neighbour sites, one for each face.
+     */
+    private final List&lt;Integer&gt; neighbors;
+
+    /**
+     * Neighbour sites, one for each face.
+     */
+    private final List&lt;Point3D&gt; neighborSites;
+
+    /**
+     * Constructor.
+     *
+     * @param siteIndex     index of the site of this cell.
+     * @param site          site of this cell.
+     * @param bounded       true if the cell is bounded.
+     * @param vertexIndices indices of the Voronoi vertices.
+     * @param vertices      Voronoi vertices.
+     * @param faceIndices   indices of the faces of the boundary.
+     * @param faces         faces of the boundary.
+     * @param neighbors     indices of the neighbour sites (one for each face).
+     * @param neighborSites neighbour sites (one for each face).
+     */
+    VoronoiCell3D(final int siteIndex, final Point3D site, final boolean bounded,
+                  final List&lt;Integer&gt; vertexIndices, final List&lt;Point3D&gt; vertices,
+                  final List&lt;Integer&gt; faceIndices, final List&lt;VoronoiFace3D&gt; faces,
+<span class="fc" id="L135">                  final List&lt;Integer&gt; neighbors, final List&lt;Point3D&gt; neighborSites) {</span>
+<span class="fc" id="L136">        this.siteIndex = siteIndex;</span>
+<span class="fc" id="L137">        this.site = new InhomogeneousPoint3D(site);</span>
+<span class="fc" id="L138">        this.bounded = bounded;</span>
+<span class="fc" id="L139">        this.vertexIndices = List.copyOf(vertexIndices);</span>
+<span class="fc" id="L140">        this.vertices = copyPoints(vertices);</span>
+<span class="fc" id="L141">        this.faceIndices = List.copyOf(faceIndices);</span>
+<span class="fc" id="L142">        this.faces = List.copyOf(faces);</span>
+<span class="fc" id="L143">        this.neighbors = List.copyOf(neighbors);</span>
+<span class="fc" id="L144">        this.neighborSites = copyPoints(neighborSites);</span>
+<span class="fc" id="L145">    }</span>
+
+    /**
+     * Gets the index of the site of this cell. When duplicated sites were provided, this is the index of the first
+     * occurrence.
+     *
+     * @return index of the site.
+     */
+    public int getSiteIndex() {
+<span class="fc" id="L154">        return siteIndex;</span>
+    }
+
+    /**
+     * Gets the site of this cell.
+     *
+     * @return copy of the site.
+     */
+    public Point3D getSite() {
+<span class="fc" id="L163">        return new InhomogeneousPoint3D(site);</span>
+    }
+
+    /**
+     * Indicates whether this cell is bounded.
+     *
+     * @return true if the cell is a convex polyhedron, false if it extends to infinity.
+     */
+    public boolean isBounded() {
+<span class="fc" id="L172">        return bounded;</span>
+    }
+
+    /**
+     * Gets the indices of the Voronoi vertices of this cell.
+     *
+     * @return indices in {@link VoronoiDiagram3D#getVertices()}, in ascending order and without repetitions. For
+     * the cells of the diagram of coplanar sites these are the vertices of the 2D diagram lifted to the plane of
+     * the sites, which are the axes of the infinite prisms.
+     */
+    public List&lt;Integer&gt; getVertexIndices() {
+<span class="fc" id="L183">        return vertexIndices;</span>
+    }
+
+    /**
+     * Gets the Voronoi vertices of this cell.
+     *
+     * @return copies of the vertices, in the order of {@link #getVertexIndices()}.
+     */
+    public List&lt;Point3D&gt; getVertices() {
+<span class="fc" id="L192">        return copyPoints(vertices);</span>
+    }
+
+    /**
+     * Gets the indices of the faces of this cell.
+     *
+     * @return indices in {@link VoronoiDiagram3D#getFaces()}, one for each neighbour.
+     */
+    public List&lt;Integer&gt; getFaceIndices() {
+<span class="fc" id="L201">        return faceIndices;</span>
+    }
+
+    /**
+     * Gets the faces of this cell.
+     *
+     * @return faces of the cell, in the order of {@link #getFaceIndices()}.
+     */
+    public List&lt;VoronoiFace3D&gt; getFaces() {
+<span class="fc" id="L210">        return faces;</span>
+    }
+
+    /**
+     * Gets the indices of the neighbour sites.
+     *
+     * @return the i-th element is the site located on the other side of the i-th face.
+     */
+    public List&lt;Integer&gt; getNeighbors() {
+<span class="fc" id="L219">        return neighbors;</span>
+    }
+
+    /**
+     * Gets the volume of this cell.
+     *
+     * @return volume of the cell, or {@link Double#POSITIVE_INFINITY} if the cell is unbounded (the volume of
+     * unbounded cells is not available, use {@link #clip(Box3D)} to obtain a finite part of them).
+     */
+    public double getVolume() {
+<span class="fc bfc" id="L229" title="All 2 branches covered.">        if (!bounded) {</span>
+<span class="fc" id="L230">            return Double.POSITIVE_INFINITY;</span>
+        }
+<span class="fc" id="L232">        var sum = 0.0;</span>
+<span class="fc bfc" id="L233" title="All 2 branches covered.">        for (final var face : faces) {</span>
+<span class="fc bfc" id="L234" title="All 2 branches covered.">            final var outward = face.getLeftSite() == siteIndex;</span>
+<span class="fc" id="L235">            final var polygon = face.getVertices();</span>
+<span class="fc" id="L236">            final var n = polygon.size();</span>
+<span class="fc bfc" id="L237" title="All 2 branches covered.">            for (var i = 1; i &lt; n - 1; i++) {</span>
+<span class="fc" id="L238">                final var a = relative(polygon.getFirst());</span>
+<span class="fc bfc" id="L239" title="All 2 branches covered.">                final var b = relative(polygon.get(outward ? i : i + 1));</span>
+<span class="fc bfc" id="L240" title="All 2 branches covered.">                final var c = relative(polygon.get(outward ? i + 1 : i));</span>
+<span class="fc" id="L241">                sum += a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0])</span>
+                        + a[2] * (b[0] * c[1] - b[1] * c[0]);
+            }
+<span class="fc" id="L244">        }</span>
+<span class="fc" id="L245">        return sum / 6.0;</span>
+    }
+
+    /**
+     * Gets the surface of this cell.
+     *
+     * @return sum of the areas of the faces of the cell, or {@link Double#POSITIVE_INFINITY} if the cell is
+     * unbounded (the surface of unbounded cells is not available, use {@link #clip(Box3D)} instead).
+     */
+    public double getSurface() {
+<span class="fc bfc" id="L255" title="All 2 branches covered.">        if (!bounded) {</span>
+<span class="fc" id="L256">            return Double.POSITIVE_INFINITY;</span>
+        }
+<span class="fc" id="L258">        var sum = 0.0;</span>
+<span class="fc bfc" id="L259" title="All 2 branches covered.">        for (final var face : faces) {</span>
+<span class="fc" id="L260">            sum += face.getArea();</span>
+<span class="fc" id="L261">        }</span>
+<span class="fc" id="L262">        return sum;</span>
+    }
+
+    /**
+     * Checks whether a point belongs to this cell, using {@link #DEFAULT_THRESHOLD}.
+     *
+     * @param point point to be checked.
+     * @return true if the point is inside the cell or on its boundary, false otherwise.
+     * @throws IllegalArgumentException if the point is at infinity.
+     */
+    public boolean isInside(final Point3D point) {
+<span class="fc" id="L273">        return isInside(point, DEFAULT_THRESHOLD);</span>
+    }
+
+    /**
+     * Checks whether a point belongs to this cell. A cell is the intersection of the half-spaces made of the points
+     * that are closer to the site of the cell than to each neighbour, so the point is inside if it is not farther
+     * from the bisector plane of any neighbour than the provided threshold.
+     *
+     * @param point     point to be checked.
+     * @param threshold distance tolerance. A point is accepted when it is at most this distance away from the
+     *                  half-space of each neighbour. It must be positive or zero.
+     * @return true if the point is inside the cell (or on its boundary within the threshold), false otherwise.
+     * @throws IllegalArgumentException if the threshold is negative or the point is at infinity.
+     */
+    public boolean isInside(final Point3D point, final double threshold) {
+<span class="fc bfc" id="L288" title="All 2 branches covered.">        if (threshold &lt; 0.0) {</span>
+<span class="fc" id="L289">            throw new IllegalArgumentException(&quot;threshold must be positive or zero&quot;);</span>
+        }
+<span class="fc bfc" id="L291" title="All 2 branches covered.">        if (point.isAtInfinity()) {</span>
+<span class="fc" id="L292">            throw new IllegalArgumentException(&quot;point must not be at infinity&quot;);</span>
+        }
+<span class="fc" id="L294">        final var qx = point.getInhomX() - site.getInhomX();</span>
+<span class="fc" id="L295">        final var qy = point.getInhomY() - site.getInhomY();</span>
+<span class="fc" id="L296">        final var qz = point.getInhomZ() - site.getInhomZ();</span>
+<span class="fc bfc" id="L297" title="All 2 branches covered.">        for (final var neighbor : neighborSites) {</span>
+<span class="fc" id="L298">            final var mx = neighbor.getInhomX() - site.getInhomX();</span>
+<span class="fc" id="L299">            final var my = neighbor.getInhomY() - site.getInhomY();</span>
+<span class="fc" id="L300">            final var mz = neighbor.getInhomZ() - site.getInhomZ();</span>
+<span class="fc" id="L301">            final var sqrNorm = mx * mx + my * my + mz * mz;</span>
+            // signed distance to the bisector plane, positive at the side of the site
+<span class="fc" id="L303">            final var distance = (sqrNorm - 2.0 * (qx * mx + qy * my + qz * mz)) / (2.0 * Math.sqrt(sqrNorm));</span>
+<span class="fc bfc" id="L304" title="All 2 branches covered.">            if (distance &lt; -threshold) {</span>
+<span class="fc" id="L305">                return false;</span>
+            }
+<span class="fc" id="L307">        }</span>
+<span class="fc" id="L308">        return true;</span>
+    }
+
+    /**
+     * Intersects this cell with a box, which makes it possible to obtain a finite convex polyhedron for unbounded
+     * cells. The polyhedron of the box is clipped by the half-space of each neighbour of the site.
+     *
+     * @param box box to clip this cell with.
+     * @return faces of the convex polyhedron containing the part of the cell inside the box, each one a convex
+     * polygon with its vertices counter-clockwise when seen from outside the polyhedron, or null if the
+     * intersection is empty or degenerate (zero volume).
+     * @throws IllegalArgumentException if the box is null.
+     */
+    public List&lt;Polygon3D&gt; clip(final Box3D box) {
+<span class="fc bfc" id="L322" title="All 2 branches covered.">        if (box == null) {</span>
+<span class="fc" id="L323">            throw new IllegalArgumentException(&quot;box must not be null&quot;);</span>
+        }
+<span class="fc" id="L325">        final var lo = box.getLo();</span>
+<span class="fc" id="L326">        final var hi = box.getHi();</span>
+<span class="fc" id="L327">        final var scale = Math.max(hi.getInhomX() - lo.getInhomX(), Math.max(hi.getInhomY() - lo.getInhomY(),</span>
+<span class="fc" id="L328">                hi.getInhomZ() - lo.getInhomZ()));</span>
+<span class="pc bpc" id="L329" title="1 of 4 branches missed.">        if (Double.isNaN(scale) || scale &lt;= 0.0) {</span>
+<span class="fc" id="L330">            return null;</span>
+        }
+
+<span class="fc" id="L333">        var polyhedron = boxFaces(lo, hi);</span>
+<span class="fc bfc" id="L334" title="All 2 branches covered.">        for (final var neighbor : neighborSites) {</span>
+<span class="fc" id="L335">            polyhedron = clipHalfSpace(polyhedron, neighbor, CLIP_TOLERANCE * scale);</span>
+<span class="fc bfc" id="L336" title="All 2 branches covered.">            if (polyhedron.isEmpty()) {</span>
+<span class="fc" id="L337">                return null;</span>
+            }
+<span class="fc" id="L339">        }</span>
+
+<span class="fc" id="L341">        final var tolerance = CLIP_TOLERANCE * scale;</span>
+<span class="fc" id="L342">        final var result = new ArrayList&lt;Polygon3D&gt;();</span>
+<span class="fc" id="L343">        final var cleaned = new ArrayList&lt;List&lt;double[]&gt;&gt;();</span>
+<span class="fc bfc" id="L344" title="All 2 branches covered.">        for (final var face : polyhedron) {</span>
+<span class="fc" id="L345">            final var points = removeCoincident(face, tolerance);</span>
+<span class="pc bpc" id="L346" title="1 of 4 branches missed.">            if (points.size() &gt;= Polygon3D.MIN_VERTICES &amp;&amp; faceArea(points) &gt; tolerance * scale) {</span>
+<span class="fc" id="L347">                cleaned.add(points);</span>
+            }
+<span class="fc" id="L349">        }</span>
+<span class="pc bpc" id="L350" title="1 of 4 branches missed.">        if (cleaned.size() &lt; MIN_FACES || polyhedronVolume(cleaned) &lt;= tolerance * scale * scale) {</span>
+<span class="fc" id="L351">            return null;</span>
+        }
+        try {
+<span class="fc bfc" id="L354" title="All 2 branches covered.">            for (final var face : cleaned) {</span>
+<span class="fc" id="L355">                final var vertexList = new ArrayList&lt;Point3D&gt;(face.size());</span>
+<span class="fc bfc" id="L356" title="All 2 branches covered.">                for (final var vertex : face) {</span>
+<span class="fc" id="L357">                    vertexList.add(new InhomogeneousPoint3D(vertex[0], vertex[1], vertex[2]));</span>
+<span class="fc" id="L358">                }</span>
+<span class="fc" id="L359">                result.add(new Polygon3D(vertexList));</span>
+<span class="fc" id="L360">            }</span>
+<span class="nc" id="L361">        } catch (final NotEnoughVerticesException e) {</span>
+<span class="nc" id="L362">            return null;</span>
+<span class="fc" id="L363">        }</span>
+<span class="fc" id="L364">        return result;</span>
+    }
+
+    /**
+     * Gets the coordinates of a point relative to the site of this cell.
+     *
+     * @param point point.
+     * @return relative coordinates.
+     */
+    private double[] relative(final Point3D point) {
+<span class="fc" id="L374">        return new double[]{point.getInhomX() - site.getInhomX(), point.getInhomY() - site.getInhomY(),</span>
+<span class="fc" id="L375">                point.getInhomZ() - site.getInhomZ()};</span>
+    }
+
+    /**
+     * Clips a convex polyhedron with the half-space of the points closer to the site of this cell than to a
+     * neighbour. Each face is clipped with the Sutherland-Hodgman algorithm and the new face lying on the bisector
+     * plane is built from the points where edges cross the plane.
+     *
+     * @param polyhedron faces of the polyhedron, each one containing the coordinates of its vertices.
+     * @param neighbor   neighbour site.
+     * @param tolerance  distance below which points are considered coincident.
+     * @return faces of the clipped polyhedron, which might be empty.
+     */
+    private List&lt;List&lt;double[]&gt;&gt; clipHalfSpace(final List&lt;List&lt;double[]&gt;&gt; polyhedron, final Point3D neighbor,
+                                               final double tolerance) {
+<span class="fc" id="L390">        final var mx = neighbor.getInhomX() - site.getInhomX();</span>
+<span class="fc" id="L391">        final var my = neighbor.getInhomY() - site.getInhomY();</span>
+<span class="fc" id="L392">        final var mz = neighbor.getInhomZ() - site.getInhomZ();</span>
+<span class="fc" id="L393">        final var sqrNorm = mx * mx + my * my + mz * mz;</span>
+<span class="fc" id="L394">        final var result = new ArrayList&lt;List&lt;double[]&gt;&gt;();</span>
+<span class="fc" id="L395">        final var cut = new ArrayList&lt;double[]&gt;();</span>
+<span class="fc bfc" id="L396" title="All 2 branches covered.">        for (final var face : polyhedron) {</span>
+<span class="fc" id="L397">            final var clipped = new ArrayList&lt;double[]&gt;();</span>
+<span class="fc" id="L398">            final var n = face.size();</span>
+<span class="fc bfc" id="L399" title="All 2 branches covered.">            for (var i = 0; i &lt; n; i++) {</span>
+<span class="fc" id="L400">                final var a = face.get(i);</span>
+<span class="fc" id="L401">                final var b = face.get((i + 1) % n);</span>
+<span class="fc" id="L402">                final var fa = sqrNorm - 2.0 * ((a[0] - site.getInhomX()) * mx + (a[1] - site.getInhomY()) * my</span>
+<span class="fc" id="L403">                        + (a[2] - site.getInhomZ()) * mz);</span>
+<span class="fc" id="L404">                final var fb = sqrNorm - 2.0 * ((b[0] - site.getInhomX()) * mx + (b[1] - site.getInhomY()) * my</span>
+<span class="fc" id="L405">                        + (b[2] - site.getInhomZ()) * mz);</span>
+<span class="fc bfc" id="L406" title="All 2 branches covered.">                if (fa &gt;= 0.0) {</span>
+<span class="fc" id="L407">                    clipped.add(a);</span>
+                }
+<span class="fc bfc" id="L409" title="All 6 branches covered.">                if ((fa &gt;= 0.0) != (fb &gt;= 0.0)) {</span>
+<span class="fc" id="L410">                    final var t = fa / (fa - fb);</span>
+<span class="fc" id="L411">                    final var crossing = new double[]{a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]),</span>
+                            a[2] + t * (b[2] - a[2])};
+<span class="fc" id="L413">                    clipped.add(crossing);</span>
+<span class="fc" id="L414">                    cut.add(crossing);</span>
+                }
+            }
+<span class="fc bfc" id="L417" title="All 2 branches covered.">            if (clipped.size() &gt;= Polygon3D.MIN_VERTICES) {</span>
+<span class="fc" id="L418">                result.add(clipped);</span>
+            }
+<span class="fc" id="L420">        }</span>
+
+<span class="fc" id="L422">        final var cap = buildCap(cut, new double[]{mx, my, mz}, tolerance);</span>
+<span class="fc bfc" id="L423" title="All 2 branches covered.">        if (cap.size() &gt;= Polygon3D.MIN_VERTICES) {</span>
+<span class="fc" id="L424">            result.add(cap);</span>
+        }
+<span class="fc" id="L426">        return result;</span>
+    }
+
+    /**
+     * Builds the face lying on a cutting plane from the points where the edges of a polyhedron cross it.
+     *
+     * @param cut       crossing points (with repetitions, since each one is shared by two faces).
+     * @param normal    outward normal of the new face.
+     * @param tolerance distance below which points are considered coincident.
+     * @return vertices of the face in counter-clockwise order when seen from the side the normal points to. It
+     * has less than 3 vertices if the polyhedron only touches the plane.
+     */
+    private static List&lt;double[]&gt; buildCap(final List&lt;double[]&gt; cut, final double[] normal,
+                                           final double tolerance) {
+<span class="fc" id="L440">        final var unique = new ArrayList&lt;double[]&gt;();</span>
+<span class="fc bfc" id="L441" title="All 2 branches covered.">        for (final var point : cut) {</span>
+<span class="fc bfc" id="L442" title="All 4 branches covered.">            if (unique.stream().noneMatch(other -&gt; distance(other, point) &lt;= tolerance)) {</span>
+<span class="fc" id="L443">                unique.add(point);</span>
+            }
+<span class="fc" id="L445">        }</span>
+<span class="fc bfc" id="L446" title="All 2 branches covered.">        if (unique.size() &lt; Polygon3D.MIN_VERTICES) {</span>
+<span class="fc" id="L447">            return unique;</span>
+        }
+
+<span class="fc" id="L450">        final var norm = Math.sqrt(normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2]);</span>
+<span class="fc" id="L451">        final var nx = normal[0] / norm;</span>
+<span class="fc" id="L452">        final var ny = normal[1] / norm;</span>
+<span class="fc" id="L453">        final var nz = normal[2] / norm;</span>
+        // first axis of the plane: cross product of the normal with the least aligned coordinate axis
+        final double[] axis;
+<span class="fc bfc" id="L456" title="All 4 branches covered.">        if (Math.abs(nx) &lt;= Math.abs(ny) &amp;&amp; Math.abs(nx) &lt;= Math.abs(nz)) {</span>
+<span class="fc" id="L457">            axis = new double[]{1.0, 0.0, 0.0};</span>
+<span class="fc bfc" id="L458" title="All 2 branches covered.">        } else if (Math.abs(ny) &lt;= Math.abs(nz)) {</span>
+<span class="fc" id="L459">            axis = new double[]{0.0, 1.0, 0.0};</span>
+        } else {
+<span class="fc" id="L461">            axis = new double[]{0.0, 0.0, 1.0};</span>
+        }
+<span class="fc" id="L463">        var e1x = ny * axis[2] - nz * axis[1];</span>
+<span class="fc" id="L464">        var e1y = nz * axis[0] - nx * axis[2];</span>
+<span class="fc" id="L465">        var e1z = nx * axis[1] - ny * axis[0];</span>
+<span class="fc" id="L466">        final var e1Norm = Math.sqrt(e1x * e1x + e1y * e1y + e1z * e1z);</span>
+<span class="fc" id="L467">        e1x /= e1Norm;</span>
+<span class="fc" id="L468">        e1y /= e1Norm;</span>
+<span class="fc" id="L469">        e1z /= e1Norm;</span>
+<span class="fc" id="L470">        final var e2x = ny * e1z - nz * e1y;</span>
+<span class="fc" id="L471">        final var e2y = nz * e1x - nx * e1z;</span>
+<span class="fc" id="L472">        final var e2z = nx * e1y - ny * e1x;</span>
+
+<span class="fc" id="L474">        var cx = 0.0;</span>
+<span class="fc" id="L475">        var cy = 0.0;</span>
+<span class="fc" id="L476">        var cz = 0.0;</span>
+<span class="fc bfc" id="L477" title="All 2 branches covered.">        for (final var point : unique) {</span>
+<span class="fc" id="L478">            cx += point[0];</span>
+<span class="fc" id="L479">            cy += point[1];</span>
+<span class="fc" id="L480">            cz += point[2];</span>
+<span class="fc" id="L481">        }</span>
+<span class="fc" id="L482">        cx /= unique.size();</span>
+<span class="fc" id="L483">        cy /= unique.size();</span>
+<span class="fc" id="L484">        cz /= unique.size();</span>
+
+<span class="fc" id="L486">        final var center = new double[]{cx, cy, cz};</span>
+<span class="fc" id="L487">        final var finalE1 = new double[]{e1x, e1y, e1z};</span>
+<span class="fc" id="L488">        final var finalE2 = new double[]{e2x, e2y, e2z};</span>
+<span class="fc" id="L489">        final var sorted = new ArrayList&lt;&gt;(unique);</span>
+<span class="fc" id="L490">        sorted.sort(Comparator.comparingDouble(point -&gt; Math.atan2(dot(point, center, finalE2),</span>
+<span class="fc" id="L491">                dot(point, center, finalE1))));</span>
+<span class="fc" id="L492">        return sorted;</span>
+    }
+
+    /**
+     * Computes the dot product of the vector going from a center to a point with a direction.
+     *
+     * @param point     point.
+     * @param center    center.
+     * @param direction direction.
+     * @return dot product.
+     */
+    private static double dot(final double[] point, final double[] center, final double[] direction) {
+<span class="fc" id="L504">        return (point[0] - center[0]) * direction[0] + (point[1] - center[1]) * direction[1]</span>
+                + (point[2] - center[2]) * direction[2];
+    }
+
+    /**
+     * Builds the faces of a box, with vertices counter-clockwise when seen from outside.
+     *
+     * @param lo lowest corner of the box.
+     * @param hi highest corner of the box.
+     * @return the six faces of the box.
+     */
+    private static List&lt;List&lt;double[]&gt;&gt; boxFaces(final Point3D lo, final Point3D hi) {
+<span class="fc" id="L516">        final var x0 = lo.getInhomX();</span>
+<span class="fc" id="L517">        final var y0 = lo.getInhomY();</span>
+<span class="fc" id="L518">        final var z0 = lo.getInhomZ();</span>
+<span class="fc" id="L519">        final var x1 = hi.getInhomX();</span>
+<span class="fc" id="L520">        final var y1 = hi.getInhomY();</span>
+<span class="fc" id="L521">        final var z1 = hi.getInhomZ();</span>
+<span class="fc" id="L522">        final var result = new ArrayList&lt;List&lt;double[]&gt;&gt;(BOX_FACES);</span>
+<span class="fc" id="L523">        result.add(List.of(new double[]{x0, y0, z0}, new double[]{x0, y0, z1}, new double[]{x0, y1, z1},</span>
+                new double[]{x0, y1, z0}));
+<span class="fc" id="L525">        result.add(List.of(new double[]{x1, y0, z0}, new double[]{x1, y1, z0}, new double[]{x1, y1, z1},</span>
+                new double[]{x1, y0, z1}));
+<span class="fc" id="L527">        result.add(List.of(new double[]{x0, y0, z0}, new double[]{x1, y0, z0}, new double[]{x1, y0, z1},</span>
+                new double[]{x0, y0, z1}));
+<span class="fc" id="L529">        result.add(List.of(new double[]{x0, y1, z0}, new double[]{x0, y1, z1}, new double[]{x1, y1, z1},</span>
+                new double[]{x1, y1, z0}));
+<span class="fc" id="L531">        result.add(List.of(new double[]{x0, y0, z0}, new double[]{x0, y1, z0}, new double[]{x1, y1, z0},</span>
+                new double[]{x1, y0, z0}));
+<span class="fc" id="L533">        result.add(List.of(new double[]{x0, y0, z1}, new double[]{x1, y0, z1}, new double[]{x1, y1, z1},</span>
+                new double[]{x0, y1, z1}));
+<span class="fc" id="L535">        return result;</span>
+    }
+
+    /**
+     * Removes consecutive vertices that are closer than a tolerance.
+     *
+     * @param polygon   polygon vertices.
+     * @param tolerance distance below which vertices are considered coincident.
+     * @return vertices without coincident consecutive ones.
+     */
+    private static List&lt;double[]&gt; removeCoincident(final List&lt;double[]&gt; polygon, final double tolerance) {
+<span class="fc" id="L546">        final var result = new ArrayList&lt;double[]&gt;();</span>
+<span class="fc bfc" id="L547" title="All 2 branches covered.">        for (final var vertex : polygon) {</span>
+<span class="fc bfc" id="L548" title="All 4 branches covered.">            if (result.isEmpty() || distance(result.getLast(), vertex) &gt; tolerance) {</span>
+<span class="fc" id="L549">                result.add(vertex);</span>
+            }
+<span class="fc" id="L551">        }</span>
+<span class="pc bpc" id="L552" title="1 of 4 branches missed.">        while (result.size() &gt; 1 &amp;&amp; distance(result.getLast(), result.getFirst()) &lt;= tolerance) {</span>
+<span class="fc" id="L553">            result.removeLast();</span>
+        }
+<span class="fc" id="L555">        return result;</span>
+    }
+
+    /**
+     * Computes the area of a planar polygon.
+     *
+     * @param polygon polygon vertices.
+     * @return area.
+     */
+    private static double faceArea(final List&lt;double[]&gt; polygon) {
+<span class="fc" id="L565">        final var origin = polygon.getFirst();</span>
+<span class="fc" id="L566">        var sx = 0.0;</span>
+<span class="fc" id="L567">        var sy = 0.0;</span>
+<span class="fc" id="L568">        var sz = 0.0;</span>
+<span class="fc bfc" id="L569" title="All 2 branches covered.">        for (var i = 1; i &lt; polygon.size() - 1; i++) {</span>
+<span class="fc" id="L570">            final var p = polygon.get(i);</span>
+<span class="fc" id="L571">            final var q = polygon.get(i + 1);</span>
+<span class="fc" id="L572">            final var ax = p[0] - origin[0];</span>
+<span class="fc" id="L573">            final var ay = p[1] - origin[1];</span>
+<span class="fc" id="L574">            final var az = p[2] - origin[2];</span>
+<span class="fc" id="L575">            final var bx = q[0] - origin[0];</span>
+<span class="fc" id="L576">            final var by = q[1] - origin[1];</span>
+<span class="fc" id="L577">            final var bz = q[2] - origin[2];</span>
+<span class="fc" id="L578">            sx += ay * bz - az * by;</span>
+<span class="fc" id="L579">            sy += az * bx - ax * bz;</span>
+<span class="fc" id="L580">            sz += ax * by - ay * bx;</span>
+        }
+<span class="fc" id="L582">        return 0.5 * Math.sqrt(sx * sx + sy * sy + sz * sz);</span>
+    }
+
+    /**
+     * Computes the volume of a convex polyhedron whose faces are counter-clockwise when seen from outside.
+     *
+     * @param polyhedron faces of the polyhedron.
+     * @return volume.
+     */
+    private static double polyhedronVolume(final List&lt;List&lt;double[]&gt;&gt; polyhedron) {
+<span class="fc" id="L592">        final var reference = polyhedron.getFirst().getFirst();</span>
+<span class="fc" id="L593">        var sum = 0.0;</span>
+<span class="fc bfc" id="L594" title="All 2 branches covered.">        for (final var face : polyhedron) {</span>
+<span class="fc bfc" id="L595" title="All 2 branches covered.">            for (var i = 1; i &lt; face.size() - 1; i++) {</span>
+<span class="fc" id="L596">                final var a = subtract(face.getFirst(), reference);</span>
+<span class="fc" id="L597">                final var b = subtract(face.get(i), reference);</span>
+<span class="fc" id="L598">                final var c = subtract(face.get(i + 1), reference);</span>
+<span class="fc" id="L599">                sum += a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0])</span>
+                        + a[2] * (b[0] * c[1] - b[1] * c[0]);
+            }
+<span class="fc" id="L602">        }</span>
+<span class="fc" id="L603">        return sum / 6.0;</span>
+    }
+
+    /**
+     * Subtracts two vectors. Written inline instead of using irurueta-algebra's
+     * {@code ArrayUtils.subtractAndReturnNew} to avoid its length checks in the clipping loops.
+     *
+     * @param a first vector.
+     * @param b second vector.
+     * @return a - b.
+     */
+    private static double[] subtract(final double[] a, final double[] b) {
+<span class="fc" id="L615">        return new double[]{a[0] - b[0], a[1] - b[1], a[2] - b[2]};</span>
+    }
+
+    /**
+     * Euclidean distance between two vertices.
+     *
+     * @param a first vertex.
+     * @param b second vertex.
+     * @return distance.
+     */
+    private static double distance(final double[] a, final double[] b) {
+<span class="fc" id="L626">        return Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1])</span>
+                + (a[2] - b[2]) * (a[2] - b[2]));
+    }
+
+    /**
+     * Copies a list of points.
+     *
+     * @param points points to be copied.
+     * @return list containing copies of the points.
+     */
+    private static List&lt;Point3D&gt; copyPoints(final List&lt;Point3D&gt; points) {
+<span class="fc" id="L637">        final var result = new ArrayList&lt;Point3D&gt;(points.size());</span>
+<span class="fc bfc" id="L638" title="All 2 branches covered.">        for (final var point : points) {</span>
+<span class="fc" id="L639">            result.add(new InhomogeneousPoint3D(point));</span>
+<span class="fc" id="L640">        }</span>
+<span class="fc" id="L641">        return result;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

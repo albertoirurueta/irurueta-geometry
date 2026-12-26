@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>MeshSimplificationResult.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.mesh</a> &gt; <span class="el_source">MeshSimplificationResult.java</span></div><h1>MeshSimplificationResult.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.mesh;
+
+import java.util.Objects;
+
+/**
+ * Result of a mesh simplification.
+ * &lt;p&gt;
+ * Contains the new simplified mesh together with the size of the input and output meshes and the measured error. The
+ * input mesh of the operation is never modified.
+ * &lt;p&gt;
+ * Distances are measured from each original vertex used by a non-degenerate triangle to the closest point of the
+ * simplified surface.
+ *
+ * @param mesh              new simplified mesh.
+ * @param originalVertices  number of vertices of the input mesh.
+ * @param originalTriangles number of triangles of the input mesh.
+ * @param vertices          number of vertices of the simplified mesh.
+ * @param triangles         number of triangles of the simplified mesh.
+ * @param maximumDistance   maximum distance from the original vertices to the simplified surface.
+ * @param meanDistance      mean distance from the original vertices to the simplified surface.
+ */
+public record MeshSimplificationResult(TriangleMesh3D mesh, int originalVertices, int originalTriangles,
+                                       int vertices, int triangles, double maximumDistance, double meanDistance) {
+
+    /**
+     * Validates the result components.
+     *
+     * @throws NullPointerException     if the mesh is null.
+     * @throws IllegalArgumentException if any of the counts is negative, or any of the distances is negative or NaN.
+     */
+<span class="fc" id="L46">    public MeshSimplificationResult {</span>
+<span class="fc" id="L47">        Objects.requireNonNull(mesh);</span>
+<span class="fc bfc" id="L48" title="All 8 branches covered.">        if (originalVertices &lt; 0 || originalTriangles &lt; 0 || vertices &lt; 0 || triangles &lt; 0) {</span>
+<span class="fc" id="L49">            throw new IllegalArgumentException(&quot;Counts must not be negative&quot;);</span>
+        }
+<span class="fc bfc" id="L51" title="All 8 branches covered.">        if (Double.isNaN(maximumDistance) || Double.isNaN(meanDistance) || maximumDistance &lt; 0.0</span>
+                || meanDistance &lt; 0.0) {
+<span class="fc" id="L53">            throw new IllegalArgumentException(&quot;Distances must not be negative or NaN&quot;);</span>
+        }
+<span class="fc" id="L55">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

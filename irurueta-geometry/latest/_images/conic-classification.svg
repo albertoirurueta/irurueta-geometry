@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 420" font-family="'Segoe UI', Helvetica, Arial, sans-serif">
+  <rect x="0" y="0" width="700" height="420" fill="#ffffff"/>
+  <text x="350" y="28" text-anchor="middle" font-size="17" font-weight="600" fill="#111827">Classification of a conic by two determinants</text>
+  <text x="350" y="50" text-anchor="middle" font-size="13" fill="#334155">Delta = det C (3x3 matrix), delta = a c - b^2 (determinant of the quadratic part, library convention: b is half the xy coefficient)</text>
+
+  <!-- column headers -->
+  <rect x="130" y="66" width="170" height="34" rx="6" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="215" y="88" text-anchor="middle" font-size="14" font-weight="600" fill="#1e3a8a">delta &gt; 0 (b^2 - ac &lt; 0)</text>
+  <rect x="310" y="66" width="170" height="34" rx="6" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="395" y="88" text-anchor="middle" font-size="14" font-weight="600" fill="#1e3a8a">delta = 0 (b^2 - ac = 0)</text>
+  <rect x="490" y="66" width="170" height="34" rx="6" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="575" y="88" text-anchor="middle" font-size="14" font-weight="600" fill="#1e3a8a">delta &lt; 0 (b^2 - ac &gt; 0)</text>
+
+  <!-- row headers -->
+  <rect x="14" y="112" width="106" height="140" rx="6" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="67" y="170" text-anchor="middle" font-size="14" font-weight="600" fill="#166534">Delta != 0</text>
+  <text x="67" y="190" text-anchor="middle" font-size="12.5" fill="#334155">non-degenerate</text>
+  <text x="67" y="206" text-anchor="middle" font-size="12.5" fill="#334155">(rank 3)</text>
+  <rect x="14" y="264" width="106" height="140" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5"/>
+  <text x="67" y="322" text-anchor="middle" font-size="14" font-weight="600" fill="#991b1b">Delta = 0</text>
+  <text x="67" y="342" text-anchor="middle" font-size="12.5" fill="#334155">degenerate</text>
+  <text x="67" y="358" text-anchor="middle" font-size="12.5" fill="#334155">(rank 1 or 2)</text>
+
+  <!-- non-degenerate pictures -->
+  <ellipse cx="215" cy="160" rx="55" ry="34" fill="#f8fafc" stroke="#2563eb" stroke-width="2.5"/>
+  <text x="215" y="226" text-anchor="middle" font-size="13" fill="#334155">ellipse (circle if a = c, b = 0)</text>
+  <text x="215" y="244" text-anchor="middle" font-size="12" fill="#64748b">x^2 + y^2 + 1 = 0 also lands here</text>
+
+  <path d="M 345 195 Q 395 105 445 195" fill="none" stroke="#2563eb" stroke-width="2.5"/>
+  <text x="395" y="226" text-anchor="middle" font-size="13" fill="#334155">parabola</text>
+
+  <path d="M 515 128 Q 545 160 515 196" fill="none" stroke="#2563eb" stroke-width="2.5"/>
+  <path d="M 635 128 Q 605 160 635 196" fill="none" stroke="#2563eb" stroke-width="2.5"/>
+  <text x="575" y="226" text-anchor="middle" font-size="13" fill="#334155">hyperbola (rectangular if a + c = 0)</text>
+
+  <!-- degenerate pictures -->
+  <circle cx="215" cy="310" r="5" fill="#dc2626"/>
+  <text x="215" y="350" text-anchor="middle" font-size="13" fill="#334155">a single real point</text>
+  <text x="215" y="368" text-anchor="middle" font-size="12" fill="#64748b">(two complex lines)</text>
+
+  <line x1="345" y1="290" x2="445" y2="290" stroke="#dc2626" stroke-width="2.5"/>
+  <line x1="345" y1="326" x2="445" y2="326" stroke="#dc2626" stroke-width="2.5"/>
+  <text x="395" y="350" text-anchor="middle" font-size="13" fill="#334155">two parallel lines (or one double line)</text>
+  <text x="395" y="368" text-anchor="middle" font-size="12" fill="#64748b">or none: lines are complex</text>
+
+  <line x1="520" y1="282" x2="630" y2="338" stroke="#dc2626" stroke-width="2.5"/>
+  <line x1="520" y1="338" x2="630" y2="282" stroke="#dc2626" stroke-width="2.5"/>
+  <text x="575" y="358" text-anchor="middle" font-size="13" fill="#334155">two intersecting lines</text>
+
+  <text x="350" y="414" text-anchor="middle" font-size="12" fill="#334155">Conic.getConicType() only evaluates the delta column: it never inspects Delta.</text>
+</svg>

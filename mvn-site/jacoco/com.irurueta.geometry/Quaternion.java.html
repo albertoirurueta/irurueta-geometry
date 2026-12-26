@@ -1,0 +1,2725 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Quaternion.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry</a> &gt; <span class="el_source">Quaternion.java</span></div><h1>Quaternion.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2015 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry;
+
+import com.irurueta.algebra.ArrayUtils;
+import com.irurueta.algebra.Matrix;
+import com.irurueta.algebra.WrongSizeException;
+
+import java.io.Serializable;
+import java.util.Arrays;
+
+/**
+ * Contains a representation of a 3D rotation in a more precise and compact way
+ * than in matrix notation.
+ * This implementation of a quaternion contains values in the basis 1, i, j, k
+ * expressed as (a, b, c, d).
+ * a value is related only to the rotation angle, while b, c, d values are related
+ * both to the rotation axis and the rotation angle.
+ */
+@SuppressWarnings(&quot;DuplicatedCode&quot;)
+public class Quaternion extends Rotation3D implements Serializable, Cloneable {
+
+    /**
+     * Number of parameters contained in a quaternion.
+     */
+    public static final int N_PARAMS = 4;
+
+    /**
+     * Number of euler angles.
+     */
+    public static final int N_ANGLES = 3;
+
+    /**
+     * Threshold of axis norm to convert quaternions to axis and rotation angle.
+     */
+    public static final double AXIS_NORM_THRESHOLD = 1e-7;
+
+    /**
+     * Large threshold of axis norm to convert quaternions to axis and rotation
+     * angle.
+     */
+    public static final double LARGE_AXIS_NORM_THRESHOLD = 1e-6;
+
+    /**
+     * Trace threshold to convert rotation matrices into quaternions.
+     */
+    public static final double TRACE_THRESHOLD = 1e-8;
+
+    /**
+     * Value of the absolute dot product between two unit quaternions above which spherical linear interpolation
+     * is replaced by normalized linear interpolation.
+     * It corresponds to an angle between both quaternions (seen as vectors of 4 components) of about 4.5e-5
+     * radians. Below that angle both interpolations differ by less than double precision, hence the result is
+     * continuous across the threshold, while the sine of the angle is too close to zero to divide by it safely.
+     */
+    private static final double SLERP_LINEAR_THRESHOLD = 1.0 - 1e-9;
+
+    /**
+     * Rotation angle in radians below which the coefficients of the left Jacobian of a rotation vector are computed
+     * with the first two terms of their Taylor series, since their closed form divides by powers of the angle and
+     * cancels significant digits. Below this value the first omitted terms are smaller than 1e-18, and above it the
+     * rounding error of the closed form has an effect smaller than 1e-15 on the elements of the Jacobian.
+     */
+    private static final double LEFT_JACOBIAN_SERIES_THRESHOLD = 1e-4;
+
+    /**
+     * Value corresponding to real numbers basis.
+     */
+    private double a;
+
+    /**
+     * Value corresponding to basis i.
+     */
+    private double b;
+
+    /**
+     * Value corresponding to basis j.
+     */
+    private double c;
+
+    /**
+     * Value corresponding to basis k.
+     */
+    private double d;
+
+    /**
+     * Indicates whether quaternion is normalized or not.
+     */
+    private boolean normalized;
+
+    /**
+     * Default constructor.
+     * Creates a quaternion containing no rotation.
+     */
+<span class="fc" id="L108">    public Quaternion() {</span>
+<span class="fc" id="L109">        a = 1.0;</span>
+<span class="fc" id="L110">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param a value corresponding to real numbers basis.
+     * @param b value corresponding to basis i.
+     * @param c value corresponding to basis j.
+     * @param d value corresponding to basis k.
+     */
+<span class="fc" id="L120">    public Quaternion(final double a, final double b, final double c, final double d) {</span>
+<span class="fc" id="L121">        this.a = a;</span>
+<span class="fc" id="L122">        this.b = b;</span>
+<span class="fc" id="L123">        this.c = c;</span>
+<span class="fc" id="L124">        this.d = d;</span>
+<span class="fc" id="L125">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param quaternion quaternion to be copied from.
+     */
+<span class="fc" id="L132">    public Quaternion(final Quaternion quaternion) {</span>
+<span class="fc" id="L133">        fromQuaternion(quaternion);</span>
+<span class="fc" id="L134">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param values values to be stored in the quaternion expressed in the
+     *               basis (1, i, j, k)
+     * @throws IllegalArgumentException if provided array does not have length
+     *                                  4.
+     */
+<span class="fc" id="L144">    public Quaternion(final double[] values) {</span>
+<span class="fc" id="L145">        setValues(values);</span>
+<span class="fc" id="L146">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param axis  a rotation axis.
+     * @param theta a rotation angle expressed in radians.
+     * @throws IllegalArgumentException if provided axis array does not have
+     *                                  length 3.
+     */
+<span class="fc" id="L156">    public Quaternion(final double[] axis, final double theta) {</span>
+<span class="fc" id="L157">        setFromAxisAndRotation(axis, theta);</span>
+<span class="fc" id="L158">    }</span>
+
+    /**
+     * Constructor from and axis 3D rotation.
+     *
+     * @param axisRotation an axis 3D rotation.
+     */
+<span class="fc" id="L165">    public Quaternion(final AxisRotation3D axisRotation) {</span>
+<span class="fc" id="L166">        setFromAxisAndRotation(axisRotation);</span>
+<span class="fc" id="L167">    }</span>
+
+    /**
+     * Constructor from euler angles.
+     *
+     * @param roll  roll angle expressed in radians.
+     * @param pitch pitch angle expressed in radians.
+     * @param yaw   yaw angle expressed in radians.
+     */
+<span class="fc" id="L176">    public Quaternion(final double roll, final double pitch, final double yaw) {</span>
+<span class="fc" id="L177">        setFromEulerAngles(roll, pitch, yaw);</span>
+<span class="fc" id="L178">    }</span>
+
+    /**
+     * Constructor from matrix rotation.
+     *
+     * @param matrixRotation matrix rotation.
+     */
+<span class="fc" id="L185">    public Quaternion(final MatrixRotation3D matrixRotation) {</span>
+<span class="fc" id="L186">        setFromMatrixRotation(matrixRotation);</span>
+<span class="fc" id="L187">    }</span>
+
+    /**
+     * Creates a deep copy of this instance.
+     *
+     * @return a new {@link Quaternion} with the same state.
+     */
+    @Override
+    public Quaternion copy() {
+<span class="fc" id="L196">        return new Quaternion(this);</span>
+    }
+
+    /**
+     * Replaces the state of this instance with a copy of the state of provided instance.
+     *
+     * @param other instance to copy from.
+     * @throws NullPointerException     if {@code other} is {@code null}.
+     * @throws IllegalArgumentException if {@code other} is not of the same concrete class as this instance.
+     */
+    @Override
+    public void copyFrom(final Rotation3D other) {
+<span class="fc bfc" id="L208" title="All 2 branches covered.">        if (other.getClass() != getClass()) {</span>
+<span class="fc" id="L209">            throw new IllegalArgumentException(&quot;Instances must be of the same class&quot;);</span>
+        }
+<span class="fc" id="L211">        final var rot = (Quaternion) other;</span>
+<span class="fc" id="L212">        a = rot.a;</span>
+<span class="fc" id="L213">        b = rot.b;</span>
+<span class="fc" id="L214">        c = rot.c;</span>
+<span class="fc" id="L215">        d = rot.d;</span>
+<span class="fc" id="L216">        normalized = rot.normalized;</span>
+<span class="fc" id="L217">    }</span>
+
+    /**
+     * Gets value corresponding to real numbers basis.
+     *
+     * @return value corresponding to real numbers basis.
+     */
+    public double getA() {
+<span class="fc" id="L225">        return a;</span>
+    }
+
+    /**
+     * Sets value corresponding to real numbers basis.
+     *
+     * @param a value corresponding to real numbers basis.
+     */
+    public void setA(final double a) {
+<span class="fc" id="L234">        this.a = a;</span>
+<span class="fc" id="L235">        normalized = false;</span>
+<span class="fc" id="L236">    }</span>
+
+    /**
+     * Gets value corresponding to basis i.
+     *
+     * @return value corresponding to basis i.
+     */
+    public double getB() {
+<span class="fc" id="L244">        return b;</span>
+    }
+
+    /**
+     * Sets value corresponding to basis i.
+     *
+     * @param b value corresponding to basis i.
+     */
+    public void setB(final double b) {
+<span class="fc" id="L253">        this.b = b;</span>
+<span class="fc" id="L254">        normalized = false;</span>
+<span class="fc" id="L255">    }</span>
+
+    /**
+     * Gets value corresponding to basis j.
+     *
+     * @return value corresponding to basis j.
+     */
+    public double getC() {
+<span class="fc" id="L263">        return c;</span>
+    }
+
+    /**
+     * Sets value corresponding to basis j.
+     *
+     * @param c value corresponding to basis j.
+     */
+    public void setC(final double c) {
+<span class="fc" id="L272">        this.c = c;</span>
+<span class="fc" id="L273">        normalized = false;</span>
+<span class="fc" id="L274">    }</span>
+
+    /**
+     * Gets value corresponding to basis k.
+     *
+     * @return value corresponding to basis k.
+     */
+    public double getD() {
+<span class="fc" id="L282">        return d;</span>
+    }
+
+    /**
+     * Sets value corresponding to basis k.
+     *
+     * @param d value corresponding to basis k.
+     */
+    public void setD(final double d) {
+<span class="fc" id="L291">        this.d = d;</span>
+<span class="fc" id="L292">        normalized = false;</span>
+<span class="fc" id="L293">    }</span>
+
+    /**
+     * Gets values that parameterize this quaternion.
+     *
+     * @return values of this quaternion.
+     */
+    public double[] getValues() {
+<span class="fc" id="L301">        final var result = new double[N_PARAMS];</span>
+<span class="fc" id="L302">        values(result);</span>
+<span class="fc" id="L303">        return result;</span>
+    }
+
+    /**
+     * Stores values that parameterize this quaternion into provided array.
+     *
+     * @param result array where quaternion parameters will be stored.
+     * @throws IllegalArgumentException if length of provided array is not 4.
+     */
+    public void values(final double[] result) {
+<span class="pc bpc" id="L313" title="1 of 2 branches missed.">        if (result.length != N_PARAMS) {</span>
+<span class="nc" id="L314">            throw new IllegalArgumentException(&quot;result length must be 4&quot;);</span>
+        }
+
+<span class="fc" id="L317">        result[0] = a;</span>
+<span class="fc" id="L318">        result[1] = b;</span>
+<span class="fc" id="L319">        result[2] = c;</span>
+<span class="fc" id="L320">        result[3] = d;</span>
+<span class="fc" id="L321">    }</span>
+
+    /**
+     * Sets values that parameterize this quaternion in basis (1, i, j ,k).
+     *
+     * @param values values that parameterize this quaternion in basis (1, i, j,
+     *               k).
+     * @throws IllegalArgumentException if provided array length is not 4.
+     */
+    public final void setValues(final double[] values) {
+<span class="fc bfc" id="L331" title="All 2 branches covered.">        if (values.length != N_PARAMS) {</span>
+<span class="fc" id="L332">            throw new IllegalArgumentException(&quot;values length must be 4&quot;);</span>
+        }
+
+<span class="fc" id="L335">        a = values[0];</span>
+<span class="fc" id="L336">        b = values[1];</span>
+<span class="fc" id="L337">        c = values[2];</span>
+<span class="fc" id="L338">        d = values[3];</span>
+<span class="fc" id="L339">        normalized = false;</span>
+<span class="fc" id="L340">    }</span>
+
+    /**
+     * Copies values from provided quaternion into this instance.
+     *
+     * @param quaternion quaternion to copy from.
+     */
+    public final void fromQuaternion(final Quaternion quaternion) {
+<span class="fc" id="L348">        a = quaternion.a;</span>
+<span class="fc" id="L349">        b = quaternion.b;</span>
+<span class="fc" id="L350">        c = quaternion.c;</span>
+<span class="fc" id="L351">        d = quaternion.d;</span>
+<span class="fc" id="L352">        normalized = quaternion.normalized;</span>
+<span class="fc" id="L353">    }</span>
+
+    /**
+     * Returns a new quaternion instance containing the same data as this
+     * instance.
+     *
+     * @return a copy of this quaternion instance.
+     * @throws CloneNotSupportedException if clone fails.
+     */
+    @Override
+    public Quaternion clone() throws CloneNotSupportedException {
+<span class="fc" id="L364">        final var result = (Quaternion) super.clone();</span>
+<span class="fc" id="L365">        copyTo(result);</span>
+<span class="fc" id="L366">        return result;</span>
+    }
+
+    /**
+     * Copies this instance data into provided quaternion instance.
+     *
+     * @param output destination instance where data is copied to.
+     */
+    public void copyTo(final Quaternion output) {
+<span class="fc" id="L375">        output.a = a;</span>
+<span class="fc" id="L376">        output.b = b;</span>
+<span class="fc" id="L377">        output.c = c;</span>
+<span class="fc" id="L378">        output.d = d;</span>
+<span class="fc" id="L379">        output.normalized = normalized;</span>
+<span class="fc" id="L380">    }</span>
+
+    /**
+     * Sets quaternion parameters from axis and rotation values.
+     *
+     * @param axisX x coordinate of rotation axis.
+     * @param axisY y coordinate of rotation axis.
+     * @param axisZ z coordinate of rotation axis.
+     * @param theta rotation angle expressed in radians.
+     */
+    public final void setFromAxisAndRotation(
+            final double axisX, final double axisY, final double axisZ, final double theta) {
+<span class="fc" id="L392">        setFromAxisAndRotation(axisX, axisY, axisZ, theta, null, null);</span>
+<span class="fc" id="L393">    }</span>
+
+    /**
+     * Sets quaternion parameters from axis and rotation values.
+     *
+     * @param axisX           x coordinate of rotation axis.
+     * @param axisY           y coordinate of rotation axis.
+     * @param axisZ           z coordinate of rotation axis.
+     * @param theta           rotation angle expressed in radians.
+     * @param jacobianOfTheta if provided, matrix where jacobian of rotation
+     *                        angle will be stored. Must be a 4x1 matrix.
+     * @param jacobianOfAxis  if provided, matrix where jacobian of rotation axis
+     *                        will be stored. Must be a 4x3 matrix.
+     * @throws IllegalArgumentException if any of the provided jacobian matrices
+     *                                  does not have proper size.
+     * @see &lt;a href=&quot;https://github.com/joansola/slamtb&quot;&gt;au2q.m at https://github.com/joansola/slamtb&lt;/a&gt;
+     */
+    public void setFromAxisAndRotation(
+            final double axisX, final double axisY, final double axisZ, final double theta,
+            final Matrix jacobianOfTheta, final Matrix jacobianOfAxis) {
+
+        // validations
+<span class="pc bpc" id="L415" title="1 of 6 branches missed.">        if (jacobianOfTheta != null &amp;&amp; (jacobianOfTheta.getRows() != N_PARAMS || jacobianOfTheta.getColumns() != 1)) {</span>
+<span class="fc" id="L416">            throw new IllegalArgumentException(&quot;jacobian of theta must be 4x1&quot;);</span>
+        }
+
+<span class="fc bfc" id="L419" title="All 4 branches covered.">        if (jacobianOfAxis != null &amp;&amp; (jacobianOfAxis.getRows() != N_PARAMS</span>
+<span class="pc bpc" id="L420" title="1 of 2 branches missed.">                || jacobianOfAxis.getColumns() != N_ANGLES)) {</span>
+<span class="fc" id="L421">            throw new IllegalArgumentException(&quot;jacobian of axis must be 4x3&quot;);</span>
+        }
+
+
+<span class="fc" id="L425">        final var halfTheta = theta / 2.0;</span>
+<span class="fc" id="L426">        final var cosine = Math.cos(halfTheta);</span>
+<span class="fc" id="L427">        final var sine = Math.sin(halfTheta);</span>
+
+<span class="fc" id="L429">        a = cosine;</span>
+
+<span class="fc" id="L431">        b = axisX * sine;</span>
+<span class="fc" id="L432">        this.c = axisY * sine;</span>
+<span class="fc" id="L433">        d = axisZ * sine;</span>
+<span class="fc" id="L434">        normalized = false;</span>
+
+<span class="fc bfc" id="L436" title="All 2 branches covered.">        if (jacobianOfTheta != null) {</span>
+<span class="fc" id="L437">            final var halfC = cosine / 2.0;</span>
+<span class="fc" id="L438">            final var halfS = sine / 2.0;</span>
+
+<span class="fc" id="L440">            jacobianOfTheta.getBuffer()[0] = -halfS;</span>
+<span class="fc" id="L441">            jacobianOfTheta.getBuffer()[1] = axisX * halfC;</span>
+<span class="fc" id="L442">            jacobianOfTheta.getBuffer()[2] = axisY * halfC;</span>
+<span class="fc" id="L443">            jacobianOfTheta.getBuffer()[3] = axisZ * halfC;</span>
+        }
+
+<span class="fc bfc" id="L446" title="All 2 branches covered.">        if (jacobianOfAxis != null) {</span>
+<span class="fc" id="L447">            jacobianOfAxis.initialize(0.0);</span>
+<span class="fc" id="L448">            jacobianOfAxis.setElementAt(1, 0, sine);</span>
+<span class="fc" id="L449">            jacobianOfAxis.setElementAt(2, 1, sine);</span>
+<span class="fc" id="L450">            jacobianOfAxis.setElementAt(3, 2, sine);</span>
+        }
+<span class="fc" id="L452">    }</span>
+
+    /**
+     * Sets quaternion parameters from axis and rotation values.
+     *
+     * @param axis  axis values.
+     * @param theta rotation angle expressed in radians.
+     * @throws IllegalArgumentException if provided axis array does not have
+     *                                  length 3.
+     */
+    public final void setFromAxisAndRotation(final double[] axis, final double theta) {
+<span class="fc" id="L463">        setFromAxisAndRotation(axis, theta, null, null);</span>
+<span class="fc" id="L464">    }</span>
+
+    /**
+     * Sets quaternion parameters from axis and rotation values.
+     *
+     * @param axis            axis values.
+     * @param theta           rotation angle expressed in radians.
+     * @param jacobianOfTheta if provided, matrix where jacobian of rotation
+     *                        angle will be stored. Must be a 4x1 matrix.
+     * @param jacobianOfAxis  if provided, matrix where jacobian of rotation axis
+     *                        will be stored. Must be a 4x4 matrix.
+     * @throws IllegalArgumentException if provided axis array does not have
+     *                                  length 3, or if any of the provided jacobian matrices
+     *                                  does not have proper size.
+     */
+    public void setFromAxisAndRotation(
+            final double[] axis, final double theta, final Matrix jacobianOfTheta, final Matrix jacobianOfAxis) {
+<span class="fc bfc" id="L481" title="All 2 branches covered.">        if (axis.length != AxisRotation3D.AXIS_PARAMS) {</span>
+<span class="fc" id="L482">            throw new IllegalArgumentException(&quot;axis length must be 3&quot;);</span>
+        }
+
+<span class="fc" id="L485">        setFromAxisAndRotation(axis[0], axis[1], axis[2], theta, jacobianOfTheta, jacobianOfAxis);</span>
+<span class="fc" id="L486">    }</span>
+
+    /**
+     * Sets quaternion parameters from an axis 3D rotation.
+     *
+     * @param axisRotation an axis 3D rotation.
+     */
+    public final void setFromAxisAndRotation(final AxisRotation3D axisRotation) {
+<span class="fc" id="L494">        setFromAxisAndRotation(axisRotation, null, null);</span>
+<span class="fc" id="L495">    }</span>
+
+    /**
+     * Sets quaternion parameters from an axis 3D rotation.
+     *
+     * @param axisRotation    an axis 3D rotation.
+     * @param jacobianOfTheta if provided, matrix where jacobian of rotation
+     *                        angle will be stored. Must be a 4x1 matrix.
+     * @param jacobianOfAxis  if provided, matrix where jacobian of rotation axis
+     *                        will be stored. Must be a 4x4 matrix.
+     * @throws IllegalArgumentException if any of the provided jacobian matrices
+     *                                  does not have proper size.
+     */
+    public void setFromAxisAndRotation(
+            final AxisRotation3D axisRotation, final Matrix jacobianOfTheta, final Matrix jacobianOfAxis) {
+
+<span class="fc" id="L511">        final var theta = axisRotation.getRotationAngle();</span>
+
+<span class="fc" id="L513">        setFromAxisAndRotation(axisRotation.getAxisX(), axisRotation.getAxisY(), axisRotation.getAxisZ(), theta,</span>
+                jacobianOfTheta, jacobianOfAxis);
+<span class="fc" id="L515">    }</span>
+
+    /**
+     * Multiplies this quaternion with provided one and stores the result in
+     * this instance.
+     *
+     * @param q quaternion to multiply with.
+     */
+    public void multiply(final Quaternion q) {
+<span class="fc" id="L524">        multiply(q, this);</span>
+<span class="fc" id="L525">    }</span>
+
+    /**
+     * Multiplies this quaternion with provided one and stores the result into
+     * provided instance.
+     *
+     * @param q      quaternion to multiply with.
+     * @param result instance where result is stored.
+     */
+    public void multiply(final Quaternion q, final Quaternion result) {
+<span class="fc" id="L535">        product(this, q, result);</span>
+<span class="fc" id="L536">    }</span>
+
+    /**
+     * Multiplies this quaternion with provided one and returns the result as a
+     * new quaternion instance.
+     *
+     * @param q quaternion to multiply with.
+     * @return obtained result.
+     */
+    public Quaternion multiplyAndReturnNew(final Quaternion q) {
+<span class="fc" id="L546">        final var result = new Quaternion(0.0, 0.0, 0.0, 0.0);</span>
+<span class="fc" id="L547">        multiply(q, result);</span>
+<span class="fc" id="L548">        return result;</span>
+    }
+
+    /**
+     * Multiplies quaternion q1 with quaternion q2 and stores the result into
+     * provided instance.
+     *
+     * @param q1     1st product operator of quaternions.
+     * @param q2     2nd product operator of quaternions.
+     * @param result instance where result of product is stored.
+     */
+    public static void product(final Quaternion q1, final Quaternion q2, final Quaternion result) {
+<span class="fc" id="L560">        product(q1, q2, result, null, null);</span>
+<span class="fc" id="L561">    }</span>
+
+    /**
+     * Multiplies quaternion q1 with quaternion q2 and stores the result into
+     * provided instance. This method also computes the Jacobians wrt of Q1 and
+     * Q2 if provided.
+     *
+     * @param q1         1st product operator of quaternions.
+     * @param q2         2nd product operator of quaternions.
+     * @param result     instance where result of product is stored.
+     * @param jacobianQ1 instance where jacobian of q1 is stored.
+     * @param jacobianQ2 instance where jacobian of q2 is stored.
+     * @throws IllegalArgumentException if any of the provided jacobian matrices
+     *                                  is not 4x4.
+     * @see &lt;a href=&quot;https://github.com/joansola/slamtb&quot;&gt;qProd.m at https://github.com/joansola/slamtb&lt;/a&gt;
+     */
+    public static void product(
+            final Quaternion q1, final Quaternion q2, final Quaternion result, final Matrix jacobianQ1,
+            final Matrix jacobianQ2) {
+
+<span class="fc bfc" id="L581" title="All 4 branches covered.">        if (jacobianQ1 != null &amp;&amp; (jacobianQ1.getRows() != N_PARAMS</span>
+<span class="pc bpc" id="L582" title="1 of 2 branches missed.">                || jacobianQ1.getColumns() != N_PARAMS)) {</span>
+<span class="fc" id="L583">            throw new IllegalArgumentException(&quot;jacobian of q1 must be 4x4&quot;);</span>
+        }
+<span class="fc bfc" id="L585" title="All 4 branches covered.">        if (jacobianQ2 != null &amp;&amp; (jacobianQ2.getRows() != N_PARAMS</span>
+<span class="pc bpc" id="L586" title="1 of 2 branches missed.">                || jacobianQ2.getColumns() != N_PARAMS)) {</span>
+<span class="fc" id="L587">            throw new IllegalArgumentException(&quot;jacobian of q2 must be 4x4&quot;);</span>
+        }
+
+<span class="fc" id="L590">        final var q1A = q1.a;</span>
+<span class="fc" id="L591">        final var q1B = q1.b;</span>
+<span class="fc" id="L592">        final var q1C = q1.c;</span>
+<span class="fc" id="L593">        final var q1D = q1.d;</span>
+<span class="fc" id="L594">        final var q2A = q2.a;</span>
+<span class="fc" id="L595">        final var q2B = q2.b;</span>
+<span class="fc" id="L596">        final var q2C = q2.c;</span>
+<span class="fc" id="L597">        final var q2D = q2.d;</span>
+
+<span class="fc" id="L599">        result.a = q1A * q2A - q1B * q2B - q1C * q2C - q1D * q2D;</span>
+<span class="fc" id="L600">        result.b = q1A * q2B + q1B * q2A + q1C * q2D - q1D * q2C;</span>
+<span class="fc" id="L601">        result.c = q1A * q2C - q1B * q2D + q1C * q2A + q1D * q2B;</span>
+<span class="fc" id="L602">        result.d = q1A * q2D + q1B * q2C - q1C * q2B + q1D * q2A;</span>
+<span class="fc" id="L603">        result.normalized = false;</span>
+
+<span class="fc bfc" id="L605" title="All 2 branches covered.">        if (jacobianQ1 != null) {</span>
+<span class="fc" id="L606">            jacobianQ1.setElementAt(0, 0, q2A);</span>
+<span class="fc" id="L607">            jacobianQ1.setElementAt(1, 0, q2B);</span>
+<span class="fc" id="L608">            jacobianQ1.setElementAt(2, 0, q2C);</span>
+<span class="fc" id="L609">            jacobianQ1.setElementAt(3, 0, q2D);</span>
+
+<span class="fc" id="L611">            jacobianQ1.setElementAt(0, 1, -q2B);</span>
+<span class="fc" id="L612">            jacobianQ1.setElementAt(1, 1, q2A);</span>
+<span class="fc" id="L613">            jacobianQ1.setElementAt(2, 1, -q2D);</span>
+<span class="fc" id="L614">            jacobianQ1.setElementAt(3, 1, q2C);</span>
+
+<span class="fc" id="L616">            jacobianQ1.setElementAt(0, 2, -q2C);</span>
+<span class="fc" id="L617">            jacobianQ1.setElementAt(1, 2, q2D);</span>
+<span class="fc" id="L618">            jacobianQ1.setElementAt(2, 2, q2A);</span>
+<span class="fc" id="L619">            jacobianQ1.setElementAt(3, 2, -q2B);</span>
+
+<span class="fc" id="L621">            jacobianQ1.setElementAt(0, 3, -q2D);</span>
+<span class="fc" id="L622">            jacobianQ1.setElementAt(1, 3, -q2C);</span>
+<span class="fc" id="L623">            jacobianQ1.setElementAt(2, 3, q2B);</span>
+<span class="fc" id="L624">            jacobianQ1.setElementAt(3, 3, q2A);</span>
+        }
+
+<span class="fc bfc" id="L627" title="All 2 branches covered.">        if (jacobianQ2 != null) {</span>
+<span class="fc" id="L628">            jacobianQ2.setElementAt(0, 0, q1A);</span>
+<span class="fc" id="L629">            jacobianQ2.setElementAt(1, 0, q1B);</span>
+<span class="fc" id="L630">            jacobianQ2.setElementAt(2, 0, q1C);</span>
+<span class="fc" id="L631">            jacobianQ2.setElementAt(3, 0, q1D);</span>
+
+<span class="fc" id="L633">            jacobianQ2.setElementAt(0, 1, -q1B);</span>
+<span class="fc" id="L634">            jacobianQ2.setElementAt(1, 1, q1A);</span>
+<span class="fc" id="L635">            jacobianQ2.setElementAt(2, 1, q1D);</span>
+<span class="fc" id="L636">            jacobianQ2.setElementAt(3, 1, -q1C);</span>
+
+<span class="fc" id="L638">            jacobianQ2.setElementAt(0, 2, -q1C);</span>
+<span class="fc" id="L639">            jacobianQ2.setElementAt(1, 2, -q1D);</span>
+<span class="fc" id="L640">            jacobianQ2.setElementAt(2, 2, q1A);</span>
+<span class="fc" id="L641">            jacobianQ2.setElementAt(3, 2, q1B);</span>
+
+<span class="fc" id="L643">            jacobianQ2.setElementAt(0, 3, -q1D);</span>
+<span class="fc" id="L644">            jacobianQ2.setElementAt(1, 3, q1C);</span>
+<span class="fc" id="L645">            jacobianQ2.setElementAt(2, 3, -q1B);</span>
+<span class="fc" id="L646">            jacobianQ2.setElementAt(3, 3, q1A);</span>
+        }
+<span class="fc" id="L648">    }</span>
+
+    /**
+     * Sets quaternion from euler angles (roll, pitch and yaw).
+     *
+     * @param roll     roll angle expressed in radians. Rotation around x-axis.
+     * @param pitch    pitch angle expressed in radians. Rotation around y-axis.
+     * @param yaw      yaw angle expressed in radians. Rotation around z-axis.
+     * @param jacobian matrix where jacobian will be stored if provided.
+     * @throws IllegalArgumentException if provided jacobian matrix does not
+     *                                  have size 4x3
+     * @see &lt;a href=&quot;https://github.com/joansola/slamtb&quot;&gt;e2q.m at https://github.com/joansola/slamtb&lt;/a&gt;
+     */
+    public void setFromEulerAngles(
+            final double roll, final double pitch, final double yaw, final Matrix jacobian) {
+
+<span class="pc bpc" id="L664" title="1 of 6 branches missed.">        if (jacobian != null &amp;&amp; (jacobian.getRows() != N_PARAMS || jacobian.getColumns() != N_ANGLES)) {</span>
+<span class="fc" id="L665">            throw new IllegalArgumentException(&quot;jacobian must be 4x3&quot;);</span>
+        }
+
+        // roll rotation on X axis
+<span class="fc" id="L669">        final var qx = new Quaternion(new double[]{1.0, 0.0, 0.0}, roll);</span>
+        // pitch rotation on Y axis
+<span class="fc" id="L671">        final var qy = new Quaternion(new double[]{0.0, 1.0, 0.0}, pitch);</span>
+        // yaw rotation on Z axis (qProd(qProd(qz, qy), qx)
+<span class="fc" id="L673">        final var qz = new Quaternion(new double[]{0.0, 0.0, 1.0}, yaw);</span>
+
+<span class="fc" id="L675">        product(qz, qy, this);</span>
+<span class="fc" id="L676">        product(this, qx, this);</span>
+<span class="fc" id="L677">        normalize();</span>
+
+<span class="fc bfc" id="L679" title="All 2 branches covered.">        if (jacobian != null) {</span>
+<span class="fc" id="L680">            final var halfRoll = roll / 2.0;</span>
+<span class="fc" id="L681">            final var halfPitch = pitch / 2.0;</span>
+<span class="fc" id="L682">            final var halfYaw = yaw / 2.0;</span>
+
+<span class="fc" id="L684">            final var sr = Math.sin(halfRoll);</span>
+<span class="fc" id="L685">            final var sp = Math.sin(halfPitch);</span>
+<span class="fc" id="L686">            final var sy = Math.sin(halfYaw);</span>
+
+<span class="fc" id="L688">            final var cr = Math.cos(halfRoll);</span>
+<span class="fc" id="L689">            final var cp = Math.cos(halfPitch);</span>
+<span class="fc" id="L690">            final var cy = Math.cos(halfYaw);</span>
+
+<span class="fc" id="L692">            jacobian.setElementAt(0, 0, 0.5 * (-cy * cp * sr + sy * sp * cr));</span>
+<span class="fc" id="L693">            jacobian.setElementAt(1, 0, 0.5 * (cy * cp * cr + sy * sp * sr));</span>
+<span class="fc" id="L694">            jacobian.setElementAt(2, 0, 0.5 * (-cy * sp * sr + sy * cp * cr));</span>
+<span class="fc" id="L695">            jacobian.setElementAt(3, 0, 0.5 * (-sy * cp * sr - cy * sp * cr));</span>
+
+<span class="fc" id="L697">            jacobian.setElementAt(0, 1, 0.5 * (-cy * sp * cr + sy * cp * sr));</span>
+<span class="fc" id="L698">            jacobian.setElementAt(1, 1, 0.5 * (-cy * sp * sr - sy * cp * cr));</span>
+<span class="fc" id="L699">            jacobian.setElementAt(2, 1, 0.5 * (cy * cp * cr - sy * sp * sr));</span>
+<span class="fc" id="L700">            jacobian.setElementAt(3, 1, 0.5 * (-cy * cp * sr - sy * sp * cr));</span>
+
+<span class="fc" id="L702">            jacobian.setElementAt(0, 2, 0.5 * (-sy * cp * cr + cy * sp * sr));</span>
+<span class="fc" id="L703">            jacobian.setElementAt(1, 2, jacobian.getElementAt(3, 0));</span>
+<span class="fc" id="L704">            jacobian.setElementAt(2, 2, 0.5 * (-sy * sp * cr + cy * cp * sr));</span>
+<span class="fc" id="L705">            jacobian.setElementAt(3, 2, jacobian.getElementAt(1, 0));</span>
+        }
+<span class="fc" id="L707">    }</span>
+
+    /**
+     * Sets quaternion from euler angles (roll, pitch and yaw).
+     *
+     * @param roll  roll angle expressed in radians. Rotation around x-axis.
+     * @param pitch pitch angle expressed in radians. Rotation around y-axis.
+     * @param yaw   yaw angle expressed in radians. Rotation around z-axis.
+     * @see &lt;a href=&quot;https://github.com/joansola/slamtb&quot;&gt;e2q.m at https://github.com/joansola/slamtb&lt;/a&gt;
+     */
+    public final void setFromEulerAngles(final double roll, final double pitch, final double yaw) {
+<span class="fc" id="L718">        setFromEulerAngles(roll, pitch, yaw, null);</span>
+<span class="fc" id="L719">    }</span>
+
+    /**
+     * Sets quaternion from euler angles.
+     *
+     * @param angles   euler angles expressed in radians in the following order:
+     *                 roll, pitch and yaw.
+     * @param jacobian matrix where jacobian will be stored if provided.
+     * @throws IllegalArgumentException if provided array does not have length
+     *                                  3.
+     */
+    public void setFromEulerAngles(final double[] angles, final Matrix jacobian) {
+<span class="fc bfc" id="L731" title="All 2 branches covered.">        if (angles.length != N_ANGLES) {</span>
+<span class="fc" id="L732">            throw new IllegalArgumentException(&quot;angles length must be 3&quot;);</span>
+        }
+
+<span class="fc" id="L735">        setFromEulerAngles(angles[0], angles[1], angles[2], jacobian);</span>
+<span class="fc" id="L736">    }</span>
+
+    /**
+     * Sets quaternion from euler angles (roll, pitch and yaw).
+     *
+     * @param angles euler angles expressed in radians in the following order:
+     *               roll, pitch and yaw.
+     * @throws IllegalArgumentException if provided array does not have length
+     *                                  3.
+     */
+    public void setFromEulerAngles(final double[] angles) {
+<span class="fc" id="L747">        setFromEulerAngles(angles, null);</span>
+<span class="fc" id="L748">    }</span>
+
+    /**
+     * Computes the rotation matrix body-to-world corresponding to the body
+     * orientation given by the Euler angles (roll, pitch, yaw).
+     *
+     * @param roll     roll angle expressed in radians. Rotation around x-axis.
+     * @param pitch    pitch angle expressed in radians. Rotation around y-axis.
+     * @param yaw      yaw angle expressed in radians. Rotation around z-axis.
+     * @param result   instance where computed rotation will be stored.
+     * @param jacobian jacobian of computed rotation (optional).
+     * @throws IllegalArgumentException if provided jacobian is not 9x3.
+     * @see &lt;a href=&quot;https://github.com/joansola/slamtb&quot;&gt;e2R.m at https://github.com/joansola/slamtb&lt;/a&gt;
+     */
+    public static void eulerToMatrixRotation(
+            final double roll, final double pitch, final double yaw, final MatrixRotation3D result,
+            final Matrix jacobian) {
+
+<span class="pc bpc" id="L766" title="1 of 6 branches missed.">        if (jacobian != null &amp;&amp; (jacobian.getRows() != 3 * N_ANGLES || jacobian.getColumns() != N_ANGLES)) {</span>
+<span class="fc" id="L767">            throw new IllegalArgumentException(&quot;jacobian must be 9x3&quot;);</span>
+        }
+
+<span class="fc" id="L770">        result.setRollPitchYaw(roll, pitch, yaw);</span>
+
+<span class="fc bfc" id="L772" title="All 2 branches covered.">        if (jacobian != null) {</span>
+<span class="fc" id="L773">            final var sr = Math.sin(roll);</span>
+<span class="fc" id="L774">            final var cr = Math.cos(roll);</span>
+<span class="fc" id="L775">            final var sp = Math.sin(pitch);</span>
+<span class="fc" id="L776">            final var cp = Math.cos(pitch);</span>
+<span class="fc" id="L777">            final var sy = Math.sin(yaw);</span>
+<span class="fc" id="L778">            final var cy = Math.cos(yaw);</span>
+
+<span class="fc" id="L780">            final var tmp1 = sr * sy + cr * sp * cy;</span>
+<span class="fc" id="L781">            final var tmp2 = -cr * cy - sr * sp * sy;</span>
+<span class="fc" id="L782">            jacobian.setElementAt(0, 0, 0.0);</span>
+<span class="fc" id="L783">            jacobian.setElementAt(1, 0, 0.0);</span>
+<span class="fc" id="L784">            jacobian.setElementAt(2, 0, 0.0);</span>
+<span class="fc" id="L785">            jacobian.setElementAt(3, 0, tmp1);</span>
+<span class="fc" id="L786">            jacobian.setElementAt(4, 0, -sr * cy + cr * sp * sy);</span>
+<span class="fc" id="L787">            jacobian.setElementAt(5, 0, cr * cp);</span>
+<span class="fc" id="L788">            jacobian.setElementAt(6, 0, cr * sy - sr * sp * cy);</span>
+<span class="fc" id="L789">            jacobian.setElementAt(7, 0, tmp2);</span>
+<span class="fc" id="L790">            jacobian.setElementAt(8, 0, -sr * cp);</span>
+
+<span class="fc" id="L792">            jacobian.setElementAt(0, 1, -sp * cy);</span>
+<span class="fc" id="L793">            jacobian.setElementAt(1, 1, -sp * sy);</span>
+<span class="fc" id="L794">            jacobian.setElementAt(2, 1, -cp);</span>
+<span class="fc" id="L795">            jacobian.setElementAt(3, 1, sr * cp * cy);</span>
+<span class="fc" id="L796">            jacobian.setElementAt(4, 1, sr * cp * sy);</span>
+<span class="fc" id="L797">            jacobian.setElementAt(5, 1, -sr * sp);</span>
+<span class="fc" id="L798">            jacobian.setElementAt(6, 1, cr * cp * cy);</span>
+<span class="fc" id="L799">            jacobian.setElementAt(7, 1, cr * cp * sy);</span>
+<span class="fc" id="L800">            jacobian.setElementAt(8, 1, -cr * sp);</span>
+
+<span class="fc" id="L802">            jacobian.setElementAt(0, 2, -cp * sy);</span>
+<span class="fc" id="L803">            jacobian.setElementAt(1, 2, cp * cy);</span>
+<span class="fc" id="L804">            jacobian.setElementAt(2, 2, 0.0);</span>
+<span class="fc" id="L805">            jacobian.setElementAt(3, 2, tmp2);</span>
+<span class="fc" id="L806">            jacobian.setElementAt(4, 2, -cr * sy + sr * sp * cy);</span>
+<span class="fc" id="L807">            jacobian.setElementAt(5, 2, 0.0);</span>
+<span class="fc" id="L808">            jacobian.setElementAt(6, 2, sr * cy - cr * sp * sy);</span>
+<span class="fc" id="L809">            jacobian.setElementAt(7, 2, tmp1);</span>
+<span class="fc" id="L810">            jacobian.setElementAt(8, 2, 0.0);</span>
+        }
+<span class="fc" id="L812">    }</span>
+
+    /**
+     * Computes the rotation matrix body-to-world corresponding to the body
+     * orientation given by the Euler angles (roll, pitch, yaw).
+     *
+     * @param roll   roll angle expressed in radians. Rotation around x-axis.
+     * @param pitch  pitch angle expressed in radians. Rotation around y-axis.
+     * @param yaw    yaw angle expressed in radians. Rotation around z-axis.
+     * @param result instance where computed rotation will be stored.
+     * @see &lt;a href=&quot;https://github.com/joansola/slamtb&quot;&gt;e2R.m at https://github.com/joansola/slamtb&lt;/a&gt;
+     */
+    public static void eulerToMatrixRotation(
+            final double roll, final double pitch, final double yaw, final MatrixRotation3D result) {
+<span class="fc" id="L826">        eulerToMatrixRotation(roll, pitch, yaw, result, null);</span>
+<span class="fc" id="L827">    }</span>
+
+    /**
+     * Computes the rotation matrix body-to-world corresponding to the body
+     * orientation given by the Euler angles (roll, pitch, yaw).
+     *
+     * @param angles   array containing roll, pitch and yaw angles.
+     * @param result   instance where computed rotation will be stored.
+     * @param jacobian jacobian of computed rotation (optional).
+     * @throws IllegalArgumentException if provided angles length is not 3, or
+     *                                  if provided jacobian is not 9x3.
+     * @see &lt;a href=&quot;https://github.com/joansola/slamtb&quot;&gt;e2R.m at https://github.com/joansola/slamtb&lt;/a&gt;
+     */
+    public static void eulerToMatrixRotation(
+            final double[] angles, final MatrixRotation3D result, final Matrix jacobian) {
+<span class="fc bfc" id="L842" title="All 2 branches covered.">        if (angles.length != N_ANGLES) {</span>
+<span class="fc" id="L843">            throw new IllegalArgumentException(&quot;angles must have length 3&quot;);</span>
+        }
+
+<span class="fc" id="L846">        eulerToMatrixRotation(angles[0], angles[1], angles[2], result, jacobian);</span>
+<span class="fc" id="L847">    }</span>
+
+    /**
+     * Computes the rotation matrix body-to-world corresponding to the body
+     * orientation given by the Euler angles (roll, pitch, yaw).
+     *
+     * @param angles array containing roll, pitch and yaw angles.
+     * @param result instance where computed rotation will be stored.
+     * @throws IllegalArgumentException if provided angles length is not 3.
+     * @see &lt;a href=&quot;https://github.com/joansola/slamtb&quot;&gt;e2R.m at https://github.com/joansola/slamtb&lt;/a&gt;
+     */
+    public static void eulerToMatrixRotation(final double[] angles, final MatrixRotation3D result) {
+<span class="fc" id="L859">        eulerToMatrixRotation(angles, result, null);</span>
+<span class="fc" id="L860">    }</span>
+
+    /**
+     * Computes rotation angle and axis of this instance.
+     *
+     * @param axis          array where normalized rotation axis will be stored.
+     * @param jacobianAngle matrix where jacobian of angle will be stored, if
+     *                      provided. Must be 1x4.
+     * @param jacobianAxis  matrix where jacobian of axis will be stored, if
+     *                      provided. Must be 3x4.
+     * @return rotation angle expressed in radians.
+     * @throws IllegalArgumentException if length of axis or size of provided
+     *                                  jacobians is not correct.
+     * @see &lt;a href=&quot;https://github.com/joansola/slamtb&quot;&gt;q2au.m at https://github.com/joansola/slamtb&lt;/a&gt;
+     */
+    public double toAxisAndRotationAngle(
+            final double[] axis, final Matrix jacobianAngle, final Matrix jacobianAxis) {
+<span class="pc bpc" id="L877" title="1 of 2 branches missed.">        if (axis.length != AxisRotation3D.AXIS_PARAMS) {</span>
+<span class="nc" id="L878">            throw new IllegalArgumentException(&quot;axis length must be 3&quot;);</span>
+        }
+<span class="pc bpc" id="L880" title="2 of 6 branches missed.">        if (jacobianAngle != null &amp;&amp; (jacobianAngle.getRows() != 1 || jacobianAngle.getColumns() != N_PARAMS)) {</span>
+<span class="nc" id="L881">            throw new IllegalArgumentException(&quot;jacobian of angle must be 1x4&quot;);</span>
+        }
+<span class="pc bpc" id="L883" title="1 of 4 branches missed.">        if (jacobianAxis != null &amp;&amp; (jacobianAxis.getRows() != AxisRotation3D.AXIS_PARAMS</span>
+<span class="pc bpc" id="L884" title="1 of 2 branches missed.">                || jacobianAxis.getColumns() != N_PARAMS)) {</span>
+<span class="nc" id="L885">            throw new IllegalArgumentException(&quot;jacobian of axis must be 3x4&quot;);</span>
+        }
+
+        // non-normalized rotation axis
+<span class="fc" id="L889">        final var v = new double[]{b, c, d};</span>
+
+        // norm of rotation axis
+<span class="fc" id="L892">        final var n = com.irurueta.algebra.Utils.normF(v);</span>
+
+        // normalized rotation axis
+<span class="fc bfc" id="L895" title="All 2 branches covered.">        if (n &gt; 0.0) {</span>
+<span class="fc" id="L896">            ArrayUtils.multiplyByScalar(v, 1.0 / n, axis);</span>
+        } else {
+<span class="fc" id="L898">            axis[0] = axis[1] = 0.0;</span>
+<span class="fc" id="L899">            axis[2] = 1.0;</span>
+        }
+
+        // scalar part
+<span class="fc" id="L903">        final var s = a;</span>
+<span class="fc" id="L904">        final var aValue = 2.0 * Math.atan2(n, s);</span>
+
+<span class="fc bfc" id="L906" title="All 2 branches covered.">        if (jacobianAngle != null) {</span>
+<span class="pc bpc" id="L907" title="1 of 2 branches missed.">            if (n &gt; AXIS_NORM_THRESHOLD) {</span>
+<span class="fc" id="L908">                final var denom = n * n + s * s;</span>
+<span class="fc" id="L909">                final var aN = 2.0 * s / denom;</span>
+<span class="fc" id="L910">                final var aS = -2.0 * n / denom;</span>
+<span class="fc" id="L911">                final var aV = ArrayUtils.multiplyByScalarAndReturnNew(axis, aN);</span>
+
+<span class="fc" id="L913">                jacobianAngle.setElementAtIndex(0, aS);</span>
+<span class="fc" id="L914">                jacobianAngle.setElementAtIndex(1, aV[0]);</span>
+<span class="fc" id="L915">                jacobianAngle.setElementAtIndex(2, aV[1]);</span>
+<span class="fc" id="L916">                jacobianAngle.setElementAtIndex(3, aV[2]);</span>
+<span class="fc" id="L917">            } else {</span>
+<span class="nc" id="L918">                jacobianAngle.initialize(0.0);</span>
+            }
+        }
+
+<span class="fc bfc" id="L922" title="All 2 branches covered.">        if (jacobianAxis != null) {</span>
+<span class="fc" id="L923">            jacobianAxis.initialize(0.0);</span>
+
+            try {
+<span class="pc bpc" id="L926" title="1 of 2 branches missed.">                if (n &gt; AXIS_NORM_THRESHOLD) {</span>
+                    // uV = (eye(3)*n - v * axis') / n^2
+<span class="fc" id="L928">                    final var uV = Matrix.identity(AxisRotation3D.AXIS_PARAMS, AxisRotation3D.AXIS_PARAMS);</span>
+<span class="fc" id="L929">                    uV.multiplyByScalar(n);</span>
+<span class="fc" id="L930">                    uV.subtract(Matrix.newFromArray(v, true).multiplyAndReturnNew(</span>
+<span class="fc" id="L931">                            Matrix.newFromArray(axis, false)));</span>
+<span class="fc" id="L932">                    uV.multiplyByScalar(1.0 / (n * n));</span>
+                    // uQ = [zeros(3, 1) uV]
+<span class="fc" id="L934">                    jacobianAxis.setSubmatrix(0, 1, 2, 3, uV);</span>
+<span class="fc" id="L935">                } else {</span>
+                    // 2*eye(3)
+<span class="nc" id="L937">                    final var m = Matrix.identity(AxisRotation3D.AXIS_PARAMS, AxisRotation3D.AXIS_PARAMS);</span>
+<span class="nc" id="L938">                    m.multiplyByScalar(2.0);</span>
+                    // uQ = [zeros(3,1) 2*eye(3)]
+<span class="nc" id="L940">                    jacobianAxis.setSubmatrix(0, 1, 2, 3, m);</span>
+                }
+<span class="nc" id="L942">            } catch (final WrongSizeException ignore) {</span>
+                // never thrown
+<span class="fc" id="L944">            }</span>
+        }
+
+<span class="fc" id="L947">        return aValue;</span>
+    }
+
+    /**
+     * Computes rotation angle and axis.
+     *
+     * @param axis normalized rotation axis.
+     * @return rotation angle expressed in radians.
+     * @throws IllegalArgumentException if length of axis is not 3.
+     */
+    public double toAxisAndRotationAngle(final double[] axis) {
+<span class="fc" id="L958">        return toAxisAndRotationAngle(axis, null, null);</span>
+    }
+
+    /**
+     * Converts this quaternion into an axis 3D rotation and stores the result
+     * into provided rotation instance.
+     *
+     * @param result rotation instance where result will be stored.
+     */
+    @Override
+    public void toAxisRotation(final AxisRotation3D result) {
+<span class="fc" id="L969">        final var axis = new double[AxisRotation3D.AXIS_PARAMS];</span>
+<span class="fc" id="L970">        final var theta = toAxisAndRotationAngle(axis, null, null);</span>
+<span class="fc" id="L971">        result.setAxisAndRotation(axis, theta);</span>
+<span class="fc" id="L972">    }</span>
+
+    /**
+     * Converts this quaternion into an axis 3D rotation.
+     *
+     * @return a new axis 3D rotation equivalent to this quaternion.
+     */
+    @Override
+    public AxisRotation3D toAxisRotation() {
+<span class="fc" id="L981">        final var result = new AxisRotation3D();</span>
+<span class="fc" id="L982">        toAxisRotation(result);</span>
+<span class="fc" id="L983">        return result;</span>
+    }
+
+    /**
+     * Computes rotation vector, which is equivalent to the rotation axis but
+     * having a norm equal to the rotation angle.
+     *
+     * @param result   array where rotation vector is stored.
+     * @param jacobian matrix where jacobian of vector will be stored, if
+     *                 provided.
+     * @throws IllegalArgumentException if length of result is not 3 or size of
+     *                                  provided jacobian is not 3x4.
+     * @see &lt;a href=&quot;https://github.com/joansola/slamtb&quot;&gt;q2v.m at https://github.com/joansola/slamtb&lt;/a&gt;
+     */
+    public void toRotationVector(final double[] result, final Matrix jacobian) {
+<span class="fc bfc" id="L998" title="All 2 branches covered.">        if (result.length != AxisRotation3D.AXIS_PARAMS) {</span>
+<span class="fc" id="L999">            throw new IllegalArgumentException(&quot;result length must be 3&quot;);</span>
+        }
+<span class="fc bfc" id="L1001" title="All 4 branches covered.">        if (jacobian != null &amp;&amp; (jacobian.getRows() != AxisRotation3D.AXIS_PARAMS</span>
+<span class="pc bpc" id="L1002" title="1 of 2 branches missed.">                || jacobian.getColumns() != N_PARAMS)) {</span>
+<span class="fc" id="L1003">            throw new IllegalArgumentException(&quot;jacobian must be 3x4&quot;);</span>
+        }
+
+<span class="fc bfc" id="L1006" title="All 2 branches covered.">        if (jacobian == null) {</span>
+<span class="fc" id="L1007">            final var theta = toAxisAndRotationAngle(result, null, null);</span>
+<span class="fc" id="L1008">            ArrayUtils.multiplyByScalar(result, theta, result);</span>
+<span class="fc" id="L1009">        } else {</span>
+            try {
+<span class="fc" id="L1011">                final var jacobianAngle = new Matrix(1, N_PARAMS);</span>
+<span class="fc" id="L1012">                final var jacobianAxis = new Matrix(AxisRotation3D.AXIS_PARAMS, N_PARAMS);</span>
+<span class="fc" id="L1013">                final var axis = new double[AxisRotation3D.AXIS_PARAMS];</span>
+<span class="fc" id="L1014">                final var theta = toAxisAndRotationAngle(axis, jacobianAngle, jacobianAxis);</span>
+<span class="fc" id="L1015">                ArrayUtils.multiplyByScalar(axis, theta, result);</span>
+
+<span class="fc" id="L1017">                final var vA = Matrix.newFromArray(axis, true);</span>
+<span class="fc" id="L1018">                final var vU = Matrix.diagonal(new double[]{theta, theta, theta});</span>
+
+<span class="pc bpc" id="L1020" title="1 of 2 branches missed.">                if (theta &gt; AXIS_NORM_THRESHOLD) {</span>
+                    // vA * jacobianAngle + vU * jacobianAxis //3x1 * 1x4 + 3x3 * 3x4
+
+                    // vA * jacobianAngle
+<span class="fc" id="L1024">                    vA.multiply(jacobianAngle);</span>
+                    // vU * jacobianAxis
+<span class="fc" id="L1026">                    vU.multiply(jacobianAxis);</span>
+                    // vA * jacobianAngle + vU * jacobianAxis
+<span class="fc" id="L1028">                    vA.add(vU);</span>
+
+<span class="fc" id="L1030">                    jacobian.copyFrom(vA);</span>
+                } else {
+                    // 2*eye(3)
+<span class="nc" id="L1033">                    final var m = Matrix.identity(AxisRotation3D.AXIS_PARAMS,</span>
+                            AxisRotation3D.AXIS_PARAMS);
+<span class="nc" id="L1035">                    m.multiplyByScalar(2.0);</span>
+                    // uQ = [zeros(3,1) 2*eye(3)]
+<span class="nc" id="L1037">                    jacobian.setSubmatrix(0, 1, 2, 3, m);</span>
+                }
+<span class="nc" id="L1039">            } catch (final WrongSizeException ignore) {</span>
+                // never thrown
+<span class="fc" id="L1041">            }</span>
+        }
+<span class="fc" id="L1043">    }</span>
+
+    /**
+     * Computes rotation vector, which is equivalent to the rotation axis but
+     * having a norm equal to the rotation angle.
+     *
+     * @param result array where rotation vector is stored.
+     * @throws IllegalArgumentException if length of result is not 3.
+     */
+    public void toRotationVector(final double[] result) {
+<span class="fc" id="L1053">        toRotationVector(result, null);</span>
+<span class="fc" id="L1054">    }</span>
+
+    /**
+     * Computes the euler angles (roll, pitch, yaw) equivalent to this
+     * quaternion rotation and stores the result into provided array.
+     * If provided, this method also computes the jacobian matrix.
+     *
+     * @param angles   euler angles (roll, pitch, yaw).
+     * @param jacobian matrix where jacobian is stored, if provided.
+     * @throws IllegalArgumentException if provided angles array length is not 3
+     *                                  or if provided jacobian matrix is not 3x4.
+     * @see &lt;a href=&quot;https://github.com/joansola/slamtb&quot;&gt;q2e.m at https://github.com/joansola/slamtb&lt;/a&gt;
+     */
+    public void toEulerAngles(final double[] angles, final Matrix jacobian) {
+<span class="pc bpc" id="L1068" title="1 of 2 branches missed.">        if (angles.length != N_ANGLES) {</span>
+<span class="nc" id="L1069">            throw new IllegalArgumentException(&quot;angles length must be 3&quot;);</span>
+        }
+<span class="pc bpc" id="L1071" title="2 of 6 branches missed.">        if (jacobian != null &amp;&amp; (jacobian.getRows() != N_ANGLES || jacobian.getColumns() != N_PARAMS)) {</span>
+<span class="nc" id="L1072">            throw new IllegalArgumentException(&quot;jacobian must be 3x4&quot;);</span>
+        }
+
+<span class="fc" id="L1075">        final var y1 = 2.0 * c * d + 2.0 * a * b;</span>
+<span class="fc" id="L1076">        final var x1 = a * a - b * b - c * c + d * d;</span>
+<span class="fc" id="L1077">        final var z2 = -2.0 * b * d + 2.0 * a * c;</span>
+<span class="fc" id="L1078">        final var y3 = 2.0 * b * c + 2.0 * a * d;</span>
+<span class="fc" id="L1079">        final var x3 = a * a + b * b - c * c - d * d;</span>
+
+        // roll
+<span class="fc" id="L1082">        angles[0] = Math.atan2(y1, x1);</span>
+
+        // pitch
+<span class="fc" id="L1085">        angles[1] = Math.asin(z2);</span>
+
+        // yaw
+<span class="fc" id="L1088">        angles[2] = Math.atan2(y3, x3);</span>
+
+<span class="fc bfc" id="L1090" title="All 2 branches covered.">        if (jacobian != null) {</span>
+<span class="fc" id="L1091">            final var dx1dq = new double[]{2 * a, -2 * b, -2 * c, 2 * d};</span>
+<span class="fc" id="L1092">            final var dy1dq = new double[]{2 * b, 2 * a, 2 * d, 2 * c};</span>
+<span class="fc" id="L1093">            final var dz2dq = new double[]{2 * c, -2 * d, 2 * a, -2 * b};</span>
+<span class="fc" id="L1094">            final var dx3dq = new double[]{2 * a, 2 * b, -2 * c, -2 * d};</span>
+<span class="fc" id="L1095">            final var dy3dq = new double[]{2 * d, 2 * c, 2 * b, 2 * a};</span>
+
+<span class="fc" id="L1097">            final var de1dx1 = -y1 / (x1 * x1 + y1 * y1);</span>
+<span class="fc" id="L1098">            final var de1dy1 = x1 / (x1 * x1 + y1 * y1);</span>
+<span class="fc" id="L1099">            final var de2dz2 = 1 / Math.sqrt(1 - z2 * z2);</span>
+<span class="fc" id="L1100">            final var de3dx3 = -y3 / (x3 * x3 + y3 * y3);</span>
+<span class="fc" id="L1101">            final var de3dy3 = x3 / (x3 * x3 + y3 * y3);</span>
+
+            // de1dq = de1dx1 * dx1dq + de1dy * dy1dq
+<span class="fc" id="L1104">            ArrayUtils.multiplyByScalar(dx1dq, de1dx1, dx1dq);</span>
+<span class="fc" id="L1105">            ArrayUtils.multiplyByScalar(dy1dq, de1dy1, dy1dq);</span>
+<span class="fc" id="L1106">            final var de1dq = ArrayUtils.sumAndReturnNew(dx1dq, dy1dq);</span>
+
+            // de2dq = de2dz2 * dz2dq
+<span class="fc" id="L1109">            final var de2dq = ArrayUtils.multiplyByScalarAndReturnNew(dz2dq, de2dz2);</span>
+
+            // de3dq = de3dx3 * dx3dq + de3dy3 * dy3dq
+<span class="fc" id="L1112">            ArrayUtils.multiplyByScalar(dx3dq, de3dx3, dx3dq);</span>
+<span class="fc" id="L1113">            ArrayUtils.multiplyByScalar(dy3dq, de3dy3, dy3dq);</span>
+<span class="fc" id="L1114">            final var de3dq = ArrayUtils.sumAndReturnNew(dx3dq, dy3dq);</span>
+
+<span class="fc" id="L1116">            jacobian.setSubmatrix(0, 0, 0, N_PARAMS - 1, de1dq);</span>
+<span class="fc" id="L1117">            jacobian.setSubmatrix(1, 0, 1, N_PARAMS - 1, de2dq);</span>
+<span class="fc" id="L1118">            jacobian.setSubmatrix(2, 0, 2, N_PARAMS - 1, de3dq);</span>
+        }
+<span class="fc" id="L1120">    }</span>
+
+    /**
+     * Computes the euler angles (roll, pitch, yaw) equivalent to this
+     * quaternion rotation and stores the result into provided array.
+     *
+     * @param angles euler angles (roll, pitch, yaw).
+     * @throws IllegalArgumentException if provided angles array length is not
+     *                                  3.
+     */
+    public void toEulerAngles(final double[] angles) {
+<span class="fc" id="L1131">        toEulerAngles(angles, null);</span>
+<span class="fc" id="L1132">    }</span>
+
+    /**
+     * Computes the euler angles (roll, pitch, yaw) resulting in an equivalent
+     * rotation to this quaternion.
+     *
+     * @return euler angles (roll, pitch, yaw)
+     */
+    public double[] toEulerAngles() {
+<span class="fc" id="L1141">        final var result = new double[N_ANGLES];</span>
+<span class="fc" id="L1142">        toEulerAngles(result, null);</span>
+<span class="fc" id="L1143">        return result;</span>
+    }
+
+    /**
+     * Converts this quaternion into a quaternion matrix so that the quaternion
+     * product q1 x q2 is equivalent to the matrix product:
+     * q1.toQuaternionMatrix().multiplyAndReturnNew(q2.toQuaternionMatrix()).
+     *
+     * @param result matrix where result will be stored.
+     * @throws IllegalArgumentException if provided matrix is not 4x4.
+     * @see &lt;a href=&quot;https://github.com/joansola/slamtb&quot;&gt;q2Q.m at https://github.com/joansola/slamtb&lt;/a&gt;
+     */
+    public void quaternionMatrix(final Matrix result) {
+<span class="pc bpc" id="L1156" title="2 of 4 branches missed.">        if (result.getRows() != N_PARAMS || result.getColumns() != N_PARAMS) {</span>
+<span class="nc" id="L1157">            throw new IllegalArgumentException(&quot;matrix must be 4x4&quot;);</span>
+        }
+
+<span class="fc" id="L1160">        result.setElementAt(0, 0, a);</span>
+<span class="fc" id="L1161">        result.setElementAt(1, 0, b);</span>
+<span class="fc" id="L1162">        result.setElementAt(2, 0, c);</span>
+<span class="fc" id="L1163">        result.setElementAt(3, 0, d);</span>
+
+<span class="fc" id="L1165">        result.setElementAt(0, 1, -b);</span>
+<span class="fc" id="L1166">        result.setElementAt(1, 1, a);</span>
+<span class="fc" id="L1167">        result.setElementAt(2, 1, d);</span>
+<span class="fc" id="L1168">        result.setElementAt(3, 1, -c);</span>
+
+<span class="fc" id="L1170">        result.setElementAt(0, 2, -c);</span>
+<span class="fc" id="L1171">        result.setElementAt(1, 2, -d);</span>
+<span class="fc" id="L1172">        result.setElementAt(2, 2, a);</span>
+<span class="fc" id="L1173">        result.setElementAt(3, 2, b);</span>
+
+<span class="fc" id="L1175">        result.setElementAt(0, 3, -d);</span>
+<span class="fc" id="L1176">        result.setElementAt(1, 3, c);</span>
+<span class="fc" id="L1177">        result.setElementAt(2, 3, -b);</span>
+<span class="fc" id="L1178">        result.setElementAt(3, 3, a);</span>
+<span class="fc" id="L1179">    }</span>
+
+    /**
+     * Converts this quaternion into a quaternion matrix so that quaternion
+     * product q1 x q2 is equivalent to the matrix product:
+     * q1.toQuaternionMatrix().multiplyAndReturnNew(q2.toQuaternionMatrix()).
+     *
+     * @return the quaternion matrix.
+     * @see &lt;a href=&quot;https://github.com/joansola/slamtb&quot;&gt;q2Q.m at https://github.com/joansola/slamtb&lt;/a&gt;
+     */
+    public Matrix toQuaternionMatrix() {
+<span class="fc" id="L1190">        Matrix result = null;</span>
+        try {
+<span class="fc" id="L1192">            result = new Matrix(N_PARAMS, N_PARAMS);</span>
+<span class="fc" id="L1193">            quaternionMatrix(result);</span>
+<span class="nc" id="L1194">        } catch (final WrongSizeException ignore) {</span>
+            // never thrown
+<span class="fc" id="L1196">        }</span>
+<span class="fc" id="L1197">        return result;</span>
+    }
+
+    /**
+     * Computes the conjugate of this quaternion and stores the result into
+     * provided instance.
+     *
+     * @param result   instance where result is stored.
+     * @param jacobian matrix where jacobian is stored.
+     * @throws IllegalArgumentException if provided jacobian matrix is not 4x4.
+     * @see &lt;a href=&quot;https://github.com/joansola/slamtb&quot;&gt;q2qc.m at https://github.com/joansola/slamtb&lt;/a&gt;
+     */
+    public void conjugate(final Quaternion result, final Matrix jacobian) {
+<span class="pc bpc" id="L1210" title="1 of 6 branches missed.">        if (jacobian != null &amp;&amp; (jacobian.getRows() != N_PARAMS || jacobian.getColumns() != N_PARAMS)) {</span>
+<span class="fc" id="L1211">            throw new IllegalArgumentException(&quot;jacobian must be 4x4&quot;);</span>
+        }
+
+<span class="fc" id="L1214">        result.a = a;</span>
+<span class="fc" id="L1215">        result.b = -b;</span>
+<span class="fc" id="L1216">        result.c = -c;</span>
+<span class="fc" id="L1217">        result.d = -d;</span>
+<span class="fc" id="L1218">        result.normalized = normalized;</span>
+
+<span class="fc bfc" id="L1220" title="All 2 branches covered.">        if (jacobian != null) {</span>
+<span class="fc" id="L1221">            jacobian.initialize(0.0);</span>
+<span class="fc" id="L1222">            jacobian.setElementAt(0, 0, 1.0);</span>
+<span class="fc bfc" id="L1223" title="All 2 branches covered.">            for (int i = 1; i &lt; N_PARAMS; i++) {</span>
+<span class="fc" id="L1224">                jacobian.setElementAt(i, i, -1.0);</span>
+            }
+        }
+<span class="fc" id="L1227">    }</span>
+
+    /**
+     * Computes the conjugate of this quaternion and stores the result into
+     * provided instance.
+     *
+     * @param result instance where result is stored.
+     * @see &lt;a href=&quot;https://github.com/joansola/slamtb&quot;&gt;q2qc.m at https://github.com/joansola/slamtb&lt;/a&gt;
+     */
+    public void conjugate(final Quaternion result) {
+<span class="fc" id="L1237">        conjugate(result, null);</span>
+<span class="fc" id="L1238">    }</span>
+
+    /**
+     * Computes the conjugate of this quaternion.
+     *
+     * @return conjugate of this quaternion.
+     * @see &lt;a href=&quot;https://github.com/joansola/slamtb&quot;&gt;q2qc.m at https://github.com/joansola/slamtb&lt;/a&gt;
+     */
+    public Quaternion conjugateAndReturnNew() {
+<span class="fc" id="L1247">        final var q = new Quaternion();</span>
+<span class="fc" id="L1248">        conjugate(q);</span>
+<span class="fc" id="L1249">        return q;</span>
+    }
+
+    /**
+     * Converts this quaternion into a quaternion matrix so that the quaternion
+     * product q1 x q2 is equivalent to the matrix product:
+     * q2.toQuaternionMatrixN().multiplyAndReturnNew(q1.toQuaternionMatrixN()).
+     * Notice that matrix order in the product is the opposite as the order used
+     * when multiplying matrices obtained by method #toQuaternionMatrix().
+     *
+     * @param result matrix where result will be stored.
+     * @throws IllegalArgumentException if provided matrix is not 4x4.
+     * @see &lt;a href=&quot;https://github.com/joansola/slamtb&quot;&gt;q2Qn.m at https://github.com/joansola/slamtb&lt;/a&gt;
+     */
+    public void quaternionMatrixN(final Matrix result) {
+<span class="pc bpc" id="L1264" title="2 of 4 branches missed.">        if (result.getRows() != N_PARAMS || result.getColumns() != N_PARAMS) {</span>
+<span class="nc" id="L1265">            throw new IllegalArgumentException(&quot;matrix must be 4x4&quot;);</span>
+        }
+
+<span class="fc" id="L1268">        result.setElementAt(0, 0, a);</span>
+<span class="fc" id="L1269">        result.setElementAt(1, 0, b);</span>
+<span class="fc" id="L1270">        result.setElementAt(2, 0, c);</span>
+<span class="fc" id="L1271">        result.setElementAt(3, 0, d);</span>
+
+<span class="fc" id="L1273">        result.setElementAt(0, 1, -b);</span>
+<span class="fc" id="L1274">        result.setElementAt(1, 1, a);</span>
+<span class="fc" id="L1275">        result.setElementAt(2, 1, -d);</span>
+<span class="fc" id="L1276">        result.setElementAt(3, 1, c);</span>
+
+<span class="fc" id="L1278">        result.setElementAt(0, 2, -c);</span>
+<span class="fc" id="L1279">        result.setElementAt(1, 2, d);</span>
+<span class="fc" id="L1280">        result.setElementAt(2, 2, a);</span>
+<span class="fc" id="L1281">        result.setElementAt(3, 2, -b);</span>
+
+<span class="fc" id="L1283">        result.setElementAt(0, 3, -d);</span>
+<span class="fc" id="L1284">        result.setElementAt(1, 3, -c);</span>
+<span class="fc" id="L1285">        result.setElementAt(2, 3, b);</span>
+<span class="fc" id="L1286">        result.setElementAt(3, 3, a);</span>
+<span class="fc" id="L1287">    }</span>
+
+    /**
+     * Converts this quaternion into a quaternion matrix so that quaternion
+     * product q1 x q2 is equivalent to the matrix product:
+     * q2.toQuaternionMatrixN().multiplyAndReturnNew(q1.toQuaternionMatrixN()).
+     * Notice that matrix order in the product is the opposite as the order used
+     * when multiplying matrices obtained by method #toQuaternionMatrix().
+     *
+     * @return the quaternion matrix.
+     * @see &lt;a href=&quot;https://github.com/joansola/slamtb&quot;&gt;q2Qn.m at https://github.com/joansola/slamtb&lt;/a&gt;
+     */
+    public Matrix toQuaternionMatrixN() {
+<span class="fc" id="L1300">        Matrix result = null;</span>
+        try {
+<span class="fc" id="L1302">            result = new Matrix(N_PARAMS, N_PARAMS);</span>
+<span class="fc" id="L1303">            quaternionMatrixN(result);</span>
+<span class="nc" id="L1304">        } catch (final WrongSizeException ignore) {</span>
+            // never thrown
+<span class="fc" id="L1306">        }</span>
+<span class="fc" id="L1307">        return result;</span>
+    }
+
+    /**
+     * Computes the matrix representing this quaternion rotation.
+     *
+     * @param result   matrix where rotation data will be stored.
+     * @param jacobian jacobian wrt of this quaternion.
+     * @throws IllegalArgumentException if provided result matrix is not 3x3 o
+     *                                  jacobian matrix is not 9x4.
+     * @see &lt;a href=&quot;https://github.com/joansola/slamtb&quot;&gt;q2R.m at https://github.com/joansola/slamtb&lt;/a&gt;
+     */
+    public void toMatrixRotation(final Matrix result, final Matrix jacobian) {
+<span class="fc bfc" id="L1320" title="All 2 branches covered.">        if (result.getRows() != MatrixRotation3D.ROTATION3D_INHOM_MATRIX_ROWS</span>
+<span class="pc bpc" id="L1321" title="1 of 2 branches missed.">                || result.getColumns() != MatrixRotation3D.ROTATION3D_INHOM_MATRIX_COLS) {</span>
+<span class="fc" id="L1322">            throw new IllegalArgumentException(&quot;result matrix is not 3x3&quot;);</span>
+        }
+<span class="pc bpc" id="L1324" title="1 of 6 branches missed.">        if (jacobian != null &amp;&amp; (jacobian.getRows() != 9 || jacobian.getColumns() != 4)) {</span>
+<span class="fc" id="L1325">            throw new IllegalArgumentException(&quot;jacobian matrix is not 9x4&quot;);</span>
+        }
+
+<span class="fc" id="L1328">        final var aa = a * a;</span>
+<span class="fc" id="L1329">        final var ab = 2.0 * a * b;</span>
+<span class="fc" id="L1330">        final var ac = 2.0 * a * c;</span>
+<span class="fc" id="L1331">        final var ad = 2.0 * a * d;</span>
+<span class="fc" id="L1332">        final var bb = b * b;</span>
+<span class="fc" id="L1333">        final var bc = 2.0 * b * c;</span>
+<span class="fc" id="L1334">        final var bd = 2.0 * b * d;</span>
+<span class="fc" id="L1335">        final var cc = c * c;</span>
+<span class="fc" id="L1336">        final var cd = 2.0 * c * d;</span>
+<span class="fc" id="L1337">        final var dd = d * d;</span>
+
+<span class="fc" id="L1339">        result.setElementAt(0, 0, aa + bb - cc - dd);</span>
+<span class="fc" id="L1340">        result.setElementAt(1, 0, bc + ad);</span>
+<span class="fc" id="L1341">        result.setElementAt(2, 0, bd - ac);</span>
+
+<span class="fc" id="L1343">        result.setElementAt(0, 1, bc - ad);</span>
+<span class="fc" id="L1344">        result.setElementAt(1, 1, aa - bb + cc - dd);</span>
+<span class="fc" id="L1345">        result.setElementAt(2, 1, cd + ab);</span>
+
+<span class="fc" id="L1347">        result.setElementAt(0, 2, bd + ac);</span>
+<span class="fc" id="L1348">        result.setElementAt(1, 2, cd - ab);</span>
+<span class="fc" id="L1349">        result.setElementAt(2, 2, aa - bb - cc + dd);</span>
+
+<span class="fc bfc" id="L1351" title="All 2 branches covered.">        if (jacobian != null) {</span>
+<span class="fc" id="L1352">            final var a2 = 2.0 * a;</span>
+<span class="fc" id="L1353">            final var b2 = 2.0 * b;</span>
+<span class="fc" id="L1354">            final var c2 = 2.0 * c;</span>
+<span class="fc" id="L1355">            final var d2 = 2.0 * d;</span>
+
+<span class="fc" id="L1357">            jacobian.setElementAt(0, 0, a2);</span>
+<span class="fc" id="L1358">            jacobian.setElementAt(1, 0, d2);</span>
+<span class="fc" id="L1359">            jacobian.setElementAt(2, 0, -c2);</span>
+<span class="fc" id="L1360">            jacobian.setElementAt(3, 0, -d2);</span>
+<span class="fc" id="L1361">            jacobian.setElementAt(4, 0, a2);</span>
+<span class="fc" id="L1362">            jacobian.setElementAt(5, 0, b2);</span>
+<span class="fc" id="L1363">            jacobian.setElementAt(6, 0, c2);</span>
+<span class="fc" id="L1364">            jacobian.setElementAt(7, 0, -b2);</span>
+<span class="fc" id="L1365">            jacobian.setElementAt(8, 0, a2);</span>
+
+<span class="fc" id="L1367">            jacobian.setElementAt(0, 1, b2);</span>
+<span class="fc" id="L1368">            jacobian.setElementAt(1, 1, c2);</span>
+<span class="fc" id="L1369">            jacobian.setElementAt(2, 1, d2);</span>
+<span class="fc" id="L1370">            jacobian.setElementAt(3, 1, c2);</span>
+<span class="fc" id="L1371">            jacobian.setElementAt(4, 1, -b2);</span>
+<span class="fc" id="L1372">            jacobian.setElementAt(5, 1, a2);</span>
+<span class="fc" id="L1373">            jacobian.setElementAt(6, 1, d2);</span>
+<span class="fc" id="L1374">            jacobian.setElementAt(7, 1, -a2);</span>
+<span class="fc" id="L1375">            jacobian.setElementAt(8, 1, -b2);</span>
+
+<span class="fc" id="L1377">            jacobian.setElementAt(0, 2, -c2);</span>
+<span class="fc" id="L1378">            jacobian.setElementAt(1, 2, b2);</span>
+<span class="fc" id="L1379">            jacobian.setElementAt(2, 2, -a2);</span>
+<span class="fc" id="L1380">            jacobian.setElementAt(3, 2, b2);</span>
+<span class="fc" id="L1381">            jacobian.setElementAt(4, 2, c2);</span>
+<span class="fc" id="L1382">            jacobian.setElementAt(5, 2, d2);</span>
+<span class="fc" id="L1383">            jacobian.setElementAt(6, 2, a2);</span>
+<span class="fc" id="L1384">            jacobian.setElementAt(7, 2, d2);</span>
+<span class="fc" id="L1385">            jacobian.setElementAt(8, 2, -c2);</span>
+
+<span class="fc" id="L1387">            jacobian.setElementAt(0, 3, -d2);</span>
+<span class="fc" id="L1388">            jacobian.setElementAt(1, 3, a2);</span>
+<span class="fc" id="L1389">            jacobian.setElementAt(2, 3, b2);</span>
+<span class="fc" id="L1390">            jacobian.setElementAt(3, 3, -a2);</span>
+<span class="fc" id="L1391">            jacobian.setElementAt(4, 3, -d2);</span>
+<span class="fc" id="L1392">            jacobian.setElementAt(5, 3, c2);</span>
+<span class="fc" id="L1393">            jacobian.setElementAt(6, 3, b2);</span>
+<span class="fc" id="L1394">            jacobian.setElementAt(7, 3, c2);</span>
+<span class="fc" id="L1395">            jacobian.setElementAt(8, 3, d2);</span>
+        }
+<span class="fc" id="L1397">    }</span>
+
+    /**
+     * Computes the matrix representing this quaternion rotation.
+     *
+     * @param result matrix where rotation data will be stored.
+     * @throws IllegalArgumentException if provided result matrix is not 3x3.
+     * @see &lt;a href=&quot;https://github.com/joansola/slamtb&quot;&gt;q2R.m at https://github.com/joansola/slamtb&lt;/a&gt;
+     */
+    public void toMatrixRotation(final Matrix result) {
+<span class="fc" id="L1407">        toMatrixRotation(result, null);</span>
+<span class="fc" id="L1408">    }</span>
+
+    /**
+     * Converts this quaternion into a 3D matrix rotation.
+     *
+     * @param result matrix rotation instance where result will be stored.
+     * @see &lt;a href=&quot;https://github.com/joansola/slamtb&quot;&gt;q2R.m at https://github.com/joansola/slamtb&lt;/a&gt;
+     */
+    @Override
+    public void toMatrixRotation(final MatrixRotation3D result) {
+<span class="fc" id="L1418">        toMatrixRotation(result.internalMatrix);</span>
+<span class="fc" id="L1419">    }</span>
+
+    /**
+     * Converts this quaternion into a 3D matrix rotation.
+     *
+     * @return a 3D matrix rotation.
+     * @see &lt;a href=&quot;https://github.com/joansola/slamtb&quot;&gt;q2R.m at https://github.com/joansola/slamtb&lt;/a&gt;
+     */
+    @Override
+    public MatrixRotation3D toMatrixRotation() {
+<span class="fc" id="L1429">        final var rotation = new MatrixRotation3D();</span>
+<span class="fc" id="L1430">        toMatrixRotation(rotation);</span>
+<span class="fc" id="L1431">        return rotation;</span>
+    }
+
+    /**
+     * Rotates a 3D point using the origin of coordinates as the axis of
+     * rotation.
+     * Point will be rotated by the amount of rotation contained in provided
+     * quaternion.
+     *
+     * @param q                  a quaternion.
+     * @param inputPoint         input point to be rotated.
+     * @param resultPoint        rotated point.
+     * @param jacobianPoint      jacobian wrt of point.
+     * @param jacobianQuaternion jacobian wrt of quaternion.
+     * @throws IllegalArgumentException if jacobian of point is not 3x3 or
+     *                                  jacobian of quaternion is not 3x4.
+     * @see &lt;a href=&quot;https://github.com/joansola/slamtb&quot;&gt;qRot.m at https://github.com/joansola/slamtb&lt;/a&gt;
+     */
+    public static void rotate(final Quaternion q, final Point3D inputPoint, final Point3D resultPoint,
+                              final Matrix jacobianPoint, final Matrix jacobianQuaternion) {
+<span class="pc bpc" id="L1451" title="2 of 6 branches missed.">        if (jacobianPoint != null &amp;&amp; (jacobianPoint.getRows() != N_ANGLES || jacobianPoint.getColumns() != N_ANGLES)) {</span>
+<span class="nc" id="L1452">            throw new IllegalArgumentException(&quot;jacobian of point must be 3x3&quot;);</span>
+        }
+<span class="pc bpc" id="L1454" title="1 of 4 branches missed.">        if (jacobianQuaternion != null &amp;&amp; (jacobianQuaternion.getRows() != N_ANGLES</span>
+<span class="pc bpc" id="L1455" title="1 of 2 branches missed.">                || jacobianQuaternion.getColumns() != N_PARAMS)) {</span>
+<span class="nc" id="L1456">            throw new IllegalArgumentException(&quot;jacobian of quaternion must be 3x4&quot;);</span>
+        }
+
+<span class="fc" id="L1459">        final var v0 = new Quaternion(0.0, inputPoint.getInhomX(), inputPoint.getInhomY(), inputPoint.getInhomZ());</span>
+
+<span class="fc" id="L1461">        final var tmp = q.multiplyAndReturnNew(v0).multiplyAndReturnNew(q.conjugateAndReturnNew());</span>
+
+<span class="fc" id="L1463">        resultPoint.setInhomogeneousCoordinates(tmp.getB(), tmp.getC(), tmp.getD());</span>
+
+<span class="fc bfc" id="L1465" title="All 2 branches covered.">        if (jacobianPoint != null) {</span>
+<span class="fc" id="L1466">            q.toMatrixRotation(jacobianPoint);</span>
+        }
+
+<span class="fc bfc" id="L1469" title="All 2 branches covered.">        if (jacobianQuaternion != null) {</span>
+<span class="fc" id="L1470">            final var a = q.a;</span>
+<span class="fc" id="L1471">            final var b = q.b;</span>
+<span class="fc" id="L1472">            final var c = q.c;</span>
+<span class="fc" id="L1473">            final var d = q.d;</span>
+
+<span class="fc" id="L1475">            final var x = inputPoint.getInhomX();</span>
+<span class="fc" id="L1476">            final var y = inputPoint.getInhomY();</span>
+<span class="fc" id="L1477">            final var z = inputPoint.getInhomZ();</span>
+
+<span class="fc" id="L1479">            final var axdycz = 2.0 * (a * x - d * y + c * z);</span>
+<span class="fc" id="L1480">            final var bxcydz = 2.0 * (b * x + c * y + d * z);</span>
+<span class="fc" id="L1481">            final var cxbyaz = 2.0 * (c * x - b * y - a * z);</span>
+<span class="fc" id="L1482">            final var dxaybz = 2.0 * (d * x + a * y - b * z);</span>
+
+<span class="fc" id="L1484">            jacobianQuaternion.setElementAt(0, 0, axdycz);</span>
+<span class="fc" id="L1485">            jacobianQuaternion.setElementAt(1, 0, dxaybz);</span>
+<span class="fc" id="L1486">            jacobianQuaternion.setElementAt(2, 0, -cxbyaz);</span>
+
+<span class="fc" id="L1488">            jacobianQuaternion.setElementAt(0, 1, bxcydz);</span>
+<span class="fc" id="L1489">            jacobianQuaternion.setElementAt(1, 1, cxbyaz);</span>
+<span class="fc" id="L1490">            jacobianQuaternion.setElementAt(2, 1, dxaybz);</span>
+
+<span class="fc" id="L1492">            jacobianQuaternion.setElementAt(0, 2, -cxbyaz);</span>
+<span class="fc" id="L1493">            jacobianQuaternion.setElementAt(1, 2, bxcydz);</span>
+<span class="fc" id="L1494">            jacobianQuaternion.setElementAt(2, 2, -axdycz);</span>
+
+<span class="fc" id="L1496">            jacobianQuaternion.setElementAt(0, 3, -dxaybz);</span>
+<span class="fc" id="L1497">            jacobianQuaternion.setElementAt(1, 3, axdycz);</span>
+<span class="fc" id="L1498">            jacobianQuaternion.setElementAt(2, 3, bxcydz);</span>
+        }
+<span class="fc" id="L1500">    }</span>
+
+    /**
+     * Rotates a 3D point using the origin of coordinates as the axis of
+     * rotation.
+     * Point will be rotated by the amount of rotation contained in this
+     * quaternion instance.
+     *
+     * @param inputPoint         input point to be rotated.
+     * @param resultPoint        rotated point.
+     * @param jacobianPoint      jacobian wrt of point.
+     * @param jacobianQuaternion jacobian wrt of quaternion.
+     * @throws IllegalArgumentException if jacobian of point is not 3x3 or
+     *                                  jacobian of quaternion is no 3x4.
+     * @see &lt;a href=&quot;https://github.com/joansola/slamtb&quot;&gt;qRot.m at https://github.com/joansola/slamtb&lt;/a&gt;
+     */
+    public void rotate(final Point3D inputPoint, final Point3D resultPoint, final Matrix jacobianPoint,
+                       final Matrix jacobianQuaternion) {
+
+<span class="fc" id="L1519">        rotate(this, inputPoint, resultPoint, jacobianPoint, jacobianQuaternion);</span>
+<span class="fc" id="L1520">    }</span>
+
+
+    /**
+     * Rotates a 3D point using the origin of coordinates as the axis of
+     * rotation.
+     * Point will be rotated by the amount of rotation contained in this
+     * quaternion instance.
+     *
+     * @param inputPoint  Input point to be rotated.
+     * @param resultPoint Rotated point.
+     * @see &lt;a href=&quot;https://github.com/joansola/slamtb&quot;&gt;qRot.m at https://github.com/joansola/slamtb&lt;/a&gt;
+     */
+    @Override
+    public void rotate(final Point3D inputPoint, final Point3D resultPoint) {
+<span class="fc" id="L1535">        rotate(inputPoint, resultPoint, null, null);</span>
+<span class="fc" id="L1536">    }</span>
+
+    /**
+     * Returns a 3D point containing a rotated version of provided point.
+     * Point will be rotated using the origin of the coordinates as the axis of
+     * rotation.
+     * Point will be rotated by the amount of rotation contained in this
+     * quaternion instance.
+     *
+     * @param point Point to be rotated.
+     * @return Rotated point.
+     * @see &lt;a href=&quot;https://github.com/joansola/slamtb&quot;&gt;qRot.m at https://github.com/joansola/slamtb&lt;/a&gt;
+     */
+    @Override
+    public Point3D rotate(final Point3D point) {
+<span class="fc" id="L1551">        final var result = new HomogeneousPoint3D();</span>
+<span class="fc" id="L1552">        rotate(point, result);</span>
+<span class="fc" id="L1553">        return result;</span>
+    }
+
+    /**
+     * Converts rotation matrix into a quaternion.
+     *
+     * @param r      a rotation matrix to be converted from.
+     * @param result quaternion where result is stored.
+     * @throws IllegalArgumentException if provided matrix is not 3x3
+     * @see &lt;a href=&quot;https://github.com/joansola/slamtb&quot;&gt;R2q.m at https://github.com/joansola/slamtb&lt;/a&gt;
+     */
+    public static void matrixRotationToQuaternion(final Matrix r, final Quaternion result) {
+<span class="fc bfc" id="L1565" title="All 2 branches covered.">        if (r.getRows() != MatrixRotation3D.ROTATION3D_INHOM_MATRIX_ROWS</span>
+<span class="pc bpc" id="L1566" title="1 of 2 branches missed.">                || r.getColumns() != MatrixRotation3D.ROTATION3D_INHOM_MATRIX_COLS) {</span>
+<span class="fc" id="L1567">            throw new IllegalArgumentException(&quot;rotation matrix must be 3x3&quot;);</span>
+        }
+
+<span class="fc" id="L1570">        final var trace = com.irurueta.algebra.Utils.trace(r) + 1.0;</span>
+        double s;
+        double a;
+        double b;
+        double c;
+        double d;
+
+<span class="fc bfc" id="L1577" title="All 2 branches covered.">        if (trace &gt; TRACE_THRESHOLD) {</span>
+            // to avoid large distortions
+<span class="fc" id="L1579">            s = 2.0 * Math.sqrt(trace);</span>
+<span class="fc" id="L1580">            a = 0.25 * s;</span>
+<span class="fc" id="L1581">            b = (r.getElementAt(1, 2) - r.getElementAt(2, 1)) / s;</span>
+<span class="fc" id="L1582">            c = (r.getElementAt(2, 0) - r.getElementAt(0, 2)) / s;</span>
+<span class="fc" id="L1583">            d = (r.getElementAt(0, 1) - r.getElementAt(1, 0)) / s;</span>
+        } else {
+<span class="fc bfc" id="L1585" title="All 2 branches covered.">            if (r.getElementAt(0, 0) &gt; r.getElementAt(1, 1)</span>
+<span class="fc bfc" id="L1586" title="All 2 branches covered.">                    &amp;&amp; r.getElementAt(0, 0) &gt; r.getElementAt(2, 2)) {</span>
+                // column 1:
+                // tested with R2 = diag([1 -1 -1])
+
+<span class="fc" id="L1590">                s = 2.0 * Math.sqrt(1.0 + r.getElementAt(0, 0) - r.getElementAt(1, 1)</span>
+<span class="fc" id="L1591">                        - r.getElementAt(2, 2));</span>
+<span class="fc" id="L1592">                a = (r.getElementAt(1, 2) - r.getElementAt(2, 1)) / s;</span>
+<span class="fc" id="L1593">                b = 0.25 * s;</span>
+<span class="fc" id="L1594">                c = (r.getElementAt(0, 1) + r.getElementAt(1, 0)) / s;</span>
+<span class="fc" id="L1595">                d = (r.getElementAt(2, 0) + r.getElementAt(0, 2)) / s;</span>
+<span class="fc bfc" id="L1596" title="All 2 branches covered.">            } else if (r.getElementAt(1, 1) &gt; r.getElementAt(2, 2)) {</span>
+                // column 2:
+                // tested with R3 = [0 1 0; 1 0 0; 0 0 -1]
+
+<span class="fc" id="L1600">                s = 2.0 * Math.sqrt(1.0 + r.getElementAt(1, 1) - r.getElementAt(0, 0)</span>
+<span class="fc" id="L1601">                        - r.getElementAt(2, 2));</span>
+<span class="fc" id="L1602">                a = (r.getElementAt(2, 0) - r.getElementAt(0, 2)) / s;</span>
+<span class="fc" id="L1603">                b = (r.getElementAt(0, 1) + r.getElementAt(1, 0)) / s;</span>
+<span class="fc" id="L1604">                c = 0.25 * s;</span>
+<span class="fc" id="L1605">                d = (r.getElementAt(1, 2) + r.getElementAt(2, 1)) / s;</span>
+            } else {
+                // column 3:
+                // tested with R4 = [-1 0 0; 0 0 1; 0 1 0]
+
+<span class="fc" id="L1610">                s = 2.0 * Math.sqrt(1.0 + r.getElementAt(2, 2)</span>
+<span class="fc" id="L1611">                        - r.getElementAt(0, 0) - r.getElementAt(1, 1));</span>
+<span class="fc" id="L1612">                a = (r.getElementAt(0, 1) - r.getElementAt(1, 0)) / s;</span>
+<span class="fc" id="L1613">                b = (r.getElementAt(2, 0) + r.getElementAt(0, 2)) / s;</span>
+<span class="fc" id="L1614">                c = (r.getElementAt(1, 2) + r.getElementAt(2, 1)) / s;</span>
+<span class="fc" id="L1615">                d = 0.25 * s;</span>
+            }
+        }
+
+<span class="fc" id="L1619">        result.a = a;</span>
+<span class="fc" id="L1620">        result.b = -b;</span>
+<span class="fc" id="L1621">        result.c = -c;</span>
+<span class="fc" id="L1622">        result.d = -d;</span>
+<span class="fc" id="L1623">        result.normalized = false;</span>
+<span class="fc" id="L1624">    }</span>
+
+    /**
+     * Converts 3D matrix rotation into a quaternion.
+     *
+     * @param rotation a 3D matrix rotation to be converted from.
+     * @param result   quaternion where result is stored.
+     * @see &lt;a href=&quot;https://github.com/joansola/slamtb&quot;&gt;R2q.m at https://github.com/joansola/slamtb&lt;/a&gt;
+     */
+    public static void matrixRotationToQuaternion(final MatrixRotation3D rotation, final Quaternion result) {
+<span class="fc" id="L1634">        matrixRotationToQuaternion(rotation.internalMatrix, result);</span>
+<span class="fc" id="L1635">    }</span>
+
+    /**
+     * Sets quaternion values associated to provided rotation.
+     *
+     * @param matrix a rotation matrix.
+     * @throws IllegalArgumentException if provided matrix is not 3x3.
+     * @see &lt;a href=&quot;https://github.com/joansola/slamtb&quot;&gt;R2q.m at https://github.com/joansola/slamtb&lt;/a&gt;
+     */
+    public void setFromMatrixRotation(final Matrix matrix) {
+<span class="fc" id="L1645">        matrixRotationToQuaternion(matrix, this);</span>
+<span class="fc" id="L1646">    }</span>
+
+    /**
+     * Sets quaternion values associated to provided rotation.
+     *
+     * @param rotation a rotation to be converted into a quaternion.
+     * @see &lt;a href=&quot;https://github.com/joansola/slamtb&quot;&gt;R2q.m at https://github.com/joansola/slamtb&lt;/a&gt;
+     */
+    public final void setFromMatrixRotation(final MatrixRotation3D rotation) {
+<span class="fc" id="L1655">        matrixRotationToQuaternion(rotation, this);</span>
+<span class="fc" id="L1656">    }</span>
+
+    /**
+     * Converts a rotation vector (rotation axis having a norm equal to the
+     * rotation angle) into a normalized rotation axis and its corresponding
+     * rotation angle.
+     *
+     * @param rotationVector         input rotation vector to be converted.
+     * @param axis                   obtained normalized rotation axis.
+     * @param jacobianAlpha          jacobian wrt of angle.
+     * @param jacobianRotationVector jacobian wrt of rotation vector.
+     * @return rotation angle.
+     * @throws IllegalArgumentException if provided rotation vector length is
+     *                                  not 3, jacobian of angle is not 1x3 or jacobian of rotation vector is
+     *                                  not 3x3.
+     * @see &lt;a href=&quot;https://github.com/joansola/slamtb&quot;&gt;v2au.m at https://github.com/joansola/slamtb&lt;/a&gt;
+     */
+    public static double rotationVectorToRotationAxisAndAngle(
+            final double[] rotationVector, final double[] axis, final Matrix jacobianAlpha,
+            final Matrix jacobianRotationVector) {
+<span class="fc bfc" id="L1676" title="All 2 branches covered.">        if (rotationVector.length != AxisRotation3D.AXIS_PARAMS) {</span>
+<span class="fc" id="L1677">            throw new IllegalArgumentException(&quot;rotation vector length must be 3&quot;);</span>
+        }
+
+<span class="pc bpc" id="L1680" title="1 of 6 branches missed.">        if (jacobianAlpha != null &amp;&amp; (jacobianAlpha.getRows() != 1 || jacobianAlpha.getColumns() != N_ANGLES)) {</span>
+<span class="fc" id="L1681">            throw new IllegalArgumentException(&quot;jacobian alpha must be 1x3&quot;);</span>
+        }
+
+<span class="fc bfc" id="L1684" title="All 4 branches covered.">        if (jacobianRotationVector != null &amp;&amp; (jacobianRotationVector.getRows() != N_ANGLES</span>
+<span class="pc bpc" id="L1685" title="1 of 2 branches missed.">                || jacobianRotationVector.getColumns() != N_ANGLES)) {</span>
+<span class="fc" id="L1686">            throw new IllegalArgumentException(&quot;jacobian rotation vector must be 3x3&quot;);</span>
+        }
+
+<span class="fc" id="L1689">        var alpha = com.irurueta.algebra.Utils.normF(rotationVector);</span>
+
+<span class="pc bpc" id="L1691" title="1 of 2 branches missed.">        if (alpha &gt; AXIS_NORM_THRESHOLD) {</span>
+<span class="fc" id="L1692">            ArrayUtils.multiplyByScalar(rotationVector, 1.0 / alpha, axis);</span>
+
+<span class="fc bfc" id="L1694" title="All 2 branches covered.">            if (jacobianAlpha != null) {</span>
+<span class="fc" id="L1695">                jacobianAlpha.setSubmatrix(0, 0, 0,</span>
+                        axis.length - 1, axis);
+            }
+
+<span class="fc bfc" id="L1699" title="All 2 branches covered.">            if (jacobianRotationVector != null) {</span>
+<span class="fc" id="L1700">                jacobianRotationVector.setElementAt(0, 0, 1.0 / alpha - axis[0] * axis[0] / alpha);</span>
+<span class="fc" id="L1701">                jacobianRotationVector.setElementAt(1, 0, -axis[0] / alpha * axis[1]);</span>
+<span class="fc" id="L1702">                jacobianRotationVector.setElementAt(2, 0, -axis[0] / alpha * axis[2]);</span>
+
+<span class="fc" id="L1704">                jacobianRotationVector.setElementAt(0, 1, -axis[0] / alpha * axis[1]);</span>
+<span class="fc" id="L1705">                jacobianRotationVector.setElementAt(1, 1, 1.0 / alpha - axis[1] * axis[1] / alpha);</span>
+<span class="fc" id="L1706">                jacobianRotationVector.setElementAt(2, 1, -axis[1] / alpha * axis[2]);</span>
+
+<span class="fc" id="L1708">                jacobianRotationVector.setElementAt(0, 2, -axis[0] / alpha * axis[2]);</span>
+<span class="fc" id="L1709">                jacobianRotationVector.setElementAt(1, 2, -axis[1] / alpha * axis[2]);</span>
+<span class="fc" id="L1710">                jacobianRotationVector.setElementAt(2, 2, 1.0 / alpha - axis[2] * axis[2] / alpha);</span>
+            }
+
+        } else {
+<span class="nc" id="L1714">            alpha = 0.0;</span>
+<span class="nc" id="L1715">            Arrays.fill(axis, 0.0);</span>
+
+<span class="nc bnc" id="L1717" title="All 2 branches missed.">            if (jacobianAlpha != null) {</span>
+<span class="nc" id="L1718">                jacobianAlpha.initialize(0.0);</span>
+            }
+
+<span class="nc bnc" id="L1721" title="All 2 branches missed.">            if (jacobianRotationVector != null) {</span>
+<span class="nc" id="L1722">                jacobianRotationVector.initialize(0.0);</span>
+            }
+        }
+
+<span class="fc" id="L1726">        return alpha;</span>
+    }
+
+    /**
+     * Converts a rotation vector (rotation axis having a norm equal to the
+     * rotation angle) into a normalized rotation axis and its corresponding
+     * rotation angle.
+     *
+     * @param rotationVector input rotation vector to be converted.
+     * @param axis           obtained normalized rotation axis.
+     * @return rotation angle.
+     * @throws IllegalArgumentException if provided rotation vector length is
+     *                                  not 3.
+     * @see &lt;a href=&quot;https://github.com/joansola/slamtb&quot;&gt;v2au.m at https://github.com/joansola/slamtb&lt;/a&gt;
+     */
+    public static double rotationVectorToRotationAxisAndAngle(final double[] rotationVector, final double[] axis) {
+<span class="fc" id="L1742">        return rotationVectorToRotationAxisAndAngle(rotationVector, axis, null, null);</span>
+    }
+
+    /**
+     * Converts a rotation vector (rotation axis having a norm equal to the
+     * rotation angle) into a quaternion, and stores the corresponding jacobian
+     * of the quaternion respect to the vector if provided.
+     *
+     * @param rotationVector input rotation vector to be converted.
+     * @param result         quaternion where result will be stored.
+     * @param jacobian       if provided, matrix where jacobian of the quaternion
+     *                       respect to the vector will be stored. Must be 4x3.
+     * @throws IllegalArgumentException if provided rotation vector is not
+     *                                  length 3 or if provided jacobian matrix is not 4x3.
+     * @see &lt;a href=&quot;https://github.com/joansola/slamtb&quot;&gt;v2q.m at https://github.com/joansola/slamtb&lt;/a&gt;
+     */
+    public static void rotationVectorToQuaternion(
+            final double[] rotationVector, final Quaternion result, final Matrix jacobian) {
+<span class="fc bfc" id="L1760" title="All 2 branches covered.">        if (rotationVector.length != AxisRotation3D.AXIS_PARAMS) {</span>
+<span class="fc" id="L1761">            throw new IllegalArgumentException(&quot;rotation vector length must be 3&quot;);</span>
+        }
+<span class="pc bpc" id="L1763" title="1 of 6 branches missed.">        if (jacobian != null &amp;&amp; (jacobian.getRows() != N_PARAMS || jacobian.getColumns() != N_ANGLES)) {</span>
+<span class="fc" id="L1764">            throw new IllegalArgumentException(&quot;jacobian must be 4x3&quot;);</span>
+        }
+
+<span class="fc" id="L1767">        final var axis = new double[AxisRotation3D.AXIS_PARAMS];</span>
+<span class="fc bfc" id="L1768" title="All 2 branches covered.">        if (jacobian == null) {</span>
+<span class="fc" id="L1769">            final var alpha = rotationVectorToRotationAxisAndAngle(rotationVector, axis);</span>
+<span class="fc" id="L1770">            result.setFromAxisAndRotation(axis, alpha);</span>
+<span class="fc" id="L1771">        } else {</span>
+<span class="fc" id="L1772">            var alpha = com.irurueta.algebra.Utils.normF(rotationVector);</span>
+
+<span class="pc bpc" id="L1774" title="1 of 2 branches missed.">            if (alpha &lt; LARGE_AXIS_NORM_THRESHOLD) {</span>
+                // use small signal approximation
+<span class="nc" id="L1776">                result.a = 1 - alpha * alpha / 8.0;</span>
+<span class="nc" id="L1777">                result.b = rotationVector[0] / 2.0;</span>
+<span class="nc" id="L1778">                result.c = rotationVector[1] / 2.0;</span>
+<span class="nc" id="L1779">                result.d = rotationVector[2] / 2.0;</span>
+<span class="nc" id="L1780">                result.normalized = false;</span>
+
+<span class="nc" id="L1782">                jacobian.setElementAt(0, 0, -0.25 * rotationVector[0]);</span>
+<span class="nc" id="L1783">                jacobian.setElementAt(0, 1, -0.25 * rotationVector[1]);</span>
+<span class="nc" id="L1784">                jacobian.setElementAt(0, 2, -0.25 * rotationVector[2]);</span>
+
+<span class="nc" id="L1786">                jacobian.setElementAt(1, 0, 0.5);</span>
+<span class="nc" id="L1787">                jacobian.setElementAt(1, 1, 0.0);</span>
+<span class="nc" id="L1788">                jacobian.setElementAt(1, 2, 0.0);</span>
+
+<span class="nc" id="L1790">                jacobian.setElementAt(2, 0, 0.0);</span>
+<span class="nc" id="L1791">                jacobian.setElementAt(2, 1, 0.5);</span>
+<span class="nc" id="L1792">                jacobian.setElementAt(2, 2, 0.0);</span>
+
+<span class="nc" id="L1794">                jacobian.setElementAt(3, 0, 0.0);</span>
+<span class="nc" id="L1795">                jacobian.setElementAt(3, 1, 0.0);</span>
+<span class="nc" id="L1796">                jacobian.setElementAt(3, 2, 0.5);</span>
+            } else {
+                try {
+                    // Av
+<span class="fc" id="L1800">                    final var jacobianAlpha = new Matrix(1, N_ANGLES);</span>
+                    // Uv
+<span class="fc" id="L1802">                    final var jacobianRotationVector = new Matrix(N_ANGLES, N_ANGLES);</span>
+<span class="fc" id="L1803">                    alpha = rotationVectorToRotationAxisAndAngle(rotationVector, axis, jacobianAlpha,</span>
+                            jacobianRotationVector);
+
+                    // Qa
+<span class="fc" id="L1807">                    final var jacobianOfTheta = new Matrix(N_PARAMS, 1);</span>
+                    // Qu
+<span class="fc" id="L1809">                    final var jacobianOfAxis = new Matrix(N_PARAMS, N_ANGLES);</span>
+<span class="fc" id="L1810">                    result.setFromAxisAndRotation(axis, alpha, jacobianOfTheta, jacobianOfAxis);</span>
+
+                    // Qv = Qa * Av + Qu * Uv
+                    // Qa * Av
+<span class="fc" id="L1814">                    jacobianOfTheta.multiply(jacobianAlpha);</span>
+                    // Qu * Uv
+<span class="fc" id="L1816">                    jacobianOfAxis.multiply(jacobianRotationVector);</span>
+
+<span class="fc" id="L1818">                    jacobian.copyFrom(jacobianOfTheta);</span>
+<span class="fc" id="L1819">                    jacobian.add(jacobianOfAxis);</span>
+
+<span class="nc" id="L1821">                } catch (final WrongSizeException e) {</span>
+<span class="nc" id="L1822">                    throw new IllegalArgumentException(e);</span>
+<span class="fc" id="L1823">                }</span>
+            }
+        }
+<span class="fc" id="L1826">    }</span>
+
+    /**
+     * Converts a rotation vector (rotation axis having a norm equal to the
+     * rotation angle) into a quaternion.
+     *
+     * @param rotationVector input rotation vector to be converted.
+     * @param result         quaternion where result will be stored.
+     * @throws IllegalArgumentException if provided rotation vector is not
+     *                                  length 3.
+     * @see &lt;a href=&quot;https://github.com/joansola/slamtb&quot;&gt;v2q.m at https://github.com/joansola/slamtb&lt;/a&gt;
+     */
+    public static void rotationVectorToQuaternion(final double[] rotationVector, final Quaternion result) {
+<span class="fc" id="L1839">        rotationVectorToQuaternion(rotationVector, result, null);</span>
+<span class="fc" id="L1840">    }</span>
+
+    /**
+     * Sets values of this quaternion from provided rotation vector.
+     * A rotation vector is a rotation axis having a norm equal to the rotation
+     * angle.
+     *
+     * @param rotationVector input rotation vector to obtain quaternion values
+     *                       from.
+     * @throws IllegalArgumentException if provided rotation vector does not
+     *                                  have length 3.
+     * @see &lt;a href=&quot;https://github.com/joansola/slamtb&quot;&gt;v2q.m at https://github.com/joansola/slamtb&lt;/a&gt;
+     */
+    public void setFromRotationVector(final double[] rotationVector) {
+<span class="fc" id="L1854">        rotationVectorToQuaternion(rotationVector, this);</span>
+<span class="fc" id="L1855">    }</span>
+
+    /**
+     * Converts a rotation vector into a rotation matrix.
+     * A rotation vector is a rotation axis having a norm equal to the rotation
+     * angle.
+     *
+     * @param rotationVector a rotation vector to be converted into a 3D matrix
+     *                       rotation.
+     * @param result         matrix where result is stored.
+     * @throws IllegalArgumentException if provided rotation vector does not
+     *                                  have length 3.
+     * @see &lt;a href=&quot;https://github.com/joansola/slamtb&quot;&gt;v2R.m at https://github.com/joansola/slamtb&lt;/a&gt;
+     */
+    public static void rotationVectorToMatrixRotation(final double[] rotationVector, final Matrix result) {
+<span class="fc" id="L1870">        final var axis = new double[AxisRotation3D.AXIS_PARAMS];</span>
+<span class="fc" id="L1871">        final var alpha = rotationVectorToRotationAxisAndAngle(rotationVector, axis);</span>
+<span class="fc" id="L1872">        final var r = new AxisRotation3D(axis, alpha);</span>
+<span class="fc" id="L1873">        r.asInhomogeneousMatrix(result);</span>
+<span class="fc" id="L1874">    }</span>
+
+    /**
+     * Converts a rotation vector into a rotation matrix.
+     * A rotation vector is a rotation axis having a norm equal to the rotation
+     * angle.
+     *
+     * @param rotationVector a rotation vector to be converted into a 3D matrix
+     *                       rotation.
+     * @param result         3D matrix rotation where result is stored.
+     * @throws IllegalArgumentException if provided rotation vector does not
+     *                                  have length 3.
+     * @see &lt;a href=&quot;https://github.com/joansola/slamtb&quot;&gt;v2R.m at https://github.com/joansola/slamtb&lt;/a&gt;
+     */
+    public static void rotationVectorToMatrixRotation(final double[] rotationVector, final MatrixRotation3D result) {
+<span class="fc" id="L1889">        rotationVectorToMatrixRotation(rotationVector, result.internalMatrix);</span>
+<span class="fc" id="L1890">    }</span>
+
+    /**
+     * Computes the left Jacobian of the exponential map of SO(3) at a rotation vector.
+     * A rotation vector {@code d} is a rotation axis having a norm equal to the rotation angle in radians, and
+     * {@code exp(d)} is its rotation matrix. The left Jacobian {@code J(d)} is the 3x3 matrix such that, to first
+     * order in a small increment {@code h}, {@code exp(d + h) = exp(J(d) h) exp(d)}, hence the rotation of the
+     * increment is applied on the left (after the rotation of {@code d}).
+     * Being {@code a} the norm of {@code d} and {@code [d]x} its skew symmetric matrix, it is equal to
+     * {@code J(d) = I + (1 - cos a) / a^2 [d]x + (a - sin a) / a^3 [d]x^2}.
+     * For small angles both coefficients are computed with their Taylor series, so that the result is accurate for
+     * any angle, being the identity for a null vector.
+     * This method creates no objects.
+     *
+     * @param rotationVector rotation vector {@code d} where the Jacobian is evaluated. It is not modified.
+     * @param result         matrix where the Jacobian is stored. Must be 3x3.
+     * @throws IllegalArgumentException if provided rotation vector does not have length 3 or if provided matrix is
+     *                                  not 3x3.
+     */
+    public static void rotationVectorToLeftJacobian(final double[] rotationVector, final Matrix result) {
+<span class="fc bfc" id="L1910" title="All 2 branches covered.">        if (rotationVector.length != AxisRotation3D.AXIS_PARAMS) {</span>
+<span class="fc" id="L1911">            throw new IllegalArgumentException(&quot;rotation vector length must be 3&quot;);</span>
+        }
+<span class="fc bfc" id="L1913" title="All 4 branches covered.">        if (result.getRows() != N_ANGLES || result.getColumns() != N_ANGLES) {</span>
+<span class="fc" id="L1914">            throw new IllegalArgumentException(&quot;result must be 3x3&quot;);</span>
+        }
+
+<span class="fc" id="L1917">        final var x = rotationVector[0];</span>
+<span class="fc" id="L1918">        final var y = rotationVector[1];</span>
+<span class="fc" id="L1919">        final var z = rotationVector[2];</span>
+<span class="fc" id="L1920">        final var sqrAngle = x * x + y * y + z * z;</span>
+<span class="fc" id="L1921">        final var angle = Math.sqrt(sqrAngle);</span>
+
+        // J = I + first * [d]x + second * [d]x^2
+        final double first;
+        final double second;
+<span class="fc bfc" id="L1926" title="All 2 branches covered.">        if (angle &lt; LEFT_JACOBIAN_SERIES_THRESHOLD) {</span>
+<span class="fc" id="L1927">            first = 0.5 - sqrAngle / 24.0;</span>
+<span class="fc" id="L1928">            second = 1.0 / 6.0 - sqrAngle / 120.0;</span>
+        } else {
+            // 1 - cos(a) = 2 sin^2(a / 2), which does not lose precision for small angles
+<span class="fc" id="L1931">            final var halfSine = Math.sin(0.5 * angle);</span>
+<span class="fc" id="L1932">            first = 2.0 * halfSine * halfSine / sqrAngle;</span>
+<span class="fc" id="L1933">            second = (angle - Math.sin(angle)) / (sqrAngle * angle);</span>
+        }
+
+        // Elements are written one by one, since [d]x^2 = d d' - a^2 I. Utils.skewMatrix and Matrix.multiply of
+        // irurueta-algebra are not used because they would need temporary matrices.
+<span class="fc" id="L1938">        result.setElementAt(0, 0, 1.0 - second * (y * y + z * z));</span>
+<span class="fc" id="L1939">        result.setElementAt(0, 1, second * x * y - first * z);</span>
+<span class="fc" id="L1940">        result.setElementAt(0, 2, second * x * z + first * y);</span>
+
+<span class="fc" id="L1942">        result.setElementAt(1, 0, second * x * y + first * z);</span>
+<span class="fc" id="L1943">        result.setElementAt(1, 1, 1.0 - second * (x * x + z * z));</span>
+<span class="fc" id="L1944">        result.setElementAt(1, 2, second * y * z - first * x);</span>
+
+<span class="fc" id="L1946">        result.setElementAt(2, 0, second * x * z - first * y);</span>
+<span class="fc" id="L1947">        result.setElementAt(2, 1, second * y * z + first * x);</span>
+<span class="fc" id="L1948">        result.setElementAt(2, 2, 1.0 - second * (x * x + y * y));</span>
+<span class="fc" id="L1949">    }</span>
+
+    /**
+     * Returns type of this rotation.
+     *
+     * @return Type of this rotation.
+     */
+    @Override
+    public Rotation3DType getType() {
+<span class="fc" id="L1958">        return Rotation3DType.QUATERNION;</span>
+    }
+
+    /**
+     * Sets the axis and rotation of this instance.
+     * Once set, points will rotate around provided axis an amount equal to
+     * provided rotation angle in radians.
+     * Note: to avoid numerical instabilities and improve accuracy, axis
+     * coordinates should be normalized (e.g. norm equal to 1).
+     *
+     * @param axisX X coordinate of rotation axis.
+     * @param axisY Y coordinate of rotation axis.
+     * @param axisZ Z coordinate of rotation axis.
+     * @param theta Amount of rotation in radians.
+     */
+    @Override
+    public void setAxisAndRotation(
+            final double axisX, final double axisY, final double axisZ, final double theta) {
+<span class="fc" id="L1976">        setFromAxisAndRotation(axisX, axisY, axisZ, theta);</span>
+<span class="fc" id="L1977">    }</span>
+
+    /**
+     * Returns rotation axis corresponding to this instance.
+     * Result is stored in provided axis array, which must have length 3.
+     *
+     * @param axis Array where axis coordinates will be stored.
+     * @throws IllegalArgumentException Raised if provided array does not have
+     *                                  length 3.
+     */
+    @Override
+    public void rotationAxis(final double[] axis) {
+<span class="fc" id="L1989">        toAxisAndRotationAngle(axis);</span>
+<span class="fc" id="L1990">    }</span>
+
+    /**
+     * Returns rotation amount or angle in radians around the rotation axis
+     * associated to this instance.
+     *
+     * @return Rotation angle in radians.
+     */
+    @Override
+    public double getRotationAngle() {
+        // norm of rotation axis
+<span class="fc" id="L2001">        final var n = Math.sqrt(b * b + c * c + d * d);</span>
+<span class="fc" id="L2002">        return 2.0 * Math.atan2(n, a);</span>
+    }
+
+    /**
+     * Returns this 3D rotation instance expressed as a 3x3 inhomogeneous
+     * matrix.
+     * This is equivalent to call getInternalMatrix().
+     *
+     * @return Rotation matrix expressed in inhomogeneous coordinates.
+     */
+    @Override
+    public Matrix asInhomogeneousMatrix() {
+<span class="fc" id="L2014">        Matrix m = null;</span>
+        try {
+<span class="fc" id="L2016">            m = new Matrix(MatrixRotation3D.ROTATION3D_INHOM_MATRIX_ROWS,</span>
+                    MatrixRotation3D.ROTATION3D_INHOM_MATRIX_COLS);
+<span class="fc" id="L2018">            toMatrixRotation(m);</span>
+<span class="nc" id="L2019">        } catch (final WrongSizeException ignore) {</span>
+            // never thrown
+<span class="fc" id="L2021">        }</span>
+<span class="fc" id="L2022">        return m;</span>
+    }
+
+    /**
+     * Sets into provided Matrix instance this 3D rotation expressed as a
+     * 3x3 inhomogeneous matrix.
+     *
+     * @param result Matrix where rotation will be set.
+     * @throws IllegalArgumentException Raised if provided instance does not
+     *                                  have size 3x3.
+     */
+    @Override
+    public void asInhomogeneousMatrix(final Matrix result) {
+<span class="fc" id="L2035">        toMatrixRotation(result);</span>
+<span class="fc" id="L2036">    }</span>
+
+    /**
+     * Returns this 3D rotation instance expressed as a 4x4 homogeneous matrix.
+     *
+     * @return Rotation matrix expressed in homogeneous coordinates.
+     */
+    @Override
+    public Matrix asHomogeneousMatrix() {
+<span class="fc" id="L2045">        Matrix m = null;</span>
+        try {
+<span class="fc" id="L2047">            m = new Matrix(HOM_COORDS, HOM_COORDS);</span>
+<span class="fc" id="L2048">            asHomogeneousMatrix(m);</span>
+<span class="nc" id="L2049">        } catch (final WrongSizeException ignore) {</span>
+            // never thrown
+<span class="fc" id="L2051">        }</span>
+<span class="fc" id="L2052">        return m;</span>
+    }
+
+    /**
+     * Sets into provided Matrix instance this 3D rotation expressed as a
+     * 4x4 homogeneous matrix.
+     *
+     * @param result Matrix where rotation will be set.
+     * @throws IllegalArgumentException Raised if provided instance does not
+     *                                  have size 4x4.
+     */
+    @Override
+    public void asHomogeneousMatrix(final Matrix result) {
+<span class="fc" id="L2065">        result.initialize(0.0);</span>
+<span class="fc" id="L2066">        result.setElementAt(HOM_COORDS - 1, HOM_COORDS - 1, 1.0);</span>
+<span class="fc" id="L2067">        result.setSubmatrix(0, 0, INHOM_COORDS - 1,</span>
+<span class="fc" id="L2068">                INHOM_COORDS - 1, asInhomogeneousMatrix());</span>
+<span class="fc" id="L2069">    }</span>
+
+    /**
+     * Sets amount of rotation from provided inhomogeneous rotation matrix.
+     * Provided matrix must be orthogonal (i.e. squared, non-singular, it's
+     * transpose must be its inverse) and must have determinant equal to 1.
+     * Provided matrix must also have size 3x3.
+     *
+     * @param m         Provided rotation matrix.
+     * @param threshold Threshold to determine whether matrix is orthonormal.
+     * @throws IllegalArgumentException Raised if provided threshold is
+     *                                  negative.
+     *                                  {@link #isValidRotationMatrix(Matrix)}
+     */
+    @Override
+    public void fromInhomogeneousMatrix(final Matrix m, final double threshold) {
+<span class="fc" id="L2085">        setFromMatrixRotation(m);</span>
+<span class="fc" id="L2086">    }</span>
+
+    /**
+     * Sets amount of rotation from provided homogeneous rotation matrix.
+     * Provided matrix must be orthogonal (i.e. squared, non-singular, it's
+     * transpose must be its inverse) and must have determinant equal to 1.
+     * Provided matrix must also have size 4x4, and its last row and column must
+     * be zero, except for element in last row and column which must be 1.
+     *
+     * @param m         Provided rotation matrix.
+     * @param threshold Threshold to determine whether matrix is orthonormal.
+     * @throws IllegalArgumentException Raised if provided threshold is
+     *                                  negative.
+     *                                  {@link #isValidRotationMatrix(Matrix)}
+     */
+    @Override
+    public void fromHomogeneousMatrix(final Matrix m, final double threshold) {
+<span class="fc" id="L2103">        setFromMatrixRotation(m.getSubmatrix(0, 0, INHOM_COORDS - 1,</span>
+                INHOM_COORDS - 1));
+<span class="fc" id="L2105">    }</span>
+
+    /**
+     * Inverts a quaternion so that q * q^-1 = 1.
+     *
+     * @param q      quaternion to be inverted.
+     * @param result quaternion instance where the result will be stored.
+     */
+    public static void inverse(final Quaternion q, final Quaternion result) {
+        // the inverse is the conjugate divided by the quaternion square norm
+<span class="fc" id="L2115">        final var sqrNorm = q.a * q.a + q.b * q.b + q.c * q.c + q.d * q.d;</span>
+<span class="fc" id="L2116">        q.conjugate(result);</span>
+<span class="fc" id="L2117">        result.a /= sqrNorm;</span>
+<span class="fc" id="L2118">        result.b /= sqrNorm;</span>
+<span class="fc" id="L2119">        result.c /= sqrNorm;</span>
+<span class="fc" id="L2120">        result.d /= sqrNorm;</span>
+<span class="fc" id="L2121">        result.normalized = false;</span>
+<span class="fc" id="L2122">    }</span>
+
+    /**
+     * Inverts this quaternion instance so that q * q^-1 = 1.
+     *
+     * @param result instance where quaternion inverse is stored.
+     */
+    public void inverse(final Quaternion result) {
+<span class="fc" id="L2130">        inverse(this, result);</span>
+<span class="fc" id="L2131">    }</span>
+
+    /**
+     * Inverts this quaternion.
+     */
+    public void inverse() {
+<span class="fc" id="L2137">        inverse(this);</span>
+<span class="fc" id="L2138">    }</span>
+
+    /**
+     * Inverts a quaternion so that q * q^-1 = 1.
+     *
+     * @param q quaternion to be inverted.
+     * @return a new quaternion containing the inverse.
+     */
+    public static Quaternion inverseAndReturnNew(final Quaternion q) {
+<span class="fc" id="L2147">        final var result = new Quaternion();</span>
+<span class="fc" id="L2148">        inverse(q, result);</span>
+<span class="fc" id="L2149">        return result;</span>
+    }
+
+    /**
+     * Inverts this quaternion instance so that q * q^-1 = 1.
+     *
+     * @return a new quaternion containing the inverse of this quaternion.
+     */
+    public Quaternion inverseAndReturnNew() {
+<span class="fc" id="L2158">        final var result = new Quaternion();</span>
+<span class="fc" id="L2159">        inverse(result);</span>
+<span class="fc" id="L2160">        return result;</span>
+    }
+
+    /**
+     * Returns a 3D rotation which is inverse to this instance.
+     * In other words, the combination of this rotation with its inverse
+     * produces no change.
+     *
+     * @return Inverse 3D rotation.
+     */
+    @Override
+    public Rotation3D inverseRotationAndReturnNew() {
+<span class="fc" id="L2172">        final var q = new Quaternion();</span>
+<span class="fc" id="L2173">        inverseRotation(q);</span>
+<span class="fc" id="L2174">        return q;</span>
+    }
+
+    /**
+     * Inverts this quaternion instance so that q * q^-1 = 1.
+     *
+     * @param result instance where quaternion inverse is stored.
+     */
+    public void inverseRotation(final Quaternion result) {
+<span class="fc" id="L2183">        inverse(result);</span>
+<span class="fc" id="L2184">    }</span>
+
+    /**
+     * Sets into provided Rotation3D instance a rotation inverse to this
+     * instance.
+     * The combination of this rotation with its inverse produces no change.
+     *
+     * @param result Instance where inverse rotation will be set.
+     */
+    @Override
+    public void inverseRotation(final Rotation3D result) {
+<span class="fc" id="L2195">        final var inverse = inverseAndReturnNew();</span>
+<span class="fc" id="L2196">        result.fromRotation(inverse);</span>
+<span class="fc" id="L2197">    }</span>
+
+    /**
+     * Reverses the rotation of this instance.
+     */
+    @Override
+    public void inverseRotation() {
+<span class="fc" id="L2204">        inverse();</span>
+<span class="fc" id="L2205">    }</span>
+
+    /**
+     * Combines provided quaternions q1 and q2 to produce a resulting quaternion
+     * equivalent to the combined rotation of both quaternions.
+     *
+     * @param q1     1st quaternion.
+     * @param q2     2nd quaternion.
+     * @param result combined quaternion where result is stored.
+     */
+    public static void combine(final Quaternion q1, final Quaternion q2, final Quaternion result) {
+<span class="fc" id="L2216">        product(q1, q2, result);</span>
+<span class="fc" id="L2217">    }</span>
+
+    /**
+     * Combines provided quaternion into this quaternion, resulting in the
+     * multiplication of both quaternion representations.
+     *
+     * @param q input quaternion to be combined.
+     */
+    public void combine(final Quaternion q) {
+<span class="fc" id="L2226">        combine(this, q, this);</span>
+<span class="fc" id="L2227">    }</span>
+
+    /**
+     * Combines provided rotation into this quaternion, resulting in the
+     * multiplication of both quaternion representations.
+     *
+     * @param rotation input rotation to be combined.
+     */
+    @Override
+    public void combine(final Rotation3D rotation) {
+<span class="fc" id="L2237">        combine(rotation.toQuaternion());</span>
+<span class="fc" id="L2238">    }</span>
+
+    /**
+     * Combines provided quaternion with this quaternion and returns the result
+     * as a new quaternion instance.
+     *
+     * @param q input quaternion to be combined.
+     * @return combined quaternion, which is equal to the multiplication of
+     * quaternions.
+     */
+    public Quaternion combineAndReturnNew(final Quaternion q) {
+<span class="fc" id="L2249">        final var result = new Quaternion();</span>
+<span class="fc" id="L2250">        combine(this, q, result);</span>
+<span class="fc" id="L2251">        return result;</span>
+    }
+
+    /**
+     * Combines provided rotation with this quaternion and returns the result as
+     * a new quaternion instance.
+     *
+     * @param rotation input rotation to be combined.
+     * @return combined rotation, which is equal to the multiplication of the
+     * internal quaternion representations.
+     */
+    @Override
+    public Rotation3D combineAndReturnNew(final Rotation3D rotation) {
+<span class="fc" id="L2264">        return combineAndReturnNew(rotation.toQuaternion());</span>
+    }
+
+    /**
+     * Sets values of this rotation from a 3D matrix rotation.
+     *
+     * @param rot 3D matrix rotation to set values from.
+     */
+    @Override
+    public void fromRotation(final MatrixRotation3D rot) {
+<span class="fc" id="L2274">        setFromMatrixRotation(rot);</span>
+<span class="fc" id="L2275">    }</span>
+
+    /**
+     * Sets values of this rotation from a 3D axis rotation.
+     *
+     * @param rot an axis rotation to set values from.
+     */
+    @Override
+    public void fromRotation(final AxisRotation3D rot) {
+<span class="fc" id="L2284">        setFromAxisAndRotation(rot);</span>
+<span class="fc" id="L2285">    }</span>
+
+    /**
+     * Sets values of this rotation from a quaternion.
+     *
+     * @param q a quaternion to set values from.
+     */
+    @Override
+    public void fromRotation(final Quaternion q) {
+<span class="fc" id="L2294">        a = q.a;</span>
+<span class="fc" id="L2295">        b = q.b;</span>
+<span class="fc" id="L2296">        c = q.c;</span>
+<span class="fc" id="L2297">        d = q.d;</span>
+<span class="fc" id="L2298">        normalized = q.normalized;</span>
+<span class="fc" id="L2299">    }</span>
+
+    /**
+     * Converts this 3D rotation into a quaternion storing the result into
+     * provided instance.
+     *
+     * @param result instance where result will be stored.
+     */
+    @Override
+    public void toQuaternion(final Quaternion result) {
+<span class="fc" id="L2309">        result.fromQuaternion(this);</span>
+<span class="fc" id="L2310">    }</span>
+
+    /**
+     * Indicates whether quaternion is already normalized or not.
+     *
+     * @return true if quaternion is normalized, false otherwise.
+     */
+    public boolean isNormalized() {
+<span class="fc" id="L2318">        return normalized;</span>
+    }
+
+    /**
+     * Normalizes this quaternion if not already normalized.
+     */
+    public void normalize() {
+<span class="fc bfc" id="L2325" title="All 2 branches covered.">        if (!normalized) {</span>
+<span class="fc" id="L2326">            final var norm = Math.sqrt(a * a + b * b + c * c + d * d);</span>
+<span class="fc" id="L2327">            internalNormalize(norm);</span>
+        }
+<span class="fc" id="L2329">    }</span>
+
+    /**
+     * Normalizes this quaternion if not already normalized and stores the
+     * corresponding jacobian into provided matrix (if provided).
+     *
+     * @param jacobian matrix where jacobian will be stored (if provided). Must
+     *                 be 4x4.
+     * @throws IllegalArgumentException if provided jacobian is not 4x4.
+     */
+    public void normalize(final Matrix jacobian) {
+<span class="pc bpc" id="L2340" title="2 of 6 branches missed.">        if (jacobian != null &amp;&amp; (jacobian.getRows() != N_PARAMS || jacobian.getColumns() != N_PARAMS)) {</span>
+<span class="fc" id="L2341">            throw new IllegalArgumentException(&quot;jacobian must be 4x4&quot;);</span>
+        }
+
+<span class="fc" id="L2344">        final var aValue = this.a;</span>
+<span class="fc" id="L2345">        final var bValue = this.b;</span>
+<span class="fc" id="L2346">        final var cValue = this.c;</span>
+<span class="fc" id="L2347">        final var dValue = this.d;</span>
+<span class="fc" id="L2348">        final var norm = Math.sqrt(aValue * aValue + bValue * bValue + cValue * cValue + dValue * dValue);</span>
+
+<span class="fc" id="L2350">        internalNormalize(norm);</span>
+
+<span class="pc bpc" id="L2352" title="1 of 2 branches missed.">        if (jacobian != null) {</span>
+<span class="fc" id="L2353">            final var norm3 = norm * norm * norm;</span>
+
+<span class="fc" id="L2355">            jacobian.setElementAt(0, 0, (bValue * bValue + cValue * cValue + dValue * dValue)</span>
+                    / norm3);
+<span class="fc" id="L2357">            jacobian.setElementAt(1, 0, -aValue / norm3 * bValue);</span>
+<span class="fc" id="L2358">            jacobian.setElementAt(2, 0, -aValue / norm3 * cValue);</span>
+<span class="fc" id="L2359">            jacobian.setElementAt(3, 0, -aValue / norm3 * dValue);</span>
+
+<span class="fc" id="L2361">            jacobian.setElementAt(0, 1, -aValue / norm3 * bValue);</span>
+<span class="fc" id="L2362">            jacobian.setElementAt(1, 1, (aValue * aValue + cValue * cValue + dValue * dValue)</span>
+                    / norm3);
+<span class="fc" id="L2364">            jacobian.setElementAt(2, 1, -bValue / norm3 * cValue);</span>
+<span class="fc" id="L2365">            jacobian.setElementAt(3, 1, -bValue / norm3 * dValue);</span>
+
+<span class="fc" id="L2367">            jacobian.setElementAt(0, 2, -aValue / norm3 * cValue);</span>
+<span class="fc" id="L2368">            jacobian.setElementAt(1, 2, -bValue / norm3 * cValue);</span>
+<span class="fc" id="L2369">            jacobian.setElementAt(2, 2, (aValue * aValue + bValue * bValue + dValue * dValue)</span>
+                    / norm3);
+<span class="fc" id="L2371">            jacobian.setElementAt(3, 2, -cValue / norm3 * dValue);</span>
+
+<span class="fc" id="L2373">            jacobian.setElementAt(0, 3, -aValue / norm3 * dValue);</span>
+<span class="fc" id="L2374">            jacobian.setElementAt(1, 3, -bValue / norm3 * dValue);</span>
+<span class="fc" id="L2375">            jacobian.setElementAt(2, 3, -cValue / norm3 * dValue);</span>
+<span class="fc" id="L2376">            jacobian.setElementAt(3, 3, (aValue * aValue + bValue * bValue + cValue * cValue)</span>
+                    / norm3);
+        }
+<span class="fc" id="L2379">    }</span>
+
+    /**
+     * Computes a spherical linear interpolation (slerp) between this quaternion and provided quaternion using
+     * provided value as the interpolation ratio.
+     * &lt;p&gt;
+     * Arguments are not modified and do not need to be unit quaternions: they are only read. Interpolation
+     * follows the shortest path between both rotations, and quaternions that are very close to each other are
+     * interpolated using normalized linear interpolation.
+     * Several threads can share the arguments as long as no thread modifies them.
+     *
+     * @param q quaternion to interpolate.
+     * @param t interpolation ratio. Must be a value between 0.0 and 1.0, both
+     *          included. The closer the value is to 0.0, the more similar result will
+     *          be to this instance. Conversely, the closer the value is to 1.0, the
+     *          more similar result will be to q.
+     * @return a new interpolated quaternion instance.
+     * @throws IllegalArgumentException if provided interpolation ratio is not between 0.0
+     *                                  and 1.0, both included.
+     */
+    public Quaternion slerpAndReturnNew(final Quaternion q, final double t) {
+<span class="fc" id="L2400">        final var result = new Quaternion();</span>
+<span class="fc" id="L2401">        slerp(q, t, result);</span>
+<span class="fc" id="L2402">        return result;</span>
+    }
+
+    /**
+     * Computes a spherical linear interpolation (slerp) between provided quaternions using provided value
+     * as the interpolation ratio.
+     * &lt;p&gt;
+     * Arguments are not modified and do not need to be unit quaternions: they are only read. Interpolation
+     * follows the shortest path between both rotations, and quaternions that are very close to each other are
+     * interpolated using normalized linear interpolation.
+     * Several threads can share the arguments as long as no thread modifies them.
+     *
+     * @param q1 1st quaternion to interpolate.
+     * @param q2 2nd quaternion to interpolate.
+     * @param t  interpolation ratio. Must be a value between 0.0 and 1.0, both
+     *           included. The closer the value is to 0.0, the more similar result will
+     *           be to q1. Conversely, the closer the value is to 1.0, the more similar
+     *           result will be to q2.
+     * @return a new interpolated quaternion instance.
+     * @throws IllegalArgumentException if provided interpolation ratio is not between 0.0
+     *                                  and 1.0, both included.
+     */
+    public static Quaternion slerpAndReturnNew(final Quaternion q1, final Quaternion q2, final double t) {
+<span class="fc" id="L2425">        final var result = new Quaternion();</span>
+<span class="fc" id="L2426">        slerp(q1, q2, t, result);</span>
+<span class="fc" id="L2427">        return result;</span>
+    }
+
+    /**
+     * Computes a spherical linear interpolation (slerp) between this quaternion and provided quaternion using
+     * provided value as the interpolation ratio and stores the result into provided result
+     * quaternion.
+     * &lt;p&gt;
+     * Arguments are not modified and do not need to be unit quaternions: they are only read,
+     * and either this instance or q can be used as the result instance.
+     * Interpolation follows the shortest path between both rotations, and quaternions that are very
+     * close to each other are interpolated using normalized linear interpolation. No objects are
+     * created. Several threads can share the arguments as long as no thread modifies them and each
+     * one uses its own result instance.
+     *
+     * @param q      quaternion to interpolate.
+     * @param t      interpolation ratio. Must be a value between 0.0 and 1.0, both
+     *               included. The closer the value is to 0.0, the more similar result will
+     *               be to this instance. Conversely, the closer the value is to 1.0, the
+     *               more similar result will be to q.
+     * @param result instance where interpolated quaternion will be stored.
+     * @throws IllegalArgumentException if provided interpolation ratio is not between 0.0
+     *                                  and 1.0, both included.
+     */
+    public void slerp(final Quaternion q, final double t, final Quaternion result) {
+<span class="fc" id="L2452">        slerp(this, q, t, result);</span>
+<span class="fc" id="L2453">    }</span>
+
+    /**
+     * Computes a spherical linear interpolation (slerp) between provided quaternions using provided value
+     * as the interpolation ratio, and stores the result into provided result quaternion.
+     * &lt;p&gt;
+     * Arguments are not modified and do not need to be unit quaternions: they are only read,
+     * and either q1 or q2 can be used as the result instance.
+     * Interpolation follows the shortest path between both rotations, and quaternions that are very
+     * close to each other are interpolated using normalized linear interpolation. No objects are
+     * created. Several threads can share the arguments as long as no thread modifies them and each
+     * one uses its own result instance.
+     *
+     * @param q1     1st quaternion to interpolate.
+     * @param q2     2nd quaternion to interpolate.
+     * @param t      interpolation ratio. Must be a value between 0.0 and 1.0, both
+     *               included. The closer the value is to 0.0, the more similar result will
+     *               be to q1. Conversely, the closer the value is to 1.0, the more similar
+     *               result will be to q2.
+     * @param result instance where interpolated quaternion will be stored.
+     * @throws IllegalArgumentException if provided interpolation ratio is not between 0.0
+     *                                  and 1.0, both included.
+     */
+    public static void slerp(final Quaternion q1, final Quaternion q2, final double t, final Quaternion result) {
+<span class="fc bfc" id="L2477" title="All 4 branches covered.">        if (t &lt; 0.0 || t &gt; 1.0) {</span>
+<span class="fc" id="L2478">            throw new IllegalArgumentException();</span>
+        }
+
+        // read all values before writing the result, which can be one of the arguments
+<span class="fc" id="L2482">        final var a1 = q1.a;</span>
+<span class="fc" id="L2483">        final var b1 = q1.b;</span>
+<span class="fc" id="L2484">        final var c1 = q1.c;</span>
+<span class="fc" id="L2485">        final var d1 = q1.d;</span>
+<span class="fc" id="L2486">        final var a2 = q2.a;</span>
+<span class="fc" id="L2487">        final var b2 = q2.b;</span>
+<span class="fc" id="L2488">        final var c2 = q2.c;</span>
+<span class="fc" id="L2489">        final var d2 = q2.d;</span>
+
+        // only unit quaternions are valid rotations, hence arguments are normalized through their weights
+<span class="fc" id="L2492">        final var norm1 = norm(a1, b1, c1, d1);</span>
+<span class="fc" id="L2493">        final var norm2 = norm(a2, b2, c2, d2);</span>
+<span class="fc" id="L2494">        final var dot = (a1 * a2 + b1 * b2 + c1 * c2 + d1 * d2) / (norm1 * norm2);</span>
+<span class="fc" id="L2495">        final var theta = slerpAngle(dot);</span>
+
+        // q2 and -q2 are the same rotation: a negative dot product is reversed to take the shortest path
+<span class="fc" id="L2498">        final var s1 = slerpWeight(1.0 - t, theta) / norm1;</span>
+<span class="fc bfc" id="L2499" title="All 2 branches covered.">        final var s2 = (dot &lt; 0.0 ? -slerpWeight(t, theta) : slerpWeight(t, theta)) / norm2;</span>
+
+<span class="fc" id="L2501">        final var a = s1 * a1 + s2 * a2;</span>
+<span class="fc" id="L2502">        final var b = s1 * b1 + s2 * b2;</span>
+<span class="fc" id="L2503">        final var c = s1 * c1 + s2 * c2;</span>
+<span class="fc" id="L2504">        final var d = s1 * d1 + s2 * d2;</span>
+
+        // linear interpolation does not preserve the norm
+<span class="fc bfc" id="L2507" title="All 2 branches covered.">        final var scale = theta == 0.0 ? norm(a, b, c, d) : 1.0;</span>
+
+<span class="fc" id="L2509">        result.a = a / scale;</span>
+<span class="fc" id="L2510">        result.b = b / scale;</span>
+<span class="fc" id="L2511">        result.c = c / scale;</span>
+<span class="fc" id="L2512">        result.d = d / scale;</span>
+<span class="fc" id="L2513">        result.normalized = false;</span>
+<span class="fc" id="L2514">    }</span>
+
+    /**
+     * Computes a spherical linear interpolation (slerp) between two quaternions stored in double arrays, using
+     * provided value as the interpolation ratio, and stores the result into provided result array.
+     * &lt;p&gt;
+     * Each quaternion takes {@value #N_PARAMS} consecutive values starting at its offset, in the order (a, b, c, d),
+     * with the scalar part first, as in {@link #getValues()}. Note that glTF and other formats store the scalar
+     * part last, hence their values must be reordered.
+     * &lt;p&gt;
+     * Values are computed as in {@link #slerp(Quaternion, Quaternion, double, Quaternion)}: quaternions do not
+     * need to be unit, the shortest path is taken, and very close quaternions are interpolated using
+     * normalized linear interpolation. No objects are created.
+     * &lt;p&gt;
+     * All values are read before any is written, hence the three arrays can be the same one and their ranges
+     * can overlap. Several threads can share the arrays of the quaternions as long as no thread modifies them
+     * and each one uses its own result range.
+     *
+     * @param q1           array containing the 1st quaternion to interpolate.
+     * @param offset1      position of the 1st quaternion in q1.
+     * @param q2           array containing the 2nd quaternion to interpolate.
+     * @param offset2      position of the 2nd quaternion in q2.
+     * @param t            interpolation ratio. Must be a value between 0.0 and 1.0, both included. The closer
+     *                     the value is to 0.0, the more similar result will be to the 1st quaternion.
+     *                     Conversely, the closer the value is to 1.0, the more similar result will be to the
+     *                     2nd one.
+     * @param result       array where interpolated quaternion will be stored.
+     * @param resultOffset position in result where interpolated quaternion will be stored.
+     * @throws IllegalArgumentException if provided interpolation ratio is not between 0.0 and 1.0, both
+     *                                  included, or if any offset is negative or has less than {@value #N_PARAMS}
+     *                                  values after it in its array. In such case result is not modified.
+     */
+    public static void slerp(final double[] q1, final int offset1, final double[] q2, final int offset2, final double t,
+                             final double[] result, final int resultOffset) {
+<span class="fc bfc" id="L2548" title="All 4 branches covered.">        if (t &lt; 0.0 || t &gt; 1.0) {</span>
+<span class="fc" id="L2549">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L2551">        checkRange(offset1, q1.length);</span>
+<span class="fc" id="L2552">        checkRange(offset2, q2.length);</span>
+<span class="fc" id="L2553">        checkRange(resultOffset, result.length);</span>
+
+        // read all values before writing the result, whose range can overlap the arguments
+<span class="fc" id="L2556">        final var a1 = q1[offset1];</span>
+<span class="fc" id="L2557">        final var b1 = q1[offset1 + 1];</span>
+<span class="fc" id="L2558">        final var c1 = q1[offset1 + 2];</span>
+<span class="fc" id="L2559">        final var d1 = q1[offset1 + 3];</span>
+<span class="fc" id="L2560">        final var a2 = q2[offset2];</span>
+<span class="fc" id="L2561">        final var b2 = q2[offset2 + 1];</span>
+<span class="fc" id="L2562">        final var c2 = q2[offset2 + 2];</span>
+<span class="fc" id="L2563">        final var d2 = q2[offset2 + 3];</span>
+
+<span class="fc" id="L2565">        final var norm1 = norm(a1, b1, c1, d1);</span>
+<span class="fc" id="L2566">        final var norm2 = norm(a2, b2, c2, d2);</span>
+<span class="fc" id="L2567">        final var dot = (a1 * a2 + b1 * b2 + c1 * c2 + d1 * d2) / (norm1 * norm2);</span>
+<span class="fc" id="L2568">        final var theta = slerpAngle(dot);</span>
+
+<span class="fc" id="L2570">        final var s1 = slerpWeight(1.0 - t, theta) / norm1;</span>
+<span class="fc bfc" id="L2571" title="All 2 branches covered.">        final var s2 = (dot &lt; 0.0 ? -slerpWeight(t, theta) : slerpWeight(t, theta)) / norm2;</span>
+
+<span class="fc" id="L2573">        final var a = s1 * a1 + s2 * a2;</span>
+<span class="fc" id="L2574">        final var b = s1 * b1 + s2 * b2;</span>
+<span class="fc" id="L2575">        final var c = s1 * c1 + s2 * c2;</span>
+<span class="fc" id="L2576">        final var d = s1 * d1 + s2 * d2;</span>
+
+<span class="fc bfc" id="L2578" title="All 2 branches covered.">        final var scale = theta == 0.0 ? norm(a, b, c, d) : 1.0;</span>
+
+<span class="fc" id="L2580">        result[resultOffset] = a / scale;</span>
+<span class="fc" id="L2581">        result[resultOffset + 1] = b / scale;</span>
+<span class="fc" id="L2582">        result[resultOffset + 2] = c / scale;</span>
+<span class="fc" id="L2583">        result[resultOffset + 3] = d / scale;</span>
+<span class="fc" id="L2584">    }</span>
+
+    /**
+     * Computes a spherical linear interpolation (slerp) between two quaternions stored in float arrays, using
+     * provided value as the interpolation ratio, and stores the result into provided result array.
+     * &lt;p&gt;
+     * Each quaternion takes {@value #N_PARAMS} consecutive values starting at its offset, in the order (a, b, c, d),
+     * with the scalar part first, as in {@link #getValues()}. Note that glTF and other formats store the scalar
+     * part last, hence their values must be reordered.
+     * &lt;p&gt;
+     * Values are computed as in {@link #slerp(Quaternion, Quaternion, double, Quaternion)}: quaternions do not
+     * need to be unit, the shortest path is taken, and very close quaternions are interpolated using
+     * normalized linear interpolation. No objects are created.
+     * Interpolation is computed in double precision and values are only rounded when they are stored.
+     * &lt;p&gt;
+     * All values are read before any is written, hence the three arrays can be the same one and their ranges
+     * can overlap. Several threads can share the arrays of the quaternions as long as no thread modifies them
+     * and each one uses its own result range.
+     *
+     * @param q1           array containing the 1st quaternion to interpolate.
+     * @param offset1      position of the 1st quaternion in q1.
+     * @param q2           array containing the 2nd quaternion to interpolate.
+     * @param offset2      position of the 2nd quaternion in q2.
+     * @param t            interpolation ratio. Must be a value between 0.0 and 1.0, both included. The closer
+     *                     the value is to 0.0, the more similar result will be to the 1st quaternion.
+     *                     Conversely, the closer the value is to 1.0, the more similar result will be to the
+     *                     2nd one.
+     * @param result       array where interpolated quaternion will be stored.
+     * @param resultOffset position in result where interpolated quaternion will be stored.
+     * @throws IllegalArgumentException if provided interpolation ratio is not between 0.0 and 1.0, both
+     *                                  included, or if any offset is negative or has less than {@value #N_PARAMS}
+     *                                  values after it in its array. In such case result is not modified.
+     */
+    public static void slerp(final float[] q1, final int offset1, final float[] q2, final int offset2, final double t,
+                             final float[] result, final int resultOffset) {
+<span class="fc bfc" id="L2619" title="All 4 branches covered.">        if (t &lt; 0.0 || t &gt; 1.0) {</span>
+<span class="fc" id="L2620">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L2622">        checkRange(offset1, q1.length);</span>
+<span class="fc" id="L2623">        checkRange(offset2, q2.length);</span>
+<span class="fc" id="L2624">        checkRange(resultOffset, result.length);</span>
+
+        // read all values before writing the result, whose range can overlap the arguments. Values are widened
+        // to double, hence the explicit types
+<span class="fc" id="L2628">        final double a1 = q1[offset1];</span>
+<span class="fc" id="L2629">        final double b1 = q1[offset1 + 1];</span>
+<span class="fc" id="L2630">        final double c1 = q1[offset1 + 2];</span>
+<span class="fc" id="L2631">        final double d1 = q1[offset1 + 3];</span>
+<span class="fc" id="L2632">        final double a2 = q2[offset2];</span>
+<span class="fc" id="L2633">        final double b2 = q2[offset2 + 1];</span>
+<span class="fc" id="L2634">        final double c2 = q2[offset2 + 2];</span>
+<span class="fc" id="L2635">        final double d2 = q2[offset2 + 3];</span>
+
+<span class="fc" id="L2637">        final var norm1 = norm(a1, b1, c1, d1);</span>
+<span class="fc" id="L2638">        final var norm2 = norm(a2, b2, c2, d2);</span>
+<span class="fc" id="L2639">        final var dot = (a1 * a2 + b1 * b2 + c1 * c2 + d1 * d2) / (norm1 * norm2);</span>
+<span class="fc" id="L2640">        final var theta = slerpAngle(dot);</span>
+
+<span class="fc" id="L2642">        final var s1 = slerpWeight(1.0 - t, theta) / norm1;</span>
+<span class="fc bfc" id="L2643" title="All 2 branches covered.">        final var s2 = (dot &lt; 0.0 ? -slerpWeight(t, theta) : slerpWeight(t, theta)) / norm2;</span>
+
+<span class="fc" id="L2645">        final var a = s1 * a1 + s2 * a2;</span>
+<span class="fc" id="L2646">        final var b = s1 * b1 + s2 * b2;</span>
+<span class="fc" id="L2647">        final var c = s1 * c1 + s2 * c2;</span>
+<span class="fc" id="L2648">        final var d = s1 * d1 + s2 * d2;</span>
+
+<span class="fc bfc" id="L2650" title="All 2 branches covered.">        final var scale = theta == 0.0 ? norm(a, b, c, d) : 1.0;</span>
+
+<span class="fc" id="L2652">        result[resultOffset] = (float) (a / scale);</span>
+<span class="fc" id="L2653">        result[resultOffset + 1] = (float) (b / scale);</span>
+<span class="fc" id="L2654">        result[resultOffset + 2] = (float) (c / scale);</span>
+<span class="fc" id="L2655">        result[resultOffset + 3] = (float) (d / scale);</span>
+<span class="fc" id="L2656">    }</span>
+
+    /**
+     * Normalizes this quaternion if not already normalized.
+     *
+     * @param norm norm to normalize this quaternion with.
+     */
+    private void internalNormalize(final double norm) {
+<span class="pc bpc" id="L2664" title="1 of 2 branches missed.">        if (!normalized) {</span>
+<span class="fc" id="L2665">            a /= norm;</span>
+<span class="fc" id="L2666">            b /= norm;</span>
+<span class="fc" id="L2667">            c /= norm;</span>
+<span class="fc" id="L2668">            d /= norm;</span>
+<span class="fc" id="L2669">            normalized = true;</span>
+        }
+<span class="fc" id="L2671">    }</span>
+
+    /**
+     * Computes the norm of a quaternion.
+     *
+     * @param a value corresponding to real numbers basis.
+     * @param b value corresponding to basis i.
+     * @param c value corresponding to basis j.
+     * @param d value corresponding to basis k.
+     * @return the norm.
+     */
+    private static double norm(final double a, final double b, final double c, final double d) {
+<span class="fc" id="L2683">        return Math.sqrt(a * a + b * b + c * c + d * d);</span>
+    }
+
+    /**
+     * Computes the angle between two quaternions taking the shortest path.
+     *
+     * @param dot dot product of both quaternions once normalized.
+     * @return the angle in radians, or 0.0 if both quaternions are so close that linear interpolation must be
+     * used.
+     */
+    private static double slerpAngle(final double dot) {
+<span class="fc" id="L2694">        final var absDot = Math.abs(dot);</span>
+<span class="fc bfc" id="L2695" title="All 2 branches covered.">        return absDot &gt; SLERP_LINEAR_THRESHOLD ? 0.0 : Math.acos(absDot);</span>
+    }
+
+    /**
+     * Computes the weight of one of the two quaternions being interpolated. The weight of the first one is
+     * obtained using 1.0 - t, and the weight of the second one using t.
+     *
+     * @param t     interpolation ratio.
+     * @param theta angle between both quaternions, or 0.0 for linear interpolation.
+     * @return the weight.
+     */
+    private static double slerpWeight(final double t, final double theta) {
+<span class="fc bfc" id="L2707" title="All 2 branches covered.">        return theta == 0.0 ? t : Math.sin(t * theta) / Math.sin(theta);</span>
+    }
+
+    /**
+     * Checks that an array contains a whole quaternion at provided position.
+     *
+     * @param offset position of the quaternion.
+     * @param length length of the array.
+     * @throws IllegalArgumentException if offset is negative or there are less than {@value #N_PARAMS} values
+     *                                  after it.
+     */
+    private static void checkRange(final int offset, final int length) {
+        // length - N_PARAMS cannot overflow, unlike offset + N_PARAMS
+<span class="fc bfc" id="L2720" title="All 4 branches covered.">        if (offset &lt; 0 || offset &gt; length - N_PARAMS) {</span>
+<span class="fc" id="L2721">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L2723">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

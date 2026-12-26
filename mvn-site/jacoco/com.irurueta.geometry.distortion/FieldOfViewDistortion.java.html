@@ -1,0 +1,256 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>FieldOfViewDistortion.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.distortion</a> &gt; <span class="el_source">FieldOfViewDistortion.java</span></div><h1>FieldOfViewDistortion.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.distortion;
+
+/**
+ * Field of view distortion model of Devernay and Faugeras, in normalised image coordinates.
+ * &lt;p&gt;
+ * Formula, with {@code r^2 = x^2 + y^2} the squared radius of the undistorted point and {@code r_d} the radius of
+ * the distorted point:
+ * &lt;ul&gt;
+ *     &lt;li&gt;{@code r_d = atan(2 r tan(omega / 2)) / omega}&lt;/li&gt;
+ *     &lt;li&gt;{@code r = tan(r_d omega) / (2 tan(omega / 2))}&lt;/li&gt;
+ * &lt;/ul&gt;
+ * and the coordinates are scaled by {@code r_d / r} (the identity when {@code omega = 0}).
+ * &lt;p&gt;
+ * Parameter order (see {@link DistortionKind#FIELD_OF_VIEW_DISTORTION}): {@code omega}.
+ * &lt;p&gt;
+ * Validity: {@code 0 &lt;= omega &lt; pi}, otherwise {@link IllegalArgumentException} is thrown. {@code omega = 0} means no
+ * distortion. Un-distorting a point whose distorted radius satisfies {@code r_d omega &gt;= pi / 2} raises a
+ * {@link DistortionException}, because it has no counterpart on the image plane.
+ * &lt;p&gt;
+ * Used by COLMAP (camera model {@code FOV}), with a single parameter.
+ * &lt;p&gt;
+ * Both directions have a closed form, so no iteration is needed. Series expansions are used when {@code r} or
+ * {@code omega} are close to zero, so that no division by zero happens and no precision is lost.
+ * &lt;p&gt;
+ * Instances of this class are not thread-safe: they are meant to be configured and used from a single thread for
+ * performance reasons.
+ * &lt;p&gt;
+ * See the documentation page
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/distortion-field-of-view.html&quot;&gt;Lens distortion: field of view model&lt;/a&gt;.
+ */
+public class FieldOfViewDistortion extends NormalizedDistortion {
+
+    /**
+     * Below this argument the series expansions of {@code atan(u) / u} and {@code tan(v) / v} are used. Truncation
+     * error is lower than {@code 1e-32}.
+     */
+    private static final double SERIES_THRESHOLD = 1e-4;
+
+    /**
+     * Number of parameters of this distortion.
+     */
+    private static final int NUM_PARAMETERS = 1;
+
+    /**
+     * Serialization version.
+     */
+    private static final long serialVersionUID = 1L;
+
+    /**
+     * Constructor. All parameters are zero, which means no distortion.
+     */
+    public FieldOfViewDistortion() {
+<span class="fc" id="L68">        this(0.0);</span>
+<span class="fc" id="L69">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param omega field of view of the ideal fisheye lens, in radians. Must be in range {@code [0, pi)}.
+     * @throws IllegalArgumentException if omega is not in range {@code [0, pi)}.
+     */
+    public FieldOfViewDistortion(final double omega) {
+<span class="fc" id="L78">        this(new double[]{omega});</span>
+<span class="fc" id="L79">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param parameters array containing {@code omega}. It is copied.
+     * @throws IllegalArgumentException if parameters is null, does not have exactly one element or omega is not in
+     *                                  range {@code [0, pi)}.
+     */
+    public FieldOfViewDistortion(final double[] parameters) {
+<span class="fc" id="L89">        super(DistortionKind.FIELD_OF_VIEW_DISTORTION, parameters);</span>
+<span class="fc" id="L90">    }</span>
+
+    /**
+     * Copy constructor.
+     *
+     * @param other instance to copy from.
+     * @throws NullPointerException if provided instance is {@code null}.
+     */
+    public FieldOfViewDistortion(final FieldOfViewDistortion other) {
+<span class="fc" id="L99">        this();</span>
+<span class="fc" id="L100">        copyFrom(other);</span>
+<span class="fc" id="L101">    }</span>
+
+    /**
+     * Creates a deep copy of this instance.
+     *
+     * @return a new instance of the same class with the same state.
+     */
+    @Override
+    public FieldOfViewDistortion copy() {
+<span class="fc" id="L110">        return new FieldOfViewDistortion(this);</span>
+    }
+
+    /**
+     * Gets the field of view of the ideal fisheye lens.
+     *
+     * @return omega, in radians.
+     */
+    public double getOmega() {
+<span class="fc" id="L119">        return getInternalParameters()[0];</span>
+    }
+
+    /**
+     * Sets the field of view of the ideal fisheye lens.
+     *
+     * @param omega omega, in radians. Must be in range {@code [0, pi)}.
+     * @throws IllegalArgumentException if omega is not in range {@code [0, pi)}.
+     */
+    public void setOmega(final double omega) {
+<span class="fc" id="L129">        setParameters(new double[]{omega});</span>
+<span class="fc" id="L130">    }</span>
+
+    /**
+     * Sets the parameters of this distortion. The array is copied.
+     *
+     * @param parameters array containing {@code omega}.
+     * @throws IllegalArgumentException if parameters is null, does not have exactly one element or omega is not in
+     *                                  range {@code [0, pi)}.
+     */
+    @Override
+    public void setParameters(final double[] parameters) {
+<span class="fc bfc" id="L141" title="All 8 branches covered.">        if (parameters != null &amp;&amp; parameters.length == NUM_PARAMETERS</span>
+                &amp;&amp; !(parameters[0] &gt;= 0.0 &amp;&amp; parameters[0] &lt; Math.PI)) {
+<span class="fc" id="L143">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L145">        super.setParameters(parameters);</span>
+<span class="fc" id="L146">    }</span>
+
+    /**
+     * Indicates whether distorting a point has a closed form.
+     *
+     * @return always true.
+     */
+    @Override
+    public boolean isDistortClosedForm() {
+<span class="fc" id="L155">        return true;</span>
+    }
+
+    /**
+     * Indicates whether un-distorting a point has a closed form.
+     *
+     * @return always true.
+     */
+    @Override
+    public boolean isUndistortClosedForm() {
+<span class="fc" id="L165">        return true;</span>
+    }
+
+    /**
+     * Distorts a point in normalised coordinates, in closed form.
+     *
+     * @param x      x coordinate of the undistorted point.
+     * @param y      y coordinate of the undistorted point.
+     * @param result array of at least 2 elements where the distorted coordinates are stored.
+     * @throws DistortionException if the point is not finite.
+     */
+    @Override
+    protected void distort(final double x, final double y, final double[] result) throws DistortionException {
+<span class="fc" id="L178">        final var radius = Math.hypot(x, y);</span>
+<span class="pc bpc" id="L179" title="1 of 2 branches missed.">        if (!Double.isFinite(radius)) {</span>
+<span class="nc" id="L180">            throw new DistortionException();</span>
+        }
+<span class="fc" id="L182">        final var omega = getOmega();</span>
+<span class="fc" id="L183">        final var s = 2.0 * Math.tan(omega / 2.0);</span>
+        // r_d / r = (s / omega) * atan(r s) / (r s)
+<span class="fc" id="L185">        final var scale = ratioSOverOmega(s, omega) * atanc(radius * s);</span>
+<span class="fc" id="L186">        result[0] = x * scale;</span>
+<span class="fc" id="L187">        result[1] = y * scale;</span>
+<span class="fc" id="L188">    }</span>
+
+    /**
+     * Un-distorts a point in normalised coordinates, in closed form. The number of iterations and the tolerance
+     * have no effect.
+     *
+     * @param x         x coordinate of the distorted point.
+     * @param y         y coordinate of the distorted point.
+     * @param maxIters  maximum number of iterations (not used).
+     * @param tolerance tolerance of the residual (not used).
+     * @param result    array of at least 2 elements where the undistorted coordinates are stored.
+     * @throws DistortionException if the point is not finite or {@code r_d omega &gt;= pi / 2}.
+     */
+    @Override
+    protected void undistort(final double x, final double y, final int maxIters, final double tolerance,
+                             final double[] result) throws DistortionException {
+<span class="fc" id="L204">        final var radius = Math.hypot(x, y);</span>
+<span class="fc" id="L205">        final var omega = getOmega();</span>
+<span class="fc" id="L206">        final var v = radius * omega;</span>
+<span class="pc bpc" id="L207" title="1 of 4 branches missed.">        if (!Double.isFinite(v) || v &gt;= Math.PI / 2.0) {</span>
+<span class="fc" id="L208">            throw new DistortionException();</span>
+        }
+<span class="fc" id="L210">        final var s = 2.0 * Math.tan(omega / 2.0);</span>
+        // r / r_d = (omega / s) * tan(v) / v
+<span class="fc" id="L212">        final var scale = tanc(v) / ratioSOverOmega(s, omega);</span>
+<span class="fc" id="L213">        result[0] = x * scale;</span>
+<span class="fc" id="L214">        result[1] = y * scale;</span>
+<span class="fc" id="L215">    }</span>
+
+    /**
+     * Computes {@code s / omega} where {@code s = 2 tan(omega / 2)}, which tends to one when omega tends to zero.
+     *
+     * @param s     value of {@code 2 tan(omega / 2)}.
+     * @param omega field of view.
+     * @return {@code s / omega}, or one if omega is zero.
+     */
+    private static double ratioSOverOmega(final double s, final double omega) {
+<span class="fc bfc" id="L225" title="All 2 branches covered.">        return omega == 0.0 ? 1.0 : s / omega;</span>
+    }
+
+    /**
+     * Computes {@code atan(u) / u}, which tends to one when u tends to zero.
+     *
+     * @param u argument.
+     * @return {@code atan(u) / u}.
+     */
+    private static double atanc(final double u) {
+<span class="fc bfc" id="L235" title="All 2 branches covered.">        if (Math.abs(u) &lt; SERIES_THRESHOLD) {</span>
+<span class="fc" id="L236">            final var u2 = u * u;</span>
+<span class="fc" id="L237">            return 1.0 + u2 * (-1.0 / 3.0 + u2 * (1.0 / 5.0 + u2 * (-1.0 / 7.0)));</span>
+        }
+<span class="fc" id="L239">        return Math.atan(u) / u;</span>
+    }
+
+    /**
+     * Computes {@code tan(v) / v}, which tends to one when v tends to zero.
+     *
+     * @param v argument.
+     * @return {@code tan(v) / v}.
+     */
+    private static double tanc(final double v) {
+<span class="fc bfc" id="L249" title="All 2 branches covered.">        if (Math.abs(v) &lt; SERIES_THRESHOLD) {</span>
+<span class="fc" id="L250">            final var v2 = v * v;</span>
+<span class="fc" id="L251">            return 1.0 + v2 * (1.0 / 3.0 + v2 * (2.0 / 15.0 + v2 * (17.0 / 315.0)));</span>
+        }
+<span class="fc" id="L253">        return Math.tan(v) / v;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

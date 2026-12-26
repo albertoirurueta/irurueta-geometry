@@ -1,0 +1,2206 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Quadric.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry</a> &gt; <span class="el_source">Quadric.java</span></div><h1>Quadric.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2012 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry;
+
+import com.irurueta.algebra.AlgebraException;
+import com.irurueta.algebra.Complex;
+import com.irurueta.algebra.Matrix;
+import com.irurueta.algebra.SingularValueDecomposer;
+import com.irurueta.algebra.WrongSizeException;
+import com.irurueta.numerical.NumericalException;
+import com.irurueta.numerical.polynomials.Polynomial;
+import com.irurueta.numerical.roots.BrentSingleRootEstimator;
+import com.irurueta.numerical.roots.LaguerrePolynomialRootsEstimator;
+
+import java.io.Serializable;
+import java.util.Arrays;
+
+/**
+ * This class contains the implementation of a quadric.
+ */
+@SuppressWarnings(&quot;DuplicatedCode&quot;)
+public class Quadric extends BaseQuadric implements Serializable {
+
+    /**
+     * Number of inhomogeneous coordinates of a 3D point.
+     */
+    private static final int DIMENSIONS = 3;
+
+    /**
+     * Minimum absolute value of a denominator (1 + lambda * eigenvalue) for it
+     * to be considered non-zero when computing closest points.
+     */
+    private static final double POLE_THRESHOLD = 1e-10;
+
+    /**
+     * Threshold, relative to the size of the query point in the canonical
+     * frame, to consider that a component of the query point along a principal
+     * axis vanishes (hard case).
+     */
+    private static final double HARD_CASE_THRESHOLD = 1e-9;
+
+    /**
+     * Relative threshold of the residual of the quadric equation to accept a
+     * candidate closest point obtained from a root of the polynomial in the
+     * Lagrange multiplier.
+     */
+    private static final double RESIDUAL_THRESHOLD = 1e-6;
+
+    /**
+     * Threshold, relative to the largest absolute eigenvalue, to consider that
+     * an eigenvalue of the quadratic part of a quadric vanishes (paraboloids
+     * and cylinders). It is only slightly above the rounding error of the
+     * eigen-decomposition, so that very elongated (but valid) ellipsoids and
+     * hyperboloids, with ratios between semi-axes up to about 1e6, are not
+     * mistaken for cylinders.
+     */
+    private static final double NULL_EIGENVALUE_THRESHOLD = 1e-13;
+
+    /**
+     * Minimum relative threshold used to detect degenerate quadrics and
+     * paraboloids. Smaller user thresholds (including zero) are raised to this
+     * value, since the tests they are used in are always affected by rounding
+     * errors (e.g. the linear term along the axis of a rotated and translated
+     * cylinder never vanishes exactly).
+     */
+    private static final double MIN_DEGENERACY_THRESHOLD = 1e-13;
+
+    /**
+     * Relative threshold to consider that two eigenvalues are repeated
+     * (quadrics of revolution and spheres). It is independent of the threshold
+     * provided by the user to detect degenerate quadrics, since merging
+     * eigenvalues changes the quadric whose closest point is computed, so it
+     * must only absorb rounding errors.
+     */
+    private static final double REPEATED_EIGENVALUE_THRESHOLD = 1e-12;
+
+    /**
+     * Relative threshold to discard leading coefficients of the polynomial in
+     * the Lagrange multiplier that vanish because of rounding errors. Leading
+     * coefficients are products of eigenvalues, which may legitimately be very
+     * small for elongated quadrics, so only coefficients that are negligible
+     * at double precision are discarded.
+     */
+    private static final double POLYNOMIAL_TRIM_THRESHOLD = 1e-60;
+
+    /**
+     * Relative threshold of the imaginary part of a root of the polynomial in
+     * the Lagrange multiplier to consider such root as real.
+     */
+    private static final double IMAGINARY_ROOT_THRESHOLD = 1e-6;
+
+    /**
+     * Number of Newton iterations used to polish roots of the polynomial in the
+     * Lagrange multiplier and to polish the closest point.
+     */
+    private static final int POLISH_ITERATIONS = 3;
+
+    /**
+     * Shift of the variable of the polynomial in the Lagrange multiplier used
+     * to estimate its roots again when Laguerre's method fails to converge.
+     */
+    private static final double ROOT_SHIFT = 0.5;
+
+    /**
+     * Relative threshold (with respect to the sum of the absolute values of its
+     * terms) of the value of the polynomial in the Lagrange multiplier at a
+     * critical point to consider it a multiple root, when real roots are found
+     * by isolation and bracketing.
+     */
+    private static final double TOUCHING_ROOT_THRESHOLD = 1e-12;
+
+    /**
+     * Maximum number of Newton iterations used to refine candidate stationary
+     * points on the Lagrange system.
+     */
+    private static final int NEWTON_ITERATIONS = 10;
+
+    /**
+     * Relative threshold of the squared Newton step to stop refining a
+     * stationary point.
+     */
+    private static final double NEWTON_STEP_THRESHOLD = 1e-30;
+
+    /**
+     * Maximum number of sweeps of the Jacobi eigenvalue algorithm.
+     */
+    private static final int MAX_JACOBI_SWEEPS = 50;
+
+    /**
+     * Relative threshold of the off-diagonal terms to stop the Jacobi
+     * eigenvalue algorithm.
+     */
+    private static final double JACOBI_THRESHOLD = 1e-32;
+
+    /**
+     * Position of the length of the canonical frame in the array returned by
+     * {@link #computeCanonicalForm(double[], double[], double, double)}.
+     */
+    private static final int CANONICAL_LENGTH_POS = 3;
+
+    /**
+     * Position of the first eigenvalue in the canonical frame in the array
+     * returned by {@link #computeCanonicalForm(double[], double[], double, double)}.
+     */
+    private static final int CANONICAL_EIGENVALUES_POS = 4;
+
+    /**
+     * Position of the first component of the linear term in the canonical frame
+     * in the array returned by
+     * {@link #computeCanonicalForm(double[], double[], double, double)}.
+     */
+    private static final int CANONICAL_LINEAR_POS = 7;
+
+    /**
+     * Position of the constant term in the canonical frame in the array
+     * returned by {@link #computeCanonicalForm(double[], double[], double, double)}.
+     */
+    private static final int CANONICAL_CONSTANT_POS = 10;
+
+    /**
+     * Length of the array returned by
+     * {@link #computeCanonicalForm(double[], double[], double, double)}.
+     */
+    private static final int CANONICAL_LENGTH = 11;
+
+    /**
+     * Constructor.
+     */
+    public Quadric() {
+<span class="fc" id="L183">        super();</span>
+<span class="fc" id="L184">    }</span>
+
+    /**
+     * Constructor of this class. This constructor accepts every parameter
+     * describing a quadric (parameters a, b, c, d, e, f, g, h, i, j).
+     *
+     * @param a Parameter A of the quadric.
+     * @param b Parameter B of the quadric.
+     * @param c Parameter C of the quadric.
+     * @param d Parameter D of the quadric.
+     * @param e Parameter E of the quadric.
+     * @param f Parameter F of the quadric.
+     * @param g Parameter G of the quadric.
+     * @param h Parameter H of the quadric.
+     * @param i Parameter I of the quadric.
+     * @param j Parameter J of the quadric.
+     */
+    public Quadric(final double a, final double b, final double c, final double d, final double e, final double f,
+                   final double g, final double h, final double i, final double j) {
+<span class="fc" id="L203">        super(a, b, c, d, e, f, g, h, i, j);</span>
+<span class="fc" id="L204">    }</span>
+
+    /**
+     * Constructor of this class. This constructor accepts a Matrix describing
+     * a quadric.
+     *
+     * @param m Matrix describing a quadric 4x4 Matrix describing the quadric.
+     * @throws IllegalArgumentException    Raised when the size of the matrix is
+     *                                     not 4x4.
+     * @throws NonSymmetricMatrixException Raised when the quadric matrix is not
+     *                                     symmetric.
+     */
+    public Quadric(final Matrix m) throws NonSymmetricMatrixException {
+<span class="fc" id="L217">        super(m);</span>
+<span class="fc" id="L218">    }</span>
+
+    /**
+     * Copy constructor. Creates a copy of provided quadric, including its normalization flag.
+     *
+     * @param other quadric to copy from.
+     * @throws NullPointerException if {@code other} is {@code null}.
+     */
+    public Quadric(final Quadric other) {
+<span class="fc" id="L227">        super();</span>
+<span class="fc" id="L228">        copyFrom(other);</span>
+<span class="fc" id="L229">    }</span>
+
+    /**
+     * Creates quadric where provided points are contained (are locus).
+     *
+     * @param point1 1st point.
+     * @param point2 2nd point.
+     * @param point3 3rd point.
+     * @param point4 4th point.
+     * @param point5 5th point.
+     * @param point6 6th point.
+     * @param point7 7th point.
+     * @param point8 8th point.
+     * @param point9 9th point.
+     * @throws CoincidentPointsException Raised if points are coincident or
+     *                                   produce a degenerated configuration.
+     */
+    public Quadric(final Point3D point1, final Point3D point2, final Point3D point3, final Point3D point4,
+                   final Point3D point5, final Point3D point6, final Point3D point7, final Point3D point8,
+<span class="fc" id="L248">                   final Point3D point9) throws CoincidentPointsException {</span>
+<span class="fc" id="L249">        setParametersFromPoints(point1, point2, point3, point4, point5, point6, point7, point8, point9);</span>
+<span class="fc" id="L250">    }</span>
+
+    /**
+     * Creates a copy of this quadric.
+     *
+     * @return a new quadric with the same state.
+     */
+    @Override
+    public Quadric copy() {
+<span class="fc" id="L259">        return new Quadric(this);</span>
+    }
+
+    /**
+     * Checks if the given point is locus (lies within) this quadric.
+     *
+     * @param point     Point to be checked.
+     * @param threshold Threshold of distance to determine whether the point
+     *                  is locus of the quadric or not. Threshold might be needed because of
+     *                  machine precision. If not provided DEFAULT_LOCUS_THRESHOLD will be used
+     *                  instead.
+     * @return True if the point lies within this quadric, false otherwise.
+     * @throws IllegalArgumentException Raised if threshold is negative.
+     */
+    public boolean isLocus(final Point3D point, final double threshold) {
+<span class="pc bpc" id="L274" title="1 of 2 branches missed.">        if (threshold &lt; MIN_THRESHOLD) {</span>
+<span class="nc" id="L275">            throw new IllegalArgumentException();</span>
+        }
+
+        try {
+<span class="fc" id="L279">            normalize();</span>
+<span class="fc" id="L280">            final var q = asMatrix();</span>
+<span class="fc" id="L281">            final var homPoint = new Matrix(Point3D.POINT3D_HOMOGENEOUS_COORDINATES_LENGTH, 1);</span>
+<span class="fc" id="L282">            point.normalize();</span>
+<span class="fc" id="L283">            homPoint.setElementAt(0, 0, point.getHomX());</span>
+<span class="fc" id="L284">            homPoint.setElementAt(1, 0, point.getHomY());</span>
+<span class="fc" id="L285">            homPoint.setElementAt(2, 0, point.getHomZ());</span>
+<span class="fc" id="L286">            homPoint.setElementAt(3, 0, point.getHomW());</span>
+<span class="fc" id="L287">            final var locusMatrix = homPoint.transposeAndReturnNew();</span>
+<span class="fc" id="L288">            locusMatrix.multiply(q);</span>
+<span class="fc" id="L289">            locusMatrix.multiply(homPoint);</span>
+
+<span class="fc bfc" id="L291" title="All 2 branches covered.">            return Math.abs(locusMatrix.getElementAt(0, 0)) &lt; threshold;</span>
+<span class="nc" id="L292">        } catch (final WrongSizeException e) {</span>
+<span class="nc" id="L293">            return false;</span>
+        }
+    }
+
+    /**
+     * Checks if the given point is locus (lies within) this quadric.
+     *
+     * @param point Point to be checked.
+     * @return True if the point lies within this conic, false otherwise
+     * @see #isLocus(Point3D, double)
+     */
+    public boolean isLocus(final Point3D point) {
+<span class="fc" id="L305">        return isLocus(point, DEFAULT_LOCUS_THRESHOLD);</span>
+    }
+
+    /**
+     * Computes the angle between two 3D points using this quadric as a geometry
+     * base.
+     *
+     * @param pointA First point.
+     * @param pointB Second point.
+     * @return Angle between provided points given in radians.
+     */
+    public double angleBetweenPoints(final Point3D pointA, final Point3D pointB) {
+        try {
+            // retrieve quadric as matrix
+<span class="fc" id="L319">            final var q = asMatrix();</span>
+<span class="fc" id="L320">            final var transHomPointA = new Matrix(1, Point3D.POINT3D_HOMOGENEOUS_COORDINATES_LENGTH);</span>
+<span class="fc" id="L321">            pointA.normalize();</span>
+<span class="fc" id="L322">            transHomPointA.setElementAt(0, 0, pointA.getHomX());</span>
+<span class="fc" id="L323">            transHomPointA.setElementAt(0, 1, pointA.getHomY());</span>
+<span class="fc" id="L324">            transHomPointA.setElementAt(0, 2, pointA.getHomZ());</span>
+<span class="fc" id="L325">            transHomPointA.setElementAt(0, 3, pointA.getHomW());</span>
+
+<span class="fc" id="L327">            final var tmp = transHomPointA.multiplyAndReturnNew(q);</span>
+            // This is
+            // homPointA' * Q * homPointA
+<span class="fc" id="L330">            tmp.multiply(transHomPointA.transposeAndReturnNew());</span>
+
+<span class="fc" id="L332">            final var normA = tmp.getElementAt(0, 0);</span>
+
+<span class="fc" id="L334">            final var homPointB = new Matrix(Point3D.POINT3D_HOMOGENEOUS_COORDINATES_LENGTH, 1);</span>
+<span class="fc" id="L335">            pointB.normalize();</span>
+<span class="fc" id="L336">            homPointB.setElementAt(0, 0, pointB.getHomX());</span>
+<span class="fc" id="L337">            homPointB.setElementAt(1, 0, pointB.getHomY());</span>
+<span class="fc" id="L338">            homPointB.setElementAt(2, 0, pointB.getHomZ());</span>
+<span class="fc" id="L339">            homPointB.setElementAt(3, 0, pointB.getHomW());</span>
+
+<span class="fc" id="L341">            homPointB.transpose(tmp);</span>
+<span class="fc" id="L342">            tmp.multiply(q);</span>
+<span class="fc" id="L343">            tmp.multiply(homPointB);</span>
+
+<span class="fc" id="L345">            final var normB = tmp.getElementAt(0, 0);</span>
+
+<span class="fc" id="L347">            transHomPointA.multiply(q);</span>
+<span class="fc" id="L348">            transHomPointA.multiply(homPointB);</span>
+            // This is homPointA' * Q * homPointB
+
+<span class="fc" id="L351">            final var angleNumerator = transHomPointA.getElementAt(0, 0);</span>
+
+<span class="fc" id="L353">            final var cosTheta = angleNumerator / Math.sqrt(normA * normB);</span>
+<span class="fc" id="L354">            return Math.acos(cosTheta);</span>
+<span class="nc" id="L355">        } catch (final WrongSizeException ignore) {</span>
+            // This will never happen
+<span class="nc" id="L357">            return 0.0;</span>
+        }
+    }
+
+    /**
+     * Checks if two points are perpendicular in the geometry base generated by
+     * this quadric.
+     *
+     * @param pointA    First point.
+     * @param pointB    Second point.
+     * @param threshold Threshold to determine whether the points are
+     *                  perpendicular or not. If the dot product between provided points and this
+     *                  quadric is greater than provided threshold, then points won't be assumed
+     *                  to be perpendicular. Threshold is provided because of machine precision
+     *                  limits, if not provided DEFAULT_PERPENDICULAR_THRESHOLD will be used
+     *                  instead.
+     * @return True if points are perpendicular, false otherwise.
+     * @throws IllegalArgumentException Raised if threshold is negative.
+     */
+    public boolean arePerpendicularPoints(final Point3D pointA, final Point3D pointB, final double threshold) {
+        try {
+            // retrieve quadric as matrix
+<span class="fc" id="L379">            final var transHomPointA = new Matrix(1, Point3D.POINT3D_HOMOGENEOUS_COORDINATES_LENGTH);</span>
+<span class="fc" id="L380">            pointA.normalize();</span>
+<span class="fc" id="L381">            transHomPointA.setElementAt(0, 0, pointA.getHomX());</span>
+<span class="fc" id="L382">            transHomPointA.setElementAt(0, 1, pointA.getHomY());</span>
+<span class="fc" id="L383">            transHomPointA.setElementAt(0, 2, pointA.getHomZ());</span>
+<span class="fc" id="L384">            transHomPointA.setElementAt(0, 3, pointA.getHomW());</span>
+
+<span class="fc" id="L386">            final var homPointB = new Matrix(Point3D.POINT3D_HOMOGENEOUS_COORDINATES_LENGTH, 1);</span>
+<span class="fc" id="L387">            pointB.normalize();</span>
+<span class="fc" id="L388">            homPointB.setElementAt(0, 0, pointB.getHomX());</span>
+<span class="fc" id="L389">            homPointB.setElementAt(1, 0, pointB.getHomY());</span>
+<span class="fc" id="L390">            homPointB.setElementAt(2, 0, pointB.getHomZ());</span>
+<span class="fc" id="L391">            homPointB.setElementAt(3, 0, pointB.getHomW());</span>
+
+<span class="fc" id="L393">            normalize();</span>
+<span class="fc" id="L394">            final var q = asMatrix();</span>
+<span class="fc" id="L395">            transHomPointA.multiply(q);</span>
+<span class="fc" id="L396">            transHomPointA.multiply(homPointB);</span>
+            // This is homPointA' * Q * homPointB
+
+<span class="fc" id="L399">            final var perpend = transHomPointA.getElementAt(0, 0);</span>
+
+<span class="fc bfc" id="L401" title="All 2 branches covered.">            return Math.abs(perpend) &lt; threshold;</span>
+<span class="nc" id="L402">        } catch (final WrongSizeException ignore) {</span>
+            // This will never happen
+<span class="nc" id="L404">            return false;</span>
+        }
+    }
+
+    /**
+     * Checks if two points are perpendicular in the geometry base generated by
+     * this quadric.
+     *
+     * @param pointA First point.
+     * @param pointB Second point.
+     * @return True if points are perpendicular, false otherwise.
+     * @see #arePerpendicularPoints(Point3D, Point3D, double)
+     */
+    public boolean arePerpendicularPoints(final Point3D pointA, final Point3D pointB) {
+<span class="fc" id="L418">        return arePerpendicularPoints(pointA, pointB, DEFAULT_PERPENDICULAR_THRESHOLD);</span>
+    }
+
+    /**
+     * Sets the values of the dual quadric corresponding to this quadric
+     * instance into provided dualQuadric instance.
+     * The dual quadric is equal to the inverse of the quadric matrix.
+     *
+     * @param dualQuadric Dual quadric instance where the values of the dual
+     *                    quadric of this quadric instance will be stored.
+     * @throws DualQuadricNotAvailableException Raised if the dual quadric does
+     *                                          not exist because this quadric instance is degenerate (its inverse
+     *                                          cannot be computed).
+     */
+    public void dualQuadric(final DualQuadric dualQuadric) throws DualQuadricNotAvailableException {
+<span class="fc" id="L433">        final var quadricMatrix = asMatrix();</span>
+        try {
+<span class="fc" id="L435">            final var invMatrix = com.irurueta.algebra.Utils.inverse(quadricMatrix);</span>
+
+            // ensure that resulting matrix after inversion is symmetric
+            // by computing the mean of off-diagonal elements
+<span class="fc" id="L439">            final var a = invMatrix.getElementAt(0, 0);</span>
+<span class="fc" id="L440">            final var b = invMatrix.getElementAt(1, 1);</span>
+<span class="fc" id="L441">            final var c = invMatrix.getElementAt(2, 2);</span>
+<span class="fc" id="L442">            final var d = 0.5 * (invMatrix.getElementAt(0, 1) + invMatrix.getElementAt(1, 0));</span>
+<span class="fc" id="L443">            final var e = 0.5 * (invMatrix.getElementAt(2, 1) + invMatrix.getElementAt(1, 2));</span>
+<span class="fc" id="L444">            final var f = 0.5 * (invMatrix.getElementAt(2, 0) + invMatrix.getElementAt(0, 2));</span>
+<span class="fc" id="L445">            final var g = 0.5 * (invMatrix.getElementAt(3, 0) + invMatrix.getElementAt(0, 3));</span>
+<span class="fc" id="L446">            final var h = 0.5 * (invMatrix.getElementAt(3, 1) + invMatrix.getElementAt(1, 3));</span>
+<span class="fc" id="L447">            final var i = 0.5 * (invMatrix.getElementAt(3, 2) + invMatrix.getElementAt(2, 3));</span>
+<span class="fc" id="L448">            final var j = invMatrix.getElementAt(3, 3);</span>
+<span class="fc" id="L449">            dualQuadric.setParameters(a, b, c, d, e, f, g, h, i, j);</span>
+<span class="nc" id="L450">        } catch (final AlgebraException e) {</span>
+<span class="nc" id="L451">            throw new DualQuadricNotAvailableException(e);</span>
+<span class="fc" id="L452">        }</span>
+<span class="fc" id="L453">    }</span>
+
+    /**
+     * Computes the dual quadric of this quadric.
+     * The dual quadric is equal to the inverse of the quadric matrix
+     *
+     * @return A new DualQuadric corresponding to the dual quadric of this
+     * instance.
+     * @throws DualQuadricNotAvailableException Raised if the dual quadric does
+     *                                          not exist because this quadric instance is degenerate (its inverse cannot
+     *                                          be computed).
+     */
+    public DualQuadric getDualQuadric() throws DualQuadricNotAvailableException {
+<span class="fc" id="L466">        final var dualQuadric = new DualQuadric();</span>
+<span class="fc" id="L467">        dualQuadric(dualQuadric);</span>
+<span class="fc" id="L468">        return dualQuadric;</span>
+    }
+
+    /**
+     * Sets parameters of this quadric so that provided points lie within it
+     * (are locus).
+     *
+     * @param point1 1st point.
+     * @param point2 2nd point.
+     * @param point3 3rd point.
+     * @param point4 4th point.
+     * @param point5 5th point.
+     * @param point6 6th point.
+     * @param point7 7th point.
+     * @param point8 8th point.
+     * @param point9 9th point.
+     * @throws CoincidentPointsException Raised if points are coincident or
+     *                                   produce a degenerated configuration.
+     */
+    public final void setParametersFromPoints(
+            final Point3D point1, final Point3D point2, final Point3D point3, final Point3D point4,
+            final Point3D point5, final Point3D point6, final Point3D point7, final Point3D point8,
+            final Point3D point9) throws CoincidentPointsException {
+
+        // normalize points to increase accuracy
+<span class="fc" id="L493">        point1.normalize();</span>
+<span class="fc" id="L494">        point2.normalize();</span>
+<span class="fc" id="L495">        point3.normalize();</span>
+<span class="fc" id="L496">        point4.normalize();</span>
+<span class="fc" id="L497">        point5.normalize();</span>
+<span class="fc" id="L498">        point6.normalize();</span>
+<span class="fc" id="L499">        point7.normalize();</span>
+<span class="fc" id="L500">        point8.normalize();</span>
+<span class="fc" id="L501">        point9.normalize();</span>
+
+        try {
+            // each point belonging to a quadric follows equation:
+            // p' * Q * p = 0 ==&gt;
+            // x^2 + y^2 + z^2 + 2*x*y + 2*x*z + 2*y*z + 2*x*w + 2*y*w +
+            // 2*z*w + w^2 = 0
+
+<span class="fc" id="L509">            final var m = new Matrix(9, 10);</span>
+<span class="fc" id="L510">            var x = point1.getHomX();</span>
+<span class="fc" id="L511">            var y = point1.getHomY();</span>
+<span class="fc" id="L512">            var z = point1.getHomZ();</span>
+<span class="fc" id="L513">            var w = point1.getHomW();</span>
+<span class="fc" id="L514">            m.setElementAt(0, 0, x * x);</span>
+<span class="fc" id="L515">            m.setElementAt(0, 1, y * y);</span>
+<span class="fc" id="L516">            m.setElementAt(0, 2, z * z);</span>
+<span class="fc" id="L517">            m.setElementAt(0, 3, 2.0 * x * y);</span>
+<span class="fc" id="L518">            m.setElementAt(0, 4, 2.0 * x * z);</span>
+<span class="fc" id="L519">            m.setElementAt(0, 5, 2.0 * y * z);</span>
+<span class="fc" id="L520">            m.setElementAt(0, 6, 2.0 * x * w);</span>
+<span class="fc" id="L521">            m.setElementAt(0, 7, 2.0 * y * w);</span>
+<span class="fc" id="L522">            m.setElementAt(0, 8, 2.0 * z * w);</span>
+<span class="fc" id="L523">            m.setElementAt(0, 9, w * w);</span>
+<span class="fc" id="L524">            x = point2.getHomX();</span>
+<span class="fc" id="L525">            y = point2.getHomY();</span>
+<span class="fc" id="L526">            z = point2.getHomZ();</span>
+<span class="fc" id="L527">            w = point2.getHomW();</span>
+<span class="fc" id="L528">            m.setElementAt(1, 0, x * x);</span>
+<span class="fc" id="L529">            m.setElementAt(1, 1, y * y);</span>
+<span class="fc" id="L530">            m.setElementAt(1, 2, z * z);</span>
+<span class="fc" id="L531">            m.setElementAt(1, 3, 2.0 * x * y);</span>
+<span class="fc" id="L532">            m.setElementAt(1, 4, 2.0 * x * z);</span>
+<span class="fc" id="L533">            m.setElementAt(1, 5, 2.0 * y * z);</span>
+<span class="fc" id="L534">            m.setElementAt(1, 6, 2.0 * x * w);</span>
+<span class="fc" id="L535">            m.setElementAt(1, 7, 2.0 * y * w);</span>
+<span class="fc" id="L536">            m.setElementAt(1, 8, 2.0 * z * w);</span>
+<span class="fc" id="L537">            m.setElementAt(1, 9, w * w);</span>
+<span class="fc" id="L538">            x = point3.getHomX();</span>
+<span class="fc" id="L539">            y = point3.getHomY();</span>
+<span class="fc" id="L540">            z = point3.getHomZ();</span>
+<span class="fc" id="L541">            w = point3.getHomW();</span>
+<span class="fc" id="L542">            m.setElementAt(2, 0, x * x);</span>
+<span class="fc" id="L543">            m.setElementAt(2, 1, y * y);</span>
+<span class="fc" id="L544">            m.setElementAt(2, 2, z * z);</span>
+<span class="fc" id="L545">            m.setElementAt(2, 3, 2.0 * x * y);</span>
+<span class="fc" id="L546">            m.setElementAt(2, 4, 2.0 * x * z);</span>
+<span class="fc" id="L547">            m.setElementAt(2, 5, 2.0 * y * z);</span>
+<span class="fc" id="L548">            m.setElementAt(2, 6, 2.0 * x * w);</span>
+<span class="fc" id="L549">            m.setElementAt(2, 7, 2.0 * y * w);</span>
+<span class="fc" id="L550">            m.setElementAt(2, 8, 2.0 * z * w);</span>
+<span class="fc" id="L551">            m.setElementAt(2, 9, w * w);</span>
+<span class="fc" id="L552">            x = point4.getHomX();</span>
+<span class="fc" id="L553">            y = point4.getHomY();</span>
+<span class="fc" id="L554">            z = point4.getHomZ();</span>
+<span class="fc" id="L555">            w = point4.getHomW();</span>
+<span class="fc" id="L556">            m.setElementAt(3, 0, x * x);</span>
+<span class="fc" id="L557">            m.setElementAt(3, 1, y * y);</span>
+<span class="fc" id="L558">            m.setElementAt(3, 2, z * z);</span>
+<span class="fc" id="L559">            m.setElementAt(3, 3, 2.0 * x * y);</span>
+<span class="fc" id="L560">            m.setElementAt(3, 4, 2.0 * x * z);</span>
+<span class="fc" id="L561">            m.setElementAt(3, 5, 2.0 * y * z);</span>
+<span class="fc" id="L562">            m.setElementAt(3, 6, 2.0 * x * w);</span>
+<span class="fc" id="L563">            m.setElementAt(3, 7, 2.0 * y * w);</span>
+<span class="fc" id="L564">            m.setElementAt(3, 8, 2.0 * z * w);</span>
+<span class="fc" id="L565">            m.setElementAt(3, 9, w * w);</span>
+<span class="fc" id="L566">            x = point5.getHomX();</span>
+<span class="fc" id="L567">            y = point5.getHomY();</span>
+<span class="fc" id="L568">            z = point5.getHomZ();</span>
+<span class="fc" id="L569">            w = point5.getHomW();</span>
+<span class="fc" id="L570">            m.setElementAt(4, 0, x * x);</span>
+<span class="fc" id="L571">            m.setElementAt(4, 1, y * y);</span>
+<span class="fc" id="L572">            m.setElementAt(4, 2, z * z);</span>
+<span class="fc" id="L573">            m.setElementAt(4, 3, 2.0 * x * y);</span>
+<span class="fc" id="L574">            m.setElementAt(4, 4, 2.0 * x * z);</span>
+<span class="fc" id="L575">            m.setElementAt(4, 5, 2.0 * y * z);</span>
+<span class="fc" id="L576">            m.setElementAt(4, 6, 2.0 * x * w);</span>
+<span class="fc" id="L577">            m.setElementAt(4, 7, 2.0 * y * w);</span>
+<span class="fc" id="L578">            m.setElementAt(4, 8, 2.0 * z * w);</span>
+<span class="fc" id="L579">            m.setElementAt(4, 9, w * w);</span>
+<span class="fc" id="L580">            x = point6.getHomX();</span>
+<span class="fc" id="L581">            y = point6.getHomY();</span>
+<span class="fc" id="L582">            z = point6.getHomZ();</span>
+<span class="fc" id="L583">            w = point6.getHomW();</span>
+<span class="fc" id="L584">            m.setElementAt(5, 0, x * x);</span>
+<span class="fc" id="L585">            m.setElementAt(5, 1, y * y);</span>
+<span class="fc" id="L586">            m.setElementAt(5, 2, z * z);</span>
+<span class="fc" id="L587">            m.setElementAt(5, 3, 2.0 * x * y);</span>
+<span class="fc" id="L588">            m.setElementAt(5, 4, 2.0 * x * z);</span>
+<span class="fc" id="L589">            m.setElementAt(5, 5, 2.0 * y * z);</span>
+<span class="fc" id="L590">            m.setElementAt(5, 6, 2.0 * x * w);</span>
+<span class="fc" id="L591">            m.setElementAt(5, 7, 2.0 * y * w);</span>
+<span class="fc" id="L592">            m.setElementAt(5, 8, 2.0 * z * w);</span>
+<span class="fc" id="L593">            m.setElementAt(5, 9, w * w);</span>
+<span class="fc" id="L594">            x = point7.getHomX();</span>
+<span class="fc" id="L595">            y = point7.getHomY();</span>
+<span class="fc" id="L596">            z = point7.getHomZ();</span>
+<span class="fc" id="L597">            w = point7.getHomW();</span>
+<span class="fc" id="L598">            m.setElementAt(6, 0, x * x);</span>
+<span class="fc" id="L599">            m.setElementAt(6, 1, y * y);</span>
+<span class="fc" id="L600">            m.setElementAt(6, 2, z * z);</span>
+<span class="fc" id="L601">            m.setElementAt(6, 3, 2.0 * x * y);</span>
+<span class="fc" id="L602">            m.setElementAt(6, 4, 2.0 * x * z);</span>
+<span class="fc" id="L603">            m.setElementAt(6, 5, 2.0 * y * z);</span>
+<span class="fc" id="L604">            m.setElementAt(6, 6, 2.0 * x * w);</span>
+<span class="fc" id="L605">            m.setElementAt(6, 7, 2.0 * y * w);</span>
+<span class="fc" id="L606">            m.setElementAt(6, 8, 2.0 * z * w);</span>
+<span class="fc" id="L607">            m.setElementAt(6, 9, w * w);</span>
+<span class="fc" id="L608">            x = point8.getHomX();</span>
+<span class="fc" id="L609">            y = point8.getHomY();</span>
+<span class="fc" id="L610">            z = point8.getHomZ();</span>
+<span class="fc" id="L611">            w = point8.getHomW();</span>
+<span class="fc" id="L612">            m.setElementAt(7, 0, x * x);</span>
+<span class="fc" id="L613">            m.setElementAt(7, 1, y * y);</span>
+<span class="fc" id="L614">            m.setElementAt(7, 2, z * z);</span>
+<span class="fc" id="L615">            m.setElementAt(7, 3, 2.0 * x * y);</span>
+<span class="fc" id="L616">            m.setElementAt(7, 4, 2.0 * x * z);</span>
+<span class="fc" id="L617">            m.setElementAt(7, 5, 2.0 * y * z);</span>
+<span class="fc" id="L618">            m.setElementAt(7, 6, 2.0 * x * w);</span>
+<span class="fc" id="L619">            m.setElementAt(7, 7, 2.0 * y * w);</span>
+<span class="fc" id="L620">            m.setElementAt(7, 8, 2.0 * z * w);</span>
+<span class="fc" id="L621">            m.setElementAt(7, 9, w * w);</span>
+<span class="fc" id="L622">            x = point9.getHomX();</span>
+<span class="fc" id="L623">            y = point9.getHomY();</span>
+<span class="fc" id="L624">            z = point9.getHomZ();</span>
+<span class="fc" id="L625">            w = point9.getHomW();</span>
+<span class="fc" id="L626">            m.setElementAt(8, 0, x * x);</span>
+<span class="fc" id="L627">            m.setElementAt(8, 1, y * y);</span>
+<span class="fc" id="L628">            m.setElementAt(8, 2, z * z);</span>
+<span class="fc" id="L629">            m.setElementAt(8, 3, 2.0 * x * y);</span>
+<span class="fc" id="L630">            m.setElementAt(8, 4, 2.0 * x * z);</span>
+<span class="fc" id="L631">            m.setElementAt(8, 5, 2.0 * y * z);</span>
+<span class="fc" id="L632">            m.setElementAt(8, 6, 2.0 * x * w);</span>
+<span class="fc" id="L633">            m.setElementAt(8, 7, 2.0 * y * w);</span>
+<span class="fc" id="L634">            m.setElementAt(8, 8, 2.0 * z * w);</span>
+<span class="fc" id="L635">            m.setElementAt(8, 9, w * w);</span>
+
+            // normalize each row to increase accuracy
+<span class="fc" id="L638">            final var row = new double[10];</span>
+            double rowNorm;
+<span class="fc bfc" id="L640" title="All 2 branches covered.">            for (var j = 0; j &lt; 9; j++) {</span>
+<span class="fc" id="L641">                m.getSubmatrixAsArray(j, 0, j, 9, row);</span>
+<span class="fc" id="L642">                rowNorm = com.irurueta.algebra.Utils.normF(row);</span>
+<span class="fc bfc" id="L643" title="All 2 branches covered.">                for (var i = 0; i &lt; 10; i++) {</span>
+<span class="fc" id="L644">                    m.setElementAt(j, i, m.getElementAt(j, i) / rowNorm);</span>
+                }
+            }
+
+<span class="fc" id="L648">            final var decomposer = new SingularValueDecomposer(m);</span>
+<span class="fc" id="L649">            decomposer.decompose();</span>
+
+<span class="fc bfc" id="L651" title="All 2 branches covered.">            if (decomposer.getRank() &lt; 9) {</span>
+<span class="fc" id="L652">                throw new CoincidentPointsException();</span>
+            }
+
+            // the right null-space of m contains the parameters a, b, c, d, e ,f
+            // of the conic
+<span class="fc" id="L657">            final var v = decomposer.getV();</span>
+
+<span class="fc" id="L659">            final var a = v.getElementAt(0, 9);</span>
+<span class="fc" id="L660">            final var b = v.getElementAt(1, 9);</span>
+<span class="fc" id="L661">            final var c = v.getElementAt(2, 9);</span>
+<span class="fc" id="L662">            final var d = v.getElementAt(3, 9);</span>
+
+<span class="fc" id="L664">            final var f = v.getElementAt(4, 9);</span>
+<span class="fc" id="L665">            final var e = v.getElementAt(5, 9);</span>
+
+<span class="fc" id="L667">            final var g = v.getElementAt(6, 9);</span>
+<span class="fc" id="L668">            final var h = v.getElementAt(7, 9);</span>
+<span class="fc" id="L669">            final var i = v.getElementAt(8, 9);</span>
+<span class="fc" id="L670">            final var j = v.getElementAt(9, 9);</span>
+
+<span class="fc" id="L672">            setParameters(a, b, c, d, e, f, g, h, i, j);</span>
+<span class="nc" id="L673">        } catch (final AlgebraException ex) {</span>
+<span class="nc" id="L674">            throw new CoincidentPointsException(ex);</span>
+<span class="fc" id="L675">        }</span>
+<span class="fc" id="L676">    }</span>
+
+    /**
+     * Returns a plane tangent to this quadric at provided point, as long as
+     * the provided point is locus of this quadric.
+     *
+     * @param point point where plane must be tangent to quadric.
+     * @return a plane tangent to this quadric.
+     * @throws NotLocusException if provided point is not locus of this quadric.
+     */
+    public Plane getTangentPlaneAt(final Point3D point) throws NotLocusException {
+<span class="fc" id="L687">        final var plane = new Plane();</span>
+<span class="fc" id="L688">        tangentPlaneAt(point, plane, DEFAULT_LOCUS_THRESHOLD);</span>
+<span class="fc" id="L689">        return plane;</span>
+
+    }
+
+    /**
+     * Computes a plane tangent to this quadric at provided point, as long as
+     * the provided point is locus of this quadric up to provided threshold.
+     *
+     * @param point     point where plane must be tangent to quadric.
+     * @param plane     plane where computed result will be stored.
+     * @param threshold threshold to determine if provided point is locus or not
+     *                  of this quadric. Usually this is a small value close to zero.
+     * @throws NotLocusException        if provided point is not locus of this quadric.
+     * @throws IllegalArgumentException if provided threshold is negative.
+     */
+    public void tangentPlaneAt(final Point3D point, final Plane plane, final double threshold)
+            throws NotLocusException {
+
+<span class="pc bpc" id="L707" title="1 of 2 branches missed.">        if (!isLocus(point, threshold)) {</span>
+<span class="nc" id="L708">            throw new NotLocusException();</span>
+        }
+
+<span class="fc" id="L711">        point.normalize();</span>
+<span class="fc" id="L712">        normalize();</span>
+
+<span class="fc" id="L714">        final var q = asMatrix();</span>
+
+        try {
+<span class="fc" id="L717">            final var p = new Matrix(Point3D.POINT3D_HOMOGENEOUS_COORDINATES_LENGTH, 1);</span>
+<span class="fc" id="L718">            p.setElementAt(0, 0, point.getHomX());</span>
+<span class="fc" id="L719">            p.setElementAt(1, 0, point.getHomY());</span>
+<span class="fc" id="L720">            p.setElementAt(2, 0, point.getHomZ());</span>
+<span class="fc" id="L721">            p.setElementAt(3, 0, point.getHomW());</span>
+
+<span class="fc" id="L723">            q.multiply(p);</span>
+<span class="nc" id="L724">        } catch (final WrongSizeException ignore) {</span>
+            // never happens
+<span class="fc" id="L726">        }</span>
+
+<span class="fc" id="L728">        plane.setParameters(q.getElementAt(0, 0), q.getElementAt(1, 0),</span>
+<span class="fc" id="L729">                q.getElementAt(2, 0), q.getElementAt(3, 0));</span>
+<span class="fc" id="L730">    }</span>
+
+    /**
+     * Intersects this quadric with provided plane.
+     * Notice that result of intersection is expressed on original quadric
+     * coordinates.
+     * If resulting conic needs to be expressed in terms of plane coordinates,
+     * then the plane and the conic must be rotated so that the plane becomes
+     * an xy-plane.
+     *
+     * @param plane  plane to intersect this quadric with.
+     * @param result instance where resulting intersection will be stored.
+     */
+    public void intersectWith(final Plane plane, final Conic result) {
+        // A plane follows expression: A*x + B*y + C*z + D*w = 0
+
+        // A quadric has the following matrix form:
+        // Q =   [A  D   F   G]
+        //       [D  B   E   H]
+        //       [F  E   C   I]
+        //       [G  H   I   J]
+        // [x y z w][A D F G][x] = [x y z w][A*x + D*y + F*z + G*w] =
+        //          [D B E H][y]            [D*x + B*y + E*z + H*w]
+        //          [F E C I][z]            [F*x + E*y + C*z + I*w]
+        //          [G H I J][w]            [G*x + H*y + I*z + J*w]
+        // = A*x^2 + D*x*y + F*x*z + G*x*w + D*x*y + B*y^2 + E*y*z + H*y*w +
+        // F*x*z + E*y*z + C*z^2 + I*z*w + G*x*w + H*y*w + I*z*w + J*w^2 =
+        // = A*x^2 + B*y^2 + C*z^2 + 2*D*x*y + 2*E*y*z + 2*F*x*z + 2*G*x*w + 2*H*y*w + 2*I*z*w + J*w^2
+        // which follows expression:
+        // A*x^2 + B*y^2 + C*z^2 + 2*D*x*y + 2*E*y*z + 2*F*x*z + 2*G*x*w + 2*H*y*w + 2*I*z*w + J*w^2 = 0
+
+        // A conic has the following matrix form:
+        // C = [A    B   D]
+        //     [B    C   E]
+        //     [D    E   F]
+        // [x y w][A B D][x] = [x y w][A*x + B*y + D*w] =
+        //        [B C E][y]          [B*x + C*y + E*w]
+        //        [D E F][w]          [D*x + E*y + F*w]
+        // = A*x^2 + B*x*y + D*x*w + B*x*y + C*y^2 + E*y*w + D*x*w + E*y*w + F*w^2 =
+        // = A*x^2 + 2*B*x*y + C*y^2 + 2*D*x*w + 2*E*y*w + F*w^2
+        // which follows expression:
+        // A*x^2 + 2*B*x*y + C*y^2 + 2*D*x*w + 2*E*y*w + F*w^2 = 0
+
+        // Quadric parameters
+<span class="fc" id="L774">        final var aQ = getA();</span>
+<span class="fc" id="L775">        final var bQ = getB();</span>
+<span class="fc" id="L776">        final var cQ = getC();</span>
+<span class="fc" id="L777">        final var dQ = getD();</span>
+<span class="fc" id="L778">        final var eQ = getE();</span>
+<span class="fc" id="L779">        final var fQ = getF();</span>
+<span class="fc" id="L780">        final var gQ = getG();</span>
+<span class="fc" id="L781">        final var hQ = getH();</span>
+<span class="fc" id="L782">        final var iQ = getI();</span>
+<span class="fc" id="L783">        final var jQ = getJ();</span>
+
+        // Plane parameters
+<span class="fc" id="L786">        final var aP = plane.getA();</span>
+<span class="fc" id="L787">        final var bP = plane.getB();</span>
+<span class="fc" id="L788">        final var cP = plane.getC();</span>
+<span class="fc" id="L789">        final var dP = plane.getD();</span>
+
+        // we solve the following system of equations:
+        // aQ*x^2 + bQ*y^2 + cQ*z^2 + 2*dQ*x*y + 2*eQ*y*z + 2*fQ*x*z + 2*gQ*x*w + 2*hQ*y*w + 2*iQ*z*w + jQ*w^2 = 0
+        // aP*x + bP*y + cP*z + dP*w = 0
+
+        // Isolating z in plane equation:
+        // z = (- aP*x - bP*y - dP*w)/cP
+
+        // and substituting in quadric equation:
+        // aQ*x^2 + bQ*y^2 + cQ*(- aP*x - bP*y - dP*w)^2/cP^2 + 2*dQ*x*y +
+        // 2*eQ*y*(- aP*x - bP*y - dP*w)/cP + 2*fQ*x*(- aP*x - bP*y - dP*w)/cP +
+        // 2*gQ*x*w + 2*hQ*y*w + 2*iQ*(- aP*x - bP*y - dP*w)/cP*w + jQ*w^2 = 0
+
+        // aQ*x^2 + bQ*y^2 + cQ*(- aP*x - bP*y - dP*w)^2/cP^2 + 2*dQ*x*y +
+        // -2*eQ*aP/cP*x*y -2*eQ*bP/cP*y^2 -2*eQ*dP/cP*y*w +
+        // -2*fQ*aP/cP*x^2 -2*fQ*bP/cP*x*y -2*fQ*dP/cP*x*w +
+        // 2*gQ*x*w + 2*hQ*y*w +
+        // -2*iQ*aP/cP*x*w -2*iQ*bP/cP*y*w -2*iQ*dP/cP*w^2 +
+        // jQ*w^2 = 0
+
+        // aQ*x^2 + bQ*y^2 +
+        // aP^2*cQ/cP^2*x^2 + 2*aP*bP*cQ/cP^2*x*y + 2*aP*cQ*dP/cP^2*x*w +
+        // bP^2*cQ/cP^2*y^2 + 2*bP*cQ*dP/cP^2*y*w + cQ*dP^2/cP^2*w^2 +
+        // 2*dQ*x*y +
+        // -2*eQ*aP/cP*x*y -2*eQ*bP/cP*y^2 -2*eQ*dP/cP*y*w +
+        // -2*fQ*aP/cP*x^2 -2*fQ*bP/cP*x*y -2*fQ*dP/cP*x*w +
+        // 2*gQ*x*w + 2*hQ*y*w +
+        // -2*iQ*aP/cP*x*w -2*iQ*bP/cP*y*w -2*iQ*dP/cP*w^2 +
+        // jQ*w^2 = 0
+
+        // (aQ + aP^2*cQ/cP^2 -2*fQ*aP/cP)*x^2 +
+        // (2*aP*bP*cQ/cP^2 + 2*dQ -2*eQ*aP/cP -2*fQ*bP/cP)*x*y +
+        // (bQ + bP^2*cQ/cP^2 -2*eQ*bP/cP)*y^2 +
+        // (2*aP*cQ*dP/cP^2 -2*fQ*dP/cP + 2*gQ -2*iQ*aP/cP)*x*w +
+        // (2*bP*cQ*dP/cP^2 -2*eQ*dP/cP + 2*hQ -2*iQ*bP/cP)*y*w +
+        // (cQ*dP^2/cP^2 -2*iQ*dP/cP + jQ)*w^2 = 0
+
+
+        // (aQ - 2*aP*fQ/cP + cQ*aP^2/cP^2)*x^2 +
+        // 2*(dQ - bP*fQ/cP - eQ*aP/cP + aP*bP*cQ/cP^2)*x*y +
+        // 2*(gQ - dP*fQ/cP - aP*iQ/cP + cQ*aP*dP/cP^2)*x*w +
+        // (bQ - 2*bP*eQ/cP + cQ*bP^2/cP^2)*y^2 +
+        // 2*(hQ - bP*iQ/cP - eQ*dP/cP + cQ*bP*dP/cP^2)*y*w +
+        // (jQ - 2*dP*iQ/cP + cQ*dP^2/cP^2)*w^2 = 0
+
+
+        // Comparing with conic equation:
+        // aC*x^2 + 2*bC*x*y + 2*dC*x*w + cC*y^2 + 2*eC*y*w + fC*w^2 = 0
+
+        // then conic parameters become:
+        // aC = aQ - 2*aP*fQ/cP + cQ*aP^2/cP^2
+        // bC = dQ - bP*fQ/cP - eQ*aP/cP + aP*bP*cQ/cP^2
+        // cC = bQ - 2*bP*eQ/cP + cQ*bP^2/cP^2
+        // dC = gQ - dP*fQ/cP - aP*iQ/cP + cQ*aP*dP/cP^2
+        // eC = hQ - bP*iQ/cP - eQ*dP/cP + cQ*bP*dP/cP^2
+        // fC = jQ - 2*dP*iQ/cP + cQ*dP^2/cP^2
+
+<span class="fc" id="L847">        final var aP2 = aP * aP;</span>
+<span class="fc" id="L848">        final var bP2 = bP * bP;</span>
+<span class="fc" id="L849">        final var cP2 = cP * cP;</span>
+<span class="fc" id="L850">        final var dP2 = dP * dP;</span>
+
+<span class="fc" id="L852">        final var aC = aQ - 2.0 * aP * fQ / cP + cQ * aP2 / cP2;</span>
+<span class="fc" id="L853">        final var bC = dQ - bP * fQ / cP - eQ * aP / cP + aP * bP * cQ / cP2;</span>
+<span class="fc" id="L854">        final var cC = bQ - 2.0 * bP * eQ / cP + cQ * bP2 / cP2;</span>
+<span class="fc" id="L855">        final var dC = gQ - dP * fQ / cP - aP * iQ / cP + cQ * aP * dP / cP2;</span>
+<span class="fc" id="L856">        final var eC = hQ - bP * iQ / cP - eQ * dP / cP + cQ * bP * dP / cP2;</span>
+<span class="fc" id="L857">        final var fC = jQ - 2.0 * dP * iQ / cP + cQ * dP2 / cP2;</span>
+
+<span class="fc" id="L859">        result.setParameters(aC, bC, cC, dC, eC, fC);</span>
+<span class="fc" id="L860">    }</span>
+
+    /**
+     * Intersects this quadric with provided plane.
+     *
+     * @param plane plane to intersect this quadric with.
+     * @return conic resulting from the intersection.
+     */
+    public Conic intersectWith(final Plane plane) {
+<span class="fc" id="L869">        final var result = new Conic();</span>
+<span class="fc" id="L870">        intersectWith(plane, result);</span>
+<span class="fc" id="L871">        return result;</span>
+    }
+
+    /**
+     * Gets the point of this quadric that is closest to provided point, using
+     * {@link #DEFAULT_LOCUS_THRESHOLD} as threshold to detect degenerate
+     * quadrics.
+     * &lt;p&gt;
+     * See {@link #closestPoint(Point3D, Point3D, double)} for details about the
+     * algorithm and its references. Provided point is not modified.
+     *
+     * @param point point whose closest point on this quadric is wanted. It must
+     *              be a finite point (i.e. not at infinity).
+     * @return a new point containing the closest point of this quadric.
+     * @throws DegenerateQuadricException if this quadric is degenerate or has no
+     *                                    real points.
+     * @throws IllegalArgumentException   if provided point is not finite.
+     */
+    public Point3D getClosestPoint(final Point3D point) throws DegenerateQuadricException {
+<span class="fc" id="L890">        return getClosestPoint(point, DEFAULT_LOCUS_THRESHOLD);</span>
+    }
+
+    /**
+     * Gets the point of this quadric that is closest to provided point.
+     * &lt;p&gt;
+     * See {@link #closestPoint(Point3D, Point3D, double)} for details about the
+     * algorithm and its references. Provided point is not modified.
+     *
+     * @param point     point whose closest point on this quadric is wanted. It
+     *                  must be a finite point (i.e. not at infinity).
+     * @param threshold relative threshold used to detect degenerate quadrics.
+     * @return a new point containing the closest point of this quadric.
+     * @throws DegenerateQuadricException if this quadric is degenerate or has no
+     *                                    real points.
+     * @throws IllegalArgumentException   if provided threshold is negative or
+     *                                    provided point is not finite.
+     */
+    public Point3D getClosestPoint(final Point3D point, final double threshold) throws DegenerateQuadricException {
+<span class="fc" id="L909">        final var result = Point3D.create();</span>
+<span class="fc" id="L910">        closestPoint(point, result, threshold);</span>
+<span class="fc" id="L911">        return result;</span>
+    }
+
+    /**
+     * Computes the point of this quadric that is closest to provided point.
+     * &lt;p&gt;
+     * The quadric is expressed as {@code x'Ax + 2g'x + j = 0}, where
+     * {@code A = [[a, d, f], [d, b, e], [f, e, c]]} is the upper-left 3x3 block
+     * of the quadric matrix, {@code g = (g, h, i)}, {@code j} is the last
+     * element of the quadric matrix and {@code x} are inhomogeneous
+     * coordinates. The closest point {@code x} to a point {@code p} is a
+     * stationary point of {@code |x - p|^2} subject to the quadric constraint,
+     * so the Lagrange multiplier method gives
+     * {@code (I + lambda * A) x = p - lambda * g} (i.e. the vector from the
+     * closest point to the query point is normal to the quadric).
+     * &lt;p&gt;
+     * Diagonalizing {@code A = R diag(m1, m2, m3) R'} (Jacobi eigenvalue
+     * algorithm for symmetric matrices) and expressing {@code p} and {@code g}
+     * in the rotated frame ({@code q = R'p}, {@code h = R'g}) gives
+     * {@code u_i = (q_i - lambda * h_i) / (1 + lambda * m_i)}, and replacing
+     * those values into the quadric equation
+     * {@code sum_i(m_i u_i^2 + 2 h_i u_i) + j = 0} yields, after multiplying by
+     * {@code prod_i (1 + lambda * m_i)^2}, the polynomial
+     * {@code sum_i [m_i (q_i - lambda h_i)^2 + 2 h_i (q_i - lambda h_i)
+     * (1 + lambda m_i)] prod_{k != i} (1 + lambda m_k)^2
+     * + j prod_i (1 + lambda m_i)^2 = 0} of degree at most 6 in
+     * {@code lambda}. Its real roots (found with
+     * {@link LaguerrePolynomialRootsEstimator}, or by real-root isolation and
+     * {@link BrentSingleRootEstimator} if Laguerre's method fails to converge,
+     * and polished with Newton steps that are only accepted when they reduce
+     * the value of the polynomial) give the candidate points.
+     * &lt;p&gt;
+     * Principal axes along which the query point has a vanishing component
+     * (e.g. a query point on a principal plane or axis of an ellipsoid, or the
+     * center of a sphere) are excluded from the polynomial, and the &quot;hard case&quot;
+     * where {@code lambda = -1 / m_i} (so that the component along such axis is
+     * not determined by the stationarity condition) is solved separately.
+     * Repeated eigenvalues (spheres, spheroids and other quadrics of
+     * revolution) are handled by choosing, within the eigenspace of the
+     * repeated eigenvalue, an axis aligned with the query point, so that the
+     * remaining axes of such eigenspace become hard-case axes. If the query
+     * point is the center of a sphere, any point of the sphere is equally close
+     * and the one along the positive x axis from the center is returned.
+     * &lt;p&gt;
+     * When the query point is close to (but not on) a principal plane, the
+     * polynomial has nearly repeated roots that cannot be accurately estimated,
+     * so every candidate (including approximate hard-case candidates) is
+     * refined with Newton's method on the Lagrange system
+     * {@code (I + lambda * A) x = p - lambda * g}, {@code x'Ax + 2g'x + j = 0}.
+     * Refinements that do not converge, and candidates not lying on the
+     * quadric, are discarded, and the candidate
+     * nearest to {@code p} is returned after a few Newton steps projecting it
+     * onto the quadric.
+     * Ellipsoids, spheres, paraboloids, hyperboloids of one and two sheets and
+     * elliptic, hyperbolic and parabolic cylinders are handled uniformly.
+     * &lt;p&gt;
+     * To make results and tolerances independent of the size, position and
+     * scale of the quadric, the computation is done in a canonical frame whose
+     * origin is the center of the quadric (central quadrics and cylinders) or
+     * its vertex (paraboloids and parabolic cylinders), whose axes are the
+     * principal axes of the quadric, and whose unit length is a characteristic
+     * length of the quadric (largest semi-axis or focal parameter).
+     * &lt;p&gt;
+     * References:
+     * &lt;ul&gt;
+     * &lt;li&gt;D. Eberly. &quot;Distance from a Point to an Ellipse, an Ellipsoid, or a
+     * Hyperellipsoid&quot;. Geometric Tools, 2013 (last modified 2020).
+     * &lt;a href=&quot;https://www.geometrictools.com/Documentation/DistancePointEllipseEllipsoid.pdf&quot;&gt;
+     * https://www.geometrictools.com/Documentation/DistancePointEllipseEllipsoid.pdf&lt;/a&gt;
+     * (normal of the closest point directed towards the query point,
+     * stationarity condition in terms of a scalar multiplier, conversion to a
+     * polynomial of degree 6, reduction of spheres and spheroids, and hard
+     * cases of query points with vanishing components along the principal
+     * axes).&lt;/li&gt;
+     * &lt;li&gt;&quot;Quadric&quot;. Wikipedia.
+     * &lt;a href=&quot;https://en.wikipedia.org/wiki/Quadric&quot;&gt;
+     * https://en.wikipedia.org/wiki/Quadric&lt;/a&gt; (matrix form of a quadric and
+     * classification of quadrics and degenerate quadrics).&lt;/li&gt;
+     * &lt;/ul&gt;
+     * Provided point is not modified.
+     *
+     * @param point     point whose closest point on this quadric is wanted. It
+     *                  must be a finite point (i.e. not at infinity).
+     * @param result    instance where the closest point will be stored.
+     * @param threshold relative threshold used to detect degenerate quadrics (the
+     *                  value of the quadric equation at its center, or the
+     *                  linear term along the axis of a paraboloid, must be larger
+     *                  than this fraction of the terms it is computed from).
+     *                  Values below 1e-13 (including zero) are raised to 1e-13,
+     *                  since those tests are always affected by rounding
+     *                  errors. Repeated eigenvalues (quadrics of revolution) are
+     *                  detected with an internal tolerance that does not depend
+     *                  on this threshold.
+     * @throws DegenerateQuadricException if this quadric is degenerate (such as a
+     *                                    cone, a single point, a line, a plane or
+     *                                    a pair of planes), has no real points
+     *                                    (such as an imaginary ellipsoid), or the
+     *                                    numerical computation fails.
+     * @throws IllegalArgumentException   if provided threshold is negative or
+     *                                    provided point is not finite.
+     */
+    public void closestPoint(final Point3D point, final Point3D result, final double threshold)
+            throws DegenerateQuadricException {
+<span class="fc bfc" id="L1014" title="All 2 branches covered.">        if (threshold &lt; MIN_THRESHOLD) {</span>
+<span class="fc" id="L1015">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L1018">        final var p = new double[]{point.getInhomX(), point.getInhomY(), point.getInhomZ()};</span>
+<span class="fc bfc" id="L1019" title="All 2 branches covered.">        if (!Arrays.stream(p).allMatch(Double::isFinite)) {</span>
+<span class="fc" id="L1020">            throw new IllegalArgumentException();</span>
+        }
+
+        final double[] x;
+        try {
+<span class="fc" id="L1025">            x = computeClosestPoint(p, threshold);</span>
+<span class="nc" id="L1026">        } catch (final RuntimeException ex) {</span>
+<span class="nc" id="L1027">            throw new DegenerateQuadricException(ex);</span>
+<span class="fc" id="L1028">        }</span>
+<span class="fc" id="L1029">        result.setInhomogeneousCoordinates(x[0], x[1], x[2]);</span>
+<span class="fc" id="L1030">    }</span>
+
+    /**
+     * Gets the shortest (euclidean) distance from provided point to this
+     * quadric, using {@link #DEFAULT_LOCUS_THRESHOLD} as threshold to detect
+     * degenerate quadrics.
+     * &lt;p&gt;
+     * See {@link #closestPoint(Point3D, Point3D, double)} for details about the
+     * algorithm and its references. Provided point is not modified.
+     *
+     * @param point point to compute the distance from. It must be a finite
+     *              point (i.e. not at infinity).
+     * @return shortest distance to this quadric (non-negative).
+     * @throws DegenerateQuadricException if this quadric is degenerate or has no
+     *                                    real points.
+     * @throws IllegalArgumentException   if provided point is not finite.
+     */
+    public double getShortestDistance(final Point3D point) throws DegenerateQuadricException {
+<span class="fc" id="L1048">        return getShortestDistance(point, DEFAULT_LOCUS_THRESHOLD);</span>
+    }
+
+    /**
+     * Gets the shortest (euclidean) distance from provided point to this
+     * quadric.
+     * &lt;p&gt;
+     * See {@link #closestPoint(Point3D, Point3D, double)} for details about the
+     * algorithm and its references. Provided point is not modified.
+     *
+     * @param point     point to compute the distance from. It must be a finite
+     *                  point (i.e. not at infinity).
+     * @param threshold relative threshold used to detect degenerate quadrics.
+     * @return shortest distance to this quadric (non-negative).
+     * @throws DegenerateQuadricException if this quadric is degenerate or has no
+     *                                    real points.
+     * @throws IllegalArgumentException   if provided threshold is negative or
+     *                                    provided point is not finite.
+     */
+    public double getShortestDistance(final Point3D point, final double threshold)
+            throws DegenerateQuadricException {
+<span class="fc" id="L1069">        final var closest = getClosestPoint(point, threshold);</span>
+<span class="fc" id="L1070">        return point.distanceTo(closest);</span>
+    }
+
+    /**
+     * Computes inhomogeneous coordinates of the point of this quadric closest
+     * to provided inhomogeneous coordinates.
+     * &lt;p&gt;
+     * To make the computation independent of the size, position and scale of
+     * the quadric, coordinates are first expressed in a canonical frame (see
+     * {@link #computeCanonicalForm(double[], double[], double, double)}).
+     *
+     * @param p         inhomogeneous coordinates of the query point.
+     * @param threshold relative threshold to detect degenerate quadrics.
+     * @return array containing inhomogeneous coordinates of the closest point.
+     * @throws DegenerateQuadricException if this quadric is degenerate or has no
+     *                                    real points.
+     */
+    private double[] computeClosestPoint(final double[] p, final double threshold)
+            throws DegenerateQuadricException {
+<span class="fc" id="L1089">        final var a = getA();</span>
+<span class="fc" id="L1090">        final var b = getB();</span>
+<span class="fc" id="L1091">        final var c = getC();</span>
+<span class="fc" id="L1092">        final var d = getD();</span>
+<span class="fc" id="L1093">        final var e = getE();</span>
+<span class="fc" id="L1094">        final var f = getF();</span>
+<span class="fc" id="L1095">        final var g = getG();</span>
+<span class="fc" id="L1096">        final var h = getH();</span>
+<span class="fc" id="L1097">        final var i = getI();</span>
+<span class="fc" id="L1098">        final var j = getJ();</span>
+
+        // normalize parameters so that the quadric matrix has unit Frobenius norm
+<span class="fc" id="L1101">        final var norm = Math.sqrt(a * a + b * b + c * c + j * j</span>
+                + 2.0 * (d * d + e * e + f * f + g * g + h * h + i * i));
+<span class="pc bpc" id="L1103" title="1 of 4 branches missed.">        if (norm == 0.0 || !Double.isFinite(norm)) {</span>
+<span class="fc" id="L1104">            throw new DegenerateQuadricException();</span>
+        }
+
+<span class="fc" id="L1107">        final var quadratic = createSquareMatrix(DIMENSIONS,</span>
+                a / norm, d / norm, f / norm,
+                d / norm, b / norm, e / norm,
+                f / norm, e / norm, c / norm);
+<span class="fc" id="L1111">        final var linear = new double[]{g / norm, h / norm, i / norm};</span>
+<span class="fc" id="L1112">        final var constant = j / norm;</span>
+
+        // A = R diag(m) R', where columns of R are the eigenvectors of A
+<span class="fc" id="L1115">        final var rotation = createSquareMatrix(DIMENSIONS);</span>
+<span class="fc" id="L1116">        final var eigenvalues = symmetricEigenDecomposition(quadratic, rotation);</span>
+<span class="fc" id="L1117">        final var rotatedLinear = rotateToPrincipalAxes(rotation, linear);</span>
+<span class="fc" id="L1118">        final var rotatedPoint = rotateToPrincipalAxes(rotation, p);</span>
+
+<span class="fc" id="L1120">        final var canonical = computeCanonicalForm(eigenvalues, rotatedLinear, constant, threshold);</span>
+<span class="fc" id="L1121">        final var length = canonical[CANONICAL_LENGTH_POS];</span>
+
+        // quadric and query point expressed in canonical coordinates v such that u = origin + length * v
+<span class="fc" id="L1124">        final var query = new double[DIMENSIONS];</span>
+<span class="fc bfc" id="L1125" title="All 2 branches covered.">        for (var k = 0; k &lt; DIMENSIONS; k++) {</span>
+<span class="fc" id="L1126">            query[k] = (rotatedPoint[k] - canonical[k]) / length;</span>
+        }
+<span class="fc" id="L1128">        final var canonicalEigenvalues = Arrays.copyOfRange(canonical, CANONICAL_EIGENVALUES_POS,</span>
+                CANONICAL_EIGENVALUES_POS + DIMENSIONS);
+<span class="fc" id="L1130">        final var canonicalLinear = Arrays.copyOfRange(canonical, CANONICAL_LINEAR_POS,</span>
+                CANONICAL_LINEAR_POS + DIMENSIONS);
+
+<span class="fc" id="L1133">        final var v = computeClosestPointInCanonicalForm(canonicalEigenvalues, canonicalLinear,</span>
+                canonical[CANONICAL_CONSTANT_POS], query, rotation);
+
+<span class="fc" id="L1136">        final var u = new double[DIMENSIONS];</span>
+<span class="fc bfc" id="L1137" title="All 2 branches covered.">        for (var k = 0; k &lt; DIMENSIONS; k++) {</span>
+<span class="fc" id="L1138">            u[k] = canonical[k] + length * v[k];</span>
+        }
+<span class="fc" id="L1140">        return rotateFromPrincipalAxes(rotation, u);</span>
+    }
+
+    /**
+     * Computes the canonical form of a quadric expressed in its principal axes
+     * as {@code sum_i(m_i u_i^2 + 2 h_i u_i) + j = 0}, and checks that the
+     * quadric is not degenerate and has real points.
+     * &lt;p&gt;
+     * For central quadrics (ellipsoids and hyperboloids) and cylinders whose
+     * axis has no linear term, the origin of the canonical frame is the center
+     * (or a point of the axis) of the quadric and its unit length the largest
+     * semi-axis. For paraboloids and parabolic cylinders the origin is the
+     * vertex and the unit length the focal parameter. Degeneracy is detected
+     * with relative tests (cancellation of the terms evaluating the quadric at
+     * its center, or vanishing linear term along the null space of the
+     * quadratic part), so that it does not depend on the size or position of
+     * the quadric.
+     *
+     * @param eigenvalues eigenvalues of the normalized quadratic part.
+     * @param linear      normalized linear term expressed in the principal axes.
+     * @param constant    normalized constant term.
+     * @param threshold   relative threshold to detect degenerate quadrics.
+     * @return array containing the origin of the canonical frame (3 values,
+     * expressed in principal axes), the unit length of the canonical frame,
+     * the eigenvalues (3 values), the linear term (3 values) and the constant
+     * term of the quadric in the canonical frame.
+     * @throws DegenerateQuadricException if quadric is degenerate or has no real
+     *                                    points.
+     */
+    private static double[] computeCanonicalForm(
+            final double[] eigenvalues, final double[] linear, final double constant, final double threshold)
+            throws DegenerateQuadricException {
+        // tests below are always affected by rounding errors, so the threshold has a lower bound
+<span class="fc" id="L1173">        final var effectiveThreshold = Math.max(threshold, MIN_DEGENERACY_THRESHOLD);</span>
+<span class="fc" id="L1174">        var maxEigenvalue = 0.0;</span>
+<span class="fc bfc" id="L1175" title="All 2 branches covered.">        for (final var eigenvalue : eigenvalues) {</span>
+<span class="fc" id="L1176">            maxEigenvalue = Math.max(maxEigenvalue, Math.abs(eigenvalue));</span>
+        }
+<span class="fc bfc" id="L1178" title="All 2 branches covered.">        if (maxEigenvalue == 0.0) {</span>
+            // no quadratic terms: a plane or no points at all
+<span class="fc" id="L1180">            throw new DegenerateQuadricException();</span>
+        }
+
+<span class="fc" id="L1183">        final var isNull = new boolean[DIMENSIONS];</span>
+<span class="fc" id="L1184">        var nullCount = 0;</span>
+<span class="fc" id="L1185">        var nullLinear2 = 0.0;</span>
+<span class="fc" id="L1186">        var linear2 = 0.0;</span>
+<span class="fc" id="L1187">        var minEigenvalue = Double.POSITIVE_INFINITY;</span>
+<span class="fc" id="L1188">        var inverseSum = 0.0;</span>
+<span class="fc" id="L1189">        final var origin = new double[DIMENSIONS];</span>
+<span class="fc bfc" id="L1190" title="All 2 branches covered.">        for (var k = 0; k &lt; DIMENSIONS; k++) {</span>
+<span class="fc" id="L1191">            linear2 += linear[k] * linear[k];</span>
+<span class="fc bfc" id="L1192" title="All 2 branches covered.">            isNull[k] = Math.abs(eigenvalues[k]) &lt;= NULL_EIGENVALUE_THRESHOLD * maxEigenvalue;</span>
+<span class="fc bfc" id="L1193" title="All 2 branches covered.">            if (isNull[k]) {</span>
+<span class="fc" id="L1194">                nullCount++;</span>
+<span class="fc" id="L1195">                nullLinear2 += linear[k] * linear[k];</span>
+            } else {
+<span class="fc" id="L1197">                minEigenvalue = Math.min(minEigenvalue, Math.abs(eigenvalues[k]));</span>
+<span class="fc" id="L1198">                origin[k] = -linear[k] / eigenvalues[k];</span>
+<span class="fc" id="L1199">                inverseSum += linear[k] * linear[k] / eigenvalues[k];</span>
+            }
+        }
+
+<span class="fc" id="L1203">        final var nullLinear = Math.sqrt(nullLinear2);</span>
+<span class="fc bfc" id="L1204" title="All 4 branches covered.">        final var parabolic = nullCount &gt; 0 &amp;&amp; nullLinear &gt; effectiveThreshold * Math.sqrt(linear2);</span>
+
+        final double length;
+        final double canonicalConstant;
+<span class="fc bfc" id="L1208" title="All 2 branches covered.">        if (parabolic) {</span>
+            // paraboloid or parabolic cylinder: origin at vertex
+<span class="fc" id="L1210">            final var s = (inverseSum - constant) / (2.0 * nullLinear);</span>
+<span class="fc bfc" id="L1211" title="All 2 branches covered.">            for (var k = 0; k &lt; DIMENSIONS; k++) {</span>
+<span class="fc bfc" id="L1212" title="All 2 branches covered.">                if (isNull[k]) {</span>
+<span class="fc" id="L1213">                    origin[k] = s * linear[k] / nullLinear;</span>
+                }
+            }
+<span class="fc" id="L1216">            length = nullLinear / maxEigenvalue;</span>
+<span class="fc" id="L1217">            canonicalConstant = 0.0;</span>
+<span class="fc" id="L1218">        } else {</span>
+            // central quadric or cylinder: origin at center
+<span class="fc" id="L1220">            final var gt = -inverseSum;</span>
+<span class="fc" id="L1221">            final var k = constant + gt;</span>
+<span class="fc bfc" id="L1222" title="All 2 branches covered.">            if (Math.abs(k) &lt;= effectiveThreshold * Math.max(Math.abs(constant), Math.abs(gt))) {</span>
+                // a cone, a pair of intersecting planes, a line, a point or a double plane
+<span class="fc" id="L1224">                throw new DegenerateQuadricException();</span>
+            }
+<span class="fc bfc" id="L1226" title="All 2 branches covered.">            if (nullCount &gt; 1) {</span>
+                // a pair of parallel planes or no points at all
+<span class="fc" id="L1228">                throw new DegenerateQuadricException();</span>
+            }
+<span class="fc" id="L1230">            var imaginary = true;</span>
+<span class="fc bfc" id="L1231" title="All 2 branches covered.">            for (var i = 0; i &lt; DIMENSIONS; i++) {</span>
+<span class="fc bfc" id="L1232" title="All 4 branches covered.">                if (!isNull[i] &amp;&amp; eigenvalues[i] * k &lt; 0.0) {</span>
+<span class="fc" id="L1233">                    imaginary = false;</span>
+                }
+            }
+<span class="fc bfc" id="L1236" title="All 2 branches covered.">            if (imaginary) {</span>
+                // imaginary ellipsoid or imaginary elliptic cylinder
+<span class="fc" id="L1238">                throw new DegenerateQuadricException();</span>
+            }
+<span class="fc" id="L1240">            length = Math.sqrt(Math.abs(k) / minEigenvalue);</span>
+<span class="fc" id="L1241">            canonicalConstant = k;</span>
+        }
+
+<span class="pc bpc" id="L1244" title="3 of 6 branches missed.">        if (!Double.isFinite(length) || length == 0.0 || !Arrays.stream(origin).allMatch(Double::isFinite)) {</span>
+<span class="nc" id="L1245">            throw new DegenerateQuadricException();</span>
+        }
+
+<span class="fc" id="L1248">        final var result = new double[CANONICAL_LENGTH];</span>
+<span class="fc" id="L1249">        System.arraycopy(origin, 0, result, 0, DIMENSIONS);</span>
+<span class="fc" id="L1250">        result[CANONICAL_LENGTH_POS] = length;</span>
+<span class="fc" id="L1251">        final var length2 = length * length;</span>
+<span class="fc bfc" id="L1252" title="All 2 branches covered.">        for (var k = 0; k &lt; DIMENSIONS; k++) {</span>
+<span class="fc bfc" id="L1253" title="All 2 branches covered.">            result[CANONICAL_EIGENVALUES_POS + k] = isNull[k] ? 0.0 : eigenvalues[k] * length2;</span>
+<span class="fc bfc" id="L1254" title="All 4 branches covered.">            result[CANONICAL_LINEAR_POS + k] = parabolic &amp;&amp; isNull[k] ? length * linear[k] : 0.0;</span>
+        }
+<span class="fc" id="L1256">        result[CANONICAL_CONSTANT_POS] = canonicalConstant;</span>
+<span class="fc" id="L1257">        return result;</span>
+    }
+
+    /**
+     * Computes the point of a quadric closest to provided query point, both
+     * expressed in the canonical frame of the quadric (see
+     * {@link #computeCanonicalForm(double[], double[], double, double)}), where
+     * the quadric is {@code sum_i(m_i v_i^2 + 2 h_i v_i) + f = 0}, has
+     * approximately unit size and is centered at the origin.
+     *
+     * @param eigenvalues eigenvalues m of the quadric in the canonical frame.
+     * @param linear      linear term h of the quadric in the canonical frame.
+     * @param constant    constant term f of the quadric in the canonical frame.
+     * @param query       query point in the canonical frame.
+     * @param rotation    matrix whose columns are the principal axes of the
+     *                    quadric expressed in the original frame (i.e. its rows
+     *                    are the axes of the original frame expressed in the
+     *                    principal axes).
+     * @return closest point in the canonical frame.
+     * @throws DegenerateQuadricException if no candidate point can be found.
+     */
+    private static double[] computeClosestPointInCanonicalForm(
+            final double[] eigenvalues, final double[] linear, final double constant, final double[] query,
+            final Matrix rotation) throws DegenerateQuadricException {
+<span class="fc" id="L1281">        var norm2 = constant * constant;</span>
+<span class="fc bfc" id="L1282" title="All 2 branches covered.">        for (var k = 0; k &lt; DIMENSIONS; k++) {</span>
+<span class="fc" id="L1283">            norm2 += eigenvalues[k] * eigenvalues[k] + linear[k] * linear[k];</span>
+        }
+<span class="fc" id="L1285">        final var norm = Math.sqrt(norm2);</span>
+<span class="pc bpc" id="L1286" title="2 of 4 branches missed.">        if (norm == 0.0 || !Double.isFinite(norm)) {</span>
+<span class="nc" id="L1287">            throw new DegenerateQuadricException();</span>
+        }
+<span class="fc" id="L1289">        final var m = new double[DIMENSIONS];</span>
+<span class="fc" id="L1290">        final var h = new double[DIMENSIONS];</span>
+<span class="fc bfc" id="L1291" title="All 2 branches covered.">        for (var k = 0; k &lt; DIMENSIONS; k++) {</span>
+<span class="fc" id="L1292">            m[k] = eigenvalues[k] / norm;</span>
+<span class="fc" id="L1293">            h[k] = linear[k] / norm;</span>
+        }
+<span class="fc" id="L1295">        final var f = constant / norm;</span>
+
+        // principal axes adapted to the query point when there are repeated eigenvalues
+<span class="fc" id="L1298">        final var axes = new double[DIMENSIONS][DIMENSIONS];</span>
+<span class="fc" id="L1299">        final var axisEigenvalues = buildPrincipalAxes(m, h, query, rotation, axes);</span>
+<span class="fc" id="L1300">        final var axisLinear = new double[DIMENSIONS];</span>
+<span class="fc" id="L1301">        final var axisQuery = new double[DIMENSIONS];</span>
+<span class="fc" id="L1302">        var queryNorm2 = 0.0;</span>
+<span class="fc bfc" id="L1303" title="All 2 branches covered.">        for (var k = 0; k &lt; DIMENSIONS; k++) {</span>
+<span class="fc" id="L1304">            axisLinear[k] = dot(axes[k], h);</span>
+<span class="fc" id="L1305">            axisQuery[k] = dot(axes[k], query);</span>
+<span class="fc" id="L1306">            queryNorm2 += query[k] * query[k];</span>
+        }
+
+        // axes along which the query point has a vanishing component are excluded from the polynomial
+<span class="fc" id="L1310">        final var scale = Math.max(1.0, Math.sqrt(queryNorm2));</span>
+<span class="fc" id="L1311">        final var active = new boolean[DIMENSIONS];</span>
+<span class="fc bfc" id="L1312" title="All 2 branches covered.">        for (var k = 0; k &lt; DIMENSIONS; k++) {</span>
+<span class="pc bpc" id="L1313" title="1 of 4 branches missed.">            active[k] = axisEigenvalues[k] == 0.0 || axisLinear[k] != 0.0</span>
+<span class="fc bfc" id="L1314" title="All 2 branches covered.">                    || Math.abs(axisQuery[k]) &gt; HARD_CASE_THRESHOLD * scale;</span>
+<span class="fc bfc" id="L1315" title="All 2 branches covered.">            if (!active[k]) {</span>
+                // vanishing components are set to zero, so that ties among hard case candidates are exact
+<span class="fc" id="L1317">                axisQuery[k] = 0.0;</span>
+            }
+        }
+
+<span class="fc" id="L1321">        final var best = new double[]{Double.NaN, Double.NaN, Double.NaN, Double.POSITIVE_INFINITY};</span>
+<span class="fc" id="L1322">        addCandidatesFromPolynomialRoots(axisEigenvalues, axisLinear, f, axisQuery, active, best);</span>
+<span class="fc" id="L1323">        addHardCaseCandidates(axisEigenvalues, axisLinear, f, axisQuery, active, best);</span>
+
+<span class="pc bpc" id="L1325" title="1 of 2 branches missed.">        if (Double.isNaN(best[0])) {</span>
+<span class="nc" id="L1326">            throw new DegenerateQuadricException();</span>
+        }
+
+        // refine the result by projecting it onto the quadric (Newton steps)
+<span class="fc" id="L1330">        final var v = Arrays.copyOf(best, DIMENSIONS);</span>
+<span class="fc" id="L1331">        final var gradient = new double[DIMENSIONS];</span>
+<span class="fc bfc" id="L1332" title="All 2 branches covered.">        for (var iter = 0; iter &lt; POLISH_ITERATIONS; iter++) {</span>
+<span class="fc" id="L1333">            final var value = evaluateCanonical(axisEigenvalues, axisLinear, f, v);</span>
+<span class="fc" id="L1334">            var gradient2 = 0.0;</span>
+<span class="fc bfc" id="L1335" title="All 2 branches covered.">            for (var k = 0; k &lt; DIMENSIONS; k++) {</span>
+<span class="fc" id="L1336">                gradient[k] = 2.0 * (axisEigenvalues[k] * v[k] + axisLinear[k]);</span>
+<span class="fc" id="L1337">                gradient2 += gradient[k] * gradient[k];</span>
+            }
+<span class="pc bpc" id="L1339" title="1 of 2 branches missed.">            if (gradient2 == 0.0) {</span>
+<span class="nc" id="L1340">                break;</span>
+            }
+<span class="fc bfc" id="L1342" title="All 2 branches covered.">            for (var k = 0; k &lt; DIMENSIONS; k++) {</span>
+<span class="fc" id="L1343">                v[k] -= value * gradient[k] / gradient2;</span>
+            }
+        }
+
+        // express result in the principal axes of the canonical frame
+<span class="fc" id="L1348">        final var result = new double[DIMENSIONS];</span>
+<span class="fc bfc" id="L1349" title="All 2 branches covered.">        for (var k = 0; k &lt; DIMENSIONS; k++) {</span>
+<span class="fc bfc" id="L1350" title="All 2 branches covered.">            for (var r = 0; r &lt; DIMENSIONS; r++) {</span>
+<span class="fc" id="L1351">                result[r] += v[k] * axes[k][r];</span>
+            }
+        }
+<span class="fc" id="L1354">        return result;</span>
+    }
+
+    /**
+     * Builds an orthonormal set of principal axes of a quadric expressed in
+     * canonical form. When the quadric has repeated eigenvalues (quadrics of
+     * revolution and spheres) the principal axes are not unique, and the first
+     * axis of each eigenspace of a repeated eigenvalue is chosen aligned with
+     * the component of the query point in such eigenspace, so that the query
+     * point has vanishing components along the remaining axes of such
+     * eigenspace. When all eigenvalues are equal (sphere) and the query point
+     * is the center, the axes of the original frame are used, so that the
+     * closest point along the positive x axis from the center is returned.
+     *
+     * @param m         eigenvalues of the quadric in the canonical frame.
+     * @param h         linear term of the quadric in the canonical frame.
+     * @param query     query point in the canonical frame.
+     * @param rotation matrix whose rows are the axes of the original frame
+     *                 expressed in the principal axes.
+     * @param axes     array where the principal axes will be stored (one axis
+     *                 per row, expressed in the canonical frame).
+     * @return eigenvalue associated to each principal axis.
+     */
+    private static double[] buildPrincipalAxes(
+            final double[] m, final double[] h, final double[] query, final Matrix rotation,
+            final double[][] axes) {
+<span class="fc" id="L1380">        final var labels = new int[DIMENSIONS];</span>
+<span class="fc bfc" id="L1381" title="All 2 branches covered.">        for (var k = 0; k &lt; DIMENSIONS; k++) {</span>
+<span class="fc" id="L1382">            labels[k] = k;</span>
+<span class="fc" id="L1383">            Arrays.fill(axes[k], 0.0);</span>
+<span class="fc" id="L1384">            axes[k][k] = 1.0;</span>
+        }
+        // repeated eigenvalues are grouped (merging whole groups, so that grouping is transitive)
+<span class="fc bfc" id="L1387" title="All 2 branches covered.">        for (var k = 0; k &lt; DIMENSIONS; k++) {</span>
+<span class="fc bfc" id="L1388" title="All 2 branches covered.">            for (var l = k + 1; l &lt; DIMENSIONS; l++) {</span>
+<span class="pc bpc" id="L1389" title="2 of 8 branches missed.">                if (m[k] != 0.0 &amp;&amp; m[l] != 0.0 &amp;&amp; h[k] == 0.0 &amp;&amp; h[l] == 0.0</span>
+<span class="fc" id="L1390">                        &amp;&amp; Math.abs(m[k] - m[l])</span>
+<span class="fc bfc" id="L1391" title="All 2 branches covered.">                        &lt;= REPEATED_EIGENVALUE_THRESHOLD * Math.max(Math.abs(m[k]), Math.abs(m[l]))) {</span>
+<span class="fc" id="L1392">                    final var oldLabel = labels[l];</span>
+<span class="fc" id="L1393">                    final var newLabel = labels[k];</span>
+<span class="fc bfc" id="L1394" title="All 2 branches covered.">                    for (var n = 0; n &lt; DIMENSIONS; n++) {</span>
+<span class="fc bfc" id="L1395" title="All 2 branches covered.">                        if (labels[n] == oldLabel) {</span>
+<span class="fc" id="L1396">                            labels[n] = newLabel;</span>
+                        }
+                    }
+                }
+            }
+        }
+
+<span class="fc" id="L1403">        final var result = m.clone();</span>
+<span class="fc bfc" id="L1404" title="All 2 branches covered.">        for (var label = 0; label &lt; DIMENSIONS; label++) {</span>
+<span class="fc" id="L1405">            final var members = new int[DIMENSIONS];</span>
+<span class="fc" id="L1406">            var count = 0;</span>
+<span class="fc" id="L1407">            var sum = 0.0;</span>
+<span class="fc" id="L1408">            var r2 = 0.0;</span>
+<span class="fc bfc" id="L1409" title="All 2 branches covered.">            for (var k = 0; k &lt; DIMENSIONS; k++) {</span>
+<span class="fc bfc" id="L1410" title="All 2 branches covered.">                if (labels[k] == label) {</span>
+<span class="fc" id="L1411">                    members[count] = k;</span>
+<span class="fc" id="L1412">                    count++;</span>
+<span class="fc" id="L1413">                    sum += m[k];</span>
+<span class="fc" id="L1414">                    r2 += query[k] * query[k];</span>
+                }
+            }
+<span class="fc bfc" id="L1417" title="All 2 branches covered.">            if (count &lt; 2) {</span>
+<span class="fc" id="L1418">                continue;</span>
+            }
+
+<span class="fc" id="L1421">            final var mean = sum / count;</span>
+<span class="fc bfc" id="L1422" title="All 2 branches covered.">            for (var n = 0; n &lt; count; n++) {</span>
+<span class="fc" id="L1423">                result[members[n]] = mean;</span>
+            }
+
+<span class="fc" id="L1426">            final var r = Math.sqrt(r2);</span>
+<span class="fc bfc" id="L1427" title="All 2 branches covered.">            if (r &lt;= HARD_CASE_THRESHOLD * Math.max(1.0, Math.sqrt(dot(query, query)))) {</span>
+<span class="fc bfc" id="L1428" title="All 2 branches covered.">                if (count == DIMENSIONS) {</span>
+                    // sphere center: use the axes of the original frame
+<span class="fc bfc" id="L1430" title="All 2 branches covered.">                    for (var k = 0; k &lt; DIMENSIONS; k++) {</span>
+<span class="fc" id="L1431">                        axes[k] = rotation.getSubmatrixAsArray(k, 0, k, DIMENSIONS - 1);</span>
+                    }
+                }
+                continue;
+            }
+<span class="fc" id="L1436">            final var direction = new double[DIMENSIONS];</span>
+<span class="fc bfc" id="L1437" title="All 2 branches covered.">            for (var n = 0; n &lt; count; n++) {</span>
+<span class="fc" id="L1438">                direction[members[n]] = query[members[n]] / r;</span>
+            }
+<span class="fc bfc" id="L1440" title="All 2 branches covered.">            if (count == 2) {</span>
+<span class="fc" id="L1441">                final var first = members[0];</span>
+<span class="fc" id="L1442">                final var second = members[1];</span>
+<span class="fc" id="L1443">                axes[first] = direction;</span>
+<span class="fc" id="L1444">                final var perpendicular = new double[DIMENSIONS];</span>
+<span class="fc" id="L1445">                perpendicular[first] = -direction[second];</span>
+<span class="fc" id="L1446">                perpendicular[second] = direction[first];</span>
+<span class="fc" id="L1447">                axes[second] = perpendicular;</span>
+<span class="fc" id="L1448">            } else {</span>
+                // the three eigenvalues are equal (sphere)
+<span class="fc" id="L1450">                var minIndex = 0;</span>
+<span class="fc bfc" id="L1451" title="All 2 branches covered.">                for (var k = 1; k &lt; DIMENSIONS; k++) {</span>
+<span class="fc bfc" id="L1452" title="All 2 branches covered.">                    if (Math.abs(direction[k]) &lt; Math.abs(direction[minIndex])) {</span>
+<span class="fc" id="L1453">                        minIndex = k;</span>
+                    }
+                }
+<span class="fc" id="L1456">                final var unit = new double[DIMENSIONS];</span>
+<span class="fc" id="L1457">                unit[minIndex] = 1.0;</span>
+<span class="fc" id="L1458">                final var perpendicular1 = cross(direction, unit);</span>
+<span class="fc" id="L1459">                final var perpendicularNorm = Math.sqrt(dot(perpendicular1, perpendicular1));</span>
+<span class="fc bfc" id="L1460" title="All 2 branches covered.">                for (var k = 0; k &lt; DIMENSIONS; k++) {</span>
+<span class="fc" id="L1461">                    perpendicular1[k] /= perpendicularNorm;</span>
+                }
+<span class="fc" id="L1463">                axes[0] = direction;</span>
+<span class="fc" id="L1464">                axes[1] = perpendicular1;</span>
+<span class="fc" id="L1465">                axes[2] = cross(direction, perpendicular1);</span>
+            }
+        }
+<span class="fc" id="L1468">        return result;</span>
+    }
+
+    /**
+     * Finds real roots of the polynomial in lambda and adds the resulting
+     * candidates to the best result found so far.
+     *
+     * @param m      eigenvalue associated to each principal axis.
+     * @param h      linear term along each principal axis.
+     * @param f      constant term.
+     * @param w      query point along each principal axis.
+     * @param active indicates the axes included in the polynomial.
+     * @param best   array containing the coordinates and squared distance of
+     *               the best candidate so far.
+     */
+    private static void addCandidatesFromPolynomialRoots(
+            final double[] m, final double[] h, final double f, final double[] w, final boolean[] active,
+            final double[] best) {
+<span class="fc" id="L1486">        final var poly = buildLambdaPolynomial(m, h, f, w, active).getPolyParams();</span>
+<span class="fc" id="L1487">        var maxCoeff = 0.0;</span>
+<span class="fc bfc" id="L1488" title="All 2 branches covered.">        for (final var coeff : poly) {</span>
+<span class="fc" id="L1489">            maxCoeff = Math.max(maxCoeff, Math.abs(coeff));</span>
+        }
+<span class="fc" id="L1491">        var length = poly.length;</span>
+<span class="fc bfc" id="L1492" title="All 4 branches covered.">        while (length &gt; 1 &amp;&amp; Math.abs(poly[length - 1]) &lt;= POLYNOMIAL_TRIM_THRESHOLD * maxCoeff) {</span>
+<span class="fc" id="L1493">            length--;</span>
+        }
+<span class="fc bfc" id="L1495" title="All 2 branches covered.">        if (length &lt; 2) {</span>
+<span class="fc" id="L1496">            return;</span>
+        }
+
+        // Polynomial#trim and Polynomial#getDegree are not used, since they discard coefficients below an absolute
+        // threshold (1e-10), which removes legitimate leading coefficients of elongated quadrics
+<span class="fc" id="L1501">        final var trimmed = new Polynomial(Arrays.copyOf(poly, length));</span>
+<span class="fc bfc" id="L1502" title="All 2 branches covered.">        for (final var root : estimateRealRoots(trimmed.getPolyParams())) {</span>
+<span class="fc" id="L1503">            final var lambda = polishRoot(trimmed, root);</span>
+<span class="fc" id="L1504">            final var v = computeStationaryPoint(lambda, m, h, w, active);</span>
+<span class="pc bpc" id="L1505" title="1 of 2 branches missed.">            if (v != null) {</span>
+                // stationary by construction, so it may be accepted even if it cannot be refined
+<span class="fc" id="L1507">                addCandidate(v, lambda, m, h, f, w, best, true);</span>
+            }
+        }
+<span class="fc" id="L1510">    }</span>
+
+    /**
+     * Polishes a root of a polynomial with a few Newton steps. Each step is
+     * only accepted if it reduces the absolute value of the polynomial, so that
+     * a step taken where the derivative nearly vanishes (nearly repeated roots)
+     * never moves the root far away from its initial estimate.
+     *
+     * @param poly polynomial.
+     * @param root initial estimate of the root.
+     * @return polished root.
+     */
+    private static double polishRoot(final Polynomial poly, final double root) {
+<span class="fc" id="L1523">        var lambda = root;</span>
+<span class="fc" id="L1524">        var value = Math.abs(poly.evaluate(lambda));</span>
+<span class="fc bfc" id="L1525" title="All 4 branches covered.">        for (var i = 0; i &lt; POLISH_ITERATIONS &amp;&amp; value &gt; 0.0; i++) {</span>
+<span class="fc" id="L1526">            final var derivative = poly.evaluateDerivative(lambda);</span>
+<span class="pc bpc" id="L1527" title="1 of 2 branches missed.">            if (derivative == 0.0) {</span>
+<span class="nc" id="L1528">                break;</span>
+            }
+<span class="fc" id="L1530">            final var next = lambda - poly.evaluate(lambda) / derivative;</span>
+<span class="fc" id="L1531">            final var nextValue = Math.abs(poly.evaluate(next));</span>
+<span class="pc bpc" id="L1532" title="1 of 4 branches missed.">            if (Double.isNaN(nextValue) || nextValue &gt;= value) {</span>
+<span class="fc" id="L1533">                break;</span>
+            }
+<span class="fc" id="L1535">            lambda = next;</span>
+<span class="fc" id="L1536">            value = nextValue;</span>
+        }
+<span class="fc" id="L1538">        return lambda;</span>
+    }
+
+    /**
+     * Estimates the real roots of a polynomial (ascending order of powers)
+     * using {@link LaguerrePolynomialRootsEstimator}.
+     * &lt;p&gt;
+     * Laguerre's method may occasionally fail to converge. When that happens,
+     * roots are estimated again from the reversed polynomial (whose roots are
+     * the inverses of the original roots) and, if that also fails, from the
+     * polynomial with a shifted variable. If every attempt fails, real roots
+     * are found by isolation and bracketing (see
+     * {@link #isolateRealRoots(Polynomial)}), so that a failure of Laguerre's
+     * method never prevents the closest point of a valid quadric from being
+     * found.
+     *
+     * @param poly polynomial coefficients (ascending powers). Its leading
+     *             coefficient must be non-zero.
+     * @return estimated real roots (not polished).
+     */
+    private static double[] estimateRealRoots(final double[] poly) {
+        // roots at zero are factored out
+<span class="fc" id="L1560">        var zeros = 0;</span>
+<span class="pc bpc" id="L1561" title="1 of 4 branches missed.">        while (zeros &lt; poly.length - 1 &amp;&amp; poly[zeros] == 0.0) {</span>
+<span class="fc" id="L1562">            zeros++;</span>
+        }
+<span class="fc" id="L1564">        final var reduced = Arrays.copyOfRange(poly, zeros, poly.length);</span>
+<span class="fc" id="L1565">        final var result = new double[poly.length - 1];</span>
+<span class="pc bpc" id="L1566" title="1 of 2 branches missed.">        if (reduced.length &lt; 2) {</span>
+<span class="nc" id="L1567">            return result;</span>
+        }
+
+<span class="fc" id="L1570">        final var roots = estimateComplexRootsWithRetries(reduced);</span>
+<span class="fc bfc" id="L1571" title="All 2 branches covered.">        if (roots == null) {</span>
+            // fallback: every attempt of Laguerre's method failed
+<span class="fc" id="L1573">            final var isolated = isolateRealRoots(new Polynomial(reduced));</span>
+<span class="fc" id="L1574">            final var all = new double[zeros + isolated.length];</span>
+<span class="fc" id="L1575">            System.arraycopy(isolated, 0, all, zeros, isolated.length);</span>
+<span class="fc" id="L1576">            return all;</span>
+        }
+
+<span class="fc" id="L1579">        var count = zeros;</span>
+<span class="fc bfc" id="L1580" title="All 2 branches covered.">        for (final var root : roots) {</span>
+<span class="fc" id="L1581">            final var re = root.getReal();</span>
+<span class="pc bpc" id="L1582" title="1 of 2 branches missed.">            if (Double.isFinite(re)</span>
+<span class="fc bfc" id="L1583" title="All 2 branches covered.">                    &amp;&amp; Math.abs(root.getImaginary()) &lt;= IMAGINARY_ROOT_THRESHOLD * Math.max(1.0, Math.abs(re))) {</span>
+<span class="fc" id="L1584">                result[count] = re;</span>
+<span class="fc" id="L1585">                count++;</span>
+            }
+        }
+<span class="fc" id="L1588">        return Arrays.copyOf(result, count);</span>
+    }
+
+    /**
+     * Estimates the complex roots of a polynomial (ascending order of powers)
+     * with no roots at zero using {@link LaguerrePolynomialRootsEstimator},
+     * retrying with the reversed polynomial and with a shifted variable when
+     * Laguerre's method fails.
+     *
+     * @param poly polynomial coefficients (ascending powers). Its leading and
+     *             constant coefficients must be non-zero.
+     * @return estimated roots, or null if every attempt failed.
+     */
+    private static Complex[] estimateComplexRootsWithRetries(final double[] poly) {
+        try {
+<span class="fc" id="L1603">            return estimateComplexRoots(poly);</span>
+<span class="fc" id="L1604">        } catch (final NumericalException | RuntimeException ignore) {</span>
+            // retry with the reversed polynomial
+        }
+
+<span class="fc" id="L1608">        final var degree = poly.length - 1;</span>
+<span class="fc" id="L1609">        final var reversed = new double[poly.length];</span>
+<span class="fc bfc" id="L1610" title="All 2 branches covered.">        for (var i = 0; i &lt; poly.length; i++) {</span>
+<span class="fc" id="L1611">            reversed[i] = poly[degree - i];</span>
+        }
+        try {
+<span class="fc" id="L1614">            final var roots = estimateComplexRoots(reversed);</span>
+<span class="fc bfc" id="L1615" title="All 2 branches covered.">            for (final var root : roots) {</span>
+<span class="fc" id="L1616">                final var modulus2 = root.getReal() * root.getReal()</span>
+<span class="fc" id="L1617">                        + root.getImaginary() * root.getImaginary();</span>
+<span class="fc" id="L1618">                root.setRealAndImaginary(root.getReal() / modulus2, -root.getImaginary() / modulus2);</span>
+            }
+<span class="fc" id="L1620">            return roots;</span>
+<span class="fc" id="L1621">        } catch (final NumericalException | RuntimeException ignore) {</span>
+            // retry with a shifted variable
+        }
+
+        try {
+<span class="nc" id="L1626">            final var roots = estimateComplexRoots(shift(poly, ROOT_SHIFT));</span>
+<span class="nc bnc" id="L1627" title="All 2 branches missed.">            for (final var root : roots) {</span>
+<span class="nc" id="L1628">                root.setReal(root.getReal() + ROOT_SHIFT);</span>
+            }
+<span class="nc" id="L1630">            return roots;</span>
+<span class="fc" id="L1631">        } catch (final NumericalException | RuntimeException ignore) {</span>
+<span class="fc" id="L1632">            return null;</span>
+        }
+    }
+
+    /**
+     * Finds the real roots of a polynomial by isolation and bracketing, as a
+     * fallback when Laguerre's method fails.
+     * &lt;p&gt;
+     * Real roots of the derivative (found recursively) split the interval
+     * {@code [-B, B]}, where {@code B = 1 + max_i |p_i / p_n|} is the Cauchy
+     * bound containing every root, into intervals where the polynomial is
+     * monotonic, so that each of them contains at most one simple root, which
+     * is found with {@link BrentSingleRootEstimator} when the polynomial
+     * changes its sign at the ends of the interval. Critical points where the
+     * polynomial vanishes (up to rounding errors) are also returned as
+     * (multiple) roots.
+     *
+     * @param poly polynomial. Its leading coefficient must be non-zero and its
+     *             degree must be at least one.
+     * @return real roots, sorted in ascending order.
+     */
+    private static double[] isolateRealRoots(final Polynomial poly) {
+<span class="fc" id="L1654">        final var params = poly.getPolyParams();</span>
+<span class="fc" id="L1655">        final var degree = params.length - 1;</span>
+<span class="fc" id="L1656">        final var leading = params[degree];</span>
+<span class="fc bfc" id="L1657" title="All 2 branches covered.">        if (degree == 1) {</span>
+<span class="fc" id="L1658">            return new double[]{-params[0] / leading};</span>
+        }
+
+<span class="fc" id="L1661">        final var criticalPoints = isolateRealRoots(poly.derivativeAndReturnNew());</span>
+
+<span class="fc" id="L1663">        var bound = 0.0;</span>
+<span class="fc bfc" id="L1664" title="All 2 branches covered.">        for (var i = 0; i &lt; degree; i++) {</span>
+<span class="fc" id="L1665">            bound = Math.max(bound, Math.abs(params[i] / leading));</span>
+        }
+<span class="fc" id="L1667">        bound += 1.0;</span>
+
+<span class="fc" id="L1669">        final var ends = new double[criticalPoints.length + 2];</span>
+<span class="fc" id="L1670">        ends[0] = -bound;</span>
+<span class="fc" id="L1671">        var numEnds = 1;</span>
+<span class="fc bfc" id="L1672" title="All 2 branches covered.">        for (final var criticalPoint : criticalPoints) {</span>
+<span class="pc bpc" id="L1673" title="2 of 4 branches missed.">            if (criticalPoint &gt; ends[numEnds - 1] &amp;&amp; criticalPoint &lt; bound) {</span>
+<span class="fc" id="L1674">                ends[numEnds] = criticalPoint;</span>
+<span class="fc" id="L1675">                numEnds++;</span>
+            }
+        }
+<span class="fc" id="L1678">        ends[numEnds] = bound;</span>
+<span class="fc" id="L1679">        numEnds++;</span>
+
+        // sum of the absolute values of the terms, which bounds the rounding error of an evaluation
+<span class="fc" id="L1682">        final var absolute = new double[params.length];</span>
+<span class="fc bfc" id="L1683" title="All 2 branches covered.">        for (var i = 0; i &lt; params.length; i++) {</span>
+<span class="fc" id="L1684">            absolute[i] = Math.abs(params[i]);</span>
+        }
+<span class="fc" id="L1686">        final var absolutePoly = new Polynomial(absolute);</span>
+
+        // each end may add a multiple root and each interval a simple root
+<span class="fc" id="L1689">        final var result = new double[2 * numEnds];</span>
+<span class="fc" id="L1690">        var count = 0;</span>
+<span class="fc bfc" id="L1691" title="All 2 branches covered.">        for (var n = 0; n &lt; numEnds; n++) {</span>
+<span class="fc" id="L1692">            final var a = ends[n];</span>
+<span class="fc" id="L1693">            final var fa = poly.evaluate(a);</span>
+<span class="fc bfc" id="L1694" title="All 4 branches covered.">            if (n &gt; 0 &amp;&amp; n &lt; numEnds - 1</span>
+<span class="pc bpc" id="L1695" title="1 of 2 branches missed.">                    &amp;&amp; Math.abs(fa) &lt;= TOUCHING_ROOT_THRESHOLD * absolutePoly.evaluate(Math.abs(a))) {</span>
+                // critical point where the polynomial vanishes (multiple root)
+<span class="nc" id="L1697">                result[count] = a;</span>
+<span class="nc" id="L1698">                count++;</span>
+<span class="nc" id="L1699">                continue;</span>
+            }
+<span class="fc bfc" id="L1701" title="All 2 branches covered.">            if (n == numEnds - 1) {</span>
+<span class="fc" id="L1702">                continue;</span>
+            }
+<span class="fc" id="L1704">            final var b = ends[n + 1];</span>
+<span class="fc" id="L1705">            final var fb = poly.evaluate(b);</span>
+<span class="fc bfc" id="L1706" title="All 2 branches covered.">            if (Math.signum(fa) * Math.signum(fb) &lt; 0.0) {</span>
+<span class="fc" id="L1707">                result[count] = findBracketedRoot(poly, a, b);</span>
+<span class="fc" id="L1708">                count++;</span>
+            }
+        }
+<span class="fc" id="L1711">        return Arrays.copyOf(result, count);</span>
+    }
+
+    /**
+     * Finds the root of a polynomial within an interval where it changes its
+     * sign, using {@link BrentSingleRootEstimator}.
+     *
+     * @param poly polynomial.
+     * @param a    lower end of the interval.
+     * @param b    upper end of the interval.
+     * @return root of the polynomial within the interval (the middle of the
+     * interval if the estimation fails, which is later polished).
+     */
+    private static double findBracketedRoot(final Polynomial poly, final double a, final double b) {
+        try {
+<span class="fc" id="L1726">            final var tolerance = Math.ulp(Math.max(Math.abs(a), Math.abs(b)));</span>
+<span class="fc" id="L1727">            final var estimator = new BrentSingleRootEstimator(poly::evaluate, a, b, tolerance);</span>
+<span class="fc" id="L1728">            estimator.estimate();</span>
+<span class="fc" id="L1729">            return estimator.getRoot();</span>
+<span class="nc" id="L1730">        } catch (final NumericalException | RuntimeException e) {</span>
+<span class="nc" id="L1731">            return 0.5 * (a + b);</span>
+        }
+    }
+
+    /**
+     * Estimates the complex roots of a polynomial (ascending order of powers)
+     * using {@link LaguerrePolynomialRootsEstimator}.
+     * &lt;p&gt;
+     * Roots are polished, since unpolished roots may have errors (and spurious
+     * imaginary parts) large enough to make real roots be discarded. This is
+     * why {@link Polynomial#getRoots()} (which does not polish roots and
+     * neglects coefficients below an absolute threshold) is not used.
+     *
+     * @param poly polynomial coefficients (ascending powers).
+     * @return estimated roots.
+     * @throws NumericalException if roots cannot be estimated.
+     */
+    private static Complex[] estimateComplexRoots(final double[] poly) throws NumericalException {
+<span class="fc" id="L1749">        final var complexPoly = new Complex[poly.length];</span>
+<span class="fc bfc" id="L1750" title="All 2 branches covered.">        for (var i = 0; i &lt; poly.length; i++) {</span>
+<span class="fc" id="L1751">            complexPoly[i] = new Complex(poly[i]);</span>
+        }
+<span class="fc" id="L1753">        final var estimator = new LaguerrePolynomialRootsEstimator(complexPoly, true);</span>
+<span class="fc" id="L1754">        estimator.estimate();</span>
+<span class="fc" id="L1755">        return estimator.getRoots();</span>
+    }
+
+    /**
+     * Computes the coefficients of {@code q(x) = p(x + t)} (ascending order of
+     * powers).
+     *
+     * @param poly polynomial p.
+     * @param t    shift of the variable.
+     * @return coefficients of the shifted polynomial q.
+     */
+    private static double[] shift(final double[] poly, final double t) {
+<span class="fc" id="L1767">        final var result = new Polynomial(poly[poly.length - 1]);</span>
+<span class="fc" id="L1768">        final var factor = new Polynomial(t, 1.0);</span>
+<span class="fc bfc" id="L1769" title="All 2 branches covered.">        for (var i = poly.length - 2; i &gt;= 0; i--) {</span>
+<span class="fc" id="L1770">            result.multiply(factor);</span>
+<span class="fc" id="L1771">            result.getPolyParams()[0] += poly[i];</span>
+        }
+<span class="fc" id="L1773">        return result.getPolyParams();</span>
+    }
+
+    /**
+     * Computes the stationary point associated to a Lagrange multiplier, using
+     * zero as the component along non-active axes.
+     *
+     * @param lambda Lagrange multiplier.
+     * @param m      eigenvalue associated to each principal axis.
+     * @param h      linear term along each principal axis.
+     * @param w      query point along each principal axis.
+     * @param active indicates the axes included in the polynomial.
+     * @return stationary point, or null if the multiplier is a pole of an
+     * active axis (handled as a hard case).
+     */
+    private static double[] computeStationaryPoint(
+            final double lambda, final double[] m, final double[] h, final double[] w, final boolean[] active) {
+<span class="fc" id="L1790">        final var v = new double[DIMENSIONS];</span>
+<span class="fc bfc" id="L1791" title="All 2 branches covered.">        for (var k = 0; k &lt; DIMENSIONS; k++) {</span>
+<span class="fc bfc" id="L1792" title="All 2 branches covered.">            if (active[k]) {</span>
+<span class="fc" id="L1793">                final var den = 1.0 + lambda * m[k];</span>
+<span class="fc bfc" id="L1794" title="All 2 branches covered.">                if (Math.abs(den) &lt; POLE_THRESHOLD) {</span>
+<span class="fc" id="L1795">                    return null;</span>
+                }
+<span class="fc" id="L1797">                v[k] = (w[k] - lambda * h[k]) / den;</span>
+            }
+        }
+<span class="fc" id="L1800">        return v;</span>
+    }
+
+    /**
+     * Adds candidates for the hard case, where the multiplier is the inverse of
+     * an eigenvalue (negated) of an axis along which the query point has a
+     * vanishing component, so that such component of the closest point is not
+     * determined by the stationarity condition and is obtained from the
+     * quadric equation instead.
+     * &lt;p&gt;
+     * These candidates are also added for axes along which the query point has
+     * a small (but non-vanishing) component, where the polynomial in the
+     * multiplier has nearly repeated roots that cannot be accurately estimated.
+     * In such case the candidates are approximate (they lie on the quadric but
+     * are not stationary), so only their refinement (see
+     * {@link #refineStationaryPoint(double[], double[], double, double[], double[])})
+     * may be accepted.
+     *
+     * @param m      eigenvalue associated to each principal axis.
+     * @param h      linear term along each principal axis.
+     * @param f      constant term.
+     * @param w      query point along each principal axis.
+     * @param active indicates the axes included in the polynomial.
+     * @param best   array containing the coordinates and squared distance of
+     *               the best candidate so far.
+     */
+    private static void addHardCaseCandidates(
+            final double[] m, final double[] h, final double f, final double[] w, final boolean[] active,
+            final double[] best) {
+<span class="fc bfc" id="L1829" title="All 2 branches covered.">        for (var k = 0; k &lt; DIMENSIONS; k++) {</span>
+<span class="pc bpc" id="L1830" title="1 of 4 branches missed.">            if (m[k] == 0.0 || h[k] != 0.0) {</span>
+<span class="nc" id="L1831">                continue;</span>
+            }
+
+<span class="fc" id="L1834">            final var lambda = -1.0 / m[k];</span>
+<span class="fc" id="L1835">            final var others = active.clone();</span>
+<span class="fc" id="L1836">            others[k] = false;</span>
+<span class="fc" id="L1837">            final var v = computeStationaryPoint(lambda, m, h, w, others);</span>
+<span class="fc bfc" id="L1838" title="All 2 branches covered.">            if (v == null) {</span>
+<span class="fc" id="L1839">                continue;</span>
+            }
+<span class="fc" id="L1841">            final var value = evaluateCanonical(m, h, f, v);</span>
+<span class="fc" id="L1842">            final var disc = -value / m[k];</span>
+<span class="fc bfc" id="L1843" title="All 2 branches covered.">            if (disc &lt; 0.0) {</span>
+<span class="fc" id="L1844">                continue;</span>
+            }
+
+            // when the query point has a non-vanishing component along this axis, the candidate is approximate
+<span class="fc bfc" id="L1848" title="All 2 branches covered.">            final var exact = !active[k];</span>
+<span class="fc" id="L1849">            final var sqrtDisc = Math.sqrt(disc);</span>
+<span class="fc" id="L1850">            v[k] = sqrtDisc;</span>
+<span class="fc" id="L1851">            addCandidate(v, lambda, m, h, f, w, best, exact);</span>
+<span class="fc" id="L1852">            v[k] = -sqrtDisc;</span>
+<span class="fc" id="L1853">            addCandidate(v, lambda, m, h, f, w, best, exact);</span>
+        }
+<span class="fc" id="L1855">    }</span>
+
+    /**
+     * Considers a candidate point and its refinement (see
+     * {@link #refineStationaryPoint(double[], double[], double, double[], double[])})
+     * as closest points. Each of them is discarded if it does not lie on the
+     * quadric, and otherwise, if it is closer to the query point than the best
+     * one so far, it is stored as the best candidate.
+     *
+     * @param v          candidate point along each principal axis.
+     * @param lambda     Lagrange multiplier associated to the candidate point.
+     * @param m          eigenvalue associated to each principal axis.
+     * @param h          linear term along each principal axis.
+     * @param f          constant term.
+     * @param w          query point along each principal axis.
+     * @param best       array containing the coordinates and squared distance
+     *                   of the best candidate so far.
+     * @param stationary true if the candidate is a stationary point (so that it
+     *                   can be accepted even if its refinement fails), false if
+     *                   it is an approximation that is only accepted once
+     *                   refined.
+     */
+    private static void addCandidate(
+            final double[] v, final double lambda, final double[] m, final double[] h, final double f,
+            final double[] w, final double[] best, final boolean stationary) {
+<span class="fc bfc" id="L1880" title="All 2 branches covered.">        if (stationary) {</span>
+<span class="fc" id="L1881">            updateBest(v, m, h, f, w, best);</span>
+        }
+
+<span class="fc" id="L1884">        final var refined = Arrays.copyOf(v, DIMENSIONS + 1);</span>
+<span class="fc" id="L1885">        refined[DIMENSIONS] = lambda;</span>
+<span class="fc bfc" id="L1886" title="All 2 branches covered.">        if (refineStationaryPoint(m, h, f, w, refined)) {</span>
+<span class="fc" id="L1887">            updateBest(Arrays.copyOf(refined, DIMENSIONS), m, h, f, w, best);</span>
+        }
+<span class="fc" id="L1889">    }</span>
+
+    /**
+     * Verifies that a candidate lies on the quadric and, if it is closer to the
+     * query point than the best one so far, stores it as the best candidate.
+     *
+     * @param v    candidate point along each principal axis.
+     * @param m    eigenvalue associated to each principal axis.
+     * @param h    linear term along each principal axis.
+     * @param f    constant term.
+     * @param w    query point along each principal axis.
+     * @param best array containing the coordinates and squared distance of the
+     *             best candidate so far.
+     */
+    private static void updateBest(
+            final double[] v, final double[] m, final double[] h, final double f, final double[] w,
+            final double[] best) {
+<span class="pc bpc" id="L1906" title="1 of 2 branches missed.">        if (!Arrays.stream(v).allMatch(Double::isFinite)) {</span>
+<span class="nc" id="L1907">            return;</span>
+        }
+<span class="fc" id="L1909">        final var value = evaluateCanonical(m, h, f, v);</span>
+<span class="pc bpc" id="L1910" title="1 of 2 branches missed.">        if (Math.abs(value) &gt; RESIDUAL_THRESHOLD * (1.0 + dot(v, v))) {</span>
+<span class="nc" id="L1911">            return;</span>
+        }
+<span class="fc" id="L1913">        var sqrDist = 0.0;</span>
+<span class="fc bfc" id="L1914" title="All 2 branches covered.">        for (var k = 0; k &lt; DIMENSIONS; k++) {</span>
+<span class="fc" id="L1915">            final var diff = v[k] - w[k];</span>
+<span class="fc" id="L1916">            sqrDist += diff * diff;</span>
+        }
+<span class="fc bfc" id="L1918" title="All 2 branches covered.">        if (sqrDist &lt; best[DIMENSIONS]) {</span>
+<span class="fc" id="L1919">            System.arraycopy(v, 0, best, 0, DIMENSIONS);</span>
+<span class="fc" id="L1920">            best[DIMENSIONS] = sqrDist;</span>
+        }
+<span class="fc" id="L1922">    }</span>
+
+    /**
+     * Refines a stationary point and its Lagrange multiplier using Newton's
+     * method on the Lagrange system {@code v - w + lambda * (M v + h) = 0},
+     * {@code v'M v + 2 h'v + f = 0}, where {@code M = diag(m)}. Each Newton
+     * step solves a 4x4 linear system with {@link com.irurueta.algebra.Utils}.
+     *
+     * @param m        eigenvalue associated to each principal axis.
+     * @param h        linear term along each principal axis.
+     * @param f        constant term.
+     * @param w        query point along each principal axis.
+     * @param solution array containing the initial point (3 values) and
+     *                 multiplier, where the refined solution is stored.
+     * @return true if the refinement converged to a finite solution within
+     * {@link #NEWTON_ITERATIONS} iterations, false otherwise (in which case the
+     * refined candidate must be rejected).
+     */
+    private static boolean refineStationaryPoint(
+            final double[] m, final double[] h, final double f, final double[] w, final double[] solution) {
+<span class="fc" id="L1942">        final var size = DIMENSIONS + 1;</span>
+<span class="fc" id="L1943">        final var jacobian = createSquareMatrix(size);</span>
+<span class="fc" id="L1944">        final var residual = new double[size];</span>
+<span class="fc bfc" id="L1945" title="All 2 branches covered.">        for (var iter = 0; iter &lt; NEWTON_ITERATIONS; iter++) {</span>
+<span class="fc" id="L1946">            final var lambda = solution[DIMENSIONS];</span>
+<span class="fc" id="L1947">            var norm2 = 0.0;</span>
+<span class="fc" id="L1948">            jacobian.initialize(0.0);</span>
+<span class="fc bfc" id="L1949" title="All 2 branches covered.">            for (var r = 0; r &lt; DIMENSIONS; r++) {</span>
+<span class="fc" id="L1950">                final var normal = m[r] * solution[r] + h[r];</span>
+<span class="fc" id="L1951">                jacobian.setElementAt(r, r, 1.0 + lambda * m[r]);</span>
+<span class="fc" id="L1952">                jacobian.setElementAt(r, DIMENSIONS, normal);</span>
+<span class="fc" id="L1953">                jacobian.setElementAt(DIMENSIONS, r, 2.0 * normal);</span>
+<span class="fc" id="L1954">                residual[r] = -(solution[r] - w[r] + lambda * normal);</span>
+<span class="fc" id="L1955">                norm2 += solution[r] * solution[r];</span>
+            }
+<span class="fc" id="L1957">            residual[DIMENSIONS] = -evaluateCanonical(m, h, f, solution);</span>
+
+            final double[] step;
+            try {
+<span class="fc" id="L1961">                step = com.irurueta.algebra.Utils.solve(jacobian, residual);</span>
+<span class="fc" id="L1962">            } catch (final AlgebraException e) {</span>
+                // singular system
+<span class="fc" id="L1964">                return false;</span>
+<span class="fc" id="L1965">            }</span>
+<span class="fc" id="L1966">            var step2 = 0.0;</span>
+<span class="fc bfc" id="L1967" title="All 2 branches covered.">            for (var r = 0; r &lt; size; r++) {</span>
+<span class="fc" id="L1968">                solution[r] += step[r];</span>
+<span class="fc bfc" id="L1969" title="All 2 branches covered.">                if (r &lt; DIMENSIONS) {</span>
+<span class="fc" id="L1970">                    step2 += step[r] * step[r];</span>
+                }
+            }
+<span class="pc bpc" id="L1973" title="1 of 2 branches missed.">            if (!Arrays.stream(solution).allMatch(Double::isFinite)) {</span>
+<span class="nc" id="L1974">                return false;</span>
+            }
+<span class="fc bfc" id="L1976" title="All 2 branches covered.">            if (step2 &lt;= NEWTON_STEP_THRESHOLD * (1.0 + norm2)) {</span>
+<span class="fc" id="L1977">                return true;</span>
+            }
+        }
+        // Newton did not converge: the candidate is rejected, so that a point that is neither stationary nor
+        // exactly on the quadric can never be returned as the closest point
+<span class="fc" id="L1982">        return false;</span>
+    }
+
+    /**
+     * Builds the polynomial in lambda whose roots are the Lagrange multipliers
+     * of the stationary points, including only active axes.
+     *
+     * @param m      eigenvalue associated to each principal axis.
+     * @param h      linear term along each principal axis.
+     * @param f      constant term.
+     * @param w      query point along each principal axis.
+     * @param active indicates the axes included in the polynomial.
+     * @return polynomial in lambda.
+     */
+    private static Polynomial buildLambdaPolynomial(
+            final double[] m, final double[] h, final double f, final double[] w, final boolean[] active) {
+<span class="fc" id="L1998">        final var squaredDenominators = new Polynomial[DIMENSIONS];</span>
+<span class="fc" id="L1999">        final var result = new Polynomial(f);</span>
+<span class="fc bfc" id="L2000" title="All 2 branches covered.">        for (var k = 0; k &lt; DIMENSIONS; k++) {</span>
+<span class="fc" id="L2001">            final var den = new Polynomial(1.0, m[k]);</span>
+<span class="fc" id="L2002">            squaredDenominators[k] = den.multiplyAndReturnNew(den);</span>
+<span class="fc bfc" id="L2003" title="All 2 branches covered.">            if (active[k]) {</span>
+<span class="fc" id="L2004">                result.multiply(squaredDenominators[k]);</span>
+            }
+        }
+
+<span class="fc bfc" id="L2008" title="All 2 branches covered.">        for (var k = 0; k &lt; DIMENSIONS; k++) {</span>
+<span class="fc bfc" id="L2009" title="All 2 branches covered.">            if (!active[k]) {</span>
+<span class="fc" id="L2010">                continue;</span>
+            }
+            // m_k (w_k - lambda h_k)^2 + 2 h_k (w_k - lambda h_k)(1 + lambda m_k)
+<span class="fc" id="L2013">            final var numerator = new Polynomial(w[k], -h[k]);</span>
+<span class="fc" id="L2014">            final var den = new Polynomial(1.0, m[k]);</span>
+<span class="fc" id="L2015">            final var term = numerator.multiplyAndReturnNew(numerator);</span>
+<span class="fc" id="L2016">            term.multiplyByScalar(m[k]);</span>
+<span class="fc" id="L2017">            term.add(numerator.multiplyAndReturnNew(den).multiplyByScalarAndReturnNew(2.0 * h[k]));</span>
+<span class="fc bfc" id="L2018" title="All 2 branches covered.">            for (var l = 0; l &lt; DIMENSIONS; l++) {</span>
+<span class="fc bfc" id="L2019" title="All 4 branches covered.">                if (l != k &amp;&amp; active[l]) {</span>
+<span class="fc" id="L2020">                    term.multiply(squaredDenominators[l]);</span>
+                }
+            }
+<span class="fc" id="L2023">            result.add(term);</span>
+        }
+<span class="fc" id="L2025">        return result;</span>
+    }
+
+    /**
+     * Evaluates the equation of a quadric expressed in principal axes as
+     * {@code sum_i(m_i v_i^2 + 2 h_i v_i) + f}.
+     *
+     * @param m eigenvalue associated to each principal axis.
+     * @param h linear term along each principal axis.
+     * @param f constant term.
+     * @param v point where the equation is evaluated.
+     * @return value of the quadric equation.
+     */
+    private static double evaluateCanonical(final double[] m, final double[] h, final double f, final double[] v) {
+<span class="fc" id="L2039">        var value = f;</span>
+<span class="fc bfc" id="L2040" title="All 2 branches covered.">        for (var k = 0; k &lt; DIMENSIONS; k++) {</span>
+<span class="fc" id="L2041">            value += (m[k] * v[k] + 2.0 * h[k]) * v[k];</span>
+        }
+<span class="fc" id="L2043">        return value;</span>
+    }
+
+    /**
+     * Creates a square matrix.
+     *
+     * @param size   number of rows and columns.
+     * @param values values of the matrix in row order. If none is provided, the
+     *               matrix is filled with zeros.
+     * @return a new square matrix.
+     */
+    private static Matrix createSquareMatrix(final int size, final double... values) {
+        try {
+<span class="fc" id="L2056">            final var result = new Matrix(size, size);</span>
+<span class="fc bfc" id="L2057" title="All 2 branches covered.">            if (values.length &gt; 0) {</span>
+<span class="fc" id="L2058">                result.fromArray(values, false);</span>
+            }
+<span class="fc" id="L2060">            return result;</span>
+<span class="nc" id="L2061">        } catch (final WrongSizeException e) {</span>
+            // never happens: size is always positive and matches the number of values
+<span class="nc" id="L2063">            throw new IllegalArgumentException(e);</span>
+        }
+    }
+
+    /**
+     * Computes the eigenvalues and eigenvectors of a symmetric 3x3 matrix using
+     * the cyclic Jacobi eigenvalue algorithm, which returns an orthonormal set
+     * of eigenvectors even when eigenvalues are repeated.
+     * &lt;p&gt;
+     * irurueta-algebra provides no eigen-decomposition of symmetric matrices,
+     * and its {@link SingularValueDecomposer} cannot be used instead: singular
+     * values lose the sign of the eigenvalues, which cannot be recovered when
+     * two eigenvalues have the same magnitude and opposite signs (e.g. the
+     * hyperboloid {@code x^2 - y^2 + z^2 = 1}), since singular vectors of such
+     * eigenvalues get mixed.
+     *
+     * @param matrix       symmetric matrix. It is not modified.
+     * @param eigenvectors matrix where the eigenvectors will be stored as
+     *                     columns.
+     * @return eigenvalues, in the same order as the eigenvectors.
+     */
+    private static double[] symmetricEigenDecomposition(final Matrix matrix, final Matrix eigenvectors) {
+<span class="fc" id="L2085">        final var a = new Matrix(matrix);</span>
+<span class="fc" id="L2086">        Matrix.identity(eigenvectors);</span>
+<span class="fc" id="L2087">        final var total = com.irurueta.algebra.Utils.normF(a);</span>
+
+<span class="pc bpc" id="L2089" title="1 of 2 branches missed.">        for (var sweep = 0; sweep &lt; MAX_JACOBI_SWEEPS; sweep++) {</span>
+<span class="fc" id="L2090">            var off = 0.0;</span>
+<span class="fc bfc" id="L2091" title="All 2 branches covered.">            for (var p = 0; p &lt; DIMENSIONS - 1; p++) {</span>
+<span class="fc bfc" id="L2092" title="All 2 branches covered.">                for (var q = p + 1; q &lt; DIMENSIONS; q++) {</span>
+<span class="fc" id="L2093">                    off += a.getElementAt(p, q) * a.getElementAt(p, q);</span>
+                }
+            }
+<span class="fc bfc" id="L2096" title="All 2 branches covered.">            if (off &lt;= JACOBI_THRESHOLD * total * total) {</span>
+<span class="fc" id="L2097">                break;</span>
+            }
+<span class="fc bfc" id="L2099" title="All 2 branches covered.">            for (var p = 0; p &lt; DIMENSIONS - 1; p++) {</span>
+<span class="fc bfc" id="L2100" title="All 2 branches covered.">                for (var q = p + 1; q &lt; DIMENSIONS; q++) {</span>
+<span class="pc bpc" id="L2101" title="1 of 2 branches missed.">                    if (a.getElementAt(p, q) != 0.0) {</span>
+<span class="fc" id="L2102">                        applyJacobiRotation(a, eigenvectors, p, q);</span>
+                    }
+                }
+            }
+        }
+<span class="fc" id="L2107">        return new double[]{a.getElementAt(0, 0), a.getElementAt(1, 1), a.getElementAt(2, 2)};</span>
+    }
+
+    /**
+     * Applies a Jacobi rotation that annihilates element (p, q) of a symmetric
+     * matrix, and accumulates such rotation into the eigenvectors.
+     *
+     * @param a            symmetric matrix being diagonalized.
+     * @param eigenvectors accumulated eigenvectors (as columns).
+     * @param p            row of the element to annihilate.
+     * @param q            column of the element to annihilate.
+     */
+    private static void applyJacobiRotation(final Matrix a, final Matrix eigenvectors, final int p, final int q) {
+<span class="fc" id="L2120">        final var theta = (a.getElementAt(q, q) - a.getElementAt(p, p)) / (2.0 * a.getElementAt(p, q));</span>
+<span class="fc bfc" id="L2121" title="All 2 branches covered.">        final var t = (theta &gt;= 0.0 ? 1.0 : -1.0) / (Math.abs(theta) + Math.sqrt(theta * theta + 1.0));</span>
+<span class="fc" id="L2122">        final var c = 1.0 / Math.sqrt(t * t + 1.0);</span>
+<span class="fc" id="L2123">        final var s = t * c;</span>
+
+<span class="fc bfc" id="L2125" title="All 2 branches covered.">        for (var k = 0; k &lt; DIMENSIONS; k++) {</span>
+<span class="fc" id="L2126">            final var akp = a.getElementAt(k, p);</span>
+<span class="fc" id="L2127">            final var akq = a.getElementAt(k, q);</span>
+<span class="fc" id="L2128">            a.setElementAt(k, p, c * akp - s * akq);</span>
+<span class="fc" id="L2129">            a.setElementAt(k, q, s * akp + c * akq);</span>
+        }
+<span class="fc bfc" id="L2131" title="All 2 branches covered.">        for (var k = 0; k &lt; DIMENSIONS; k++) {</span>
+<span class="fc" id="L2132">            final var apk = a.getElementAt(p, k);</span>
+<span class="fc" id="L2133">            final var aqk = a.getElementAt(q, k);</span>
+<span class="fc" id="L2134">            a.setElementAt(p, k, c * apk - s * aqk);</span>
+<span class="fc" id="L2135">            a.setElementAt(q, k, s * apk + c * aqk);</span>
+        }
+<span class="fc bfc" id="L2137" title="All 2 branches covered.">        for (var k = 0; k &lt; DIMENSIONS; k++) {</span>
+<span class="fc" id="L2138">            final var vkp = eigenvectors.getElementAt(k, p);</span>
+<span class="fc" id="L2139">            final var vkq = eigenvectors.getElementAt(k, q);</span>
+<span class="fc" id="L2140">            eigenvectors.setElementAt(k, p, c * vkp - s * vkq);</span>
+<span class="fc" id="L2141">            eigenvectors.setElementAt(k, q, s * vkp + c * vkq);</span>
+        }
+<span class="fc" id="L2143">    }</span>
+
+    /**
+     * Expresses a vector in the principal axes of a quadric (i.e. computes
+     * {@code R'x}).
+     *
+     * @param rotation matrix whose columns are the principal axes.
+     * @param x        vector to be rotated.
+     * @return rotated vector.
+     */
+    private static double[] rotateToPrincipalAxes(final Matrix rotation, final double[] x) {
+<span class="fc" id="L2154">        final var result = new double[DIMENSIONS];</span>
+<span class="fc bfc" id="L2155" title="All 2 branches covered.">        for (var k = 0; k &lt; DIMENSIONS; k++) {</span>
+<span class="fc bfc" id="L2156" title="All 2 branches covered.">            for (var r = 0; r &lt; DIMENSIONS; r++) {</span>
+<span class="fc" id="L2157">                result[k] += rotation.getElementAt(r, k) * x[r];</span>
+            }
+        }
+<span class="fc" id="L2160">        return result;</span>
+    }
+
+    /**
+     * Expresses a vector given in the principal axes of a quadric in the
+     * original frame (i.e. computes {@code Ru}).
+     *
+     * @param rotation matrix whose columns are the principal axes.
+     * @param u        vector expressed in the principal axes.
+     * @return vector expressed in the original frame.
+     */
+    private static double[] rotateFromPrincipalAxes(final Matrix rotation, final double[] u) {
+<span class="fc" id="L2172">        final var result = new double[DIMENSIONS];</span>
+<span class="fc bfc" id="L2173" title="All 2 branches covered.">        for (var r = 0; r &lt; DIMENSIONS; r++) {</span>
+<span class="fc bfc" id="L2174" title="All 2 branches covered.">            for (var k = 0; k &lt; DIMENSIONS; k++) {</span>
+<span class="fc" id="L2175">                result[r] += rotation.getElementAt(r, k) * u[k];</span>
+            }
+        }
+<span class="fc" id="L2178">        return result;</span>
+    }
+
+    /**
+     * Computes the dot product of two 3D vectors.
+     *
+     * @param u first vector.
+     * @param v second vector.
+     * @return dot product.
+     */
+    private static double dot(final double[] u, final double[] v) {
+<span class="fc" id="L2189">        return u[0] * v[0] + u[1] * v[1] + u[2] * v[2];</span>
+    }
+
+    /**
+     * Computes the cross product of two 3D vectors.
+     *
+     * @param u first vector.
+     * @param v second vector.
+     * @return cross product.
+     */
+    private static double[] cross(final double[] u, final double[] v) {
+<span class="fc" id="L2200">        return new double[]{</span>
+                u[1] * v[2] - u[2] * v[1],
+                u[2] * v[0] - u[0] * v[2],
+                u[0] * v[1] - u[1] * v[0]};
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

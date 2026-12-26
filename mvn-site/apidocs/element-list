@@ -1,0 +1,6 @@
+com.irurueta.geometry
+com.irurueta.geometry.distortion
+com.irurueta.geometry.distortion.estimators
+com.irurueta.geometry.estimators
+com.irurueta.geometry.mesh
+com.irurueta.geometry.refiners

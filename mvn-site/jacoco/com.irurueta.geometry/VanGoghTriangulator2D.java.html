@@ -1,0 +1,408 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>VanGoghTriangulator2D.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry</a> &gt; <span class="el_source">VanGoghTriangulator2D.java</span></div><h1>VanGoghTriangulator2D.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2012 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedList;
+import java.util.List;
+
+/**
+ * This class defines a triangulator for 2D polygons. Triangulators divide
+ * polygons into triangles, which are the simplest geometric figure.
+ * This implementation uses Van Gogh or Ear Cutting algorithm for triangulation.
+ * &lt;p&gt;
+ * This is the classical ear clipping algorithm: a simple polygon with n vertices is split into n - 2
+ * triangles by repeatedly cutting an ear, a convex vertex whose triangle contains no other vertex of the
+ * polygon, which always exists by the two ears theorem, see de Berg, M., Cheong, O., van Kreveld, M. and
+ * Overmars, M. (2008), Computational Geometry: Algorithms and Applications, 3rd ed., Springer, chapter 3 and
+ * Mei, G., Tipper, J. C. and Xu, N., Ear-clipping Based Algorithms of Generating High-quality Polygon
+ * Triangulation (arXiv:1212.6038). Polygons with holes or self-intersections are not supported. The
+ * mathematical details are explained in the documentation page
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/triangulation-ear-clipping.html&quot;&gt;Triangulation: ear clipping&lt;/a&gt; (see also the bibliography entries
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-de-berg&quot;&gt;bib-de-berg&lt;/a&gt;
+ * and
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-mei-ear-clipping&quot;&gt;bib-mei-ear-clipping&lt;/a&gt;).
+ * &lt;p&gt;
+ * Tolerances are relative to the size of the polygon, so that a polygon and any scaled copy of it produce
+ * the same triangulation whatever the units of its coordinates. Being {@code L} the longest side of the
+ * axis-aligned bounding box of the original polygon, the area tolerance is {@code 1e-12 * L^2}, or the area
+ * error caused by rounding ({@code 4 * ulp(1) * M * L}, being {@code M} the largest absolute coordinate) when the
+ * polygon is so far from the origin that it is larger (used to
+ * decide whether a point lies inside a triangle, whether a corner is reflex and whether a triangle is
+ * degenerate) and the distance tolerance is {@code 1e-12 * L} (used to decide whether a polygon vertex
+ * coincides with a vertex of the triangle being tested).
+ * &lt;p&gt;
+ * Polygons can be provided with their vertices in either clockwise or counterclockwise order: clockwise ones
+ * are reversed internally. Returned triangles are always counterclockwise and the indices refer to the order
+ * of the vertices provided by the caller. Flat (colinear) corners are never clipped as ears, so no triangle of
+ * zero area is ever returned. A polygon with n distinct vertices yields n - 2 triangles, but when it contains
+ * repeated vertices or flat corners that remain after clipping, they are discarded without generating
+ * triangles, so fewer than n - 2 triangles are returned.
+ * &lt;p&gt;
+ * A degenerate polygon (all its vertices colinear or coincident, so that no resulting triangle has an area
+ * greater than the area tolerance, or with non-finite coordinates) cannot be triangulated and a
+ * {@link TriangulatorException} is thrown. A colinear final triangle is still discarded when other valid
+ * triangles exist, e.g. a square with one of its vertices repeated.
+ */
+public class VanGoghTriangulator2D extends Triangulator2D {
+
+    /**
+     * Constructor.
+     */
+<span class="fc" id="L66">    public VanGoghTriangulator2D() {</span>
+        // no action needed
+<span class="fc" id="L68">    }</span>
+
+    /**
+     * Returns triangulator method.
+     * Each method implementation will divide polygons into triangles using
+     * different techniques.
+     *
+     * @return Triangulator method.
+     */
+    @Override
+    public TriangulatorMethod getMethod() {
+<span class="fc" id="L79">        return TriangulatorMethod.VAN_GOGH_TRIANGULATOR;</span>
+    }
+
+    /**
+     * Triangulates provided polygon by dividing it into a set of triangles.
+     *
+     * @param polygon Polygon to be triangulated.
+     * @return List of triangles forming the polygon that has been triangulated.
+     * @throws TriangulatorException Raised if triangulation cannot be done.
+     *                               Usually this indicates numerical instability or polygon degeneracy.
+     */
+    @Override
+    public List&lt;Triangle2D&gt; triangulate(final Polygon2D polygon) throws TriangulatorException {
+<span class="fc" id="L92">        return triangulate(polygon, null);</span>
+    }
+
+    /**
+     * Triangulates provided polygon by dividing it into a set of triangles, also providing the indices of the
+     * vertices of each triangle.
+     *
+     * @param polygon Polygon to be triangulated.
+     * @param indices List where indices of original polygon vertices will be stored (cleared first, one
+     *                {@code int[3]} per returned triangle, in the same order). If null, indices won't be stored.
+     * @return List of triangles forming the polygon that has been triangulated.
+     * @throws TriangulatorException Raised if triangulation cannot be done.
+     *                               Usually this indicates numerical instability or polygon degeneracy.
+     */
+    @Override
+    public List&lt;Triangle2D&gt; triangulate(final Polygon2D polygon, final List&lt;int[]&gt; indices)
+            throws TriangulatorException {
+        // triangulation will modify provided list of vertices, so we make a copy of it
+<span class="fc" id="L110">        final var vertices = polygon.getVertices();</span>
+<span class="fc" id="L111">        final var verticesCopy = new ArrayList&lt;&gt;(vertices);</span>
+<span class="fc" id="L112">        return internalTriangulate(verticesCopy, indices, vertices);</span>
+    }
+
+    /**
+     * Triangulates a polygon formed by provided vertices.
+     *
+     * @param vertices List of points considered as vertices of a polygon.
+     * @return List of triangles forming the polygon that has been triangulated.
+     * @throws TriangulatorException Raised if triangulation cannot be done.
+     *                               Usually this indicates numerical instability or polygon degeneracy.
+     */
+    @Override
+    public List&lt;Triangle2D&gt; triangulate(final List&lt;Point2D&gt; vertices) throws TriangulatorException {
+<span class="pc bpc" id="L125" title="1 of 2 branches missed.">        if (vertices.size() &lt; MIN_VERTICES) {</span>
+<span class="nc" id="L126">            throw new TriangulatorException();</span>
+        }
+
+        // triangulation will modify provided list of vertices, so we make a copy
+        // of it
+<span class="fc" id="L131">        final var verticesCopy = new ArrayList&lt;&gt;(vertices);</span>
+<span class="fc" id="L132">        return internalTriangulate(verticesCopy, null, vertices);</span>
+    }
+
+    /**
+     * Triangulates a polygon formed by provided vertices.
+     *
+     * @param vertices List of points considered as vertices of a polygon.
+     * @param indices  List where indices of original vertices will be stored.
+     *                 This list can be used to refer to the original order of vertices. Notice
+     *                 that vertices indices might be repeated because vertices might appear in
+     *                 more than one triangle after triangulation. If this parameter is null,
+     *                 indices won't be stored in this list.
+     * @return List of triangles forming the polygon that has been triangulated
+     * @throws TriangulatorException Raised if triangulation cannot be done.
+     *                               Usually this indicates numerical instability or polygon degeneracy.
+     */
+    @Override
+    public List&lt;Triangle2D&gt; triangulate(final List&lt;Point2D&gt; vertices, final List&lt;int[]&gt; indices)
+            throws TriangulatorException {
+<span class="pc bpc" id="L151" title="1 of 2 branches missed.">        if (vertices.size() &lt; MIN_VERTICES) {</span>
+<span class="nc" id="L152">            throw new TriangulatorException();</span>
+        }
+
+        // triangulation will modify provided list of vertices, so we make a copy
+        // of it
+<span class="fc" id="L157">        final var verticesCopy = new ArrayList&lt;&gt;(vertices);</span>
+<span class="fc" id="L158">        return internalTriangulate(verticesCopy, indices, vertices);</span>
+    }
+
+    /**
+     * Internal method that computes the actual triangulation.
+     *
+     * @param verticesCopy     List of points considered as verticesCopy of a
+     *                         polygon. This list will be modified after execution of this method.
+     * @param indices          List where indices of original verticesCopy will be
+     *                         stored.
+     *                         This list can be used to refer to the original order of verticesCopy.
+     *                         Notice that verticesCopy indices might be repeated because verticesCopy
+     *                         might appear in more than one triangle after triangulation. If this
+     *                         parameter is null, indices won't be stored in this list.
+     * @param originalVertices Reference to original list of vertices that won't
+     *                         be modified.
+     * @return List of triangles forming the polygon that has been triangulated.
+     * @throws TriangulatorException Raised if triangulation cannot be done.
+     *                               Usually this indicates numerical instability or polygon degeneracy.
+     */
+    private static List&lt;Triangle2D&gt; internalTriangulate(
+            final List&lt;Point2D&gt; verticesCopy, final List&lt;int[]&gt; indices, final List&lt;Point2D&gt; originalVertices)
+            throws TriangulatorException {
+<span class="fc bfc" id="L181" title="All 2 branches covered.">        if (indices != null) {</span>
+<span class="fc" id="L182">            indices.clear();</span>
+        }
+
+<span class="pc bpc" id="L185" title="1 of 2 branches missed.">        if (verticesCopy.size() &lt; MIN_VERTICES) {</span>
+<span class="nc" id="L186">            throw new TriangulatorException();</span>
+        }
+
+        // tolerances are relative to the size of the original polygon
+<span class="fc" id="L190">        final var numVertices = originalVertices.size();</span>
+<span class="fc" id="L191">        final var x = new double[numVertices];</span>
+<span class="fc" id="L192">        final var y = new double[numVertices];</span>
+<span class="fc bfc" id="L193" title="All 2 branches covered.">        for (var i = 0; i &lt; numVertices; i++) {</span>
+<span class="fc" id="L194">            final var p = originalVertices.get(i);</span>
+<span class="fc" id="L195">            x[i] = p.getInhomX();</span>
+<span class="fc" id="L196">            y[i] = p.getInhomY();</span>
+        }
+<span class="fc" id="L198">        final var size = DelaunayTriangulator2D.size(x, y);</span>
+<span class="fc" id="L199">        final var areaTolerance = DelaunayTriangulator2D.areaTolerance(x, y);</span>
+<span class="fc" id="L200">        final var distanceTolerance = DelaunayTriangulator2D.RELATIVE_TOLERANCE * size;</span>
+
+        // ear clipping requires counterclockwise vertices. Indices are computed by identity respect to the
+        // original list, so reversing the copy does not alter them
+<span class="fc bfc" id="L204" title="All 2 branches covered.">        if (Polygon2D.signedArea(originalVertices) &lt; 0.0) {</span>
+<span class="fc" id="L205">            Collections.reverse(verticesCopy);</span>
+        }
+
+<span class="fc" id="L208">        final var result = new LinkedList&lt;Triangle2D&gt;();</span>
+
+        boolean madeCut;
+
+<span class="fc" id="L212">        Triangle2D triangle = null;</span>
+
+        // Second, apply algorithm
+<span class="fc bfc" id="L215" title="All 2 branches covered.">        while (verticesCopy.size() &gt; MIN_VERTICES) {</span>
+<span class="fc" id="L216">            madeCut = false;</span>
+<span class="fc" id="L217">            final var lastElement = verticesCopy.size() - 1;</span>
+<span class="fc bfc" id="L218" title="All 2 branches covered.">            for (int i = 0; i &lt;= lastElement; i++) {</span>
+
+<span class="fc bfc" id="L220" title="All 2 branches covered.">                if (i == 0) {</span>
+<span class="fc bfc" id="L221" title="All 2 branches covered.">                    if (triangle == null) {</span>
+                        // instantiate triangle if not already instantiated
+<span class="fc" id="L223">                        triangle = new Triangle2D(verticesCopy.get(lastElement), verticesCopy.get(0),</span>
+<span class="fc" id="L224">                                verticesCopy.get(1));</span>
+                    } else {
+<span class="fc" id="L226">                        triangle.setVertices(verticesCopy.get(lastElement), verticesCopy.get(0), verticesCopy.get(1));</span>
+                    }
+<span class="fc bfc" id="L228" title="All 2 branches covered.">                } else if (i == lastElement) {</span>
+<span class="fc" id="L229">                    triangle.setVertices(verticesCopy.get(lastElement - 1), verticesCopy.get(lastElement),</span>
+<span class="fc" id="L230">                            verticesCopy.get(0));</span>
+                } else {
+<span class="fc" id="L232">                    triangle.setVertices(verticesCopy.get(i - 1), verticesCopy.get(i), verticesCopy.get(i + 1));</span>
+                }
+
+<span class="fc bfc" id="L235" title="All 2 branches covered.">                if (isEar(triangle, verticesCopy, areaTolerance, distanceTolerance)) {</span>
+                    // If it is an ear, we build a face out of the triangle being
+                    // cut and remove it from polygon by cutting it
+<span class="fc" id="L238">                    result.add(triangle);</span>
+                    // so that it cannot be reused after being added
+<span class="fc" id="L240">                    triangle = null;</span>
+
+                    // cut ear
+<span class="fc" id="L243">                    verticesCopy.remove(i);</span>
+<span class="fc" id="L244">                    madeCut = true;</span>
+
+                    // Leave from FOR loop to loop again to new reduced vertices set
+<span class="fc" id="L247">                    break;</span>
+                }
+            }
+
+            // if arrived here but no cut was made and polygon size contains
+            // more than 3 vertices, then the algorithm failed for some reason,
+            // unless only flat corners remain (e.g. because of repeated vertices), which are removed without
+            // generating any triangle
+<span class="fc bfc" id="L255" title="All 4 branches covered.">            if (!madeCut &amp;&amp; !removeFlatCorner(verticesCopy, areaTolerance)) {</span>
+<span class="fc" id="L256">                throw new TriangulatorException();</span>
+            }
+<span class="fc" id="L258">        }</span>
+
+        // instantiate final triangle
+<span class="fc" id="L261">        triangle = new Triangle2D(verticesCopy.get(0), verticesCopy.get(1), verticesCopy.get(2));</span>
+
+
+        // only add final triangle if not co-linear (area greater than small
+        // threshold)
+<span class="fc bfc" id="L266" title="All 2 branches covered.">        if (!triangle.areVerticesColinear(areaTolerance)) {</span>
+<span class="fc" id="L267">            result.add(triangle);</span>
+        }
+
+        // if no triangle has a significant area, the polygon is degenerate (this also covers NaN areas)
+<span class="fc" id="L271">        var valid = false;</span>
+<span class="fc bfc" id="L272" title="All 2 branches covered.">        for (final var t : result) {</span>
+<span class="fc bfc" id="L273" title="All 2 branches covered.">            if (t.getArea() &gt; areaTolerance) {</span>
+<span class="fc" id="L274">                valid = true;</span>
+<span class="fc" id="L275">                break;</span>
+            }
+<span class="fc" id="L277">        }</span>
+<span class="fc bfc" id="L278" title="All 2 branches covered.">        if (!valid) {</span>
+<span class="fc" id="L279">            throw new TriangulatorException(&quot;degenerate polygon&quot;);</span>
+        }
+
+        // add indices of triangles verticesCopy
+<span class="fc" id="L283">        computeIndices(originalVertices, result, indices);</span>
+
+<span class="fc" id="L285">        return result;</span>
+    }
+
+    /**
+     * Computes indices of resulting triangles vertices respect to original
+     * polygon vertices. Indices are stored in provided indices list.
+     *
+     * @param vertices  Vertices of polygon.
+     * @param triangles Triangles obtained after triangulation.
+     * @param indices   Indices of original positions of resulting triangle's
+     *                  vertices.
+     */
+    @SuppressWarnings(&quot;PMD.CompareObjectsWithEquals&quot;)
+    private static void computeIndices(
+            final List&lt;Point2D&gt; vertices, final List&lt;Triangle2D&gt; triangles, final List&lt;int[]&gt; indices) {
+<span class="fc bfc" id="L300" title="All 2 branches covered.">        if (indices != null) {</span>
+            int vertexCounter;
+            int triangleVertexCounter;
+            int[] triangleIndices;
+<span class="fc bfc" id="L304" title="All 2 branches covered.">            for (final var t : triangles) {</span>
+<span class="fc" id="L305">                triangleVertexCounter = 0;</span>
+<span class="fc" id="L306">                triangleIndices = new int[Triangle2D.NUM_VERTICES];</span>
+<span class="fc bfc" id="L307" title="All 2 branches covered.">                for (final var p1 : t.getVertices()) {</span>
+<span class="fc" id="L308">                    vertexCounter = 0;</span>
+<span class="pc bpc" id="L309" title="1 of 2 branches missed.">                    for (final var p2 : vertices) {</span>
+<span class="fc bfc" id="L310" title="All 2 branches covered.">                        if (p1 == p2) {</span>
+<span class="fc" id="L311">                            triangleIndices[triangleVertexCounter] = vertexCounter;</span>
+<span class="fc" id="L312">                            break;</span>
+                        }
+<span class="fc" id="L314">                        vertexCounter++;</span>
+<span class="fc" id="L315">                    }</span>
+<span class="fc" id="L316">                    triangleVertexCounter++;</span>
+<span class="fc" id="L317">                }</span>
+<span class="fc" id="L318">                indices.add(triangleIndices);</span>
+<span class="fc" id="L319">            }</span>
+        }
+<span class="fc" id="L321">    }</span>
+
+    /**
+     * Removes one flat corner (a vertex whose triangle with its neighbours has an area not greater than the
+     * tolerance) from provided vertices, without generating any triangle.
+     *
+     * @param vertices      Remaining vertices of the polygon. Modified when a flat corner is found.
+     * @param areaTolerance Area tolerance relative to the size of the original polygon.
+     * @return true if a flat corner was removed, false otherwise.
+     */
+    private static boolean removeFlatCorner(final List&lt;Point2D&gt; vertices, final double areaTolerance) {
+<span class="fc" id="L332">        final var size = vertices.size();</span>
+<span class="fc bfc" id="L333" title="All 2 branches covered.">        for (var i = 0; i &lt; size; i++) {</span>
+<span class="fc" id="L334">            final var corner = new Triangle2D(vertices.get((i + size - 1) % size), vertices.get(i),</span>
+<span class="fc" id="L335">                    vertices.get((i + 1) % size));</span>
+<span class="fc bfc" id="L336" title="All 2 branches covered.">            if (corner.areVerticesColinear(areaTolerance)) {</span>
+<span class="fc" id="L337">                vertices.remove(i);</span>
+<span class="fc" id="L338">                return true;</span>
+            }
+        }
+<span class="fc" id="L341">        return false;</span>
+    }
+
+    /**
+     * Determines if provided triangle can be considered as an ear of the
+     * remaining polygon formed by provided vertices, which must be in counterclockwise order.
+     * An ear is a triangle located at a corner of a polygon.
+     * A triangle is considered an ear if it is strictly counterclockwise (its signed area is greater than the
+     * area tolerance, so flat corners and reflex corners are never ears, and no triangle of zero area is
+     * ever returned) and no other vertex of the polygon lies within the triangle.
+     *
+     * @param triangle          A triangle.
+     * @param polygonVertices   A list of points forming the remaining polygon
+     * @param areaTolerance     Area tolerance relative to the size of the original polygon.
+     * @param distanceTolerance Distance tolerance relative to the size of the original polygon.
+     * @return true if triangle is ear, false otherwise.
+     */
+    private static boolean isEar(
+            final Triangle2D triangle, final List&lt;Point2D&gt; polygonVertices, final double areaTolerance,
+            final double distanceTolerance) {
+        // reflex or flat corners cannot be ears (NaN areas are rejected too)
+<span class="fc" id="L362">        final var signedArea = triangle.getSignedArea();</span>
+<span class="pc bpc" id="L363" title="1 of 4 branches missed.">        if (Double.isNaN(signedArea) || signedArea &lt;= areaTolerance) {</span>
+<span class="fc" id="L364">            return false;</span>
+        }
+
+<span class="fc" id="L367">        final var triangleVertices = triangle.getVertices();</span>
+
+        // check that no points in the polygon (aside from points belonging to
+        // the triangle) lie inside the triangle
+<span class="fc bfc" id="L371" title="All 2 branches covered.">        for (final var testPoint : polygonVertices) {</span>
+            // Do not compare with polygon elements which are triangle points
+<span class="fc bfc" id="L373" title="All 2 branches covered.">            if (isTriangleVertex(triangleVertices, testPoint, distanceTolerance)) {</span>
+<span class="fc" id="L374">                continue;</span>
+            }
+
+<span class="fc bfc" id="L377" title="All 2 branches covered.">            if (triangle.isInside(testPoint, areaTolerance)) {</span>
+<span class="fc" id="L378">                return false;</span>
+            }
+<span class="fc" id="L380">        }</span>
+
+<span class="fc" id="L382">        return true;</span>
+    }
+
+    /**
+     * Determines whether a point is one of the vertices of a triangle: either the same instance or a point
+     * whose inhomogeneous coordinates differ at most the distance tolerance. Points are not compared with
+     * {@link Point2D#equals(Point2D, double)} because for homogeneous points that compares normalized
+     * homogeneous coordinates, which is not a distance.
+     *
+     * @param triangleVertices  Vertices of the triangle.
+     * @param point             Point to be checked.
+     * @param distanceTolerance Maximum difference of each coordinate.
+     * @return true if the point is a vertex of the triangle, false otherwise.
+     */
+    @SuppressWarnings(&quot;PMD.CompareObjectsWithEquals&quot;)
+    private static boolean isTriangleVertex(
+            final List&lt;Point2D&gt; triangleVertices, final Point2D point, final double distanceTolerance) {
+<span class="fc bfc" id="L399" title="All 2 branches covered.">        for (final var vertex : triangleVertices) {</span>
+<span class="fc bfc" id="L400" title="All 4 branches covered.">            if (vertex == point || (Math.abs(vertex.getInhomX() - point.getInhomX()) &lt;= distanceTolerance</span>
+<span class="fc bfc" id="L401" title="All 2 branches covered.">                    &amp;&amp; Math.abs(vertex.getInhomY() - point.getInhomY()) &lt;= distanceTolerance)) {</span>
+<span class="fc" id="L402">                return true;</span>
+            }
+<span class="fc" id="L404">        }</span>
+<span class="fc" id="L405">        return false;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

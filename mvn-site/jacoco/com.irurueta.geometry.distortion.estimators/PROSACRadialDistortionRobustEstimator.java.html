@@ -1,0 +1,520 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PROSACRadialDistortionRobustEstimator.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.distortion.estimators</a> &gt; <span class="el_source">PROSACRadialDistortionRobustEstimator.java</span></div><h1>PROSACRadialDistortionRobustEstimator.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2015 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.distortion.estimators;
+
+import com.irurueta.geometry.Point2D;
+import com.irurueta.geometry.distortion.RadialDistortion;
+import com.irurueta.geometry.estimators.LockedException;
+import com.irurueta.geometry.estimators.NotReadyException;
+import com.irurueta.numerical.robust.PROSACRobustEstimator;
+import com.irurueta.numerical.robust.RobustEstimatorException;
+import com.irurueta.numerical.robust.RobustEstimatorMethod;
+
+import java.util.List;
+
+/**
+ * Finds the best radial distortion for provided collections of 2D points using
+ * PROSAC algorithm.
+ * &lt;p&gt;
+ * By default, the result is refined with a linear least squares fit over the inliers (see
+ * {@link com.irurueta.geometry.refiners.RadialDistortionRefiner}), which can be disabled with
+ * {@link #setResultRefined(boolean)}.
+ * &lt;p&gt;
+ * Instances of this class are not thread-safe: they are meant to be configured and executed from a single thread
+ * for performance reasons.
+ * &lt;p&gt;
+ * See the documentation page
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/distortion-estimators-robust.html&quot;&gt;Distortion estimators: robust estimators and refiners&lt;/a&gt;.
+ */
+public class PROSACRadialDistortionRobustEstimator extends RadialDistortionRobustEstimator {
+
+    /**
+     * Constant defining default threshold to determine whether points are
+     * inliers or not.
+     * By default, 1.0 is considered a good value for cases where measures are
+     * done on pixels, since typically the minimum resolution is 1 pixel.
+     */
+    public static final double DEFAULT_THRESHOLD = 1.0;
+
+    /**
+     * Minimum value that can be set as threshold.
+     * Threshold must be strictly greater than 0.0.
+     */
+    public static final double MIN_THRESHOLD = 0.0;
+
+    /**
+     * Default value indicating whether inliers must be computed and kept.
+     */
+    public static final boolean DEFAULT_COMPUTE_AND_KEEP_INLIERS = false;
+
+    /**
+     * Default value indicating whether residuals must be computed and kept.
+     */
+    public static final boolean DEFAULT_COMPUTE_AND_KEEP_RESIDUALS = false;
+
+    /**
+     * Threshold to determine whether points are inliers or not when testing
+     * possible estimation solutions.
+     * The threshold refers to the amount of error (i.e. distance) a possible
+     * solution has on a matched pair of points.
+     */
+    private double threshold;
+
+    /**
+     * Indicates whether inliers must be computed and kept.
+     */
+<span class="fc" id="L79">    private boolean computeAndKeepInliers = DEFAULT_COMPUTE_AND_KEEP_INLIERS;</span>
+
+    /**
+     * Indicates whether residuals must be computed and kept.
+     */
+<span class="fc" id="L84">    private boolean computeAndKeepResiduals = DEFAULT_COMPUTE_AND_KEEP_RESIDUALS;</span>
+
+    /**
+     * Quality scores corresponding to each provided point.
+     * The larger the score value the better the quality of the sample.
+     */
+    private double[] qualityScores;
+
+    /**
+     * Constructor.
+     */
+    public PROSACRadialDistortionRobustEstimator() {
+<span class="fc" id="L96">        super();</span>
+<span class="fc" id="L97">        threshold = DEFAULT_THRESHOLD;</span>
+<span class="fc" id="L98">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param listener listener to be notified of events such as when
+     *                 estimation starts, ends or its progress significantly changes.
+     */
+    public PROSACRadialDistortionRobustEstimator(final RadialDistortionRobustEstimatorListener listener) {
+<span class="fc" id="L107">        super(listener);</span>
+<span class="fc" id="L108">        threshold = DEFAULT_THRESHOLD;</span>
+<span class="fc" id="L109">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param distortedPoints   list of distorted points. Distorted points are
+     *                          obtained after radial distortion is applied to an undistorted point.
+     * @param undistortedPoints list of undistorted points.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MIN_NUMBER_OF_POINTS.
+     */
+    public PROSACRadialDistortionRobustEstimator(
+            final List&lt;Point2D&gt; distortedPoints, final List&lt;Point2D&gt; undistortedPoints) {
+<span class="fc" id="L122">        super(distortedPoints, undistortedPoints);</span>
+<span class="fc" id="L123">        threshold = DEFAULT_THRESHOLD;</span>
+<span class="fc" id="L124">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param distortedPoints   list of distorted points. Distorted points are
+     *                          obtained after radial distortion is applied to an undistorted point.
+     * @param undistortedPoints list of undistorted points.
+     * @param listener          listener to be notified of events such as when
+     *                          estimation starts, ends or its progress significantly changes.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MIN_NUMBER_OF_POINTS.
+     */
+    public PROSACRadialDistortionRobustEstimator(final List&lt;Point2D&gt; distortedPoints,
+                                                 final List&lt;Point2D&gt; undistortedPoints,
+                                                 final RadialDistortionRobustEstimatorListener listener) {
+<span class="fc" id="L140">        super(distortedPoints, undistortedPoints, listener);</span>
+<span class="fc" id="L141">        threshold = DEFAULT_THRESHOLD;</span>
+<span class="fc" id="L142">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param distortedPoints   list of distorted points. Distorted points are
+     *                          obtained after radial distortion is applied to an undistorted point.
+     * @param undistortedPoints list of undistorted points.
+     * @param distortionCenter  radial distortion center. If null it is assumed
+     *                          to be the origin of coordinates, otherwise this is typically equal to
+     *                          the camera principal point.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MIN_NUMBER_OF_POINTS.
+     */
+    public PROSACRadialDistortionRobustEstimator(final List&lt;Point2D&gt; distortedPoints,
+                                                 final List&lt;Point2D&gt; undistortedPoints,
+                                                 final Point2D distortionCenter) {
+<span class="fc" id="L159">        super(distortedPoints, undistortedPoints, distortionCenter);</span>
+<span class="fc" id="L160">        threshold = DEFAULT_THRESHOLD;</span>
+<span class="fc" id="L161">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param distortedPoints   list of distorted points. Distorted points are
+     *                          obtained after radial distortion is applied to an undistorted point.
+     * @param undistortedPoints list of undistorted points.
+     * @param distortionCenter  radial distortion center. If null it is assumed
+     *                          to be the origin of coordinates, otherwise this is typically equal to
+     *                          the camera principal point.
+     * @param listener          listener to be notified of events such as when
+     *                          estimation starts, ends or its progress significantly changes.
+     * @throws IllegalArgumentException if provided lists of points don't have
+     *                                  the same size or their size is smaller than MIN_NUMBER_OF_POINTS.
+     */
+    public PROSACRadialDistortionRobustEstimator(final List&lt;Point2D&gt; distortedPoints,
+                                                 final List&lt;Point2D&gt; undistortedPoints,
+                                                 final Point2D distortionCenter,
+                                                 final RadialDistortionRobustEstimatorListener listener) {
+<span class="fc" id="L181">        super(distortedPoints, undistortedPoints, distortionCenter, listener);</span>
+<span class="fc" id="L182">        threshold = DEFAULT_THRESHOLD;</span>
+<span class="fc" id="L183">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param qualityScores quality scores corresponding to each provided point.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than required size (i.e. 2 points).
+     */
+    public PROSACRadialDistortionRobustEstimator(final double[] qualityScores) {
+<span class="fc" id="L193">        this();</span>
+<span class="fc" id="L194">        internalSetQualityScores(qualityScores);</span>
+<span class="fc" id="L195">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param qualityScores quality scores corresponding to each provided point.
+     * @param listener      listener to be notified of events such as when
+     *                      estimation starts, ends or its progress significantly changes.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than required size (i.e. 2 points).
+     */
+    public PROSACRadialDistortionRobustEstimator(
+            final double[] qualityScores, final RadialDistortionRobustEstimatorListener listener) {
+<span class="fc" id="L208">        this(listener);</span>
+<span class="fc" id="L209">        internalSetQualityScores(qualityScores);</span>
+<span class="fc" id="L210">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param distortedPoints   list of distorted points. Distorted points are
+     *                          obtained after radial distortion is applied to an undistorted point.
+     * @param undistortedPoints list of undistorted points.
+     * @param qualityScores     quality scores corresponding to each provided point.
+     * @throws IllegalArgumentException if provided lists of points and quality
+     *                                  scores don't have the same size or their size is smaller than
+     *                                  MIN_NUMBER_OF_POINTS (i.e. 2 points).
+     */
+    public PROSACRadialDistortionRobustEstimator(final List&lt;Point2D&gt; distortedPoints,
+                                                 final List&lt;Point2D&gt; undistortedPoints,
+                                                 final double[] qualityScores) {
+<span class="fc" id="L226">        this(distortedPoints, undistortedPoints);</span>
+<span class="fc" id="L227">        internalSetQualityScores(qualityScores);</span>
+<span class="fc" id="L228">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param distortedPoints   list of distorted points. Distorted points are
+     *                          obtained after radial distortion is applied to an undistorted point.
+     * @param undistortedPoints list of undistorted points.
+     * @param qualityScores     quality scores corresponding to each provided point.
+     * @param listener          listener to be notified of events such as when
+     *                          estimation starts, ends or its progress significantly changes.
+     * @throws IllegalArgumentException if provided lists of points or quality
+     *                                  scores don't have the same size or their size is smaller than
+     *                                  MIN_NUMBER_OF_POINTS (i.e. 2 points).
+     */
+    public PROSACRadialDistortionRobustEstimator(final List&lt;Point2D&gt; distortedPoints,
+                                                 final List&lt;Point2D&gt; undistortedPoints,
+                                                 final double[] qualityScores,
+                                                 final RadialDistortionRobustEstimatorListener listener) {
+<span class="fc" id="L247">        this(distortedPoints, undistortedPoints, listener);</span>
+<span class="fc" id="L248">        internalSetQualityScores(qualityScores);</span>
+<span class="fc" id="L249">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param distortedPoints   list of distorted points. Distorted points are
+     *                          obtained after radial distortion is applied to an undistorted point.
+     * @param undistortedPoints list of undistorted points.
+     * @param qualityScores     quality scores corresponding to each provided point.
+     * @param distortionCenter  radial distortion center. If null it is assumed
+     *                          to be the origin of coordinates, otherwise this is typically equal to
+     *                          the camera principal point.
+     * @throws IllegalArgumentException if provided lists of points or quality
+     *                                  scores don't have the same size or their size is smaller than
+     *                                  MIN_NUMBER_OF_POINTS (i.e. 2 points).
+     */
+    public PROSACRadialDistortionRobustEstimator(final List&lt;Point2D&gt; distortedPoints,
+                                                 final List&lt;Point2D&gt; undistortedPoints,
+                                                 final double[] qualityScores,
+                                                 final Point2D distortionCenter) {
+<span class="fc" id="L269">        this(distortedPoints, undistortedPoints, distortionCenter);</span>
+<span class="fc" id="L270">        internalSetQualityScores(qualityScores);</span>
+<span class="fc" id="L271">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param distortedPoints   list of distorted points. Distorted points are
+     *                          obtained after radial distortion is applied to an undistorted point.
+     * @param undistortedPoints list of undistorted points.
+     * @param qualityScores     quality scores corresponding to each provided point.
+     * @param distortionCenter  radial distortion center. If null it is assumed
+     *                          to be the origin of coordinates, otherwise this is typically equal to
+     *                          the camera principal point.
+     * @param listener          listener to be notified of events such as when
+     *                          estimation starts, ends or its progress significantly changes.
+     * @throws IllegalArgumentException if provided lists of points or quality
+     *                                  scores don't have the same size or their size is smaller than
+     *                                  MIN_NUMBER_OF_POINTS (i.e. 2 points).
+     */
+    public PROSACRadialDistortionRobustEstimator(final List&lt;Point2D&gt; distortedPoints,
+                                                 final List&lt;Point2D&gt; undistortedPoints,
+                                                 final double[] qualityScores,
+                                                 final Point2D distortionCenter,
+                                                 final RadialDistortionRobustEstimatorListener listener) {
+<span class="fc" id="L294">        this(distortedPoints, undistortedPoints, distortionCenter, listener);</span>
+<span class="fc" id="L295">        internalSetQualityScores(qualityScores);</span>
+<span class="fc" id="L296">    }</span>
+
+    /**
+     * Returns threshold to determine whether points are inliers or not when
+     * testing possible estimation solutions.
+     * The threshold refers to the amount of error (i.e. Euclidean distance) a
+     * possible solution has on projected 2D points.
+     *
+     * @return threshold to determine whether points are inliers or not when
+     * testing possible estimation solutions.
+     */
+    public double getThreshold() {
+<span class="fc" id="L308">        return threshold;</span>
+    }
+
+    /**
+     * Sets threshold to determine whether points are inliers or not when
+     * testing possible estimation solutions.
+     * The threshold refers to the amount of error (i.e. Euclidean distance) a
+     * possible solution has on projected 2D points.
+     *
+     * @param threshold threshold to be set.
+     * @throws IllegalArgumentException if provided value is equal or less than
+     *                                  zero.
+     * @throws LockedException          if robust estimator is locked because an
+     *                                  estimation is already in progress.
+     */
+    public void setThreshold(final double threshold) throws LockedException {
+<span class="fc bfc" id="L324" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L325">            throw new LockedException();</span>
+        }
+<span class="fc bfc" id="L327" title="All 2 branches covered.">        if (threshold &lt;= MIN_THRESHOLD) {</span>
+<span class="fc" id="L328">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L330">        this.threshold = threshold;</span>
+<span class="fc" id="L331">    }</span>
+
+    /**
+     * Returns quality scores corresponding to each provided point.
+     * The larger the score value the better the quality of the sampled point.
+     *
+     * @return quality scores corresponding to each point.
+     */
+    @Override
+    public double[] getQualityScores() {
+<span class="fc" id="L341">        return qualityScores;</span>
+    }
+
+    /**
+     * Sets quality scores corresponding to each provided point.
+     * The larger the score value the better the quality of the sampled point.
+     *
+     * @param qualityScores quality scores corresponding to each point.
+     * @throws LockedException          if robust estimator is locked because an
+     *                                  estimation is already in progress.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than MINIMUM_SIZE (i.e. 2 samples).
+     */
+    @Override
+    public void setQualityScores(final double[] qualityScores) throws LockedException {
+<span class="fc bfc" id="L356" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L357">            throw new LockedException();</span>
+        }
+<span class="fc" id="L359">        internalSetQualityScores(qualityScores);</span>
+<span class="fc" id="L360">    }</span>
+
+    /**
+     * Indicates if estimator is ready to start the radial distortion
+     * estimation.
+     * This is true when input data (i.e. 2D points and quality scores) are
+     * provided and a minimum of 2 points are available.
+     *
+     * @return true if estimator is ready, false otherwise.
+     */
+    @Override
+    public boolean isReady() {
+<span class="pc bpc" id="L372" title="1 of 6 branches missed.">        return super.isReady() &amp;&amp; qualityScores != null &amp;&amp; qualityScores.length == distortedPoints.size();</span>
+    }
+
+    /**
+     * Indicates whether inliers must be computed and kept.
+     *
+     * @return true if inliers must be computed and kept, false if inliers only need to be computed when the result is
+     * refined.
+     */
+    public boolean isComputeAndKeepInliersEnabled() {
+<span class="fc" id="L382">        return computeAndKeepInliers;</span>
+    }
+
+    /**
+     * Specifies whether inliers must be computed and kept.
+     *
+     * @param computeAndKeepInliers true if inliers must be computed and kept, false if inliers only need to be
+     *                              computed when the result is refined.
+     * @throws LockedException if estimator is locked.
+     */
+    public void setComputeAndKeepInliersEnabled(final boolean computeAndKeepInliers) throws LockedException {
+<span class="pc bpc" id="L393" title="1 of 2 branches missed.">        if (isLocked()) {</span>
+<span class="nc" id="L394">            throw new LockedException();</span>
+        }
+<span class="fc" id="L396">        this.computeAndKeepInliers = computeAndKeepInliers;</span>
+<span class="fc" id="L397">    }</span>
+
+    /**
+     * Indicates whether residuals must be computed and kept.
+     *
+     * @return true if residuals must be computed and kept, false if residuals only need to be computed when the result
+     * is refined.
+     */
+    public boolean isComputeAndKeepResidualsEnabled() {
+<span class="fc" id="L406">        return computeAndKeepResiduals;</span>
+    }
+
+    /**
+     * Specifies whether residuals must be computed and kept.
+     *
+     * @param computeAndKeepResiduals true if residuals must be computed and kept, false if residuals only need to be
+     *                                computed when the result is refined.
+     * @throws LockedException if estimator is locked.
+     */
+    public void setComputeAndKeepResidualsEnabled(final boolean computeAndKeepResiduals) throws LockedException {
+<span class="pc bpc" id="L417" title="1 of 2 branches missed.">        if (isLocked()) {</span>
+<span class="nc" id="L418">            throw new LockedException();</span>
+        }
+<span class="fc" id="L420">        this.computeAndKeepResiduals = computeAndKeepResiduals;</span>
+<span class="fc" id="L421">    }</span>
+
+    /**
+     * Estimates a radial distortion using a robust estimator and
+     * the best set of matched 2D points found using the robust estimator.
+     *
+     * @return a radial distortion.
+     * @throws LockedException          if robust estimator is locked because an
+     *                                  estimation is already in progress.
+     * @throws NotReadyException        if provided input data is not enough to start
+     *                                  the estimation.
+     * @throws RobustEstimatorException if estimation fails for any reason
+     *                                  (i.e. numerical instability, no solution available, etc).
+     */
+    @SuppressWarnings(&quot;DuplicatedCode&quot;)
+    @Override
+    public RadialDistortion estimate() throws LockedException, NotReadyException, RobustEstimatorException {
+<span class="fc bfc" id="L438" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L439">            throw new LockedException();</span>
+        }
+
+<span class="fc bfc" id="L442" title="All 2 branches covered.">        if (!isReady()) {</span>
+<span class="fc" id="L443">            throw new NotReadyException();</span>
+        }
+
+        // the listener is created before locking, and fails if number of coefficients or intrinsic parameters
+        // are not valid
+<span class="fc" id="L448">        final var innerEstimator = new PROSACRobustEstimator&lt;&gt;(new RobustListener() {</span>
+            @Override
+            public double getThreshold() {
+<span class="fc" id="L451">                return threshold;</span>
+            }
+
+            @Override
+            public double[] getQualityScores() {
+<span class="fc" id="L456">                return qualityScores;</span>
+            }
+        });
+
+        try {
+<span class="fc" id="L461">            locked = true;</span>
+<span class="fc" id="L462">            inliersData = null;</span>
+<span class="fc" id="L463">            covariance = null;</span>
+<span class="fc bfc" id="L464" title="All 4 branches covered.">            innerEstimator.setComputeAndKeepInliersEnabled(computeAndKeepInliers || refineResult);</span>
+<span class="fc bfc" id="L465" title="All 4 branches covered.">            innerEstimator.setComputeAndKeepResidualsEnabled(computeAndKeepResiduals || refineResult);</span>
+<span class="fc" id="L466">            innerEstimator.setConfidence(confidence);</span>
+<span class="fc" id="L467">            innerEstimator.setMaxIterations(maxIterations);</span>
+<span class="fc" id="L468">            innerEstimator.setProgressDelta(progressDelta);</span>
+<span class="fc" id="L469">            innerEstimator.setSeed(seed);</span>
+
+<span class="fc" id="L471">            final var distortion = innerEstimator.estimate();</span>
+<span class="fc" id="L472">            inliersData = innerEstimator.getInliersData();</span>
+<span class="fc" id="L473">            return attemptRefine(distortion);</span>
+<span class="nc" id="L474">        } catch (final com.irurueta.numerical.LockedException e) {</span>
+<span class="nc" id="L475">            throw new LockedException(e);</span>
+<span class="nc" id="L476">        } catch (final com.irurueta.numerical.NotReadyException e) {</span>
+<span class="nc" id="L477">            throw new NotReadyException(e);</span>
+        } finally {
+<span class="fc" id="L479">            locked = false;</span>
+        }
+    }
+
+    /**
+     * Returns method being used for robust estimation.
+     *
+     * @return method being used for robust estimation.
+     */
+    @Override
+    public RobustEstimatorMethod getMethod() {
+<span class="fc" id="L490">        return RobustEstimatorMethod.PROSAC;</span>
+    }
+
+    /**
+     * Gets standard deviation used for the refinement, which is the threshold.
+     *
+     * @return standard deviation used for the refinement.
+     */
+    @Override
+    protected double getRefinementStandardDeviation() {
+<span class="fc" id="L500">        return threshold;</span>
+    }
+
+    /**
+     * Sets quality scores corresponding to each provided point.
+     * This method is used internally and does not check whether instance is
+     * locked or not
+     *
+     * @param qualityScores quality scores to be set
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than MINIMUM_SIZE
+     */
+    private void internalSetQualityScores(final double[] qualityScores) {
+<span class="fc bfc" id="L513" title="All 2 branches covered.">        if (qualityScores.length &lt; MIN_NUMBER_OF_POINTS) {</span>
+<span class="fc" id="L514">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L517">        this.qualityScores = qualityScores;</span>
+<span class="fc" id="L518">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

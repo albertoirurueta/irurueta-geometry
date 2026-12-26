@@ -1,0 +1,202 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Box.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry</a> &gt; <span class="el_source">Box.java</span></div><h1>Box.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2017 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.irurueta.geometry;
+
+import java.io.Serializable;
+
+/**
+ * Abstract representation of a box for a point in an n-dimensional representation.
+ * &lt;p&gt;
+ * The distance from a point to a box is used by KDTree to prune branches during nearest neighbor searches.
+ * The mathematical details are explained in the documentation page
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/boxes-kdtrees.html&quot;&gt;Boxes
+ * and KD-Trees&lt;/a&gt;.
+ *
+ * Copying a box (see {@link Copyable}) assigns copies of its corners, so the copy does not share points with the
+ * source. {@code null} corners are kept as {@code null}.
+ *
+ * @param &lt;P&gt; a point implementation.
+ */
+public abstract class Box&lt;P extends Point&lt;P&gt;&gt; implements Serializable, Copyable&lt;Box&lt;P&gt;&gt; {
+
+    /**
+     * Low coordinate values.
+     */
+    protected P lo;
+
+    /**
+     * High coordinate values.
+     */
+    protected P hi;
+
+    /**
+     * Empty constructor.
+     */
+<span class="fc" id="L49">    protected Box() {</span>
+<span class="fc" id="L50">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param lo low coordinate values.
+     * @param hi high coordinate values.
+     */
+<span class="fc" id="L58">    protected Box(final P lo, final P hi) {</span>
+<span class="fc" id="L59">        internalSetBounds(lo, hi);</span>
+<span class="fc" id="L60">    }</span>
+
+    /**
+     * Gets low coordinate values.
+     *
+     * @return low coordinate values.
+     */
+    public P getLo() {
+<span class="fc" id="L68">        return lo;</span>
+    }
+
+    /**
+     * Sets low coordinate values.
+     *
+     * @param lo low coordinate values.
+     */
+    public void setLo(final P lo) {
+<span class="fc" id="L77">        this.lo = lo;</span>
+<span class="fc" id="L78">    }</span>
+
+    /**
+     * Gets high coordinate values.
+     *
+     * @return high coordinate values.
+     */
+    public P getHi() {
+<span class="fc" id="L86">        return hi;</span>
+    }
+
+    /**
+     * Sets high coordinate values.
+     *
+     * @param hi high coordinate values.
+     */
+    public void setHi(final P hi) {
+<span class="fc" id="L95">        this.hi = hi;</span>
+<span class="fc" id="L96">    }</span>
+
+    /**
+     * Sets boundaries.
+     *
+     * @param lo low coordinate values.
+     * @param hi high coordinate values.
+     */
+    public void setBounds(final P lo, final P hi) {
+<span class="fc" id="L105">        internalSetBounds(lo, hi);</span>
+<span class="fc" id="L106">    }</span>
+
+    /**
+     * Replaces the corners of this box with copies of the corners of provided box. Corners are assigned directly,
+     * without any validation, and {@code null} corners are kept as {@code null}.
+     *
+     * @param other box to copy from.
+     * @throws NullPointerException     if {@code other} is {@code null}.
+     * @throws IllegalArgumentException if {@code other} is not of the same concrete class as this box (this box is
+     *                                  left unmodified).
+     */
+    @Override
+    public void copyFrom(final Box&lt;P&gt; other) {
+<span class="fc bfc" id="L119" title="All 2 branches covered.">        if (other.getClass() != getClass()) {</span>
+<span class="fc" id="L120">            throw new IllegalArgumentException(&quot;other must be of the same class as this box&quot;);</span>
+        }
+<span class="fc" id="L122">        final var otherLo = other.lo;</span>
+<span class="fc" id="L123">        final var otherHi = other.hi;</span>
+        // build all copies first, so that this box is not modified if any of them fails
+<span class="fc bfc" id="L125" title="All 2 branches covered.">        final var loCopy = otherLo != null ? otherLo.copy() : null;</span>
+<span class="fc bfc" id="L126" title="All 2 branches covered.">        final var hiCopy = otherHi != null ? otherHi.copy() : null;</span>
+<span class="fc" id="L127">        lo = loCopy;</span>
+<span class="fc" id="L128">        hi = hiCopy;</span>
+<span class="fc" id="L129">    }</span>
+
+    /**
+     * Copies the state of this box into provided box. It is equivalent to {@code result.copyFrom(this)}.
+     *
+     * @param result box where the copy is stored.
+     * @throws NullPointerException     if {@code result} is {@code null}.
+     * @throws IllegalArgumentException if {@code result} is not of the same concrete class as this box
+     *                                  ({@code result} is left unmodified).
+     */
+    @Override
+    public void copyTo(final Box&lt;P&gt; result) {
+<span class="fc" id="L141">        result.copyFrom(this);</span>
+<span class="fc" id="L142">    }</span>
+
+    /**
+     * Gets square distance of provided point to the boundaries of this box or zero if the point is
+     * inside this box.
+     *
+     * @param point point to be checked.
+     * @return distance of provided point.
+     */
+    public double getSqrDistance(final P point) {
+<span class="fc" id="L152">        final var dim = point.getDimensions();</span>
+
+<span class="fc" id="L154">        var dd = 0.0;</span>
+<span class="fc bfc" id="L155" title="All 2 branches covered.">        for (var i = 0; i &lt; dim; i++) {</span>
+<span class="fc" id="L156">            final var pointValue = point.getInhomogeneousCoordinate(i);</span>
+<span class="fc" id="L157">            final var loValue = lo.getInhomogeneousCoordinate(i);</span>
+<span class="fc" id="L158">            final var hiValue = hi.getInhomogeneousCoordinate(i);</span>
+
+<span class="fc bfc" id="L160" title="All 2 branches covered.">            if (pointValue &lt; loValue) {</span>
+<span class="fc" id="L161">                dd += sqr(pointValue - loValue);</span>
+            }
+<span class="fc bfc" id="L163" title="All 2 branches covered.">            if (pointValue &gt; hiValue) {</span>
+<span class="fc" id="L164">                dd += sqr(pointValue - hiValue);</span>
+            }
+        }
+<span class="fc" id="L167">        return dd;</span>
+    }
+
+    /**
+     * Gets distance of provided point to the boundaries of this box or zero if the point is
+     * inside this box.
+     *
+     * @param point point to be checked.
+     * @return distance of provided point.
+     */
+    public double getDistance(final P point) {
+<span class="fc" id="L178">        return Math.sqrt(getSqrDistance(point));</span>
+    }
+
+    /**
+     * Returns the squared value.
+     *
+     * @param value value to be squared.
+     * @return squared value.
+     */
+    private double sqr(final double value) {
+<span class="fc" id="L188">        return value * value;</span>
+    }
+
+    /**
+     * Internally sets boundaries.
+     *
+     * @param lo low coordinate values.
+     * @param hi high coordinate values.
+     */
+    private void internalSetBounds(final P lo, final P hi) {
+<span class="fc" id="L198">        this.lo = lo;</span>
+<span class="fc" id="L199">        this.hi = hi;</span>
+<span class="fc" id="L200">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

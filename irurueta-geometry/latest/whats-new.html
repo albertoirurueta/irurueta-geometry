@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>What&#8217;s New :: Irurueta Geometry</title>
+    <meta name="description" content="Release notes for irurueta-geometry, including the dependency update in version 1.6.2, the dependency updates in version 1.6.1, and the new Antora documentation site and Java 21 upgrade in version 1.6.0.">
+    <meta name="keywords" content="irurueta-geometry changelog, release notes, what's new, version 1.6.2, version 1.6.1, version 1.6.0">
+    <meta name="generator" content="Antora 3.2.2">
+    <link rel="stylesheet" href="../../_/css/site.css">
+    <link rel="stylesheet" href="../../pagefind/pagefind-ui.css">
+    <link rel="stylesheet" href="../../_/css/pagefind-site.css">
+<link rel="icon" type="image/svg+xml" href="../../_/img/logo.svg">
+  </head>
+  <body class="article">
+<script type="module">import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs'; mermaid.initialize({"startOnLoad":true}); </script><header class="header">
+  <nav class="navbar">
+    <div class="navbar-brand">
+      <a class="navbar-item" href="../.."><img src="../../_/img/logo.svg" alt="Irurueta Geometry" class="navbar-brand-logo">Irurueta Geometry</a>
+      <div class="navbar-item search hide-for-print">
+        <div id="search"></div>
+      </div>
+    </div>
+  </nav>
+</header>
+<div class="body">
+<div class="nav-container" data-component="irurueta-geometry" data-version="1.6.2">
+  <aside class="nav">
+    <div class="panels">
+<div class="nav-panel-menu is-active" data-panel="menu">
+  <nav class="nav-menu">
+    <button class="nav-menu-toggle" aria-label="Toggle expand/collapse all" style="display: none"></button>
+    <h3 class="title"><a href="index.html">Irurueta Geometry</a></h3>
+<ul class="nav-list">
+  <!-- nav-tree override -->
+  <li class="nav-item is-active" data-depth="0">
+<ul class="nav-list">
+  <!-- nav-tree override -->
+  <li class="nav-item is-active" data-depth="1">
+    <a class="nav-link" href="index.html">Irurueta Geometry</a>
+  </li>
+  <li class="nav-item is-current-page is-active" data-depth="1">
+    <a class="nav-link" href="whats-new.html">What&#8217;s New</a>
+  </li>
+  <li class="nav-item is-active" data-depth="1">
+    <a class="nav-link" href="installation.html">Installation</a>
+  </li>
+  <li class="nav-item is-active" data-depth="1">
+    <a class="nav-link" href="notation.html">Notation and conventions</a>
+  </li>
+  <li class="nav-item is-active" data-depth="1">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">Geometric entities</span>
+<ul class="nav-list">
+  <!-- nav-tree override -->
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="transformations.html">Transformations</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="rotations.html">Rotations</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="transform-arrays.html">Transforms on arrays</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="interpolation.html">Interpolation and keyframe tracks</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="points-lines-planes.html">Points, Lines and Planes</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="conics-quadrics.html">Conics and Quadrics</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="triangles-polygons.html">Triangles and Polygons</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="meshes.html">Triangle Meshes</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="mesh-cleaning.html">Mesh Cleaning</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="mesh-simplification.html">Mesh Simplification</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="voronoi-diagrams.html">Voronoi Diagrams</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="boxes-kdtrees.html">Boxes and KD-Trees</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="copying-entities.html">Copying Entities</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item is-active" data-depth="1">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">Triangulation</span>
+<ul class="nav-list">
+  <!-- nav-tree override -->
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="triangulation.html">Triangulation: choosing a method</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="triangulation-ear-clipping.html">Triangulation: ear clipping</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="triangulation-delaunay.html">Triangulation: Delaunay</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="triangulation-constrained-delaunay.html">Triangulation: constrained Delaunay</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="triangulation-convex-hull.html">Triangulation: convex hull in 3D</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="triangulation-alpha-shapes.html">Triangulation: alpha shapes</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="triangulation-cocone.html">Triangulation: Cocone surface reconstruction</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="triangulation-automatic.html">Triangulation: automatic method</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item is-active" data-depth="1">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">Camera model</span>
+<ul class="nav-list">
+  <!-- nav-tree override -->
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="pinhole-camera.html">Pinhole Camera</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distorted-pinhole-camera.html">Camera with lens distortion: DistortedPinholeCamera</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item is-active" data-depth="1">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">Lens distortion</span>
+<ul class="nav-list">
+  <!-- nav-tree override -->
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="lens-distortion.html">Lens Distortion</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-radial.html">Lens distortion: Brown radial model</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-brown-conrady.html">Lens distortion: Brown-Conrady model</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-rational.html">Lens distortion: rational model</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-kannala-brandt.html">Lens distortion: Kannala-Brandt fisheye model</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-field-of-view.html">Lens distortion: field of view model</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-thin-prism-fisheye.html">Lens distortion: thin prism fisheye model</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-division.html">Lens distortion: division model</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item is-active" data-depth="1">
+    <button class="nav-item-toggle"></button>
+    <span class="nav-text">Estimators</span>
+<ul class="nav-list">
+  <!-- nav-tree override -->
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="estimators.html">Estimators</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="point-line-plane-estimators.html">Point, Line and Plane Estimators</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="conic-quadric-estimators.html">Conic and Quadric Estimators</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="transformation-estimators.html">Transformation Estimators</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="pinhole-camera-estimators.html">Pinhole Camera Estimators</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-estimators.html">Distortion estimators: overview</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-estimators-radial.html">Distortion estimators: Brown radial</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-estimators-linear.html">Distortion estimators: linear fits</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-estimators-rational.html">Distortion estimators: rational model</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-estimators-field-of-view.html">Distortion estimators: field of view</a>
+  </li>
+  <li class="nav-item" data-depth="2">
+    <a class="nav-link" href="distortion-estimators-robust.html">Distortion estimators: robust estimators and refiners</a>
+  </li>
+</ul>
+  </li>
+  <li class="nav-item is-active" data-depth="1">
+    <a class="nav-link" href="reference.html">Reference</a>
+  </li>
+</ul>
+  </li>
+</ul>
+  </nav>
+</div>
+<div class="nav-panel-explore" data-panel="explore">
+  <div class="context">
+    <span class="title">Irurueta Geometry</span>
+    <span class="version">1.6.2</span>
+  </div>
+  <ul class="components">
+    <li class="component is-current">
+      <div class="title"><a href="index.html">Irurueta Geometry</a></div>
+      <ul class="versions">
+        <li class="version is-current is-latest">
+          <a href="index.html">1.6.2</a>
+        </li>
+      </ul>
+    </li>
+  </ul>
+</div>
+    </div>
+  </aside>
+</div>
+<main class="article">
+<div class="toolbar" role="navigation">
+<button class="nav-toggle"></button>
+  <a href="index.html" class="home-link"></a>
+<nav class="breadcrumbs" aria-label="breadcrumbs">
+  <ul>
+    <li><a href="index.html">Irurueta Geometry</a></li>
+    <li><a href="whats-new.html">What&#8217;s New</a></li>
+  </ul>
+</nav>
+<div class="edit-this-page"><a href="https://github.com/albertoirurueta/irurueta-geometry/edit/develop/docs/modules/ROOT/pages/whats-new.adoc">Edit this Page</a></div>
+</div>
+  <div class="content">
+<aside class="toc sidebar" data-title="Contents" data-levels="2">
+  <div class="toc-menu"></div>
+</aside>
+<article class="doc" data-pagefind-body>
+<span data-pagefind-filter="component[data-component]" data-component="Irurueta Geometry" hidden></span>
+<h1 class="page">What&#8217;s New</h1>
+<div id="preamble">
+<div class="sectionbody">
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+This documentation was generated with the assistance of AI. Please report any inaccuracies.
+</td>
+</tr>
+</table>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_unreleased"><a class="anchor" href="#_unreleased"></a>Unreleased</h2>
+<div class="sectionbody">
+<div class="ulist">
+<ul>
+<li>
+<p>♻️ Linear <code>KeyframeTrack`s interpolate rotations with `SlerpKeyframeInterpolator</code> of irurueta-numerical, together
+with the other components in one evaluation. Results only differ by rounding. See <a href="interpolation.html#modes" class="xref page">interpolation.adoc#modes</a>
+(<a href="https://github.com/albertoirurueta/irurueta-geometry/issues/164">#164</a>).</p>
+</li>
+<li>
+<p>✨ New <code>Quaternion.rotationVectorToLeftJacobian</code>, the left Jacobian of the exponential map of SO(3) at a rotation
+vector, accurate for any angle and computed without creating objects. See
+<a href="rotations.html#jacobians" class="xref page">Jacobians and rotation vectors</a>
+(<a href="https://github.com/albertoirurueta/irurueta-geometry/issues/154">#154</a>).</p>
+</li>
+<li>
+<p>🐛 <strong>Behaviour change</strong>: <code>PinholeCamera</code> setters no longer leave outdated intrinsic parameters, rotation or camera
+center. The values a setter outdates become unavailable until the camera is decomposed again, so for instance
+<code>getCameraCenter()</code> throws <code>NotAvailableException</code> after <code>setCameraRotation</code>, and <code>rotate</code> no longer modifies the
+rotation instance provided by the caller. See <a href="pinhole-camera.html#cached-values" class="xref page">Cached values</a>
+(<a href="https://github.com/albertoirurueta/irurueta-geometry/issues/158">#158</a>).</p>
+</li>
+<li>
+<p>🐛 Lines and planes built from points, and the meet of two lines or of three planes, are now computed with a tighter
+SVD tolerance, so that they belong to the elements that define them within the default locus threshold. Degenerate
+inputs are detected as before. The sign of a line or plane built from points, which was already arbitrary, may differ
+from that of previous versions
+(<a href="https://github.com/albertoirurueta/irurueta-geometry/issues/159">#159</a>).</p>
+</li>
+<li>
+<p>✨ New interpolation of points, vectors, rotations, transformations and pinhole cameras: <code>GeometryInterpolator</code>
+between two values, and <code>KeyframeTrack</code> along step, linear, cubic Hermite and cubic Bézier keyframes, evaluated by
+one evaluator per thread without creating objects. Rotation keyframes are sign aligned, which differs from glTF in
+some cubic tracks. See <a href="interpolation.html" class="xref page">Interpolation and keyframe tracks</a>
+(<a href="https://github.com/albertoirurueta/irurueta-geometry/issues/153">#153</a>).</p>
+</li>
+<li>
+<p>✨ Lens distortions of the same model and distorted pinhole cameras can be interpolated too, between two values or
+along keyframe tracks, and <code>Distortion</code> has new methods to read and write its parameters in arrays. See
+<a href="interpolation.html#distortions" class="xref page">interpolation.adoc#distortions</a>
+(<a href="https://github.com/albertoirurueta/irurueta-geometry/issues/153">#153</a>).</p>
+</li>
+<li>
+<p>♻️ Dependencies: <code>irurueta-numerical</code> 1.9.0-SNAPSHOT, <code>irurueta-algebra</code> 1.8.0-SNAPSHOT, <code>irurueta-sorting</code>
+1.5.0-SNAPSHOT and <code>irurueta-statistics</code> 1.5.0-SNAPSHOT. Final versions are needed before the next release
+(<a href="https://github.com/albertoirurueta/irurueta-geometry/issues/153">#153</a>).</p>
+</li>
+<li>
+<p>✨ New <code>Transform4x4</code>, with static operations on 4x4 transforms stored in column-major <code>double[]</code> or <code>float[]</code> arrays
+that create no objects: compose, multiply, invert, normal matrix, decompose, transform points and vectors,
+perspective and orthographic projections, and conversions from and to <code>Matrix</code> and the 3D transformation classes.
+Quaternions are (a, b, c, d), scalar first, and mirrored matrices are decomposed with a negative X scale. See
+<a href="transform-arrays.html" class="xref page">Transforms on arrays</a>
+(<a href="https://github.com/albertoirurueta/irurueta-geometry/issues/152">#152</a>).</p>
+</li>
+<li>
+<p>♻️ <strong>Behaviour change</strong>: <code>Quaternion.slerp</code> and <code>slerpAndReturnNew</code> no longer normalise their arguments, which are now
+only read. Code that relied on the call to normalise them must call <code>normalize()</code> itself. Results can differ from
+those of previous versions by rounding. See <a href="rotations.html#interpolation" class="xref page">Spherical interpolation</a>
+(<a href="https://github.com/albertoirurueta/irurueta-geometry/issues/151">#151</a>).</p>
+</li>
+<li>
+<p>✨ New static <code>Quaternion.slerp</code> overloads for quaternions stored in <code>double[]</code> or <code>float[]</code> arrays with offsets,
+in the order (a, b, c, d), scalar first
+(<a href="https://github.com/albertoirurueta/irurueta-geometry/issues/151">#151</a>).</p>
+</li>
+<li>
+<p>🐛 <code>Quaternion.slerp</code> creates no objects, and very close quaternions are interpolated using normalised linear
+interpolation instead of dividing by a sine close to zero
+(<a href="https://github.com/albertoirurueta/irurueta-geometry/issues/151">#151</a>).</p>
+</li>
+<li>
+<p>✨ Mesh simplification of joined parts and per-face normals: <code>TriangleMesh3D</code> has optional triangle groups (one <code>int</code>
+per triangle) and extra vertex attributes (any number of <code>float</code> values per vertex), kept by both simplifiers and by
+<code>MeshCleaner</code>; with groups no vertex of a simplified mesh is used by two of them.
+<code>QuadricEdgeCollapseMeshSimplifier</code> gains an optional crease angle (<code>setCreaseAngle</code>) that averages nearly equal
+normals, so meshes with one normal per face can be simplified. Without them, results do not change. See
+<a href="mesh-simplification.html" class="xref page">Mesh Simplification</a> and <a href="meshes.html" class="xref page">Triangle Meshes</a>
+(<a href="https://github.com/albertoirurueta/irurueta-geometry/issues/149">#149</a>).</p>
+</li>
+<li>
+<p>♻️ The build of a release version now fails if it depends on <code>SNAPSHOT</code> versions, transitive dependencies included
+(<code>maven-enforcer-plugin</code>). Development (<code>-SNAPSHOT</code>) builds are not affected
+(<a href="https://github.com/albertoirurueta/irurueta-geometry/issues/147">#147</a>).</p>
+</li>
+<li>
+<p>✨ New mesh simplification: <code>MeshSimplifier</code> with two methods, quadric error edge collapse
+(<code>QuadricEdgeCollapseMeshSimplifier</code>, which preserves topology, boundaries and seams) and vertex clustering
+(<code>VertexClusteringMeshSimplifier</code>). It stops by number of triangles, ratio, or maximum absolute or relative error,
+reports progress, can be cancelled and returns a <code>MeshSimplificationResult</code> with the new mesh, counts and measured
+distances; the input is never modified. See <a href="mesh-simplification.html" class="xref page">Mesh Simplification</a>
+(<a href="https://github.com/albertoirurueta/irurueta-geometry/issues/143">#143</a>).</p>
+</li>
+<li>
+<p>✨ New <code>MeshCleaner</code> with static operations to clean a <code>TriangleMesh3D</code>: <code>weld</code> (merge vertices within a tolerance,
+keeping texture seams), <code>removeDegenerateTriangles</code>, <code>removeDuplicatedTriangles</code>, <code>removeUnreferencedVertices</code>,
+<code>removeSmallComponents</code> and <code>orientConsistently</code>. Each one returns a <code>MeshCleaningResult</code> with the new mesh and the
+counts of removed vertices, removed triangles and changed triangles; the input is never modified. <code>TriangleMesh3D</code>
+gains <code>getTriangleArea(triangle)</code> and <code>getSignedVolume()</code>. See <a href="mesh-cleaning.html" class="xref page">Mesh Cleaning</a>
+(<a href="https://github.com/albertoirurueta/irurueta-geometry/issues/142">#142</a>).</p>
+</li>
+<li>
+<p>✨ New package <code>com.irurueta.geometry.mesh</code> with <code>TriangleMesh3D</code>, an indexed triangle mesh stored in primitive arrays
+(coordinates and triangle indices) with optional per-vertex normals, colours and two sets of texture coordinates. It
+validates its data, converts from and to <code>List&lt;Triangle3D&gt;</code> (<code>fromTriangles</code>, <code>toTriangles</code>, merging vertices with an
+optional tolerance), computes area, bounding box, triangle and vertex normals, answers adjacency queries (edges,
+triangles and neighbours of a vertex, boundary edges, manifold, closed and connected components, built lazily and
+cached) and is <code>Serializable</code> and <code>Copyable</code>. See <a href="meshes.html" class="xref page">Triangle Meshes</a>
+(<a href="https://github.com/albertoirurueta/irurueta-geometry/issues/141">#141</a>).</p>
+</li>
+<li>
+<p>✨ New <code>Copyable</code> interface, implemented by every entity (points, lines, planes, conics, quadrics, circles, ellipses,
+spheres, ellipsoids, rectangles, triangles, polygons, boxes, rotations, affine parameters, transformations, accuracies,
+cameras, intrinsic parameters, lens distortions and <code>DistortedPinholeCamera</code>) with <code>copy()</code>, <code>copyFrom()</code>, <code>copyTo()</code> and a
+public copy constructor in each concrete class. Copies are deep and exact (flags and cached values included), keep the
+concrete type when made through a base type, and <code>copyFrom</code> throws <code>IllegalArgumentException</code> for a different concrete
+class. <code>InverseDistortion</code> has no copy constructor (use <code>copy()</code>). See <a href="copying-entities.html" class="xref page">Copying Entities</a>
+(<a href="https://github.com/albertoirurueta/irurueta-geometry/issues/36">#36</a>).</p>
+</li>
+<li>
+<p>⚠️ <strong>Compatibility</strong> of <code>Copyable</code>: classes outside the library that extend <code>Point</code>, <code>Point2D</code>, <code>Point3D</code>, <code>PointND</code>,
+<code>BaseConic</code>, <code>BaseQuadric</code>, <code>Box</code>, <code>Camera</code>, <code>Rotation3D</code>, <code>Transformation2D</code>, <code>Transformation3D</code>, <code>Accuracy</code>,
+<code>Distortion</code> or <code>NormalizedDistortion</code> must implement <code>copy()</code> and <code>copyFrom()</code> (source and binary incompatible). A call
+with a literal <code>null</code> can become ambiguous in one-argument constructors (for example <code>new RadialDistortion(null)</code> or
+<code>new Circle(null)</code>): add a cast. Most entities declare no <code>serialVersionUID</code>, so instances serialized with a previous
+version cannot be read. See <a href="copying-entities.html#compatibility" class="xref page">Compatibility</a>.</p>
+</li>
+<li>
+<p>🐛 The lens distortion models handle invalid arguments in the same way: <code>distort</code> and <code>undistort</code> of the seven models
+throw <code>DistortionException</code> for a point with a <code>NaN</code> or infinite coordinate and for a result that is not finite
+(a huge point gave a wrong <code>(0, 0)</code> in <code>ThinPrismFisheyeDistortion</code> and <code>DivisionDistortion</code>), and do not modify the
+output point. <code>RadialDistortion</code> rejects a <code>NaN</code> tolerance and non finite intrinsic parameters, and <code>setIntrinsic</code> and
+the setters of <code>RadialDistortionEstimator</code> keep the previous values when they throw. <strong>Breaking:</strong> <code>RadialDistortion</code>
+<code>distort</code> and <code>undistort</code> now declare <code>DistortionException</code> (source incompatible, binary compatible), and <code>setCenter</code>,
+<code>setSkew</code> and two constructors throw <code>IllegalArgumentException</code> for non finite values. See
+<a href="lens-distortion.html" class="xref page">Lens Distortion</a> and <a href="distortion-radial.html#degenerate" class="xref page">degenerate inputs</a>
+(<a href="https://github.com/albertoirurueta/irurueta-geometry/issues/130">#130</a>).</p>
+</li>
+<li>
+<p>🐛 <code>undistort</code> of the lens distortion models no longer returns a wrong point, without an exception, beyond the fold of
+the model, and no longer rejects some valid points. <code>BrownConradyDistortion</code>, <code>RationalDistortion</code> and
+<code>ThinPrismFisheyeDistortion</code> return the point of the branch connected to the origin or throw <code>DistortionException</code>
+(the outer branch is never returned, and a distorted point that is beyond the fold or the pole of its own start is now
+solved), at a cost of about 0.12 microseconds per point instead of 0.055 (0.37 for the points that need a continuation
+from the origin). <code>DivisionDistortion</code> throws <code>DistortionException</code> when <code>lambda r_d^2 &gt; 1</code>.
+<code>KannalaBrandtDistortion</code> keeps its behaviour, which is now documented: with <code>k1 = -0.9</code> the image of 0.8, beyond the
+fold, is un-distorted to 0.5993. See <a href="lens-distortion.html#fold" class="xref page">the fold</a>
+(<a href="https://github.com/albertoirurueta/irurueta-geometry/issues/129">#129</a>).</p>
+</li>
+<li>
+<p>✨ <code>RadialDistortion.isUndistortedPointValid(distortedPoint, undistortedPoint, tolerance)</code> tells whether the result
+of <code>undistort</code>, which does not throw beyond the fold for compatibility, is the right point: with <code>k1 = -0.3</code> the radius 0.8
+returns -0.194 and <code>k1 = 0.5</code> with the image of 1.5 returns 2.36, and both are reported as not valid. See
+<a href="distortion-radial.html#validity-check" class="xref page">Detecting a wrong point</a>
+(<a href="https://github.com/albertoirurueta/irurueta-geometry/issues/129">#129</a>).</p>
+</li>
+<li>
+<p>🐛 <code>ConvexHullTriangulator3D</code> no longer returns an empty list, without an exception, for nearly coplanar points (for
+example the points of the issue with a height of 1e-4 to 1e-12): the hull is a closed, very thin surface. When the
+Bowyer-Watson engine loses every tetrahedron, or its result cannot be repaired, <code>DelaunayTetrahedralizer3D</code> computes the tetrahedralization by gift
+wrapping with exact predicates, so it is never empty. <code>AlphaShapeTriangulator3D</code> with an infinite alpha, which threw,
+and <code>VoronoiDiagram3D</code> are fixed too; <code>CoconeTriangulator3D</code> and the automatic alpha throw a <code>TriangulatorException</code>
+that explains why no surface can be reconstructed. Points within the coplanarity tolerance still use the flat
+fallback. See <a href="triangulation-convex-hull.html" class="xref page">Nearly coplanar inputs</a>
+(<a href="https://github.com/albertoirurueta/irurueta-geometry/issues/128">#128</a>).</p>
+</li>
+<li>
+<p>🐛 <code>DelaunayTriangulator2D</code> no longer returns fewer triangles than needed, or an empty list, for very thin clouds and
+convex polygons: its triangles always cover the convex hull of the distinct points, or <code>TriangulatorException</code> is thrown
+instead of an incomplete result. When the engine loses area the hull is triangulated with a sweep and edge flips.
+<code>AutomaticTriangulator2D</code> (convex polygons of 5 or more vertices) and the 3D versions that project on a plane are fixed
+too, as are thin <code>VoronoiDiagram2D`s, which threw `VoronoiException</code>, and dense circles that lost triangles. See
+<a href="triangulation-delaunay.html#thin-clouds" class="xref page">very thin clouds</a>
+(<a href="https://github.com/albertoirurueta/irurueta-geometry/issues/126">#126</a>).</p>
+</li>
+<li>
+<p>🐛 <code>VanGoghTriangulator2D</code> (the default method of <code>Polygon2D</code>) now triangulates clockwise polygons instead of throwing
+<code>TriangulatorException</code> or silently returning wrong triangles: the triangles are counterclockwise and the indices
+refer to the order of the vertices given by the caller. It never returns triangles of zero area, a polygon with
+repeated vertices or flat corners can return fewer than n - 2 triangles, and some self-intersecting polygons that gave
+a meaningless result now throw <code>TriangulatorException</code>. See <a href="triangulation-ear-clipping.html" class="xref page">Ear clipping</a>
+(<a href="https://github.com/albertoirurueta/irurueta-geometry/issues/127">#127</a>).</p>
+</li>
+<li>
+<p>📚 Documentation: new pages on the <a href="triangulation.html" class="xref page">triangulation methods</a> (a comparison, and one page for
+<a href="triangulation-ear-clipping.html" class="xref page">ear clipping</a>, <a href="triangulation-delaunay.html" class="xref page">Delaunay</a>,
+<a href="triangulation-constrained-delaunay.html" class="xref page">constrained Delaunay</a>, <a href="triangulation-convex-hull.html" class="xref page">convex hull</a>,
+<a href="triangulation-alpha-shapes.html" class="xref page">alpha shapes</a>, <a href="triangulation-cocone.html" class="xref page">Cocone</a> and
+<a href="triangulation-automatic.html" class="xref page">automatic</a>), on each <a href="lens-distortion.html" class="xref page">lens distortion model</a>, on
+<a href="distorted-pinhole-camera.html" class="xref page"><code>DistortedPinholeCamera</code></a> and on the <a href="distortion-estimators.html" class="xref page">distortion
+estimators</a>, with derivations, figures, validity ranges, examples and references. The old pages keep short sections
+with links to them, the home page and the notation page list them, and the Javadoc of the triangulators, distortion
+models and distortion estimators links to them
+(<a href="https://github.com/albertoirurueta/irurueta-geometry/issues/121">#121</a>).</p>
+</li>
+<li>
+<p>📚 Documentation: the Javadoc of <code>LMSERadialDistortionEstimator</code> no longer says that only the first 6 correspondences
+are used or that at least 2 points are always needed: the numbers depend on the number of coefficients to estimate
+(<a href="https://github.com/albertoirurueta/irurueta-geometry/issues/121">#121</a>).</p>
+</li>
+<li>
+<p>✨ Estimators of the six remaining lens distortion models (<code>BrownConradyDistortion</code>, <code>RationalDistortion</code>,
+<code>KannalaBrandtDistortion</code>, <code>FieldOfViewDistortion</code>, <code>ThinPrismFisheyeDistortion</code> and <code>DivisionDistortion</code>), selected by a
+<code>DistortionKind</code>: <code>DistortionEstimator</code>, <code>LMSEDistortionEstimator</code>, <code>WeightedDistortionEstimator</code>,
+<code>DistortionRobustEstimator</code> with its RANSAC, LMedS, MSAC, PROSAC and PROMedS versions, and <code>DistortionRefiner</code>.
+Thresholds are in normalised coordinates. See <a href="distortion-estimators.html" class="xref page">Distortion estimators</a>
+(<a href="https://github.com/albertoirurueta/irurueta-geometry/issues/116">#116</a>).</p>
+</li>
+<li>
+<p>✨ New package <code>com.irurueta.geometry.distortion</code> with lens distortion models (<code>RadialDistortion</code>,
+<code>BrownConradyDistortion</code>, <code>RationalDistortion</code>, <code>KannalaBrandtDistortion</code>, <code>FieldOfViewDistortion</code>,
+<code>ThinPrismFisheyeDistortion</code>, <code>DivisionDistortion</code>), a factory <code>Distortion.create(kind, parameters)</code>, <code>InverseDistortion</code>
+for the NVM convention and <code>DistortedPinholeCamera</code>. <code>RadialDistortion</code> and the LMSE and weighted
+<code>RadialDistortionEstimator`s (with their listener, type and exception, in
+`com.irurueta.geometry.distortion.estimators</code>) move here from irurueta-ar. See
+<a href="lens-distortion.html" class="xref page">Lens distortion</a>
+(<a href="https://github.com/albertoirurueta/irurueta-geometry/issues/112">#112</a>).</p>
+</li>
+<li>
+<p>🐛 <code>RadialDistortion</code>, compared with irurueta-ar: <code>setK1</code> now sets the first coefficient when parameters already
+exist, the constructor from points sets the intrinsics (<code>distort</code> used to throw <code>NullPointerException</code>), and
+<code>setFromPointsAndCenter</code> now uses the focal lengths and skew of the instance
+(<a href="https://github.com/albertoirurueta/irurueta-geometry/issues/112">#112</a>).</p>
+</li>
+<li>
+<p>🐛 The radial distortion estimators, compared with irurueta-ar: points aligned with the distortion center no longer
+produce <code>NaN</code> parameters, and <code>WeightedRadialDistortionEstimator</code> now gives more importance to the points with the
+largest weights, instead of the smallest
+(<a href="https://github.com/albertoirurueta/irurueta-geometry/issues/112">#112</a>).</p>
+</li>
+<li>
+<p>🐛 <code>LMSERadialDistortionEstimator</code> and <code>WeightedRadialDistortionEstimator</code> no longer divide each row of the system by
+its squared norm, which gave almost all the weight to the points closest to the distortion center. They now solve a
+true least squares problem (columns are scaled instead of rows), so with noisy points the results change and are much
+more accurate, while with exact points they do not change. They also throw an exception, instead of returning huge
+coefficients, when the points have fewer different distances to the distortion center than coefficients
+(<a href="https://github.com/albertoirurueta/irurueta-geometry/issues/118">#118</a>).</p>
+</li>
+<li>
+<p>🐛 <code>WeightedPointCorrespondencePinholeCameraEstimator</code> and <code>WeightedLinePlaneCorrespondencePinholeCameraEstimator</code> now
+use the values of the weights. Before, the weights only selected the correspondences to use, and the result depended
+on their order. Results change, and with equal weights they match the LMSE DLT. See
+<a href="pinhole-camera-estimators.html#weighted" class="xref page">Weighted DLT</a>.</p>
+</li>
+<li>
+<p>🐛 <code>getShortestDistance</code> (and the static <code>shortestDistance</code>) of <code>Triangle2D</code> and <code>Triangle3D</code>, and <code>getShortestDistance</code>,
+<code>getClosestPoint</code> and <code>closestPoint</code> of <code>Polygon2D</code> and <code>Polygon3D</code>, returned wrong results for many points. They now
+measure the distance to the sides as segments, as documented. <code>getClosestPoint</code> of both triangles is also fixed for
+points on the extension of a side, and coincident vertices are supported. See
+<a href="triangles-polygons.html#triangle-closest" class="xref page">Closest point</a>.</p>
+</li>
+<li>
+<p>✨ The robust radial distortion estimators move here from irurueta-ar, to <code>com.irurueta.geometry.distortion.estimators</code>:
+<code>RadialDistortionRobustEstimator</code> (with <code>create(&#8230;&#8203;)</code>), <code>RANSAC</code>, <code>LMedS</code>, <code>MSAC</code>, <code>PROSAC</code> and
+<code>PROMedSRadialDistortionRobustEstimator</code>, and <code>RadialDistortionRobustEstimatorListener</code>. There is also a new
+<code>RadialDistortionRefiner</code> in <code>com.irurueta.geometry.refiners</code>. Compared with irurueta-ar, each minimal sample has
+<code>numKParams</code> points (<code>setNumKParams</code>) instead of a fixed size, invalid intrinsic parameters make <code>estimate()</code> throw
+<code>RobustEstimatorException</code>, the default stop threshold of PROMedS is 0.5 pixels instead of 1e-3
+(<a href="https://github.com/albertoirurueta/irurueta-geometry/issues/131">#131</a>), and the result is refined over the inliers by
+default (<code>setResultRefined(false)</code> disables it). See <a href="distortion-estimators-radial.html" class="xref page">Radial distortion estimators</a> and
+<a href="distortion-estimators-robust.html" class="xref page">robust estimators</a>
+(<a href="https://github.com/albertoirurueta/irurueta-geometry/issues/115">#115</a>).</p>
+</li>
+<li>
+<p>✨ <code>Triangulator2D</code>/<code>Triangulator3D</code> have a new abstract <code>triangulate(polygon, indices)</code> overload, implemented by every
+triangulator, that keeps the boundary of concave polygons and returns the vertex indices of each triangle. See the
+<a href="triangulation.html#polygon-indices" class="xref page">Triangulation</a> page
+(<a href="https://github.com/albertoirurueta/irurueta-geometry/issues/109">#109</a>).</p>
+</li>
+<li>
+<p>✨ <code>Polygon2D</code> and <code>Polygon3D</code> have public strict convexity tests, <code>isConvex()</code>, <code>isConvex(threshold)</code> and the static
+<code>isConvex(vertices, threshold)</code>. See <a href="triangles-polygons.html#polygon-convex" class="xref page">Convexity test</a>
+(<a href="https://github.com/albertoirurueta/irurueta-geometry/issues/109">#109</a>).</p>
+</li>
+<li>
+<p>✨ New <code>TriangulatorMethod.AUTOMATIC_TRIANGULATOR</code> (<code>AutomaticTriangulator2D</code>/<code>3D</code>), which picks the triangulation
+algorithm for each polygon. See <a href="triangulation-automatic.html" class="xref page">Automatic method</a>
+(<a href="https://github.com/albertoirurueta/irurueta-geometry/issues/109">#109</a>).</p>
+</li>
+<li>
+<p>✨ <code>Triangle2D</code> and <code>Triangle3D</code> can measure their quality: <code>getSmallestAngle()</code> and <code>getAspectRatio()</code>, plus static
+overloads. See <a href="triangles-polygons.html#triangle-quality" class="xref page">Triangle quality</a>
+(<a href="https://github.com/albertoirurueta/irurueta-geometry/issues/109">#109</a>).</p>
+</li>
+<li>
+<p>🐛 Ear clipping (<code>VanGoghTriangulator2D</code>/<code>3D</code> and the methods that delegate to it) now uses tolerances relative to the
+polygon size, so a polygon and any scaled copy of it give the same triangulation, and <code>Polygon3D</code> no longer gets <code>NaN</code>
+angles that let reflex corners be clipped. The flip of <code>ConstrainedDelaunayTriangulator2D</code> (shared with
+<code>DelaunayTriangulator2D</code>) leaves co-circular ties unflipped; the Delaunay and automatic methods may still choose another
+equally valid split of co-circular vertices at a different scale. See the
+<a href="triangulation-ear-clipping.html" class="xref page">Ear clipping</a> and <a href="triangulation-constrained-delaunay.html" class="xref page">Constrained
+Delaunay</a> pages
+(<a href="https://github.com/albertoirurueta/irurueta-geometry/issues/111">#111</a>).</p>
+</li>
+<li>
+<p>⚠️ Behaviour change: a polygon with all its vertices colinear or coincident (for example 3 colinear vertices) now throws
+<code>TriangulatorException</code> instead of yielding an empty triangle list, also from the lazily triangulating <code>Polygon2D</code> and
+<code>Polygon3D</code> methods such as <code>getTriangles()</code>
+(<a href="https://github.com/albertoirurueta/irurueta-geometry/issues/111">#111</a>).</p>
+</li>
+<li>
+<p>🐛 <code>PinholeCamera.pointAt</code> now always orients the camera towards the point and sets a proper rotation. It used to leave
+the camera looking in the opposite direction in almost half of the cases.</p>
+</li>
+<li>
+<p>🐛 <code>PinholeCamera.decompose()</code> now returns a proper rotation (determinant +1) for either sign of the camera matrix
+(<code>P</code> and <code>-P</code> give the same <code>K</code>, rotation and center), and <code>setCameraRotation</code>, <code>setIntrinsicParameters</code> and
+<code>setIntrinsicParametersAndRotation</code> no longer negate the camera center when the matrix is negative: setting the
+current values again keeps it. Calling <code>fixCameraSign()</code> before <code>decompose()</code> is no longer needed.
+See the <a href="pinhole-camera.html#rq-signs" class="xref page">Pinhole camera</a> page
+(<a href="https://github.com/albertoirurueta/irurueta-geometry/issues/101">#101</a>).</p>
+</li>
+<li>
+<p>🐛 <code>Polygon2D.getSignedArea()</code> now evaluates the shoelace formula. It used to return the sum of <code>x_i * (y_(i+1) - y_i)</code>,
+which matched the area only for symmetric polygons, so <code>getArea()</code> and <code>areVerticesClockwise()</code> could be wrong for
+asymmetric ones (the triangle (0,0), (2,0), (0,2) gave an area of 4 instead of 2). See the
+<a href="triangles-polygons.html#polygon-area" class="xref page">Triangles and polygons</a> page
+(<a href="https://github.com/albertoirurueta/irurueta-geometry/issues/99">#99</a>).</p>
+</li>
+<li>
+<p>✨ Transformations can now be converted in both directions and recovered from a homogeneous matrix. Euclidean and
+metric transformations gained <code>toAffine</code>/<code>toProjective</code> (and <code>result</code> overloads); <code>fromMatrix</code>/<code>isValidMatrix</code> were
+added to all 2D and 3D classes; affine and projective transformations gained <code>isMetric</code>/<code>isEuclidean</code>,
+<code>toMetric</code>/<code>toEuclidean</code> (and <code>isAffine</code>/<code>toAffine</code> for projective ones), all with optional relative thresholds. A
+non-convertible matrix raises the new <code>InvalidTransformationMatrixException</code>. See the
+<a href="transformations.html#converting-transformations" class="xref page">Transformations</a> page.</p>
+</li>
+<li>
+<p>✨ Added the Delaunay triangulation and the Voronoi diagram for any number of dimensions from 2 to 8:
+<code>DelaunayTriangulatorND</code> (Bowyer-Watson with exact orientation and in-sphere predicates from <code>RobustPredicates</code>, hull
+repair and a <code>Triangulation</code> record), <code>VoronoiDiagramND</code> and <code>VoronoiCellND</code> (vertices, cells, <code>isInside</code>, nearest site
+through a <code>KDTreeND</code>, boundedness, <code>getVolume()</code> and <code>clip(Box&lt;P&gt;)</code> returning a <code>ClippedCell</code>) and
+<code>DegeneratePointsException</code> for points that do not span the space. They accept any <code>Point&lt;P&gt;</code> (<code>Point2D</code>, <code>Point3D</code>,
+<code>InhomogeneousPointND</code>&#8230;&#8203;); the 2D and 3D classes are unchanged. See the
+<a href="voronoi-diagrams.html#any-dimensions" class="xref page">Voronoi Diagrams</a> page.</p>
+</li>
+<li>
+<p>🐛 <code>Rotation2D.isValidRotationMatrix</code> now checks <code>|abs(det) - 1| &lt; threshold</code> instead of accepting any matrix whose
+determinant had an absolute value below <code>1 + threshold</code>.</p>
+</li>
+<li>
+<p>✨ Added estimation of Euclidean transformations from line (2D) and plane (3D) correspondences (3 lines or 3 planes):
+<code>LineCorrespondenceEuclideanTransformation2DEstimator</code>, <code>PlaneCorrespondenceEuclideanTransformation3DEstimator</code>,
+their refiners and robust estimators (RANSAC, LMedS, MSAC, PROSAC, PROMedS), plus the new constructors and
+<code>setTransformationFromLines</code>/<code>setTransformationFromPlanes</code> of <code>EuclideanTransformation2D</code>/<code>3D</code>.</p>
+</li>
+<li>
+<p>✨ Added estimation of pure rotations (<code>Rotation2D</code>, <code>Rotation3D</code>) from point correspondences and from line (2D) or
+plane (3D) correspondences, with non-robust estimators, Levenberg-Marquardt refiners and the five robust estimator
+methods (<code>Rotation2DRobustEstimator</code>, <code>Rotation3DRobustEstimator</code> and their point/line/plane subclasses).</p>
+</li>
+<li>
+<p>✨ Added points, boxes and k-d trees of any number of dimensions: <code>PointND</code> (implemented by
+<code>InhomogeneousPointND</code>, inhomogeneous coordinates only), <code>BoxND</code> (point-to-box distance, inclusive <code>contains</code> and
+<code>getVolume</code>) and <code>KDTreeND</code> (nearest-neighbor, k-nearest and radius searches over at least 3 points sharing one
+dimension). <code>KDTree</code> gained a protected constructor taking the number of dimensions, <code>getStoredDimensions()</code> and a
+<code>validateQueryPoint</code> hook for subclasses whose dimension is only known from the points.</p>
+</li>
+<li>
+<p>🐛 <code>KDTree.locateNear</code> (used by <code>KDTree2D</code>/<code>KDTree3D</code>) no longer misses stored points equal to the query when the
+radius is zero and those points lie on a splitting plane of the tree.</p>
+</li>
+<li>
+<p>✨ Added truly 3D surface triangulation methods to the triangulator family:
+<code>TriangulatorMethod.CONVEX_HULL_TRIANGULATOR</code> (<code>ConvexHullTriangulator3D</code>, the boundary of the convex hull),
+<code>ALPHA_SHAPE_TRIANGULATOR</code> (<code>AlphaShapeTriangulator2D</code> and <code>AlphaShapeTriangulator3D</code>, regularised alpha shapes with
+a configurable or automatic alpha) and <code>COCONE_TRIANGULATOR</code> (<code>CoconeTriangulator3D</code>, Cocone surface
+reconstruction), available through <code>Triangulator2D</code>/<code>3D.create</code> and <code>Polygon2D</code>/<code>Polygon3D.setTriangulatorMethod</code>.
+They return outward oriented triangles built on the original points, coplanar 3D input falls back to
+<code>DelaunayTriangulator3D</code>, and in 2D the convex hull and Cocone methods map to the Delaunay triangulator.</p>
+</li>
+<li>
+<p>📝 Documentation now explains the algorithms in depth: step-by-step derivations, equations and figures for the
+geometric primitives, transformations, camera model and robust estimators, a new Notation page, and literature
+references in the Javadoc that link to the published pages.</p>
+</li>
+<li>
+<p>📝 The documentation site is now published under a stable <code>latest</code> path instead of the version number, so links to
+its pages keep working after a release.</p>
+</li>
+<li>
+<p>✨ Added Voronoi diagrams of point sets in 2D and 3D: <code>VoronoiDiagram2D</code> (with <code>VoronoiCell2D</code> and <code>VoronoiEdge2D</code>) and
+<code>VoronoiDiagram3D</code> (with <code>VoronoiCell3D</code> and <code>VoronoiFace3D</code>), built on the Delaunay triangulation and on the new
+volumetric Delaunay tetrahedralization <code>DelaunayTetrahedralizer3D</code>. Cells provide neighbours, area/volume, point
+containment, nearest-site queries and clipping with a <code>Box2D</code>/<code>Box3D</code>; unbounded cells use explicit rays. Coplanar 3D
+sites fall back to the extruded 2D diagram (<code>isPlanar()</code>), and invalid input raises the new <code>VoronoiException</code>.</p>
+</li>
+<li>
+<p>✨ <code>Triangle2D</code> can now compute its circumscribed and inscribed circles, returned as <code>Circle</code> instances.</p>
+</li>
+<li>
+<p>✨ <code>Conic</code> can now compute the closest point of the conic to a 2D point and the shortest distance from a 2D point
+to the conic (<code>getClosestPoint</code>, <code>closestPoint</code>, <code>getShortestDistance</code>). Degenerate conics or conics without real
+points are rejected with the new <code>DegenerateConicException</code>.</p>
+</li>
+<li>
+<p>✨ <code>Conic</code> can now compute the intersections of a <code>Line2D</code> with the conic (<code>getIntersections</code>, <code>intersections</code>):
+two points for a secant line and one for a tangent line, including points at infinity. A line that misses the
+conic or is contained in it is rejected with <code>NoIntersectionException</code>.</p>
+</li>
+<li>
+<p>✨ <code>Quadric</code> can now compute the closest point of the quadric to a 3D point and the shortest distance from a 3D
+point to the quadric (<code>getClosestPoint</code>, <code>closestPoint</code>, <code>getShortestDistance</code>), for ellipsoids, spheres,
+paraboloids, hyperboloids and cylinders. Degenerate quadrics or quadrics without real points are rejected with the
+new <code>DegenerateQuadricException</code>.</p>
+</li>
+<li>
+<p>✨ Added Delaunay triangulation: <code>TriangulatorMethod.DELAUNAY_TRIANGULATOR</code> (pure Delaunay of a point set or
+convex polygon) and <code>TriangulatorMethod.CONSTRAINED_DELAUNAY_TRIANGULATOR</code> (boundary-preserving near-Delaunay
+triangulation of any simple polygon), in 2D and 3D (<code>DelaunayTriangulator2D</code>/<code>3D</code>,
+<code>ConstrainedDelaunayTriangulator2D</code>/<code>3D</code>), available through <code>Triangulator2D</code>/<code>3D.create</code> and
+<code>Polygon2D</code>/<code>3D.setTriangulatorMethod</code>. The default method is still <code>VAN_GOGH_TRIANGULATOR</code>.</p>
+</li>
+<li>
+<p>✨ Metric (similarity) transformations can now be estimated from line correspondences in 2D and plane
+correspondences in 3D: closed-form <code>LineCorrespondenceMetricTransformation2DEstimator</code> (at least 3 lines) and
+<code>PlaneCorrespondenceMetricTransformation3DEstimator</code> (at least 4 planes), Levenberg-Marquardt refiners
+<code>LineCorrespondenceMetricTransformation2DRefiner</code>/<code>PlaneCorrespondenceMetricTransformation3DRefiner</code>, and robust
+<code>LineCorrespondenceMetricTransformation2DRobustEstimator</code>/<code>PlaneCorrespondenceMetricTransformation3DRobustEstimator</code>
+with RANSAC, LMedS, MSAC, PROSAC and PROMedS implementations. <code>MetricTransformation2D</code> gained a constructor from
+3 + 3 lines and <code>setTransformationFromLines</code>, and <code>MetricTransformation3D</code> a constructor from 4 + 4 planes and
+<code>setTransformationFromPlanes</code>. The caller&#8217;s lines and planes are never modified.</p>
+</li>
+<li>
+<p>🐛 <code>UPnPPointCorrespondencePinholeCameraEstimator</code> no longer returns the mirrored camera for planar point
+configurations: the solution with most points in front of the camera is now preferred, as in EPnP.</p>
+</li>
+<li>
+<p>🐛 <code>MetricTransformation3DEstimator</code> and <code>MetricTransformation2DEstimator</code> now correct rotation reflections by
+flipping the sign of the last column of <code>V</code> and recomputing <code>R = V*U^T</code>, fixing planar and degenerate
+configurations (also affecting planar EPnP).</p>
+</li>
+<li>
+<p>🐛 EPnP and UPnP now resolve the smallest singular value of the 3D points covariance with a tighter SVD tolerance
+(<code>4 * Math.ulp(1.0)</code>), so <code>setPlanarThreshold</code> is no longer capped near <code>1e11</code> and the default <code>1e13</code> takes effect,
+while exactly planar scenes are still detected as planar.</p>
+</li>
+<li>
+<p>🐛 <code>UPnPPointCorrespondencePinholeCameraEstimator</code> now applies <code>skewness / f</code> (instead of <code>skewness</code>) in its linear
+system, iterating with the estimated focal length when the skewness is not zero, so cameras with non-zero skewness
+are estimated accurately. UPnP and EPnP estimators are also no longer left locked after a failed estimation.</p>
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_1_6_2_2026_11_24"><a class="anchor" href="#_1_6_2_2026_11_24"></a>1.6.2 (2026-11-24)</h2>
+<div class="sectionbody">
+<div class="ulist">
+<ul>
+<li>
+<p>♻️ Updated the <code>irurueta-numerical</code> compile-scope dependency from 1.6.1 to 1.7.1.</p>
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_1_6_1_2026_11_14"><a class="anchor" href="#_1_6_1_2026_11_14"></a>1.6.1 (2026-11-14)</h2>
+<div class="sectionbody">
+<div class="ulist">
+<ul>
+<li>
+<p>♻️ Updated compile-scope dependencies: <code>irurueta-statistics</code>, <code>irurueta-sorting</code> and <code>irurueta-algebra</code> from
+1.4.0 to 1.4.1, and <code>irurueta-numerical</code> from 1.6.0 to 1.6.1.</p>
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_1_6_0_2026_07_23"><a class="anchor" href="#_1_6_0_2026_07_23"></a>1.6.0 (2026-07-23)</h2>
+<div class="sectionbody">
+<div class="ulist">
+<ul>
+<li>
+<p>📚 New Antora-based documentation site covering the library&#8217;s core geometric entities in depth&#8201;&#8212;&#8201;transformations, rotations, points/lines/planes, conics/quadrics (including their duals), triangles/polygons,
+the pinhole camera model, and boxes/KD-trees&#8201;&#8212;&#8201;along with the robust estimator families, each grounded in the
+actual source and cross-referenced against a shared bibliography.</p>
+</li>
+<li>
+<p>♻️ Raised the Java compiler source/target and CI JDK version from 17 to 21.</p>
+</li>
+<li>
+<p>♻️ Replaced the standalone <code>sonar-scanner</code> CLI step in the GitHub workflows with the <code>sonar-maven-plugin</code>
+(<code>mvn sonar:sonar</code>), so SonarCloud analysis runs under the same JDK 21 toolchain as the rest of the build.</p>
+</li>
+</ul>
+</div>
+</div>
+</div>
+</article>
+  </div>
+</main>
+</div>
+<footer class="footer">
+  <p>Made with ♥ from <strong>BCN</strong></p>
+</footer>
+<script id="site-script" src="../../_/js/site.js" data-ui-root-path="../../_"></script>
+<script async src="../../_/js/vendor/highlight.js"></script>
+<script defer src="../../pagefind/pagefind-ui.js"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    var el = document.getElementById('search')
+    if (!el || typeof PagefindUI === 'undefined') return
+    new PagefindUI({ element: '#search', showSubResults: true })
+    el.classList.add('is-ready')
+  })
+</script>
+  </body>
+</html>

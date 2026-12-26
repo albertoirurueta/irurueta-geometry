@@ -1,0 +1,371 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Distortion.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.distortion</a> &gt; <span class="el_source">Distortion.java</span></div><h1>Distortion.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2015 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.distortion;
+
+import com.irurueta.geometry.Copyable;
+import com.irurueta.geometry.NotSupportedException;
+import com.irurueta.geometry.Point2D;
+
+import java.io.Serializable;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * This class accounts for any possible distortion that might occur on 2D
+ * points. This might occur for instance when using cameras that produce
+ * additional distortion (such as radial distortion) not modelled in the general
+ * camera model.
+ * This class is abstract, specific implementations for each kind of supported
+ * distortion exists.
+ * &lt;p&gt;
+ * If a coordinate of a point to be distorted or un-distorted is not finite, or a coordinate of the result is not
+ * finite (e.g. because of an overflow), a {@link DistortionException} is raised and the output point is not modified.
+ * &lt;p&gt;
+ * Distortions are {@link Copyable}: copies are deep and only instances of the same concrete class can be copied into
+ * each other.
+ * &lt;p&gt;
+ * See the documentation page
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/lens-distortion.html&quot;&gt;Lens Distortion&lt;/a&gt;.
+ */
+public abstract class Distortion implements Serializable, Copyable&lt;Distortion&gt; {
+
+    /**
+     * Serialization version. It is the value that was computed for the class before it declared one, so that
+     * previously serialized instances can still be read.
+     */
+    private static final long serialVersionUID = 6564731538586836869L;
+
+    /**
+     * Constructor.
+     */
+<span class="fc" id="L54">    protected Distortion() {</span>
+<span class="fc" id="L55">    }</span>
+
+    /**
+     * Creates a distortion of the given kind from an array of parameters, in the order documented by the kind.
+     * The provided array is copied, so later changes to it do not affect the returned instance.
+     *
+     * @param kind       kind of distortion to be created.
+     * @param parameters parameters of the distortion.
+     * @return a new distortion.
+     * @throws IllegalArgumentException if kind or parameters are null, or the length of the parameters is not
+     *                                  valid for the kind.
+     */
+    public static Distortion create(final DistortionKind kind, final double[] parameters) {
+<span class="fc bfc" id="L68" title="All 4 branches covered.">        if (kind == null || parameters == null) {</span>
+<span class="fc" id="L69">            throw new IllegalArgumentException(&quot;kind and parameters must not be null&quot;);</span>
+        }
+<span class="fc" id="L71">        final var numParameters = kind.getNumParameters();</span>
+<span class="fc bfc" id="L72" title="All 4 branches covered.">        if (numParameters != DistortionKind.VARIABLE_NUM_PARAMETERS &amp;&amp; parameters.length != numParameters) {</span>
+<span class="fc" id="L73">            throw new IllegalArgumentException(&quot;wrong number of parameters for &quot; + kind);</span>
+        }
+
+<span class="fc" id="L76">        final var copy = parameters.clone();</span>
+<span class="fc bfc" id="L77" title="All 7 branches covered.">        return switch (kind) {</span>
+<span class="fc" id="L78">            case BROWN_RADIAL_DISTORTION -&gt; new RadialDistortion(copy);</span>
+<span class="fc" id="L79">            case BROWN_CONRADY_DISTORTION -&gt; new BrownConradyDistortion(copy);</span>
+<span class="fc" id="L80">            case RATIONAL_DISTORTION -&gt; new RationalDistortion(copy);</span>
+<span class="fc" id="L81">            case KANNALA_BRANDT_DISTORTION -&gt; new KannalaBrandtDistortion(copy);</span>
+<span class="fc" id="L82">            case FIELD_OF_VIEW_DISTORTION -&gt; new FieldOfViewDistortion(copy);</span>
+<span class="fc" id="L83">            case THIN_PRISM_FISHEYE_DISTORTION -&gt; new ThinPrismFisheyeDistortion(copy);</span>
+<span class="fc" id="L84">            case DIVISION_DISTORTION -&gt; new DivisionDistortion(copy);</span>
+        };
+    }
+
+    /**
+     * Copies the state of this instance into provided instance.
+     *
+     * @param result instance where the copy is stored.
+     * @throws NullPointerException     if provided instance is {@code null}.
+     * @throws IllegalArgumentException if provided instance is not of the same concrete class as this instance
+     *                                  (provided instance is left unmodified).
+     */
+    @Override
+    public void copyTo(final Distortion result) {
+<span class="fc" id="L98">        result.copyFrom(this);</span>
+<span class="fc" id="L99">    }</span>
+
+    /**
+     * Distorts provided 2D point.
+     *
+     * @param undistortedPoint undistorted point to be distorted.
+     * @return distorted point.
+     * @throws NotSupportedException raised if distortion implementation does
+     *                               not support distorting points.
+     * @throws DistortionException   raised if distortion computation failed.
+     */
+    public Point2D distort(final Point2D undistortedPoint) throws NotSupportedException, DistortionException {
+<span class="fc" id="L111">        final var distortedPoint = Point2D.create();</span>
+<span class="fc" id="L112">        distort(undistortedPoint, distortedPoint);</span>
+<span class="fc" id="L113">        return distortedPoint;</span>
+    }
+
+    /**
+     * Distorts provided 2D points.
+     *
+     * @param undistortedPoints list of undistorted points to be distorted.
+     * @return distorted points.
+     * @throws NotSupportedException raised if distortion implementation does
+     *                               not support distorting points.
+     * @throws DistortionException   raised if distortion computation failed.
+     */
+    public List&lt;Point2D&gt; distort(final List&lt;Point2D&gt; undistortedPoints) throws NotSupportedException,
+            DistortionException {
+<span class="fc" id="L127">        final var size = undistortedPoints.size();</span>
+<span class="fc" id="L128">        final var distortedPoints = new ArrayList&lt;Point2D&gt;(size);</span>
+<span class="fc bfc" id="L129" title="All 2 branches covered.">        for (var i = 0; i &lt; size; i++) {</span>
+<span class="fc" id="L130">            distortedPoints.add(Point2D.create());</span>
+        }
+<span class="fc" id="L132">        distort(undistortedPoints, distortedPoints);</span>
+<span class="fc" id="L133">        return distortedPoints;</span>
+    }
+
+    /**
+     * Distorts provided 2D points and stores them into provided distorted
+     * points list.
+     *
+     * @param undistortedPoints list of undistorted points to be distorted.
+     * @param distortedPoints   distorted points where result is stored.
+     * @throws IllegalArgumentException if both lists don't have the same size.
+     * @throws NotSupportedException    raised if distortion implementation does
+     *                                  not support distorting points.
+     * @throws DistortionException      raised if distortion computation failed.
+     */
+    public void distort(final List&lt;Point2D&gt; undistortedPoints, final List&lt;Point2D&gt; distortedPoints)
+            throws NotSupportedException, DistortionException {
+<span class="fc bfc" id="L149" title="All 2 branches covered.">        if (undistortedPoints.size() != distortedPoints.size()) {</span>
+<span class="fc" id="L150">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L153">        final var it1 = undistortedPoints.iterator();</span>
+<span class="fc" id="L154">        final var it2 = distortedPoints.iterator();</span>
+<span class="pc bpc" id="L155" title="1 of 4 branches missed.">        while (it1.hasNext() &amp;&amp; it2.hasNext()) {</span>
+<span class="fc" id="L156">            final var undistortedPoint = it1.next();</span>
+<span class="fc" id="L157">            final var distortedPoint = it2.next();</span>
+<span class="fc" id="L158">            distort(undistortedPoint, distortedPoint);</span>
+<span class="fc" id="L159">        }</span>
+<span class="fc" id="L160">    }</span>
+
+    /**
+     * Un-distorts provided 2D point.
+     *
+     * @param distortedPoint distorted point to be undistorted
+     * @return undistorted point.
+     * @throws NotSupportedException raised if distortion implementation does
+     *                               not support un-distorting points.
+     * @throws DistortionException   raised if un-distortion computation failed.
+     */
+    public Point2D undistort(final Point2D distortedPoint) throws NotSupportedException, DistortionException {
+<span class="fc" id="L172">        final var undistortedPoint = Point2D.create();</span>
+<span class="fc" id="L173">        undistort(distortedPoint, undistortedPoint);</span>
+<span class="fc" id="L174">        return undistortedPoint;</span>
+    }
+
+    /**
+     * Un-distorts provided 2D points.
+     *
+     * @param distortedPoints list of distorted points to be undistorted
+     * @return undistorted points.
+     * @throws NotSupportedException raised if distortion implementation does
+     *                               not support un-distorting points.
+     * @throws DistortionException   raised if un-distortion computation failed.
+     */
+    public List&lt;Point2D&gt; undistort(final List&lt;Point2D&gt; distortedPoints) throws NotSupportedException,
+            DistortionException {
+<span class="fc" id="L188">        final var size = distortedPoints.size();</span>
+<span class="fc" id="L189">        final var undistortedPoints = new ArrayList&lt;Point2D&gt;(size);</span>
+<span class="fc bfc" id="L190" title="All 2 branches covered.">        for (var i = 0; i &lt; size; i++) {</span>
+<span class="fc" id="L191">            undistortedPoints.add(Point2D.create());</span>
+        }
+<span class="fc" id="L193">        undistort(distortedPoints, undistortedPoints);</span>
+<span class="fc" id="L194">        return undistortedPoints;</span>
+    }
+
+    /**
+     * Un-distorts provided 2D points and stores them into provided undistorted
+     * points list.
+     *
+     * @param distortedPoints   list of distorted points to be undistorted.
+     * @param undistortedPoints undistorted points where result is stored.
+     * @throws IllegalArgumentException if both lists don't have the same size.
+     * @throws NotSupportedException    raised if distortion implementation does
+     *                                  not support un-distorting points.
+     * @throws DistortionException      raised if un-distortion computation failed.
+     */
+    public void undistort(
+            final List&lt;Point2D&gt; distortedPoints, final List&lt;Point2D&gt; undistortedPoints) throws NotSupportedException,
+            DistortionException {
+<span class="fc bfc" id="L211" title="All 2 branches covered.">        if (distortedPoints.size() != undistortedPoints.size()) {</span>
+<span class="fc" id="L212">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L215">        final var it1 = distortedPoints.iterator();</span>
+<span class="fc" id="L216">        final var it2 = undistortedPoints.iterator();</span>
+<span class="pc bpc" id="L217" title="1 of 4 branches missed.">        while (it1.hasNext() &amp;&amp; it2.hasNext()) {</span>
+<span class="fc" id="L218">            final var distortedPoint = it1.next();</span>
+<span class="fc" id="L219">            final var undistortedPoint = it2.next();</span>
+<span class="fc" id="L220">            undistort(distortedPoint, undistortedPoint);</span>
+<span class="fc" id="L221">        }</span>
+<span class="fc" id="L222">    }</span>
+
+    /**
+     * Distorts provided 2D point and stores result into provided distorted
+     * point.
+     *
+     * @param undistortedPoint undistorted point to be undistorted.
+     * @param distortedPoint   distorted point where result is stored.
+     * @throws NotSupportedException raised if distortion implementation does
+     *                               not support distorting points.
+     * @throws DistortionException   raised if distortion computation failed, or if a coordinate of the point or of
+     *                               the result is not finite (the distorted point is not modified).
+     */
+    public abstract void distort(Point2D undistortedPoint, Point2D distortedPoint)
+            throws NotSupportedException, DistortionException;
+
+    /**
+     * Un-distorts provided 2D point and stores result into provided undistorted
+     * point.
+     *
+     * @param distortedPoint   distorted point to be undistorted.
+     * @param undistortedPoint undistorted point where result is stored.
+     * @throws NotSupportedException raised if distortion implementation does
+     *                               not support un-distorting points.
+     * @throws DistortionException   raised if un-distortion computation failed, or if a coordinate of the point or
+     *                               of the result is not finite (the undistorted point is not modified).
+     */
+    public abstract void undistort(Point2D distortedPoint, Point2D undistortedPoint)
+            throws NotSupportedException, DistortionException;
+
+    /**
+     * Indicates whether this instance can distort points.
+     *
+     * @return true if points can be distorted, false otherwise.
+     */
+    public abstract boolean canDistort();
+
+    /**
+     * Indicates whether this instance can un-distort points.
+     *
+     * @return true if points can be undistorted, false otherwise.
+     */
+    public abstract boolean canUndistort();
+
+    /**
+     * Returns kind of distortion.
+     *
+     * @return kind of distortion.
+     */
+    public abstract DistortionKind getKind();
+
+    /**
+     * Gets the parameters of this distortion, in the order documented by the {@link DistortionKind} returned by
+     * {@link #getKind()}.
+     *
+     * @return a new array containing the parameters; never null.
+     */
+    public abstract double[] getParameters();
+
+    /**
+     * Sets the parameters of this distortion, in the order documented by the {@link DistortionKind} returned by
+     * {@link #getKind()}.
+     *
+     * @param parameters parameters to be set.
+     * @throws IllegalArgumentException if parameters is null or its length is not valid for this distortion.
+     */
+    public abstract void setParameters(double[] parameters);
+
+    /**
+     * Gets the number of parameters of this distortion, which is the length of the array returned by
+     * {@link #getParameters()}.
+     * &lt;p&gt;
+     * This implementation calls {@link #getParameters()}, which creates an array. The distortions of this library
+     * create no objects.
+     *
+     * @return number of parameters.
+     */
+    public int getNumberOfParameters() {
+<span class="fc" id="L300">        return getParameters().length;</span>
+    }
+
+    /**
+     * Copies the parameters of this distortion into a range of an array, in the order of {@link #getParameters()}.
+     * &lt;p&gt;
+     * This implementation calls {@link #getParameters()}, which creates an array. The distortions of this library
+     * create no objects.
+     *
+     * @param result array where {@link #getNumberOfParameters()} values are stored.
+     * @param offset position of the first parameter in the array.
+     * @throws IllegalArgumentException if result is null or the range does not fit in it (result is not modified).
+     */
+    public void parameters(final double[] result, final int offset) {
+<span class="fc" id="L314">        final var values = getParameters();</span>
+<span class="fc" id="L315">        checkRange(result, offset, values.length);</span>
+<span class="fc" id="L316">        System.arraycopy(values, 0, result, offset, values.length);</span>
+<span class="fc" id="L317">    }</span>
+
+    /**
+     * Sets the parameters of this distortion from a range of an array, in the order of {@link #getParameters()}.
+     * The values are copied, so later changes to the array do not affect this instance.
+     * &lt;p&gt;
+     * The values are validated as in {@link #setParameters(double[])}. This implementation copies them into a new
+     * array and calls that method. {@link NormalizedDistortion} and an {@link InverseDistortion} wrapping one
+     * create no objects after the first call, except for what a subclass needs to refresh its own cached values.
+     *
+     * @param parameters array containing {@link #getNumberOfParameters()} values.
+     * @param offset     position of the first parameter in the array.
+     * @throws IllegalArgumentException if parameters is null, the range does not fit in it or the values are not
+     *                                  valid for this distortion (this instance is not modified).
+     */
+    public void setParameters(final double[] parameters, final int offset) {
+<span class="fc" id="L333">        final var length = getNumberOfParameters();</span>
+<span class="fc" id="L334">        checkRange(parameters, offset, length);</span>
+<span class="fc" id="L335">        final var values = new double[length];</span>
+<span class="fc" id="L336">        System.arraycopy(parameters, offset, values, 0, length);</span>
+<span class="fc" id="L337">        setParameters(values);</span>
+<span class="fc" id="L338">    }</span>
+
+    /**
+     * Indicates whether {@link #distort(Point2D, Point2D)} is computed with a closed form expression
+     * (true) or with an iterative method (false).
+     *
+     * @return true if distorting a point has a closed form, false otherwise.
+     */
+    public abstract boolean isDistortClosedForm();
+
+    /**
+     * Indicates whether {@link #undistort(Point2D, Point2D)} is computed with a closed form expression
+     * (true) or with an iterative method (false).
+     *
+     * @return true if un-distorting a point has a closed form, false otherwise.
+     */
+    public abstract boolean isUndistortClosedForm();
+
+    /**
+     * Checks that a range is contained in an array.
+     *
+     * @param array  array.
+     * @param offset start of the range.
+     * @param length number of values of the range.
+     * @throws IllegalArgumentException if the array is null or the range does not fit in it.
+     */
+    static void checkRange(final double[] array, final int offset, final int length) {
+        // array.length - length cannot overflow, unlike offset + length
+<span class="fc bfc" id="L366" title="All 6 branches covered.">        if (array == null || offset &lt; 0 || offset &gt; array.length - length) {</span>
+<span class="fc" id="L367">            throw new IllegalArgumentException(&quot;range does not fit in the array&quot;);</span>
+        }
+<span class="fc" id="L369">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

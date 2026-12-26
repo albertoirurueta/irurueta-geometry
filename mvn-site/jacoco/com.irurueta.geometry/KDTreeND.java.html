@@ -1,0 +1,159 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>KDTreeND.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry</a> &gt; <span class="el_source">KDTreeND.java</span></div><h1>KDTreeND.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.irurueta.geometry;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+
+/**
+ * Implementation of a k-D tree for points of an arbitrary number of dimensions.
+ * Once a K-D tree is built for a collection of points, it can later be used to efficiently do certain operations
+ * such as point location, nearest points searches, etc.
+ * &lt;p&gt;
+ * The number of dimensions of the tree is taken from the provided points, which must all have the same number of
+ * dimensions (at least 1). Query points must also have that same number of dimensions.
+ * &lt;p&gt;
+ * Beware of the curse of dimensionality: k-D trees are efficient when the number of points {@code n} is much
+ * larger than {@code 2^d}, where {@code d} is the number of dimensions. When that is not the case, most boxes of
+ * the tree must be visited and queries approach the cost of a brute force search.
+ * &lt;p&gt;
+ * Instances of this class are not thread-safe: they are meant to be built and queried from a single thread for
+ * performance reasons.
+ * &lt;p&gt;
+ * See KDTree for the algorithm and its references (Press et al., Numerical Recipes, 3rd ed., section 21.2,
+ * and Bentley, 1975). The mathematical details are explained in the documentation page
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/boxes-kdtrees.html&quot;&gt;Boxes
+ * and KD-Trees&lt;/a&gt;.
+ */
+public class KDTreeND extends KDTree&lt;PointND&gt; {
+
+    /**
+     * Message of the exception thrown when no points are provided.
+     */
+    private static final String NO_POINTS_MESSAGE = &quot;at least one point is required&quot;;
+
+    /**
+     * Constructor.
+     *
+     * @param pts collection of points to store in the tree. All points must have the same number of dimensions.
+     * @throws IllegalArgumentException if provided collection is null or empty, contains null points, contains
+     *                                  points with different number of dimensions, or contains fewer than
+     *                                  {@link #MIN_PTS} points.
+     */
+    public KDTreeND(final Collection&lt;? extends PointND&gt; pts) {
+<span class="fc" id="L59">        super(copyOf(pts), PointND.class, dimensionsOf(pts));</span>
+<span class="fc" id="L60">    }</span>
+
+    /**
+     * Gets number of dimensions of the points stored in this k-D tree.
+     *
+     * @return number of dimensions.
+     */
+    @Override
+    public int getDimensions() {
+<span class="fc" id="L69">        return getStoredDimensions();</span>
+    }
+
+    /**
+     * Creates a point having the number of dimensions of this tree.
+     *
+     * @param value value to be set on all point coordinates.
+     * @return created point.
+     */
+    @Override
+    protected PointND createPoint(final double value) {
+<span class="fc" id="L80">        final var point = new InhomogeneousPointND(getStoredDimensions());</span>
+<span class="fc" id="L81">        final var dimensions = point.getDimensions();</span>
+<span class="fc bfc" id="L82" title="All 2 branches covered.">        for (var i = 0; i &lt; dimensions; i++) {</span>
+<span class="fc" id="L83">            point.setInhomogeneousCoordinate(i, value);</span>
+        }
+<span class="fc" id="L85">        return point;</span>
+    }
+
+    /**
+     * Copies a point.
+     *
+     * @param point point to be copied.
+     * @return copied point.
+     */
+    @Override
+    protected PointND copyPoint(final PointND point) {
+<span class="fc" id="L96">        return new InhomogeneousPointND(point);</span>
+    }
+
+    /**
+     * Validates that a query point has the number of dimensions of this tree.
+     *
+     * @param pt query point to be validated.
+     * @throws IllegalArgumentException if provided point is null or has a number of dimensions different from the
+     *                                  one of this tree.
+     */
+    @Override
+    protected void validateQueryPoint(final PointND pt) {
+<span class="fc bfc" id="L108" title="All 2 branches covered.">        if (pt == null) {</span>
+<span class="fc" id="L109">            throw new IllegalArgumentException(&quot;query point must not be null&quot;);</span>
+        }
+<span class="fc bfc" id="L111" title="All 2 branches covered.">        if (pt.getDimensions() != getStoredDimensions()) {</span>
+<span class="fc" id="L112">            throw new IllegalArgumentException(&quot;query point dimensions &quot; + pt.getDimensions()</span>
+<span class="fc" id="L113">                    + &quot; differ from tree dimensions &quot; + getStoredDimensions());</span>
+        }
+<span class="fc" id="L115">    }</span>
+
+    /**
+     * Copies provided points into a list of {@link PointND}, so that collections of any {@link PointND} subtype
+     * can be stored in the tree.
+     *
+     * @param pts collection of points.
+     * @return list containing provided points.
+     * @throws IllegalArgumentException if provided collection is null.
+     */
+    private static List&lt;PointND&gt; copyOf(final Collection&lt;? extends PointND&gt; pts) {
+<span class="fc bfc" id="L126" title="All 2 branches covered.">        if (pts == null) {</span>
+<span class="fc" id="L127">            throw new IllegalArgumentException(NO_POINTS_MESSAGE);</span>
+        }
+<span class="fc" id="L129">        return new ArrayList&lt;&gt;(pts);</span>
+    }
+
+    /**
+     * Gets the common number of dimensions of provided points.
+     *
+     * @param pts collection of points.
+     * @return common number of dimensions of provided points.
+     * @throws IllegalArgumentException if provided collection is null or empty, contains null points or contains
+     *                                  points with different number of dimensions.
+     */
+    private static int dimensionsOf(final Collection&lt;? extends PointND&gt; pts) {
+<span class="pc bpc" id="L141" title="1 of 4 branches missed.">        if (pts == null || pts.isEmpty()) {</span>
+<span class="fc" id="L142">            throw new IllegalArgumentException(NO_POINTS_MESSAGE);</span>
+        }
+
+<span class="fc" id="L145">        var dimensions = -1;</span>
+<span class="fc bfc" id="L146" title="All 2 branches covered.">        for (final var point : pts) {</span>
+<span class="fc bfc" id="L147" title="All 2 branches covered.">            if (point == null) {</span>
+<span class="fc" id="L148">                throw new IllegalArgumentException(&quot;points must not be null&quot;);</span>
+            }
+<span class="fc bfc" id="L150" title="All 2 branches covered.">            if (dimensions &lt; 0) {</span>
+<span class="fc" id="L151">                dimensions = point.getDimensions();</span>
+<span class="fc bfc" id="L152" title="All 2 branches covered.">            } else if (point.getDimensions() != dimensions) {</span>
+<span class="fc" id="L153">                throw new IllegalArgumentException(&quot;all points must have the same number of dimensions&quot;);</span>
+            }
+<span class="fc" id="L155">        }</span>
+<span class="fc" id="L156">        return dimensions;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

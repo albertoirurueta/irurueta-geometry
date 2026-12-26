@@ -1,0 +1,240 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CreaseNormals.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.mesh</a> &gt; <span class="el_source">CreaseNormals.java</span></div><h1>CreaseNormals.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.mesh;
+
+import java.util.Arrays;
+import java.util.HashMap;
+
+/**
+ * Averages the normals of the vertices at the same position when the angle between them is within a crease angle, so
+ * that only sharper edges keep different normals.
+ * &lt;p&gt;
+ * Vector operations are written here over primitive arrays, because this runs once per vertex of a mesh and the
+ * methods of irurueta-algebra would allocate an array for every vector.
+ */
+final class CreaseNormals {
+
+    /**
+     * Tolerance, in radians, when comparing an angle with the crease angle.
+     */
+    private static final double ANGLE_TOLERANCE = 1e-12;
+
+    /**
+     * Length of a weighted sum of unit normals, relative to the sum of their weights, below which the sum is
+     * considered to cancel out.
+     */
+    private static final double CANCELLATION_THRESHOLD = 1e-12;
+
+    /**
+     * Constructor. Prevents instantiation.
+     */
+    private CreaseNormals() {
+    }
+
+    /**
+     * Averages normals in place.
+     * &lt;p&gt;
+     * At each position, used vertices whose normals form an angle not larger than the crease angle are joined. Joining
+     * is transitive, so a chain of small angles joins normals that form a larger angle. All the vertices of a joined
+     * set receive exactly the same normal: the normalized sum of their unit normals multiplied by their weights. A set
+     * keeps its normals untouched when all of them are equal, or when the weighted sum cancels out (which includes all
+     * weights being zero). Zero and non-finite normals join nothing and are not changed. The result does not depend on
+     * the order of the vertices, other than by rounding errors.
+     *
+     * @param normals     coordinates x, y, z of the normal of each vertex. Modified by this method.
+     * @param positionOf  for each vertex, index of the first vertex at its same position.
+     * @param used        indicates the vertices to take into account. Other vertices are not changed.
+     * @param weights     non-negative weight of the normal of each vertex.
+     * @param creaseAngle largest angle, in radians, between two normals to be joined.
+     */
+    static void average(final double[] normals, final int[] positionOf, final boolean[] used, final double[] weights,
+                        final double creaseAngle) {
+<span class="fc" id="L65">        final var vertices = positionOf.length;</span>
+
+        // distinct normals of each position, so that repeated normals are compared only once
+<span class="fc" id="L68">        final var distinctOf = new int[vertices];</span>
+<span class="fc" id="L69">        Arrays.fill(distinctOf, -1);</span>
+<span class="fc" id="L70">        final var ids = new HashMap&lt;NormalKey, Integer&gt;();</span>
+<span class="fc" id="L71">        final var units = new double[3 * vertices];</span>
+<span class="fc" id="L72">        final var distinctWeights = new double[vertices];</span>
+<span class="fc" id="L73">        final var heads = new int[vertices];</span>
+<span class="fc" id="L74">        Arrays.fill(heads, -1);</span>
+<span class="fc" id="L75">        final var nexts = new int[vertices];</span>
+<span class="fc" id="L76">        final var unit = new double[3];</span>
+<span class="fc" id="L77">        var count = 0;</span>
+<span class="fc bfc" id="L78" title="All 2 branches covered.">        for (var i = 0; i &lt; vertices; i++) {</span>
+<span class="fc bfc" id="L79" title="All 2 branches covered.">            if (!used[i]) {</span>
+<span class="fc" id="L80">                continue;</span>
+            }
+<span class="fc" id="L82">            System.arraycopy(normals, 3 * i, unit, 0, 3);</span>
+<span class="fc bfc" id="L83" title="All 2 branches covered.">            if (normalize(unit) == 0.0) {</span>
+<span class="fc" id="L84">                continue;</span>
+            }
+<span class="fc" id="L86">            final var position = positionOf[i];</span>
+            // adding 0.0 turns -0.0 into 0.0
+<span class="fc" id="L88">            final var key = new NormalKey(position, normals[3 * i] + 0.0, normals[3 * i + 1] + 0.0,</span>
+                    normals[3 * i + 2] + 0.0);
+<span class="fc" id="L90">            final var previous = ids.putIfAbsent(key, count);</span>
+<span class="fc bfc" id="L91" title="All 2 branches covered.">            if (previous == null) {</span>
+<span class="fc" id="L92">                System.arraycopy(unit, 0, units, 3 * count, 3);</span>
+<span class="fc" id="L93">                nexts[count] = heads[position];</span>
+<span class="fc" id="L94">                heads[position] = count++;</span>
+            }
+<span class="fc bfc" id="L96" title="All 2 branches covered.">            distinctOf[i] = previous != null ? previous : count - 1;</span>
+<span class="fc" id="L97">            distinctWeights[distinctOf[i]] += weights[i];</span>
+        }
+
+<span class="fc" id="L100">        final var parents = join(units, heads, nexts, count, creaseAngle);</span>
+
+<span class="fc" id="L102">        final var sums = new double[3 * count];</span>
+<span class="fc" id="L103">        final var totals = new double[count];</span>
+<span class="fc" id="L104">        final var sizes = new int[count];</span>
+<span class="fc bfc" id="L105" title="All 2 branches covered.">        for (var d = 0; d &lt; count; d++) {</span>
+<span class="fc" id="L106">            final var root = find(parents, d);</span>
+<span class="fc bfc" id="L107" title="All 2 branches covered.">            for (var k = 0; k &lt; 3; k++) {</span>
+<span class="fc" id="L108">                sums[3 * root + k] += distinctWeights[d] * units[3 * d + k];</span>
+            }
+<span class="fc" id="L110">            totals[root] += distinctWeights[d];</span>
+<span class="fc" id="L111">            sizes[root]++;</span>
+        }
+
+        // only sets of different normals whose sum does not cancel out are changed
+<span class="fc" id="L115">        final var averaged = new boolean[count];</span>
+<span class="fc bfc" id="L116" title="All 2 branches covered.">        for (var root = 0; root &lt; count; root++) {</span>
+<span class="fc bfc" id="L117" title="All 2 branches covered.">            if (sizes[root] &gt; 1) {</span>
+<span class="fc" id="L118">                System.arraycopy(sums, 3 * root, unit, 0, 3);</span>
+<span class="fc bfc" id="L119" title="All 2 branches covered.">                averaged[root] = normalize(unit) &gt; CANCELLATION_THRESHOLD * totals[root];</span>
+<span class="fc" id="L120">                System.arraycopy(unit, 0, sums, 3 * root, 3);</span>
+            }
+        }
+
+<span class="fc bfc" id="L124" title="All 2 branches covered.">        for (var i = 0; i &lt; vertices; i++) {</span>
+<span class="fc bfc" id="L125" title="All 2 branches covered.">            if (distinctOf[i] &gt;= 0) {</span>
+<span class="fc" id="L126">                final var root = find(parents, distinctOf[i]);</span>
+<span class="fc bfc" id="L127" title="All 2 branches covered.">                if (averaged[root]) {</span>
+<span class="fc" id="L128">                    System.arraycopy(sums, 3 * root, normals, 3 * i, 3);</span>
+                }
+            }
+        }
+<span class="fc" id="L132">    }</span>
+
+    /**
+     * Joins the distinct normals of each position that are within the crease angle.
+     *
+     * @param units       coordinates of the distinct unit normals.
+     * @param heads       first distinct normal of each position, or -1.
+     * @param nexts       next distinct normal at the same position, or -1.
+     * @param count       number of distinct normals.
+     * @param creaseAngle largest angle between two normals to be joined.
+     * @return union-find parents of the distinct normals.
+     */
+    private static int[] join(final double[] units, final int[] heads, final int[] nexts, final int count,
+                              final double creaseAngle) {
+<span class="fc" id="L146">        final var parents = new int[count];</span>
+<span class="fc bfc" id="L147" title="All 2 branches covered.">        for (var d = 0; d &lt; count; d++) {</span>
+<span class="fc" id="L148">            parents[d] = d;</span>
+        }
+
+<span class="fc" id="L151">        final var limit = creaseAngle + ANGLE_TOLERANCE;</span>
+<span class="fc bfc" id="L152" title="All 2 branches covered.">        for (final var head : heads) {</span>
+<span class="fc bfc" id="L153" title="All 2 branches covered.">            for (var first = head; first &gt;= 0; first = nexts[first]) {</span>
+<span class="fc bfc" id="L154" title="All 2 branches covered.">                for (var second = nexts[first]; second &gt;= 0; second = nexts[second]) {</span>
+<span class="fc" id="L155">                    final var firstRoot = find(parents, first);</span>
+<span class="fc" id="L156">                    final var secondRoot = find(parents, second);</span>
+<span class="fc bfc" id="L157" title="All 4 branches covered.">                    if (firstRoot != secondRoot &amp;&amp; angle(units, first, second) &lt;= limit) {</span>
+<span class="fc" id="L158">                        parents[secondRoot] = firstRoot;</span>
+                    }
+                }
+            }
+        }
+<span class="fc" id="L163">        return parents;</span>
+    }
+
+    /**
+     * Finds the root of the set of an element, halving the path to it.
+     *
+     * @param parents union-find parents.
+     * @param element element to search.
+     * @return root of the set containing the element.
+     */
+    private static int find(final int[] parents, final int element) {
+<span class="fc" id="L174">        var current = element;</span>
+<span class="fc bfc" id="L175" title="All 2 branches covered.">        while (parents[current] != current) {</span>
+<span class="fc" id="L176">            parents[current] = parents[parents[current]];</span>
+<span class="fc" id="L177">            current = parents[current];</span>
+        }
+<span class="fc" id="L179">        return current;</span>
+    }
+
+    /**
+     * Computes the angle between two unit vectors. The arc tangent is used because the arc cosine is not precise for
+     * small angles.
+     *
+     * @param units  coordinates of the unit vectors.
+     * @param first  index of the first vector.
+     * @param second index of the second vector.
+     * @return angle in radians, between 0 and PI.
+     */
+    private static double angle(final double[] units, final int first, final int second) {
+<span class="fc" id="L192">        final var ax = units[3 * first];</span>
+<span class="fc" id="L193">        final var ay = units[3 * first + 1];</span>
+<span class="fc" id="L194">        final var az = units[3 * first + 2];</span>
+<span class="fc" id="L195">        final var bx = units[3 * second];</span>
+<span class="fc" id="L196">        final var by = units[3 * second + 1];</span>
+<span class="fc" id="L197">        final var bz = units[3 * second + 2];</span>
+
+<span class="fc" id="L199">        final var cx = ay * bz - az * by;</span>
+<span class="fc" id="L200">        final var cy = az * bx - ax * bz;</span>
+<span class="fc" id="L201">        final var cz = ax * by - ay * bx;</span>
+<span class="fc" id="L202">        return Math.atan2(Math.sqrt(cx * cx + cy * cy + cz * cz), ax * bx + ay * by + az * bz);</span>
+    }
+
+    /**
+     * Normalizes a vector in place. Components are first divided by the largest one, so that very large or very small
+     * vectors neither overflow nor underflow.
+     *
+     * @param vector vector of 3 components. Not modified if it is zero or not finite.
+     * @return length of the vector before normalizing it, or 0 if it is zero or not finite.
+     */
+    private static double normalize(final double[] vector) {
+<span class="fc" id="L213">        final var max = Math.max(Math.abs(vector[0]), Math.max(Math.abs(vector[1]), Math.abs(vector[2])));</span>
+        // false for NaN too
+<span class="fc bfc" id="L215" title="All 4 branches covered.">        if (!(max &gt; 0.0 &amp;&amp; max &lt; Double.POSITIVE_INFINITY)) {</span>
+<span class="fc" id="L216">            return 0.0;</span>
+        }
+
+<span class="fc" id="L219">        final var x = vector[0] / max;</span>
+<span class="fc" id="L220">        final var y = vector[1] / max;</span>
+<span class="fc" id="L221">        final var z = vector[2] / max;</span>
+<span class="fc" id="L222">        final var length = Math.sqrt(x * x + y * y + z * z);</span>
+<span class="fc" id="L223">        vector[0] = x / length;</span>
+<span class="fc" id="L224">        vector[1] = y / length;</span>
+<span class="fc" id="L225">        vector[2] = z / length;</span>
+<span class="fc" id="L226">        return max * length;</span>
+    }
+
+    /**
+     * A normal at a position, used to find repeated normals.
+     *
+     * @param position index of the first vertex at the position.
+     * @param x        x coordinate of the normal.
+     * @param y        y coordinate of the normal.
+     * @param z        z coordinate of the normal.
+     */
+<span class="fc" id="L237">    private record NormalKey(int position, double x, double y, double z) {</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

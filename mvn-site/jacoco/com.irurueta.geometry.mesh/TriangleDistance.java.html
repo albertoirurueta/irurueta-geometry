@@ -1,0 +1,217 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>TriangleDistance.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.mesh</a> &gt; <span class="el_source">TriangleDistance.java</span></div><h1>TriangleDistance.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.mesh;
+
+/**
+ * Computes the distance from a point to a solid triangle, including its interior.
+ * &lt;p&gt;
+ * {@link com.irurueta.geometry.Triangle3D#getShortestDistance} cannot be used for this purpose, because it only
+ * measures to the boundary of a triangle and not to its interior.
+ * &lt;p&gt;
+ * The closest point is located by its Voronoi region, as described by Ericson in &quot;Real-Time Collision Detection&quot;,
+ * section 5.1.5. Degenerate triangles (points or segments) are also supported.
+ */
+final class TriangleDistance {
+
+    /**
+     * Number of values needed to define a triangle.
+     */
+    static final int VALUES_PER_TRIANGLE = 9;
+
+    /**
+     * Threshold on the squared sine of the angle at the first corner below which a triangle is considered degenerate.
+     */
+    private static final double DEGENERATE_THRESHOLD = 1e-24;
+
+    /**
+     * Constructor. Prevents instantiation.
+     */
+    private TriangleDistance() {
+    }
+
+    /**
+     * Computes the squared distance from a point to a solid triangle. The result depends on the corner order only by
+     * rounding errors.
+     *
+     * @param px        x coordinate of the point.
+     * @param py        y coordinate of the point.
+     * @param pz        z coordinate of the point.
+     * @param triangles array containing the coordinates x, y, z of the three corners of the triangle.
+     * @param offset    position of the first coordinate of the triangle within the array.
+     * @return squared distance from the point to the triangle.
+     */
+    static double squaredDistance(final double px, final double py, final double pz, final double[] triangles,
+                                  final int offset) {
+<span class="fc" id="L58">        final var ax = triangles[offset];</span>
+<span class="fc" id="L59">        final var ay = triangles[offset + 1];</span>
+<span class="fc" id="L60">        final var az = triangles[offset + 2];</span>
+<span class="fc" id="L61">        final var bx = triangles[offset + 3];</span>
+<span class="fc" id="L62">        final var by = triangles[offset + 4];</span>
+<span class="fc" id="L63">        final var bz = triangles[offset + 5];</span>
+<span class="fc" id="L64">        final var cx = triangles[offset + 6];</span>
+<span class="fc" id="L65">        final var cy = triangles[offset + 7];</span>
+<span class="fc" id="L66">        final var cz = triangles[offset + 8];</span>
+
+<span class="fc" id="L68">        final var abx = bx - ax;</span>
+<span class="fc" id="L69">        final var aby = by - ay;</span>
+<span class="fc" id="L70">        final var abz = bz - az;</span>
+<span class="fc" id="L71">        final var acx = cx - ax;</span>
+<span class="fc" id="L72">        final var acy = cy - ay;</span>
+<span class="fc" id="L73">        final var acz = cz - az;</span>
+<span class="fc" id="L74">        final var nx = aby * acz - abz * acy;</span>
+<span class="fc" id="L75">        final var ny = abz * acx - abx * acz;</span>
+<span class="fc" id="L76">        final var nz = abx * acy - aby * acx;</span>
+<span class="fc" id="L77">        final var squaredNorm = nx * nx + ny * ny + nz * nz;</span>
+<span class="fc bfc" id="L78" title="All 2 branches covered.">        if (squaredNorm &lt;= DEGENERATE_THRESHOLD * (abx * abx + aby * aby + abz * abz)</span>
+                * (acx * acx + acy * acy + acz * acz)) {
+<span class="fc" id="L80">            return squaredDistanceToBoundary(px, py, pz, triangles, offset);</span>
+        }
+
+<span class="fc" id="L83">        final var apx = px - ax;</span>
+<span class="fc" id="L84">        final var apy = py - ay;</span>
+<span class="fc" id="L85">        final var apz = pz - az;</span>
+<span class="fc" id="L86">        final var d1 = abx * apx + aby * apy + abz * apz;</span>
+<span class="fc" id="L87">        final var d2 = acx * apx + acy * apy + acz * apz;</span>
+<span class="fc bfc" id="L88" title="All 4 branches covered.">        if (d1 &lt;= 0.0 &amp;&amp; d2 &lt;= 0.0) {</span>
+            // vertex region of a
+<span class="fc" id="L90">            return apx * apx + apy * apy + apz * apz;</span>
+        }
+
+<span class="fc" id="L93">        final var bpx = px - bx;</span>
+<span class="fc" id="L94">        final var bpy = py - by;</span>
+<span class="fc" id="L95">        final var bpz = pz - bz;</span>
+<span class="fc" id="L96">        final var d3 = abx * bpx + aby * bpy + abz * bpz;</span>
+<span class="fc" id="L97">        final var d4 = acx * bpx + acy * bpy + acz * bpz;</span>
+<span class="fc bfc" id="L98" title="All 4 branches covered.">        if (d3 &gt;= 0.0 &amp;&amp; d4 &lt;= d3) {</span>
+            // vertex region of b
+<span class="fc" id="L100">            return bpx * bpx + bpy * bpy + bpz * bpz;</span>
+        }
+
+<span class="fc" id="L103">        final var cpx = px - cx;</span>
+<span class="fc" id="L104">        final var cpy = py - cy;</span>
+<span class="fc" id="L105">        final var cpz = pz - cz;</span>
+<span class="fc" id="L106">        final var d5 = abx * cpx + aby * cpy + abz * cpz;</span>
+<span class="fc" id="L107">        final var d6 = acx * cpx + acy * cpy + acz * cpz;</span>
+<span class="fc bfc" id="L108" title="All 4 branches covered.">        if (d6 &gt;= 0.0 &amp;&amp; d5 &lt;= d6) {</span>
+            // vertex region of c
+<span class="fc" id="L110">            return cpx * cpx + cpy * cpy + cpz * cpz;</span>
+        }
+
+        // barycentric coordinates (times the squared norm of the normal) are computed as triple products, which
+        // suffer less cancellation on slivers than differences of products of dot products
+<span class="fc" id="L115">        final var va = tripleProduct(nx, ny, nz, bpx, bpy, bpz, cpx, cpy, cpz);</span>
+<span class="fc" id="L116">        final var vb = tripleProduct(nx, ny, nz, cpx, cpy, cpz, apx, apy, apz);</span>
+<span class="fc" id="L117">        final var vc = tripleProduct(nx, ny, nz, apx, apy, apz, bpx, bpy, bpz);</span>
+<span class="fc bfc" id="L118" title="All 6 branches covered.">        if (vc &lt;= 0.0 &amp;&amp; d1 &gt;= 0.0 &amp;&amp; d3 &lt;= 0.0) {</span>
+            // edge region of ab
+<span class="fc" id="L120">            return squaredDistanceToSegment(apx, apy, apz, abx, aby, abz);</span>
+        }
+<span class="pc bpc" id="L122" title="1 of 6 branches missed.">        if (vb &lt;= 0.0 &amp;&amp; d2 &gt;= 0.0 &amp;&amp; d6 &lt;= 0.0) {</span>
+            // edge region of ac
+<span class="fc" id="L124">            return squaredDistanceToSegment(apx, apy, apz, acx, acy, acz);</span>
+        }
+<span class="pc bpc" id="L126" title="1 of 6 branches missed.">        if (va &lt;= 0.0 &amp;&amp; d4 - d3 &gt;= 0.0 &amp;&amp; d5 - d6 &gt;= 0.0) {</span>
+            // edge region of bc
+<span class="fc" id="L128">            return squaredDistanceToSegment(bpx, bpy, bpz, cx - bx, cy - by, cz - bz);</span>
+        }
+<span class="pc bpc" id="L130" title="2 of 6 branches missed.">        if (va &gt;= 0.0 &amp;&amp; vb &gt;= 0.0 &amp;&amp; vc &gt;= 0.0) {</span>
+            // interior region: distance to the plane. Interpolating the closest point is less accurate on slivers
+<span class="fc" id="L132">            final var dot = nx * apx + ny * apy + nz * apz;</span>
+<span class="fc" id="L133">            return dot * dot / squaredNorm;</span>
+        }
+
+        // rounding errors prevented finding the region
+<span class="fc" id="L137">        return squaredDistanceToBoundary(px, py, pz, triangles, offset);</span>
+    }
+
+    /**
+     * Computes the squared distance from a point to a segment, both expressed relative to the start of the segment.
+     *
+     * @param px x coordinate of the point relative to the start of the segment.
+     * @param py y coordinate of the point relative to the start of the segment.
+     * @param pz z coordinate of the point relative to the start of the segment.
+     * @param dx x coordinate of the end of the segment relative to its start.
+     * @param dy y coordinate of the end of the segment relative to its start.
+     * @param dz z coordinate of the end of the segment relative to its start.
+     * @return squared distance from the point to the segment.
+     */
+    static double squaredDistanceToSegment(
+            final double px, final double py, final double pz, final double dx, final double dy, final double dz) {
+<span class="fc" id="L153">        final var dot = px * dx + py * dy + pz * dz;</span>
+<span class="fc bfc" id="L154" title="All 2 branches covered.">        if (dot &lt;= 0.0) {</span>
+<span class="fc" id="L155">            return px * px + py * py + pz * pz;</span>
+        }
+
+<span class="fc" id="L158">        final var squaredLength = dx * dx + dy * dy + dz * dz;</span>
+<span class="fc bfc" id="L159" title="All 2 branches covered.">        if (dot &gt;= squaredLength) {</span>
+<span class="fc" id="L160">            final var ex = px - dx;</span>
+<span class="fc" id="L161">            final var ey = py - dy;</span>
+<span class="fc" id="L162">            final var ez = pz - dz;</span>
+<span class="fc" id="L163">            return ex * ex + ey * ey + ez * ez;</span>
+        }
+
+        // distance to the line, which is more accurate than interpolating the closest point
+<span class="fc" id="L167">        final var crossX = py * dz - pz * dy;</span>
+<span class="fc" id="L168">        final var crossY = pz * dx - px * dz;</span>
+<span class="fc" id="L169">        final var crossZ = px * dy - py * dx;</span>
+<span class="fc" id="L170">        return (crossX * crossX + crossY * crossY + crossZ * crossZ) / squaredLength;</span>
+    }
+
+    /**
+     * Computes the dot product of a vector n with the cross product of vectors u and v.
+     *
+     * @param nx x component of n.
+     * @param ny y component of n.
+     * @param nz z component of n.
+     * @param ux x component of u.
+     * @param uy y component of u.
+     * @param uz z component of u.
+     * @param vx x component of v.
+     * @param vy y component of v.
+     * @param vz z component of v.
+     * @return triple product.
+     */
+    private static double tripleProduct(
+            final double nx, final double ny, final double nz, final double ux, final double uy, final double uz,
+            final double vx, final double vy, final double vz) {
+<span class="fc" id="L190">        return nx * (uy * vz - uz * vy) + ny * (uz * vx - ux * vz) + nz * (ux * vy - uy * vx);</span>
+    }
+
+    /**
+     * Computes the squared distance from a point to the three sides of a triangle.
+     *
+     * @param px        x coordinate of the point.
+     * @param py        y coordinate of the point.
+     * @param pz        z coordinate of the point.
+     * @param triangles array containing the corners of the triangle.
+     * @param offset    position of the first coordinate of the triangle within the array.
+     * @return squared distance to the closest side.
+     */
+    private static double squaredDistanceToBoundary(
+            final double px, final double py, final double pz, final double[] triangles, final int offset) {
+<span class="fc" id="L205">        var result = Double.POSITIVE_INFINITY;</span>
+<span class="fc bfc" id="L206" title="All 2 branches covered.">        for (var i = 0; i &lt; VALUES_PER_TRIANGLE; i += 3) {</span>
+<span class="fc" id="L207">            final var start = offset + i;</span>
+<span class="fc" id="L208">            final var end = offset + (i + 3) % VALUES_PER_TRIANGLE;</span>
+<span class="fc" id="L209">            result = Math.min(result, squaredDistanceToSegment(</span>
+                    px - triangles[start], py - triangles[start + 1], pz - triangles[start + 2],
+                    triangles[end] - triangles[start], triangles[end + 1] - triangles[start + 1],
+                    triangles[end + 2] - triangles[start + 2]));
+        }
+<span class="fc" id="L214">        return result;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

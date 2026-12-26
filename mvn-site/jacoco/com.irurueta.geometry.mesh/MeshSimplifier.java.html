@@ -1,0 +1,519 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>MeshSimplifier.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.mesh</a> &gt; <span class="el_source">MeshSimplifier.java</span></div><h1>MeshSimplifier.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.mesh;
+
+import com.irurueta.geometry.estimators.LockedException;
+
+import java.util.Arrays;
+import java.util.Objects;
+
+/**
+ * Base class of mesh simplifiers, which create a mesh with fewer triangles approximating the shape of a
+ * {@link TriangleMesh3D}. The input mesh is never modified.
+ * &lt;p&gt;
+ * How far a mesh is simplified is determined by the stop conditions: a target number of triangles, a target ratio of
+ * the original number of triangles, a maximum error as an absolute distance, and a maximum error relative to the size
+ * of the mesh. Each one is {@code null} when not set. When both a target number and a target ratio are set, the one
+ * resulting in the larger number of triangles applies. When both maximum errors are set, the smaller distance
+ * applies.
+ * &lt;p&gt;
+ * While {@link #simplify(TriangleMesh3D)} is running the instance is locked and its settings cannot be changed. A run
+ * can be stopped by calling {@link #cancel()} from the listener.
+ * &lt;p&gt;
+ * Instances of this class are not thread-safe: they are meant to be configured and executed from a single thread for
+ * performance reasons.
+ * &lt;p&gt;
+ * See the documentation page
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/mesh-simplification.html&quot;&gt;
+ * Mesh simplification&lt;/a&gt;.
+ */
+public abstract class MeshSimplifier {
+
+    /**
+     * Method used by {@link #create()}.
+     */
+<span class="fc" id="L48">    public static final MeshSimplifierMethod DEFAULT_METHOD = MeshSimplifierMethod.QUADRIC_EDGE_COLLAPSE;</span>
+
+    /**
+     * Default minimum progress variation notified to the listener.
+     */
+    public static final float DEFAULT_PROGRESS_DELTA = 0.05f;
+
+    /**
+     * Progress value notified when a run succeeds.
+     */
+    private static final float COMPLETE_PROGRESS = 1.0f;
+
+    /**
+     * Target number of triangles, or {@code null} when not set.
+     */
+    private Integer targetTriangles;
+
+    /**
+     * Target ratio of the original number of triangles, or {@code null} when not set.
+     */
+    private Double targetRatio;
+
+    /**
+     * Maximum error as an absolute distance, or {@code null} when not set.
+     */
+    private Double maximumError;
+
+    /**
+     * Maximum error as a fraction of the bounding box diagonal, or {@code null} when not set.
+     */
+    private Double maximumRelativeError;
+
+    /**
+     * Listener of simplification events, or {@code null}.
+     */
+    private MeshSimplifierListener listener;
+
+    /**
+     * Minimum progress variation notified to the listener.
+     */
+<span class="fc" id="L88">    private float progressDelta = DEFAULT_PROGRESS_DELTA;</span>
+
+    /**
+     * Indicates whether a simplification is running.
+     */
+    private boolean locked;
+
+    /**
+     * Indicates whether the running simplification has been asked to stop.
+     */
+    private boolean cancelled;
+
+    /**
+     * Last progress notified to the listener during the running simplification.
+     */
+    private float notifiedProgress;
+
+    /**
+     * Constructor.
+     */
+<span class="fc" id="L108">    protected MeshSimplifier() {</span>
+<span class="fc" id="L109">    }</span>
+
+    /**
+     * Creates a simplifier using the default method.
+     *
+     * @return a new simplifier using {@link #DEFAULT_METHOD}.
+     */
+    public static MeshSimplifier create() {
+<span class="fc" id="L117">        return create(DEFAULT_METHOD);</span>
+    }
+
+    /**
+     * Creates a simplifier using provided method.
+     *
+     * @param method method used to simplify meshes.
+     * @return a new simplifier using provided method.
+     * @throws NullPointerException if method is {@code null}.
+     */
+    public static MeshSimplifier create(final MeshSimplifierMethod method) {
+<span class="fc bfc" id="L128" title="All 2 branches covered.">        return switch (method) {</span>
+<span class="fc" id="L129">            case QUADRIC_EDGE_COLLAPSE -&gt; new QuadricEdgeCollapseMeshSimplifier();</span>
+<span class="fc" id="L130">            case VERTEX_CLUSTERING -&gt; new VertexClusteringMeshSimplifier();</span>
+        };
+    }
+
+    /**
+     * Gets the method used to simplify meshes.
+     *
+     * @return method used to simplify meshes.
+     */
+    public abstract MeshSimplifierMethod getMethod();
+
+    /**
+     * Simplifies provided mesh according to the current settings.
+     *
+     * @param mesh mesh to be simplified. It is not modified.
+     * @return the simplified mesh together with its counts and measured error.
+     * @throws NullPointerException             if mesh is {@code null}.
+     * @throws LockedException                  if this instance is already running.
+     * @throws IllegalArgumentException         if the configuration is not valid, for instance, when no stop condition
+     *                                          is set, or if any vertex used by a triangle has a coordinate which is
+     *                                          infinite or NaN.
+     * @throws MeshSimplifierCancelledException if the run is cancelled.
+     */
+    public final MeshSimplificationResult simplify(final TriangleMesh3D mesh)
+            throws LockedException, MeshSimplifierCancelledException {
+<span class="fc" id="L155">        Objects.requireNonNull(mesh);</span>
+<span class="fc" id="L156">        checkLocked();</span>
+<span class="fc" id="L157">        checkConfiguration();</span>
+<span class="fc" id="L158">        checkFinite(mesh);</span>
+
+<span class="fc" id="L160">        cancelled = false;</span>
+<span class="fc" id="L161">        notifiedProgress = 0.0f;</span>
+<span class="fc" id="L162">        locked = true;</span>
+        try {
+<span class="fc bfc" id="L164" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L165">                listener.onSimplifyStart(this);</span>
+            }
+<span class="fc" id="L167">            checkCancelled();</span>
+
+<span class="fc" id="L169">            final var result = doSimplify(mesh);</span>
+
+<span class="fc" id="L171">            deliverProgress(COMPLETE_PROGRESS);</span>
+<span class="fc" id="L172">            checkCancelled();</span>
+
+<span class="fc bfc" id="L174" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L175">                listener.onSimplifyEnd(this);</span>
+            }
+<span class="fc" id="L177">            return result;</span>
+        } finally {
+<span class="fc" id="L179">            locked = false;</span>
+        }
+    }
+
+    /**
+     * Cancels the running simplification, which then ends with a {@link MeshSimplifierCancelledException}. It is meant
+     * to be called from the listener, and has no effect when no simplification is running, nor from
+     * {@link MeshSimplifierListener#onSimplifyEnd(MeshSimplifier)}, because the result is already complete then.
+     */
+    public void cancel() {
+<span class="fc bfc" id="L189" title="All 2 branches covered.">        if (locked) {</span>
+<span class="fc" id="L190">            cancelled = true;</span>
+        }
+<span class="fc" id="L192">    }</span>
+
+    /**
+     * Indicates whether a simplification is running.
+     *
+     * @return {@code true} if a simplification is running, {@code false} otherwise.
+     */
+    public boolean isLocked() {
+<span class="fc" id="L200">        return locked;</span>
+    }
+
+    /**
+     * Gets the target number of triangles.
+     *
+     * @return target number of triangles, or {@code null} when not set.
+     */
+    public Integer getTargetTriangles() {
+<span class="fc" id="L209">        return targetTriangles;</span>
+    }
+
+    /**
+     * Sets the target number of triangles. A target below what the topology of a mesh allows results in the smallest
+     * valid mesh.
+     *
+     * @param targetTriangles target number of triangles, or {@code null} to unset it.
+     * @throws LockedException          if this instance is running.
+     * @throws IllegalArgumentException if the value is negative.
+     */
+    public void setTargetTriangles(final Integer targetTriangles) throws LockedException {
+<span class="fc" id="L221">        checkLocked();</span>
+<span class="fc bfc" id="L222" title="All 4 branches covered.">        if (targetTriangles != null &amp;&amp; targetTriangles &lt; 0) {</span>
+<span class="fc" id="L223">            throw new IllegalArgumentException(&quot;Target number of triangles must not be negative&quot;);</span>
+        }
+<span class="fc" id="L225">        this.targetTriangles = targetTriangles;</span>
+<span class="fc" id="L226">    }</span>
+
+    /**
+     * Gets the target ratio of the original number of triangles.
+     *
+     * @return target ratio, or {@code null} when not set.
+     */
+    public Double getTargetRatio() {
+<span class="fc" id="L234">        return targetRatio;</span>
+    }
+
+    /**
+     * Sets the target ratio of the original number of triangles. The target number of triangles is the ratio times the
+     * number of triangles of the mesh, rounded down.
+     *
+     * @param targetRatio target ratio between 0 and 1, or {@code null} to unset it.
+     * @throws LockedException          if this instance is running.
+     * @throws IllegalArgumentException if the value is not between 0 and 1.
+     */
+    public void setTargetRatio(final Double targetRatio) throws LockedException {
+<span class="fc" id="L246">        checkLocked();</span>
+<span class="fc bfc" id="L247" title="All 6 branches covered.">        if (targetRatio != null &amp;&amp; !(targetRatio &gt;= 0.0 &amp;&amp; targetRatio &lt;= 1.0)) {</span>
+<span class="fc" id="L248">            throw new IllegalArgumentException(&quot;Target ratio must be between 0 and 1&quot;);</span>
+        }
+<span class="fc" id="L250">        this.targetRatio = targetRatio;</span>
+<span class="fc" id="L251">    }</span>
+
+    /**
+     * Gets the maximum error as an absolute distance.
+     *
+     * @return maximum error, or {@code null} when not set.
+     */
+    public Double getMaximumError() {
+<span class="fc" id="L259">        return maximumError;</span>
+    }
+
+    /**
+     * Sets the maximum error as an absolute distance between the original vertices and the simplified surface.
+     *
+     * @param maximumError maximum error, or {@code null} to unset it.
+     * @throws LockedException          if this instance is running.
+     * @throws IllegalArgumentException if the value is negative or NaN.
+     */
+    public void setMaximumError(final Double maximumError) throws LockedException {
+<span class="fc" id="L270">        checkLocked();</span>
+<span class="fc bfc" id="L271" title="All 6 branches covered.">        if (maximumError != null &amp;&amp; (maximumError &lt; 0.0 || maximumError.isNaN())) {</span>
+<span class="fc" id="L272">            throw new IllegalArgumentException(&quot;Maximum error must not be negative or NaN&quot;);</span>
+        }
+<span class="fc" id="L274">        this.maximumError = maximumError;</span>
+<span class="fc" id="L275">    }</span>
+
+    /**
+     * Gets the maximum error as a fraction of the bounding box diagonal.
+     *
+     * @return maximum relative error, or {@code null} when not set.
+     */
+    public Double getMaximumRelativeError() {
+<span class="fc" id="L283">        return maximumRelativeError;</span>
+    }
+
+    /**
+     * Sets the maximum error as a fraction of the diagonal of the bounding box of the vertices used by the triangles of
+     * the mesh.
+     *
+     * @param maximumRelativeError maximum relative error, or {@code null} to unset it.
+     * @throws LockedException          if this instance is running.
+     * @throws IllegalArgumentException if the value is negative or NaN.
+     */
+    public void setMaximumRelativeError(final Double maximumRelativeError) throws LockedException {
+<span class="fc" id="L295">        checkLocked();</span>
+<span class="fc bfc" id="L296" title="All 6 branches covered.">        if (maximumRelativeError != null &amp;&amp; (maximumRelativeError &lt; 0.0 || maximumRelativeError.isNaN())) {</span>
+<span class="fc" id="L297">            throw new IllegalArgumentException(&quot;Maximum relative error must not be negative or NaN&quot;);</span>
+        }
+<span class="fc" id="L299">        this.maximumRelativeError = maximumRelativeError;</span>
+<span class="fc" id="L300">    }</span>
+
+    /**
+     * Gets the listener of simplification events.
+     *
+     * @return listener, or {@code null} when not set.
+     */
+    public MeshSimplifierListener getListener() {
+<span class="fc" id="L308">        return listener;</span>
+    }
+
+    /**
+     * Sets the listener of simplification events.
+     *
+     * @param listener listener, or {@code null} to remove it.
+     * @throws LockedException if this instance is running.
+     */
+    public void setListener(final MeshSimplifierListener listener) throws LockedException {
+<span class="fc" id="L318">        checkLocked();</span>
+<span class="fc" id="L319">        this.listener = listener;</span>
+<span class="fc" id="L320">    }</span>
+
+    /**
+     * Gets the minimum progress variation notified to the listener.
+     *
+     * @return progress delta between 0 and 1.
+     */
+    public float getProgressDelta() {
+<span class="fc" id="L328">        return progressDelta;</span>
+    }
+
+    /**
+     * Sets the minimum progress variation notified to the listener. The final progress of 1.0 is notified regardless of
+     * this value.
+     *
+     * @param progressDelta progress delta between 0 and 1.
+     * @throws LockedException          if this instance is running.
+     * @throws IllegalArgumentException if the value is not between 0 and 1.
+     */
+    public void setProgressDelta(final float progressDelta) throws LockedException {
+<span class="fc" id="L340">        checkLocked();</span>
+<span class="fc bfc" id="L341" title="All 4 branches covered.">        if (!(progressDelta &gt;= 0.0f &amp;&amp; progressDelta &lt;= 1.0f)) {</span>
+<span class="fc" id="L342">            throw new IllegalArgumentException(&quot;Progress delta must be between 0 and 1&quot;);</span>
+        }
+<span class="fc" id="L344">        this.progressDelta = progressDelta;</span>
+<span class="fc" id="L345">    }</span>
+
+    /**
+     * Checks that the current settings allow running a simplification. By default, at least one stop condition must be
+     * set. Implementations overriding this method must throw {@link IllegalArgumentException} for any invalid
+     * configuration.
+     *
+     * @throws IllegalArgumentException if the configuration is not valid.
+     */
+    protected void checkConfiguration() {
+<span class="fc bfc" id="L355" title="All 2 branches covered.">        if (!isStopConditionSet()) {</span>
+<span class="fc" id="L356">            throw new IllegalArgumentException(&quot;At least one stop condition must be set&quot;);</span>
+        }
+<span class="fc" id="L358">    }</span>
+
+    /**
+     * Simplifies provided mesh. It is called by {@link #simplify(TriangleMesh3D)} once the configuration has been
+     * checked and this instance has been locked. Implementations must not modify the mesh, and should call
+     * {@link #notifyProgress(double)} regularly so that the run can be cancelled.
+     *
+     * @param mesh mesh to be simplified.
+     * @return result of the simplification.
+     * @throws MeshSimplifierCancelledException if the run is cancelled.
+     */
+    protected abstract MeshSimplificationResult doSimplify(TriangleMesh3D mesh)
+            throws MeshSimplifierCancelledException;
+
+    /**
+     * Notifies the progress of the running simplification and stops it if it has been cancelled.
+     * &lt;p&gt;
+     * The listener is only called when progress has increased by at least the progress delta since the last
+     * notification. The value 1.0 is never notified by this method, because
+     * {@link #simplify(TriangleMesh3D)} notifies it exactly once when the run succeeds.
+     *
+     * @param progress progress between 0 and 1.
+     * @throws MeshSimplifierCancelledException if the run has been cancelled.
+     */
+    protected final void notifyProgress(final double progress) throws MeshSimplifierCancelledException {
+<span class="fc" id="L383">        final var value = (float) progress;</span>
+<span class="pc bpc" id="L384" title="1 of 6 branches missed.">        if (value &lt; COMPLETE_PROGRESS &amp;&amp; value &gt; notifiedProgress &amp;&amp; value - notifiedProgress &gt;= progressDelta) {</span>
+<span class="fc" id="L385">            deliverProgress(value);</span>
+        }
+<span class="fc" id="L387">        checkCancelled();</span>
+<span class="fc" id="L388">    }</span>
+
+    /**
+     * Indicates whether any stop condition is set.
+     *
+     * @return {@code true} if a target number, target ratio, maximum error or maximum relative error is set.
+     */
+    protected final boolean isStopConditionSet() {
+<span class="fc bfc" id="L396" title="All 8 branches covered.">        return targetTriangles != null || targetRatio != null || maximumError != null || maximumRelativeError != null;</span>
+    }
+
+    /**
+     * Computes the target number of triangles for provided mesh, combining the target number and the target ratio.
+     *
+     * @param mesh mesh to be simplified.
+     * @return the larger of the target number and the number given by the target ratio, or {@code null} when neither
+     * of them is set.
+     */
+    protected final Integer effectiveTargetTriangles(final TriangleMesh3D mesh) {
+<span class="fc bfc" id="L407" title="All 2 branches covered.">        if (targetRatio == null) {</span>
+<span class="fc" id="L408">            return targetTriangles;</span>
+        }
+
+<span class="fc" id="L411">        final var fromRatio = (int) Math.floor(targetRatio * mesh.getNumberOfTriangles());</span>
+<span class="fc bfc" id="L412" title="All 2 branches covered.">        return targetTriangles == null ? fromRatio : Math.max(targetTriangles, fromRatio);</span>
+    }
+
+    /**
+     * Computes the maximum error for provided mesh as an absolute distance, combining the absolute and relative maximum
+     * errors.
+     *
+     * @param mesh mesh to be simplified.
+     * @return the smaller of the absolute maximum error and the distance given by the relative one, or {@code null}
+     * when neither of them is set.
+     */
+    protected final Double effectiveMaximumError(final TriangleMesh3D mesh) {
+<span class="fc bfc" id="L424" title="All 2 branches covered.">        if (maximumRelativeError == null) {</span>
+<span class="fc" id="L425">            return maximumError;</span>
+        }
+
+<span class="fc" id="L428">        final var diagonal = usedDiagonal(mesh);</span>
+        // a zero diagonal is handled apart because it would give NaN with an infinite relative error
+<span class="pc bpc" id="L430" title="1 of 2 branches missed.">        final var fromRelative = diagonal &gt; 0.0 ? maximumRelativeError * diagonal : 0.0;</span>
+<span class="pc bpc" id="L431" title="1 of 2 branches missed.">        return maximumError == null ? fromRelative : Math.min(maximumError, fromRelative);</span>
+    }
+
+    /**
+     * Checks that no simplification is running.
+     *
+     * @throws LockedException if this instance is running.
+     */
+    private void checkLocked() throws LockedException {
+<span class="fc bfc" id="L440" title="All 2 branches covered.">        if (locked) {</span>
+<span class="fc" id="L441">            throw new LockedException();</span>
+        }
+<span class="fc" id="L443">    }</span>
+
+    /**
+     * Stops the running simplification if it has been cancelled.
+     *
+     * @throws MeshSimplifierCancelledException if the run has been cancelled.
+     */
+    private void checkCancelled() throws MeshSimplifierCancelledException {
+<span class="fc bfc" id="L451" title="All 2 branches covered.">        if (cancelled) {</span>
+<span class="fc" id="L452">            throw new MeshSimplifierCancelledException();</span>
+        }
+<span class="fc" id="L454">    }</span>
+
+    /**
+     * Passes progress to the listener, if any, and remembers it.
+     *
+     * @param progress progress between 0 and 1.
+     */
+    private void deliverProgress(final float progress) {
+<span class="fc" id="L462">        notifiedProgress = progress;</span>
+<span class="fc bfc" id="L463" title="All 2 branches covered.">        if (listener != null) {</span>
+<span class="fc" id="L464">            listener.onSimplifyProgressChange(this, progress);</span>
+        }
+<span class="fc" id="L466">    }</span>
+
+    /**
+     * Checks that the vertices used by the triangles of a mesh have finite coordinates.
+     *
+     * @param mesh a mesh.
+     * @throws IllegalArgumentException if any coordinate is infinite or NaN.
+     */
+    private static void checkFinite(final TriangleMesh3D mesh) {
+<span class="fc" id="L475">        final var coordinates = mesh.getCoordinates();</span>
+<span class="fc bfc" id="L476" title="All 2 branches covered.">        for (final var index : mesh.getIndices()) {</span>
+<span class="fc" id="L477">            final var offset = index * TriangleMesh3D.COORDINATES_PER_VERTEX;</span>
+<span class="fc bfc" id="L478" title="All 2 branches covered.">            for (var i = 0; i &lt; TriangleMesh3D.COORDINATES_PER_VERTEX; i++) {</span>
+<span class="fc bfc" id="L479" title="All 2 branches covered.">                if (!Double.isFinite(coordinates[offset + i])) {</span>
+<span class="fc" id="L480">                    throw new IllegalArgumentException(&quot;Coordinates of used vertices must be finite&quot;);</span>
+                }
+            }
+        }
+<span class="fc" id="L484">    }</span>
+
+    /**
+     * Computes the diagonal of the bounding box of the vertices used by the triangles of a mesh. Unused vertices are
+     * ignored because they are not part of the surface.
+     *
+     * @param mesh a mesh.
+     * @return length of the diagonal, or 0 when the mesh has no triangles.
+     */
+    private static double usedDiagonal(final TriangleMesh3D mesh) {
+<span class="fc" id="L494">        final var indices = mesh.getIndices();</span>
+<span class="pc bpc" id="L495" title="1 of 2 branches missed.">        if (indices.length == 0) {</span>
+<span class="nc" id="L496">            return 0.0;</span>
+        }
+
+<span class="fc" id="L499">        final var coordinates = mesh.getCoordinates();</span>
+<span class="fc" id="L500">        final var min = new double[TriangleMesh3D.COORDINATES_PER_VERTEX];</span>
+<span class="fc" id="L501">        final var max = new double[TriangleMesh3D.COORDINATES_PER_VERTEX];</span>
+<span class="fc" id="L502">        Arrays.fill(min, Double.POSITIVE_INFINITY);</span>
+<span class="fc" id="L503">        Arrays.fill(max, Double.NEGATIVE_INFINITY);</span>
+<span class="fc bfc" id="L504" title="All 2 branches covered.">        for (final var index : indices) {</span>
+<span class="fc" id="L505">            final var offset = index * TriangleMesh3D.COORDINATES_PER_VERTEX;</span>
+<span class="fc bfc" id="L506" title="All 2 branches covered.">            for (var i = 0; i &lt; TriangleMesh3D.COORDINATES_PER_VERTEX; i++) {</span>
+<span class="fc" id="L507">                min[i] = Math.min(min[i], coordinates[offset + i]);</span>
+<span class="fc" id="L508">                max[i] = Math.max(max[i], coordinates[offset + i]);</span>
+            }
+        }
+
+<span class="fc" id="L512">        var diagonal = 0.0;</span>
+<span class="fc bfc" id="L513" title="All 2 branches covered.">        for (var i = 0; i &lt; TriangleMesh3D.COORDINATES_PER_VERTEX; i++) {</span>
+<span class="fc" id="L514">            diagonal = Math.hypot(diagonal, max[i] - min[i]);</span>
+        }
+<span class="fc" id="L516">        return diagonal;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

@@ -1,0 +1,333 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PointCorrespondenceRotation3DEstimator.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.estimators</a> &gt; <span class="el_source">PointCorrespondenceRotation3DEstimator.java</span></div><h1>PointCorrespondenceRotation3DEstimator.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.estimators;
+
+import com.irurueta.algebra.AlgebraException;
+import com.irurueta.algebra.Matrix;
+import com.irurueta.algebra.SingularValueDecomposer;
+import com.irurueta.algebra.Utils;
+import com.irurueta.geometry.CoincidentPointsException;
+import com.irurueta.geometry.InvalidRotationMatrixException;
+import com.irurueta.geometry.MatrixRotation3D;
+import com.irurueta.geometry.Point3D;
+import com.irurueta.geometry.Rotation3D;
+
+import java.util.Arrays;
+import java.util.List;
+
+/**
+ * Estimator of a 3D rotation about the origin based on point correspondences.
+ * The estimated rotation R minimizes the sum of squared distances between R * p(i) and q(i), where p(i) are the
+ * input points and q(i) the output points.
+ * This estimator uses the Kabsch algorithm without centering the points, because the rotation is about the origin
+ * (no translation is estimated). The cross-covariance matrix M = sum(p(i) * q(i)^T) is decomposed using SVD as
+ * M = U * S * V^T, and the rotation is R = V * diag(1, 1, det(V * U^T)) * U^T, which guarantees that a proper
+ * rotation (determinant +1) is obtained even for planar or noisy data.
+ * A minimum of 2 matched input/output points that are not collinear with the origin is required. If more points
+ * are provided, an LMSE (Least Mean Squared Error) solution is found.
+ * Instances of this class are not thread-safe: they are meant to be configured and executed from a single thread
+ * for performance reasons.
+ * Based on: &lt;a href=&quot;https://en.wikipedia.org/wiki/Kabsch_algorithm&quot;&gt;https://en.wikipedia.org/wiki/Kabsch_algorithm&lt;/a&gt;
+ */
+public class PointCorrespondenceRotation3DEstimator {
+
+    /**
+     * Minimum required number of matched points.
+     */
+    public static final int MINIMUM_SIZE = 2;
+
+    /**
+     * Relative threshold of the second singular value respect to the largest one below which points are considered
+     * to be collinear with the origin (the rotation is then not unique).
+     */
+    private static final double RANK_TOLERANCE = 1e-9;
+
+    /**
+     * 3D input points.
+     */
+    private List&lt;Point3D&gt; inputPoints;
+
+    /**
+     * 3D output points.
+     */
+    private List&lt;Point3D&gt; outputPoints;
+
+    /**
+     * Listener to be notified of events such as when estimation starts or ends.
+     */
+    private PointCorrespondenceRotation3DEstimatorListener listener;
+
+    /**
+     * Indicates if this estimator is locked because an estimation is being computed.
+     */
+    private boolean locked;
+
+    /**
+     * Constructor.
+     */
+<span class="fc" id="L81">    public PointCorrespondenceRotation3DEstimator() {</span>
+<span class="fc" id="L82">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param inputPoints  3D input points.
+     * @param outputPoints 3D output points.
+     * @throws IllegalArgumentException if provided lists of points don't have the same size or their size is
+     *                                  smaller than 2.
+     */
+<span class="fc" id="L92">    public PointCorrespondenceRotation3DEstimator(final List&lt;Point3D&gt; inputPoints, final List&lt;Point3D&gt; outputPoints) {</span>
+<span class="fc" id="L93">        internalSetPoints(inputPoints, outputPoints);</span>
+<span class="fc" id="L94">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param listener listener to be notified of events such as when estimation starts or ends.
+     */
+<span class="fc" id="L101">    public PointCorrespondenceRotation3DEstimator(final PointCorrespondenceRotation3DEstimatorListener listener) {</span>
+<span class="fc" id="L102">        this.listener = listener;</span>
+<span class="fc" id="L103">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param listener     listener to be notified of events such as when estimation starts or ends.
+     * @param inputPoints  3D input points.
+     * @param outputPoints 3D output points.
+     * @throws IllegalArgumentException if provided lists of points don't have the same size or their size is
+     *                                  smaller than 2.
+     */
+    public PointCorrespondenceRotation3DEstimator(
+            final PointCorrespondenceRotation3DEstimatorListener listener,
+<span class="fc" id="L116">            final List&lt;Point3D&gt; inputPoints, final List&lt;Point3D&gt; outputPoints) {</span>
+<span class="fc" id="L117">        this.listener = listener;</span>
+<span class="fc" id="L118">        internalSetPoints(inputPoints, outputPoints);</span>
+<span class="fc" id="L119">    }</span>
+
+    /**
+     * Returns list of input points to be used to estimate the rotation.
+     * Each input point is matched with the output point located at the same position.
+     *
+     * @return list of input points.
+     */
+    public List&lt;Point3D&gt; getInputPoints() {
+<span class="fc" id="L128">        return inputPoints;</span>
+    }
+
+    /**
+     * Returns list of output points to be used to estimate the rotation.
+     * Each output point is matched with the input point located at the same position.
+     *
+     * @return list of output points.
+     */
+    public List&lt;Point3D&gt; getOutputPoints() {
+<span class="fc" id="L138">        return outputPoints;</span>
+    }
+
+    /**
+     * Sets lists of matched points to be used to estimate the rotation.
+     *
+     * @param inputPoints  list of input points.
+     * @param outputPoints list of output points.
+     * @throws IllegalArgumentException if provided lists of points don't have the same size or their size is
+     *                                  smaller than {@link #MINIMUM_SIZE}.
+     * @throws LockedException          if estimator is locked because a computation is already in progress.
+     */
+    public void setPoints(final List&lt;Point3D&gt; inputPoints, final List&lt;Point3D&gt; outputPoints) throws LockedException {
+<span class="fc bfc" id="L151" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L152">            throw new LockedException();</span>
+        }
+<span class="fc" id="L154">        internalSetPoints(inputPoints, outputPoints);</span>
+<span class="fc" id="L155">    }</span>
+
+    /**
+     * Returns listener to be notified of events such as when estimation starts or ends.
+     *
+     * @return listener to be notified of events.
+     */
+    public PointCorrespondenceRotation3DEstimatorListener getListener() {
+<span class="fc" id="L163">        return listener;</span>
+    }
+
+    /**
+     * Sets listener to be notified of events such as when estimation starts or ends.
+     *
+     * @param listener listener to be notified of events.
+     * @throws LockedException if estimator is locked.
+     */
+    public void setListener(final PointCorrespondenceRotation3DEstimatorListener listener) throws LockedException {
+<span class="fc bfc" id="L173" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L174">            throw new LockedException();</span>
+        }
+<span class="fc" id="L176">        this.listener = listener;</span>
+<span class="fc" id="L177">    }</span>
+
+    /**
+     * Indicates whether listener has been provided and is available for retrieval.
+     *
+     * @return true if available, false otherwise.
+     */
+    public boolean isListenerAvailable() {
+<span class="fc bfc" id="L185" title="All 2 branches covered.">        return listener != null;</span>
+    }
+
+    /**
+     * Indicates if this instance is locked because estimation is being computed.
+     *
+     * @return true if locked, false otherwise.
+     */
+    public boolean isLocked() {
+<span class="fc" id="L194">        return locked;</span>
+    }
+
+    /**
+     * Indicates if estimator is ready to start the rotation estimation.
+     * This is true when input data (i.e. lists of matched points) are provided and a minimum of
+     * {@link #MINIMUM_SIZE} points are available.
+     *
+     * @return true if estimator is ready, false otherwise.
+     */
+    public boolean isReady() {
+<span class="pc bpc" id="L205" title="2 of 6 branches missed.">        return inputPoints != null &amp;&amp; outputPoints != null &amp;&amp; inputPoints.size() == outputPoints.size()</span>
+<span class="pc bpc" id="L206" title="1 of 2 branches missed.">                &amp;&amp; inputPoints.size() &gt;= MINIMUM_SIZE;</span>
+    }
+
+    /**
+     * Estimates a 3D rotation about the origin using the lists of matched input and output points.
+     *
+     * @return estimated rotation.
+     * @throws LockedException           if estimator is locked.
+     * @throws NotReadyException         if not enough data has been provided.
+     * @throws CoincidentPointsException if rotation cannot be estimated because points are degenerate (collinear
+     *                                   with the origin) or due to numerical instabilities.
+     */
+    public MatrixRotation3D estimate() throws LockedException, NotReadyException, CoincidentPointsException {
+<span class="fc" id="L219">        final var result = new MatrixRotation3D();</span>
+<span class="fc" id="L220">        estimate(result);</span>
+<span class="fc" id="L221">        return result;</span>
+    }
+
+    /**
+     * Estimates a 3D rotation about the origin using the lists of matched input and output points.
+     *
+     * @param result instance of any rotation type where result will be stored.
+     * @throws LockedException           if estimator is locked.
+     * @throws NotReadyException         if not enough data has been provided.
+     * @throws CoincidentPointsException if rotation cannot be estimated because points are degenerate (collinear
+     *                                   with the origin) or due to numerical instabilities.
+     */
+    public void estimate(final Rotation3D result) throws LockedException, NotReadyException,
+            CoincidentPointsException {
+<span class="fc bfc" id="L235" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L236">            throw new LockedException();</span>
+        }
+<span class="fc bfc" id="L238" title="All 2 branches covered.">        if (!isReady()) {</span>
+<span class="fc" id="L239">            throw new NotReadyException();</span>
+        }
+
+        try {
+<span class="fc" id="L243">            locked = true;</span>
+
+<span class="fc bfc" id="L245" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L246">                listener.onEstimateStart(this);</span>
+            }
+
+<span class="fc" id="L249">            final var m = new Matrix(Point3D.POINT3D_INHOMOGENEOUS_COORDINATES_LENGTH,</span>
+                    Point3D.POINT3D_INHOMOGENEOUS_COORDINATES_LENGTH);
+<span class="fc" id="L251">            final var n = inputPoints.size();</span>
+<span class="fc bfc" id="L252" title="All 2 branches covered.">            for (var k = 0; k &lt; n; k++) {</span>
+<span class="fc" id="L253">                final var p = inputPoints.get(k);</span>
+<span class="fc" id="L254">                final var q = outputPoints.get(k);</span>
+<span class="fc" id="L255">                final var px = p.getInhomX();</span>
+<span class="fc" id="L256">                final var py = p.getInhomY();</span>
+<span class="fc" id="L257">                final var pz = p.getInhomZ();</span>
+<span class="fc" id="L258">                final var qx = q.getInhomX();</span>
+<span class="fc" id="L259">                final var qy = q.getInhomY();</span>
+<span class="fc" id="L260">                final var qz = q.getInhomZ();</span>
+
+                // M += p * q^T
+<span class="fc" id="L263">                m.setElementAt(0, 0, m.getElementAt(0, 0) + px * qx);</span>
+<span class="fc" id="L264">                m.setElementAt(0, 1, m.getElementAt(0, 1) + px * qy);</span>
+<span class="fc" id="L265">                m.setElementAt(0, 2, m.getElementAt(0, 2) + px * qz);</span>
+<span class="fc" id="L266">                m.setElementAt(1, 0, m.getElementAt(1, 0) + py * qx);</span>
+<span class="fc" id="L267">                m.setElementAt(1, 1, m.getElementAt(1, 1) + py * qy);</span>
+<span class="fc" id="L268">                m.setElementAt(1, 2, m.getElementAt(1, 2) + py * qz);</span>
+<span class="fc" id="L269">                m.setElementAt(2, 0, m.getElementAt(2, 0) + pz * qx);</span>
+<span class="fc" id="L270">                m.setElementAt(2, 1, m.getElementAt(2, 1) + pz * qy);</span>
+<span class="fc" id="L271">                m.setElementAt(2, 2, m.getElementAt(2, 2) + pz * qz);</span>
+            }
+
+<span class="fc" id="L274">            final var decomposer = new SingularValueDecomposer(m);</span>
+<span class="fc" id="L275">            decomposer.decompose();</span>
+
+            // rank must be at least 2 (otherwise rotation is not unique)
+<span class="fc" id="L278">            final var singularValues = decomposer.getSingularValues().clone();</span>
+<span class="fc" id="L279">            Arrays.sort(singularValues);</span>
+<span class="fc" id="L280">            final var largest = singularValues[singularValues.length - 1];</span>
+<span class="fc" id="L281">            final var second = singularValues[singularValues.length - 2];</span>
+<span class="pc bpc" id="L282" title="1 of 6 branches missed.">            if (Double.isNaN(largest) || largest &lt;= 0.0 || second &lt;= RANK_TOLERANCE * largest) {</span>
+<span class="fc" id="L283">                throw new CoincidentPointsException();</span>
+            }
+
+<span class="fc" id="L286">            final var u = decomposer.getU();</span>
+<span class="fc" id="L287">            final var v = decomposer.getV();</span>
+
+            // R = V * U^T
+<span class="fc" id="L290">            final var ut = u.transposeAndReturnNew();</span>
+<span class="fc" id="L291">            final var r = v.multiplyAndReturnNew(ut);</span>
+
+<span class="fc bfc" id="L293" title="All 2 branches covered.">            if (Utils.det(r) &lt; 0.0) {</span>
+                // R = V * diag(1, 1, -1) * U^T (flip sign of last column of V)
+<span class="fc bfc" id="L295" title="All 2 branches covered.">                for (var i = 0; i &lt; Point3D.POINT3D_INHOMOGENEOUS_COORDINATES_LENGTH; i++) {</span>
+<span class="fc" id="L296">                    v.setElementAt(i, 2, -v.getElementAt(i, 2));</span>
+                }
+<span class="fc" id="L298">                v.multiply(ut, r);</span>
+            }
+
+<span class="fc" id="L301">            result.fromInhomogeneousMatrix(r);</span>
+
+<span class="fc bfc" id="L303" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L304">                listener.onEstimateEnd(this);</span>
+            }
+<span class="nc" id="L306">        } catch (final AlgebraException | InvalidRotationMatrixException e) {</span>
+<span class="nc" id="L307">            throw new CoincidentPointsException(e);</span>
+        } finally {
+<span class="fc" id="L309">            locked = false;</span>
+        }
+<span class="fc" id="L311">    }</span>
+
+    /**
+     * Internal method to set lists of points to be used to estimate the rotation.
+     * This method does not check whether estimator is locked or not.
+     *
+     * @param inputPoints  list of input points.
+     * @param outputPoints list of output points.
+     * @throws IllegalArgumentException if provided lists of points don't have the same size or their size is
+     *                                  smaller than {@link #MINIMUM_SIZE}.
+     */
+    private void internalSetPoints(final List&lt;Point3D&gt; inputPoints, final List&lt;Point3D&gt; outputPoints) {
+<span class="fc bfc" id="L323" title="All 2 branches covered.">        if (inputPoints.size() &lt; MINIMUM_SIZE) {</span>
+<span class="fc" id="L324">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc bfc" id="L326" title="All 2 branches covered.">        if (inputPoints.size() != outputPoints.size()) {</span>
+<span class="fc" id="L327">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L329">        this.inputPoints = inputPoints;</span>
+<span class="fc" id="L330">        this.outputPoints = outputPoints;</span>
+<span class="fc" id="L331">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

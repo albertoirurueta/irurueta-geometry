@@ -1,0 +1,263 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>BoundaryErrorTracker.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.mesh</a> &gt; <span class="el_source">BoundaryErrorTracker.java</span></div><h1>BoundaryErrorTracker.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.mesh;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Keeps every original boundary vertex of a mesh being simplified assigned to a current boundary edge, so that a
+ * collapse can be rejected when it would leave one of them farther than a maximum error from the boundary.
+ * &lt;p&gt;
+ * It complements {@link CollapseErrorTracker}, which only checks distances to the surface: an area covering a hole or a
+ * concave part of the boundary contains all the original vertices, so it would be accepted.
+ * &lt;p&gt;
+ * A collapse is first tried with {@link #test(int, int, double[])} and, if accepted, applied with
+ * {@link #commit(int, int)}. Edge flips do not need to be tracked, because they only change interior edges.
+ * &lt;p&gt;
+ * Instances of this class are not thread-safe: they are meant to be used from a single thread for performance reasons.
+ */
+final class BoundaryErrorTracker {
+
+    /**
+     * Shared list of edges without assigned vertices.
+     */
+<span class="fc" id="L41">    private static final int[] NONE = new int[0];</span>
+
+    /**
+     * Mesh being simplified.
+     */
+    private final CollapseMesh mesh;
+
+    /**
+     * Square of the maximum error.
+     */
+    private final double squaredMaximumError;
+
+    /**
+     * Original positions (x, y, z) of the vertices.
+     */
+    private final double[] points;
+
+    /**
+     * Original boundary vertices assigned to each boundary edge having any. It is never iterated.
+     */
+<span class="fc" id="L61">    private final Map&lt;Long, int[]&gt; assigned = new HashMap&lt;&gt;();</span>
+
+    /**
+     * Boundary edges replaced by the tested collapse.
+     */
+<span class="fc" id="L66">    private final List&lt;Long&gt; testedEdges = new ArrayList&lt;&gt;();</span>
+
+    /**
+     * Vertices joined to the merged vertex by a boundary edge after the tested collapse.
+     */
+<span class="fc" id="L71">    private int[] survivors = NONE;</span>
+
+    /**
+     * Number of surviving boundary edges.
+     */
+    private int survivorCount;
+
+    /**
+     * Vertices assigned to each surviving boundary edge by the tested collapse.
+     */
+<span class="fc" id="L81">    private int[][] pending = new int[0][];</span>
+
+    /**
+     * Scratch position of a vertex.
+     */
+<span class="fc" id="L86">    private final double[] end = new double[3];</span>
+
+    /**
+     * Constructor. Assigns every boundary vertex to one of its boundary edges.
+     *
+     * @param mesh         mesh before any change.
+     * @param maximumError maximum distance from an original boundary vertex to the boundary.
+     */
+<span class="fc" id="L94">    BoundaryErrorTracker(final CollapseMesh mesh, final double maximumError) {</span>
+<span class="fc" id="L95">        this.mesh = mesh;</span>
+<span class="fc" id="L96">        squaredMaximumError = maximumError * maximumError;</span>
+
+<span class="fc" id="L98">        final var vertices = mesh.vertexCount();</span>
+<span class="fc" id="L99">        points = new double[3 * vertices];</span>
+<span class="fc bfc" id="L100" title="All 2 branches covered.">        for (var v = 0; v &lt; vertices; v++) {</span>
+<span class="fc" id="L101">            mesh.position(v, end);</span>
+<span class="fc" id="L102">            System.arraycopy(end, 0, points, 3 * v, 3);</span>
+<span class="fc bfc" id="L103" title="All 2 branches covered.">            if (mesh.isBoundary(v)) {</span>
+<span class="fc" id="L104">                assignToFirstEdge(v);</span>
+            }
+        }
+<span class="fc" id="L107">    }</span>
+
+    /**
+     * Checks whether collapsing an edge keeps the original boundary vertices of the affected boundary edges within the
+     * maximum error of the resulting ones. It must be called before the mesh is changed.
+     *
+     * @param p        end of the edge that remains.
+     * @param q        end of the edge that is removed.
+     * @param position position of the merged vertex.
+     * @return {@code true} if the collapse keeps all those vertices within the maximum error.
+     */
+    boolean test(final int p, final int q, final double[] position) {
+<span class="fc" id="L119">        testedEdges.clear();</span>
+<span class="fc" id="L120">        survivorCount = 0;</span>
+<span class="fc bfc" id="L121" title="All 4 branches covered.">        if (!mesh.isBoundary(p) &amp;&amp; !mesh.isBoundary(q)) {</span>
+<span class="fc" id="L122">            return true;</span>
+        }
+
+<span class="fc" id="L125">        final var ringP = mesh.neighbors(p);</span>
+<span class="fc" id="L126">        final var ringQ = mesh.neighbors(q);</span>
+<span class="fc bfc" id="L127" title="All 2 branches covered.">        if (survivors.length &lt; ringP.length + ringQ.length) {</span>
+<span class="fc" id="L128">            survivors = new int[2 * (ringP.length + ringQ.length)];</span>
+        }
+<span class="fc bfc" id="L130" title="All 2 branches covered.">        for (final var u : ringP) {</span>
+<span class="fc" id="L131">            final var triangles = mesh.edgeTriangleCount(p, u);</span>
+<span class="fc bfc" id="L132" title="All 2 branches covered.">            if (triangles == 1) {</span>
+<span class="fc" id="L133">                testedEdges.add(key(p, u));</span>
+            }
+<span class="fc bfc" id="L135" title="All 2 branches covered.">            if (u != q) {</span>
+<span class="fc" id="L136">                addSurvivor(u, triangles, mesh.edgeTriangleCount(q, u));</span>
+            }
+        }
+<span class="fc bfc" id="L139" title="All 2 branches covered.">        for (final var u : ringQ) {</span>
+<span class="fc bfc" id="L140" title="All 2 branches covered.">            if (u == p) {</span>
+<span class="fc" id="L141">                continue;</span>
+            }
+<span class="fc" id="L143">            final var triangles = mesh.edgeTriangleCount(q, u);</span>
+<span class="fc bfc" id="L144" title="All 2 branches covered.">            if (triangles == 1) {</span>
+<span class="fc" id="L145">                testedEdges.add(key(q, u));</span>
+            }
+<span class="fc bfc" id="L147" title="All 2 branches covered.">            if (mesh.edgeTriangleCount(p, u) == 0) {</span>
+<span class="fc" id="L148">                addSurvivor(u, triangles, 0);</span>
+            }
+        }
+
+<span class="fc" id="L152">        pending = new int[survivorCount][];</span>
+<span class="fc" id="L153">        Arrays.fill(pending, NONE);</span>
+<span class="fc bfc" id="L154" title="All 2 branches covered.">        for (final var edge : testedEdges) {</span>
+<span class="fc bfc" id="L155" title="All 2 branches covered.">            for (final var point : assigned.getOrDefault(edge, NONE)) {</span>
+<span class="fc" id="L156">                final var target = closest(point, position);</span>
+<span class="fc bfc" id="L157" title="All 2 branches covered.">                if (target &lt; 0) {</span>
+<span class="fc" id="L158">                    return false;</span>
+                }
+<span class="fc" id="L160">                final var list = pending[target];</span>
+<span class="fc" id="L161">                pending[target] = Arrays.copyOf(list, list.length + 1);</span>
+<span class="fc" id="L162">                pending[target][list.length] = point;</span>
+            }
+<span class="fc" id="L164">        }</span>
+<span class="fc" id="L165">        return true;</span>
+    }
+
+    /**
+     * Reassigns the vertices as computed by the last successful call to {@link #test(int, int, double[])}.
+     *
+     * @param p end of the edge that remains.
+     * @param q end of the edge that is removed.
+     */
+    void commit(final int p, final int q) {
+<span class="fc bfc" id="L175" title="All 2 branches covered.">        for (final var edge : testedEdges) {</span>
+<span class="fc" id="L176">            assigned.remove(edge);</span>
+<span class="fc" id="L177">        }</span>
+<span class="fc bfc" id="L178" title="All 2 branches covered.">        for (var i = 0; i &lt; survivorCount; i++) {</span>
+<span class="fc bfc" id="L179" title="All 2 branches covered.">            if (pending[i].length &gt; 0) {</span>
+<span class="fc" id="L180">                assigned.put(key(p, survivors[i]), pending[i]);</span>
+            }
+        }
+<span class="fc" id="L183">        assigned.remove(key(p, q));</span>
+<span class="fc" id="L184">    }</span>
+
+    /**
+     * Gets the number of original boundary vertices assigned to an edge.
+     *
+     * @param p one end of the edge.
+     * @param q other end of the edge.
+     * @return number of assigned vertices.
+     */
+    int assignedCount(final int p, final int q) {
+<span class="fc" id="L194">        return assigned.getOrDefault(key(p, q), NONE).length;</span>
+    }
+
+    /**
+     * Assigns a boundary vertex to the first of its boundary edges.
+     *
+     * @param v boundary vertex.
+     */
+    private void assignToFirstEdge(final int v) {
+<span class="pc bpc" id="L203" title="1 of 2 branches missed.">        for (final var u : mesh.neighbors(v)) {</span>
+<span class="fc bfc" id="L204" title="All 2 branches covered.">            if (mesh.edgeTriangleCount(v, u) == 1) {</span>
+<span class="fc" id="L205">                final var list = assigned.getOrDefault(key(v, u), NONE);</span>
+<span class="fc" id="L206">                final var extended = Arrays.copyOf(list, list.length + 1);</span>
+<span class="fc" id="L207">                extended[list.length] = v;</span>
+<span class="fc" id="L208">                assigned.put(key(v, u), extended);</span>
+<span class="fc" id="L209">                return;</span>
+            }
+        }
+<span class="nc" id="L212">    }</span>
+
+    /**
+     * Adds the edge from the merged vertex to another one, if it is on the boundary after the collapse. When the vertex
+     * is a neighbor of both ends, it is opposite to the collapsed edge, whose triangle disappears from both edges.
+     *
+     * @param u              neighbor of the merged vertex.
+     * @param triangles      number of triangles of the edge from one end.
+     * @param otherTriangles number of triangles of the edge from the other end.
+     */
+    private void addSurvivor(final int u, final int triangles, final int otherTriangles) {
+<span class="fc bfc" id="L223" title="All 2 branches covered.">        final var removed = otherTriangles &gt; 0 ? 2 : 0;</span>
+<span class="fc bfc" id="L224" title="All 2 branches covered.">        if (triangles + otherTriangles - removed == 1) {</span>
+<span class="fc" id="L225">            survivors[survivorCount++] = u;</span>
+        }
+<span class="fc" id="L227">    }</span>
+
+    /**
+     * Finds the surviving boundary edge closest to an original vertex.
+     *
+     * @param point    vertex.
+     * @param position position of the merged vertex, where all surviving edges start.
+     * @return position of the closest edge, or -1 if all are farther than the maximum error.
+     */
+    private int closest(final int point, final double[] position) {
+<span class="fc" id="L237">        var best = Double.POSITIVE_INFINITY;</span>
+<span class="fc" id="L238">        var result = -1;</span>
+<span class="fc bfc" id="L239" title="All 4 branches covered.">        for (var i = 0; i &lt; survivorCount &amp;&amp; best &gt; 0.0; i++) {</span>
+<span class="fc" id="L240">            mesh.position(survivors[i], end);</span>
+<span class="fc" id="L241">            final var distance = TriangleDistance.squaredDistanceToSegment(points[3 * point] - position[0],</span>
+                    points[3 * point + 1] - position[1], points[3 * point + 2] - position[2], end[0] - position[0],
+                    end[1] - position[1], end[2] - position[2]);
+<span class="fc bfc" id="L244" title="All 4 branches covered.">            if (distance &lt;= squaredMaximumError &amp;&amp; distance &lt; best) {</span>
+<span class="fc" id="L245">                best = distance;</span>
+<span class="fc" id="L246">                result = i;</span>
+            }
+        }
+<span class="fc" id="L249">        return result;</span>
+    }
+
+    /**
+     * Gets the key of an edge.
+     *
+     * @param p one end of the edge.
+     * @param q other end of the edge.
+     * @return a value identifying the edge regardless of the order of its ends.
+     */
+    private static long key(final int p, final int q) {
+<span class="fc" id="L260">        return ((long) Math.min(p, q) &lt;&lt; Integer.SIZE) | Math.max(p, q);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

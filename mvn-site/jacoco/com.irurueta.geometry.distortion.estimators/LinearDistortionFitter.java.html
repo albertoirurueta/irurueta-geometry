@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>LinearDistortionFitter.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.distortion.estimators</a> &gt; <span class="el_source">LinearDistortionFitter.java</span></div><h1>LinearDistortionFitter.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.distortion.estimators;
+
+import com.irurueta.algebra.AlgebraException;
+import com.irurueta.algebra.Matrix;
+import com.irurueta.geometry.distortion.DistortionKind;
+
+/**
+ * Fitter of the models whose distortion is linear in their parameters. Each point gives two rows (one per
+ * coordinate), which each model builds in {@link #fillRows(double, double, double, double, double[], double[])}.
+ * Rows and right hand sides are multiplied by the weight of the point, and the system is solved with
+ * {@link DistortionLinearSolver}.
+ * &lt;p&gt;
+ * Instances of this class are not thread-safe: they are meant to be configured and executed from a single thread
+ * for performance reasons.
+ * &lt;p&gt;
+ * See the documentation page
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/distortion-estimators-linear.html&quot;&gt;Distortion estimators: linear fits&lt;/a&gt;.
+ */
+abstract class LinearDistortionFitter extends DistortionFitter {
+
+    /**
+     * Kind of distortion.
+     */
+    private final DistortionKind kind;
+
+    /**
+     * Minimum number of points.
+     */
+    private final int minNumberOfPoints;
+
+    /**
+     * Constructor.
+     *
+     * @param kind              kind of distortion.
+     * @param minNumberOfPoints minimum number of points.
+     */
+<span class="fc" id="L52">    LinearDistortionFitter(final DistortionKind kind, final int minNumberOfPoints) {</span>
+<span class="fc" id="L53">        this.kind = kind;</span>
+<span class="fc" id="L54">        this.minNumberOfPoints = minNumberOfPoints;</span>
+<span class="fc" id="L55">    }</span>
+
+    @Override
+    DistortionKind getKind() {
+<span class="fc" id="L59">        return kind;</span>
+    }
+
+    @Override
+    int getMinNumberOfPoints() {
+<span class="fc" id="L64">        return minNumberOfPoints;</span>
+    }
+
+    @Override
+    double[] fit(final double[] ux, final double[] uy, final double[] dx, final double[] dy, final double[] weights,
+                 final int n) throws DistortionEstimatorException {
+<span class="fc bfc" id="L70" title="All 2 branches covered.">        if (n &lt; minNumberOfPoints) {</span>
+<span class="fc" id="L71">            throw new DistortionEstimatorException(&quot;At least &quot; + minNumberOfPoints + &quot; points are required&quot;);</span>
+        }
+
+<span class="fc" id="L74">        final var numParams = kind.getNumParameters();</span>
+<span class="fc" id="L75">        final var rows = new double[2 * numParams];</span>
+<span class="fc" id="L76">        final var target = new double[2];</span>
+<span class="fc" id="L77">        final var b = new double[2 * n];</span>
+        try {
+<span class="fc" id="L79">            final var a = new Matrix(2 * n, numParams);</span>
+<span class="fc bfc" id="L80" title="All 2 branches covered.">            for (var i = 0; i &lt; n; i++) {</span>
+<span class="fc bfc" id="L81" title="All 2 branches covered.">                final var weight = weights != null ? weights[i] : 1.0;</span>
+<span class="fc bfc" id="L82" title="All 2 branches covered.">                if (weight == 0.0) {</span>
+                    // points with zero weight give rows of zeros
+<span class="fc" id="L84">                    continue;</span>
+                }
+
+<span class="fc" id="L87">                fillRows(ux[i], uy[i], dx[i], dy[i], rows, target);</span>
+<span class="fc bfc" id="L88" title="All 2 branches covered.">                for (var j = 0; j &lt; numParams; j++) {</span>
+<span class="fc" id="L89">                    a.setElementAt(2 * i, j, weight * rows[j]);</span>
+<span class="fc" id="L90">                    a.setElementAt(2 * i + 1, j, weight * rows[numParams + j]);</span>
+                }
+<span class="fc" id="L92">                b[2 * i] = weight * target[0];</span>
+<span class="fc" id="L93">                b[2 * i + 1] = weight * target[1];</span>
+            }
+
+<span class="fc" id="L96">            return DistortionLinearSolver.solve(a, b);</span>
+<span class="nc" id="L97">        } catch (final AlgebraException e) {</span>
+<span class="nc" id="L98">            throw new DistortionEstimatorException(e);</span>
+        }
+    }
+
+    /**
+     * Builds the two rows of a point, and their right hand sides, without weights.
+     *
+     * @param x      x coordinate of the undistorted point.
+     * @param y      y coordinate of the undistorted point.
+     * @param dx     x coordinate of the distorted point.
+     * @param dy     y coordinate of the distorted point.
+     * @param rows   array where the row of the x coordinate is stored at the first positions, followed by the row of
+     *               the y coordinate. Its length is twice the number of parameters.
+     * @param target array of 2 elements where the right hand sides of both rows are stored.
+     */
+    abstract void fillRows(double x, double y, double dx, double dy, double[] rows,
+                           double[] target);
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>
