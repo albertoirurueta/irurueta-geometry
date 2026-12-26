@@ -891,6 +891,8 @@ https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/iruruet
   transformations.
 * xref:notation.adoc[] -- symbols and the section template used on this page.
 * xref:transformation-estimators.adoc[] -- how these transformations are estimated from correspondences.
+* xref:interpolation.adoc[] -- interpolating Euclidean and metric transformations, between two values or along
+  keyframe tracks.
 * xref:transform-arrays.adoc[] -- `Transform4x4`: 3D transforms on primitive arrays, and conversions from and to
   these classes.
 * xref:copying-entities.adoc[] -- copying these entities with `Copyable`: `copy()`, `copyFrom()`, `copyTo()` and copy constructors.

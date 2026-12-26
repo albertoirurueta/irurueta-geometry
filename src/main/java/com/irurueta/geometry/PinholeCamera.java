@@ -109,6 +109,17 @@ public class PinholeCamera extends Camera implements Serializable {
     private static final double SIGN_THRESHOLD = 0.0;
 
     /**
+     * Relative tolerance to consider that cached parameters still correspond to the camera matrix.
+     */
+    private static final double CONSISTENCY_THRESHOLD = 1e-8;
+
+    /**
+     * Serialization version. It is the value computed for this class before it was declared, so that previously
+     * serialized cameras can still be read.
+     */
+    private static final long serialVersionUID = 8470477238320761886L;
+
+    /**
      * Internal matrix defining this camera.
      */
     private Matrix internalMatrix;
@@ -142,6 +153,37 @@ public class PinholeCamera extends Camera implements Serializable {
      * Camera center after decomposition.
      */
     private Point3D cameraCenter;
+
+    /**
+     * Camera matrix created by this instance, which {@link #setParameters} can overwrite. The current matrix
+     * might be a different one, which might be shared with the caller of {@link #setInternalMatrix(Matrix)}.
+     */
+    private transient Matrix ownedMatrix;
+
+    /**
+     * Intrinsic parameters owned by this instance, which {@link #setParameters} overwrites.
+     */
+    private transient PinholeCameraIntrinsicParameters ownedIntrinsicParameters;
+
+    /**
+     * Rotation owned by this instance, which {@link #setParameters} overwrites.
+     */
+    private transient Quaternion ownedRotation;
+
+    /**
+     * Camera center owned by this instance, which {@link #setParameters} overwrites.
+     */
+    private transient InhomogeneousPoint3D ownedCenter;
+
+    /**
+     * Buffer for the 3x3 matrix of a rotation.
+     */
+    private transient Matrix rotationBuffer;
+
+    /**
+     * Buffer for a camera matrix built from parameters.
+     */
+    private transient Matrix matrixBuffer;
 
     /**
      * Constructor.
@@ -2155,6 +2197,130 @@ public class PinholeCamera extends Camera implements Serializable {
     }
 
     /**
+     * Sets all the parameters of this camera, writing {@code K [R | -R C]} into the camera matrix.
+     * <p>
+     * Parameters become available without decomposing the camera. They are stored in instances owned by this
+     * camera, which are overwritten by the next call, hence no objects are created after the first call.
+     * Instances provided to setters are never modified, since they might be shared with other cameras.
+     * <p>
+     * Arguments are not validated.
+     *
+     * @param horizontalFocalLength    horizontal focal length.
+     * @param verticalFocalLength      vertical focal length.
+     * @param horizontalPrincipalPoint horizontal coordinate of the principal point.
+     * @param verticalPrincipalPoint   vertical coordinate of the principal point.
+     * @param skewness                 skewness.
+     * @param a                        scalar part of the unit quaternion of the rotation.
+     * @param b                        first imaginary part of the quaternion.
+     * @param c                        second imaginary part of the quaternion.
+     * @param d                        third imaginary part of the quaternion.
+     * @param centerX                  inhomogeneous x coordinate of the camera center.
+     * @param centerY                  inhomogeneous y coordinate of the camera center.
+     * @param centerZ                  inhomogeneous z coordinate of the camera center.
+     */
+    // identity is checked on purpose, to know whether the matrix is the one created by this instance
+    @SuppressWarnings("PMD.CompareObjectsWithEquals")
+    void setParameters(
+            final double horizontalFocalLength, final double verticalFocalLength,
+            final double horizontalPrincipalPoint, final double verticalPrincipalPoint, final double skewness,
+            final double a, final double b, final double c, final double d, final double centerX,
+            final double centerY, final double centerZ) {
+        if (ownedMatrix == null || internalMatrix != ownedMatrix) {
+            ownedMatrix = newMatrix(PINHOLE_CAMERA_MATRIX_ROWS, PINHOLE_CAMERA_MATRIX_COLS);
+        }
+        if (ownedIntrinsicParameters == null) {
+            ownedIntrinsicParameters = new PinholeCameraIntrinsicParameters();
+        }
+        if (ownedCenter == null) {
+            ownedCenter = new InhomogeneousPoint3D();
+        }
+        final var rotation = getOwnedRotation();
+
+        ownedIntrinsicParameters.setHorizontalFocalLength(horizontalFocalLength);
+        ownedIntrinsicParameters.setVerticalFocalLength(verticalFocalLength);
+        ownedIntrinsicParameters.setHorizontalPrincipalPoint(horizontalPrincipalPoint);
+        ownedIntrinsicParameters.setVerticalPrincipalPoint(verticalPrincipalPoint);
+        ownedIntrinsicParameters.setSkewness(skewness);
+        rotation.setA(a);
+        rotation.setB(b);
+        rotation.setC(c);
+        rotation.setD(d);
+        ownedCenter.setInhomogeneousCoordinates(centerX, centerY, centerZ);
+
+        writeMatrix(ownedIntrinsicParameters, rotation, ownedCenter, ownedMatrix);
+
+        internalMatrix = ownedMatrix;
+        intrinsicParameters = ownedIntrinsicParameters;
+        cameraRotation = rotation;
+        cameraCenter = ownedCenter;
+        normalized = false;
+        cameraSignFixed = false;
+    }
+
+    /**
+     * Gets the rotation owned by this instance, creating it on the first call. It is overwritten by
+     * {@link #setParameters}.
+     *
+     * @return the rotation owned by this instance.
+     */
+    Quaternion getOwnedRotation() {
+        if (ownedRotation == null) {
+            ownedRotation = new Quaternion();
+        }
+        return ownedRotation;
+    }
+
+    /**
+     * Indicates whether the cached parameters of a camera still correspond to its matrix, up to scale and sign.
+     * Some setters modify the matrix without updating all the cached parameters, which then become outdated.
+     * <p>
+     * The provided camera is only read, and buffers of this instance are used, so that no objects are created
+     * after the first call.
+     *
+     * @param camera   camera whose intrinsic parameters and center are available.
+     * @param rotation rotation of the camera.
+     * @return true if the parameters correspond to the matrix.
+     */
+    boolean matchesParameters(final PinholeCamera camera, final Quaternion rotation) {
+        if (matrixBuffer == null) {
+            matrixBuffer = newMatrix(PINHOLE_CAMERA_MATRIX_ROWS, PINHOLE_CAMERA_MATRIX_COLS);
+        }
+        final var expected = matrixBuffer;
+        writeMatrix(camera.intrinsicParameters, rotation, camera.cameraCenter, expected);
+        final var actual = camera.internalMatrix;
+
+        // both matrices are equal up to the scale that best matches their third rows
+        var dot = 0.0;
+        var sqrNorm = 0.0;
+        for (var j = 0; j < INHOM_COORDS; j++) {
+            final var value = expected.getElementAt(2, j);
+            dot += actual.getElementAt(2, j) * value;
+            sqrNorm += value * value;
+        }
+        final var scale = dot / sqrNorm;
+
+        var leftMagnitude = 0.0;
+        var columnMagnitude = 0.0;
+        for (var i = 0; i < PINHOLE_CAMERA_MATRIX_ROWS; i++) {
+            for (var j = 0; j < INHOM_COORDS; j++) {
+                leftMagnitude = Math.max(leftMagnitude, Math.abs(scale * expected.getElementAt(i, j)));
+            }
+            columnMagnitude = Math.max(columnMagnitude, Math.abs(scale * expected.getElementAt(i, INHOM_COORDS)));
+        }
+
+        for (var i = 0; i < PINHOLE_CAMERA_MATRIX_ROWS; i++) {
+            for (var j = 0; j < PINHOLE_CAMERA_MATRIX_COLS; j++) {
+                final var magnitude = j < INHOM_COORDS ? leftMagnitude : leftMagnitude + columnMagnitude;
+                final var error = Math.abs(actual.getElementAt(i, j) - scale * expected.getElementAt(i, j));
+                if (Double.isNaN(error) || error > CONSISTENCY_THRESHOLD * magnitude) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /**
      * Decompose camera matrix 3x3 left minor and computes camera intrinsic
      * parameters and rotation.
      *
@@ -2233,6 +2399,64 @@ public class PinholeCamera extends Camera implements Serializable {
             throw new CameraException(e);
         } catch (final GeometryException ignore) {
             // never happens
+        }
+    }
+
+    /**
+     * Writes {@code K [R | -R C]} into a camera matrix.
+     * <p>
+     * It is computed element by element, using the upper triangular shape of K, so that no temporary matrices are
+     * created.
+     *
+     * @param intrinsics intrinsic parameters.
+     * @param rotation   rotation.
+     * @param center     camera center.
+     * @param result     3x4 matrix where the result is stored.
+     */
+    private void writeMatrix(final PinholeCameraIntrinsicParameters intrinsics, final Quaternion rotation,
+                             final Point3D center, final Matrix result) {
+        if (rotationBuffer == null) {
+            rotationBuffer = newMatrix(INHOM_COORDS, INHOM_COORDS);
+        }
+        rotation.asInhomogeneousMatrix(rotationBuffer);
+
+        final var horizontalFocalLength = intrinsics.getHorizontalFocalLength();
+        final var verticalFocalLength = intrinsics.getVerticalFocalLength();
+        final var skewness = intrinsics.getSkewness();
+        final var horizontalPrincipalPoint = intrinsics.getHorizontalPrincipalPoint();
+        final var verticalPrincipalPoint = intrinsics.getVerticalPrincipalPoint();
+        for (var j = 0; j < INHOM_COORDS; j++) {
+            final var r0 = rotationBuffer.getElementAt(0, j);
+            final var r1 = rotationBuffer.getElementAt(1, j);
+            final var r2 = rotationBuffer.getElementAt(2, j);
+            result.setElementAt(0, j,
+                    horizontalFocalLength * r0 + skewness * r1 + horizontalPrincipalPoint * r2);
+            result.setElementAt(1, j, verticalFocalLength * r1 + verticalPrincipalPoint * r2);
+            result.setElementAt(2, j, r2);
+        }
+
+        final var x = center.getInhomX();
+        final var y = center.getInhomY();
+        final var z = center.getInhomZ();
+        for (var i = 0; i < PINHOLE_CAMERA_MATRIX_ROWS; i++) {
+            result.setElementAt(i, INHOM_COORDS, -(result.getElementAt(i, 0) * x
+                    + result.getElementAt(i, 1) * y + result.getElementAt(i, 2) * z));
+        }
+    }
+
+    /**
+     * Creates a matrix.
+     *
+     * @param rows    number of rows.
+     * @param columns number of columns.
+     * @return the matrix.
+     */
+    private static Matrix newMatrix(final int rows, final int columns) {
+        try {
+            return new Matrix(rows, columns);
+        } catch (final WrongSizeException e) {
+            // never happens, since sizes are positive constants
+            throw new IllegalStateException(e);
         }
     }
 

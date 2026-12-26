@@ -70,6 +70,9 @@ Cocone and an automatic choice.
 |`Transform4x4`
 |Operations on 4x4 transforms stored in `double[]` or `float[]` arrays that create no objects, for per-frame use.
 
+|`GeometryInterpolator` / `KeyframeTrack`
+|Interpolation of points, rotations, transformations and cameras, between two values or along keyframes.
+
 |`*RobustEstimator` classes
 |Robust fitting of cameras, transformations, or conics from noisy correspondences (e.g.
 `RANSACDLTPointCorrespondencePinholeCameraRobustEstimator`, `EPnPPointCorrespondencePinholeCameraEstimator`).
@@ -96,6 +99,8 @@ flowchart LR
   quaternion).
 * xref:transform-arrays.adoc[] -- `Transform4x4`: compose, multiply, invert, decompose and apply 4x4 transforms stored
   in column-major arrays without creating objects, with normal and projection matrices.
+* xref:interpolation.adoc[] -- `GeometryInterpolator` and `KeyframeTrack`: points, vectors, rotations,
+  transformations and cameras interpolated between two values or along step, linear and cubic keyframe tracks.
 * xref:points-lines-planes.adoc[] -- homogeneous vs. inhomogeneous points, `Line2D`/`Line3D`, `Plane`, and
   point-line-plane duality.
 * xref:conics-quadrics.adoc[] -- conics/quadrics, their duals, and the `Circle`/`Ellipse`/`Sphere`/`Ellipsoid`

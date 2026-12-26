@@ -20,6 +20,7 @@ import com.irurueta.geometry.InhomogeneousPoint2D;
 import com.irurueta.geometry.NotSupportedException;
 import com.irurueta.geometry.Point2D;
 import com.irurueta.geometry.SerializationHelper;
+import java.util.Arrays;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -45,6 +46,43 @@ class DivisionDistortionTest {
             {0.5, -0.5, 0.458039891549808, -0.458039891549808},
             {-0.6, -0.4, -0.5479557186100423, -0.3653038124066949}
     };
+
+    /**
+     * Parameters set from a range of an array are the ones of a distortion built with them, including any cached
+     * value, and they can be copied back into a range of another array.
+     *
+     * @throws Exception never expected.
+     */
+    @Test
+    void setParameters_whenTakenFromARange_matchesFreshInstance() throws Exception {
+        final var values = new double[]{-0.15};
+        final var source = new double[values.length + 3];
+        System.arraycopy(values, 0, source, 2, values.length);
+        final var distortion = new DivisionDistortion();
+
+        distortion.setParameters(source, 2);
+        source[2] = 0.0;
+
+        final var expected = new DivisionDistortion(values);
+        assertEquals(values.length, distortion.getNumberOfParameters());
+        assertArrayEquals(values, distortion.getParameters());
+        assertEquals(expected.getLambda(), distortion.getLambda());
+        final var point = new InhomogeneousPoint2D(0.2, -0.15);
+        final var distorted = distortion.distort(point);
+        final var expectedDistorted = expected.distort(point);
+        assertEquals(expectedDistorted.getInhomX(), distorted.getInhomX());
+        assertEquals(expectedDistorted.getInhomY(), distorted.getInhomY());
+        final var undistorted = distortion.undistort(distorted);
+        final var expectedUndistorted = expected.undistort(expectedDistorted);
+        assertEquals(expectedUndistorted.getInhomX(), undistorted.getInhomX());
+        assertEquals(expectedUndistorted.getInhomY(), undistorted.getInhomY());
+
+        final var result = new double[values.length + 2];
+        distortion.parameters(result, 1);
+        assertEquals(0.0, result[0]);
+        assertArrayEquals(values, Arrays.copyOfRange(result, 1, values.length + 1));
+        assertEquals(0.0, result[values.length + 1]);
+    }
 
     @Test
     void constructor_whenNoArguments_hasZeroParameters() {

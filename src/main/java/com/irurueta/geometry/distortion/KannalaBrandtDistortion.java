@@ -135,6 +135,12 @@ public class KannalaBrandtDistortion extends NormalizedDistortion {
     private double maxAngle;
 
     /**
+     * Root estimator of the maximum angle, created when it is first needed and reused afterwards so that setting
+     * parameters creates no objects.
+     */
+    private transient BrentSingleRootEstimator maxAngleEstimator;
+
+    /**
      * Constructor. All parameters are zero (equidistant projection).
      */
     public KannalaBrandtDistortion() {
@@ -425,18 +431,36 @@ public class KannalaBrandtDistortion extends NormalizedDistortion {
             final var angle = halfPi * i / MAX_ANGLE_SAMPLES;
             if (distortedAngleDerivative(angle) <= 0.0) {
                 try {
-                    final var estimator = new BrentSingleRootEstimator(this::distortedAngleDerivative, previous, angle,
-                            MAX_ANGLE_TOLERANCE);
-                    estimator.estimate();
-                    return estimator.getRoot();
+                    return findMaxAngle(previous, angle);
                 } catch (final NumericalException e) {
-                    // the derivative is known to be positive up to the previous sample
+                    // the derivative is known to be positive up to the previous sample. The estimator is discarded
+                    // since it might have been left locked
+                    maxAngleEstimator = null;
                     return previous;
                 }
             }
             previous = angle;
         }
         return halfPi;
+    }
+
+    /**
+     * Finds the root of the derivative of the distorted angle within a bracket.
+     *
+     * @param min start of the bracket.
+     * @param max end of the bracket.
+     * @return the root.
+     * @throws NumericalException if the estimation fails.
+     */
+    private double findMaxAngle(final double min, final double max) throws NumericalException {
+        if (maxAngleEstimator == null) {
+            maxAngleEstimator = new BrentSingleRootEstimator(this::distortedAngleDerivative, min, max,
+                    MAX_ANGLE_TOLERANCE);
+        } else {
+            maxAngleEstimator.setBracket(min, max);
+        }
+        maxAngleEstimator.estimate();
+        return maxAngleEstimator.getRoot();
     }
 
     /**

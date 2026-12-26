@@ -3561,6 +3561,106 @@ class PinholeCameraTest {
         assertCopyEqual(expected, camera);
     }
 
+    /**
+     * Setting all parameters builds the matrix K [R | -R C] and makes the parameters available.
+     */
+    @Test
+    void setParameters_whenCalled_setsMatrixAndParameters() throws Exception {
+        final var rotation = new Quaternion(new double[]{0.0, 0.6, 0.8}, 0.7);
+        final var expected = new PinholeCamera(
+                new PinholeCameraIntrinsicParameters(100.0, 110.0, 10.0, 20.0, 0.5), new Quaternion(rotation),
+                new InhomogeneousPoint3D(1.0, 2.0, 3.0));
+        final var shared = new Matrix(expected.getInternalMatrix());
+        final var camera = new PinholeCamera();
+        camera.setInternalMatrix(shared);
+        camera.normalize();
+        camera.fixCameraSign();
+        final var sharedValues = shared.getBuffer().clone();
+
+        camera.setParameters(100.0, 110.0, 10.0, 20.0, 0.5, rotation.getA(), rotation.getB(), rotation.getC(),
+                rotation.getD(), 1.0, 2.0, 3.0);
+
+        assertTrue(expected.getInternalMatrix().equals(camera.getInternalMatrix(), ABSOLUTE_ERROR));
+        assertArrayEquals(sharedValues, shared.getBuffer());
+        assertFalse(camera.isNormalized());
+        assertFalse(camera.isCameraSignFixed());
+        assertSameDecomposition(expected, camera, ABSOLUTE_ERROR);
+        assertTrue(camera.matchesParameters(camera, rotation));
+    }
+
+    /**
+     * Following calls reuse the same instances, which copies and serialization keep independent.
+     */
+    @Test
+    void setParameters_whenCalledAgain_reusesInstancesAndKeepsCopies() throws Exception {
+        final var camera = new PinholeCamera();
+        camera.setParameters(100.0, 110.0, 10.0, 20.0, 0.5, 1.0, 0.0, 0.0, 0.0, 1.0, 2.0, 3.0);
+        final var intrinsics = camera.getIntrinsicParameters();
+        final var rotation = camera.getCameraRotation();
+        final var center = camera.getCameraCenter();
+        final var copy = camera.copy();
+        final var deserialized = SerializationHelper.<PinholeCamera>deserialize(SerializationHelper.serialize(camera));
+
+        camera.setParameters(200.0, 210.0, 30.0, 40.0, 0.0, 0.0, 1.0, 0.0, 0.0, 4.0, 5.0, 6.0);
+
+        assertSame(intrinsics, camera.getIntrinsicParameters());
+        assertSame(rotation, camera.getCameraRotation());
+        assertSame(center, camera.getCameraCenter());
+        assertEquals(200.0, intrinsics.getHorizontalFocalLength(), 0.0);
+        assertEquals(100.0, copy.getIntrinsicParameters().getHorizontalFocalLength(), 0.0);
+        assertEquals(100.0, deserialized.getIntrinsicParameters().getHorizontalFocalLength(), 0.0);
+        assertEquals(1.0, copy.getCameraCenter().getInhomX(), 0.0);
+
+        // copies can set their own parameters without affecting the original
+        copy.setParameters(300.0, 310.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 7.0, 8.0, 9.0);
+        deserialized.setParameters(400.0, 410.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 7.0, 8.0, 9.0);
+        assertEquals(200.0, camera.getIntrinsicParameters().getHorizontalFocalLength(), 0.0);
+        assertEquals(400.0, deserialized.getIntrinsicParameters().getHorizontalFocalLength(), 0.0);
+    }
+
+    /**
+     * Public setters can be used after setting all parameters, and provided instances are never modified.
+     */
+    @Test
+    void setParameters_whenPublicSettersWereUsed_doesNotModifyProvidedInstances() throws Exception {
+        final var camera = new PinholeCamera();
+        camera.setParameters(100.0, 110.0, 10.0, 20.0, 0.5, 1.0, 0.0, 0.0, 0.0, 1.0, 2.0, 3.0);
+        final var intrinsics = new PinholeCameraIntrinsicParameters(50.0, 60.0, 1.0, 2.0, 0.0);
+        final var rotation = new Quaternion(new double[]{1.0, 0.0, 0.0}, 0.3);
+        final var center = new InhomogeneousPoint3D(3.0, 2.0, 1.0);
+        camera.setIntrinsicParameters(intrinsics);
+        camera.setCameraRotation(rotation);
+        camera.setCameraCenter(center);
+
+        camera.setParameters(200.0, 210.0, 30.0, 40.0, 0.0, 0.0, 1.0, 0.0, 0.0, 4.0, 5.0, 6.0);
+
+        assertEquals(50.0, intrinsics.getHorizontalFocalLength(), 0.0);
+        assertArrayEquals(new Quaternion(new double[]{1.0, 0.0, 0.0}, 0.3).getValues(), rotation.getValues());
+        assertEquals(3.0, center.getInhomX(), 0.0);
+        assertNotSame(intrinsics, camera.getIntrinsicParameters());
+        assertNotSame(rotation, camera.getCameraRotation());
+        assertNotSame(center, camera.getCameraCenter());
+        camera.decompose();
+        assertEquals(200.0, camera.getIntrinsicParameters().getHorizontalFocalLength(), ABSOLUTE_ERROR);
+        assertEquals(4.0, camera.getCameraCenter().getInhomX(), ABSOLUTE_ERROR);
+    }
+
+    /**
+     * Parameters outdated by a setter do not match the camera matrix.
+     */
+    @Test
+    void matchesParameters_whenMatrixWasModified_returnsFalse() throws Exception {
+        final var camera = new PinholeCamera();
+        final var rotation = new Quaternion();
+        camera.setParameters(100.0, 110.0, 10.0, 20.0, 0.5, 1.0, 0.0, 0.0, 0.0, 1.0, 2.0, 3.0);
+        assertTrue(camera.matchesParameters(camera, rotation));
+
+        camera.setXAxisVanishingPoint(new HomogeneousPoint2D(100.0, 2.0, 0.5));
+
+        assertFalse(camera.matchesParameters(camera, rotation));
+        assertFalse(camera.matchesParameters(camera, new Quaternion(0.0, 0.0, 0.0, 0.0)));
+    }
+
     private static void assertCopyEqual(final PinholeCamera expected, final PinholeCamera actual) {
         assertNotSame(expected, actual);
         assertEquals(expected.getInternalMatrix(), actual.getInternalMatrix());

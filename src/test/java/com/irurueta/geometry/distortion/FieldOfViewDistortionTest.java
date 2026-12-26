@@ -20,9 +20,12 @@ import com.irurueta.geometry.InhomogeneousPoint2D;
 import com.irurueta.geometry.NotSupportedException;
 import com.irurueta.geometry.Point2D;
 import com.irurueta.geometry.SerializationHelper;
+import java.util.Arrays;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -48,6 +51,59 @@ class FieldOfViewDistortionTest {
             {-0.6, -0.4, -0.5625481516837417, -0.3750321011224945},
             {1.2, 0.9, 0.8593580569228232, 0.6445185426921174}
     };
+
+    /**
+     * Parameters set from a range of an array are the ones of a distortion built with them, including any cached
+     * value, and they can be copied back into a range of another array.
+     *
+     * @throws Exception never expected.
+     */
+    @Test
+    void setParameters_whenTakenFromARange_matchesFreshInstance() throws Exception {
+        final var values = new double[]{0.9};
+        final var source = new double[values.length + 3];
+        System.arraycopy(values, 0, source, 2, values.length);
+        final var distortion = new FieldOfViewDistortion();
+
+        distortion.setParameters(source, 2);
+        source[2] = 0.0;
+
+        final var expected = new FieldOfViewDistortion(values);
+        assertEquals(values.length, distortion.getNumberOfParameters());
+        assertArrayEquals(values, distortion.getParameters());
+        assertEquals(expected.getOmega(), distortion.getOmega());
+        final var point = new InhomogeneousPoint2D(0.2, -0.15);
+        final var distorted = distortion.distort(point);
+        final var expectedDistorted = expected.distort(point);
+        assertEquals(expectedDistorted.getInhomX(), distorted.getInhomX());
+        assertEquals(expectedDistorted.getInhomY(), distorted.getInhomY());
+        final var undistorted = distortion.undistort(distorted);
+        final var expectedUndistorted = expected.undistort(expectedDistorted);
+        assertEquals(expectedUndistorted.getInhomX(), undistorted.getInhomX());
+        assertEquals(expectedUndistorted.getInhomY(), undistorted.getInhomY());
+
+        final var result = new double[values.length + 2];
+        distortion.parameters(result, 1);
+        assertEquals(0.0, result[0]);
+        assertArrayEquals(values, Arrays.copyOfRange(result, 1, values.length + 1));
+        assertEquals(0.0, result[values.length + 1]);
+    }
+
+    /**
+     * The range of the field of view is also validated when it is set from a range of an array.
+     *
+     * @param omega invalid value.
+     */
+    @ParameterizedTest
+    @ValueSource(doubles = {-0.1, Math.PI, Double.NaN, Double.POSITIVE_INFINITY})
+    void setParameters_whenOmegaInARangeIsInvalid_throwsIllegalArgumentException(final double omega) {
+        final var distortion = new FieldOfViewDistortion(0.5);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> distortion.setParameters(new double[]{0.0, omega}, 1));
+
+        assertEquals(0.5, distortion.getOmega());
+    }
 
     @Test
     void constructor_whenNoArguments_hasZeroParameters() {

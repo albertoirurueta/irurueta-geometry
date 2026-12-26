@@ -1262,6 +1262,7 @@ NOTE: The examples also use `com.irurueta.algebra.RQDecomposer`, `SingularValueD
   DIAC and back-projection formulas on this page.
 * xref:rotations.adoc[] -- the camera's orientation is stored as a `Rotation3D`.
 * xref:points-lines-planes.adoc[] -- the points, lines and planes being projected/back-projected.
+* xref:interpolation.adoc#cameras[Interpolation of cameras] -- interpolating cameras between two poses and along keyframe tracks.
 * xref:pinhole-camera-estimators.adoc[] -- how a `PinholeCamera` is estimated from point or line/plane correspondences,
   the inverse problem of the decomposition and projection described here.
 * xref:notation.adoc[] -- the symbols used in the proofs of this page.

@@ -20,6 +20,7 @@ import com.irurueta.geometry.InhomogeneousPoint2D;
 import com.irurueta.geometry.NotSupportedException;
 import com.irurueta.geometry.Point2D;
 import com.irurueta.geometry.SerializationHelper;
+import java.util.Arrays;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -110,6 +111,46 @@ class KannalaBrandtDistortionTest {
             {0.09821767270589422, -0.19643534541178845}, {0.28468337750457867, 0.23723614792048225},
             {-0.40545619562641305, 0.3153548188205435}, {0.430056080254682, -0.430056080254682},
             {-0.5135021640114354, -0.3423347760076237}, {0.7648910522970499, 0.5736682892227875}};
+
+    /**
+     * Parameters set from a range of an array are the ones of a distortion built with them, including any cached
+     * value, and they can be copied back into a range of another array.
+     *
+     * @throws Exception never expected.
+     */
+    @Test
+    void setParameters_whenTakenFromARange_matchesFreshInstance() throws Exception {
+        final var values = new double[]{-0.5, 0.02, -0.003, 0.0005};
+        final var source = new double[values.length + 3];
+        System.arraycopy(values, 0, source, 2, values.length);
+        final var distortion = new KannalaBrandtDistortion();
+
+        distortion.setParameters(source, 2);
+        source[2] = 0.0;
+
+        final var expected = new KannalaBrandtDistortion(values);
+        assertEquals(values.length, distortion.getNumberOfParameters());
+        assertArrayEquals(values, distortion.getParameters());
+        assertEquals(expected.getK1(), distortion.getK1());
+        assertEquals(expected.getK2(), distortion.getK2());
+        assertEquals(expected.getK3(), distortion.getK3());
+        assertEquals(expected.getK4(), distortion.getK4());
+        final var point = new InhomogeneousPoint2D(0.2, -0.15);
+        final var distorted = distortion.distort(point);
+        final var expectedDistorted = expected.distort(point);
+        assertEquals(expectedDistorted.getInhomX(), distorted.getInhomX());
+        assertEquals(expectedDistorted.getInhomY(), distorted.getInhomY());
+        final var undistorted = distortion.undistort(distorted);
+        final var expectedUndistorted = expected.undistort(expectedDistorted);
+        assertEquals(expectedUndistorted.getInhomX(), undistorted.getInhomX());
+        assertEquals(expectedUndistorted.getInhomY(), undistorted.getInhomY());
+
+        final var result = new double[values.length + 2];
+        distortion.parameters(result, 1);
+        assertEquals(0.0, result[0]);
+        assertArrayEquals(values, Arrays.copyOfRange(result, 1, values.length + 1));
+        assertEquals(0.0, result[values.length + 1]);
+    }
 
     /**
      * Checks the default constructor.

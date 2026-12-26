@@ -19,17 +19,146 @@ import com.irurueta.geometry.HomogeneousPoint2D;
 import com.irurueta.geometry.InhomogeneousPoint2D;
 import com.irurueta.geometry.NotSupportedException;
 import com.irurueta.geometry.Point2D;
+import com.sun.management.ThreadMXBean;
+import java.lang.management.ManagementFactory;
+import java.util.Arrays;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 class NormalizedDistortionTest {
 
     private static final double ABSOLUTE_ERROR = 1e-12;
+
+    /**
+     * The offset methods reject null arrays and ranges that do not fit, without modifying anything.
+     *
+     * @param kind kind of distortion.
+     */
+    @ParameterizedTest
+    @EnumSource(value = DistortionKind.class, mode = EnumSource.Mode.EXCLUDE, names = "BROWN_RADIAL_DISTORTION")
+    void setParameters_whenRangeIsInvalid_throwsIllegalArgumentException(final DistortionKind kind) {
+        final var initial = new double[kind.getNumParameters()];
+        Arrays.fill(initial, 0.25);
+        final var distortion = Distortion.create(kind, initial);
+        final var array = new double[initial.length + 1];
+
+        for (final var offset : new int[]{-1, 2, Integer.MAX_VALUE}) {
+            assertThrows(IllegalArgumentException.class, () -> distortion.setParameters(array, offset));
+            assertThrows(IllegalArgumentException.class, () -> distortion.parameters(array, offset));
+        }
+        assertThrows(IllegalArgumentException.class, () -> distortion.setParameters(null, 0));
+        assertThrows(IllegalArgumentException.class, () -> distortion.parameters(null, 0));
+
+        assertArrayEquals(initial, distortion.getParameters());
+        assertArrayEquals(new double[initial.length + 1], array);
+    }
+
+    /**
+     * Values that are not finite are rejected, without modifying the distortion.
+     */
+    @Test
+    void setParameters_whenRangeHasNonFiniteValue_throwsIllegalArgumentException() {
+        final var distortion = new BrownConradyDistortion(0.1, 0.2, 0.3, 0.4, 0.5);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> distortion.setParameters(new double[]{1.0, 2.0, Double.NaN, 4.0, 5.0}, 0));
+
+        assertArrayEquals(new double[]{0.1, 0.2, 0.3, 0.4, 0.5}, distortion.getParameters());
+    }
+
+    /**
+     * Reading and writing parameters through arrays, and interpolating them, creates no objects after the first
+     * call, whether the model folds or not.
+     *
+     * @param kind kind of distortion.
+     */
+    @ParameterizedTest
+    @EnumSource(value = DistortionKind.class, mode = EnumSource.Mode.EXCLUDE, names = "BROWN_RADIAL_DISTORTION")
+    void setParameters_whenRepeatedWithARange_allocatesNoMemory(final DistortionKind kind) {
+        final var n = kind.getNumParameters();
+        final var values = new double[2 * n];
+        Arrays.fill(values, 0, n, 0.25);
+        Arrays.fill(values, n, 2 * n, -0.5);
+        final var distortion = (NormalizedDistortion) Distortion.create(kind, Arrays.copyOf(values, n));
+        final var other = (NormalizedDistortion) distortion.copy();
+        final var result = new double[n];
+        // the field of view has no negative values
+        final var last = kind == DistortionKind.FIELD_OF_VIEW_DISTORTION ? 0 : n;
+        final var counter = new int[1];
+
+        assertNoAllocations(() -> {
+            distortion.setParameters(values, counter[0]++ % 2 == 0 ? 0 : last);
+            distortion.parameters(result, 0);
+            distortion.getNumberOfParameters();
+        });
+        assertNoAllocations(() -> distortion.setInterpolatedParameters(other, distortion, 0.5));
+    }
+
+    /**
+     * Interpolated parameters are exact at both ends, and either distortion can be the one receiving them.
+     */
+    @Test
+    void setInterpolatedParameters_whenValid_interpolatesLinearly() {
+        final var a = new DivisionDistortion(-0.1);
+        final var b = new DivisionDistortion(-0.3);
+        final var result = new DivisionDistortion();
+
+        result.setInterpolatedParameters(a, b, 0.0);
+        assertEquals(-0.1, result.getLambda());
+        result.setInterpolatedParameters(a, b, 1.0);
+        assertEquals(-0.3, result.getLambda());
+        a.setInterpolatedParameters(a, b, 0.5);
+        assertEquals(-0.2, a.getLambda(), ABSOLUTE_ERROR);
+        assertEquals(-0.3, b.getLambda());
+    }
+
+    /**
+     * Other classes, kinds or numbers of parameters, and invalid factors, are rejected without modifying anything.
+     */
+    @Test
+    void setInterpolatedParameters_whenArgumentsAreInvalid_throwsIllegalArgumentException() {
+        final var result = new DivisionDistortion(-0.1);
+        final var valid = new DivisionDistortion(-0.2);
+        final var scale = new ScaleDistortion(new double[]{0.5});
+        final var variable = new VariableDistortion(new double[]{0.1});
+
+        assertThrows(IllegalArgumentException.class, () -> result.setInterpolatedParameters(null, valid, 0.5));
+        assertThrows(IllegalArgumentException.class, () -> result.setInterpolatedParameters(valid, null, 0.5));
+        assertThrows(IllegalArgumentException.class, () -> result.setInterpolatedParameters(scale, valid, 0.5));
+        assertThrows(IllegalArgumentException.class, () -> result.setInterpolatedParameters(valid, scale, 0.5));
+        assertThrows(IllegalArgumentException.class,
+                () -> variable.setInterpolatedParameters(variable, new VariableDistortion(new double[2]), 0.5));
+        for (final var t : new double[]{-0.1, 1.1, Double.NaN}) {
+            assertThrows(IllegalArgumentException.class, () -> result.setInterpolatedParameters(valid, valid, t));
+        }
+
+        assertEquals(-0.1, result.getLambda());
+        assertArrayEquals(new double[]{0.1}, variable.getParameters());
+    }
+
+    /**
+     * Setting parameters of the same length keeps the owned array private, and another length replaces it.
+     */
+    @Test
+    void setParameters_whenLengthChanges_replacesParameters() {
+        final var distortion = new VariableDistortion(new double[]{0.1, 0.2});
+        final var values = new double[]{0.3, 0.4, 0.5};
+
+        distortion.setParameters(values);
+        distortion.setParameters(values, 0);
+        values[0] = 1.0;
+
+        assertEquals(3, distortion.getNumberOfParameters());
+        assertArrayEquals(new double[]{0.3, 0.4, 0.5}, distortion.getParameters());
+    }
 
     @Test
     void constants_whenDefined_haveExpectedValues() {
@@ -268,6 +397,39 @@ class NormalizedDistortionTest {
         source.copyTo(result);
 
         assertArrayEquals(new double[]{0.5}, result.getParameters(), 0.0);
+    }
+
+    /**
+     * Asserts that an action allocates no memory once it has been run repeatedly.
+     *
+     * @param action action to be run.
+     */
+    private static void assertNoAllocations(final Runnable action) {
+        final var bean = allocationBean();
+        for (var i = 0; i < 20_000; i++) {
+            action.run();
+        }
+        final var before = bean.getCurrentThreadAllocatedBytes();
+        for (var i = 0; i < 10_000; i++) {
+            action.run();
+        }
+        final var allocated = bean.getCurrentThreadAllocatedBytes() - before;
+
+        // less than one byte per call, to ignore unrelated allocations of the JVM
+        assertTrue(allocated < 10_000, "allocated bytes: " + allocated);
+    }
+
+    /**
+     * Gets the bean measuring allocated memory, skipping the test if it is not supported.
+     *
+     * @return the bean.
+     */
+    private static ThreadMXBean allocationBean() {
+        final var bean = ManagementFactory.getThreadMXBean();
+        assumeTrue(bean instanceof ThreadMXBean);
+        final var result = (ThreadMXBean) bean;
+        assumeTrue(result.isThreadAllocatedMemorySupported() && result.isThreadAllocatedMemoryEnabled());
+        return result;
     }
 
     private static class ScaleDistortion extends NormalizedDistortion {

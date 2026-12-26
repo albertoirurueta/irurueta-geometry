@@ -337,6 +337,8 @@ Quaternion.slerp(keyframes, 0, keyframes, 4, 0.5, pose, 0);
 * `IllegalArgumentException` is thrown, leaving the result unmodified, when stem:[t\notin[0,1\]] or when an offset is
   negative or has less than 4 values after it.
 
+To interpolate rotations along keyframes, or as part of a transformation or a camera, see xref:interpolation.adoc[].
+
 [#jacobians]
 == Jacobians and rotation vectors
 
@@ -555,6 +557,7 @@ https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/iruruet
 
 == Related pages
 
+* xref:interpolation.adoc[] -- interpolation of rotations between two values and along keyframe tracks.
 * xref:notation.adoc[] -- symbols and the section template used on this page.
 * xref:transform-arrays.adoc[] -- `Transform4x4` composes and decomposes 4&#215;4 transforms with rotations given as
   scalar-first quaternions in arrays.

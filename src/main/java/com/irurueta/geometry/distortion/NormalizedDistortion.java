@@ -76,6 +76,11 @@ public abstract class NormalizedDistortion extends Distortion {
     private double[] parameters;
 
     /**
+     * Work array where new parameters are built before being set. It is created when it is first needed.
+     */
+    private transient double[] scratch;
+
+    /**
      * Constructor.
      *
      * @param kind       kind of this distortion.
@@ -225,7 +230,8 @@ public abstract class NormalizedDistortion extends Distortion {
     }
 
     /**
-     * Sets the parameters of this distortion. The array is copied.
+     * Sets the parameters of this distortion. The values are copied, into the array already owned by this instance
+     * when the number of parameters does not change.
      *
      * @param parameters parameters to be set.
      * @throws IllegalArgumentException if parameters is null, its length is not valid for this distortion or any
@@ -245,7 +251,87 @@ public abstract class NormalizedDistortion extends Distortion {
                 throw new IllegalArgumentException();
             }
         }
-        this.parameters = Arrays.copyOf(parameters, parameters.length);
+        // the owned array is never handed out, hence it can be overwritten
+        if (this.parameters != null && this.parameters.length == parameters.length) {
+            System.arraycopy(parameters, 0, this.parameters, 0, parameters.length);
+        } else {
+            this.parameters = Arrays.copyOf(parameters, parameters.length);
+        }
+    }
+
+    /**
+     * Gets the number of parameters of this distortion, without creating objects.
+     *
+     * @return number of parameters.
+     */
+    @Override
+    public int getNumberOfParameters() {
+        return parameters.length;
+    }
+
+    /**
+     * Copies the parameters of this distortion into a range of an array, without creating objects.
+     *
+     * @param result array where {@link #getNumberOfParameters()} values are stored.
+     * @param offset position of the first parameter in the array.
+     * @throws IllegalArgumentException if result is null or the range does not fit in it (result is not modified).
+     */
+    @Override
+    public void parameters(final double[] result, final int offset) {
+        checkRange(result, offset, parameters.length);
+        System.arraycopy(parameters, 0, result, offset, parameters.length);
+    }
+
+    /**
+     * Sets the parameters of this distortion from a range of an array. The values are validated and cached values
+     * are refreshed by {@link #setParameters(double[])}, which receives a work array owned by this instance. Hence
+     * subclasses overriding that method must not keep the array they receive.
+     * <p>
+     * No objects are created after the first call, except for what a subclass needs to refresh its cached values.
+     *
+     * @param parameters array containing {@link #getNumberOfParameters()} values.
+     * @param offset     position of the first parameter in the array.
+     * @throws IllegalArgumentException if parameters is null, the range does not fit in it or the values are not
+     *                                  valid for this distortion (this instance is not modified).
+     */
+    @Override
+    public void setParameters(final double[] parameters, final int offset) {
+        final var length = this.parameters.length;
+        checkRange(parameters, offset, length);
+        final var values = scratch(length);
+        System.arraycopy(parameters, offset, values, 0, length);
+        setParameters(values);
+    }
+
+    /**
+     * Sets the parameters of this distortion to the linear interpolation of the parameters of two distortions,
+     * {@code (1 - t) * a + t * b}, which is exact at both ends. Either of them can be this instance.
+     * <p>
+     * The values are validated and cached values are refreshed by {@link #setParameters(double[])}. No objects are
+     * created after the first call, except for what a subclass needs to refresh its cached values.
+     *
+     * @param a first distortion, of the same concrete class and kind as this instance.
+     * @param b second distortion, of the same concrete class and kind as this instance.
+     * @param t interpolation factor, between 0.0 and 1.0.
+     * @throws IllegalArgumentException if a or b are null, are of another class or kind or have a different number
+     *                                  of parameters, if the factor is not between 0.0 and 1.0, or if the
+     *                                  interpolated values are not valid for this distortion (this instance is not
+     *                                  modified).
+     */
+    public void setInterpolatedParameters(
+            final NormalizedDistortion a, final NormalizedDistortion b, final double t) {
+        checkCompatible(a);
+        checkCompatible(b);
+        // the condition is negated so that NaN is rejected
+        if (!(t >= 0.0 && t <= 1.0)) {
+            throw new IllegalArgumentException("t must be between 0.0 and 1.0");
+        }
+
+        final var values = scratch(parameters.length);
+        for (var i = 0; i < values.length; i++) {
+            values[i] = (1.0 - t) * a.parameters[i] + t * b.parameters[i];
+        }
+        setParameters(values);
     }
 
     /**
@@ -279,6 +365,32 @@ public abstract class NormalizedDistortion extends Distortion {
      */
     double[] getInternalParameters() {
         return parameters;
+    }
+
+    /**
+     * Checks that another distortion can be interpolated into this one.
+     *
+     * @param other other distortion.
+     * @throws IllegalArgumentException if it is null, or its class, kind or number of parameters differ.
+     */
+    private void checkCompatible(final NormalizedDistortion other) {
+        if (other == null || other.getClass() != getClass() || other.kind != kind
+                || other.parameters.length != parameters.length) {
+            throw new IllegalArgumentException("distortions must have the same class, kind and number of parameters");
+        }
+    }
+
+    /**
+     * Gets the work array, creating it if needed.
+     *
+     * @param length required length.
+     * @return the work array.
+     */
+    private double[] scratch(final int length) {
+        if (scratch == null || scratch.length != length) {
+            scratch = new double[length];
+        }
+        return scratch;
     }
 
     /**

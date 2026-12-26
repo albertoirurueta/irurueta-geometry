@@ -521,6 +521,11 @@ is detailed in <<bib-nr-voronoi>>.
 
 === Web resources and code
 
+[[bib-gltf-interpolation]]
+* The Khronos Group, _glTF 2.0 Specification_, "Appendix C: Interpolation",
+  https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#appendix-c-interpolation[registry.khronos.org]. The step,
+  linear, spherical and cubic spline interpolation of animations. Used by: xref:interpolation.adoc[].
+
 [[bib-gltf]]
 * The Khronos Group, _glTF 2.0 Specification_, section "Projection Matrices",
   https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#projection-matrices[registry.khronos.org]. The perspective
