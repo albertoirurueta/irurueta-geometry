@@ -371,6 +371,9 @@ re-read for this page, so the table below only records what the code computes):
 
 |`toAxisAndRotationAngle(axis, jacobianAngle, jacobianAxis)`, `toRotationVector`, `rotationVectorToQuaternion(..., jacobian)`
 |1&#215;4, 3&#215;4, 3&#215;4, 4&#215;3 (see the Javadoc of each method)
+
+|`rotationVectorToLeftJacobian(rotationVector, result)`
+|Left Jacobian stem:[\mathbf{J}(\mathbf{d})] of the exponential map of SO(3) (3&#215;3)
 |===
 
 *Rotation vectors.* `rotationVectorToQuaternion` converts stem:[\boldsymbol{\omega}=\theta\mathbf{u}] to the quaternion above. If
@@ -378,6 +381,23 @@ stem:[\|\boldsymbol{\omega}\|\le 10^{-7}] (`AXIS_NORM_THRESHOLD`) the angle and 
 When a Jacobian is requested and stem:[\|\boldsymbol{\omega}\|<10^{-6}] (`LARGE_AXIS_NORM_THRESHOLD`), a first-order
 approximation stem:[\mathbf{q}\approx(1-\|\boldsymbol{\omega}\|^2/8,\ \boldsymbol{\omega}/2)] and its constant Jacobian are used to avoid the
 stem:[\sin x/x] limit; the plain conversion without Jacobian does not use that approximation.
+
+*Left Jacobian.* Let stem:[\exp(\mathbf{d})] be the rotation matrix of the rotation vector stem:[\mathbf{d}]. The left
+Jacobian is the matrix stem:[\mathbf{J}(\mathbf{d})] such that, to first order in a small increment stem:[\mathbf{h}],
+stem:[\exp(\mathbf{d}+\mathbf{h})=\exp(\mathbf{J}(\mathbf{d})\,\mathbf{h})\,\exp(\mathbf{d})], so the rotation of the
+increment is applied on the left (after that of stem:[\mathbf{d}]). With stem:[a=\|\mathbf{d}\|] and
+stem:[[\mathbf{d}\]_\times] the skew symmetric matrix of stem:[\mathbf{d}]:
+
+[stem]
+++++
+\mathbf{J}(\mathbf{d})=\mathbf{I}+\frac{1-\cos a}{a^2}[\mathbf{d}]_\times+\frac{a-\sin a}{a^3}[\mathbf{d}]_\times^2
+++++
+
+`rotationVectorToLeftJacobian` computes stem:[1-\cos a] as stem:[2\sin^2(a/2)]. Below stem:[10^{-4}] rad both coefficients
+are replaced by the first two terms of their Taylor series, stem:[1/2-a^2/24] and stem:[1/6-a^2/120], since the closed
+form divides by powers of the angle and cancels significant digits there. A null vector gives exactly the identity. The
+method creates no objects, and throws `IllegalArgumentException` if the vector does not have length 3 or the matrix is
+not 3&#215;3.
 
 *Kinematics and covariance.* If stem:[\boldsymbol{\omega}] is the angular rate expressed in the body frame, the quaternion
 changes as stem:[\dot{\mathbf{q}}=\tfrac12\,\mathbf{q}\,(0,\boldsymbol{\omega})]. `RotationUtils.angularRatesToSkew` returns the 4&#215;4 matrix

@@ -69,6 +69,14 @@ public class Quaternion extends Rotation3D implements Serializable, Cloneable {
     private static final double SLERP_LINEAR_THRESHOLD = 1.0 - 1e-9;
 
     /**
+     * Rotation angle in radians below which the coefficients of the left Jacobian of a rotation vector are computed
+     * with the first two terms of their Taylor series, since their closed form divides by powers of the angle and
+     * cancels significant digits. Below this value the first omitted terms are smaller than 1e-18, and above it the
+     * rounding error of the closed form has an effect smaller than 1e-15 on the elements of the Jacobian.
+     */
+    private static final double LEFT_JACOBIAN_SERIES_THRESHOLD = 1e-4;
+
+    /**
      * Value corresponding to real numbers basis.
      */
     private double a;
@@ -1879,6 +1887,65 @@ public class Quaternion extends Rotation3D implements Serializable, Cloneable {
      */
     public static void rotationVectorToMatrixRotation(final double[] rotationVector, final MatrixRotation3D result) {
         rotationVectorToMatrixRotation(rotationVector, result.internalMatrix);
+    }
+
+    /**
+     * Computes the left Jacobian of the exponential map of SO(3) at a rotation vector.
+     * A rotation vector {@code d} is a rotation axis having a norm equal to the rotation angle in radians, and
+     * {@code exp(d)} is its rotation matrix. The left Jacobian {@code J(d)} is the 3x3 matrix such that, to first
+     * order in a small increment {@code h}, {@code exp(d + h) = exp(J(d) h) exp(d)}, hence the rotation of the
+     * increment is applied on the left (after the rotation of {@code d}).
+     * Being {@code a} the norm of {@code d} and {@code [d]x} its skew symmetric matrix, it is equal to
+     * {@code J(d) = I + (1 - cos a) / a^2 [d]x + (a - sin a) / a^3 [d]x^2}.
+     * For small angles both coefficients are computed with their Taylor series, so that the result is accurate for
+     * any angle, being the identity for a null vector.
+     * This method creates no objects.
+     *
+     * @param rotationVector rotation vector {@code d} where the Jacobian is evaluated. It is not modified.
+     * @param result         matrix where the Jacobian is stored. Must be 3x3.
+     * @throws IllegalArgumentException if provided rotation vector does not have length 3 or if provided matrix is
+     *                                  not 3x3.
+     */
+    public static void rotationVectorToLeftJacobian(final double[] rotationVector, final Matrix result) {
+        if (rotationVector.length != AxisRotation3D.AXIS_PARAMS) {
+            throw new IllegalArgumentException("rotation vector length must be 3");
+        }
+        if (result.getRows() != N_ANGLES || result.getColumns() != N_ANGLES) {
+            throw new IllegalArgumentException("result must be 3x3");
+        }
+
+        final var x = rotationVector[0];
+        final var y = rotationVector[1];
+        final var z = rotationVector[2];
+        final var sqrAngle = x * x + y * y + z * z;
+        final var angle = Math.sqrt(sqrAngle);
+
+        // J = I + first * [d]x + second * [d]x^2
+        final double first;
+        final double second;
+        if (angle < LEFT_JACOBIAN_SERIES_THRESHOLD) {
+            first = 0.5 - sqrAngle / 24.0;
+            second = 1.0 / 6.0 - sqrAngle / 120.0;
+        } else {
+            // 1 - cos(a) = 2 sin^2(a / 2), which does not lose precision for small angles
+            final var halfSine = Math.sin(0.5 * angle);
+            first = 2.0 * halfSine * halfSine / sqrAngle;
+            second = (angle - Math.sin(angle)) / (sqrAngle * angle);
+        }
+
+        // Elements are written one by one, since [d]x^2 = d d' - a^2 I. Utils.skewMatrix and Matrix.multiply of
+        // irurueta-algebra are not used because they would need temporary matrices.
+        result.setElementAt(0, 0, 1.0 - second * (y * y + z * z));
+        result.setElementAt(0, 1, second * x * y - first * z);
+        result.setElementAt(0, 2, second * x * z + first * y);
+
+        result.setElementAt(1, 0, second * x * y + first * z);
+        result.setElementAt(1, 1, 1.0 - second * (x * x + z * z));
+        result.setElementAt(1, 2, second * y * z - first * x);
+
+        result.setElementAt(2, 0, second * x * z - first * y);
+        result.setElementAt(2, 1, second * y * z + first * x);
+        result.setElementAt(2, 2, 1.0 - second * (x * x + y * y));
     }
 
     /**

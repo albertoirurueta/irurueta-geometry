@@ -72,6 +72,47 @@ class QuaternionTest {
     private static final int MEASURED_CALLS = 100000;
 
     /**
+     * Step of the central differences used to check the left Jacobian.
+     */
+    private static final double LEFT_JACOBIAN_STEP = 1e-5;
+
+    /**
+     * Maximum difference between the left Jacobian and its central difference.
+     */
+    private static final double LEFT_JACOBIAN_NUMERICAL_ERROR = 1e-8;
+
+    /**
+     * Maximum error of the identities satisfied by the left Jacobian.
+     */
+    private static final double LEFT_JACOBIAN_IDENTITY_ERROR = 1e-14;
+
+    /**
+     * Maximum difference of the left Jacobian between both sides of its series threshold.
+     */
+    private static final double LEFT_JACOBIAN_CONTINUITY_ERROR = 1e-12;
+
+    /**
+     * Angle where the left Jacobian switches from its Taylor series to its closed form.
+     */
+    private static final double LEFT_JACOBIAN_THRESHOLD_ANGLE = 1e-4;
+
+    /**
+     * Relative distance to the threshold of the angles checked on both of its sides.
+     */
+    private static final double LEFT_JACOBIAN_THRESHOLD_OFFSET = 1e-9;
+
+    /**
+     * Fixed rotation angles used to check the left Jacobian.
+     */
+    private static final double[] LEFT_JACOBIAN_ANGLES =
+            {0.0, 1e-12, 1e-9, 1e-7, 1e-5, 1e-4, 1e-2, 1.0, Math.PI - 1e-7, Math.PI};
+
+    /**
+     * Number of random directions checked by left Jacobian tests.
+     */
+    private static final int LEFT_JACOBIAN_TIMES = 100;
+
+    /**
      * Value used to check that values outside the result range of an array are not modified.
      */
     private static final double UNTOUCHED = 1234.5;
@@ -1907,6 +1948,141 @@ class QuaternionTest {
         assertEquals(Math.abs(theta), Math.abs(theta2), ABSOLUTE_ERROR);
     }
 
+    /**
+     * For any angle, the left Jacobian equals the central difference of {@code exp(d + h) exp(d)'}.
+     */
+    @Test
+    void rotationVectorToLeftJacobian_whenAnyAngle_equalsCentralDifference() throws AlgebraException {
+        final var randomizer = new UniformRandomizer();
+        final var result = new Matrix(Quaternion.N_ANGLES, Quaternion.N_ANGLES);
+        for (var i = 0; i < LEFT_JACOBIAN_TIMES; i++) {
+            final var direction = randomDirection(randomizer);
+            for (final var angle : leftJacobianAngles(randomizer)) {
+                final var rotationVector = ArrayUtils.multiplyByScalarAndReturnNew(direction, angle);
+
+                Quaternion.rotationVectorToLeftJacobian(rotationVector, result);
+
+                final var expected = numericalLeftJacobian(rotationVector);
+                assertTrue(result.equals(expected, LEFT_JACOBIAN_NUMERICAL_ERROR), "angle: " + angle);
+            }
+        }
+    }
+
+    /**
+     * A null rotation vector gives exactly the identity, replacing any previous value of the result.
+     */
+    @Test
+    void rotationVectorToLeftJacobian_whenNullVector_returnsExactIdentity() throws AlgebraException {
+        final var result = new Matrix(Quaternion.N_ANGLES, Quaternion.N_ANGLES);
+        result.initialize(UNTOUCHED);
+
+        Quaternion.rotationVectorToLeftJacobian(new double[Quaternion.N_ANGLES], result);
+
+        assertTrue(result.equals(Matrix.identity(Quaternion.N_ANGLES, Quaternion.N_ANGLES), 0.0));
+    }
+
+    /**
+     * Vectors not having length 3 and matrices not being 3x3 are rejected without modifying the result.
+     */
+    @Test
+    void rotationVectorToLeftJacobian_whenInvalidSizes_throwsIllegalArgumentException() throws AlgebraException {
+        final var result = new Matrix(Quaternion.N_ANGLES, Quaternion.N_ANGLES);
+        result.initialize(UNTOUCHED);
+        final var untouched = new Matrix(result);
+
+        for (final var length : new int[]{Quaternion.N_ANGLES - 1, Quaternion.N_ANGLES + 1}) {
+            final var rotationVector = new double[length];
+            assertThrows(IllegalArgumentException.class,
+                    () -> Quaternion.rotationVectorToLeftJacobian(rotationVector, result));
+        }
+        assertEquals(untouched, result);
+
+        final var rotationVector = new double[Quaternion.N_ANGLES];
+        final var invalidResults = new Matrix[]{
+                new Matrix(Quaternion.N_ANGLES - 1, Quaternion.N_ANGLES),
+                new Matrix(Quaternion.N_ANGLES, Quaternion.N_ANGLES - 1),
+                new Matrix(Quaternion.N_ANGLES + 1, Quaternion.N_ANGLES + 1)
+        };
+        for (final var invalid : invalidResults) {
+            invalid.initialize(UNTOUCHED);
+            final var copy = new Matrix(invalid);
+
+            assertThrows(IllegalArgumentException.class,
+                    () -> Quaternion.rotationVectorToLeftJacobian(rotationVector, invalid));
+            assertEquals(copy, invalid);
+        }
+    }
+
+    /**
+     * Repeated calls allocate no memory, for angles on both sides of the series threshold.
+     */
+    @Test
+    void rotationVectorToLeftJacobian_whenCalledRepeatedly_allocatesNoMemory() throws AlgebraException {
+        final var bean = allocationBean();
+        final var direction = randomDirection(new UniformRandomizer());
+        final var small = ArrayUtils.multiplyByScalarAndReturnNew(direction, LEFT_JACOBIAN_THRESHOLD_ANGLE / 2.0);
+        final var large = ArrayUtils.multiplyByScalarAndReturnNew(direction, 1.0);
+        final var result = new Matrix(Quaternion.N_ANGLES, Quaternion.N_ANGLES);
+
+        for (var i = 0; i < WARM_UP_CALLS; i++) {
+            Quaternion.rotationVectorToLeftJacobian(i % 2 == 0 ? small : large, result);
+        }
+        final var before = bean.getCurrentThreadAllocatedBytes();
+        for (var i = 0; i < MEASURED_CALLS; i++) {
+            Quaternion.rotationVectorToLeftJacobian(i % 2 == 0 ? small : large, result);
+        }
+        final var allocated = bean.getCurrentThreadAllocatedBytes() - before;
+
+        // less than one byte per call, to ignore unrelated allocations of the JVM
+        assertTrue(allocated < MEASURED_CALLS, "allocated bytes: " + allocated);
+    }
+
+    /**
+     * The input rotation vector is left bit for bit unchanged.
+     */
+    @Test
+    void rotationVectorToLeftJacobian_whenValid_doesNotModifyRotationVector() throws AlgebraException {
+        final var randomizer = new UniformRandomizer();
+        final var direction = randomDirection(randomizer);
+        final var result = new Matrix(Quaternion.N_ANGLES, Quaternion.N_ANGLES);
+        for (final var angle : leftJacobianAngles(randomizer)) {
+            final var rotationVector = ArrayUtils.multiplyByScalarAndReturnNew(direction, angle);
+            final var copy = Arrays.copyOf(rotationVector, rotationVector.length);
+
+            Quaternion.rotationVectorToLeftJacobian(rotationVector, result);
+
+            assertArrayEquals(copy, rotationVector, 0.0);
+        }
+    }
+
+    /**
+     * For any angle {@code J(d) = exp(d) J(-d)}, {@code J(-d) = J(d)'} and {@code J(d) d = d}, and the result is
+     * continuous across the series threshold.
+     */
+    @Test
+    void rotationVectorToLeftJacobian_whenAnyAngle_satisfiesRotationIdentity() throws AlgebraException {
+        final var randomizer = new UniformRandomizer();
+        final var below = LEFT_JACOBIAN_THRESHOLD_ANGLE * (1.0 - LEFT_JACOBIAN_THRESHOLD_OFFSET);
+        final var above = LEFT_JACOBIAN_THRESHOLD_ANGLE * (1.0 + LEFT_JACOBIAN_THRESHOLD_OFFSET);
+        for (var i = 0; i < LEFT_JACOBIAN_TIMES; i++) {
+            final var direction = randomDirection(randomizer);
+            for (final var angle : leftJacobianAngles(randomizer)) {
+                assertLeftJacobianIdentities(ArrayUtils.multiplyByScalarAndReturnNew(direction, angle));
+            }
+
+            final var rotationVectorBelow = ArrayUtils.multiplyByScalarAndReturnNew(direction, below);
+            final var rotationVectorAbove = ArrayUtils.multiplyByScalarAndReturnNew(direction, above);
+            assertLeftJacobianIdentities(rotationVectorBelow);
+            assertLeftJacobianIdentities(rotationVectorAbove);
+
+            final var resultBelow = new Matrix(Quaternion.N_ANGLES, Quaternion.N_ANGLES);
+            Quaternion.rotationVectorToLeftJacobian(rotationVectorBelow, resultBelow);
+            final var resultAbove = new Matrix(Quaternion.N_ANGLES, Quaternion.N_ANGLES);
+            Quaternion.rotationVectorToLeftJacobian(rotationVectorAbove, resultAbove);
+            assertTrue(resultBelow.equals(resultAbove, LEFT_JACOBIAN_CONTINUITY_ERROR));
+        }
+    }
+
     @Test
     void getType_whenCreated_returnsExpectedType() {
         final var q = new Quaternion();
@@ -3198,5 +3374,97 @@ class QuaternionTest {
             Quaternion.slerp(keyframes, 0, keyframes, offset, t, result, 0);
             Quaternion.slerp(floatKeyframes, 0, floatKeyframes, offset, t, floatResult, 0);
         }
+    }
+
+    /**
+     * Creates a random unit vector.
+     *
+     * @param randomizer randomizer to generate values.
+     * @return a new vector of length 3 and unit norm.
+     */
+    private static double[] randomDirection(final UniformRandomizer randomizer) {
+        final var direction = new double[Quaternion.N_ANGLES];
+        randomizer.fill(direction, -1.0, 1.0);
+        ArrayUtils.multiplyByScalar(direction, 1.0 / com.irurueta.algebra.Utils.normF(direction), direction);
+        return direction;
+    }
+
+    /**
+     * Returns the rotation angles used to check the left Jacobian.
+     *
+     * @param randomizer randomizer to generate values.
+     * @return the fixed angles followed by a random one up to 2 pi.
+     */
+    private static double[] leftJacobianAngles(final UniformRandomizer randomizer) {
+        final var angles = Arrays.copyOf(LEFT_JACOBIAN_ANGLES, LEFT_JACOBIAN_ANGLES.length + 1);
+        angles[LEFT_JACOBIAN_ANGLES.length] = randomizer.nextDouble(0.0, 2.0 * Math.PI);
+        return angles;
+    }
+
+    /**
+     * Computes the exponential map of SO(3), accurate for any angle.
+     *
+     * @param rotationVector rotation vector.
+     * @return the rotation matrix, which is the identity for a null vector.
+     * @throws AlgebraException if the matrix cannot be created.
+     */
+    private static Matrix exp(final double[] rotationVector) throws AlgebraException {
+        final var angle = com.irurueta.algebra.Utils.normF(rotationVector);
+        if (angle == 0.0) {
+            return Matrix.identity(Quaternion.N_ANGLES, Quaternion.N_ANGLES);
+        }
+        final var axis = ArrayUtils.multiplyByScalarAndReturnNew(rotationVector, 1.0 / angle);
+        final var result = new Matrix(Quaternion.N_ANGLES, Quaternion.N_ANGLES);
+        new AxisRotation3D(axis, angle).asInhomogeneousMatrix(result);
+        return result;
+    }
+
+    /**
+     * Computes the left Jacobian by central differences. Its column i is the vector of the skew symmetric part of
+     * {@code (exp(d + h e_i) exp(d)' - exp(d - h e_i) exp(d)') / (2 h)}.
+     *
+     * @param rotationVector rotation vector {@code d}.
+     * @return the numerical Jacobian.
+     * @throws AlgebraException if matrices cannot be operated.
+     */
+    private static Matrix numericalLeftJacobian(final double[] rotationVector) throws AlgebraException {
+        final var transposed = exp(rotationVector).transposeAndReturnNew();
+        final var result = new Matrix(Quaternion.N_ANGLES, Quaternion.N_ANGLES);
+        for (var i = 0; i < Quaternion.N_ANGLES; i++) {
+            final var plus = Arrays.copyOf(rotationVector, rotationVector.length);
+            plus[i] += LEFT_JACOBIAN_STEP;
+            final var minus = Arrays.copyOf(rotationVector, rotationVector.length);
+            minus[i] -= LEFT_JACOBIAN_STEP;
+
+            final var difference = exp(plus);
+            difference.subtract(exp(minus));
+            difference.multiply(transposed);
+            difference.multiplyByScalar(0.5 / LEFT_JACOBIAN_STEP);
+
+            result.setElementAt(0, i, 0.5 * (difference.getElementAt(2, 1) - difference.getElementAt(1, 2)));
+            result.setElementAt(1, i, 0.5 * (difference.getElementAt(0, 2) - difference.getElementAt(2, 0)));
+            result.setElementAt(2, i, 0.5 * (difference.getElementAt(1, 0) - difference.getElementAt(0, 1)));
+        }
+        return result;
+    }
+
+    /**
+     * Checks that {@code J(d) = exp(d) J(-d)}, {@code J(-d) = J(d)'} and {@code J(d) d = d}.
+     *
+     * @param rotationVector rotation vector {@code d}.
+     * @throws AlgebraException if matrices cannot be operated.
+     */
+    private static void assertLeftJacobianIdentities(final double[] rotationVector) throws AlgebraException {
+        final var jacobian = new Matrix(Quaternion.N_ANGLES, Quaternion.N_ANGLES);
+        Quaternion.rotationVectorToLeftJacobian(rotationVector, jacobian);
+        final var opposite = ArrayUtils.multiplyByScalarAndReturnNew(rotationVector, -1.0);
+        final var oppositeJacobian = new Matrix(Quaternion.N_ANGLES, Quaternion.N_ANGLES);
+        Quaternion.rotationVectorToLeftJacobian(opposite, oppositeJacobian);
+
+        final var rotated = exp(rotationVector).multiplyAndReturnNew(oppositeJacobian);
+        assertTrue(jacobian.equals(rotated, LEFT_JACOBIAN_IDENTITY_ERROR));
+        assertTrue(oppositeJacobian.equals(jacobian.transposeAndReturnNew(), LEFT_JACOBIAN_IDENTITY_ERROR));
+        final var product = jacobian.multiplyAndReturnNew(Matrix.newFromArray(rotationVector)).toArray();
+        assertArrayEquals(rotationVector, product, LEFT_JACOBIAN_IDENTITY_ERROR);
     }
 }
