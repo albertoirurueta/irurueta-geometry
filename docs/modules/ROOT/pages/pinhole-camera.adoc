@@ -227,17 +227,12 @@ public void decompose(final boolean decomposeIntrinsicsAndRotation) throws Camer
 public void decompose(final boolean decomposeIntrinsicsAndRotation, final boolean decomposeCameraCenter)
         throws CameraException {
     // clean up previous intrinsics, rotation and camera center
-    intrinsicParameters = null;
-    cameraRotation = null;
-    cameraCenter = null;
+    clearDecomposition();
     if (decomposeIntrinsicsAndRotation) {
         computeIntrinsicsAndRotation();
     }
     if (decomposeCameraCenter) {
-        if (cameraCenter == null) {
-            cameraCenter = Point3D.create(CoordinatesType.HOMOGENEOUS_COORDINATES);
-        }
-        computeCameraCenterSVD(cameraCenter);
+        cameraCenter = computeCameraCenterSVD();
     }
 }
 ----
@@ -249,10 +244,34 @@ public void decompose(final boolean decomposeIntrinsicsAndRotation, final boolea
 . The camera center defaults to the SVD null-space method (`computeCameraCenterSVD`), but two cheaper,
   interchangeable alternatives exist -- see "The camera center" below.
 
-The decomposed `PinholeCameraIntrinsicParameters`, `Rotation3D` and `Point3D` (center) are cached and are only
-recomputed the next time they are requested after any setter (`setInternalMatrix`, `setIntrinsicParameters`,
-`setCameraRotation`, ...) invalidates the cache; `areIntrinsicParametersAvailable()`, `isCameraRotationAvailable()`
-and `isCameraCenterAvailable()` report whether a cached value already exists without forcing a decomposition.
+[#cached-values]
+=== Cached values
+
+The decomposed `PinholeCameraIntrinsicParameters`, `Rotation3D` and `Point3D` (center) are cached.
+`areIntrinsicParametersAvailable()`, `isCameraRotationAvailable()` and `isCameraCenterAvailable()` report whether each
+value is available. A setter makes unavailable the values that it outdates, and their getters
+(`getIntrinsicParameters()`, `getCameraRotation()` and `getCameraCenter()`) then throw `NotAvailableException`: they are
+not recomputed on request, call `decompose()` again to obtain them.
+
+[cols="3,2",options="header"]
+|===
+|Setter |Values that become unavailable
+
+|`setInternalMatrix`, `setXAxisVanishingPoint`, `setYAxisVanishingPoint`, `setZAxisVanishingPoint`,
+`setHorizontalAxisPlane`, `setVerticalAxisPlane`, `setPrincipalPlane`
+|Intrinsic parameters, rotation and center
+
+|`setCameraRotation`, `rotate`, `setIntrinsicParameters`, `setIntrinsicParametersAndRotation`,
+`setImageOfWorldOrigin`, `setIntrinsicAndExtrinsicParameters` receiving the image of the world origin
+|Center
+
+|`setCameraCenter`, `pointAt`, `setIntrinsicAndExtrinsicParameters` receiving the camera center
+|None
+|===
+
+`setCameraRotation`, `rotate`, `setIntrinsicParameters` and `pointAt` need part of the current decomposition to rebuild
+the matrix, and compute it from the matrix when it is not available. `rotate` stores the combined rotation in a new
+instance, so it modifies neither the rotation that it receives nor the previous one.
 
 [#intrinsic-parameters]
 == Intrinsic parameters

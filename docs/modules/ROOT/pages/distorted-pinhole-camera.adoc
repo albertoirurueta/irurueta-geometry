@@ -230,8 +230,8 @@ explains.
 `DistortedPinholeCamera` was created (for instance with `setIntrinsicParameters`), the next call uses the new ones. If
 they are not available (for instance, a camera built from a raw 3x4 matrix), `convert` decomposes the camera with
 `decompose(true, false)`. This *modifies the cached values of the wrapped camera*: the intrinsic parameters and the
-rotation become available, and a cached camera center is discarded (it is computed again when requested). A camera
-whose matrix cannot be decomposed raises `CameraException`.
+rotation become available, and a cached camera center is discarded (`getCameraCenter()` throws `NotAvailableException`
+until the camera is decomposed again). A camera whose matrix cannot be decomposed raises `CameraException`.
 
 *`project` does not check the side of the camera.* The linear projection is a homogeneous product, so a point behind
 the camera gives the pixel of the opposite point through the camera center: stem:[(-0.2, 0.1, -2)] gives the same

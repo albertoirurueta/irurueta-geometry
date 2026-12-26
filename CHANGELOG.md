@@ -183,6 +183,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- `PinholeCamera` no longer returns outdated intrinsic parameters, camera rotation or camera center after a setter
+  modifies its matrix. Setters now make the values they outdate unavailable, so their getters throw
+  `NotAvailableException` until `decompose()` is called again: `setInternalMatrix`, the vanishing point setters and the
+  axis and principal plane setters clear all three values; `setCameraRotation`, `rotate`, `setIntrinsicParameters`,
+  `setIntrinsicParametersAndRotation`, `setImageOfWorldOrigin` and the `setIntrinsicAndExtrinsicParameters` overload
+  that receives the image of the world origin clear the camera center. In particular, `getCameraCenter()` now throws
+  where it returned an outdated center. `rotate` no longer modifies the rotation instance provided by the caller (#158).
 - A line built from two points, a plane built from three points, and the meet of two lines or of three planes could
   miss the elements that define them by more than the default locus threshold (about 0.1% of random inputs for lines
   and 0.6% for planes), because the SVD used a convergence tolerance of `1e-12`. A tighter tolerance is now used in
