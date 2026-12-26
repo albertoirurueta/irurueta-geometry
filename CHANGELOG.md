@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Added static `Quaternion.slerp` overloads for quaternions stored in `double[]` or `float[]` arrays with offsets, with
+  components in the order (a, b, c, d), scalar first (#151).
 - Added optional triangle groups (`getTriangleGroups`/`setTriangleGroups`) and extra vertex attributes
   (`getExtraAttributes`/`setExtraAttributes`) to `TriangleMesh3D`, kept by `MeshCleaner`,
   `QuadricEdgeCollapseMeshSimplifier` and `VertexClusteringMeshSimplifier` (simplified meshes share no vertex between
@@ -134,6 +136,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- `Quaternion.slerp` (static and instance methods, and `slerpAndReturnNew`) no longer normalizes its arguments, which
+  are now only read: code that relied on the call to normalize them must call `normalize()` itself. Arguments still do
+  not need to be unit quaternions. Results can differ from those of previous versions by rounding (#151).
 - **Breaking (source compatibility):** `RadialDistortion.distort(Point2D, Point2D)` and both `undistort` now declare
   `throws DistortionException`, which they raise when a coordinate of the point or of the result is not finite
   (before they returned `(NaN, NaN)`). The change is binary compatible, and callers (for example irurueta-ar) must
@@ -156,6 +161,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Fixed in `Quaternion.slerp`: it creates no objects (it did when the dot product of both quaternions was negative), and
+  very close quaternions, whose sine of the angle is almost zero, are interpolated using normalized linear interpolation
+  instead of losing precision. The `normalized` flag of the result is no longer left with its previous value (#151).
 - The lens distortion models handle invalid arguments in the same way: `distort` and `undistort` of the seven models
   throw `DistortionException` for a point with a `NaN` or infinite coordinate and for a result that is not finite
   (`ThinPrismFisheyeDistortion` and `DivisionDistortion` returned a wrong `(0, 0)` for a huge point), leaving the output

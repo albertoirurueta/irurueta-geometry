@@ -296,16 +296,46 @@ quaternion, algorithm 2.1).
 
 `Quaternion.slerp` (static and instance forms, `slerpAndReturnNew`) implements this formula with three guards:
 
-. it normalises both inputs *in place* before use (the arguments are modified if they were not unit quaternions);
-. if stem:[|\cos\theta_0|\ge 1] (equal or opposite quaternions, i.e. the same rotation) it returns stem:[\mathbf{q}_1]
-  to avoid dividing by stem:[\sin\theta_0=0];
-. if stem:[\cos\theta_0<0] it replaces stem:[\mathbf{q}_2] by stem:[-\mathbf{q}_2], which is the same rotation, so the
-  interpolation takes the shorter arc (angle stem:[\theta_0\le\pi/2] between the 4-vectors, i.e. a rotation of at most
-  stem:[\pi]).
+. quaternions do not need to be unit: each weight is divided by the norm of its quaternion, so the arguments are only
+  read and never modified (call `normalize()` to normalise them);
+. if stem:[\cos\theta_0<0] it uses stem:[-\mathbf{q}_2], which is the same rotation, so the interpolation takes the
+  shorter arc (angle stem:[\theta_0\le\pi/2] between the 4-vectors, i.e. a rotation of at most stem:[\pi]);
+. if stem:[|\cos\theta_0|>1-10^{-9}] (stem:[\theta_0] below about stem:[4.5\cdot10^{-5}] radians, including equal or
+  opposite quaternions, i.e. the same rotation) it uses normalised linear interpolation, the chord (lerp) of the figure
+  divided by its norm, to avoid dividing by stem:[\sin\theta_0\approx 0].
 
-It throws `IllegalArgumentException` when stem:[t\notin[0,1\]]. The implementation is the spherical interpolation described here (as the Javadoc of these methods states), and the
-chord (lerp) of the figure is *not* what is computed. The interpolation uses `acos` of the dot product, which is less accurate than an `atan2` form
-when the two quaternions are very close (Szeliski makes the same remark about preferring an arctangent).
+It throws `IllegalArgumentException` when stem:[t\notin[0,1\]] (a `NaN` stem:[t] is not rejected, and a zero quaternion
+produces `NaN` values). No objects are created, and the result instance can be one of the arguments.
+
+*Accuracy.* stem:[\theta_0] is computed as stem:[\operatorname{acos}|\cos\theta_0|], which is inaccurate for small
+angles (Szeliski makes the same remark about preferring an arctangent). Below the threshold of the third guard the angle
+is not needed: there the normalised lerp and slerp differ only at the level of double precision rounding, so the result
+is continuous across the threshold. Above it, the weights depend very little on the error of a small angle.
+
+[#interpolation-arrays]
+=== Quaternions stored in arrays
+
+Two more static overloads interpolate quaternions stored in `double[]` or `float[]` arrays, such as the keyframes of an
+animation, without creating any object:
+
+[source,java]
+----
+// keyframes: 4 values per quaternion, in the order a, b, c, d
+final var keyframes = new float[]{
+        1.0f, 0.0f, 0.0f, 0.0f,                  // identity
+        0.70710677f, 0.0f, 0.0f, 0.70710677f     // 90 degrees about z
+};
+final var pose = new float[4];
+Quaternion.slerp(keyframes, 0, keyframes, 4, 0.5, pose, 0);
+// pose is approximately {0.92388, 0, 0, 0.38268}: 45 degrees about z
+----
+
+* Each quaternion takes 4 consecutive values from its offset, in the order (a, b, c, d), with the *scalar part first*.
+  glTF and other formats store the scalar part last, so their values must be reordered.
+* The guards above apply. The `float[]` overload computes in `double` precision and rounds only when storing.
+* The three arrays can be the same one and their ranges can overlap.
+* `IllegalArgumentException` is thrown, leaving the result unmodified, when stem:[t\notin[0,1\]] or when an offset is
+  negative or has less than 4 values after it.
 
 [#jacobians]
 == Jacobians and rotation vectors

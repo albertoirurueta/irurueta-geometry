@@ -6,6 +6,16 @@ NOTE: This documentation was generated with the assistance of AI. Please report 
 
 == Unreleased
 
+* ♻️ *Behaviour change*: `Quaternion.slerp` and `slerpAndReturnNew` no longer normalise their arguments, which are now
+  only read. Code that relied on the call to normalise them must call `normalize()` itself. Results can differ from
+  those of previous versions by rounding. See xref:rotations.adoc#interpolation[Spherical interpolation]
+  (https://github.com/albertoirurueta/irurueta-geometry/issues/151[#151]).
+* ✨ New static `Quaternion.slerp` overloads for quaternions stored in `double[]` or `float[]` arrays with offsets,
+  in the order (a, b, c, d), scalar first
+  (https://github.com/albertoirurueta/irurueta-geometry/issues/151[#151]).
+* 🐛 `Quaternion.slerp` creates no objects, and very close quaternions are interpolated using normalised linear
+  interpolation instead of dividing by a sine close to zero
+  (https://github.com/albertoirurueta/irurueta-geometry/issues/151[#151]).
 * ✨ Mesh simplification of joined parts and per-face normals: `TriangleMesh3D` has optional triangle groups (one `int`
   per triangle) and extra vertex attributes (any number of `float` values per vertex), kept by both simplifiers and by
   `MeshCleaner`; with groups no vertex of a simplified mesh is used by two of them.

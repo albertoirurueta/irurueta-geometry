@@ -22,11 +22,11 @@
 <rect x="560" y="112" width="10" height="10" fill="#2563eb"/>
 <text x="578" y="121" font-size="12" fill="#334155">slerp(t) = [sin((1−t)θ₀) q₁ + sin(tθ₀) q₂] / sin θ₀</text>
 <rect x="560" y="146" width="10" height="10" fill="#475569"/>
-<text x="578" y="155" font-size="12" fill="#334155">θ₀ = acos(q₁·q₂), unit-norm result, constant angular speed</text>
+<text x="578" y="155" font-size="12" fill="#334155">θ₀ = acos|q₁·q₂|, unit-norm result, constant speed</text>
 <rect x="560" y="180" width="10" height="10" fill="#7c3aed"/>
 <text x="578" y="189" font-size="12" fill="#334155">if q₁·q₂ &lt; 0 the code replaces q₂ by −q₂ (shorter arc)</text>
 <rect x="560" y="214" width="10" height="10" fill="#475569"/>
-<text x="578" y="223" font-size="12" fill="#334155">if |q₁·q₂| ≥ 1 the code returns q₁ (avoids sin θ₀ = 0)</text>
+<text x="578" y="223" font-size="12" fill="#334155">if |q₁·q₂| &gt; 1 − 10⁻⁹: normalised lerp (sin θ₀ ≈ 0)</text>
 <rect x="560" y="248" width="10" height="10" fill="#dc2626"/>
 <text x="578" y="257" font-size="12" fill="#334155">lerp (dashed chord) is not unit norm and not constant speed</text>
 </svg>

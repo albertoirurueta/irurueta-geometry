@@ -17,11 +17,15 @@ package com.irurueta.geometry;
 
 import com.irurueta.algebra.*;
 import com.irurueta.statistics.UniformRandomizer;
+import com.sun.management.ThreadMXBean;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.lang.management.ManagementFactory;
+import java.util.Arrays;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 class QuaternionTest {
     private static final int ROTATION_COLS = 3;
@@ -36,6 +40,66 @@ class QuaternionTest {
     private static final double ABSOLUTE_ERROR = 1e-6;
 
     private static final double JACOBIAN_ERROR = 1e-6;
+
+    /**
+     * Maximum error of slerp results.
+     */
+    private static final double SLERP_ERROR = 1e-12;
+
+    /**
+     * Angle between two quaternions (as vectors of 4 components) where slerp switches to linear interpolation.
+     */
+    private static final double SLERP_THRESHOLD_ANGLE = Math.acos(1.0 - 1e-9);
+
+    /**
+     * Number of random cases checked by slerp tests.
+     */
+    private static final int SLERP_TIMES = 100;
+
+    /**
+     * Number of steps of the interpolation ratio checked by slerp tests.
+     */
+    private static final int SLERP_STEPS = 100;
+
+    /**
+     * Number of calls used to warm up before measuring allocated memory.
+     */
+    private static final int WARM_UP_CALLS = 20000;
+
+    /**
+     * Number of calls measured when checking allocated memory.
+     */
+    private static final int MEASURED_CALLS = 100000;
+
+    /**
+     * Value used to check that values outside the result range of an array are not modified.
+     */
+    private static final double UNTOUCHED = 1234.5;
+
+    /**
+     * Length of the arrays used to check slerp on arrays.
+     */
+    private static final int SLERP_ARRAY_LENGTH = 12;
+
+    /**
+     * Position of the 1st quaternion in arrays.
+     */
+    private static final int OFFSET1 = 1;
+
+    /**
+     * Position of the 2nd quaternion in arrays.
+     */
+    private static final int OFFSET2 = 3;
+
+    /**
+     * Position of the result in arrays.
+     */
+    private static final int RESULT_OFFSET = 5;
+
+    /**
+     * Number of quaternions used to check the memory allocated by slerp on arrays.
+     */
+    private static final int ALLOCATION_KEYFRAMES = 4;
 
     @Test
     void constants_whenChecked_haveExpectedValues() {
@@ -2549,5 +2613,590 @@ class QuaternionTest {
 
         assertEquals(0.5, q.getRotationAngle(), ABSOLUTE_ERROR);
         assertArrayEquals(q.getValues(), copy.getValues(), 0.0);
+    }
+
+    /**
+     * Arguments, unit or not, keep the same bits and normalized flag after any slerp overload.
+     */
+    @Test
+    void slerp_whenAnyArguments_doesNotModifyThem() {
+        final var randomizer = new UniformRandomizer();
+        for (var i = 0; i < SLERP_TIMES; i++) {
+            final var q1 = randomQuaternion(randomizer);
+            final var q2 = randomQuaternion(randomizer);
+            if (i % 2 == 0) {
+                q1.normalize();
+                q2.normalize();
+            }
+            // check both signs of the dot product
+            for (final var other : new Quaternion[]{q2, negate(q2)}) {
+                final var bits1 = rawBits(q1);
+                final var bits2 = rawBits(other);
+                final var normalized1 = q1.isNormalized();
+                final var normalized2 = other.isNormalized();
+                final var t = randomizer.nextDouble(0.0, 1.0);
+
+                q1.slerp(other, t, new Quaternion());
+                q1.slerpAndReturnNew(other, t);
+                Quaternion.slerp(q1, other, t, new Quaternion());
+                Quaternion.slerpAndReturnNew(q1, other, t);
+
+                assertArrayEquals(bits1, rawBits(q1));
+                assertArrayEquals(bits2, rawBits(other));
+                assertEquals(normalized1, q1.isNormalized());
+                assertEquals(normalized2, other.isNormalized());
+            }
+        }
+    }
+
+    /**
+     * Repeated calls allocate no memory, for any sign of the dot product and for close quaternions.
+     */
+    @Test
+    void slerp_whenCalledRepeatedly_allocatesNoMemory() {
+        final var bean = allocationBean();
+        final var randomizer = new UniformRandomizer();
+        final var q1 = randomQuaternion(randomizer);
+        q1.normalize();
+        final var q2 = randomQuaternion(randomizer);
+        q2.normalize();
+        final var negated = negate(q2);
+        final var close = rotate4d(q1, SLERP_THRESHOLD_ANGLE / 2.0);
+        final var result = new Quaternion();
+
+        for (var i = 0; i < WARM_UP_CALLS; i++) {
+            slerpAll(q1, q2, negated, close, (double) i / WARM_UP_CALLS, result);
+        }
+        final var before = bean.getCurrentThreadAllocatedBytes();
+        for (var i = 0; i < MEASURED_CALLS; i++) {
+            slerpAll(q1, q2, negated, close, (double) i / MEASURED_CALLS, result);
+        }
+        final var allocated = bean.getCurrentThreadAllocatedBytes() - before;
+
+        // less than one byte per call, to ignore unrelated allocations of the JVM
+        assertTrue(allocated < MEASURED_CALLS, "allocated bytes: " + allocated);
+    }
+
+    /**
+     * Using an argument as the result instance gives the same values as using a third instance.
+     */
+    @Test
+    void slerp_whenResultIsAnArgument_returnsSameValues() {
+        final var randomizer = new UniformRandomizer();
+        for (var i = 0; i < SLERP_TIMES; i++) {
+            final var q1 = randomQuaternion(randomizer);
+            final var q2 = i % 2 == 0 ? randomQuaternion(randomizer) : rotate4d(q1, SLERP_THRESHOLD_ANGLE / 2.0);
+            final var t = randomizer.nextDouble(0.0, 1.0);
+            final var expected = Quaternion.slerpAndReturnNew(q1, q2, t);
+
+            final var first = new Quaternion(q1);
+            Quaternion.slerp(first, q2, t, first);
+            final var second = new Quaternion(q2);
+            Quaternion.slerp(q1, second, t, second);
+            final var same = new Quaternion(q1);
+            Quaternion.slerp(same, same, t, same);
+
+            assertArrayEquals(expected.getValues(), first.getValues(), 0.0);
+            assertArrayEquals(expected.getValues(), second.getValues(), 0.0);
+            assertArrayEquals(Quaternion.slerpAndReturnNew(q1, q1, t).getValues(), same.getValues(), 0.0);
+        }
+    }
+
+    /**
+     * Close quaternions give a unit quaternion lying between both, which changes continuously with t.
+     */
+    @Test
+    void slerp_whenCloseQuaternions_returnsUnitQuaternionBetweenBoth() {
+        final var randomizer = new UniformRandomizer();
+        final var angles = new double[]{1e-12, 1e-11, 1e-10, 1e-9, 1e-8, 1e-7, 1e-6, 1e-5, 1e-4, 1e-3, 2e-3,
+                1.999 * SLERP_THRESHOLD_ANGLE, 2.001 * SLERP_THRESHOLD_ANGLE};
+        for (final var angle : angles) {
+            final var q1 = randomQuaternion(randomizer);
+            q1.normalize();
+            // half the rotation angle is the angle between quaternions as vectors of 4 components
+            final var q2 = rotate4d(q1, angle / 2.0);
+            final var total = angleBetween(q1, q2);
+            assertEquals(angle / 2.0, total, SLERP_ERROR);
+
+            var previous = q1;
+            for (var i = 0; i <= SLERP_STEPS; i++) {
+                final var result = Quaternion.slerpAndReturnNew(q1, q2, (double) i / SLERP_STEPS);
+
+                assertEquals(1.0, norm(result), SLERP_ERROR);
+                assertEquals(total, angleBetween(q1, result) + angleBetween(result, q2), SLERP_ERROR);
+                assertTrue(angleBetween(previous, result) <= total / SLERP_STEPS * 1.01 + SLERP_ERROR);
+                previous = result;
+            }
+            assertArrayEquals(q2.getValues(), previous.getValues(), SLERP_ERROR);
+        }
+    }
+
+    /**
+     * Interpolating a quaternion and its opposite gives the same rotation.
+     */
+    @Test
+    void slerp_whenOppositeQuaternions_returnsSameRotation() throws RotationException {
+        final var randomizer = new UniformRandomizer();
+        for (var i = 0; i < SLERP_TIMES; i++) {
+            final var q = randomQuaternion(randomizer);
+            q.normalize();
+            final var opposite = negate(q);
+            for (final var t : new double[]{0.0, 0.1, 0.25, 0.5, 0.75, 0.9, 1.0}) {
+                final var result = Quaternion.slerpAndReturnNew(q, opposite, t);
+
+                assertTrue(result.equals(q, SLERP_ERROR) || result.equals(opposite, SLERP_ERROR));
+            }
+        }
+    }
+
+    /**
+     * For unit arguments results are equal to the ones of the formula used previously.
+     */
+    @Test
+    void slerp_whenUnitQuaternions_returnsSameValuesAsPreviousFormula() {
+        final var randomizer = new UniformRandomizer();
+        for (var i = 0; i < SLERP_TIMES; i++) {
+            final var q1 = randomQuaternion(randomizer);
+            q1.normalize();
+            final var q2 = randomQuaternion(randomizer);
+            q2.normalize();
+            final var t = randomizer.nextDouble(0.0, 1.0);
+
+            final var result = Quaternion.slerpAndReturnNew(q1, q2, t);
+
+            assertArrayEquals(previousSlerp(q1, q2, t), result.getValues(), SLERP_ERROR);
+        }
+    }
+
+    /**
+     * A dot product equal to negative zero is not negative, hence the 2nd quaternion is not reversed.
+     */
+    @Test
+    void slerp_whenDotProductIsNegativeZero_returnsSecondQuaternionAtTheEnd() {
+        final var q1 = new Quaternion(1.0, 0.0, 0.0, 0.0);
+        final var q2 = new Quaternion(-0.0, -1.0, -1.0, -1.0);
+        q2.normalize();
+
+        final var result = Quaternion.slerpAndReturnNew(q1, q2, 1.0);
+
+        assertArrayEquals(q2.getValues(), result.getValues(), SLERP_ERROR);
+    }
+
+    /**
+     * The double array overload gives exactly the same values as the quaternion one.
+     */
+    @Test
+    void slerp_whenDoubleArrays_returnsSameValuesAsQuaternions() {
+        final var randomizer = new UniformRandomizer();
+        for (var i = 0; i < SLERP_TIMES; i++) {
+            final var q1 = randomQuaternion(randomizer);
+            final var q2 = secondQuaternion(randomizer, q1, i);
+            final var t = randomizer.nextDouble(0.0, 1.0);
+            final var expected = Quaternion.slerpAndReturnNew(q1, q2, t).getValues();
+
+            final var array1 = doubleArray(q1, OFFSET1);
+            final var array2 = doubleArray(q2, OFFSET2);
+            final var result = doubleArray(null, 0);
+            Quaternion.slerp(array1, OFFSET1, array2, OFFSET2, t, result, RESULT_OFFSET);
+
+            assertArrayEquals(insert(doubleArray(null, 0), expected, RESULT_OFFSET), result, 0.0);
+            assertArrayEquals(doubleArray(q1, OFFSET1), array1, 0.0);
+            assertArrayEquals(doubleArray(q2, OFFSET2), array2, 0.0);
+        }
+    }
+
+    /**
+     * The float array overload gives the values of the quaternion one rounded to float.
+     */
+    @Test
+    void slerp_whenFloatArrays_returnsSameValuesAsQuaternions() {
+        final var randomizer = new UniformRandomizer();
+        for (var i = 0; i < SLERP_TIMES; i++) {
+            final var original1 = randomQuaternion(randomizer);
+            final var original2 = secondQuaternion(randomizer, original1, i);
+            final var array1 = toFloat(doubleArray(original1, OFFSET1));
+            final var array2 = toFloat(doubleArray(original2, OFFSET2));
+            final var t = randomizer.nextDouble(0.0, 1.0);
+            // quaternions containing the values once rounded to float
+            final var q1 = quaternionAt(array1, OFFSET1);
+            final var q2 = quaternionAt(array2, OFFSET2);
+            final var expected = insert(doubleArray(null, 0),
+                    Quaternion.slerpAndReturnNew(q1, q2, t).getValues(), RESULT_OFFSET);
+
+            final var result = toFloat(doubleArray(null, 0));
+            Quaternion.slerp(array1, OFFSET1, array2, OFFSET2, t, result, RESULT_OFFSET);
+
+            assertArrayEquals(toFloat(expected), result, 0.0f);
+            assertArrayEquals(toFloat(doubleArray(original1, OFFSET1)), array1, 0.0f);
+            assertArrayEquals(toFloat(doubleArray(original2, OFFSET2)), array2, 0.0f);
+        }
+    }
+
+    /**
+     * The result can be stored in the array of the keyframes, even in ranges overlapping them.
+     */
+    @Test
+    void slerp_whenResultArrayIsAnArgument_returnsSameValues() {
+        final var randomizer = new UniformRandomizer();
+        for (var i = 0; i < SLERP_TIMES; i++) {
+            final var source = new double[SLERP_ARRAY_LENGTH];
+            for (var j = 0; j < SLERP_ARRAY_LENGTH; j++) {
+                source[j] = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+            }
+            final var floatSource = toFloat(source);
+            final var t = randomizer.nextDouble(0.0, 1.0);
+
+            // adjacent and overlapping keyframes
+            for (final var offset2 : new int[]{0, 2, Quaternion.N_PARAMS}) {
+                final var expected = new double[Quaternion.N_PARAMS];
+                Quaternion.slerp(source.clone(), 0, source.clone(), offset2, t, expected, 0);
+                final var floatExpected = new float[Quaternion.N_PARAMS];
+                Quaternion.slerp(floatSource.clone(), 0, floatSource.clone(), offset2, t, floatExpected, 0);
+
+                for (var offset = 0; offset <= SLERP_ARRAY_LENGTH - Quaternion.N_PARAMS; offset++) {
+                    final var array = source.clone();
+                    Quaternion.slerp(array, 0, array, offset2, t, array, offset);
+                    final var floatArray = floatSource.clone();
+                    Quaternion.slerp(floatArray, 0, floatArray, offset2, t, floatArray, offset);
+
+                    assertArrayEquals(insert(source.clone(), expected, offset), array, 0.0);
+                    final var floatResult = floatSource.clone();
+                    System.arraycopy(floatExpected, 0, floatResult, offset, Quaternion.N_PARAMS);
+                    assertArrayEquals(floatResult, floatArray, 0.0f);
+                }
+            }
+        }
+    }
+
+    /**
+     * Repeated calls on arrays allocate no memory.
+     */
+    @Test
+    void slerp_whenArraysCalledRepeatedly_allocatesNoMemory() {
+        final var bean = allocationBean();
+        final var randomizer = new UniformRandomizer();
+        final var q1 = randomQuaternion(randomizer);
+        q1.normalize();
+        final var q2 = randomQuaternion(randomizer);
+        q2.normalize();
+        final var keyframes = new double[ALLOCATION_KEYFRAMES * Quaternion.N_PARAMS];
+        insert(keyframes, q1.getValues(), 0);
+        insert(keyframes, q2.getValues(), Quaternion.N_PARAMS);
+        insert(keyframes, negate(q2).getValues(), 2 * Quaternion.N_PARAMS);
+        insert(keyframes, rotate4d(q1, SLERP_THRESHOLD_ANGLE / 2.0).getValues(), 3 * Quaternion.N_PARAMS);
+        final var floatKeyframes = toFloat(keyframes);
+        final var result = new double[Quaternion.N_PARAMS];
+        final var floatResult = new float[Quaternion.N_PARAMS];
+
+        for (var i = 0; i < WARM_UP_CALLS; i++) {
+            slerpAll(keyframes, floatKeyframes, (double) i / WARM_UP_CALLS, result, floatResult);
+        }
+        final var before = bean.getCurrentThreadAllocatedBytes();
+        for (var i = 0; i < MEASURED_CALLS; i++) {
+            slerpAll(keyframes, floatKeyframes, (double) i / MEASURED_CALLS, result, floatResult);
+        }
+        final var allocated = bean.getCurrentThreadAllocatedBytes() - before;
+
+        // less than one byte per call, to ignore unrelated allocations of the JVM
+        assertTrue(allocated < MEASURED_CALLS, "allocated bytes: " + allocated);
+    }
+
+    /**
+     * An invalid interpolation ratio or offset throws and leaves the result of the double overload unmodified.
+     */
+    @Test
+    void slerp_whenInvalidDoubleArrayArguments_throwsIllegalArgumentException() {
+        final var q = new double[SLERP_ARRAY_LENGTH];
+        final var shortArray = new double[Quaternion.N_PARAMS - 1];
+        final var result = doubleArray(null, 0);
+
+        for (final var t : new double[]{-0.1, 1.1}) {
+            assertThrows(IllegalArgumentException.class,
+                    () -> Quaternion.slerp(q, 0, q, 0, t, result, 0));
+        }
+        for (final var offset : invalidOffsets()) {
+            assertThrows(IllegalArgumentException.class,
+                    () -> Quaternion.slerp(q, offset, q, 0, 0.5, result, 0));
+            assertThrows(IllegalArgumentException.class,
+                    () -> Quaternion.slerp(q, 0, q, offset, 0.5, result, 0));
+            assertThrows(IllegalArgumentException.class,
+                    () -> Quaternion.slerp(q, 0, q, 0, 0.5, result, offset));
+        }
+        assertThrows(IllegalArgumentException.class,
+                () -> Quaternion.slerp(shortArray, 0, q, 0, 0.5, result, 0));
+        assertThrows(IllegalArgumentException.class,
+                () -> Quaternion.slerp(q, 0, shortArray, 0, 0.5, result, 0));
+        assertThrows(IllegalArgumentException.class,
+                () -> Quaternion.slerp(q, 0, q, 0, 0.5, shortArray, 0));
+
+        assertArrayEquals(doubleArray(null, 0), result, 0.0);
+        assertArrayEquals(new double[Quaternion.N_PARAMS - 1], shortArray, 0.0);
+    }
+
+    /**
+     * An invalid interpolation ratio or offset throws and leaves the result of the float overload unmodified.
+     */
+    @Test
+    void slerp_whenInvalidFloatArrayArguments_throwsIllegalArgumentException() {
+        final var q = new float[SLERP_ARRAY_LENGTH];
+        final var shortArray = new float[Quaternion.N_PARAMS - 1];
+        final var result = toFloat(doubleArray(null, 0));
+
+        for (final var t : new double[]{-0.1, 1.1}) {
+            assertThrows(IllegalArgumentException.class,
+                    () -> Quaternion.slerp(q, 0, q, 0, t, result, 0));
+        }
+        for (final var offset : invalidOffsets()) {
+            assertThrows(IllegalArgumentException.class,
+                    () -> Quaternion.slerp(q, offset, q, 0, 0.5, result, 0));
+            assertThrows(IllegalArgumentException.class,
+                    () -> Quaternion.slerp(q, 0, q, offset, 0.5, result, 0));
+            assertThrows(IllegalArgumentException.class,
+                    () -> Quaternion.slerp(q, 0, q, 0, 0.5, result, offset));
+        }
+        assertThrows(IllegalArgumentException.class,
+                () -> Quaternion.slerp(shortArray, 0, q, 0, 0.5, result, 0));
+        assertThrows(IllegalArgumentException.class,
+                () -> Quaternion.slerp(q, 0, shortArray, 0, 0.5, result, 0));
+        assertThrows(IllegalArgumentException.class,
+                () -> Quaternion.slerp(q, 0, q, 0, 0.5, shortArray, 0));
+
+        assertArrayEquals(toFloat(doubleArray(null, 0)), result, 0.0f);
+        assertArrayEquals(new float[Quaternion.N_PARAMS - 1], shortArray, 0.0f);
+    }
+
+    /**
+     * Gets the bean measuring allocated memory, skipping the test if it is not supported.
+     *
+     * @return the bean.
+     */
+    private static ThreadMXBean allocationBean() {
+        final var bean = ManagementFactory.getThreadMXBean();
+        assumeTrue(bean instanceof ThreadMXBean);
+        final var result = (ThreadMXBean) bean;
+        assumeTrue(result.isThreadAllocatedMemorySupported() && result.isThreadAllocatedMemoryEnabled());
+        return result;
+    }
+
+    /**
+     * Interpolates a quaternion with a distant, an opposite and a close one.
+     *
+     * @param q1      1st quaternion.
+     * @param q2      distant quaternion.
+     * @param negated opposite of the distant quaternion.
+     * @param close   close quaternion.
+     * @param t       interpolation ratio.
+     * @param result  instance where results are stored.
+     */
+    private static void slerpAll(final Quaternion q1, final Quaternion q2, final Quaternion negated,
+                                 final Quaternion close, final double t, final Quaternion result) {
+        Quaternion.slerp(q1, q2, t, result);
+        Quaternion.slerp(q1, negated, t, result);
+        Quaternion.slerp(q1, close, t, result);
+    }
+
+    /**
+     * Creates a random quaternion which is not normalized.
+     *
+     * @param randomizer a randomizer.
+     * @return a new quaternion.
+     */
+    private static Quaternion randomQuaternion(final UniformRandomizer randomizer) {
+        return new Quaternion(randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
+    }
+
+    /**
+     * Creates the opposite of a quaternion, which represents the same rotation.
+     *
+     * @param q a quaternion.
+     * @return a new quaternion.
+     */
+    private static Quaternion negate(final Quaternion q) {
+        return new Quaternion(-q.getA(), -q.getB(), -q.getC(), -q.getD());
+    }
+
+    /**
+     * Creates a quaternion forming the provided angle with a quaternion, as vectors of 4 components.
+     *
+     * @param q     a quaternion.
+     * @param angle angle in radians.
+     * @return a new quaternion having the same norm as q.
+     */
+    private static Quaternion rotate4d(final Quaternion q, final double angle) {
+        final var cos = Math.cos(angle);
+        final var sin = Math.sin(angle);
+        // (-b, a, -d, c) is orthogonal to (a, b, c, d) and has the same norm
+        return new Quaternion(cos * q.getA() - sin * q.getB(), cos * q.getB() + sin * q.getA(),
+                cos * q.getC() - sin * q.getD(), cos * q.getD() + sin * q.getC());
+    }
+
+    /**
+     * Computes the norm of a quaternion.
+     *
+     * @param q a quaternion.
+     * @return the norm.
+     */
+    private static double norm(final Quaternion q) {
+        return Math.sqrt(q.getA() * q.getA() + q.getB() * q.getB() + q.getC() * q.getC() + q.getD() * q.getD());
+    }
+
+    /**
+     * Computes the angle between two unit quaternions from the length of their chord, which is accurate for
+     * small angles.
+     *
+     * @param q1 1st unit quaternion.
+     * @param q2 2nd unit quaternion.
+     * @return the angle in radians.
+     */
+    private static double angleBetween(final Quaternion q1, final Quaternion q2) {
+        final var difference = new Quaternion(q1.getA() - q2.getA(), q1.getB() - q2.getB(),
+                q1.getC() - q2.getC(), q1.getD() - q2.getD());
+        return 2.0 * Math.asin(norm(difference) / 2.0);
+    }
+
+    /**
+     * Gets the bits of the values of a quaternion.
+     *
+     * @param q a quaternion.
+     * @return the bits of each value.
+     */
+    private static long[] rawBits(final Quaternion q) {
+        return new long[]{Double.doubleToRawLongBits(q.getA()), Double.doubleToRawLongBits(q.getB()),
+                Double.doubleToRawLongBits(q.getC()), Double.doubleToRawLongBits(q.getD())};
+    }
+
+    /**
+     * Interpolates two unit quaternions with the formula used before slerp was rewritten.
+     *
+     * @param q1 1st unit quaternion.
+     * @param q2 2nd unit quaternion.
+     * @param t  interpolation ratio.
+     * @return the interpolated values.
+     */
+    private static double[] previousSlerp(final Quaternion q1, final Quaternion q2, final double t) {
+        final var v1 = q1.getValues();
+        final var v2 = q2.getValues();
+        var dot = v1[0] * v2[0] + v1[1] * v2[1] + v1[2] * v2[2] + v1[3] * v2[3];
+        final var sign = dot < 0.0 ? -1.0 : 1.0;
+        dot = Math.abs(dot);
+
+        final var theta0 = Math.acos(dot);
+        final var theta = theta0 * t;
+        final var s2 = Math.sin(theta) / Math.sin(theta0);
+        final var s1 = Math.cos(theta) - dot * s2;
+
+        final var result = new double[Quaternion.N_PARAMS];
+        for (var i = 0; i < Quaternion.N_PARAMS; i++) {
+            result[i] = s1 * v1[i] + s2 * sign * v2[i];
+        }
+        return result;
+    }
+
+    /**
+     * Gets offsets which are not valid for arrays of {@value #SLERP_ARRAY_LENGTH} values.
+     *
+     * @return the offsets.
+     */
+    private static int[] invalidOffsets() {
+        return new int[]{Integer.MIN_VALUE, -1, SLERP_ARRAY_LENGTH - Quaternion.N_PARAMS + 1, Integer.MAX_VALUE};
+    }
+
+    /**
+     * Creates the 2nd quaternion of a test case, alternating distant ones having both signs of the dot product,
+     * close ones and unit ones.
+     *
+     * @param randomizer a randomizer.
+     * @param q1         1st quaternion, which is normalized in some cases.
+     * @param index      index of the test case.
+     * @return the 2nd quaternion.
+     */
+    private static Quaternion secondQuaternion(final UniformRandomizer randomizer, final Quaternion q1,
+                                               final int index) {
+        final var q2 = randomQuaternion(randomizer);
+        return switch (index % 4) {
+            case 0 -> q2;
+            case 1 -> negate(q2);
+            case 2 -> rotate4d(q1, SLERP_THRESHOLD_ANGLE / 2.0);
+            default -> {
+                q1.normalize();
+                q2.normalize();
+                yield q2;
+            }
+        };
+    }
+
+    /**
+     * Creates an array filled with {@value #UNTOUCHED}, optionally containing a quaternion.
+     *
+     * @param q      quaternion to be stored, or null.
+     * @param offset position where the quaternion is stored.
+     * @return a new array.
+     */
+    private static double[] doubleArray(final Quaternion q, final int offset) {
+        final var result = new double[SLERP_ARRAY_LENGTH];
+        Arrays.fill(result, UNTOUCHED);
+        if (q != null) {
+            insert(result, q.getValues(), offset);
+        }
+        return result;
+    }
+
+    /**
+     * Copies values into an array.
+     *
+     * @param array  destination array.
+     * @param values values to be copied.
+     * @param offset position where values are copied.
+     * @return the destination array.
+     */
+    private static double[] insert(final double[] array, final double[] values, final int offset) {
+        System.arraycopy(values, 0, array, offset, values.length);
+        return array;
+    }
+
+    /**
+     * Rounds values to float.
+     *
+     * @param values values to be rounded.
+     * @return a new array.
+     */
+    private static float[] toFloat(final double[] values) {
+        final var result = new float[values.length];
+        for (var i = 0; i < values.length; i++) {
+            result[i] = (float) values[i];
+        }
+        return result;
+    }
+
+    /**
+     * Creates a quaternion from the values stored in an array.
+     *
+     * @param array  array containing the values.
+     * @param offset position of the quaternion.
+     * @return a new quaternion.
+     */
+    private static Quaternion quaternionAt(final float[] array, final int offset) {
+        return new Quaternion(array[offset], array[offset + 1], array[offset + 2], array[offset + 3]);
+    }
+
+    /**
+     * Interpolates on arrays a quaternion with a distant, an opposite and a close one.
+     *
+     * @param keyframes      the four quaternions stored consecutively.
+     * @param floatKeyframes the same quaternions as floats.
+     * @param t              interpolation ratio.
+     * @param result         array where results are stored.
+     * @param floatResult    array where float results are stored.
+     */
+    private static void slerpAll(final double[] keyframes, final float[] floatKeyframes, final double t,
+                                 final double[] result, final float[] floatResult) {
+        for (var i = 1; i < ALLOCATION_KEYFRAMES; i++) {
+            final var offset = i * Quaternion.N_PARAMS;
+            Quaternion.slerp(keyframes, 0, keyframes, offset, t, result, 0);
+            Quaternion.slerp(floatKeyframes, 0, floatKeyframes, offset, t, floatResult, 0);
+        }
     }
 }
