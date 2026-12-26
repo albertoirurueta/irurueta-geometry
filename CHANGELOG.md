@@ -158,6 +158,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Linear `KeyframeTrack`s of types with a rotation now use `SlerpKeyframeInterpolator` of `irurueta-numerical`, which
+  interpolates the rotation spherically and the other components linearly in one evaluation. Results only differ by
+  rounding (#164).
 - Updated `irurueta-numerical` to 1.9.0-SNAPSHOT, `irurueta-algebra` to 1.8.0-SNAPSHOT, `irurueta-sorting` to
   1.5.0-SNAPSHOT and `irurueta-statistics` to 1.5.0-SNAPSHOT. Final versions of all of them are needed before the next
   release (#153).
