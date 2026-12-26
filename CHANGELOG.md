@@ -9,6 +9,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Added interpolation of points, vectors, rotations, transformations and pinhole cameras: `GeometryInterpolator`
+  between two values; `KeyframeTrack`, with step, linear, cubic Hermite and cubic Bezier modes built on the keyframe
+  interpolators of `irurueta-numerical`, evaluated by one `KeyframeTrack.Evaluator` per thread without creating objects;
+  and `KeyframeType`, which describes the components of each value (quaternions are (a, b, c, d), scalar first).
+  Rotation keyframes are sign aligned when a track is created, which differs from glTF only in cubic tracks with
+  consecutive quaternions having a negative dot product (#153).
 - Added `Transform4x4`, with static operations on 4x4 transformation matrices stored in `double[]` or `float[]` arrays with
   offsets that create no objects: `compose`, `multiply`, `invert`, `normalMatrix`, `decompose`, `transformPoints`,
   `transformVectors`, `perspective`, `orthographic` and conversions from and to `Matrix` and the 3D transformation
@@ -143,6 +149,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Updated `irurueta-numerical` to 1.9.0-SNAPSHOT, `irurueta-algebra` to 1.8.0-SNAPSHOT, `irurueta-sorting` to
+  1.5.0-SNAPSHOT and `irurueta-statistics` to 1.5.0-SNAPSHOT. Final versions of all of them are needed before the next
+  release (#153).
 - `Quaternion.slerp` (static and instance methods, and `slerpAndReturnNew`) no longer normalizes its arguments, which
   are now only read: code that relied on the call to normalize them must call `normalize()` itself. Arguments still do
   not need to be unit quaternions. Results can differ from those of previous versions by rounding (#151).

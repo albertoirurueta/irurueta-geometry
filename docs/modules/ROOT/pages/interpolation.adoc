@@ -1,0 +1,405 @@
+= Interpolation and keyframe tracks
+:description: Interpolate points, vectors, rotations, transformations and pinhole cameras in irurueta-geometry, between two values with GeometryInterpolator or along step, linear, cubic Hermite and cubic Bezier keyframe tracks with KeyframeTrack.
+:keywords: interpolation, keyframe animation, slerp, cubic Hermite spline, cubic Bezier, glTF animation, COLLADA, camera path, GeometryInterpolator, KeyframeTrack, KeyframeType
+
+NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
+
+Applications move a camera or an object between two poses, or replay the animations of a glTF, COLLADA or OpenUSD
+file. The package `com.irurueta.geometry` has three classes for this:
+
+[cols="1,3",options="header"]
+|===
+|Class |Purpose
+
+|`GeometryInterpolator` |Static methods that interpolate between two values.
+|`KeyframeTrack<T>` |Keyframes of an animated value, evaluated at any time through a `KeyframeTrack.Evaluator<T>`.
+|`KeyframeType<T>` |Says how each type of value is stored as a fixed number of `double` components.
+|===
+
+All of them write into an instance given by the caller. The keyframe modes are the interpolators of the
+https://github.com/albertoirurueta/irurueta-numerical[irurueta-numerical] library (`com.irurueta.numerical.interpolation`).
+Symbols follow xref:notation.adoc[].
+
+[#between-two-values]
+== Between two values
+
+`GeometryInterpolator.interpolate(a, b, t, result)` takes a factor stem:[t \in [0, 1\]]: 0 gives `a` and 1 gives
+`b`. Values that are interpolated linearly use
+
+[stem]
+++++
+\mathbf{v}(t) = (1 - t)\,\mathbf{a} + t\,\mathbf{b}
+++++
+
+which is exact at both ends.
+
+[cols="1,3",options="header"]
+|===
+|Arguments |What is interpolated
+
+|`Point2D`, `Point3D`
+|Inhomogeneous coordinates, linearly. Any class of point can be used in any argument. Points at infinity and points
+with non-finite coordinates are rejected.
+
+|`double[]`, `float[]`
+|Each component, linearly, over the whole arrays (which must have the same length) or over `count` values starting at
+an offset of each array. `float[]` values are computed in `double` precision. A result range can be exactly the range
+of an argument, but it cannot overlap it partially.
+
+|`Quaternion`
+|Spherically (slerp) through the shortest path, see xref:rotations.adoc#interpolation[Spherical interpolation].
+Arguments do not need to be unit quaternions, and the result is one.
+
+|`EuclideanTransformation3D`
+|Translation linearly and rotation with slerp, independently of each other (it is not a screw motion). The rotation of
+the result is a `Quaternion`.
+
+|`MetricTransformation3D`
+|As above, and the scale linearly. The three transformations must be metric, or none of them, so that a scale is never
+lost silently.
+
+|`PinholeCamera`
+|Center, focal lengths, principal point and skewness linearly, and rotation with slerp. See <<cameras>>.
+|===
+
+The result can be one of the arguments. Every argument is validated before anything is written.
+
+For a transformation, the rotation of the result is written in place when it already is a `Quaternion` that neither `a`
+nor `b` share with it; otherwise a new `Quaternion` is set into the result once. The translation is written into the
+translation array of the result. Hence a result must not share its rotation or its translation array with other
+objects, because they are modified.
+
+[#cameras]
+=== Cameras
+
+With stem:[\mathbf{P}_a = \mathbf{K}_a [\mathbf{R}_a \mid -\mathbf{R}_a \mathbf{C}_a\]] and
+stem:[\mathbf{P}_b] alike (xref:pinhole-camera.adoc#intrinsic-parameters[intrinsic parameters],
+xref:pinhole-camera.adoc[pinhole camera model]), the result is
+
+[stem]
+++++
+\mathbf{P}(t) = \mathbf{K}(t)\,[\mathbf{R}(t) \mid -\mathbf{R}(t)\,\mathbf{C}(t)],\qquad
+\mathbf{C}(t) = (1-t)\,\mathbf{C}_a + t\,\mathbf{C}_b,\qquad
+\mathbf{R}(t) = \operatorname{slerp}(\mathbf{R}_a, \mathbf{R}_b, t)
+++++
+
+where the five entries of stem:[\mathbf{K}(t)] are interpolated linearly.
+
+* The result has positive sign, stem:[+\mathbf{K} [\mathbf{R} \mid -\mathbf{R}\mathbf{C}\]], whatever the sign of the
+  matrices of the arguments.
+* Its intrinsic parameters, rotation (a `Quaternion`) and center are available without calling `decompose()`. Those
+  instances belong to the result and are overwritten by the next call: copy them if they are kept or given to another
+  camera.
+* The cached parameters of an argument are used when all of them are available and they still correspond to its matrix.
+  Otherwise (a camera that was not decomposed, or whose matrix was modified afterwards) a copy is decomposed. Arguments
+  are not modified.
+
+[#tracks]
+== Keyframe tracks
+
+A `KeyframeTrack<T>` is created from strictly increasing finite times stem:[t_0 < t_1 < \dots < t_{n-1}] and one value
+per time, given as a `List<T>` or as a packed `double[]` with the components of one keyframe after another. It is
+evaluated by an evaluator:
+
+[source,java]
+----
+final var track = KeyframeTrack.linear(KeyframeType.POINT_3D, times, points);
+final var evaluator = track.createEvaluator();
+
+final var result = new InhomogeneousPoint3D();
+evaluator.evaluate(time, result); // result is reused on every call
+----
+
+`getType()`, `getNumberOfKeyframes()`, `getFirstTime()` and `getLastTime()` describe a track. Everything is copied when
+the track is created, so changing the original lists, objects or arrays afterwards has no effect.
+
+[#component-order]
+=== Types and order of the components
+
+[cols="2,1,1,3",options="header"]
+|===
+|`KeyframeType` |Value |Components |Order
+
+|`POINT_2D` |`Point2D` |2 |x, y (inhomogeneous)
+|`POINT_3D` |`Point3D` |3 |x, y, z (inhomogeneous)
+|`vector(length)` |`double[]` |`length` |as in the array
+|`floatVector(length)` |`float[]` |`length` |as in the array
+|`QUATERNION` |`Quaternion` |4 |a, b, c, d, *scalar first*
+|`EUCLIDEAN_TRANSFORMATION_3D` |`EuclideanTransformation3D` |7 |translation (x, y, z), rotation (a, b, c, d)
+|`METRIC_TRANSFORMATION_3D` |`MetricTransformation3D` |8 |translation (x, y, z), rotation (a, b, c, d), scale
+|`PINHOLE_CAMERA` |`PinholeCamera` |12 |center (x, y, z), rotation (a, b, c, d), horizontal focal length, vertical
+focal length, horizontal principal point, vertical principal point, skewness
+|===
+
+This order applies to packed values, tangents and control points. glTF stores quaternions with the scalar *last*, as
+(x, y, z, w): reorder them as (w, x, y, z), including their tangents.
+
+[#modes]
+=== Modes
+
+For a time stem:[t] in segment stem:[k], that is stem:[t_k \le t < t_{k+1}], let
+stem:[\Delta_k = t_{k+1} - t_k] and stem:[s = (t - t_k)/\Delta_k].
+
+*Step* (`KeyframeTrack.step`). Each value is held until the next keyframe:
+
+[stem]
+++++
+\mathbf{v}(t) = \mathbf{v}_k
+++++
+
+*Linear* (`KeyframeTrack.linear`). Components are interpolated linearly, and the rotation of a type that has one with
+slerp through the shortest path:
+
+[stem]
+++++
+\mathbf{v}(t) = (1-s)\,\mathbf{v}_k + s\,\mathbf{v}_{k+1}
+++++
+
+*Cubic Hermite* (`KeyframeTrack.hermite`). Each keyframe has an incoming tangent stem:[\mathbf{a}_k] and an outgoing
+tangent stem:[\mathbf{b}_k], one value per keyframe and component, *per unit of time* as in the `CUBICSPLINE`
+interpolation of glTF:
+
+[stem]
+++++
+\mathbf{v}(t) = (2s^3 - 3s^2 + 1)\,\mathbf{v}_k + \Delta_k (s^3 - 2s^2 + s)\,\mathbf{b}_k
++ (-2s^3 + 3s^2)\,\mathbf{v}_{k+1} + \Delta_k (s^3 - s^2)\,\mathbf{a}_{k+1}
+++++
+
+*Cubic Bézier* (`KeyframeTrack.bezier`). Each segment has a start and an end control point in the plane (time, value),
+as in COLLADA. Each component follows the curve from stem:[P_0 = (t_k, v_k)] to stem:[P_3 = (t_{k+1}, v_{k+1})] with
+control points stem:[P_1] and stem:[P_2]:
+
+[stem]
+++++
+P(u) = (1-u)^3 P_0 + 3(1-u)^2 u\, P_1 + 3(1-u)\, u^2 P_2 + u^3 P_3,\qquad u \in [0, 1]
+++++
+
+and its value at time stem:[t] is the value coordinate of stem:[P(u)] for the stem:[u] whose time coordinate is
+stem:[t]. The times of the control points are clamped to their segment. Control values are given per segment and
+component (component stem:[c] of segment stem:[k] at position stem:[k \cdot m + c], with stem:[m] components). Control
+times are either shared by all components (one per segment) or given per component, and the start and end arrays of
+times must have the same length. A track with a single keyframe has empty control point arrays.
+
+Tangents and control points are not checked to be finite. Results obtained with non-finite ones are undefined.
+
+[#rotations-in-tracks]
+=== Rotations in tracks
+
+In the cubic modes the four components of a rotation are interpolated as any other component and then normalised. If a
+curve gives a quaternion that cannot be normalised (its norm is zero or not finite), the rotation of the keyframe
+starting the segment is used. Interpolated rotations are unit quaternions, also in step tracks.
+
+[#sign-alignment]
+==== Sign alignment, and how it differs from glTF
+
+stem:[\mathbf{q}] and stem:[-\mathbf{q}] are the same rotation. When a track is created, in every mode, a keyframe
+whose rotation has a negative dot product with the (already aligned) previous one is negated:
+
+[stem]
+++++
+\mathbf{q}_k \cdot \mathbf{q}_{k-1} < 0 \;\Rightarrow\; \mathbf{q}_k \leftarrow -\mathbf{q}_k
+++++
+
+together with the rotation components of its two tangents (Hermite), or the values of its adjacent control points
+(Bézier; control times are never negated). Consequently:
+
+* give tangents and control points for the signs of the keyframes as you provide them;
+* an evaluated quaternion can be the negation of the keyframe you gave, which is the same rotation;
+* glTF interpolates the components as they are stored. Results differ from it only in *cubic* tracks having such
+  consecutive keyframes, where glTF takes the long path and this library the short one.
+
+[#out-of-range]
+=== Times out of range
+
+Before the first keyframe the first value is held, and after the last one the last value, also for infinite times. A
+track with a single keyframe has the same value at any time. There is no extrapolation and no looping: wrap the time
+yourself to repeat an animation. A `NaN` time is rejected.
+
+[#threads]
+== Threads and evaluators
+
+[cols="1,3",options="header"]
+|===
+|Instance |Sharing
+
+|`KeyframeType`, `KeyframeTrack` |Immutable: any number of threads can share them.
+|`KeyframeTrack.Evaluator` |One per thread: it has its own buffer and remembers the last segment, which makes
+consecutive times faster without changing the results.
+|Arguments of `GeometryInterpolator` |Can be shared while no thread modifies them.
+|Result instances |One per thread.
+|===
+
+[#allocations]
+== When objects are created
+
+Evaluating a track creates no objects after the first call with a given result, whatever the class of the rotations of
+the keyframes, which are converted when the track is created. A transformation result whose rotation is not a
+`Quaternion` receives a new one on that first call.
+
+`GeometryInterpolator` creates no objects for points and vectors, nor when:
+
+* rotations are `Quaternion` instances. `MatrixRotation3D` and `AxisRotation3D` are converted into temporary
+  quaternions *on every call*;
+* cameras have their parameters available, matching their matrix, with `Quaternion` rotations (after the first call
+  with a result). A camera that has to be decomposed is copied on every call.
+
+[IMPORTANT]
+====
+`PinholeCamera.decompose()` produces a `MatrixRotation3D` rotation, so interpolating decomposed cameras still converts
+their rotations on every call. To interpolate the same two cameras repeatedly without creating objects, build them with
+`Quaternion` rotations, or use a `PINHOLE_CAMERA` track, which converts its keyframes once.
+====
+
+Exceptions thrown for invalid arguments are objects too.
+
+[#errors]
+== Errors
+
+Invalid arguments throw `IllegalArgumentException`:
+
+* any `null` argument or keyframe value;
+* a factor outside stem:[[0, 1\]], or `NaN`;
+* points at infinity or with non-finite coordinates;
+* quaternions with a zero or non-finite norm;
+* vectors of different lengths, negative offsets or counts, ranges exceeding their array, partially overlapping result
+  ranges, and `vector(length)` or `floatVector(length)` with a length below 1;
+* mixing metric and non-metric transformations;
+* cameras that cannot be decomposed, have their center at infinity or have non-finite parameters;
+* for tracks: no keyframes, a number of values different from the number of times, wrong lengths of packed values,
+  tangents or control points, times that are not finite and strictly increasing, non-finite keyframe components (vector
+  types accept any value);
+* `evaluate`: a `NaN` time, or a result that cannot receive the value (a vector with a wrong length, or a metric
+  transformation in a Euclidean track).
+
+[#examples]
+== Examples
+
+Both examples were compiled and run against the classes of this repository.
+
+=== A camera between two poses
+
+[source,java]
+----
+import com.irurueta.geometry.GeometryInterpolator;
+import com.irurueta.geometry.InhomogeneousPoint3D;
+import com.irurueta.geometry.PinholeCamera;
+import com.irurueta.geometry.PinholeCameraIntrinsicParameters;
+import com.irurueta.geometry.Quaternion;
+
+import java.util.Locale;
+
+public class CameraBetweenPoses {
+    public static void main(final String[] args) throws Exception {
+        final var axis = new double[]{0.0, 1.0, 0.0};
+        // quaternion rotations, so that repeated calls create no objects
+        final var start = new PinholeCamera(new PinholeCameraIntrinsicParameters(800.0, 800.0, 320.0, 240.0, 0.0),
+                new Quaternion(axis, 0.0), new InhomogeneousPoint3D(0.0, 0.0, -5.0));
+        final var end = new PinholeCamera(new PinholeCameraIntrinsicParameters(1000.0, 1000.0, 320.0, 240.0, 0.0),
+                new Quaternion(axis, Math.PI / 2.0), new InhomogeneousPoint3D(5.0, 0.0, 0.0));
+
+        final var camera = new PinholeCamera();
+        for (var i = 0; i <= 4; i++) {
+            final var t = i / 4.0;
+            GeometryInterpolator.interpolate(start, end, t, camera);
+
+            // parameters are available without decomposing the result
+            final var center = camera.getCameraCenter();
+            final var focal = camera.getIntrinsicParameters().getHorizontalFocalLength();
+            final var angle = ((Quaternion) camera.getCameraRotation()).getRotationAngle();
+            System.out.printf(Locale.ROOT, "t=%.2f center=(%.2f, %.2f, %.2f) focal=%.0f angle=%.1f%n", t,
+                    center.getInhomX(), center.getInhomY(), center.getInhomZ(), focal, Math.toDegrees(angle));
+        }
+    }
+}
+----
+
+It prints:
+
+----
+t=0.00 center=(0.00, 0.00, -5.00) focal=800 angle=0.0
+t=0.25 center=(1.25, 0.00, -3.75) focal=850 angle=22.5
+t=0.50 center=(2.50, 0.00, -2.50) focal=900 angle=45.0
+t=0.75 center=(3.75, 0.00, -1.25) focal=950 angle=67.5
+t=1.00 center=(5.00, 0.00, 0.00) focal=1000 angle=90.0
+----
+
+=== A track evaluated on each frame
+
+[source,java]
+----
+import com.irurueta.geometry.KeyframeTrack;
+import com.irurueta.geometry.KeyframeType;
+import com.irurueta.geometry.MetricTransformation3D;
+import com.irurueta.geometry.Quaternion;
+
+import java.util.List;
+import java.util.Locale;
+
+public class AnimatedObject {
+    public static void main(final String[] args) {
+        final var axis = new double[]{0.0, 0.0, 1.0};
+        final var poses = List.of(
+                new MetricTransformation3D(new Quaternion(axis, 0.0), new double[]{0.0, 0.0, 0.0}, 1.0),
+                new MetricTransformation3D(new Quaternion(axis, Math.PI / 2.0), new double[]{2.0, 0.0, 0.0}, 2.0),
+                new MetricTransformation3D(new Quaternion(axis, Math.PI), new double[]{2.0, 2.0, 0.0}, 1.0));
+        final var times = new double[]{0.0, 1.0, 2.0};
+
+        // immutable: it can be shared by several threads, each one with its own evaluator and result
+        final var track = KeyframeTrack.linear(KeyframeType.METRIC_TRANSFORMATION_3D, times, poses);
+        final var evaluator = track.createEvaluator();
+        final var pose = new MetricTransformation3D();
+
+        // one frame every half second, also before the first keyframe and after the last one
+        for (var frame = -1; frame <= 5; frame++) {
+            final var time = frame * 0.5;
+            evaluator.evaluate(time, pose);
+
+            final var translation = pose.getTranslation();
+            final var angle = ((Quaternion) pose.getRotation()).getRotationAngle();
+            System.out.printf(Locale.ROOT, "time=%.1f translation=(%.2f, %.2f, %.2f) angle=%.1f scale=%.2f%n", time,
+                    translation[0], translation[1], translation[2], Math.toDegrees(angle), pose.getScale());
+        }
+    }
+}
+----
+
+It prints:
+
+----
+time=-0.5 translation=(0.00, 0.00, 0.00) angle=0.0 scale=1.00
+time=0.0 translation=(0.00, 0.00, 0.00) angle=0.0 scale=1.00
+time=0.5 translation=(1.00, 0.00, 0.00) angle=45.0 scale=1.50
+time=1.0 translation=(2.00, 0.00, 0.00) angle=90.0 scale=2.00
+time=1.5 translation=(2.00, 1.00, 0.00) angle=135.0 scale=1.50
+time=2.0 translation=(2.00, 2.00, 0.00) angle=180.0 scale=1.00
+time=2.5 translation=(2.00, 2.00, 0.00) angle=180.0 scale=1.00
+----
+
+[#key-classes]
+== Key classes
+
+[cols="2,3",options="header"]
+|===
+|Class |Source and Javadoc
+
+|`GeometryInterpolator`
+|https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/GeometryInterpolator.java[Source] +
+https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/GeometryInterpolator.html[Javadoc]
+
+|`KeyframeTrack`
+|https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/KeyframeTrack.java[Source] +
+https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/KeyframeTrack.html[Javadoc]
+
+|`KeyframeType`
+|https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/KeyframeType.java[Source] +
+https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/KeyframeType.html[Javadoc]
+|===
+
+== Related pages
+
+* xref:rotations.adoc#interpolation[Spherical interpolation (slerp)] -- the formula and guards used for rotations.
+* xref:transformations.adoc[] -- the Euclidean and metric transformations interpolated here.
+* xref:pinhole-camera.adoc[] -- the camera model and its decomposition.
+* xref:transform-arrays.adoc[] -- `Transform4x4`, to turn an interpolated transformation into a matrix on arrays.
+* xref:reference.adoc#bib-gltf-interpolation[glTF 2.0, interpolation] -- the specification followed by the cubic
+  Hermite mode.

@@ -6,6 +6,14 @@ NOTE: This documentation was generated with the assistance of AI. Please report 
 
 == Unreleased
 
+* ✨ New interpolation of points, vectors, rotations, transformations and pinhole cameras: `GeometryInterpolator`
+  between two values, and `KeyframeTrack` along step, linear, cubic Hermite and cubic Bézier keyframes, evaluated by
+  one evaluator per thread without creating objects. Rotation keyframes are sign aligned, which differs from glTF in
+  some cubic tracks. See xref:interpolation.adoc[]
+  (https://github.com/albertoirurueta/irurueta-geometry/issues/153[#153]).
+* ♻️ Dependencies: `irurueta-numerical` 1.9.0-SNAPSHOT, `irurueta-algebra` 1.8.0-SNAPSHOT, `irurueta-sorting`
+  1.5.0-SNAPSHOT and `irurueta-statistics` 1.5.0-SNAPSHOT. Final versions are needed before the next release
+  (https://github.com/albertoirurueta/irurueta-geometry/issues/153[#153]).
 * ✨ New `Transform4x4`, with static operations on 4x4 transforms stored in column-major `double[]` or `float[]` arrays
   that create no objects: compose, multiply, invert, normal matrix, decompose, transform points and vectors,
   perspective and orthographic projections, and conversions from and to `Matrix` and the 3D transformation classes.

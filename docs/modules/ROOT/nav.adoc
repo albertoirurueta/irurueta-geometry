@@ -6,6 +6,7 @@
 ** xref:transformations.adoc[]
 ** xref:rotations.adoc[]
 ** xref:transform-arrays.adoc[]
+** xref:interpolation.adoc[]
 ** xref:points-lines-planes.adoc[]
 ** xref:conics-quadrics.adoc[]
 ** xref:triangles-polygons.adoc[]
