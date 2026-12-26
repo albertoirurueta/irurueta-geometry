@@ -9,6 +9,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Added `Transform4x4`, with static operations on 4x4 transformation matrices stored in `double[]` or `float[]` arrays with
+  offsets that create no objects: `compose`, `multiply`, `invert`, `normalMatrix`, `decompose`, `transformPoints`,
+  `transformVectors`, `perspective`, `orthographic` and conversions from and to `Matrix` and the 3D transformation
+  classes. Matrices are in column-major order (the one expected by `glUniformMatrix4fv`), quaternions are (a, b, c, d),
+  scalar first (glTF stores the scalar last), `decompose` returns a negative X scale for mirrored matrices, and `invert`,
+  `normalMatrix`, `decompose` and `toTransformation` of affine transformations return `false` when the result cannot be
+  obtained (#152).
 - Added static `Quaternion.slerp` overloads for quaternions stored in `double[]` or `float[]` arrays with offsets, with
   components in the order (a, b, c, d), scalar first (#151).
 - Added optional triangle groups (`getTriangleGroups`/`setTriangleGroups`) and extra vertex attributes

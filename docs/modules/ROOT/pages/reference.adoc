@@ -521,6 +521,12 @@ is detailed in <<bib-nr-voronoi>>.
 
 === Web resources and code
 
+[[bib-gltf]]
+* The Khronos Group, _glTF 2.0 Specification_, section "Projection Matrices",
+  https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#projection-matrices[registry.khronos.org]. The perspective
+  (finite and infinite) and orthographic matrices of `Transform4x4`, cited in its Javadoc. The formulas documented were
+  read from the library's source. Used by: xref:transform-arrays.adoc[].
+
 [[bib-opencv-calib3d]]
 * OpenCV, _Camera Calibration and 3D Reconstruction_ (`calib3d`), including the fisheye model,
   https://docs.opencv.org/4.x/d9/d0c/group__calib3d.html[docs.opencv.org]. Distortion coefficient order and models.

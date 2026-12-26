@@ -556,6 +556,8 @@ https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/iruruet
 == Related pages
 
 * xref:notation.adoc[] -- symbols and the section template used on this page.
+* xref:transform-arrays.adoc[] -- `Transform4x4` composes and decomposes 4&#215;4 transforms with rotations given as
+  scalar-first quaternions in arrays.
 * xref:transformations.adoc[] -- Euclidean and metric transformations embed a `Rotation2D`/`Rotation3D`; rotations of
   points, lines, planes, conics and cameras follow the general transform rules.
 * xref:transformation-estimators.adoc#rotation-estimators[Transformation Estimators] -- estimating a `Rotation2D`/`Rotation3D`
