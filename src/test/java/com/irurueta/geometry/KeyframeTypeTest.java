@@ -16,12 +16,19 @@
 package com.irurueta.geometry;
 
 import com.irurueta.algebra.Matrix;
+import com.irurueta.geometry.distortion.DistortedPinholeCamera;
+import com.irurueta.geometry.distortion.Distortion;
+import com.irurueta.geometry.distortion.DivisionDistortion;
+import com.irurueta.geometry.distortion.FieldOfViewDistortion;
+import com.irurueta.geometry.distortion.InverseDistortion;
+import com.irurueta.geometry.distortion.RadialDistortion;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.Arrays;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -294,6 +301,89 @@ class KeyframeTypeTest {
     }
 
     /**
+     * Components are the parameters, followed for radial distortions by center, focal lengths and skew, and for
+     * distorted cameras preceded by the components of the camera.
+     *
+     * @throws Exception never expected.
+     */
+    @Test
+    void getNumberOfComponents_whenDistortionTypes_countsTheirValues() throws Exception {
+        final var radial = new RadialDistortion(new double[]{0.1, 0.2}, new InhomogeneousPoint2D(3.0, 4.0), 5.0,
+                6.0, 7.0);
+        final var radialType = KeyframeType.distortion(radial);
+        final var components = new double[radialType.getNumberOfComponents()];
+        radialType.read(radial, components, 0);
+
+        assertArrayEquals(new double[]{0.1, 0.2, 3.0, 4.0, 5.0, 6.0, 7.0}, components);
+        assertEquals(-1, radialType.getRotationPosition());
+
+        final var cameraType = KeyframeType.distortedPinholeCamera(radial);
+        assertEquals(19, cameraType.getNumberOfComponents());
+        assertEquals(3, cameraType.getRotationPosition());
+
+        final var value = new DistortedPinholeCamera(camera(0), radial);
+        final var all = new double[19];
+        cameraType.read(value, all, 0);
+        final var cameraComponents = new double[12];
+        KeyframeType.PINHOLE_CAMERA.read(value.getCamera(), cameraComponents, 0);
+        assertArrayEquals(cameraComponents, Arrays.copyOf(all, 12));
+        assertArrayEquals(components, Arrays.copyOfRange(all, 12, 19));
+    }
+
+    /**
+     * The template of a type is only used to create it, and keyframes of other models are rejected.
+     */
+    @Test
+    void distortion_whenValuesHaveAnotherModel_throwsIllegalArgumentException() {
+        assertThrows(IllegalArgumentException.class, () -> KeyframeType.distortion(null));
+        assertThrows(IllegalArgumentException.class, () -> KeyframeType.distortedPinholeCamera(null));
+
+        final var template = new RadialDistortion(0.1, 0.2);
+        final var type = KeyframeType.distortion(template);
+        template.setKParams(new double[]{1.0});
+        assertEquals(7, type.getNumberOfComponents());
+
+        final var times = new double[]{0.0};
+        final var valid = new RadialDistortion(0.1, 0.2);
+        final var shorter = new RadialDistortion(new double[]{0.1});
+        final var inverse = new InverseDistortion(new RadialDistortion(0.1, 0.2));
+        for (final var invalid : new Distortion[]{shorter, inverse, new DivisionDistortion(0.1), null}) {
+            assertThrows(IllegalArgumentException.class,
+                    () -> KeyframeTrack.linear(type, times, Arrays.asList(invalid)));
+        }
+        final var inverseType = KeyframeType.distortion(inverse);
+        assertThrows(IllegalArgumentException.class,
+                () -> KeyframeTrack.step(inverseType, times, List.<Distortion>of(valid)));
+        assertThrows(IllegalArgumentException.class, () -> KeyframeTrack.step(inverseType, times,
+                List.<Distortion>of(new InverseDistortion(new DivisionDistortion(0.1)))));
+    }
+
+    /**
+     * Keyframes whose components are not valid for the model, or are not finite, are rejected when the track is
+     * created.
+     */
+    @Test
+    void distortion_whenKeyframeIsOutOfTheModelRange_throwsIllegalArgumentException() {
+        final var times = new double[]{0.0};
+        final var fieldOfView = KeyframeType.distortion(new FieldOfViewDistortion(0.5));
+        assertThrows(IllegalArgumentException.class,
+                () -> KeyframeTrack.linear(fieldOfView, times, new double[]{4.0}));
+
+        final var radial = KeyframeType.distortion(new InverseDistortion(new RadialDistortion(new double[]{0.1})));
+        // the horizontal focal length is zero
+        assertThrows(IllegalArgumentException.class,
+                () -> KeyframeTrack.linear(radial, times, new double[]{0.1, 0.0, 0.0, 0.0, 1.0, 0.0}));
+        assertThrows(IllegalArgumentException.class,
+                () -> KeyframeTrack.linear(radial, times, new double[]{Double.NaN, 0.0, 0.0, 1.0, 1.0, 0.0}));
+
+        final var camera = KeyframeType.distortedPinholeCamera(new FieldOfViewDistortion(0.5));
+        final var values = new double[13];
+        camera.read(new DistortedPinholeCamera(camera(0), new FieldOfViewDistortion(0.5)), values, 0);
+        values[12] = -1.0;
+        assertThrows(IllegalArgumentException.class, () -> KeyframeTrack.step(camera, times, values));
+    }
+
+    /**
      * Asserts the number of components and rotation position of a type.
      *
      * @param components       expected number of components.
@@ -326,6 +416,19 @@ class KeyframeTypeTest {
      */
     private static double[] axis() {
         return new double[]{0.0, 0.6, 0.8};
+    }
+
+    /**
+     * Creates a decomposed camera with a quaternion rotation.
+     *
+     * @param index value changing its parameters.
+     * @return the camera.
+     */
+    private static PinholeCamera camera(final int index) {
+        return new PinholeCamera(
+                new PinholeCameraIntrinsicParameters(100.0 + 10.0 * index, 110.0, 10.0 + index, 20.0, 0.1),
+                new Quaternion(axis(), 0.3 + 0.4 * index),
+                new InhomogeneousPoint3D(index, 2.0, -3.0));
     }
 
     /**

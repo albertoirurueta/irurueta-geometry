@@ -19,6 +19,8 @@ import com.irurueta.geometry.distortion.BrownConradyDistortion;
 import com.irurueta.geometry.distortion.DistortedPinholeCamera;
 import com.irurueta.geometry.distortion.Distortion;
 import com.irurueta.geometry.distortion.DistortionKind;
+import com.irurueta.geometry.distortion.DivisionDistortion;
+import com.irurueta.geometry.distortion.FieldOfViewDistortion;
 import com.irurueta.geometry.distortion.InverseDistortion;
 import com.irurueta.geometry.distortion.RadialDistortion;
 import com.sun.management.ThreadMXBean;
@@ -65,6 +67,16 @@ class KeyframeTrackTest {
      * Tolerance for values of cameras, which are decomposed from their matrices.
      */
     private static final double CAMERA_ERROR = 1e-7;
+
+    /**
+     * Tolerance for rotations that must not turn.
+     */
+    private static final double ROTATION_ERROR = 1e-12;
+
+    /**
+     * Time halfway between two keyframes at times zero and one.
+     */
+    private static final double HALF = 0.5;
 
     /**
      * Times of the keyframes.
@@ -774,6 +786,107 @@ class KeyframeTrackTest {
     }
 
     /**
+     * Results of another model of distortion are rejected, without modifying them.
+     */
+    @Test
+    void evaluate_whenResultHasAnotherModel_throwsIllegalArgumentException() {
+        // the template of a type is only used to create it
+        final var template = new RadialDistortion(0.1, 0.2);
+        final var type = KeyframeType.distortion(template);
+        template.setKParams(new double[]{1.0});
+
+        final var times = new double[]{0.0};
+        final var valid = new RadialDistortion(0.1, 0.2);
+        final var shorter = new RadialDistortion(new double[]{0.1});
+        final var inverse = new InverseDistortion(new RadialDistortion(0.1, 0.2));
+        final var evaluator = KeyframeTrack.linear(type, times, List.<Distortion>of(valid)).createEvaluator();
+        final var other = new DivisionDistortion(0.7);
+        assertThrows(IllegalArgumentException.class, () -> evaluator.evaluate(0.0, shorter));
+        assertThrows(IllegalArgumentException.class, () -> evaluator.evaluate(0.0, inverse));
+        assertThrows(IllegalArgumentException.class, () -> evaluator.evaluate(0.0, other));
+        assertThrows(IllegalArgumentException.class, () -> evaluator.evaluate(0.0, null));
+        assertEquals(0.7, other.getLambda());
+        assertArrayEquals(new double[]{0.1}, shorter.getParameters());
+
+        final var cameraType = KeyframeType.distortedPinholeCamera(valid);
+        final var cameraEvaluator = KeyframeTrack.linear(cameraType, times,
+                List.of(new DistortedPinholeCamera(camera(0), valid))).createEvaluator();
+        final var result = new DistortedPinholeCamera(new PinholeCamera(), new DivisionDistortion(0.7));
+        final var matrix = result.getCamera().getInternalMatrix();
+        assertThrows(IllegalArgumentException.class, () -> cameraEvaluator.evaluate(0.0, result));
+        assertThrows(IllegalArgumentException.class, () -> cameraEvaluator.evaluate(0.0, null));
+        assertArrayEquals(matrix.getBuffer(), result.getCamera().getInternalMatrix().getBuffer());
+    }
+
+    /**
+     * A cubic curve going out of the range of the model makes the evaluation fail, without modifying the result.
+     */
+    @Test
+    void evaluate_whenCubicCurveLeavesTheModelRange_throwsIllegalArgumentException() {
+        final var times = new double[]{0.0, 1.0};
+        final var type = KeyframeType.distortion(new FieldOfViewDistortion(0.1));
+        final var track = KeyframeTrack.hermite(type, times, new double[]{0.1, 0.1}, new double[2],
+                new double[]{-10.0, 0.0});
+        final var result = new FieldOfViewDistortion(0.3);
+
+        assertThrows(IllegalArgumentException.class, () -> track.createEvaluator().evaluate(HALF, result));
+        assertEquals(0.3, result.getOmega());
+
+        final var cameraType = KeyframeType.distortedPinholeCamera(new FieldOfViewDistortion(0.1));
+        final var values = new double[26];
+        cameraType.read(new DistortedPinholeCamera(camera(0), new FieldOfViewDistortion(0.1)), values, 0);
+        cameraType.read(new DistortedPinholeCamera(camera(1), new FieldOfViewDistortion(0.1)), values, 13);
+        final var outTangents = new double[26];
+        outTangents[12] = -10.0;
+        final var cameraTrack = KeyframeTrack.hermite(cameraType, times, values, new double[26], outTangents);
+        final var cameraResult = distortedCamera(DistortionKind.FIELD_OF_VIEW_DISTORTION, 2);
+        final var expected = state(cameraResult);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> cameraTrack.createEvaluator().evaluate(HALF, cameraResult));
+        assertArrayEquals(expected, state(cameraResult));
+    }
+
+    /**
+     * A distorted camera whose rotation keyframes are a quaternion and its negation does not turn, in any mode.
+     *
+     * @param sign sign of the second rotation.
+     * @throws Exception never expected.
+     */
+    @ParameterizedTest
+    @ValueSource(doubles = {1.0, -1.0})
+    void evaluate_whenDistortedCameraRotationIsNegated_doesNotTurn(final double sign) throws Exception {
+        final var type = KeyframeType.distortedPinholeCamera(new DivisionDistortion(-0.1));
+        final var values = new double[26];
+        final var keyframe = distortedCamera(DistortionKind.DIVISION_DISTORTION, 0);
+        type.read(keyframe, values, 0);
+        type.read(keyframe, values, 13);
+        for (var i = 16; i < 20; i++) {
+            values[i] *= sign;
+        }
+        final var times = new double[]{0.0, 1.0};
+        final var zero = new double[26];
+        final var controlTimes = new double[]{0.3};
+        final var tracks = List.of(
+                KeyframeTrack.step(type, times, values),
+                KeyframeTrack.linear(type, times, values),
+                KeyframeTrack.hermite(type, times, values, zero, zero),
+                KeyframeTrack.bezier(type, times, values, controlTimes, Arrays.copyOf(values, 13), controlTimes,
+                        Arrays.copyOfRange(values, 13, 26)));
+        final var expected = (Quaternion) keyframe.getCamera().getCameraRotation();
+
+        for (final var track : tracks) {
+            final var evaluator = track.createEvaluator();
+            final var result = distortedCamera(DistortionKind.DIVISION_DISTORTION, 2);
+            for (final var time : new double[]{0.0, 0.25, HALF, 0.75, 1.0}) {
+                evaluator.evaluate(time, result);
+                final var rotation = (Quaternion) result.getCamera().getCameraRotation();
+                assertArrayEquals(expected.getValues(), rotation.getValues(), ROTATION_ERROR);
+            }
+        }
+    }
+
+    /**
      * Provides keyframes of every type. Rotations of transformations and cameras are of the three classes, and
      * cameras are not decomposed. There are keyframes of every model of distortion, and of distorted cameras.
      *
@@ -892,6 +1005,29 @@ class KeyframeTrackTest {
             }
         }
         return inverse ? new InverseDistortion(result) : result;
+    }
+
+    /**
+     * Creates a decomposed camera with a quaternion rotation.
+     *
+     * @param index value changing its parameters.
+     * @return the camera.
+     */
+    private static PinholeCamera camera(final int index) {
+        return new PinholeCamera(
+                new PinholeCameraIntrinsicParameters(100.0 + 10.0 * index, 110.0, 10.0 + index, 20.0, 0.1),
+                quaternion(0.3 + 0.4 * index), new InhomogeneousPoint3D(index, 2.0, -3.0));
+    }
+
+    /**
+     * Creates a distorted camera.
+     *
+     * @param kind  kind of distortion.
+     * @param index value changing its parameters.
+     * @return the distorted camera.
+     */
+    private static DistortedPinholeCamera distortedCamera(final DistortionKind kind, final int index) {
+        return new DistortedPinholeCamera(camera(index), distortion(kind, false, index));
     }
 
     /**
