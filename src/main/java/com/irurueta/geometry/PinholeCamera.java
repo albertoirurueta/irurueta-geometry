@@ -635,19 +635,14 @@ public class PinholeCamera extends Camera implements Serializable {
     public void decompose(final boolean decomposeIntrinsicsAndRotation, final boolean decomposeCameraCenter)
             throws CameraException {
         // clean up previous intrinsics, rotation and camera center
-        intrinsicParameters = null;
-        cameraRotation = null;
-        cameraCenter = null;
+        clearDecomposition();
         if (decomposeIntrinsicsAndRotation) {
             // compute new intrinsics and rotation
             computeIntrinsicsAndRotation();
         }
         if (decomposeCameraCenter) {
             // compute camera center
-            if (cameraCenter == null) {
-                cameraCenter = Point3D.create(CoordinatesType.HOMOGENEOUS_COORDINATES);
-            }
-            computeCameraCenterSVD(cameraCenter);
+            cameraCenter = computeCameraCenterSVD();
         }
     }
 
@@ -772,6 +767,8 @@ public class PinholeCamera extends Camera implements Serializable {
     /**
      * Sets internal matrix of this camera. Internal matrix of a pinhole camera
      * must have size 3x4 (i.e. 3 rows and 4 columns).
+     * Intrinsic parameters, camera rotation and camera center become unavailable until the camera is
+     * decomposed.
      *
      * @param internalMatrix internal matrix to be set
      * @throws WrongSizeException if provided matrix doesn't have size 3x4.
@@ -784,17 +781,15 @@ public class PinholeCamera extends Camera implements Serializable {
 
         this.internalMatrix = internalMatrix;
         cameraSignFixed = false;
-        intrinsicParameters = null;
-        cameraRotation = null;
-        cameraCenter = null;
+        clearDecomposition();
         normalized = false;
     }
 
     /**
      * Indicates if camera intrinsic parameters are available for retrieval.
      * Intrinsic parameters become available after camera decomposition (if
-     * intrinsic parameters are requested). And become unavailable when any
-     * camera parameters are modified.
+     * intrinsic parameters are requested) or after being set. And become unavailable when the internal matrix,
+     * a vanishing point or an axis or principal plane is set.
      *
      * @return true if camera intrinsic parameters are available, false
      * otherwise.
@@ -806,8 +801,8 @@ public class PinholeCamera extends Camera implements Serializable {
     /**
      * Indicates if camera rotation is available for retrieval.
      * Camera rotation become available after camera decomposition (if camera
-     * rotation is requested). And become unavailable when any camera parameters
-     * are modified.
+     * rotation is requested) or after being set. And become unavailable when the internal matrix, a vanishing
+     * point or an axis or principal plane is set.
      *
      * @return true if camera rotation is available, false otherwise.
      */
@@ -821,6 +816,7 @@ public class PinholeCamera extends Camera implements Serializable {
      * becomes non-normalized.
      * If the camera matrix is a negative multiple of the product of intrinsic parameters and the previous
      * rotation, it is negated first so that the camera center is kept when the rotation does not change.
+     * Camera center becomes unavailable until the camera is decomposed or a new center is set.
      *
      * @param cameraRotation Camera 3D rotation to be set.
      * @throws CameraException if there are numerical instabilities.
@@ -843,6 +839,7 @@ public class PinholeCamera extends Camera implements Serializable {
 
             // set new rotation
             this.cameraRotation = cameraRotation;
+            this.cameraCenter = null;
 
             // set new rotation on left 3x3 sub-matrix of internal pinhole camera
             // matrix
@@ -859,6 +856,8 @@ public class PinholeCamera extends Camera implements Serializable {
 
     /**
      * Combines current camera rotation with provided rotation.
+     * The resulting rotation is a new instance, so neither the provided rotation nor the previous one are
+     * modified. Camera center becomes unavailable until the camera is decomposed or a new center is set.
      *
      * @param cameraRotation Camera 3D rotation to be added to current rotation.
      * @throws CameraException if there are numerical instabilities.
@@ -869,10 +868,9 @@ public class PinholeCamera extends Camera implements Serializable {
             computeIntrinsicsAndRotation();
         }
 
-        // compute new rotation matrix and set it
-        this.cameraRotation.combine(cameraRotation);
-        // set new camera rotation
-        setCameraRotation(this.cameraRotation);
+        // compute new rotation without modifying the current instance, which might belong to the caller, and
+        // set it
+        setCameraRotation(this.cameraRotation.combineAndReturnNew(cameraRotation));
     }
 
     /**
@@ -881,6 +879,7 @@ public class PinholeCamera extends Camera implements Serializable {
      * The new rotation is a proper rotation (determinant +1) whose last row is
      * the unit vector going from the camera center to provided point. The
      * rotation of the camera around that direction is arbitrary.
+     * Camera center remains available, and intrinsic parameters and the new rotation become available.
      *
      * @param point Point to look at.
      * @throws CameraException thrown if operation cannot be done. This happens
@@ -891,11 +890,10 @@ public class PinholeCamera extends Camera implements Serializable {
         try {
             if (!isCameraCenterAvailable()) {
                 // compute camera center
-                if (cameraCenter == null) {
-                    cameraCenter = Point3D.create(CoordinatesType.HOMOGENEOUS_COORDINATES);
-                }
-                computeCameraCenterSVD(cameraCenter);
+                cameraCenter = computeCameraCenterSVD();
             }
+            // setting the rotation makes the camera center unavailable, although it is kept by this method
+            final var center = cameraCenter;
             if (!areIntrinsicParametersAvailable()) {
                 // Find intrinsics
                 computeIntrinsicsAndRotation();
@@ -905,9 +903,9 @@ public class PinholeCamera extends Camera implements Serializable {
             // inhomogeneous coordinates. This vector after normalization should
             // be the new principal vector
             final var mDiff = new Matrix(1, PINHOLE_CAMERA_MATRIX_ROWS);
-            mDiff.setElementAtIndex(0, point.getInhomX() - cameraCenter.getInhomX());
-            mDiff.setElementAtIndex(1, point.getInhomY() - cameraCenter.getInhomY());
-            mDiff.setElementAtIndex(2, point.getInhomZ() - cameraCenter.getInhomZ());
+            mDiff.setElementAtIndex(0, point.getInhomX() - center.getInhomX());
+            mDiff.setElementAtIndex(1, point.getInhomY() - center.getInhomY());
+            mDiff.setElementAtIndex(2, point.getInhomZ() - center.getInhomZ());
 
             final var norm = Utils.normF(mDiff);
             mDiff.multiplyByScalar(1.0 / norm);
@@ -942,13 +940,13 @@ public class PinholeCamera extends Camera implements Serializable {
             // does not change
             final var mp = internalMatrix.getSubmatrix(
                     0, 0, 2, 2);
-            final var center = new Matrix(PINHOLE_CAMERA_MATRIX_ROWS, 1);
-            center.setElementAtIndex(0, cameraCenter.getInhomX());
-            center.setElementAtIndex(1, cameraCenter.getInhomY());
-            center.setElementAtIndex(2, cameraCenter.getInhomZ());
+            final var centerMatrix = new Matrix(PINHOLE_CAMERA_MATRIX_ROWS, 1);
+            centerMatrix.setElementAtIndex(0, center.getInhomX());
+            centerMatrix.setElementAtIndex(1, center.getInhomY());
+            centerMatrix.setElementAtIndex(2, center.getInhomZ());
 
             // MP will be p4 (last column)
-            mp.multiply(center);
+            mp.multiply(centerMatrix);
             mp.multiplyByScalar(-1.0);
 
             // set last column of pinhole camera matrix
@@ -958,6 +956,7 @@ public class PinholeCamera extends Camera implements Serializable {
             // camera parameters have been modified, so we reset camera sign so that
             // it is checked afterward when needed
             cameraSignFixed = false;
+            cameraCenter = center;
         } catch (final WrongSizeException ignore) {
             // never happens
         } catch (final AlgebraException | InvalidRotationMatrixException e) {
@@ -972,6 +971,7 @@ public class PinholeCamera extends Camera implements Serializable {
      * If the camera matrix is a negative multiple of the product of the previous intrinsic parameters and
      * the rotation, it is negated first so that the camera center is kept when the intrinsic parameters do
      * not change.
+     * Camera center becomes unavailable until the camera is decomposed or a new center is set.
      *
      * @param intrinsicParameters intrinsic parameters to be set
      * @throws CameraException if there are numerical instabilities
@@ -998,6 +998,7 @@ public class PinholeCamera extends Camera implements Serializable {
             // never happens
         }
         this.intrinsicParameters = intrinsicParameters;
+        this.cameraCenter = null;
 
         // set new intrinsic parameters on left 3x3 sub-matrix of internal
         // pinhole camera matrix
@@ -1028,6 +1029,10 @@ public class PinholeCamera extends Camera implements Serializable {
     /**
      * Indicates if camera center has been decomposed and is available for
      * retrieval.
+     * Camera center becomes available after camera decomposition (if camera center is requested), after being
+     * set, or after calling {@link #pointAt(Point3D)}. And becomes unavailable when the internal matrix, the
+     * camera rotation, the intrinsic parameters, the image of the world origin, a vanishing point or an axis or
+     * principal plane is set.
      *
      * @return true if camera center is available, false otherwise.
      */
@@ -1038,6 +1043,7 @@ public class PinholeCamera extends Camera implements Serializable {
     /**
      * Sets 3D coordinates of camera center.
      * When setting camera center camera becomes not normalized.
+     * No cached values become unavailable: intrinsic parameters and camera rotation are kept as they were.
      *
      * @param cameraCenter camera center to be set.
      */
@@ -1077,6 +1083,7 @@ public class PinholeCamera extends Camera implements Serializable {
      * If the camera matrix is a negative multiple of the product of the previous intrinsic parameters and
      * rotation, it is negated first so that the camera center is kept when intrinsic parameters and
      * rotation do not change.
+     * Camera center becomes unavailable until the camera is decomposed or a new center is set.
      *
      * @param intrinsicParameters intrinsic camera parameters to be set.
      * @param rotation            3D camera rotation to be set.
@@ -1101,6 +1108,7 @@ public class PinholeCamera extends Camera implements Serializable {
 
             // set new rotation
             cameraRotation = rotation;
+            this.cameraCenter = null;
 
             // set new left 3x3 sub-matrix of internal pinhole camera matrix
             internalMatrix.setSubmatrix(0, 0, PINHOLE_CAMERA_MATRIX_ROWS - 1,
@@ -1118,6 +1126,7 @@ public class PinholeCamera extends Camera implements Serializable {
      * camera lens and sensor, and extrinsic parameters are parameters that
      * indicate camera location and orientation by providing the projected
      * coordinates of world origin and the camera 3D rotation.
+     * Camera center becomes unavailable until the camera is decomposed or a new center is set.
      *
      * @param intrinsicParameters    intrinsic parameters to be set.
      * @param rotation               camera rotation to be set.
@@ -1137,6 +1146,7 @@ public class PinholeCamera extends Camera implements Serializable {
      * camera lens and sensor, and extrinsic parameters are parameters that
      * indicate camera location and orientation by providing camera center
      * and the camera 3D rotation.
+     * Intrinsic parameters, camera rotation and camera center remain available.
      *
      * @param intrinsicParameters intrinsic parameters to be set.
      * @param rotation            camera rotation to be set.
@@ -1251,6 +1261,8 @@ public class PinholeCamera extends Camera implements Serializable {
     /**
      * Sets the projected 2D coordinates of the x-axis, which corresponds to its
      * vanishing point.
+     * Intrinsic parameters, camera rotation and camera center become unavailable until the camera is
+     * decomposed.
      *
      * @param xAxisVanishingPoint vanishing point of x-axis to be set.
      */
@@ -1266,6 +1278,7 @@ public class PinholeCamera extends Camera implements Serializable {
         internalMatrix.setElementAt(1, 0, homY);
         internalMatrix.setElementAt(2, 0, homW);
 
+        clearDecomposition();
         // set camera sign fixed and normalized
         cameraSignFixed = false;
         normalized = false;
@@ -1274,6 +1287,8 @@ public class PinholeCamera extends Camera implements Serializable {
     /**
      * Sets the projected 2D coordinates of the y-axis, which corresponds to its
      * vanishing point.
+     * Intrinsic parameters, camera rotation and camera center become unavailable until the camera is
+     * decomposed.
      *
      * @param yAxisVanishingPoint vanishing point of y-axis to be set.
      */
@@ -1289,6 +1304,7 @@ public class PinholeCamera extends Camera implements Serializable {
         internalMatrix.setElementAt(1, 1, homY);
         internalMatrix.setElementAt(2, 1, homW);
 
+        clearDecomposition();
         //set camera sign fixed and normalized
         cameraSignFixed = false;
         normalized = false;
@@ -1297,6 +1313,8 @@ public class PinholeCamera extends Camera implements Serializable {
     /**
      * Sets the projected 2D coordinates of the z axis, which corresponds to its
      * vanishing point.
+     * Intrinsic parameters, camera rotation and camera center become unavailable until the camera is
+     * decomposed.
      *
      * @param zAxisVanishingPoint vanishing point of z axis to be set.
      */
@@ -1312,6 +1330,7 @@ public class PinholeCamera extends Camera implements Serializable {
         internalMatrix.setElementAt(1, 2, homY);
         internalMatrix.setElementAt(2, 2, homW);
 
+        clearDecomposition();
         // set camera sign fixed and normalized
         cameraSignFixed = false;
         normalized = false;
@@ -1319,6 +1338,7 @@ public class PinholeCamera extends Camera implements Serializable {
 
     /**
      * Sets the projected 2D coordinates of the world origin (0, 0, 0).
+     * Camera center becomes unavailable until the camera is decomposed or a new center is set.
      *
      * @param imageOfWorldOrigin projected world origin to be set.
      */
@@ -1333,6 +1353,8 @@ public class PinholeCamera extends Camera implements Serializable {
         internalMatrix.setElementAt(0, 3, homX);
         internalMatrix.setElementAt(1, 3, homY);
         internalMatrix.setElementAt(2, 3, homW);
+
+        cameraCenter = null;
 
         // set normalized (no need to reset camera sign)
         normalized = false;
@@ -1427,6 +1449,8 @@ public class PinholeCamera extends Camera implements Serializable {
      * Sets plane formed by x and z retinal plane. x-axis is taken respect the
      * projected camera coordinates (i.e. retinal plane), and z-axis just points
      * in the direction that the camera is looking at.
+     * Intrinsic parameters, camera rotation and camera center become unavailable until the camera is
+     * decomposed.
      *
      * @param horizontalAxisPlane horizontal plane respect camera retinal plane
      *                            to be set.
@@ -1445,6 +1469,7 @@ public class PinholeCamera extends Camera implements Serializable {
         internalMatrix.setElementAt(1, 2, c);
         internalMatrix.setElementAt(1, 3, d);
 
+        clearDecomposition();
         // set camera sign fixed and normalized
         cameraSignFixed = false;
         normalized = false;
@@ -1454,6 +1479,8 @@ public class PinholeCamera extends Camera implements Serializable {
      * Sets plane formed by y and z retinal plane. y-axis is taken respect the
      * projected camera coordinates (i.e. retinal plane), and z-axis just points
      * in the direction that the camera is looking at.
+     * Intrinsic parameters, camera rotation and camera center become unavailable until the camera is
+     * decomposed.
      *
      * @param verticalAxisPlane vertical plane respect camera retinal plane to
      *                          be set.
@@ -1472,6 +1499,7 @@ public class PinholeCamera extends Camera implements Serializable {
         internalMatrix.setElementAt(0, 2, c);
         internalMatrix.setElementAt(0, 3, d);
 
+        clearDecomposition();
         // set camera sign fixed and normalized
         cameraSignFixed = false;
         normalized = false;
@@ -1482,6 +1510,8 @@ public class PinholeCamera extends Camera implements Serializable {
      * points get projected). Notice that the principal plane director vector
      * always points in the direction that the camera is looking at, and that
      * the camera center is locus of the principal plane.
+     * Intrinsic parameters, camera rotation and camera center become unavailable until the camera is
+     * decomposed.
      *
      * @param principalPlane principal plane to be set.
      */
@@ -1499,6 +1529,7 @@ public class PinholeCamera extends Camera implements Serializable {
         internalMatrix.setElementAt(2, 2, c);
         internalMatrix.setElementAt(2, 3, d);
 
+        clearDecomposition();
         // set camera sign fixed and normalized
         cameraSignFixed = false;
         normalized = false;
@@ -2272,16 +2303,21 @@ public class PinholeCamera extends Camera implements Serializable {
 
     /**
      * Indicates whether the cached parameters of a camera still correspond to its matrix, up to scale and sign.
-     * Some setters modify the matrix without updating all the cached parameters, which then become outdated.
+     * Setters do not leave outdated cached values, but the instances returned by getters can be modified by the
+     * caller.
      * <p>
      * The provided camera is only read, and buffers of this instance are used, so that no objects are created
      * after the first call.
      *
-     * @param camera   camera whose intrinsic parameters and center are available.
+     * @param camera   camera to be checked.
      * @param rotation rotation of the camera.
-     * @return true if the parameters correspond to the matrix.
+     * @return true if the parameters correspond to the matrix, false if they do not or if the intrinsic
+     * parameters or the center of the camera are not available.
      */
     boolean matchesParameters(final PinholeCamera camera, final Quaternion rotation) {
+        if (camera.intrinsicParameters == null || camera.cameraCenter == null) {
+            return false;
+        }
         if (matrixBuffer == null) {
             matrixBuffer = newMatrix(PINHOLE_CAMERA_MATRIX_ROWS, PINHOLE_CAMERA_MATRIX_COLS);
         }
@@ -2458,6 +2494,15 @@ public class PinholeCamera extends Camera implements Serializable {
             // never happens, since sizes are positive constants
             throw new IllegalStateException(e);
         }
+    }
+
+    /**
+     * Makes intrinsic parameters, camera rotation and camera center unavailable.
+     */
+    private void clearDecomposition() {
+        intrinsicParameters = null;
+        cameraRotation = null;
+        cameraCenter = null;
     }
 
     /**

@@ -98,8 +98,8 @@ where the five entries of stem:[\mathbf{K}(t)] are interpolated linearly.
   instances belong to the result and are overwritten by the next call: copy them if they are kept or given to another
   camera.
 * The cached parameters of an argument are used when all of them are available and they still correspond to its matrix.
-  Otherwise (a camera that was not decomposed, or whose matrix was modified afterwards) a copy is decomposed. Arguments
-  are not modified.
+  Otherwise (a camera that was not decomposed, a xref:pinhole-camera.adoc#cached-values[setter] that made a value
+  unavailable, or a cached instance modified by the caller) a copy is decomposed. Arguments are not modified.
 
 [#distortions]
 === Distortions

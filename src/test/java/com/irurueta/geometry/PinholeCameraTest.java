@@ -26,6 +26,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Random;
+import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -108,6 +109,58 @@ class PinholeCameraTest {
     private static final double FIXED_POINT_Z = 95.0;
     private static final double NEGATIVE_SCALE = -2.5;
     private static final double FIXED_ABSOLUTE_ERROR = 1e-9;
+    /**
+     * Value of new horizontal focal length used to modify a camera.
+     */
+    private static final double NEW_HORIZONTAL_FOCAL_LENGTH = 90.0;
+    /**
+     * Value of new vertical focal length used to modify a camera.
+     */
+    private static final double NEW_VERTICAL_FOCAL_LENGTH = 80.0;
+    /**
+     * Value of new skewness used to modify a camera.
+     */
+    private static final double NEW_SKEWNESS = 0.001;
+    /**
+     * Value of new horizontal principal point used to modify a camera.
+     */
+    private static final double NEW_HORIZONTAL_PRINCIPAL_POINT = 40.0;
+    /**
+     * Value of new vertical principal point used to modify a camera.
+     */
+    private static final double NEW_VERTICAL_PRINCIPAL_POINT = 30.0;
+    /**
+     * Value of new alpha degrees used to modify a camera.
+     */
+    private static final double NEW_ALPHA_DEGREES = -20.0;
+    /**
+     * Value of new beta degrees used to modify a camera.
+     */
+    private static final double NEW_BETA_DEGREES = 25.0;
+    /**
+     * Value of new gamma degrees used to modify a camera.
+     */
+    private static final double NEW_GAMMA_DEGREES = -30.0;
+    /**
+     * Value of new center x used to modify a camera.
+     */
+    private static final double NEW_CENTER_X = -5.0;
+    /**
+     * Value of new center y used to modify a camera.
+     */
+    private static final double NEW_CENTER_Y = 15.0;
+    /**
+     * Value of new center z used to modify a camera.
+     */
+    private static final double NEW_CENTER_Z = -25.0;
+    /**
+     * Value of new origin x used to modify a camera.
+     */
+    private static final double NEW_ORIGIN_X = 10.0;
+    /**
+     * Value of new origin y used to modify a camera.
+     */
+    private static final double NEW_ORIGIN_Y = 20.0;
 
     @Test
     void constants_whenChecked_haveExpectedValues() {
@@ -3661,6 +3714,244 @@ class PinholeCameraTest {
         assertFalse(camera.matchesParameters(camera, new Quaternion(0.0, 0.0, 0.0, 0.0)));
     }
 
+    /**
+     * Setting a new rotation clears the camera center, and keeps intrinsic parameters and rotation.
+     */
+    @Test
+    void setCameraRotation_whenDecomposed_clearsCenterAndKeepsOtherValues()
+            throws CameraException, NotAvailableException {
+        for (final var camera : decomposedCameras()) {
+            camera.setCameraRotation(newRotation());
+
+            assertCachedValues(camera, true, true, false);
+        }
+    }
+
+    /**
+     * Rotating the camera clears the camera center, and keeps intrinsic parameters and rotation.
+     */
+    @Test
+    void rotate_whenDecomposed_clearsCenterAndKeepsOtherValues() throws CameraException, NotAvailableException {
+        for (final var camera : decomposedCameras()) {
+            camera.rotate(newRotation());
+
+            assertCachedValues(camera, true, true, false);
+        }
+    }
+
+    /**
+     * Setting new intrinsic parameters clears the camera center, and keeps intrinsic parameters and rotation.
+     */
+    @Test
+    void setIntrinsicParameters_whenDecomposed_clearsCenterAndKeepsOtherValues()
+            throws CameraException, NotAvailableException {
+        for (final var camera : decomposedCameras()) {
+            camera.setIntrinsicParameters(newIntrinsic());
+
+            assertCachedValues(camera, true, true, false);
+        }
+    }
+
+    /**
+     * Setting new intrinsic parameters and rotation clears the camera center, and keeps the provided values.
+     */
+    @Test
+    void setIntrinsicParametersAndRotation_whenDecomposed_clearsCenterAndKeepsOtherValues()
+            throws CameraException, NotAvailableException {
+        for (final var camera : decomposedCameras()) {
+            camera.setIntrinsicParametersAndRotation(newIntrinsic(), newRotation());
+
+            assertCachedValues(camera, true, true, false);
+        }
+    }
+
+    /**
+     * Setting a new image of the world origin clears the camera center, and keeps intrinsic parameters and rotation.
+     */
+    @Test
+    void setImageOfWorldOrigin_whenDecomposed_clearsCenterAndKeepsOtherValues()
+            throws CameraException, NotAvailableException {
+        for (final var camera : decomposedCameras()) {
+            camera.setImageOfWorldOrigin(newImageOfWorldOrigin());
+
+            assertCachedValues(camera, true, true, false);
+        }
+    }
+
+    /**
+     * Setting the x-axis vanishing point clears all cached values until the camera is decomposed again.
+     */
+    @Test
+    void setXAxisVanishingPoint_whenDecomposed_clearsAllValues() throws CameraException, NotAvailableException {
+        assertClearsDecomposition(camera -> camera.setXAxisVanishingPoint(new HomogeneousPoint2D(100.0, 2.0, 0.5)));
+    }
+
+    /**
+     * Setting the y-axis vanishing point clears all cached values until the camera is decomposed again.
+     */
+    @Test
+    void setYAxisVanishingPoint_whenDecomposed_clearsAllValues() throws CameraException, NotAvailableException {
+        assertClearsDecomposition(camera -> camera.setYAxisVanishingPoint(new HomogeneousPoint2D(3.0, 150.0, 0.8)));
+    }
+
+    /**
+     * Setting the z-axis vanishing point clears all cached values until the camera is decomposed again.
+     */
+    @Test
+    void setZAxisVanishingPoint_whenDecomposed_clearsAllValues() throws CameraException, NotAvailableException {
+        assertClearsDecomposition(camera -> camera.setZAxisVanishingPoint(new HomogeneousPoint2D(40.0, 50.0, 1.0)));
+    }
+
+    /**
+     * Setting the horizontal axis plane clears all cached values until the camera is decomposed again.
+     */
+    @Test
+    void setHorizontalAxisPlane_whenDecomposed_clearsAllValues() throws CameraException, NotAvailableException {
+        assertClearsDecomposition(camera -> camera.setHorizontalAxisPlane(new Plane(0.1, 1.0, 0.2, 3.0)));
+    }
+
+    /**
+     * Setting the vertical axis plane clears all cached values until the camera is decomposed again.
+     */
+    @Test
+    void setVerticalAxisPlane_whenDecomposed_clearsAllValues() throws CameraException, NotAvailableException {
+        assertClearsDecomposition(camera -> camera.setVerticalAxisPlane(new Plane(1.0, 0.1, 0.3, -4.0)));
+    }
+
+    /**
+     * Setting the principal plane clears all cached values until the camera is decomposed again.
+     */
+    @Test
+    void setPrincipalPlane_whenDecomposed_clearsAllValues() throws CameraException, NotAvailableException {
+        assertClearsDecomposition(camera -> camera.setPrincipalPlane(new Plane(0.2, 0.1, 1.0, -5.0)));
+    }
+
+    /**
+     * Setting a new camera center keeps all cached values consistent with the matrix.
+     */
+    @Test
+    void setCameraCenter_whenDecomposed_keepsAllValues() throws CameraException, NotAvailableException {
+        for (final var camera : decomposedCameras()) {
+            camera.setCameraCenter(newCenter());
+
+            assertCachedValues(camera, true, true, true);
+        }
+    }
+
+    /**
+     * Pointing a decomposed camera keeps all cached values consistent with the matrix.
+     */
+    @Test
+    void pointAt_whenDecomposed_keepsAllValues() throws CameraException, NotAvailableException {
+        for (final var camera : decomposedCameras()) {
+            camera.pointAt(fixedPoint());
+
+            assertCachedValues(camera, true, true, true);
+        }
+    }
+
+    /**
+     * Pointing a camera that was not decomposed makes all values available and consistent with the matrix.
+     */
+    @Test
+    void pointAt_whenNotDecomposed_makesAllValuesAvailable() throws CameraException, NotAvailableException {
+        for (final var camera : new PinholeCamera[]{scaledCopy(fixedCamera(), 1.0), negativeFixedCamera()}) {
+            assertCachedValues(camera, false, false, false);
+
+            camera.pointAt(fixedPoint());
+
+            assertCachedValues(camera, true, true, true);
+        }
+    }
+
+    /**
+     * Setting all parameters using the image of the world origin clears the camera center.
+     */
+    @Test
+    void setIntrinsicAndExtrinsicParameters_whenImageOfWorldOrigin_clearsCenter()
+            throws CameraException, NotAvailableException {
+        for (final var camera : decomposedCameras()) {
+            camera.setIntrinsicAndExtrinsicParameters(newIntrinsic(), newRotation(), newImageOfWorldOrigin());
+
+            assertCachedValues(camera, true, true, false);
+        }
+    }
+
+    /**
+     * Setting all parameters using the camera center keeps all values available.
+     */
+    @Test
+    void setIntrinsicAndExtrinsicParameters_whenCameraCenter_keepsAllValues()
+            throws CameraException, NotAvailableException {
+        for (final var camera : decomposedCameras()) {
+            camera.setIntrinsicAndExtrinsicParameters(newIntrinsic(), newRotation(), newCenter());
+
+            assertCachedValues(camera, true, true, true);
+        }
+    }
+
+    /**
+     * Rotating a camera does not modify a shared matrix rotation, and keeps its class.
+     */
+    @Test
+    void rotate_whenMatrixRotationIsShared_doesNotModifyIt() throws CameraException, NotAvailableException {
+        assertRotateKeepsSharedRotation(newRotation(),
+                fixedRotation());
+    }
+
+    /**
+     * Rotating a camera does not modify a shared quaternion, and keeps its class.
+     */
+    @Test
+    void rotate_whenQuaternionIsShared_doesNotModifyIt() throws CameraException, NotAvailableException {
+        assertRotateKeepsSharedRotation(new Quaternion(newRotation()),
+                new Quaternion(fixedRotation()));
+    }
+
+    /**
+     * Rotating a camera does not modify a shared axis rotation, and keeps its class.
+     */
+    @Test
+    void rotate_whenAxisRotationIsShared_doesNotModifyIt() throws CameraException, NotAvailableException {
+        assertRotateKeepsSharedRotation(new AxisRotation3D(newRotation()),
+                new AxisRotation3D(fixedRotation()));
+    }
+
+    /**
+     * Cached values consistent with the matrix match it.
+     */
+    @Test
+    void matchesParameters_whenAllValuesAreAvailable_returnsTrue() {
+        final var camera = fixedCamera();
+
+        assertTrue(camera.matchesParameters(camera, new Quaternion(fixedRotation())));
+    }
+
+    /**
+     * A camera without intrinsic parameters does not match, even if its center is available.
+     */
+    @Test
+    void matchesParameters_whenIntrinsicParametersAreNotAvailable_returnsFalse()
+            throws CameraException, NotAvailableException {
+        final var camera = scaledCopy(fixedCamera(), 1.0);
+        camera.setCameraCenter(fixedCenter());
+        assertCachedValues(camera, false, false, true);
+
+        assertFalse(camera.matchesParameters(camera, new Quaternion(fixedRotation())));
+    }
+
+    /**
+     * A camera without center does not match, even if its intrinsic parameters are available.
+     */
+    @Test
+    void matchesParameters_whenCameraCenterIsNotAvailable_returnsFalse() throws CameraException, NotAvailableException {
+        final var camera = fixedCamera();
+        camera.setCameraRotation(fixedRotation());
+        assertCachedValues(camera, true, true, false);
+
+        assertFalse(camera.matchesParameters(camera, new Quaternion(fixedRotation())));
+    }
+
     private static void assertCopyEqual(final PinholeCamera expected, final PinholeCamera actual) {
         assertNotSame(expected, actual);
         assertEquals(expected.getInternalMatrix(), actual.getInternalMatrix());
@@ -3801,5 +4092,146 @@ class PinholeCameraTest {
 
         camera.decompose();
         assertCenter(fixedCenter(), camera.getCameraCenter());
+    }
+
+    /**
+     * Checks which cached values are available, and that each available one equals that of a decomposed camera
+     * having the same matrix.
+     *
+     * @param camera             camera to be checked.
+     * @param intrinsicAvailable true if intrinsic parameters must be available.
+     * @param rotationAvailable  true if camera rotation must be available.
+     * @param centerAvailable    true if camera center must be available.
+     * @throws CameraException       if the camera cannot be decomposed.
+     * @throws NotAvailableException if an expected value is not available.
+     */
+    private static void assertCachedValues(
+            final PinholeCamera camera, final boolean intrinsicAvailable, final boolean rotationAvailable,
+            final boolean centerAvailable) throws CameraException, NotAvailableException {
+        assertEquals(intrinsicAvailable, camera.areIntrinsicParametersAvailable());
+        assertEquals(rotationAvailable, camera.isCameraRotationAvailable());
+        assertEquals(centerAvailable, camera.isCameraCenterAvailable());
+
+        // unit scale keeps the matrix unchanged in a camera without cached values
+        final var reference = scaledCopy(camera, 1.0);
+        reference.decompose();
+
+        if (intrinsicAvailable) {
+            assertTrue(reference.getIntrinsicParameters().getInternalMatrix().equals(
+                    camera.getIntrinsicParameters().getInternalMatrix(), FIXED_ABSOLUTE_ERROR));
+        } else {
+            assertThrows(NotAvailableException.class, camera::getIntrinsicParameters);
+        }
+        if (rotationAvailable) {
+            assertTrue(reference.getCameraRotation().asInhomogeneousMatrix().equals(
+                    camera.getCameraRotation().asInhomogeneousMatrix(), FIXED_ABSOLUTE_ERROR));
+        } else {
+            assertThrows(NotAvailableException.class, camera::getCameraRotation);
+        }
+        if (centerAvailable) {
+            assertCenter(reference.getCameraCenter(), camera.getCameraCenter());
+        } else {
+            assertThrows(NotAvailableException.class, camera::getCameraCenter);
+        }
+    }
+
+    /**
+     * Checks that provided setter clears all cached values, which become available again after decomposition.
+     *
+     * @param setter setter to be checked.
+     * @throws CameraException       if the camera cannot be decomposed.
+     * @throws NotAvailableException if an expected value is not available.
+     */
+    private static void assertClearsDecomposition(final Consumer<PinholeCamera> setter)
+            throws CameraException, NotAvailableException {
+        for (final var camera : decomposedCameras()) {
+            setter.accept(camera);
+
+            assertCachedValues(camera, false, false, false);
+
+            camera.decompose();
+
+            assertCachedValues(camera, true, true, true);
+        }
+    }
+
+    /**
+     * Checks that rotating a camera does not modify the rotation instance it shares with another camera.
+     *
+     * @param shared rotation set to both cameras.
+     * @param delta  rotation combined with the one of the first camera.
+     * @throws CameraException       if there are numerical instabilities.
+     * @throws NotAvailableException if an expected value is not available.
+     */
+    private static void assertRotateKeepsSharedRotation(final Rotation3D shared, final Rotation3D delta)
+            throws CameraException, NotAvailableException {
+        final var camera = fixedCamera();
+        final var other = fixedCamera();
+        camera.setCameraRotation(shared);
+        other.setCameraRotation(shared);
+        final var expectedShared = shared.asInhomogeneousMatrix();
+        final var expectedDelta = delta.asInhomogeneousMatrix();
+
+        camera.rotate(delta);
+
+        assertTrue(expectedShared.equals(shared.asInhomogeneousMatrix(), 0.0));
+        assertTrue(expectedDelta.equals(delta.asInhomogeneousMatrix(), 0.0));
+        assertSame(shared, other.getCameraRotation());
+        assertNotSame(shared, camera.getCameraRotation());
+        assertEquals(shared.getClass(), camera.getCameraRotation().getClass());
+        assertCachedValues(camera, true, true, false);
+        assertCachedValues(other, true, true, false);
+    }
+
+    /**
+     * Creates decomposed cameras having positive and negative matrix sign.
+     *
+     * @return decomposed cameras.
+     * @throws CameraException if the cameras cannot be decomposed.
+     */
+    private static PinholeCamera[] decomposedCameras() throws CameraException {
+        final var cameras = new PinholeCamera[]{fixedCamera(), negativeFixedCamera()};
+        for (final var camera : cameras) {
+            camera.decompose();
+        }
+        return cameras;
+    }
+
+    /**
+     * Creates intrinsic parameters different from the fixed ones.
+     *
+     * @return new intrinsic parameters.
+     */
+    private static PinholeCameraIntrinsicParameters newIntrinsic() {
+        return new PinholeCameraIntrinsicParameters(NEW_HORIZONTAL_FOCAL_LENGTH, NEW_VERTICAL_FOCAL_LENGTH,
+                NEW_HORIZONTAL_PRINCIPAL_POINT, NEW_VERTICAL_PRINCIPAL_POINT, NEW_SKEWNESS);
+    }
+
+    /**
+     * Creates a rotation different from the fixed one.
+     *
+     * @return new rotation.
+     */
+    private static MatrixRotation3D newRotation() {
+        return new MatrixRotation3D(Math.toRadians(NEW_ALPHA_DEGREES), Math.toRadians(NEW_BETA_DEGREES),
+                Math.toRadians(NEW_GAMMA_DEGREES));
+    }
+
+    /**
+     * Creates a camera center different from the fixed one.
+     *
+     * @return new camera center.
+     */
+    private static InhomogeneousPoint3D newCenter() {
+        return new InhomogeneousPoint3D(NEW_CENTER_X, NEW_CENTER_Y, NEW_CENTER_Z);
+    }
+
+    /**
+     * Creates an image of the world origin different from that of the fixed camera.
+     *
+     * @return new image of the world origin.
+     */
+    private static InhomogeneousPoint2D newImageOfWorldOrigin() {
+        return new InhomogeneousPoint2D(NEW_ORIGIN_X, NEW_ORIGIN_Y);
     }
 }
