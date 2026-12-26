@@ -40,6 +40,23 @@ class Line2DTest {
 
     private static final int TIMES = 100;
 
+    /**
+     * Homogeneous coordinates of two points whose line was not accurate enough with the default SVD tolerance
+     * (input A of issue #159).
+     */
+    private static final double[][] FAILING_POINTS_A = {
+            {49.50806516552194, 74.96462286665343, -73.52110809129535},
+            {65.72597882983032, -78.28400469240606, 69.38860046914522}
+    };
+
+    /**
+     * Rows of input D of issue #159, used both as homogeneous points and as line parameters.
+     */
+    private static final double[][] FAILING_ROWS_D = {
+            {-70.94727598365513, 95.44508293227034, 72.25263791929243},
+            {8.981737674628064, -86.50508930865341, -33.88102749379031}
+    };
+
     @Test
     void constants_whenChecked_haveExpectedValues() {
         assertEquals(3, Line2D.LINE_NUMBER_PARAMS);
@@ -928,4 +945,60 @@ class Line2DTest {
 
         assertThrows(NullPointerException.class, () -> source.copyTo(null));
     }
+    /**
+     * The line built from the points of input A contains both of them.
+     *
+     * @throws CoincidentPointsException never happens.
+     */
+    @Test
+    void setParametersFromPairOfPoints_whenPreviouslyFailingPointsA_containsBothPoints()
+            throws CoincidentPointsException {
+        assertLineContainsPoints(FAILING_POINTS_A);
+    }
+
+    /**
+     * The line built from the points of input D contains both of them.
+     *
+     * @throws CoincidentPointsException never happens.
+     */
+    @Test
+    void setParametersFromPairOfPoints_whenPreviouslyFailingPointsD_containsBothPoints()
+            throws CoincidentPointsException {
+        assertLineContainsPoints(FAILING_ROWS_D);
+    }
+
+    /**
+     * The intersection of the lines of input D belongs to both of them.
+     *
+     * @throws NoIntersectionException never happens.
+     */
+    @Test
+    void intersection_whenPreviouslyFailingLines_resultBelongsToBothLines() throws NoIntersectionException {
+        final var line1 = new Line2D(FAILING_ROWS_D[0][0], FAILING_ROWS_D[0][1], FAILING_ROWS_D[0][2]);
+        final var line2 = new Line2D(FAILING_ROWS_D[1][0], FAILING_ROWS_D[1][1], FAILING_ROWS_D[1][2]);
+        final var result = new HomogeneousPoint2D();
+
+        line1.intersection(line2, result);
+
+        assertTrue(line1.isLocus(result), "intersection does not belong to first line");
+        assertTrue(line2.isLocus(result), "intersection does not belong to second line");
+    }
+
+    /**
+     * Checks that the line passing through two points contains them.
+     *
+     * @param coordinates homogeneous coordinates of both points.
+     * @throws CoincidentPointsException if both points are equal.
+     */
+    private static void assertLineContainsPoints(final double[][] coordinates) throws CoincidentPointsException {
+        final var point1 = new HomogeneousPoint2D(coordinates[0][0], coordinates[0][1], coordinates[0][2]);
+        final var point2 = new HomogeneousPoint2D(coordinates[1][0], coordinates[1][1], coordinates[1][2]);
+        final var line = new Line2D();
+
+        line.setParametersFromPairOfPoints(point1, point2, false);
+
+        assertTrue(line.isLocus(point1), "line does not contain first point");
+        assertTrue(line.isLocus(point2), "line does not contain second point");
+    }
+
 }

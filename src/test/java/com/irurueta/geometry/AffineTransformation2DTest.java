@@ -1265,15 +1265,6 @@ class AffineTransformation2DTest {
         final var point2 = new HomogeneousPoint2D(m.getElementAt(1, 0), m.getElementAt(1, 1),
                 m.getElementAt(1, 2));
 
-        point1.normalize();
-        point2.normalize();
-
-        final var line = new Line2D(point1, point2);
-
-        // check that points belong to the line
-        assertTrue(line.isLocus(point1));
-        assertTrue(line.isLocus(point2));
-
         // create transformation
         final var randomizer = new UniformRandomizer();
 
@@ -1289,25 +1280,37 @@ class AffineTransformation2DTest {
 
         final var transformation = new AffineTransformation2D(affineParams, rotation, translation);
 
-        final var expectedLine = new Line2D();
-        transformLine(line, expectedLine, transformation);
-        expectedLine.normalize();
+        assertTransformedLineAndPoints(point1, point2, transformation);
+    }
 
-        // transform line and points
-        final var outLine = transformation.transformAndReturnNew(line);
-        final var outPoint1 = transformation.transformAndReturnNew(point1);
-        final var outPoint2 = transformation.transformAndReturnNew(point2);
+    @Test
+    void transform_whenPreviouslyFailingLineAndPoints_returnsExpectedResult() throws AlgebraException {
+        // inputs that made transform_whenLineAndPoints_returnsExpectedResult fail (issue #159)
 
-        // check that transformed points still belong to transformed line
-        assertTrue(outLine.isLocus(outPoint1));
-        assertTrue(outLine.isLocus(outPoint2));
+        // input line did not contain its own points
+        assertTransformedLineAndPoints(
+                new HomogeneousPoint2D(49.50806516552194, 74.96462286665343, -73.52110809129535),
+                new HomogeneousPoint2D(65.72597882983032, -78.28400469240606, 69.38860046914522),
+                new AffineTransformation2D(
+                        new AffineParameters2D(1.625068433336025, 3.618325301684433, 32.83732868122783),
+                        new Rotation2D(Math.toRadians(66.25169974033255)),
+                        new double[]{-28.040267519025264, -38.91437261983073}));
 
-        // check line correctness
-        outLine.normalize();
-
-        assertEquals(expectedLine.getA(), outLine.getA(), ABSOLUTE_ERROR);
-        assertEquals(expectedLine.getB(), outLine.getB(), ABSOLUTE_ERROR);
-        assertEquals(expectedLine.getC(), outLine.getC(), ABSOLUTE_ERROR);
+        // transformed line did not contain the transformed points
+        assertTransformedLineAndPoints(
+                new HomogeneousPoint2D(-60.749353533676185, 25.388430717855726, 2.5220522615961443),
+                new HomogeneousPoint2D(-22.416613421178823, 44.71359697213552, -40.615174590374025),
+                new AffineTransformation2D(
+                        new AffineParameters2D(3.189428336622593, 3.0072389555687282, -7.523192229251194),
+                        new Rotation2D(Math.toRadians(40.317925345910396)),
+                        new double[]{15.007134891566182, 18.186485456817707}));
+        assertTransformedLineAndPoints(
+                new HomogeneousPoint2D(24.190955727443296, -61.42725016811718, 0.48380840964563276),
+                new HomogeneousPoint2D(-98.76314717111691, 78.76308385867918, 2.926435757008946),
+                new AffineTransformation2D(
+                        new AffineParameters2D(4.777525909222046, 4.315540554411518, 33.943423173892796),
+                        new Rotation2D(Math.toRadians(59.52921603469508)),
+                        new double[]{72.50881392844948, 78.3046772817741}));
     }
 
     @Test
@@ -2802,6 +2805,39 @@ class AffineTransformation2DTest {
         outputPoint.setInhomogeneousCoordinates(
                 a.getElementAtIndex(0) + translation[0],
                 a.getElementAtIndex(1) + translation[1]);
+    }
+
+    private static void assertTransformedLineAndPoints(
+            final Point2D point1, final Point2D point2, final AffineTransformation2D transformation)
+            throws AlgebraException {
+        point1.normalize();
+        point2.normalize();
+
+        final var line = new Line2D(point1, point2);
+
+        // check that points belong to the line
+        assertTrue(line.isLocus(point1));
+        assertTrue(line.isLocus(point2));
+
+        final var expectedLine = new Line2D();
+        transformLine(line, expectedLine, transformation);
+        expectedLine.normalize();
+
+        // transform line and points
+        final var outLine = transformation.transformAndReturnNew(line);
+        final var outPoint1 = transformation.transformAndReturnNew(point1);
+        final var outPoint2 = transformation.transformAndReturnNew(point2);
+
+        // check that transformed points still belong to transformed line
+        assertTrue(outLine.isLocus(outPoint1));
+        assertTrue(outLine.isLocus(outPoint2));
+
+        // check line correctness
+        outLine.normalize();
+
+        assertEquals(expectedLine.getA(), outLine.getA(), ABSOLUTE_ERROR);
+        assertEquals(expectedLine.getB(), outLine.getB(), ABSOLUTE_ERROR);
+        assertEquals(expectedLine.getC(), outLine.getC(), ABSOLUTE_ERROR);
     }
 
     private static void transformLine(

@@ -36,6 +36,16 @@ class PlaneTest {
 
     private static final double ABSOLUTE_ERROR = 1e-8;
 
+    /**
+     * Rows of input E of issue #159, used both as homogeneous points and as plane parameters. The planes and points
+     * obtained from them were not accurate enough with the default SVD tolerance.
+     */
+    private static final double[][] FAILING_ROWS_E = {
+            {1.1735467392993257, -14.783502068869751, 89.08350332062477, -23.895201790605626},
+            {-51.44406720780572, -65.2788009605445, -91.09332164464658, 23.265212821652767},
+            {81.24355264044942, 77.25833247153696, -71.13248404836688, 69.63436316001506}
+    };
+
     @Test
     void constants_whenChecked_haveExpectedValues() {
         assertEquals(4, Plane.PLANE_NUMBER_PARAMS);
@@ -1207,4 +1217,43 @@ class PlaneTest {
 
         assertThrows(NullPointerException.class, () -> source.copyTo(null));
     }
+    /**
+     * The plane built from the points of input E contains all of them.
+     *
+     * @throws ColinearPointsException never happens.
+     */
+    @Test
+    void setParametersFromThreePoints_whenPreviouslyFailingPoints_containsAllPoints() throws ColinearPointsException {
+        final var point1 = new HomogeneousPoint3D(FAILING_ROWS_E[0].clone());
+        final var point2 = new HomogeneousPoint3D(FAILING_ROWS_E[1].clone());
+        final var point3 = new HomogeneousPoint3D(FAILING_ROWS_E[2].clone());
+        final var plane = new Plane();
+
+        plane.setParametersFromThreePoints(point1, point2, point3);
+
+        assertFalse(Plane.areColinearPoints(point1, point2, point3));
+        assertTrue(plane.isLocus(point1), "plane does not contain first point");
+        assertTrue(plane.isLocus(point2), "plane does not contain second point");
+        assertTrue(plane.isLocus(point3), "plane does not contain third point");
+    }
+
+    /**
+     * The intersection of the planes of input E belongs to all of them.
+     *
+     * @throws NoIntersectionException never happens.
+     */
+    @Test
+    void intersection_whenPreviouslyFailingPlanes_resultBelongsToAllPlanes() throws NoIntersectionException {
+        final var plane1 = new Plane(FAILING_ROWS_E[0].clone());
+        final var plane2 = new Plane(FAILING_ROWS_E[1].clone());
+        final var plane3 = new Plane(FAILING_ROWS_E[2].clone());
+        final var result = new HomogeneousPoint3D();
+
+        plane1.intersection(plane2, plane3, result);
+
+        assertTrue(plane1.isLocus(result), "intersection does not belong to first plane");
+        assertTrue(plane2.isLocus(result), "intersection does not belong to second plane");
+        assertTrue(plane3.isLocus(result), "intersection does not belong to third plane");
+    }
+
 }

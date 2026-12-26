@@ -6,6 +6,11 @@ NOTE: This documentation was generated with the assistance of AI. Please report 
 
 == Unreleased
 
+* 🐛 Lines and planes built from points, and the meet of two lines or of three planes, are now computed with a tighter
+  SVD tolerance, so that they belong to the elements that define them within the default locus threshold. Degenerate
+  inputs are detected as before. The sign of a line or plane built from points, which was already arbitrary, may differ
+  from that of previous versions
+  (https://github.com/albertoirurueta/irurueta-geometry/issues/159[#159]).
 * ✨ New interpolation of points, vectors, rotations, transformations and pinhole cameras: `GeometryInterpolator`
   between two values, and `KeyframeTrack` along step, linear, cubic Hermite and cubic Bézier keyframes, evaluated by
   one evaluator per thread without creating objects. Rotation keyframes are sign aligned, which differs from glTF in

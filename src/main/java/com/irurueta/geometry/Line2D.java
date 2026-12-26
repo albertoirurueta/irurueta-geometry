@@ -17,7 +17,6 @@ package com.irurueta.geometry;
 
 import com.irurueta.algebra.AlgebraException;
 import com.irurueta.algebra.Matrix;
-import com.irurueta.algebra.SingularValueDecomposer;
 
 import java.io.Serializable;
 import java.util.Objects;
@@ -406,28 +405,22 @@ public class Line2D implements Serializable, Copyable<Line2D> {
             m.setElementAt(1, 1, pointB.getHomY());
             m.setElementAt(1, 2, pointB.getHomW());
 
-            // m = U * S * V', where m is 2x3, U is 2x3, S is 3x3 and V is 3x3
-            final var decomposer = new SingularValueDecomposer(m);
-            decomposer.decompose();
-
             // because we have only 2 points, matrix will be rank 2 only if
             // points are not linearly dependent, if they are, then they are
-            // coincident because homogeneous points are defined up to scale
-            if (decomposer.getRank() < 2 && !noThrow) {
-                throw new CoincidentPointsException();
-            }
-
-            // Because m is rank 2, the last column of V, from now on l, will be
-            // the right null-space of m. Hence, m*l = 0, which is the equation of
-            // a line.
+            // coincident because homogeneous points are defined up to scale.
+            // Because m is rank 2, its right null-space l satisfies m*l = 0,
+            // which is the equation of a line.
             // Hence, l is the null space for both pointA and pointB, or in other
             // words, pointA and pointB are the locus of l, or l is the line
             // passing through both pointA and pointB
-            final var v = decomposer.getV();
+            final var l = new double[LINE_NUMBER_PARAMS];
+            if (!NullSpaceHelper.nullVector(m, l) && !noThrow) {
+                throw new CoincidentPointsException();
+            }
 
-            a = v.getElementAt(0, 2);
-            b = v.getElementAt(1, 2);
-            c = v.getElementAt(2, 2);
+            a = l[0];
+            b = l[1];
+            c = l[2];
             normalized = false;
         } catch (final AlgebraException ignore) {
             // never happens
@@ -739,23 +732,16 @@ public class Line2D implements Serializable, Copyable<Line2D> {
             m.setElementAt(1, 2, otherLine.getC());
 
             // If lines are not parallel, then matrix has rank 2, and its right
-            // null-space is equal to their intersection.
-            final var decomposer = new SingularValueDecomposer(m);
-            decomposer.decompose();
-
-            // lines are parallel
-            if (decomposer.getRank() < 2) {
+            // null-space is equal to their intersection expressed in homogeneous
+            // coordinates. Because the null vector is already normalized, point
+            // will also be normalized
+            final var x = new double[Point2D.POINT2D_HOMOGENEOUS_COORDINATES_LENGTH];
+            if (!NullSpaceHelper.nullVector(m, x)) {
+                // lines are parallel
                 throw new NoIntersectionException();
             }
 
-            final var v = decomposer.getV();
-
-            // last column of V contains the right null-space of m, which is the
-            // intersection of lines expressed in homogeneous coordinates.
-            // because column is already normalized by SVD decomposition, point
-            // will also be normalized
-            result.setHomogeneousCoordinates(v.getElementAt(0, 2), v.getElementAt(1, 2),
-                    v.getElementAt(2, 2));
+            result.setHomogeneousCoordinates(x[0], x[1], x[2]);
         } catch (final AlgebraException e) {
             // lines are numerically unstable
             throw new NoIntersectionException(e);
