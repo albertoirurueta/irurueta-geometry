@@ -18,7 +18,7 @@ package com.irurueta.geometry;
 import com.irurueta.algebra.AlgebraException;
 import com.irurueta.algebra.ArrayUtils;
 import com.irurueta.algebra.Matrix;
-import com.irurueta.algebra.SingularValueDecomposer;
+import com.irurueta.algebra.WrongSizeException;
 
 import java.io.Serializable;
 import java.util.Objects;
@@ -323,44 +323,24 @@ public class Plane implements Serializable, Copyable<Plane> {
         // we use 3 points to find one plane
         try {
             // set homogeneous coordinates of each point on each row of the matrix
-            final var m = new Matrix(3, PLANE_NUMBER_PARAMS);
+            final var m = pointsMatrix(pointA, pointB, pointC);
 
-            m.setElementAt(0, 0, pointA.getHomX());
-            m.setElementAt(0, 1, pointA.getHomY());
-            m.setElementAt(0, 2, pointA.getHomZ());
-            m.setElementAt(0, 3, pointA.getHomW());
-
-            m.setElementAt(1, 0, pointB.getHomX());
-            m.setElementAt(1, 1, pointB.getHomY());
-            m.setElementAt(1, 2, pointB.getHomZ());
-            m.setElementAt(1, 3, pointB.getHomW());
-
-            m.setElementAt(2, 0, pointC.getHomX());
-            m.setElementAt(2, 1, pointC.getHomY());
-            m.setElementAt(2, 2, pointC.getHomZ());
-            m.setElementAt(2, 3, pointC.getHomW());
-
-            final var decomposer = new SingularValueDecomposer(m);
-            decomposer.decompose();
-
-            if (decomposer.getRank() < 3) {
+            // the right null-space of m is the plane where provided points
+            // belong to.
+            final var p = new double[PLANE_NUMBER_PARAMS];
+            if (!NullSpaceHelper.nullVector(m, p)) {
                 // points where co-linear, and so the null-space of those 3 points
                 // has dimension greater than one (a pencil of planes instead
                 // of just one plane can be defined)
                 throw new ColinearPointsException();
             }
 
-            // V is a 4x4 orthonormal matrix
-            final var mV = decomposer.getV();
+            a = p[0];
+            b = p[1];
+            c = p[2];
+            d = p[3];
 
-            // last column of V will contain the right null-space of m, which is
-            // the plane where provided points belong to.
-            a = mV.getElementAt(0, 3);
-            b = mV.getElementAt(1, 3);
-            c = mV.getElementAt(2, 3);
-            d = mV.getElementAt(3, 3);
-
-            // Because V is orthonormal, its columns have norm equal to 1 and
+            // Because the null vector has norm equal to 1,
             // there is no need to normalize this plane to increase accuracy
             normalized = true;
 
@@ -389,30 +369,12 @@ public class Plane implements Serializable, Copyable<Plane> {
         // we use 3 points to find one plane
         try {
             // set homogeneous coordinates of each point on each row of the matrix
-            final var m = new Matrix(3, PLANE_NUMBER_PARAMS);
-
-            m.setElementAt(0, 0, pointA.getHomX());
-            m.setElementAt(0, 1, pointA.getHomY());
-            m.setElementAt(0, 2, pointA.getHomZ());
-            m.setElementAt(0, 3, pointA.getHomW());
-
-            m.setElementAt(1, 0, pointB.getHomX());
-            m.setElementAt(1, 1, pointB.getHomY());
-            m.setElementAt(1, 2, pointB.getHomZ());
-            m.setElementAt(1, 3, pointB.getHomW());
-
-            m.setElementAt(2, 0, pointC.getHomX());
-            m.setElementAt(2, 1, pointC.getHomY());
-            m.setElementAt(2, 2, pointC.getHomZ());
-            m.setElementAt(2, 3, pointC.getHomW());
-
-            final var decomposer = new SingularValueDecomposer(m);
-            decomposer.decompose();
+            final var m = pointsMatrix(pointA, pointB, pointC);
 
             // if points were co-linear, their null-space has dimension greater
             // than one (a pencil of planes instead of just one plane can be
             // defined)
-            return decomposer.getRank() < 3;
+            return !NullSpaceHelper.nullVector(m, new double[PLANE_NUMBER_PARAMS]);
         } catch (final AlgebraException e) {
             return true;
         }
@@ -809,23 +771,16 @@ public class Plane implements Serializable, Copyable<Plane> {
             m.setElementAt(2, 3, otherPlane2.getD());
 
             // If planes are not parallel, then matrix has rank 3, and its right
-            // null-space is equal to their intersection.
-            final var decomposer = new SingularValueDecomposer(m);
-            decomposer.decompose();
-
-            // planes are parallel
-            if (decomposer.getRank() < 3) {
+            // null-space is equal to their intersection expressed in homogeneous
+            // coordinates. Because the null vector is already normalized, point
+            // will also be normalized
+            final var x = new double[PLANE_NUMBER_PARAMS];
+            if (!NullSpaceHelper.nullVector(m, x)) {
+                // planes are parallel
                 throw new NoIntersectionException();
             }
 
-            final var v = decomposer.getV();
-
-            // last column of V contains the right null-space of m, which is the
-            // intersection of lines expressed in homogeneous coordinates.
-            // because column is already normalized by SVD decomposition, point
-            // will also be normalized
-            result.setHomogeneousCoordinates(v.getElementAt(0, 3), v.getElementAt(1, 3),
-                    v.getElementAt(2, 3), v.getElementAt(3, 3));
+            result.setHomogeneousCoordinates(x[0], x[1], x[2], x[3]);
         } catch (final AlgebraException e) {
             // lines are numerically unstable
             throw new NoIntersectionException(e);
@@ -929,5 +884,36 @@ public class Plane implements Serializable, Copyable<Plane> {
         plane.a = plane.b = plane.c = 0.0;
         plane.d = 1.0;
         plane.normalized = true;
+    }
+
+    /**
+     * Builds the matrix containing on each row the homogeneous coordinates of one of the provided points.
+     *
+     * @param pointA 1st point.
+     * @param pointB 2nd point.
+     * @param pointC 3rd point.
+     * @return a 3x4 matrix.
+     * @throws WrongSizeException never happens.
+     */
+    private static Matrix pointsMatrix(final Point3D pointA, final Point3D pointB, final Point3D pointC)
+            throws WrongSizeException {
+        final var m = new Matrix(3, PLANE_NUMBER_PARAMS);
+
+        m.setElementAt(0, 0, pointA.getHomX());
+        m.setElementAt(0, 1, pointA.getHomY());
+        m.setElementAt(0, 2, pointA.getHomZ());
+        m.setElementAt(0, 3, pointA.getHomW());
+
+        m.setElementAt(1, 0, pointB.getHomX());
+        m.setElementAt(1, 1, pointB.getHomY());
+        m.setElementAt(1, 2, pointB.getHomZ());
+        m.setElementAt(1, 3, pointB.getHomW());
+
+        m.setElementAt(2, 0, pointC.getHomX());
+        m.setElementAt(2, 1, pointC.getHomY());
+        m.setElementAt(2, 2, pointC.getHomZ());
+        m.setElementAt(2, 3, pointC.getHomW());
+
+        return m;
     }
 }

@@ -231,7 +231,15 @@ and `Line2D.intersection` stack the two normalized homogeneous vectors in a stem
 SVD with `SingularValueDecomposer` and take the last column of stem:[\mathbf{V}] (the right singular vector of the
 smallest singular value) as the null-space. Because stem:[\mathbf{V}] is orthogonal the result has unit norm, whereas
 the magnitude of stem:[\mathbf{m}_1\times\mathbf{m}_2] is stem:[\|\mathbf{m}_1\|\|\mathbf{m}_2\|\sin\theta] and shrinks
-when the inputs are nearly parallel; the rank decided by the decomposer is the numerical test for coincidence. The
+when the inputs are nearly parallel.
+
+The decomposition uses a convergence tolerance of `4 * Math.ulp(1.0)` (about stem:[8.9\times 10^{-16}]), and is retried
+with the default one (`SingularValueDecomposer.EPS`, stem:[10^{-12}]) only if it does not converge. The default is not
+enough: it limits the accuracy of the singular vectors, so that the residual of the normalized result can exceed
+stem:[10^{-12}], the default locus threshold, and a line built from two points might not contain them. The rank is the
+numerical test for coincidence, and its threshold is still the one of the default tolerance,
+stem:[\tfrac12\sqrt{2+3+1}\,\sigma_1\cdot 10^{-12}] with stem:[\sigma_1] the largest singular value, so the
+tighter convergence does not change which inputs are considered degenerate. The
 sign of the result is whatever sign the SVD returns, so *the orientation (and the sign of `signedDistance`) of lines
 built from points is arbitrary*. Inputs are normalized in place (see below), so these methods modify the
 homogeneous scale of the points and lines passed in (never the point they represent).
@@ -301,6 +309,15 @@ plane is a combination of the others: a pencil of planes, or a repeated plane). 
 linearly dependent but which are *not* a pencil, such as stem:[x=1], stem:[y=2], stem:[x+y=5] (a triangular prism),
 still have rank 3: they meet at a point at infinity (here the direction stem:[(0,0,1,0)]), and the method returns it
 instead of throwing.
+
+*Numerical considerations.* The join of three points, `Plane.areColinearPoints` and the meet of three planes compute
+the SVD of the stem:[3\times 4] matrix with a convergence tolerance of `4 * Math.ulp(1.0)` (about
+stem:[8.9\times 10^{-16}]), and retry with the default one (`SingularValueDecomposer.EPS`, stem:[10^{-12}]) only if it
+does not converge. The default is not enough: the residual of the normalized result can exceed stem:[10^{-12}], the
+default locus threshold, so that a plane might not contain the points that define it. The rank threshold is still the
+one of the default tolerance, stem:[\tfrac12\sqrt{3+4+1}\,\sigma_1\cdot 10^{-12}] with stem:[\sigma_1] the largest
+singular value, so collinear points and degenerate sets of planes are detected as before. As for lines, the sign of a
+plane built from points is arbitrary.
 
 *Signed distance and closest point of a plane* follow the same proof as in 2D with stem:[\mathbf{n}=(a,b,c)^{\mathsf T}]:
 

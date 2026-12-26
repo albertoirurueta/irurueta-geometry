@@ -183,6 +183,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- A line built from two points, a plane built from three points, and the meet of two lines or of three planes could
+  miss the elements that define them by more than the default locus threshold (about 0.1% of random inputs for lines
+  and 0.6% for planes), because the SVD used a convergence tolerance of `1e-12`. A tighter tolerance is now used in
+  `Line2D.setParametersFromPairOfPoints`, `Line2D.intersection`, `Plane.setParametersFromThreePoints`,
+  `Plane.areColinearPoints` and `Plane.intersection`, without changing which inputs are considered degenerate. The sign
+  of a line or plane built from points was already arbitrary, and may differ from that of previous versions (#159).
 - Fixed in `Quaternion.slerp`: it creates no objects (it did when the dot product of both quaternions was negative), and
   very close quaternions, whose sine of the angle is almost zero, are interpolated using normalized linear interpolation
   instead of losing precision. The `normalized` flag of the result is no longer left with its previous value (#151).
