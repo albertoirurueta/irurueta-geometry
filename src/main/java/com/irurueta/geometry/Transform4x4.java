@@ -596,10 +596,11 @@ public final class Transform4x4 {
      * Gets the matrix of a transformation in column-major order, without modifying or normalising the
      * transformation.
      * <p>
-     * For a {@link ProjectiveTransformation3D} whose last row has affine form up to a relative tolerance ({@link
-     * ProjectiveTransformation3D#DEFAULT_MATRIX_THRESHOLD}), values are divided by the last element and the last
-     * row is exactly {@code 0 0 0 1}; otherwise values are copied as stored, because dividing them could change
-     * the sign of {@code w}. For {@link AffineTransformation3D}, {@link MetricTransformation3D} and {@link
+     * For a {@link ProjectiveTransformation3D} whose last row is exactly {@code 0 0 0 w}, with a non-zero and
+     * finite {@code w} (what a transformation built from affine data stores, also after being normalised), values
+     * are divided by {@code w} and the last row is exactly {@code 0 0 0 1}; otherwise values are copied as stored,
+     * because dividing them could change the sign of {@code w}. No tolerance is used, hence small projective terms
+     * are kept. For {@link AffineTransformation3D}, {@link MetricTransformation3D} and {@link
      * EuclideanTransformation3D} the values are the ones of their {@code asMatrix()} method.
      *
      * @param transformation a projective, affine, metric or Euclidean transformation.
@@ -618,10 +619,11 @@ public final class Transform4x4 {
      * Gets the matrix of a transformation in column-major order, without modifying or normalising the
      * transformation.
      * <p>
-     * For a {@link ProjectiveTransformation3D} whose last row has affine form up to a relative tolerance ({@link
-     * ProjectiveTransformation3D#DEFAULT_MATRIX_THRESHOLD}), values are divided by the last element and the last
-     * row is exactly {@code 0 0 0 1}; otherwise values are copied as stored, because dividing them could change
-     * the sign of {@code w}. For {@link AffineTransformation3D}, {@link MetricTransformation3D} and {@link
+     * For a {@link ProjectiveTransformation3D} whose last row is exactly {@code 0 0 0 w}, with a non-zero and
+     * finite {@code w} (what a transformation built from affine data stores, also after being normalised), values
+     * are divided by {@code w} and the last row is exactly {@code 0 0 0 1}; otherwise values are copied as stored,
+     * because dividing them could change the sign of {@code w}. No tolerance is used, hence small projective terms
+     * are kept. For {@link AffineTransformation3D}, {@link MetricTransformation3D} and {@link
      * EuclideanTransformation3D} the values are the ones of their {@code asMatrix()} method.
      * <p>
      * Values are computed in {@code double} precision and rounded only when they are stored.
@@ -1337,7 +1339,8 @@ public final class Transform4x4 {
     }
 
     /**
-     * Copies the matrix of a projective transformation, dividing it by its last element when it has affine form.
+     * Copies the matrix of a projective transformation, dividing it by its last element when its last row is exactly
+     * {@code 0 0 0 w}.
      *
      * @param t            matrix of a projective transformation.
      * @param resultD      result as {@code double} values.
@@ -1363,14 +1366,10 @@ public final class Transform4x4 {
         final var m14 = t.getElementAt(2, 3);
         final var m15 = t.getElementAt(3, 3);
 
-        // same criterion as ProjectiveTransformation3D.isAffine for the last row, computed without creating objects
-        final var threshold = ProjectiveTransformation3D.DEFAULT_MATRIX_THRESHOLD;
-        final var last = Math.abs(m15);
-        final var linearNorm = norm(norm(m0, m1, m2), norm(m4, m5, m6), norm(m8, m9, m10));
-        final var totalNorm = norm(linearNorm, norm(m12, m13, m14), norm(m3, m7, norm(m11, m15, 0.0)));
-        final var limit = threshold * (last + linearNorm);
-        final var affine = last > threshold * totalNorm
-                && Math.abs(m3) <= limit && Math.abs(m7) <= limit && Math.abs(m11) <= limit;
+        // the last row must be exactly 0 0 0 w, which is what a transformation built from affine data stores, also
+        // after being normalised. A tolerance is not used (as ProjectiveTransformation3D.isAffine does), because
+        // it is relative to the linear part, and a large linear part would discard small but significant terms
+        final var affine = m3 == 0.0 && m7 == 0.0 && m11 == 0.0 && m15 != 0.0 && Double.isFinite(m15);
         final var divisor = affine ? m15 : 1.0;
 
         set(resultD, resultF, resultOffset, m0 / divisor);

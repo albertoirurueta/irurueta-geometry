@@ -1068,6 +1068,14 @@ class Transform4x4Test {
             matrices.add(matrix);
         }
 
+        // projective terms that are small compared with the linear part are kept
+        final var largeLinear = new double[]{1e10, 0.0, 0.0, 0.0, 0.0, 1e10, 0.0, 0.0, 0.0, 0.0, 1e10, -10.0,
+                0.0, 0.0, 0.0, 30.0};
+        matrices.add(largeLinear);
+        final var tinyTerm = randomAffine(randomizer);
+        tinyTerm[7] = 1e-15;
+        matrices.add(tinyTerm);
+
         for (final var matrix : matrices) {
             final var result = new double[16];
 

@@ -183,9 +183,10 @@ and invalid projection parameters (also `NaN`):
 
 `fromTransformation` neither modifies nor normalises the transformation:
 
-* For a `ProjectiveTransformation3D` whose last row has affine form up to a relative tolerance, the values are divided
-  by the last element and the last row is exactly `0 0 0 1`. Otherwise they are copied as stored, because dividing them
-  could change the sign of stem:[w].
+* For a `ProjectiveTransformation3D` whose last row is exactly `0 0 0 w`, with a non-zero and finite stem:[w] (what a
+  transformation built from affine data stores, also after being normalised), the values are divided by stem:[w] and
+  the last row is exactly `0 0 0 1`. Otherwise they are copied as stored, because dividing them could change the sign
+  of stem:[w]. No tolerance is used, so small projective terms are kept.
 * For affine, metric and Euclidean transformations the values are the ones of their `asMatrix()` method.
 
 `toTransformation` writes the internal state of the transformation in place, so a matrix or array given to its
