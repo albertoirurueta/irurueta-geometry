@@ -87,6 +87,15 @@ class NullSpaceHelperTest {
     };
 
     /**
+     * Rows of a 2x3 matrix of rank 2 whose smallest singular value, which should be zero, is slightly above the
+     * rank threshold when it is decomposed with the default tolerance.
+     */
+    private static final double[][] RANK_3_WITH_DEFAULT_TOLERANCE_2X3 = {
+            {-48.888786498382665, -22.289635549553637, 95.14345203272771},
+            {3.7062853012972, 28.827075234233945, 67.5855609382786}
+    };
+
+    /**
      * A 2x3 matrix with inaccurate results for the default tolerance has a small residual.
      *
      * @throws AlgebraException if the matrix cannot be created or decomposed.
@@ -187,6 +196,26 @@ class NullSpaceHelperTest {
         assertTrue(NullSpaceHelper.nullVector(m, result));
 
         assertNullVector(m, result);
+    }
+
+    /**
+     * A matrix of full row rank is not considered rank deficient when the default tolerance has to be used and
+     * leaves the singular value that should be zero above the rank threshold.
+     *
+     * @throws AlgebraException if the matrix cannot be created or decomposed.
+     */
+    @Test
+    void nullVector_whenDefaultToleranceGivesRankGreaterThanRows_returnsTrue() throws AlgebraException {
+        final var m = createMatrix(RANK_3_WITH_DEFAULT_TOLERANCE_2X3);
+        final var decomposer = new TightToleranceFailingDecomposer(m, false);
+        final var result = new double[m.getColumns()];
+
+        assertTrue(NullSpaceHelper.nullVector(decomposer, result));
+
+        // the default tolerance was used, and all three singular values are above the threshold
+        assertEquals(SingularValueDecomposer.EPS, decomposer.getEps(), 0.0);
+        assertEquals(3, decomposer.getRank());
+        assertEquals(1.0, norm(result), NORM_ERROR);
     }
 
     /**

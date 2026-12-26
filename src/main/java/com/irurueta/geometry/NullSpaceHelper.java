@@ -69,10 +69,24 @@ final class NullSpaceHelper {
      * @throws AlgebraException if the matrix cannot be decomposed.
      */
     static boolean nullVector(final Matrix m, final double[] result) throws AlgebraException {
+        return nullVector(new SingularValueDecomposer(m), result);
+    }
+
+    /**
+     * Computes the unit null vector of the input matrix of the provided decomposer, of size rows x (rows + 1).
+     * The result is always filled with the last column of V, even if the matrix does not have full row rank.
+     *
+     * @param decomposer decomposer having the input matrix to be decomposed already set.
+     * @param result     array of length rows + 1 where the unit null vector will be stored.
+     * @return true if the matrix has full row rank, false otherwise.
+     * @throws AlgebraException if the matrix cannot be decomposed.
+     */
+    static boolean nullVector(final SingularValueDecomposer decomposer, final double[] result)
+            throws AlgebraException {
+        final var m = decomposer.getInputMatrix();
         final var rows = m.getRows();
         final var cols = m.getColumns();
 
-        final var decomposer = new SingularValueDecomposer(m);
         decompose(decomposer);
 
         final var v = decomposer.getV();
@@ -83,7 +97,11 @@ final class NullSpaceHelper {
         final var maxSingularValue = decomposer.getSingularValues()[0];
         final var threshold = RANK_THRESHOLD_FACTOR * Math.sqrt(rows + cols + 1.0) * maxSingularValue
                 * SingularValueDecomposer.EPS;
-        return decomposer.getRank(threshold) == rows;
+
+        // the rank cannot be greater than the number of rows, but when the default tolerance had to be used, the
+        // singular value that should be zero can be slightly above the threshold, and such a matrix has full row
+        // rank too
+        return decomposer.getRank(threshold) >= rows;
     }
 
     /**
