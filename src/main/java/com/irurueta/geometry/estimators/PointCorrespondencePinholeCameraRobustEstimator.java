@@ -15,6 +15,7 @@
  */
 package com.irurueta.geometry.estimators;
 
+import com.irurueta.geometry.CameraException;
 import com.irurueta.geometry.PinholeCamera;
 import com.irurueta.geometry.PinholeCameraIntrinsicParameters;
 import com.irurueta.geometry.Point2D;
@@ -61,6 +62,13 @@ public abstract class PointCorrespondencePinholeCameraRobustEstimator extends Pi
     public static final boolean DEFAULT_NORMALIZE_SUBSET_POINT_CORRESPONDENCES = true;
 
     /**
+     * Indicates if by default the side of the camera where 3D points lie is checked.
+     *
+     * @see #setCheiralityChecked(boolean)
+     */
+    public static final boolean DEFAULT_CHEIRALITY_CHECKED = true;
+
+    /**
      * Default robust estimator method when none is provided.
      */
     public static final RobustEstimatorMethod DEFAULT_ROBUST_METHOD = RobustEstimatorMethod.PROMEDS;
@@ -80,6 +88,13 @@ public abstract class PointCorrespondencePinholeCameraRobustEstimator extends Pi
      * increase the accuracy of the estimation.
      */
     protected boolean normalizeSubsetPointCorrespondences;
+
+    /**
+     * Indicates if the side of the camera where 3D points lie is checked.
+     *
+     * @see #setCheiralityChecked(boolean)
+     */
+    protected boolean cheiralityChecked = DEFAULT_CHEIRALITY_CHECKED;
 
     /**
      * Constructor.
@@ -261,6 +276,46 @@ public abstract class PointCorrespondencePinholeCameraRobustEstimator extends Pi
             throw new LockedException();
         }
         this.normalizeSubsetPointCorrespondences = normalizeSubsetPointCorrespondences;
+    }
+
+    /**
+     * Returns value indicating if the side of the camera where 3D points lie is checked (cheirality check).
+     *
+     * @return true if cameras and correspondences having 3D points behind the camera are rejected, false
+     * otherwise.
+     * @see #setCheiralityChecked(boolean)
+     */
+    public boolean isCheiralityChecked() {
+        return cheiralityChecked;
+    }
+
+    /**
+     * Sets value indicating if the side of the camera where 3D points lie is checked (cheirality check).
+     * A projection does not tell whether a point is in front of or behind the camera, hence without this check
+     * the estimated camera can have every point behind it.
+     * <p>
+     * When enabled (which is the default):
+     * <ul>
+     * <li>The residual of a correspondence whose 3D point is behind a candidate camera is infinite, so it is
+     * never an inlier of that camera.</li>
+     * <li>A candidate camera having more than half of all the 3D points behind it is discarded.</li>
+     * </ul>
+     * 3D points at infinity (those whose homogeneous {@code w} coordinate is zero) have no side, so they are
+     * always accepted.
+     * <p>
+     * This check must be disabled when the y axis of the images points up, because the correct camera of such
+     * images (with positive focal lengths and a proper rotation) has all the 3D points behind it.
+     *
+     * @param cheiralityChecked true to reject cameras and correspondences having 3D points behind the camera,
+     *                          false to only take reprojection distances into account.
+     * @throws LockedException if robust estimator is locked because an
+     *                         estimation is already in progress.
+     */
+    public void setCheiralityChecked(final boolean cheiralityChecked) throws LockedException {
+        if (isLocked()) {
+            throw new LockedException();
+        }
+        this.cheiralityChecked = cheiralityChecked;
     }
 
     /**
@@ -1378,6 +1433,65 @@ public abstract class PointCorrespondencePinholeCameraRobustEstimator extends Pi
         } else {
             return attemptSlowRefine(pinholeCamera, weight);
         }
+    }
+
+    /**
+     * Indicates whether a camera estimated from a subset of samples can be a solution. This is always the case
+     * if the cheirality check is disabled. Otherwise, the camera must not have more than half of all the 3D points
+     * behind it.
+     *
+     * @param camera  camera to be checked.
+     * @param checker checker to determine on which side of the camera points lie. It is set to the provided camera
+     *                when the cheirality check is enabled.
+     * @return true if camera can be a solution, false if it must be discarded.
+     * @see #setCheiralityChecked(boolean)
+     */
+    boolean isValidSolution(final PinholeCamera camera, final CameraSideChecker checker) {
+        if (!cheiralityChecked) {
+            return true;
+        }
+
+        try {
+            checker.setCamera(camera);
+            return !checker.areMostBehind(points3D);
+        } catch (final CameraException e) {
+            return false;
+        }
+    }
+
+    /**
+     * Computes the residual of a correspondence for a given camera, which is the distance between the projection
+     * of its 3D point and its 2D point. If the cheirality check is enabled and the 3D point is behind the camera,
+     * the residual is infinite.
+     *
+     * @param camera    camera to compute the residual for.
+     * @param i         position of the correspondence.
+     * @param testPoint point where the projection of the 3D point is stored.
+     * @param checker   checker to determine on which side of the camera points lie. It is only set again when the
+     *                  camera instance changes.
+     * @return residual of the correspondence.
+     * @see #setCheiralityChecked(boolean)
+     */
+    double reprojectionResidual(
+            final PinholeCamera camera, final int i, final Point2D testPoint, final CameraSideChecker checker) {
+        final var point3D = points3D.get(i);
+
+        if (cheiralityChecked) {
+            try {
+                checker.setCameraIfChanged(camera);
+            } catch (final CameraException e) {
+                return Double.POSITIVE_INFINITY;
+            }
+            if (checker.isBehind(point3D)) {
+                return Double.POSITIVE_INFINITY;
+            }
+        }
+
+        // project point3D into test point
+        camera.project(point3D, testPoint);
+
+        // compare test point and 2D point
+        return testPoint.distanceTo(points2D.get(i));
     }
 
     /**

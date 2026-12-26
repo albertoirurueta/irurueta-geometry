@@ -189,6 +189,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- The robust EPnP, UPnP and DLT point correspondence camera estimators (RANSAC, LMedS, MSAC, PROSAC and PROMedS) could
+  return a camera with all the 3D points behind it. They now check by default on which side of each candidate camera the
+  points lie: a correspondence whose point is behind it is never an inlier, and a candidate with more than half of all
+  the points behind it is discarded. `PointCorrespondencePinholeCameraRobustEstimator` has the new
+  `DEFAULT_CHEIRALITY_CHECKED` constant and the `isCheiralityChecked()` and `setCheiralityChecked(boolean)` methods.
+  **Behavior change:** if the y axis of the images points up, the correct camera has all the points behind it, so
+  `setCheiralityChecked(false)` must be called; otherwise a wrong pose can be returned without any error
+  ([#166](https://github.com/albertoirurueta/irurueta-geometry/issues/166)).
 - `PinholeCamera` no longer returns outdated intrinsic parameters, camera rotation or camera center after a setter
   modifies its matrix. Setters now make the values they outdate unavailable, so their getters throw
   `NotAvailableException` until `decompose()` is called again: `setInternalMatrix`, the vanishing point setters and the
